@@ -3,7 +3,7 @@
 Un informe se declara con el SDK (13/11/2026, primer PR del plan «Informes, Excel y
 copiar empresa»): una clase de C# declara qué filas lee (el *dataset*), qué opciones pide y cómo se pinta en PDF y en
 Excel. La plataforma pone la petición, la vista previa, la descarga, la ejecución en segundo plano con su bandeja y los
-permisos. Decisiones de Shiruka (19/10/2026 y 13/11/2026): sin librerías de pago (ClosedXML y PDFsharp/MigraDoc, MIT), el
+permisos. Decisiones (19/10/2026 y 13/11/2026): sin librerías de pago (ClosedXML y PDFsharp/MigraDoc, MIT), el
 diseño se escribe en C# con un constructor (no hay diseñador ni RDLC), la vista previa del PDF va en un `iframe` (la
 excepción aceptada a «solo Blueprint»), fuente Inter y A4 vertical por defecto.
 

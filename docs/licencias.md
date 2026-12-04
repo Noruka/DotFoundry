@@ -6,10 +6,10 @@ instancia, en [autoalojamiento.md](autoalojamiento.md#licencia-qué-te-pide-la-m
 
 DotFoundry es el host, y cada extensión que se vende es un producto propio del Hub. El Hub es la
 base donde los productos se registran, si quieren, para usar el licenciamiento de Dynasoft. Dynasoft emite la licencia y
-la comprueba (Shiruka, 24/11/2026). El plan aprobado está en el documento
+la comprueba (24/11/2026). El plan aprobado está en el documento
 «DotFoundry con Dynasoft Hub» del proyecto.
 
-El framework **no depende del Hub** (Shiruka, 24/11/2026): sin él, la autenticación es local con OpenIddict y todo vive en
+El framework **no depende del Hub** (24/11/2026): sin él, la autenticación es local con OpenIddict y todo vive en
 la plataforma, que es la versión de código abierto. El núcleo solo sabe de licencias, organizaciones y asientos en
 abstracto. Todo lo que habla con el Hub está en el proyecto `src/DotFoundry.Hub`, que es el único que referencia el SDK
 `Dynasoft.Hub.Sdk.*` (`ArchitectureTests` lo comprueba).
@@ -131,7 +131,7 @@ El id del evento es `entorno:aaaammdd`, así dos comprobaciones del mismo día n
 
 ## Licencia base y periodo de gracia
 
-Sin una licencia base válida, el entorno se conserva **30 días** y después se borra (Shiruka, 24/11/2026;
+Sin una licencia base válida, el entorno se conserva **30 días** y después se borra (24/11/2026;
 `DotFoundry:Licensing:GraceDays`). Durante la gracia se trabaja con normalidad, con un aviso arriba de cada página
 (`MainLayout`: «This environment has no valid license»). El correo a los propietarios y administradores de la
 organización lo envía el Hub, no la plataforma.
@@ -230,7 +230,7 @@ dotnet user-secrets set "Hub:Webhooks:Secret" "<secreto del webhook del producto
 dotnet user-secrets set "DotFoundry:Hub:ClientSecret" "<secreto de la aplicación DotFoundry Web>"
 ```
 
-En el despliegue sigue Coolify (Shiruka, 26/11/2026: la regla de la guía de desplegar solo en Azure no se aplica a
+En el despliegue sigue Coolify (26/11/2026: la regla de la guía de desplegar solo en Azure no se aplica a
 DotFoundry). Las mismas claves van como variables de la aplicación, con las de secreto marcadas como secretas:
 `DotFoundry__Identity__Mode`, `Hub__ProductKey`, `Hub__Credential__ClientId`, `Hub__Credential__ClientSecret`,
 `Hub__Webhooks__Secret` y `DotFoundry__Hub__ClientSecret` (ver [despliegue](despliegue.md)).

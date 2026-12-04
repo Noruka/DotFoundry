@@ -33,6 +33,6 @@ Si el concepto que necesitas no está en el glosario, es una señal: o estás in
 
 ## Señala los conflictos con decisiones
 
-Las decisiones de Shiruka que van fechadas en `CLAUDE.md` y en `docs/` cuentan como ADR. Si lo que propones contradice una de ellas o un ADR, dilo de forma explícita en vez de pasarlo por alto:
+Las decisiones que van fechadas en `CLAUDE.md` y en `docs/` cuentan como ADR. Si lo que propones contradice una de ellas o un ADR, dilo de forma explícita en vez de pasarlo por alto:
 
-> _Contradice ADR-0007 (o la decisión de Shiruka del 10/10/2026 sobre…), pero merece reabrirse porque…_
+> _Contradice ADR-0007 (o la decisión del 10/10/2026 sobre…), pero merece reabrirse porque…_

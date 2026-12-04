@@ -1,6 +1,6 @@
 # Galerías de extensiones (NuGet)
 
-Además de subir un `.nupkg` a mano, un entorno instala extensiones desde **galerías NuGet** (Shiruka, 03/12/2026): la
+Además de subir un `.nupkg` a mano, un entorno instala extensiones desde **galerías NuGet** (03/12/2026): la
 pública (nuget.org) y las privadas con credenciales (Azure DevOps Artifacts, GitHub Packages, un servidor propio). La
 plataforma explora la galería, enseña las versiones de cada extensión, dice cuáles admite, instala la que se elija y avisa
 cuando hay una versión más nueva de algo instalado.

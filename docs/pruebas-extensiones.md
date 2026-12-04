@@ -7,7 +7,7 @@ comprueba lo guardado. Es el punto 5.3 del repaso del sistema base (13/11/2026).
 
 Se publica como el paquete NuGet `DotFoundry.Testing`, con la misma versión que el SDK (`DotFoundry.Sdk`). Depende de
 los paquetes de la plataforma (`DotFoundry.Runtime`, `DotFoundry.Data`, `DotFoundry.Metadata`, `DotFoundry.ControlPlane`,
-`DotFoundry.Security`; Shiruka, 13/11/2026), que solo llegan al proyecto de pruebas: la extensión sigue referenciando solo
+`DotFoundry.Security`), que solo llegan al proyecto de pruebas: la extensión sigue referenciando solo
 `DotFoundry.Sdk`. El núcleo no depende de un marco de pruebas; los adaptadores de xUnit v3 (`IAsyncLifetime` del
 entorno, `Assert.Skip` sin base de datos) van en el mismo paquete.
 
@@ -30,7 +30,7 @@ Con el SDK de .NET 10, `dotnet test` necesita la plataforma de pruebas nueva en 
 
 Las pruebas con base de datos necesitan la variable `DOTFOUNDRY_TEST_PG` con una conexión a PostgreSQL que pueda crear bases
 de datos (`Host=localhost;Username=postgres;Password=postgres`). Sin ella esas pruebas **se saltan** con `DF0300` y el
-resto (modelo y paquete) se ejecuta igual. No hay otra forma de proveer la base (Shiruka, 13/11/2026): ni contenedores
+resto (modelo y paquete) se ejecuta igual. No hay otra forma de proveer la base (13/11/2026): ni contenedores
 ni base en memoria.
 
 ## Sin base de datos: modelo y paquete
@@ -116,7 +116,7 @@ fondo que lo escribe: antes de comprobarlo, `IChangeLog.FlushAsync()` (o se lee 
 ## Páginas
 
 Las páginas se abren por su tipo, como en la web, y se usan por su metadato (`TestPage<TPage>`). No hace falta la
-interfaz: la ficha es la misma `CardSession` de `DotFoundry.Runtime` que usa `CardView` (Shiruka, 13/11/2026), así que el
+interfaz: la ficha es la misma `CardSession` de `DotFoundry.Runtime` que usa `CardView` (13/11/2026), así que el
 guardado se comporta igual.
 
 ### Ficha

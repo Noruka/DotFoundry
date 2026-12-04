@@ -17,7 +17,7 @@ El prefijo de las bases de entorno es `PlatformOptions.EnvironmentDatabasePrefix
 
 - Una tabla es `<esquema de la extensión>.<nombre de [Table]>`; una columna, el nombre de `[Field]`. Todo en snake_case
   (`^[a-z][a-z0-9_]*$`, validado por `Identifiers` y por el analizador: `DF0001`–`DF0003`).
-- El nombre físico **es** la identidad (Shiruka, 10/10/2026): renombrar la clase o la propiedad no cambia nada en la base
+- El nombre físico **es** la identidad (10/10/2026): renombrar la clase o la propiedad no cambia nada en la base
   de datos; cambiar el nombre físico es otra tabla o columna, y los datos se migran con el paso de actualización.
 - Una extensión de tabla es una tabla compañera con el **mismo nombre** que la tabla base, en el esquema de quien extiende.
 - Claves foráneas de relación: `fk_<tabla>_<campo>`; las de extensión de tabla, por `system_id` con borrado en cascada.
@@ -144,9 +144,9 @@ pantalla (12/11/2026, puntos 2.4 y 2.7 del repaso del sistema base):
 | Atributo | Tipos | Qué hace | Error si no se cumple |
 | --- | --- | --- | --- |
 | `[MaxLength(n)]` (DataAnnotations) | `string` | Crea `varchar(n)` y rechaza un texto de más de `n` caracteres | «The length of the string is 60, but it must be less than or equal to 50 characters. Value: …» |
-| `[NotBlank]` | solo texto | Rechaza el texto vacío o de solo espacios. En un número el 0 es su valor por defecto, no un vacío (Shiruka, 12/11/2026) | «Name must have a value.» |
+| `[NotBlank]` | solo texto | Rechaza el texto vacío o de solo espacios. En un número el 0 es su valor por defecto, no un vacío (12/11/2026) | «Name must have a value.» |
 | `[MinValue(x)]` / `[MaxValue(x)]` | numéricos y fechas | Rechaza un valor fuera del límite. `x` es un número o, para un `decimal` exacto o una fecha, texto invariante (`"0.01"`, `"2020-01-01"`) | «The value 120 is too large. The maximum value allowed is 100.» (y «too small … minimum») |
-| `[DecimalPlaces(min, max)]` | `decimal`, `double` | Redondea a `max` decimales al validar y al guardar, sin aviso (Shiruka, 12/11/2026); la UI muestra al menos `min` | — |
+| `[DecimalPlaces(min, max)]` | `decimal`, `double` | Redondea a `max` decimales al validar y al guardar, sin aviso (12/11/2026); la UI muestra al menos `min` | — |
 | `[BlankZero]` | numéricos | La UI pinta vacío el 0 (lista, FactBox, cabecera de FastTab, widgets, planificación); la tabla y la API guardan 0 | — |
 
 ```csharp
@@ -238,7 +238,7 @@ volver a escribirlos: el volumen entra en las copias de seguridad ([despliegue](
 ## Campos JSON (jsonb)
 
 Un campo de tipo `System.Text.Json.JsonDocument` es una columna `jsonb` de PostgreSQL con un documento JSON de la forma
-que decida la extensión (19/10/2026, Shiruka: el framework solo da el tipo y el filtrado; lo que la extensión guarde
+que decida la extensión (19/10/2026: el framework solo da el tipo y el filtrado; lo que la extensión guarde
 dentro es cosa suya):
 
 ```csharp

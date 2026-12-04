@@ -1,6 +1,6 @@
 # Centro de administración
 
-El centro de administración (Shiruka, 26/11/2026) es una aplicación aparte dentro del host, en `/admin`, donde se
+El centro de administración (26/11/2026) es una aplicación aparte dentro del host, en `/admin`, donde se
 administra la plataforma: entornos, organizaciones, sus miembros, los clientes de la API, las operaciones de la
 plataforma y, para su personal, los usuarios de toda la plataforma. Cada entorno sigue teniendo lo suyo (extensiones,
 empresas, usuarios y roles del entorno, trabajos de sus extensiones) en su propia dirección `/{organización}/{entorno}/`.
@@ -45,7 +45,7 @@ Lo que puede cada nivel:
   proveedor (Hub u Oidc); la acción **Unlink sign-in** la olvida (cierra sus sesiones y la próxima entrada vuelve a
   enlazar por el correo, por ejemplo al cambiar de proveedor).
 
-Las extensiones se instalan **por entorno** (Shiruka): siguen en la página *Extensions* de cada entorno, que abren el
+Las extensiones se instalan **por entorno**: siguen en la página *Extensions* de cada entorno, que abren el
 personal de la plataforma y los propietarios de su organización (`PlatformErrors.ManagesEnvironment`), igual que
 *Extension gallery*, que instala desde las galerías configuradas aquí. Un propietario ve lo instalado y los informes,
 pero **subir, validar, instalar, actualizar, desinstalar o borrar** un paquete es solo del personal (`Administrator`;
@@ -104,7 +104,7 @@ existe, salvo con el Hub) y quitarlo lo saca de la organización y de sus roles 
 Un propietario recibe el rol del sistema `Superuser` (con el conjunto `SUPER`) en cada entorno de su organización: al
 hacerse propietario, al crearse un entorno nuevo (`SecurityLifecycleEvents`, un `IEnvironmentLifecycleEvents` que llama
 `ControlPlaneService`) y, con el Hub, al iniciar sesión. Se apunta en `owner_default_grant`, así que si alguien se lo quita
-dentro del entorno no vuelve solo (Shiruka). Borrar un entorno o una organización se lleva sus asignaciones, y la
+dentro del entorno no vuelve solo. Borrar un entorno o una organización se lleva sus asignaciones, y la
 organización también sus roles y conjuntos propios.
 
 ## Miembros: Local y Hub
@@ -114,7 +114,7 @@ La pertenencia vive en el plano de control, `dotfoundry_control.customer_member`
 
 - **Local** (por defecto): `OrganizationEnvironmentMembership` deja entrar en un entorno a los miembros de su
   organización y al personal de la plataforma; un cliente de la API, solo en los de su organización.
-- **Hub**: todo el mundo entra por el Hub (no hay inicio de sesión local de emergencia; Shiruka). `HubUsers` copia las
+- **Hub**: todo el mundo entra por el Hub (no hay inicio de sesión local de emergencia). `HubUsers` copia las
   organizaciones del token (y del aviso `user.accepted`) a `customer_member` con origen *External* (`MemberSource.External`; el modo Oidc con claim de organizaciones hace lo mismo con `ExternalUsers`): añade, cambia el papel
   (`owner` y `admin` son propietarios) y quita lo que el Hub ya no da. La pertenencia sigue comprobándose por los claims
   (`ClaimEnvironmentMembership`). El Hub no tiene API de clientes máquina a máquina, así que los clientes de la API

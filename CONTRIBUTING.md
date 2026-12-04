@@ -4,8 +4,12 @@ Thanks for wanting to improve DotFoundry. The project is open source under the [
 to the framework are made here, in the public repository, so that they reach every instance. Extensions you write with
 `DotFoundry.Sdk` are yours and do not need to be published.
 
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Before you start
 
+- Questions and ideas go to [Discussions](https://github.com/Noruka/DotFoundry/discussions); bugs and concrete
+  proposals to [issues](https://github.com/Noruka/DotFoundry/issues/new/choose).
 - For a large change (a new feature, an SDK change, anything that touches the schema or security), open an issue first
   describing the problem and the proposal, so you do not work on something that will not fit.
 - Security issues do **not** go in a public issue: follow [SECURITY.md](SECURITY.md).
@@ -20,8 +24,9 @@ dotnet run --project src/DotFoundry.Host.AppHost      # PostgreSQL 18 and the we
 DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet test --project tests/DotFoundry.Tests
 ```
 
-There is no continuous integration: run the tests before opening the pull request and, if you touch screens, the
-matching browser walkthroughs in `tests/e2e`.
+Every pull request runs the CI workflow (build, tests against PostgreSQL 18 and packing); it has to pass before the
+pull request is merged. Run the tests locally first and, if you touch screens, the matching browser walkthroughs in
+`tests/e2e`, which CI does not run.
 
 ## Code rules
 
@@ -43,3 +48,5 @@ The full rules are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md). The on
 - By submitting a pull request you agree that your contribution is published under the project's MPL-2.0 license (or
   MIT-0 if it is in `templates/` or `tests/Fixtures/`).
 - Do not include secrets, real connection strings or customer data.
+- A change that breaks the SDK for existing extensions adds a line to [CHANGELOG.md](CHANGELOG.md) under
+  *Unreleased*, saying what an extension has to change.

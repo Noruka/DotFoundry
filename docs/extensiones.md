@@ -6,7 +6,7 @@ Se distribuye como un `.nupkg` corriente (`dotnet pack`), cuyo **id de paquete e
 
 ## Direcciones, navegación y guardado
 
-Cada página tiene su dirección legible (Shiruka, 10/10/2026) y abrir cualquier detalle **navega** a ella: el botón atrás del
+Cada página tiene su dirección legible (10/10/2026) y abrir cualquier detalle **navega** a ella: el botón atrás del
 navegador vuelve a la página anterior y un enlace se puede compartir o recargar. Una lista es su caption en minúsculas y
 con guiones (`/customers`, `/customers-scroll`, `/sales-invoices`); la ficha de una fila es la lista más la clave del
 registro (`/customers/C0001`; una clave compuesta, un tramo por campo; sin clave propia, el `SystemId`); una fila nueva,
@@ -28,7 +28,7 @@ primera) y *Detalle* navegan a la dirección de la ficha (la de su propia lista:
 ofrece *New*. Junto a `CardPage<T>()`, hacia algo que no es una ficha o con un campo que no tiene el tipo de la clave es
 `DF0111`.
 
-La ficha **se guarda sola** (Shiruka, 10/10/2026 y 17/10/2026), sin botón *Save*: al salir de un campo el
+La ficha **se guarda sola** (10/10/2026 y 17/10/2026), sin botón *Save*: al salir de un campo el
 valor pasa por `OnValidate` y, si se acepta, **queda en el registro** (las variables de la página se recalculan); si no,
 el error queda bajo el campo y lo escrito no se pierde. El registro se **escribe** (`Modify`) cuando hace falta:
 
@@ -65,7 +65,7 @@ como insignia o barra se edita con el control por defecto de su tipo.
 ### Inserción en línea (`DelayedInsert`)
 
 Por defecto **New** abre la ficha. Una lista o subpágina de lista puede declarar que sus filas nuevas se crean **en el
-propio grid** con `DelayedInsert` (Shiruka, 11/10/2026):
+propio grid** con `DelayedInsert` (11/10/2026):
 
 ```csharp
 [Page(UsageCategory.Lists, DelayedInsert = true), Caption("Customer Comments")]
@@ -115,7 +115,7 @@ public int EntryNo { get; set; }
 ```
 
 Solo en un campo de la **clave primaria** (`[Key]`, sola o compuesta: las líneas de un documento con `DocumentNo` +
-`LineNo`), solo de tipo **`int`** y solo uno por tabla (Shiruka, 11/10/2026); cualquier otro uso es `DF0070`, en el
+`LineNo`), solo de tipo **`int`** y solo uno por tabla (11/10/2026); cualquier otro uso es `DF0070`, en el
 analizador y al compilar los metadatos. El campo no se edita: la ficha y la lista lo muestran vacío hasta que la fila se
 inserta y entonces con su número, y una fila nueva no espera a que tenga valor (la ficha la inserta al aceptar el primer
 campo si el resto de la clave está completo). Un número dado a mano en código se respeta (importaciones). El contador es
@@ -133,7 +133,7 @@ que se deja fuera y por qué, está en [`docs/componentes.md`](componentes.md).
 
 ## Subpáginas, FactBoxes y panel de filtros
 
-Una página puede colocar otras dentro (Shiruka, 10/10/2026):
+Una página puede colocar otras dentro (10/10/2026):
 
 - **`ListPartPage<T>`** (ListPart): una lista que se muestra dentro de otra página. En una ficha va en el contenido, debajo
   de los grupos, con `card.Part<CustomerContactsPart>()`; en el panel lateral derecho, con `FactBox<T>()`. Se enlaza con el
@@ -307,7 +307,7 @@ página declara:
 - En una ficha, los grupos y los campos de cada grupo, y las subpáginas (`Part<T>()`).
 - En las dos, los FactBoxes, también los del sistema (adjuntos y visor).
 
-Solo se muestra lo que la página declara (Shiruka, 13/11/2026): no se añaden campos de la tabla que el código no puso. Lo
+Solo se muestra lo que la página declara (13/11/2026): no se añaden campos de la tabla que el código no puso. Lo
 que el código marca `Hidden()` empieza oculto y el usuario lo puede mostrar; la clave, los campos `[Required]` y lo marcado
 `Locked()` no se ocultan nunca:
 
@@ -430,7 +430,7 @@ links.Create<AccountHierarchy>(new Dictionary<string, string> { ["No"] = "NW-100
 - El enlace es `https://…/{tenant}/{entorno}/embed/{página}?t=…`. El token va cifrado y firmado con Data Protection (las claves
   de `DOTFOUNDRY_KEYS_PATH`) y lleva el entorno, la empresa, la página, el registro o los filtros, el cliente que lo pidió y sus
   roles. Dura 10 minutos si no se dice otra cosa, como mucho una hora. Al abrirlo se canjea y se quita de la dirección.
-- Solo lo pide un cliente de la API (decisión de Shiruka, 13/11/2026): la página incrustada ve lo que dejan leer los roles
+- Solo lo pide un cliente de la API (13/11/2026): la página incrustada ve lo que dejan leer los roles
   de ese cliente y es de **solo lectura** aunque esos roles den más (sin acciones, sin abrir filas, sin mover nodos).
 - La ficha incrustada pinta sus grupos y sus subpáginas; no lleva FactBoxes, adjuntos ni el visor, porque la descarga de
   archivos exige sesión.
@@ -518,7 +518,7 @@ atributos, mensajes y caminos en [datos.md, «Propiedades de campo»](datos.md#p
 ## Enumerados extensibles
 
 Un campo con un conjunto de valores que otras extensiones pueden ampliar se declara con `ExtensibleEnum<T>`
-(Shiruka, 13/11/2026 y 20/11/2026). Es una clase sellada con un campo
+(13/11/2026 y 20/11/2026). Es una clase sellada con un campo
 `public static readonly` por valor; el nombre del valor es el del campo y el número que se le da, su **ordinal**, que es lo
 que se guarda en la base de datos:
 
@@ -548,13 +548,13 @@ public static class FleetCustomerStatus
 }
 ```
 
-- **Cuándo usar cada uno** (Shiruka, 20/11/2026): un conjunto cerrado que nadie más debe ampliar, o un `[Flags]`, sigue
+- **Cuándo usar cada uno** (20/11/2026): un conjunto cerrado que nadie más debe ampliar, o un `[Flags]`, sigue
   siendo un `enum` de C#; lo que otra extensión pueda querer ampliar es un `ExtensibleEnum`. Todo `ExtensibleEnum` se puede
   ampliar.
 - **Valores**: cada valor es una única instancia, así que `==` compara valores (también en LINQ: `c.Status == CustomerStatus.Closed`
   se traduce a SQL por el ordinal). `[Caption]`, `[Style]` y `[Obsoleted]` se ponen en el campo como en un `enum`; un valor
   obsoleto se sigue leyendo y mostrando, pero no se ofrece al elegir.
-- **Ordinales**: los elige quien declara el valor. Solo se comprueba que no se repitan (Shiruka, 20/11/2026: sin tramos
+- **Ordinales**: los elige quien declara el valor. Solo se comprueba que no se repitan (20/11/2026: sin tramos
   por extensión): dos valores con el mismo ordinal o el mismo nombre en un entorno impiden instalar la segunda extensión
   (`DF0171`, `DF0172`). Conviene que cada extensión use números altos y propios (50000, 50001…) para no chocar con otras.
 - **Valores desconocidos**: si se desinstala la extensión que añadía un valor, sus filas conservan el ordinal. Se leen como
@@ -583,7 +583,7 @@ Detalle de cómo se guarda en [datos.md, «Enumerados»](datos.md#enumerados); r
 ## Acceso a datos: ganchos y consultas
 
 El código de una extensión lee y escribe con `IDataContext` (acciones, suscriptores, jobs, instalación y ganchos de tabla),
-siempre dentro de la transacción de la acción (Shiruka, 15/10/2026, puntos 10 y 16 del plan SaaS):
+siempre dentro de la transacción de la acción (15/10/2026, puntos 10 y 16 del plan SaaS):
 
 - **Consultas LINQ** con `Query<T>()`. Ven los cambios pendientes: antes de ejecutar una consulta, lo añadido, cambiado o
   borrado y aún sin escribir se guarda dentro de la misma transacción, así que no hace falta `SaveChangesAsync` entre un cambio y la consulta que lo cuenta. `SaveChangesAsync`
@@ -667,7 +667,7 @@ if (++batch % 500 == 0) await data.CommitAsync(cancellationToken);
 
 ## Configuración y series numéricas
 
-Shiruka, 15/10/2026 (puntos 14 y 8 del plan SaaS): tablas de configuración y series de números.
+15/10/2026 (puntos 14 y 8 del plan SaaS): tablas de configuración y series de números.
 
 - **Tabla de configuración**: una clase que hereda de `SetupTable` (con `[Table]` como cualquier otra) tiene una sola fila
   por empresa; su clave es `PrimaryKey`, heredada y siempre vacía (otro `[Key]` es `DF0080`). El código la lee con
@@ -713,7 +713,7 @@ public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
 
 ## Archivos: adjuntos y campos `[Media]`
 
-Shiruka, 15/10/2026 (punto 9 del plan SaaS). Los archivos de un entorno van a su almacenamiento (disco local o un servicio
+15/10/2026 (punto 9 del plan SaaS). Los archivos de un entorno van a su almacenamiento (disco local o un servicio
 compatible con S3, según el despliegue: [despliegue](despliegue.md#archivos-disco-local-o-s3)), nunca a la fila, y viajan
 con él al copiarlo a un sandbox.
 
@@ -779,7 +779,7 @@ public async Task AttachSummary(Ticket ticket, IFileStorage files)
 ## Registro de cambios
 
 20/11/2026 (punto 3.6 del repaso). Un registro de cambios **siempre activo**: toda tabla de
-PostgreSQL de toda extensión deja constancia de lo que cambia, sin configurar nada (Shiruka, 13/11/2026). Cada cambio
+PostgreSQL de toda extensión deja constancia de lo que cambia, sin configurar nada (13/11/2026). Cada cambio
 confirmado deja entradas en la tabla de sistema `dotfoundry.change_log_entry` del entorno:
 
 | Cambio | Entradas |
@@ -844,7 +844,7 @@ hace falta una secuencia compartida y el orden por clave es el de captura.
 
 ## Páginas API (OData v4)
 
-Shiruka, 15/10/2026 (punto 4 del plan SaaS). Una clase
+15/10/2026 (punto 4 del plan SaaS). Una clase
 `ApiPage<T>` con `[ApiPage]` publica una tabla por OData v4 para integraciones (BI, Power Automate, otro ERP). Solo sale
 lo que declara `Build`, con el nombre que se le da; nada de exponer una tabla entera por defecto.
 
@@ -916,7 +916,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "https://host/default/production/api/n
 
 ### Lotes: `$batch`
 
-Shiruka, 13/11/2026 (punto 6.1 del repaso del sistema base). `POST …/api/{publisher}/{group}/{version}/$batch` con el
+13/11/2026 (punto 6.1 del repaso del sistema base). `POST …/api/{publisher}/{group}/{version}/$batch` con el
 formato JSON de OData 4.01 (`Content-Type: application/json`; `multipart/mixed` no se admite y responde 415). Cada
 operación es una petición de la misma API con `id`, `method` (`GET`, `POST`, `PATCH`, `DELETE`), `url` (relativa a la
 ruta, empezando por `/` o absoluta, pero siempre de este entorno), `headers` y `body`:
@@ -948,7 +948,7 @@ ruta, empezando por `/` o absoluta, pero siempre de este entorno), `headers` y `
 
 ### Suscripciones a cambios (webhooks)
 
-Shiruka, 13/11/2026 (punto 6.1). Un cliente de la API pide que se le avise cuando cambia un
+13/11/2026 (punto 6.1). Un cliente de la API pide que se le avise cuando cambia un
 conjunto de una empresa y la plataforma le hace un `POST` con lo que cambió. La dirección es fija por entorno:
 `/{tenant}/{entorno}/api/v1.0/subscriptions`.
 
@@ -998,7 +998,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 ## Páginas dinámicas: Visible, Editable y variables por fila
 
 Campos visibles o editables según la fila y variables de página calculadas al leer cada registro
-(Shiruka, 15/10/2026, puntos 13 y 15). Todo se evalúa en el servidor sobre la fila cargada; no hay JavaScript.
+(15/10/2026, puntos 13 y 15). Todo se evalúa en el servidor sobre la fila cargada; no hay JavaScript.
 
 ```csharp
 public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunity>
@@ -1263,7 +1263,7 @@ acción se revierte, no sale. El buzón lo elige el administrador en la configur
 Una tabla cuyos datos no están en la base de datos del entorno (los usuarios de Identity, los entornos del plano de
 control, los trabajos de Hangfire) se declara **virtual** (así son
 *Users*, *Companies* o *Permission sets*), y sus filas las da un **origen**. Así las pantallas de sistema son páginas normales: lista, ficha,
-acciones, filtros, vistas, dirección propia y Ctrl+K (Shiruka, 15/10/2026).
+acciones, filtros, vistas, dirección propia y Ctrl+K (15/10/2026).
 
 ```csharp
 [Table("platform_environment", Type = TableType.Virtual), Caption("Environment")]
@@ -1361,7 +1361,7 @@ por válido, se instala solo.
 
 ## Dependencias y versiones
 
-Dependencias y versiones de una extensión (punto 5.1 del repaso, 13/11/2026; Shiruka aprobó las respuestas por defecto):
+Dependencias y versiones de una extensión (punto 5.1 del repaso, 13/11/2026; respuestas por defecto del plan):
 
 ```csharp
 [assembly: Extension("northwind.helpdesk", Name = "Northwind Helpdesk", Dependencies = ["northwind.crm>=1.0"])]
@@ -1478,7 +1478,7 @@ public class SalesManagerRoleCenter : RoleCenter
   que se ve la extensión (no se sobrescribe después); `IsDefault` lo hace el perfil de los usuarios sin perfil, si
   no había ya uno por defecto. Un entorno nuevo, sin extensiones, ya tiene uno: `ADMINISTRATOR` («Platform
   Administrator», `DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`), con información técnica del entorno (extensiones
-  instaladas y pendientes, empresas, perfiles y enlaces a las páginas del sistema; Shiruka, 25/11/2026). Por eso
+  instaladas y pendientes, empresas, perfiles y enlaces a las páginas del sistema). Por eso
   instalar después una extensión con `IsDefault` no cambia el inicio de quien no ha elegido perfil.
 - **Perfiles**: `dotfoundry.profile` (código, caption, Role Center, por defecto) se administra desde la página
   **Profiles** (`Ctrl+K`, grupo Administration). Cada usuario elige el suyo en el desplegable de la derecha del inicio
@@ -1826,7 +1826,7 @@ cualquier consulta de `IDataContext`. Sobre una consulta en memoria (pruebas, ta
 
 ## Fase 3: extensibilidad entre extensiones
 
-Lo que hace que una extensión pueda construirse sobre otra sin tocarla (Shiruka, 10/10/2026). La muestra completa es `tests/Fixtures/Fabrikam.Vehicles`, que extiende `Customer` de `tests/Fixtures/Acme.Customers`; su recorrido en el navegador es `tests/e2e/extensibility.mjs`. Los errores de metadatos de esta fase son `DF0050` a `DF0055`.
+Lo que hace que una extensión pueda construirse sobre otra sin tocarla (10/10/2026). La muestra completa es `tests/Fixtures/Fabrikam.Vehicles`, que extiende `Customer` de `tests/Fixtures/Acme.Customers`; su recorrido en el navegador es `tests/e2e/extensibility.mjs`. Los errores de metadatos de esta fase son `DF0050` a `DF0055`.
 
 ### Extensiones de tabla
 
@@ -2311,11 +2311,11 @@ Muestra: «Time Journal» y «Time Journal Batches» en Northwind.Projects 1.2 (
 
 ## Diagramas (`DiagramPage<T>`)
 
-Una página de diagrama (Shiruka, 10/10/2026) pinta las filas de una tabla como nodos y las relaciones entre ellas como
+Una página de diagrama (10/10/2026) pinta las filas de una tabla como nodos y las relaciones entre ellas como
 flechas, con [Z.Blazor.Diagrams](https://github.com/Blazor-Diagrams/Blazor.Diagrams) (MIT) como motor del lienzo. Se
 declara como cualquier otra página: la extensión solo referencia `DotFoundry.Sdk`, y el nodo se pinta con componentes
 de Blueprint (`BbItem` con icono, título, subtítulo, insignias y los campos elegidos; la etiqueta de un enlace es un
-`BbBadge`). Todo lo que se ve y lo que puede hacer el usuario se declara en el `Build` (Shiruka, 11/10/2026): qué muestra
+`BbBadge`). Todo lo que se ve y lo que puede hacer el usuario se declara en el `Build` (11/10/2026): qué muestra
 cada nodo y con qué forma, cómo se pintan las flechas, cómo se colocan los nodos y con cuánto aire, el zoom y los permisos.
 
 ```csharp

@@ -1,14 +1,14 @@
 # Extensiones de ejemplo: apps SaaS con DotFoundry
 
 Las extensiones de ejemplo se publican en su propio repositorio,
-[DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) (Shiruka, 04/12/2026: tres repositorios, el código
+[DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) (04/12/2026: tres repositorios, el código
 de DotFoundry, los ejemplos y la plantilla de extensión). Allí referencian el paquete `DotFoundry.Sdk` de NuGet, como
 cualquier extensión. Este repositorio guarda una **copia de prueba** en `tests/Fixtures/` con referencias a los
 proyectos de `src/`: las pruebas del núcleo y los recorridos de `tests/e2e` las usan para ejercitar el framework entero,
 y no se publican.
 
 Cinco extensiones, `Northwind.*`, construyen apps SaaS de dominios distintos con solo el SDK, para validar hasta dónde
-llega el framework (Shiruka, 15/10/2026: «la idea es poder crear casi cualquier tipo de app web SaaS con este
+llega el framework (15/10/2026: «la idea es poder crear casi cualquier tipo de app web SaaS con este
 framework»). No son la muestra didáctica (esa sigue siendo `Acme.Customers`, con `Fabrikam.Vehicles` para la fase 3):
 son apps completas que se apoyan unas en otras, con datos de partida, permisos, jobs y un Role Center por perfil. Lo que
 no se pudo hacer con el SDK está en [Huecos del framework](#huecos-del-framework).
@@ -23,7 +23,7 @@ prueba puede llevar más de lo que enseña la publicada si una prueba lo necesit
 
 ## Cómo se cargan
 
-Ninguna muestra viene con el host (Shiruka, 25/11/2026: «prefiero que sea una extensión de sample y ya la instalarán si
+Ninguna muestra viene con el host (25/11/2026: «prefiero que sea una extensión de sample y ya la instalarán si
 quieren»): un entorno nuevo solo tiene lo del sistema, y su inicio es el del administrador, con información técnica del
 entorno. Las muestras, `Acme.Customers` incluida, se instalan como cualquier extensión:
 
@@ -118,7 +118,7 @@ Huecos pequeños que aparecieron al escribir las apps y se corrigieron en el mis
 ## Huecos del framework
 
 Lo que una app SaaS típica necesita y el SDK no da hoy, con el apaño que usan las muestras. Ordenado de más a menos
-impacto según lo visto; elegir cuáles se abordan es decisión de Shiruka.
+impacto según lo visto; elegir cuáles se abordan es decisión del mantenedor.
 
 1. **Notificaciones** (~~correo saliente~~ cubierto el 03/12/2026: buzones del entorno y `IEmail`, ver
    [Correo saliente](correo.md); el CRM manda el correo de bienvenida). Sigue sin haber avisos dentro de la app.

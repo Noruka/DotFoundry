@@ -8,6 +8,14 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Changed
+
+- The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included.
+- Users can change their profile in "My settings" as well as on the home page; administrators still set it on the user
+  card.
+- Everyone who enters an environment, platform staff included, now appears on its Users page (new system table
+  `dotfoundry.environment_user`, with a *Member* column). It grants no access or permissions.
+
 ## [0.1.1] - 2026-12-04
 
 ### Added

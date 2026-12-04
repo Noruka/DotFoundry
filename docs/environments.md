@@ -118,7 +118,8 @@ This does not replace server backups ([deployment](deployment.md#backups)).
   `SystemId` the field is enough. A shared table (`DataPerCompany = false`) can only relate to the business
   key of a per-company table through `SystemId`; otherwise, `DF0030`. A virtual table has no foreign key and is outside the rule: its lookup searches in the session's company. `TableMetadata.BusinessKey` is the key without the company.
 - System tables shared in the environment: `extension_package`, `company`, `profile`, `user_profile`,
-  `role_center_layout` (profiles and layouts are per user and environment, not per company).
+  `role_center_layout`, `environment_user` (profiles, layouts and who has entered are per user and environment, not per
+  company).
 
 ## Companies, environments and organizations as pages
 

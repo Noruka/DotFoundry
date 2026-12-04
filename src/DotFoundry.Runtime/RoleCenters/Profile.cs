@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using DotFoundry.Data;
+using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Tables;
 
@@ -19,9 +21,10 @@ public class Profile : TableEntity
     [Field("caption"), Caption("Caption")]
     public string Caption { get; set; } = string.Empty;
 
-    /// <summary>Full type name of the Role Center.</summary>
+    /// <summary>Full type name of the Role Center, chosen among the installed ones (<see cref="RoleCenterPage"/>).</summary>
     [MaxLength(300)]
     [Field("role_center"), Caption("Role Center")]
+    [TableRelation(typeof(RoleCenterPage), DisplayField = nameof(RoleCenterPage.Caption))]
     public string RoleCenter { get; set; } = string.Empty;
 
     /// <summary>Profile of users who have none assigned.</summary>
@@ -41,6 +44,32 @@ public class Profile : TableEntity
         TestField(RoleCenter, nameof(RoleCenter));
         if (string.IsNullOrWhiteSpace(Caption)) Caption = Code;
     }
+}
+
+/// <summary>
+/// A Role Center page of the environment's model, from any installed extension: what a profile can open. Its key is the
+/// page's full type name, the value stored in <see cref="Profile.RoleCenter"/>.
+/// </summary>
+[Table("role_center_page", Type = TableType.Virtual), Caption("Role Center Page")]
+public class RoleCenterPage : TableEntity
+{
+    [Key, MaxLength(300), Field("name"), Caption("Page")]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(250), Field("caption"), Caption("Caption")]
+    public string Caption { get; set; } = string.Empty;
+
+    [MaxLength(200), Field("extension_name"), Caption("Extension")]
+    public string ExtensionName { get; set; } = string.Empty;
+}
+
+/// <summary>The Role Centers of the current model, by caption.</summary>
+public sealed class RoleCenterPageSource(IMetadataModelProvider models) : TableSource<RoleCenterPage>
+{
+    public override Task<IReadOnlyList<RoleCenterPage>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<RoleCenterPage>>([.. models.Current.RoleCenters
+            .Select(r => new RoleCenterPage { Name = r.Name, Caption = r.Caption, ExtensionName = r.Extension.Name })
+            .OrderBy(r => r.Caption, StringComparer.CurrentCultureIgnoreCase)]);
 }
 
 /// <summary>The profile assigned to each user; without a row, the default profile.</summary>

@@ -118,7 +118,8 @@ Esto no sustituye a las copias de seguridad del servidor ([despliegue](deploymen
   `SystemId` basta el campo. Una tabla compartida (`DataPerCompany = false`) solo puede relacionarse con la clave de
   negocio de una tabla por empresa por `SystemId`; si no, `DF0030`. Una tabla virtual no tiene clave foránea y queda fuera de la regla: su lookup busca en la empresa de la sesión. `TableMetadata.BusinessKey` es la clave sin la empresa.
 - Tablas de sistema compartidas en el entorno: `extension_package`, `company`, `profile`, `user_profile`,
-  `role_center_layout` (perfiles y disposiciones son por usuario y entorno, no por empresa).
+  `role_center_layout`, `environment_user` (perfiles, disposiciones y quién ha entrado son por usuario y entorno, no por
+  empresa).
 
 ## Empresas, entornos y organizaciones como páginas
 

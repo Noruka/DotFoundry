@@ -106,13 +106,14 @@ public abstract class AdministratorSource<TEntity>(SecurityHere here) : TableSou
 }
 
 /// <summary>
-/// The users of an environment: the members of its organization, with their profile here and the roles they have in
-/// the environment. Adding one makes them a member (and creates the user if it does not exist); removing one takes them
-/// out of the organization, not the platform. With external organizations (the Hub, or Oidc with a claim) the list is
+/// The users of an environment: the members of its organization plus anyone else who has entered it (platform staff,
+/// <see cref="EnvironmentUsers"/>), with their profile here and the roles they have in the environment. Adding one makes
+/// them a member (and creates the user if it does not exist); removing one takes them out of the organization, not the
+/// platform. With external organizations (the Hub, or Oidc with a claim) the list is
 /// the provider's and only profile, language and region change; with external sign-in there are no passwords (DF0364).
 /// </summary>
 public sealed class PlatformUserSource(UserService users, SecurityDbContext db, RoleCenterService roleCenters, ICurrentUser me, SecurityHere here,
-    OrganizationMembers members, RoleAssignments assignments) : AdministratorSource<PlatformUser>(here)
+    OrganizationMembers members, RoleAssignments assignments, EnvironmentUsers entered) : AdministratorSource<PlatformUser>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
@@ -120,7 +121,8 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
     {
         var organization = Here.Organization;
         var memberships = organization is null ? null : members.Of(organization).ToDictionary(m => m.UserId);
-        var summaries = (await users.ListAsync(cancellationToken)).Where(u => memberships is null || memberships.ContainsKey(u.Id));
+        var visitors = organization is null ? null : await entered.ListAsync(cancellationToken);
+        var summaries = (await users.ListAsync(cancellationToken)).Where(u => memberships is null || memberships.ContainsKey(u.Id) || visitors!.Contains(u.Id));
         var cultures = await db.Users.AsNoTracking().Select(u => new { u.Id, u.Language, u.Region }).ToDictionaryAsync(u => u.Id, cancellationToken);
         var profiles = await roleCenters.ListUserProfilesAsync(cancellationToken);
         return [.. summaries.Select(u => new PlatformUser
@@ -128,6 +130,7 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
             SystemId = u.Id, Email = u.Email, DisplayName = u.DisplayName, UserCode = u.UserCode, Locked = u.Locked,
             Roles = Join(organization is null ? u.Roles : u.Roles.Union(assignments.RolesIn(u.Id, organization, Here.Environment.Name)).Order(StringComparer.Ordinal)),
             OrganizationRole = memberships?.GetValueOrDefault(u.Id)?.Role ?? OrganizationRole.Member,
+            IsMember = memberships is null || memberships.ContainsKey(u.Id),
             SignsInExternally = Here.ExternalSignIn, ProfileCode = profiles.GetValueOrDefault(u.Id), Language = cultures.GetValueOrDefault(u.Id)?.Language, Region = cultures.GetValueOrDefault(u.Id)?.Region,
         })];
     }
@@ -174,10 +177,14 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
             await members.ForgetUserAsync(row.SystemId, cancellationToken);
             return;
         }
-        OrganizationMemberSource.RequireAnotherOwner(members, organization, row.SystemId);
-        await members.RemoveAsync(organization, row.SystemId, cancellationToken);
-        await assignments.ForgetMemberAsync(row.SystemId, organization, cancellationToken);
+        if (members.IsMember(row.SystemId, organization))
+        {
+            OrganizationMemberSource.RequireAnotherOwner(members, organization, row.SystemId);
+            await members.RemoveAsync(organization, row.SystemId, cancellationToken);
+            await assignments.ForgetMemberAsync(row.SystemId, organization, cancellationToken);
+        }
         await roleCenters.ForgetUserAsync(row.SystemId, cancellationToken);
+        await entered.ForgetAsync(row.SystemId, cancellationToken);
     }
 
     /// <summary>
@@ -809,7 +816,7 @@ public sealed class PlatformRegionSource : TableSource<PlatformRegion>
 
 /// <summary>The settings of whoever opens it: a single row, their own. Anyone signed in.</summary>
 public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFoundry.Runtime.UserTimeZone zone, AccountSecurity accounts,
-    Microsoft.Extensions.Configuration.IConfiguration configuration) : TableSource<UserSettings>
+    Microsoft.Extensions.Configuration.IConfiguration configuration, RoleCenterService roleCenters, EnvironmentAccessor session) : TableSource<UserSettings>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Modify;
 
@@ -818,9 +825,11 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
         var user = await users.FindAsync(me.UserId);
         // The key is only shown during setup: once enabled it is no longer needed and is not shown again.
         var pending = user is { TwoFactorEnabled: false } ? await accounts.AuthenticatorAsync(user, UserSettingsCard.Issuer(configuration)) : null;
+        var inEnvironment = !session.Current.IsControlPlane;
+        var profile = inEnvironment ? (await roleCenters.ListUserProfilesAsync(cancellationToken)).GetValueOrDefault(me.UserId) : null;
         return [new UserSettings
         {
-            UserName = user?.Email ?? me.DisplayName, Language = UserCultures.Language(user?.Language), Region = UserCultures.Region(user?.Region),
+            UserName = user?.Email ?? me.DisplayName, ProfileCode = profile, HasProfiles = inEnvironment, Language = UserCultures.Language(user?.Language), Region = UserCultures.Region(user?.Region),
             TimeZone = user?.TimeZone, Example = Example(user?.Language, user?.Region),
             TwoStepVerification = user?.TwoFactorEnabled == true,
             AuthenticatorKey = pending?.Key ?? string.Empty, AuthenticatorSetup = pending?.Uri ?? string.Empty,
@@ -833,6 +842,12 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
             throw new PlatformException(T("Only a signed-in user has settings."));
         await users.SetCultureAsync(me.UserId, string.IsNullOrWhiteSpace(row.Language) ? null : row.Language, string.IsNullOrWhiteSpace(row.Region) ? null : row.Region);
         await users.SetTimeZoneAsync(me.UserId, row.TimeZone);
+        if (!session.Current.IsControlPlane)
+        {
+            var profile = string.IsNullOrWhiteSpace(row.ProfileCode) ? null : row.ProfileCode.Trim();
+            if (profile != (await roleCenters.ListUserProfilesAsync(cancellationToken)).GetValueOrDefault(me.UserId))
+                await roleCenters.SetUserProfileAsync(me.UserId, profile, cancellationToken);
+        }
         // The time zone applies to this session right away; language and region with "Apply" (reload with the culture
         // cookie).
         zone.Preferred = string.IsNullOrWhiteSpace(row.TimeZone) ? null : row.TimeZone.Trim();

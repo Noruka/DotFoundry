@@ -69,6 +69,13 @@ public class PlatformUser : TableEntity
     /// <summary>The user's role in the environment's organization.</summary>
     [Field("organization_role"), Caption("Organization role")]
     public DotFoundry.ControlPlane.OrganizationRole OrganizationRole { get; set; }
+
+    /// <summary>
+    /// Whether the user is a member of the environment's organization; the others (platform staff) are listed because
+    /// they have entered the environment.
+    /// </summary>
+    [Field("is_member"), Caption("Member")]
+    public bool IsMember { get; set; }
 }
 
 /// <summary>Where a role assigned from an environment applies.</summary>
@@ -391,7 +398,7 @@ public class TwoStepCode : TableEntity
 }
 
 /// <summary>
-/// The "My settings" of whoever opens it: their language and region. A single row, the current user's; any signed-in
+/// The "My settings" of whoever opens it: their profile, language and region. A single row, the current user's; any signed-in
 /// user can open it (LOGIN permission set).
 /// </summary>
 [Table("user_settings", Type = TableType.Virtual), Caption("My Settings")]
@@ -399,6 +406,18 @@ public class UserSettings : SetupTable
 {
     [MaxLength(256), Field("user_name"), Caption("User")]
     public string UserName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The user's profile (Role Center) in this environment, the same one the administrator sets on the user card.
+    /// Empty: the default profile.
+    /// </summary>
+    [MaxLength(30), Field("profile_code"), Caption("Profile")]
+    [TableRelation(typeof(Profile), DisplayField = nameof(Profile.Caption))]
+    public string? ProfileCode { get; set; }
+
+    /// <summary>Whether the session is in an environment, which has profiles (the admin center has none).</summary>
+    [Field("has_profiles"), Caption("Has profiles")]
+    public bool HasProfiles { get; set; }
 
     /// <summary>Empty: the browser's language.</summary>
     [MaxLength(10), Field("language"), Caption("Language")]

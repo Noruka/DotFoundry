@@ -20,6 +20,7 @@
 @inject IServiceProvider Services
 @inject DotFoundry.Runtime.Dialogs.DialogPresenter Questions
 @inject DialogService QuestionDialogs
+@inject DotFoundry.Runtime.Platform.EnvironmentUsers EnvironmentUsers
 
 @*
     Environment shell (the admin center has its own, AdminCenterLayout): a fixed App Bar with the brand, the page
@@ -264,7 +265,11 @@
         if (Licensing.Enabled && !Session.Current.IsControlPlane)
             _graceUntil = Licensing.License(Session.Current.Name).GraceUntil;
         if (!Session.Current.IsControlPlane)
+        {
             _companies = await Companies.ListAsync();
+            // Whoever enters gets their row on the environment's Users page, platform staff included.
+            await EnvironmentUsers.RegisterAsync(User.UserId);
+        }
     }
 
     /// <summary>

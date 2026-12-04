@@ -140,6 +140,8 @@ public static class PlatformServiceCollectionExtensions
         services.AddScoped<Extensibility.ComputedFieldsRunner>();
         // Role Centers: profiles, per-user layout and widget data.
         services.AddScoped<RoleCenters.RoleCenterService>();
+        services.AddTableSource<RoleCenters.RoleCenterPage, RoleCenters.RoleCenterPageSource>();
+        services.AddScoped<Platform.EnvironmentUsers>();
         services.AddScoped<Personalization.PersonalizationService>();
         services.AddScoped<Personalization.PageBookmarkService>();
         services.AddScoped<Diagrams.DiagramService>();

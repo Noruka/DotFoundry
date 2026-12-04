@@ -782,5 +782,8 @@
   "{0}, who set the entry to ready, does not exist or cannot sign in any more. Set it to ready again.": "{0}, que puso preparada la entrada, ya no existe o no puede iniciar sesión. Vuelve a ponerla preparada.",
   "Ask before saving: the question '{0}' comes after changes were written to the database, which would stay locked while the user decides. ({1})": "Pregunta antes de guardar: la pregunta «{0}» llega después de escribir cambios en la base de datos, que quedaría bloqueada mientras el usuario decide. ({1})",
   "The question '{0}' was not answered, so nothing was done. ({1})": "La pregunta «{0}» quedó sin respuesta, así que no se hizo nada. ({1})",
-  "You are not allowed to open {0}.": "No tienes permiso para abrir {0}."
+  "You are not allowed to open {0}.": "No tienes permiso para abrir {0}.",
+  "Role Center Page": "Página de área de trabajo",
+  "Environment User": "Usuario del entorno",
+  "First entered": "Primera entrada"
 }

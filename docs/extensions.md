@@ -43,7 +43,9 @@ the error stays under the field and what you typed is not lost. The record is **
 If it cannot be written (a hook rejects it, someone changed the row), the reason is shown and you neither leave nor continue to the
 part; leaving again without changing anything discards what is pending. An indicator next to the title says *Unsaved changes*,
 *Saving…*, *Saved* or *Not saved* (with an error). Reloading or closing the tab with unwritten changes makes the browser
-ask first (`NavigationLock`): a full reload does not go through the app and would lose what is pending.
+ask first (`NavigationLock`): a full reload does not go through the app and would lose what is pending. An action that
+reloads the page (`Hyperlink` to an address of this site) writes what is pending first and waits for the browser to
+disarm that prompt, so it does not ask.
 
 A new row is **inserted as soon as its key is complete** (when leaving the key field, the default
 behavior) and the address changes to the row's without unmounting the card; if the insert fails (a relation without a value, a hook),
@@ -1481,7 +1483,7 @@ public class SalesManagerRoleCenter : RoleCenter
   dates, which are recalculated on each load), also on calculated fields (`[FlowField]`, like `%me` in an
   `Exist`), and aggregates (`Count`, `Sum`, `GroupBy`) are calculated in SQL.
 - **Role Center**: `RoleCenter` with `Build`, which places widgets on a 12-column grid (`At`, `Size`; without `At`
-  they are placed from left to right). The `[Profile]` on the class creates the profile in `dotfoundry.profile` the first time
+  they are placed from left to right; a widget that would cover one placed before it moves down until it is clear). The `[Profile]` on the class creates the profile in `dotfoundry.profile` the first time
   the extension is seen (it is not overwritten afterwards); `IsDefault` makes it the profile for users without a profile, if
   there was no default one already. A new environment, with no extensions, already has one: `ADMINISTRATOR` ("Platform
   Administrator", `DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`), with technical information about the environment (installed
@@ -1490,7 +1492,9 @@ public class SalesManagerRoleCenter : RoleCenter
 - **Profiles**: `dotfoundry.profile` (code, caption, Role Center, default) is managed from the
   **Profiles** page (`Ctrl+K`, Administration group). The profile card picks its Role Center from a dropdown of the Role
   Centers of the installed extensions (virtual table `dotfoundry.role_center_page`, read from the model; the stored value is
-  the page's full type name). Each user chooses their profile in the dropdown on the right of the home page or in "My
+  the page's full type name, and the dropdown and the list show only its caption). A profile whose Role Center is no
+  longer installed (its extension was uninstalled) is deleted, together with the users' choice of it, the next time a
+  home page is resolved; those users go back to the default profile. Each user chooses their profile in the dropdown on the right of the home page or in "My
   settings" (`dotfoundry.user_profile`); without a choice, the default profile. The administrator assigns each user's
   profile on the user card (**Users** page). The three places write the same row: what a user picks is a profile, and the
   profile carries the Role Center.
@@ -1610,6 +1614,10 @@ public string CustomerNo { get; set; } = string.Empty;          // string? if th
 - On the card the field is edited with a Blueprint dropdown (`BbCombobox`) that searches on the server by the key and
   by `DisplayField`, in batches of 50 with infinite scrolling. A value that does not exist is rejected on save with an
   error next to the field.
+- Each option shows the key and the display field (`C0001 · Acme`). With `ShowKey = false` (and a `DisplayField`) the
+  dropdown and the read-only value (list cells, FactBoxes) show only the display field: for keys that are technical
+  identifiers, such as the type name of a Role Center. The read-only text is looked up once per value and circuit, so use
+  it for small related tables.
 - A relation field added to a table that already has rows must allow null: otherwise, the default value of the
   existing rows would not be in the related table and the foreign key could not be created.
 - All foreign keys carry `ON UPDATE CASCADE`: renaming the row they point to (see below) also changes

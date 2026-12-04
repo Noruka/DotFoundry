@@ -10,17 +10,16 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ### Added
 
+- `TableRelation(ShowKey = false)` shows only the display field in the dropdown and in read-only values, for relations
+  whose key is a technical identifier.
 - A test fails when a platform UI text has no Spanish translation.
-- *Branding* page in the Admin center (platform staff): app name, subtitle, icon, tab icon and theme colors (primary
-  color for light and dark mode, plus any theme variable pasted from a shadcn/ui theme generator) for the whole
-  instance, without redeploying. Empty fields keep `DotFoundry:Branding`. New control plane table
-  `dotfoundry_control.instance_branding` and error codes `DF0400`–`DF0401`.
 
 ### Changed
 
-- `BrandingOptions` moved from `DotFoundry.UI.Services` to `DotFoundry.Runtime.Branding`; the shell reads the branding in
-  effect from `InstanceBrandingService`. The `DotFoundry:Branding` configuration keys do not change.
-- The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included.
+- The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included; the
+  dropdown and the profile list show the Role Center's caption, not its type name.
+- Profiles whose Role Center is no longer installed are deleted (users who had chosen one go back to the default
+  profile). Instances that once had the sample extensions lose their leftover sample profiles.
 - Users can change their profile in "My settings" as well as on the home page; administrators still set it on the user
   card.
 - Everyone who enters an environment, platform staff included, now appears on its Users page (new system table
@@ -33,13 +32,13 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ### Fixed
 
-- The authenticator app issuer for two-step verification read `DotFoundry:Branding:Name`, which does not exist, so it
-  always said "DotFoundry"; it now uses the app name in effect.
-- A card action that could not save pending changes first (a rejected value) stopped without showing why; the card now
-  shows the error.
-
+- "Apply" in "My settings" reloads "My settings" itself instead of going home, and an action that reloads the page
+  after saving pending changes no longer makes the browser ask whether to leave the page.
 - The circuit reconnection notice ("Reconnecting", "Could not reconnect"...) appeared in English with the UI in
   Spanish.
+- The Platform Administrator home page hid the *Failed emails* and *Job queue errors* cues behind the latest packages
+  list and the packages chart. The six cues now sit in two rows of three above them, and a role center widget
+  that would cover one placed before it moves down instead of overlapping it.
 - The job queue pages showed their help texts and action messages in English with the UI in Spanish.
 - The company picker in the app bar refreshes as soon as a company is created, copied, renamed or deleted, in every open
   tab of the environment; a tab whose company is deleted moves to another company.

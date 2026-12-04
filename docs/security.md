@@ -34,7 +34,7 @@ are in the [Admin center](admin-center.md) (2026-11-26):
 | **API clients** / card (center) | `api_client`, `api_client_role` | The client is created when its name is entered and shows its secret that one time; "New secret"; organization and allowed environments; roles part. |
 | **Members** / card (center) | `organization_member` | Organization, email, name, role (*Member*/*Owner*), source (*Local*/*External*) and the first password of a new user (none with external identity). |
 | **Platform users** / card (center, staff only) | `platform_user`, `platform_user_role` | All people, their organizations and their platform roles (`Administrator`, `Technician`). |
-| **My settings** | `user_settings` (`SetupTable`) | Profile (in an environment), language, region and time zone of whoever opens it; "Apply" reloads the application with the language and region. |
+| **My settings** | `user_settings` (`SetupTable`) | Profile (in an environment), language, region and time zone of whoever opens it; "Apply" reloads the page with the language and region. |
 
 ## First administrator
 

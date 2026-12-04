@@ -68,8 +68,41 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         // The system extension contributes its own Role Center; a position fixed with At is respected.
         var admin = Model.FindRoleCenter(typeof(AdministratorRoleCenter).FullName!)!;
         var chart = admin.Widgets.Single(w => w.Widget.ClrType == typeof(PackagesByStatusChart));
-        Assert.Equal((6, 4), (chart.Column, chart.Row));
+        Assert.Equal((6, 7), (chart.Column, chart.Row));
+        Assert.Empty(Overlaps(admin));
     }
+
+    [Fact]
+    public void A_widget_that_would_cover_an_earlier_one_moves_down_below_it()
+    {
+        var assembly = DynamicAssembly.Compile("rc.overlap", """
+            [Caption("One")] public class OneLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            [Caption("Two")] public class TwoLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            [Caption("Three")] public class ThreeLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            [Caption("Four")] public class FourLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            public class Home : RoleCenter
+            {
+                protected override void Build(RoleCenterBuilder rc)
+                {
+                    rc.Widget<OneLinks>().Size(12, 3);
+                    rc.Widget<TwoLinks>().Size(6, 3);
+                    rc.Widget<ThreeLinks>().At(4, 4).Size(6, 5);
+                    rc.Widget<FourLinks>().At(10, 4).Size(3, 2);
+                }
+            }
+            """);
+        var home = MetadataCompiler.Compile(assembly).RoleCenters.Single();
+
+        Assert.Equal([(1, 1), (1, 4), (4, 7), (10, 4)], home.Widgets.Select(w => (w.Column, w.Row)));
+        Assert.Empty(Overlaps(home));
+    }
+
+    private static IEnumerable<(string, string)> Overlaps(RoleCenterMetadata roleCenter) =>
+        from a in roleCenter.Widgets
+        from b in roleCenter.Widgets
+        where a != b && a.Column < b.Column + b.ColumnSpan && b.Column < a.Column + a.ColumnSpan
+              && a.Row < b.Row + b.RowSpan && b.Row < a.Row + a.RowSpan
+        select (a.Widget.Name, b.Widget.Name);
 
     [Fact]
     public void A_widget_over_a_table_that_is_not_installed_is_an_error()
@@ -193,6 +226,45 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         var sales = Assert.Single(rows, r => r.Name == typeof(SalesManagerRoleCenter).FullName);
         Assert.Equal(Model.Table(typeof(Customer)).Extension.Name, sales.ExtensionName);
         Assert.NotNull(Model.Table(typeof(Profile)).Fields.Single(f => f.Name == "role_center").Relation);
+    }
+
+    [Fact]
+    public async Task A_profile_whose_role_center_is_gone_is_removed_with_its_assignments()
+    {
+        pg.SkipIfUnavailable();
+        var service = Service;
+        await service.ResolveAsync(Alice);
+        var dave = Guid.NewGuid();
+        await UnitOfWorkScope.RunAsync(Db, context =>
+        {
+            foreach (var profile in context.Set<Profile>()) profile.IsDefault = false;
+            context.Add(new Profile { Code = "GONE", Caption = "Gone", RoleCenter = "Removed.Extension.GoneRoleCenter", IsDefault = true });
+            context.Add(new UserProfile { UserId = dave, ProfileCode = "GONE" });
+            return Task.CompletedTask;
+        });
+
+        var resolved = await service.ResolveAsync(dave);
+        Assert.False(resolved.IsAssigned);
+        var profiles = await service.ListProfilesAsync();
+        Assert.DoesNotContain(profiles, p => p.Code == "GONE");
+        Assert.Single(profiles, p => p.IsDefault);
+        Assert.False((await service.ListUserProfilesAsync()).ContainsKey(dave));
+        Assert.Equal(resolved.Profile!.Code, Assert.Single(profiles, p => p.IsDefault).Code);
+
+        // Back to the declared default for the other tests of this class.
+        await UnitOfWorkScope.RunAsync(Db, context =>
+        {
+            foreach (var profile in context.Set<Profile>()) profile.IsDefault = profile.Code == "SALES MANAGER";
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void The_role_center_of_a_profile_shows_only_its_caption()
+    {
+        var relation = Model.Table(typeof(Profile)).Fields.Single(f => f.Name == "role_center").Relation!;
+        Assert.False(relation.ShowKey);
+        Assert.Equal("caption", relation.DisplayField!.Name);
     }
 
     [Fact]

@@ -80,15 +80,24 @@ public static class SecurityEndpoints
 
     /// <summary>
     /// Applies the user's saved language and region ("My settings") and returns, with a full reload, to where they
-    /// were.
+    /// were: <c>returnUrl</c>, or else the page that linked here.
     /// </summary>
     private static async Task<IResult> CultureAsync(HttpContext http, string? returnUrl, UserManager<AppUser> users)
     {
         var id = http.User.FindFirstValue(Claims.Subject) ?? http.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (id is not null && await users.FindByIdAsync(id) is { } user)
             UserCultures.Apply(http, user);
-        return Results.LocalRedirect(Local(returnUrl));
+        return Results.LocalRedirect(Local(returnUrl ?? ReferrerPath(http)));
     }
+
+    /// <summary>
+    /// The path and query of the <c>Referer</c> header, or null. Only the path is kept, so it always stays on this site
+    /// (behind a proxy the referrer's scheme and host may not match the request's).
+    /// </summary>
+    private static string? ReferrerPath(HttpContext http)
+        => Uri.TryCreate(http.Request.Headers.Referer.ToString(), UriKind.Absolute, out var referrer) && referrer.Scheme is "http" or "https"
+            ? referrer.PathAndQuery
+            : null;
 
     /// <summary>
     /// Identity's security stamp in the server session: if it changes (password, lockout), the session is no longer

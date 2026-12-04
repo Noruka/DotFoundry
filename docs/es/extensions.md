@@ -43,7 +43,9 @@ el error queda bajo el campo y lo escrito no se pierde. El registro se **escribe
 Si no se puede escribir (un gancho lo rechaza, alguien cambió la fila), el motivo se enseña y no se sale ni sigue la
 subpágina; salir otra vez sin cambiar nada descarta lo pendiente. Un indicador junto al título dice *Unsaved changes*,
 *Saving…*, *Saved* o *Not saved* (con error). Recargar o cerrar la pestaña con cambios sin escribir hace que el navegador
-pregunte antes (`NavigationLock`): una recarga completa no pasa por la app y perdería lo pendiente.
+pregunte antes (`NavigationLock`): una recarga completa no pasa por la app y perdería lo pendiente. Una acción que
+recarga la página (`Hyperlink` a una dirección de este sitio) escribe antes lo pendiente y espera a que el navegador
+desarme ese aviso, así que no pregunta.
 
 Una fila nueva se **inserta en cuanto su clave está completa** (al salir del campo clave, el comportamiento por
 defecto) y la dirección pasa a la de la fila sin desmontar la ficha; si la inserción falla (una relación sin valor, un gancho),
@@ -1481,7 +1483,7 @@ public class SalesManagerRoleCenter : RoleCenter
   relativas, que se recalculan en cada carga), también sobre campos calculados (`[FlowField]`, como `%me` en un
   `Exist`), y los agregados (`Count`, `Sum`, `GroupBy`) se calculan en SQL.
 - **Role Center**: `RoleCenter` con `Build`, que coloca widgets en una rejilla de 12 columnas (`At`, `Size`; sin `At`
-  se colocan de izquierda a derecha). El `[Profile]` sobre la clase crea el perfil en `dotfoundry.profile` la primera vez
+  se colocan de izquierda a derecha; un widget que taparía a uno colocado antes baja hasta quedar libre). El `[Profile]` sobre la clase crea el perfil en `dotfoundry.profile` la primera vez
   que se ve la extensión (no se sobrescribe después); `IsDefault` lo hace el perfil de los usuarios sin perfil, si
   no había ya uno por defecto. Un entorno nuevo, sin extensiones, ya tiene uno: `ADMINISTRATOR` («Platform
   Administrator», `DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`), con información técnica del entorno (extensiones
@@ -1490,7 +1492,9 @@ public class SalesManagerRoleCenter : RoleCenter
 - **Perfiles**: `dotfoundry.profile` (código, caption, Role Center, por defecto) se administra desde la página
   **Profiles** (`Ctrl+K`, grupo Administration). La ficha del perfil elige su Role Center en un desplegable con los Role
   Centers de las extensiones instaladas (tabla virtual `dotfoundry.role_center_page`, leída del modelo; el valor guardado
-  es el nombre completo del tipo de la página). Cada usuario elige su perfil en el desplegable de la derecha del inicio o
+  es el nombre completo del tipo de la página, y el desplegable y la lista muestran solo su título). Un perfil cuyo Role
+  Center ya no está instalado (se desinstaló su extensión) se borra, junto con la elección de los usuarios, la próxima vez
+  que se resuelve una página de inicio; esos usuarios vuelven al perfil por defecto. Cada usuario elige su perfil en el desplegable de la derecha del inicio o
   en «My settings» (`dotfoundry.user_profile`); sin elección, el perfil por defecto. El administrador asigna el perfil de
   cada usuario en la ficha del usuario (página **Users**). Los tres sitios escriben la misma fila: lo que elige un
   usuario es un perfil, y el perfil lleva el Role Center.
@@ -1610,6 +1614,10 @@ public string CustomerNo { get; set; } = string.Empty;          // string? si la
 - En la ficha el campo se edita con un desplegable de Blueprint (`BbCombobox`) que busca en el servidor por la clave y
   por `DisplayField`, en lotes de 50 con desplazamiento infinito. Un valor que no existe se rechaza al guardar con un
   error junto al campo.
+- Cada opción muestra la clave y el campo de `DisplayField` (`C0001 · Acme`). Con `ShowKey = false` (y un
+  `DisplayField`) el desplegable y el valor de solo lectura (celdas de lista, FactBoxes) muestran solo ese campo: para
+  claves que son identificadores técnicos, como el nombre de tipo de un Role Center. El texto de solo lectura se busca una
+  vez por valor y circuito, así que úsalo con tablas relacionadas pequeñas.
 - Un campo de relación añadido a una tabla que ya tiene filas debe admitir null: si no, el valor por defecto de las
   filas existentes no estaría en la tabla relacionada y la clave foránea no se podría crear.
 - Todas las claves foráneas llevan `ON UPDATE CASCADE`: renombrar la fila a la que apuntan (más abajo) cambia también

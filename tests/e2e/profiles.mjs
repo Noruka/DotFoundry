@@ -1,4 +1,5 @@
-// Profiles and their Role Center: the profile card picks its Role Center from a dropdown of the installed Role Centers
+// Profiles and their Role Center: a profile left over from an uninstalled extension is gone once home loads; the profile
+// list and card show Role Centers by caption only, and the card picks one from a dropdown of the installed Role Centers
 // (extensions included); the development administrator, platform staff and not a member of the organization, is on
 // the Users page because they entered the environment; a profile chosen in "My settings" opens its Role Center at home
 // and shows on the user's card; the administrator changes it from the user card and "My settings" follows. Requires
@@ -35,15 +36,34 @@ const leave = async () => {
   await page.waitForTimeout(1500);
 };
 
+psql(`insert into dotfoundry.profile (code, caption, role_center, is_default, system_id) values ('E2E GONE', 'Gone', 'Removed.Sample.GoneRoleCenter', false, gen_random_uuid()) on conflict do nothing`);
 await signIn(page, base);
 const originalRoleCenter = psql(`select role_center from dotfoundry.profile where code = 'NW SALES'`);
 const originalProfile = savedProfile();
 
+await step('a profile whose role center is no longer installed is removed', async () => {
+  await page.goto(base + '/');
+  await page.locator('[data-role-center]').waitFor();
+  const left = psql(`select count(*) from dotfoundry.profile where code = 'E2E GONE'`);
+  if (left !== '0') throw new Error('the orphaned profile is still there');
+});
+
+await step('the profile list shows role centers by caption', async () => {
+  await page.goto(base + '/profiles');
+  const row = page.locator('tbody tr').filter({ hasText: 'NW SALES' });
+  await row.getByText('Sales Representative', { exact: true }).waitFor();
+  if ((await page.locator('tbody').innerText()).includes('Northwind.')) throw new Error('a type name is shown');
+  await shot('profiles-list');
+});
+
 await step('the profile card offers every installed role center', async () => {
   await open('/profiles/NW%20SALES');
-  await card().getByRole('combobox', { name: 'Role Center' }).click();
+  const box = card().getByRole('combobox', { name: 'Role Center' });
+  if ((await box.innerText()).trim() !== 'Sales Representative') throw new Error('the card shows ' + await box.innerText());
+  await box.click();
   await page.getByRole('option', { name: /Billing Manager/ }).waitFor();
   const options = await page.getByRole('option').allInnerTexts();
+  if (options.some(o => o.includes('.'))) throw new Error('an option shows a type name: ' + options.join(' | '));
   for (const expected of ['Sales Manager', 'Platform Administrator', 'Sales Representative', 'Support Agent', 'Billing Manager'])
     if (!options.some(o => o.includes(expected))) throw new Error(`missing ${expected} in ${options.join(' | ')}`);
   // Only role centers: an ordinary page such as the customer list is not offered.

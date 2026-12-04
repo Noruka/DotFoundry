@@ -34,7 +34,7 @@ están en el [centro de administración](admin-center.md) (26/11/2026):
 | **API clients** / ficha (centro) | `api_client`, `api_client_role` | El cliente se crea al escribir su nombre y enseña su secreto esa vez; «New secret»; organización y entornos permitidos; subpágina de roles. |
 | **Members** / ficha (centro) | `organization_member` | Organización, correo, nombre, papel (*Member*/*Owner*), origen (*Local*/*External*) y la primera contraseña de un usuario nuevo (sin ella con identidad externa). |
 | **Platform users** / ficha (centro, solo personal) | `platform_user`, `platform_user_role` | Todas las personas, sus organizaciones y sus roles de plataforma (`Administrator`, `Technician`). |
-| **My settings** | `user_settings` (`SetupTable`) | Perfil (en un entorno), idioma, región y zona horaria de quien la abre; «Apply» recarga la aplicación con el idioma y la región. |
+| **My settings** | `user_settings` (`SetupTable`) | Perfil (en un entorno), idioma, región y zona horaria de quien la abre; «Apply» recarga la página con el idioma y la región. |
 
 ## Primer administrador
 

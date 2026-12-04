@@ -15,11 +15,12 @@
 @inject NavigationManager Navigation
 
 @*
-    Página incrustada (13/11/2026, [Page(Access = PageAccess.Embedded)]): se abre sin sesión en
-    /{tenant}/{entorno}/embed/{página}?t=… dentro del iframe de otra aplicación. El token (EmbedLinks) se canjea al abrir: fija
-    la empresa y la identidad del cliente de la API que pidió el enlace (EmbeddedPrincipal, con permisos de solo lectura) y
-    se quita de la dirección. Una ficha muestra su registro de solo lectura con sus subpáginas (sin abrir filas); un
-    diagrama, sus nodos filtrados, sin moverlos ni navegar. Un enlace caducado, cambiado o de otro entorno no abre nada.
+    Embedded page ([Page(Access = PageAccess.Embedded)]): opens without a session at
+    /{tenant}/{environment}/embed/{page}?t=… inside another application's iframe. The token (EmbedLinks) is redeemed on
+    open: it sets the company and the identity of the API client that requested the link (EmbeddedPrincipal, read-only
+    permissions) and is removed from the address. A card shows its record read-only with its subpages (rows do not
+    open); a diagram shows its filtered nodes, without moving or navigating. An expired, tampered or foreign-environment
+    link opens nothing.
 *@
 <PageTitle>@(_page?.Caption ?? T("Not available"))</PageTitle>
 
@@ -84,7 +85,7 @@ else if (_record is not null)
                 }
                 else if (part.Layout.FromPart is null)
                 {
-                    @* Un FactBox en el contenido (25/11/2026); uno que sigue a otra subpágina no tiene fila elegida aquí. *@
+                    @* A FactBox in the content; one that follows another subpage has no selected row here. *@
                     <BbCardContent>
                         <PartFactBox Page="part.Page" Record="_record" RecordTable="_page.Table" Links="part.Layout.Links" />
                     </BbCardContent>
@@ -108,7 +109,7 @@ else if (_record is not null)
 
     protected override async Task OnParametersSetAsync()
     {
-        // Canjeado una vez por circuito: al quitar el token de la dirección la página se vuelve a pintar sin él.
+        // Redeemed once per circuit: removing the token from the address re-renders the page without it.
         if (_ticket is not null) return;
         _ticket = Links.Read(Token);
         try
@@ -138,7 +139,7 @@ else if (_record is not null)
             _page = null;
         }
         _ready = true;
-        // El token no se queda en la dirección (ni en el historial del iframe).
+        // The token must not stay in the address (or in the iframe's history).
         if (Token is not null)
             Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("t", (string?)null), replace: true);
     }

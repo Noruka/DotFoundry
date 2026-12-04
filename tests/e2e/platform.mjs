@@ -1,29 +1,30 @@
-// Ayudas compartidas para las pantallas de seguridad, que son páginas normales (15/10/2026): fichas que guardan
-// (insertan al completar la clave y escriben lo demás al salir o al pasar a las líneas) y subpáginas de líneas (DelayedInsert). Las usan auth.mjs, actionbar.mjs, addresses.mjs y api.mjs.
+// Shared helpers for the security pages, which are regular pages: cards that save (insert once the key is complete
+// and write the rest on leave or when moving to the lines) and line parts (DelayedInsert). Used by auth.mjs,
+// actionbar.mjs, addresses.mjs and api.mjs.
 
 const field = async (page, id, value) => { const f = page.locator('#field-' + id); await f.fill(value); await f.press('Tab'); };
 const part = (page, type) => page.locator(`[data-list="DotFoundry.Security.Platform.${type}"]`);
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Abre la ficha nueva de una lista (`/roles/new`) y espera a que el circuito la tenga lista.
+// Opens a list's new card (`/roles/new`) and waits for the circuit to have it ready.
 async function openNew(page, base, slug) {
   await page.goto(`${base}/${slug}/new`);
   await page.locator('[data-card]').waitFor();
   await page.waitForTimeout(500);
 }
 
-// Rellena la clave de la ficha nueva: la fila se crea en ese momento.
+// Fills in the new card's key, which creates the row.
 async function createWithKey(page, id, value) {
   await field(page, id, value);
   await page.getByText('Row created.').waitFor();
-  await page.waitForTimeout(500);   // la ficha recibe lo que calculó el origen (código de usuario, secreto)
+  await page.waitForTimeout(500);   // the card receives what the source computed (user code, secret)
 }
 
-// En la línea nueva de una subpágina, elige el valor de una relación en su desplegable con búsqueda.
+// On a part's new line, picks a relation value from its searchable dropdown.
 async function lookupCell(page, grid, title, text) {
   const line = grid.locator('tbody tr').first();
   const box = line.getByRole('combobox', { name: title, exact: true });
-  // La primera celda de una línea nueva se abre sola; las demás, con su lápiz.
+  // A new line's first cell opens by itself; the others open with their pencil.
   await page.waitForTimeout(300);
   if (!await box.count()) {
     await page.keyboard.press('Escape');
@@ -35,7 +36,7 @@ async function lookupCell(page, grid, title, text) {
   await page.getByRole('option').first().waitFor({ state: 'detached' });
 }
 
-// Una casilla de la línea: se abre la celda, se activa el interruptor y se acepta.
+// A line checkbox: open the cell, turn on the switch and accept.
 async function switchCell(grid, title) {
   const line = grid.locator('tbody tr').first();
   await line.getByRole('button', { name: 'Edit ' + title, exact: true }).click();
@@ -43,14 +44,14 @@ async function switchCell(grid, title) {
   await line.getByRole('button', { name: 'Save', exact: true }).click();
 }
 
-// Dejar de editar inserta la línea pendiente. Sin permiso de modificar (roles de un usuario o de un cliente) el botón de
-// editar desaparece con la última línea.
+// Leaving edit mode inserts the pending line. Without Modify permission (a user's or client's roles) the edit button
+// disappears with the last line.
 async function leaveLines(grid) {
   await grid.locator('[data-toggle="edit"]').click();
   await grid.locator('[data-toggle="edit"][aria-pressed="true"]').waitFor({ state: 'detached' });
 }
 
-// Añade una línea con un valor de relación a una subpágina y la inserta.
+// Adds a line with a relation value to a part and inserts it.
 async function addLine(page, grid, title, text) {
   await grid.getByRole('button', { name: 'New', exact: true }).click();
   await lookupCell(page, grid, title, text);
@@ -58,15 +59,15 @@ async function addLine(page, grid, title, text) {
   await grid.locator('tbody tr').filter({ hasText: new RegExp(escape(text), 'i') }).first().waitFor();
 }
 
-// Un conjunto de permisos con sus líneas: [{ type: 'Table' | 'Page', object: 'acme_customers.customer', permissions: ['Read'] }].
+// A permission set with its lines: [{ type: 'Table' | 'Page', object: 'acme_customers.customer', permissions: ['Read'] }].
 export async function createPermissionSet(page, base, code, name, lines) {
   await openNew(page, base, 'permission-sets');
   await createWithKey(page, 'Code', code);
   await field(page, 'Name', name);
-  await page.locator('[data-save-state="pending"]').waitFor();   // se escribe al pasar a las líneas
+  await page.locator('[data-save-state="pending"]').waitFor();   // written when moving to the lines
   const grid = part(page, 'PlatformPermissionEntryPart');
   for (const line of lines) {
-    // Otra línea nueva inserta la anterior.
+    // Another new line inserts the previous one.
     await grid.getByRole('button', { name: 'New', exact: true }).click();
     const row = grid.locator('tbody tr').first();
     if (line.type === 'Page') {
@@ -81,7 +82,7 @@ export async function createPermissionSet(page, base, code, name, lines) {
   for (const line of lines) await grid.getByText(line.object, { exact: true }).waitFor();
 }
 
-// Un rol con sus conjuntos de permisos.
+// A role with its permission sets.
 export async function createRole(page, base, name, sets) {
   await openNew(page, base, 'roles');
   await createWithKey(page, 'Name', name);
@@ -89,7 +90,7 @@ export async function createRole(page, base, name, sets) {
   for (const set of sets) await addLine(page, grid, 'Permission set', set);
 }
 
-// Da (on) o quita (off) conjuntos de permisos a un rol que ya existe, desde su ficha.
+// Grants (on) or removes (off) permission sets on an existing role, from its card.
 export async function setRoleSets(page, base, role, sets, on) {
   await page.goto(`${base}/roles/${encodeURIComponent(role)}`);
   await page.locator('[data-card]').waitFor();
@@ -108,18 +109,18 @@ export async function setRoleSets(page, base, role, sets, on) {
   }
 }
 
-// Un usuario con contraseña y roles; el código de usuario lo propone la plataforma.
+// A user with a password and roles; the platform suggests the user code.
 export async function createUser(page, base, user, roles) {
   await openNew(page, base, 'users');
   await createWithKey(page, 'Email', user.email);
   await field(page, 'DisplayName', user.name);
   await field(page, 'Password', user.password);
-  await page.locator('[data-save-state="pending"]').waitFor();   // nombre y contraseña se escriben al pasar a las líneas
+  await page.locator('[data-save-state="pending"]').waitFor();   // name and password are written when moving to the lines
   const grid = part(page, 'PlatformUserRolePart');
   for (const role of roles) await addLine(page, grid, 'Role', role);
 }
 
-// Un cliente M2M con roles; devuelve su id y el secreto, que solo se ve al crearlo.
+// An M2M client with roles; returns its id and the secret, which is shown only on creation.
 export async function createApiClient(page, base, name, roles) {
   await openNew(page, base, 'api-clients');
   await createWithKey(page, 'DisplayName', name);
@@ -131,7 +132,7 @@ export async function createApiClient(page, base, name, roles) {
   return credentials;
 }
 
-// El token de client_credentials de un cliente.
+// A client's client_credentials token.
 export async function clientToken(page, base, credentials) {
   const response = await page.request.post(base + '/connect/token', { form: { grant_type: 'client_credentials', client_id: credentials.id, client_secret: credentials.secret, scope: 'dotfoundry' } });
   if (response.status() !== 200) throw new Error('token ' + response.status() + ' ' + await response.text());

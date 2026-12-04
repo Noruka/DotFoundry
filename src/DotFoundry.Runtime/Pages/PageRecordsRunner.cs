@@ -9,19 +9,19 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Pages;
 
 /// <summary>
-/// Calcula las variables de una página por fila: instancia la página dentro de una
-/// ejecución de extensión, le pasa el tramo cargado (<see cref="IAfterGetRecords{TEntity}"/>) y después cada fila
-/// (<see cref="IAfterGetRecord{TEntity}"/>), y guarda junto a cada fila el valor de sus <see cref="PageVariableAttribute"/>.
-/// Corre en un <see cref="UnitOfWorkScope"/> que nunca se confirma: lo que el código cambie en la base de datos se revierte.
+/// Computes a page's per-row variables: instantiates the page inside an extension execution, passes it the loaded batch
+/// (<see cref="IAfterGetRecords{TEntity}"/>) and then each row (<see cref="IAfterGetRecord{TEntity}"/>), and stores the
+/// value of its <see cref="PageVariableAttribute"/> properties with each row. Runs in a <see cref="UnitOfWorkScope"/>
+/// that is never committed: whatever the code changes in the database is rolled back.
 /// </summary>
 public sealed class PageRecordsRunner(IDbContextFactory<PlatformDbContext> factory, ICurrentUser user, TimeProvider time, IServiceProvider? services = null, Environments.EnvironmentAccessor? session = null, PageStateStore? state = null)
 {
-    /// <summary>Deja el estado de la página junto a las filas (sin calcular variables): la fila guardada de una ficha.</summary>
+    /// <summary>Attaches the page state to the rows (without computing variables): the saved row of a card.</summary>
     public void StampState(PageMetadata page, IEnumerable<TableEntity?> rows) => state?.Stamp(page, rows);
 
     public async Task ApplyAsync(PageMetadata page, IReadOnlyList<TableEntity> rows, CancellationToken cancellationToken = default)
     {
-        // El estado de la página va con cada fila, para las condiciones por nombre de método (03/12/2026).
+        // The page state travels with each row, for conditions by method name.
         state?.Stamp(page, rows);
         if (!page.HandlesRecords || rows.Count == 0)
             return;
@@ -33,7 +33,7 @@ public sealed class PageRecordsRunner(IDbContextFactory<PlatformDbContext> facto
         var context = new RecordContext(execution.Data, user, time.GetUtcNow(), cancellationToken);
         var entity = page.Table.ClrType;
 
-        // El valor inicial de cada variable: cada fila empieza desde él, como si la página se acabara de abrir.
+        // Each variable's initial value: every row starts from it, as if the page had just been opened.
         var initial = page.Variables.Select(v => (v.Property, Value: v.Property.GetValue(instance))).ToList();
 
         if (typeof(IAfterGetRecords<>).MakeGenericType(entity) is var batch && batch.IsInstanceOfType(instance))
@@ -52,7 +52,7 @@ public sealed class PageRecordsRunner(IDbContextFactory<PlatformDbContext> facto
             foreach (var variable in page.Variables)
                 row.SetPageVariable(variable.Property.Name, variable.Property.GetValue(instance));
         }
-        // Sin CompleteAsync: el ámbito se revierte al cerrarse.
+        // No CompleteAsync: the scope rolls back when disposed.
     }
 
     private static async Task Invoke(MethodInfo method, object instance, object[] arguments)

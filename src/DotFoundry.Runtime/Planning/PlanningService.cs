@@ -12,47 +12,47 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Planning;
 
-/// <summary>Una cita del calendario: la fila, su inicio y fin como instantes (UTC), si ocupa días enteros y su recurso.</summary>
+/// <summary>A calendar appointment: the row, its start and end as instants (UTC), whether it spans whole days, and its resource.</summary>
 public sealed record CalendarItem(TableEntity Entity, DateTimeOffset Start, DateTimeOffset End, bool AllDay, string? Resource);
 
-/// <summary>Un recurso del calendario (un carril): su valor como texto y su nombre.</summary>
+/// <summary>A calendar resource (a lane): its value as text and its name.</summary>
 public sealed record CalendarResource(string Id, string Title);
 
-/// <summary>Lo que pinta un calendario en un periodo: citas, recursos y si había más filas de las que caben.</summary>
+/// <summary>What a calendar renders for a period: appointments, resources and whether there were more rows than fit.</summary>
 public sealed record CalendarData(IReadOnlyList<CalendarItem> Items, IReadOnlyList<CalendarResource> Resources, int Total, bool Truncated);
 
-/// <summary>Una columna del kanban: su valor, nombre, color, límite y las tarjetas (las primeras, si hay más).</summary>
+/// <summary>A kanban column: its value, name, color, limit and cards (the first ones, if there are more).</summary>
 public sealed record KanbanColumn(string Id, object Value, string Caption, FieldStyle Style, int? Limit, IReadOnlyList<TableEntity> Cards, int Total);
 
-/// <summary>Una tarea del Gantt: la fila, su identificador (la clave como texto), su padre, fechas y avance (de 0 a 1).</summary>
+/// <summary>A Gantt task: the row, its id (the key as text), its parent, dates and progress (0 to 1).</summary>
 public sealed record GanttTask(TableEntity Entity, string Id, string? ParentId, DateTimeOffset Start, DateTimeOffset End, double Progress);
 
-/// <summary>Una dependencia del Gantt: la fila de la tabla de enlaces y las tareas que une.</summary>
+/// <summary>A Gantt dependency: the row of the link table and the tasks it connects.</summary>
 public sealed record GanttLinkRow(TableEntity Entity, string From, string To);
 
-/// <summary>Lo que pinta un Gantt: tareas, dependencias, si había más filas y qué puede hacer el usuario con las dependencias.</summary>
+/// <summary>What a Gantt renders: tasks, dependencies, whether there were more rows, and what the user can do with dependencies.</summary>
 public sealed record GanttData(IReadOnlyList<GanttTask> Tasks, IReadOnlyList<GanttLinkRow> Links, int Total, bool Truncated, bool CanCreateLinks, bool CanDeleteLinks);
 
 /// <summary>
-/// Calendario, kanban y Gantt (punto 5): lee las filas con los permisos de la tabla, como una lista, y aplica los cambios
-/// que hace el usuario arrastrando como si los hiciera en la ficha: cada campo pasa por su validación (<c>OnValidate</c> y
-/// los suscriptores <c>OnAfterValidate</c>) y la fila se guarda con la versión leída y las reglas de la página. Si algo lo
-/// rechaza, la excepción llega a la vista, que enseña el error y vuelve a leer.
+/// Calendar, kanban and Gantt: reads rows with the table's permissions, like a list, and applies the user's drag changes
+/// as if made on the card: each field goes through its validation (<c>OnValidate</c> and the <c>OnAfterValidate</c>
+/// subscribers) and the row is saved with the version read and the page rules. If anything rejects it, the exception
+/// reaches the view, which shows the error and reloads.
 /// </summary>
 public sealed class PlanningService(TableService tables, EventDispatcher events, IMetadataModelProvider models, IPermissions? permissions = null)
 {
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    /// <summary>Filtros fijos de la página como filtros de lista.</summary>
+    /// <summary>The page's fixed filters as list filters.</summary>
     public static IReadOnlyList<ListFilter> Filters(PlanningCommon common)
         => [.. common.Filters.Select(f => new ListFilter(f.Property.Name, Enum.Parse<ListOperator>(f.Operator.ToString()), f.Value, f.ValueEnd))];
 
     private static IReadOnlyList<ListSort> Sort(PageMetadata page, params ListSort[] first)
         => [.. first, .. page.Layout.OrderBy is { } orderBy ? [new ListSort(orderBy.Name, page.Layout.OrderDescending)] : Array.Empty<ListSort>()];
 
-    // ---- Calendario ----
+    // ---- Calendar ----
 
-    /// <summary>Las citas que empiezan entre <paramref name="from"/> y <paramref name="to"/> (incluidos) y los recursos.</summary>
+    /// <summary>The appointments starting between <paramref name="from"/> and <paramref name="to"/> (inclusive) and the resources.</summary>
     public async Task<CalendarData> CalendarAsync(PageMetadata page, DateOnly from, DateOnly to, IReadOnlyList<ListFilter>? extraFilters = null, CancellationToken cancellationToken = default)
     {
         var calendar = page.Layout.Calendar ?? throw new ArgumentException($"{page.Name} is not a calendar page.", nameof(page));
@@ -76,7 +76,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         return new CalendarData(items, resources, rows.Total, rows.Total > rows.Items.Count);
     }
 
-    /// <summary>Inicio, fin y recurso de una fila; null si no tiene inicio.</summary>
+    /// <summary>A row's start, end and resource; null if it has no start.</summary>
     public static CalendarItem? ToItem(CalendarLayout calendar, TableMetadata table, FieldMetadata? resource, TableEntity entity)
     {
         var startValue = table.Field(calendar.Start).GetValue(entity);
@@ -90,7 +90,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
             end = endValue switch
             {
                 TimeOnly endTime => new DateTimeOffset(DateOnly.FromDateTime(start.UtcDateTime).ToDateTime(endTime), TimeSpan.Zero),
-                DateOnly endDate => Instant(endDate, null).AddDays(1),   // un día entero: el fin del calendario es exclusivo
+                DateOnly endDate => Instant(endDate, null).AddDays(1),   // a whole day: the calendar end is exclusive
                 _ => Instant(endValue, null),
             };
         else
@@ -101,9 +101,9 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
     }
 
     /// <summary>
-    /// Mover o estirar una cita: los campos de inicio, fin (o duración) y recurso reciben los nuevos valores (en UTC) con su
-    /// validación, y la fila se guarda. Con <paramref name="title"/>, también el título si es un texto editable (el editor
-    /// del calendario lo deja cambiar). Devuelve la fila guardada.
+    /// Moves or resizes an appointment: the start, end (or duration) and resource fields get the new values (in UTC) with
+    /// their validation, and the row is saved. With <paramref name="title"/>, also the title if it is editable text (the
+    /// calendar editor allows changing it). Returns the saved row.
     /// </summary>
     public Task<TableRecord> MoveAsync(PageMetadata page, Guid systemId, DateTimeOffset start, DateTimeOffset end, string? resourceId, string? title = null, CancellationToken cancellationToken = default)
     {
@@ -140,7 +140,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         return ChangeAsync(page, systemId, changes, cancellationToken);
     }
 
-    /// <summary>Borra una fila desde el calendario o el tablero (con <c>OnDelete</c> y el permiso de borrar).</summary>
+    /// <summary>Deletes a row from the calendar or board (with <c>OnDelete</c> and the delete permission).</summary>
     public async Task DeleteAsync(PageMetadata page, Guid systemId, CancellationToken cancellationToken = default)
     {
         _permissions.RequireRun(page.ClrType);
@@ -149,8 +149,8 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
     }
 
     /// <summary>
-    /// Valores por defecto de una cita nueva desde un hueco del calendario: el inicio (día y hora, si van aparte) y el
-    /// recurso, como filtros de igualdad que la ficha nueva pone en la fila.
+    /// Defaults for a new appointment from a calendar slot: the start (day and time, if separate) and the resource, as
+    /// equality filters the new card applies to the row.
     /// </summary>
     public static IReadOnlyList<ListFilter> NewDefaults(PageMetadata page, DateTimeOffset? start, string? resourceId)
     {
@@ -180,8 +180,8 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
     }
 
     /// <summary>
-    /// Los recursos: las filas de la tabla relacionada (con su campo de nombre) si se pueden leer, los valores de un
-    /// enumerado, o si no los valores que tienen las citas.
+    /// The resources: the rows of the related table (with its name field) if readable, an enum's values, or otherwise the
+    /// values found on the appointments.
     /// </summary>
     private async Task<IReadOnlyList<CalendarResource>> ResourcesAsync(FieldMetadata resource, IReadOnlyList<CalendarItem> items, CancellationToken cancellationToken)
     {
@@ -199,7 +199,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
 
     // ---- Kanban ----
 
-    /// <summary>Las columnas, cada una con sus primeras tarjetas (por el campo de orden, si lo hay, y el orden de la página).</summary>
+    /// <summary>The columns, each with its first cards (by the order field, if any, and the page order).</summary>
     public async Task<IReadOnlyList<KanbanColumn>> KanbanAsync(PageMetadata page, IReadOnlyList<ListFilter>? extraFilters = null, CancellationToken cancellationToken = default)
     {
         var kanban = page.Layout.Kanban ?? throw new ArgumentException($"{page.Name} is not a kanban page.", nameof(page));
@@ -221,8 +221,8 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
     }
 
     /// <summary>
-    /// Soltar una tarjeta: si cambia de columna, el campo de la columna se valida y se guarda (una columna llena la rechaza);
-    /// con campo de orden, las tarjetas de la columna de destino se renumeran (10, 20…) en el orden en que quedaron.
+    /// Drops a card: if it changes column, the column field is validated and saved (a full column rejects it); with an
+    /// order field, the target column's cards are renumbered (10, 20…) in their resulting order.
     /// </summary>
     public async Task MoveCardAsync(PageMetadata page, Guid systemId, object columnValue, IReadOnlyList<Guid> columnOrder, CancellationToken cancellationToken = default)
     {
@@ -259,8 +259,8 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
 
     private async Task<IReadOnlyList<(object Value, string Caption, FieldStyle Style)>> ColumnValuesAsync(KanbanLayout kanban, FieldMetadata column, CancellationToken cancellationToken)
     {
-        // Los valores del enumerado en el entorno: un ExtensibleEnum tiene también una columna por cada valor que añaden las
-        // extensiones instaladas (13/11/2026), salvo que la página declare sus columnas.
+        // The enum's values in the environment: an ExtensibleEnum also gets a column for each value added by installed
+        // extensions, unless the page declares its columns.
         if (column.Enum is { } enumeration)
         {
             var values = kanban.Columns.Count > 0 ? kanban.Columns : enumeration.Selectable.Select(v => v.Value);
@@ -278,7 +278,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         var found = rows.Items.Where(r => relation.Field.GetValue(r) is not null)
             .Select(r => (Value: relation.Field.GetValue(r)!, Caption: relation.DisplayField?.GetValue(r) is { } name ? Text(name) ?? KeyText(relation.Field.GetValue(r)!) : KeyText(relation.Field.GetValue(r)!), Style: FieldStyle.Standard))
             .ToList();
-        // Con columnas declaradas, en el orden declarado.
+        // With declared columns, in the declared order.
         return kanban.Columns.Count > 0
             ? [.. kanban.Columns.Select(v => found.FirstOrDefault(f => KeyText(f.Value) == KeyText(v))).Where(f => f.Value is not null)]
             : found;
@@ -288,7 +288,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
 
     // ---- Gantt ----
 
-    /// <summary>Las tareas con fechas (las primeras, en el orden de la página) y las dependencias entre ellas.</summary>
+    /// <summary>The tasks with dates (the first ones, in page order) and the dependencies between them.</summary>
     public async Task<GanttData> GanttAsync(PageMetadata page, IReadOnlyList<ListFilter>? extraFilters = null, CancellationToken cancellationToken = default)
     {
         var gantt = page.Layout.Gantt ?? throw new ArgumentException($"{page.Name} is not a Gantt page.", nameof(page));
@@ -302,7 +302,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         var key = MetadataCompiler.GanttKey(table, gantt);
         var tasks = rows.Items.Select(e => ToTask(gantt, table, key, e)).OfType<GanttTask>().ToList();
         var ids = tasks.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        // Un padre que no está entre las tareas leídas (filtrado o sin fechas) deja a la tarea en la raíz.
+        // A parent not among the tasks read (filtered out or without dates) leaves the task at the root.
         tasks = [.. tasks.Select(t => t.ParentId is { } parent && !ids.Contains(parent) ? t with { ParentId = null } : t)];
 
         var links = new List<GanttLinkRow>();
@@ -327,8 +327,8 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
     }
 
     /// <summary>
-    /// Una fila como tarea: sin inicio ni fin no se pinta; con uno solo es un hito. Un <see cref="DateOnly"/> de fin cuenta el
-    /// día entero (la barra acaba al empezar el día siguiente).
+    /// A row as a task: without start or end it is not rendered; with only one it is a milestone. An end
+    /// <see cref="DateOnly"/> covers the whole day (the bar ends when the next day starts).
     /// </summary>
     public static GanttTask? ToTask(GanttLayout gantt, TableMetadata table, FieldMetadata? key, TableEntity entity)
     {
@@ -348,7 +348,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         return new GanttTask(entity, id, parent == id ? null : parent, start, end, progress);
     }
 
-    /// <summary>Mover, estirar o cambiar el avance de una barra: las fechas (y el avance, si cambia) con su validación.</summary>
+    /// <summary>Moves, resizes or changes the progress of a bar: the dates (and progress, if changed) with their validation.</summary>
     public Task<TableRecord> ChangeTaskAsync(PageMetadata page, Guid systemId, DateTimeOffset start, DateTimeOffset end, double? progress, CancellationToken cancellationToken = default)
     {
         var gantt = page.Layout.Gantt ?? throw new ArgumentException($"{page.Name} is not a Gantt page.", nameof(page));
@@ -369,11 +369,11 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         return ChangeAsync(page, systemId, changes, cancellationToken);
     }
 
-    /// <summary>La tabla de dependencias del Gantt, o null.</summary>
+    /// <summary>The Gantt's dependency table, or null.</summary>
     public TableMetadata? LinkTable(PageMetadata page)
         => page.Layout.Gantt?.Links is { } links ? models.Current.FindTable(links.LinkTable) : null;
 
-    /// <summary>Crea la dependencia entre dos tareas (una fila en la tabla de enlaces, con su <c>OnInsert</c> y el permiso de insertar).</summary>
+    /// <summary>Creates the dependency between two tasks (a row in the link table, with its <c>OnInsert</c> and the insert permission).</summary>
     public async Task<TableEntity> AddDependencyAsync(PageMetadata page, TableEntity from, TableEntity to, CancellationToken cancellationToken = default)
     {
         var gantt = page.Layout.Gantt ?? throw new ArgumentException($"{page.Name} is not a Gantt page.", nameof(page));
@@ -387,7 +387,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         return (await tables.SaveAsync(linkTable, entity, null, cancellationToken)).Entity;
     }
 
-    /// <summary>Borra una dependencia (con <c>OnDelete</c> y el permiso de borrar).</summary>
+    /// <summary>Deletes a dependency (with <c>OnDelete</c> and the delete permission).</summary>
     public async Task RemoveDependencyAsync(PageMetadata page, Guid linkSystemId, CancellationToken cancellationToken = default)
     {
         var gantt = page.Layout.Gantt ?? throw new ArgumentException($"{page.Name} is not a Gantt page.", nameof(page));
@@ -396,11 +396,11 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         await tables.DeleteAsync(linkTable, [linkSystemId], cancellationToken);
     }
 
-    // ---- Común ----
+    // ---- Shared ----
 
     /// <summary>
-    /// Cambia campos de una fila como lo haría la ficha: la lee con su versión, valida cada campo que cambia (en orden) y la
-    /// guarda con las reglas de la página. Una validación que falla deja la fila como estaba y llega a quien llama.
+    /// Changes a row's fields as the card would: reads it with its version, validates each changed field (in order) and
+    /// saves it with the page rules. A failing validation leaves the row unchanged and reaches the caller.
     /// </summary>
     public async Task<TableRecord> ChangeAsync(PageMetadata page, Guid systemId, IReadOnlyList<(FieldMetadata Field, object? Value)> changes, CancellationToken cancellationToken = default)
     {
@@ -418,7 +418,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
 
     private static Type Bare(Type type) => Nullable.GetUnderlyingType(type) ?? type;
 
-    /// <summary>Un valor de fecha como instante UTC (un día, a las 00:00; con hora aparte, a esa hora).</summary>
+    /// <summary>A date value as a UTC instant (a day at 00:00; with a separate time, at that time).</summary>
     private static DateTimeOffset Instant(object value, TimeOnly? time) => value switch
     {
         DateOnly date => new DateTimeOffset(date.ToDateTime(time ?? TimeOnly.MinValue), TimeSpan.Zero),
@@ -428,8 +428,8 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
     };
 
     /// <summary>
-    /// Un instante en el tipo del campo. Un día como fin (<paramref name="endOfRange"/>) es el último día que toca: el
-    /// instante es exclusivo, así que medianoche cuenta como el día anterior.
+    /// An instant in the field's type. A day as end (<paramref name="endOfRange"/>) is the last day covered: the instant is
+    /// exclusive, so midnight counts as the previous day.
     /// </summary>
     private static object FromInstant(DateTimeOffset value, Type type, bool endOfRange) => Bare(type) switch
     {
@@ -438,7 +438,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         _ => value,
     };
 
-    /// <summary>El texto de un recurso o una columna en el tipo del campo.</summary>
+    /// <summary>The text of a resource or column in the field's type.</summary>
     private static object? Parse(string text, FieldMetadata field)
     {
         var bare = Bare(field.ClrType);
@@ -448,7 +448,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         return Convert.ChangeType(text, bare, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Texto con el que se comparan las claves (el mismo que usa el filtro <c>In</c>).</summary>
+    /// <summary>The text keys are compared by (the same the <c>In</c> filter uses).</summary>
     public static string KeyText(object value) => value switch
     {
         Enum e => e.ToString(),

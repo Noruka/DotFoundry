@@ -11,9 +11,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Solidez frente al código de las extensiones (03/12/2026, hallazgos 1 a 4 del informe de solidez): un suscriptor que se
-/// realimenta, un paso de instalación que falla al instalar, al crear una empresa o al arrancar, y un error no previsto en
-/// una acción. Son las sondas del informe convertidas en pruebas.
+/// Robustness against extension code: a subscriber that feeds back into itself, an install step that fails on install,
+/// on company creation or on startup, and an unexpected error in an action.
 /// </summary>
 public class HardeningLoopTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -59,7 +58,7 @@ public class HardeningLoopTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         Assert.Contains("hd_counter", error.Message);
         Assert.InRange((int)ext.GetType("HdLoop.Loop")!.GetField("Calls")!.GetValue(null)!, 1, EntityHooksInterceptor.MaxCascade + 1);
 
-        // La transacción se revirtió: la nota no quedó guardada.
+        // The transaction rolled back: the note was not saved.
         await using var check = await factory.CreateDbContextAsync();
         var stored = await check.FindAsync(type, [PostgresFixture.Company, "A"]);
         Assert.Equal("", type.GetProperty("Note")!.GetValue(stored));
@@ -94,7 +93,7 @@ public class HardeningLifecycleTests(PostgresFixture pg) : IClassFixture<Postgre
         var job = session.ServiceProvider.GetRequiredService<ExtensionValidationJob>();
         var models = session.ServiceProvider.GetRequiredService<IMetadataModelProvider>();
 
-        // Hallazgo 2: el paso de instalación falla; el modelo vivo no se queda con la extensión.
+        // The install step fails; the live model does not keep the extension.
         var bad = TestPackages.Build("hd.life", "1.0.0", ("HdLife", Image("""public override System.Threading.Tasks.Task OnInstallAsync(LifecycleContext c) => throw new System.InvalidOperationException("boom");""")));
         var package = await service.UploadAsync("hd.life.1.0.0.nupkg", new MemoryStream(bad));
         await job.ValidateAsync(environment.Name, package.SystemId, CancellationToken.None);
@@ -103,7 +102,7 @@ public class HardeningLifecycleTests(PostgresFixture pg) : IClassFixture<Postgre
         Assert.DoesNotContain(models.Current.Extensions, e => e.Id == "hd.life");
         Assert.DoesNotContain(models.Current.Tables, t => t.Name == "hd_thing");
 
-        // Hallazgo 1: un paso por empresa que falla en una empresa nueva no impide arrancar el host.
+        // A per-company step that fails in a new company does not stop the host from starting.
         var perCompany = TestPackages.Build("hd.life", "1.0.1", ("HdLife", Image("""public override System.Threading.Tasks.Task OnInstallPerCompanyAsync(LifecycleContext c) => c.Company == "Bad" ? throw new System.InvalidOperationException("bad company") : System.Threading.Tasks.Task.CompletedTask;""", "1.0.1")));
         var p2 = await service.UploadAsync("hd.life.1.0.1.nupkg", new MemoryStream(perCompany));
         await job.ValidateAsync(environment.Name, p2.SystemId, CancellationToken.None);
@@ -124,8 +123,8 @@ public class HardeningLifecycleTests(PostgresFixture pg) : IClassFixture<Postgre
 }
 
 /// <summary>
-/// Los jobs que encola el código (03/12/2026, auditoría S-02 e informe de solidez, hallazgo 9): llegan a la cola solo si la
-/// transacción se confirma, llevan a quien los encoló y no corren si esa persona ya no existe.
+/// Jobs enqueued by code: they reach the queue only if the transaction commits, carry the user who enqueued them and
+/// do not run if that user no longer exists.
 /// </summary>
 public class HardeningJobTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -145,7 +144,7 @@ public class HardeningJobTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         var production = registry.Environments.Single(e => e.Name == "production");
         await using var session = PlatformServices.Session(provider, production, "Main");
         var factory = session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
-        // Desde el 03/12/2026 encolar crea una entrada de un solo uso en la cola de trabajos, en la transacción de quien encola.
+        // Enqueueing creates a one-time job queue entry, in the enqueuing transaction.
         async Task<List<Runtime.JobQueue.JobQueueEntry>> OneOffs()
         {
             await using var context = await factory.CreateDbContextAsync();
@@ -159,7 +158,7 @@ public class HardeningJobTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
             await session.ServiceProvider.GetRequiredService<DotFoundry.Jobs.IJobScheduler>().EnqueueAsync<Fabrikam.Vehicles.AddDailyMileageJob>();
         Assert.Equal(before, (await OneOffs()).Count);
 
-        // Confirmada: la entrada queda preparada, con quien la encoló.
+        // Committed: the entry is ready, with the user who enqueued it.
         await using (var unit = await UnitOfWorkScope.BeginAsync(factory))
         {
             await using (var execution = Runtime.Extensibility.ExtensionExecution.Begin(unit.Context, session.ServiceProvider, production.Services))
@@ -198,7 +197,7 @@ public class HardeningJobTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
     }
 }
 
-/// <summary>Los campos <c>[Secret]</c> (03/12/2026, auditoría S-07): cifrados en la columna, legibles en el código, fuera de la API.</summary>
+/// <summary><c>[Secret]</c> fields: encrypted in the column, readable in code, excluded from the API.</summary>
 public class HardeningSecretTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]

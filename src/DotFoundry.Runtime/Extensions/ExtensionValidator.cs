@@ -5,22 +5,22 @@ using DotFoundry.Metadata;
 
 namespace DotFoundry.Runtime.Extensions;
 
-/// <summary>Resultado de validar un paquete: si se puede instalar y el informe línea a línea.</summary>
+/// <summary>The result of validating a package: whether it can be installed and the line-by-line report.</summary>
 public sealed record ExtensionValidation(bool IsValid, PackageManifest? Manifest, string? ExtensionId, string? Name, IReadOnlyList<string> Messages)
 {
     public string Report => string.Join(Environment.NewLine, Messages);
 }
 
 /// <summary>
-/// Valida un <c>.nupkg</c> como lo haría el servicio de validación de AppSource, pero en este proceso y por Hangfire: formato
-/// del paquete, un ensamblado con <c>[assembly: Extension]</c> cuyo id coincide con el del paquete, dependencias presentes y
-/// metadatos que compilan junto con lo que ya está instalado (sin tablas ni tipos repetidos). Carga el paquete en un contexto
-/// aparte que se descarga al terminar. <c>builtIn</c> son los ids de las extensiones compiladas con el host
-/// (<see cref="PlatformOptions.Extensions"/>): esas no se pueden sustituir por un paquete.
+/// Validates a <c>.nupkg</c> in this process, through Hangfire: package format, an assembly with
+/// <c>[assembly: Extension]</c> whose id matches the package's, dependencies present, and metadata that compiles together
+/// with what is already installed (no duplicate tables or types). Loads the package in a separate context that is
+/// unloaded afterwards. <c>builtIn</c> are the ids of the extensions compiled with the host
+/// (<see cref="PlatformOptions.Extensions"/>): a package cannot replace them.
 /// </summary>
 public sealed class ExtensionValidator
 {
-    /// <summary>Valida sin plan de esquema (pruebas y herramientas sin base de datos).</summary>
+    /// <summary>Validates without a schema plan (tests and tools without a database).</summary>
     public ExtensionValidation Validate(byte[] package, IReadOnlyList<Assembly> installed, IReadOnlyCollection<string>? builtIn = null)
         => ValidateAsync(package, installed, new ExtensionValidationOptions { BuiltIn = builtIn }).GetAwaiter().GetResult();
 
@@ -41,8 +41,8 @@ public sealed class ExtensionValidator
             return new ExtensionValidation(false, null, null, null, messages);
         }
 
-        // Antes de cargar nada (03/12/2026): API prohibidas (DF0121) y referencias que lo instalado no tiene (DF0122).
-        // Ningún constructor ni inicializador del paquete corre si no pasa.
+        // Before loading anything: forbidden APIs (DF0121) and references the installed assemblies lack (DF0122).
+        // No constructor or initializer of the package runs unless it passes.
         var findings = AssemblyInspector.Inspect(contents.Assemblies, TargetsFor(installed, contents.Manifest.Id), ExtensionLoadContext.IsShared);
         if (findings.Count > 0)
         {
@@ -71,8 +71,8 @@ public sealed class ExtensionValidator
             }
             catch (Exception ex) when (Missing(ex) is { } missing)
             {
-                // El paquete se compiló contra un DotFoundry.Sdk más nuevo que el de esta plataforma: usa un tipo o un
-                // miembro que aquí no existe. Se rechaza con el motivo en lugar de dejar el error en el job.
+                // The package was built against a newer DotFoundry.Sdk than this platform's: it uses a type or member that does not
+                // exist here. Reject it with the reason instead of leaving the error in the job.
                 messages.Add($"ERR The extension uses {missing}, which this platform's DotFoundry.Sdk does not have: it was built for a newer DotFoundry. Update the platform before installing it.");
                 return new ExtensionValidation(false, contents.Manifest, null, null, messages);
             }
@@ -86,8 +86,8 @@ public sealed class ExtensionValidator
     }
 
     /// <summary>
-    /// Contra qué se resuelven las referencias de un paquete: <c>DotFoundry.Sdk</c> y los ensamblados de las demás
-    /// extensiones del entorno (no la versión que el paquete sustituye), por nombre simple.
+    /// What a package's references resolve against: <c>DotFoundry.Sdk</c> and the assemblies of the environment's other
+    /// extensions (not the version the package replaces), by simple name.
     /// </summary>
     internal static IReadOnlyDictionary<string, Assembly> TargetsFor(IEnumerable<Assembly> installed, string extensionId)
     {
@@ -104,7 +104,7 @@ public sealed class ExtensionValidator
         return targets;
     }
 
-    /// <summary>Lo que falta, si la excepción es la de un tipo, un miembro o un ensamblado que no se pudo cargar.</summary>
+    /// <summary>What is missing, if the exception is about a type, member or assembly that could not be loaded.</summary>
     private static string? Missing(Exception ex) => ex switch
     {
         TypeLoadException type => $"the type '{type.TypeName}'",
@@ -144,8 +144,8 @@ public sealed class ExtensionValidator
 
         var others = installed.Where(a => !string.Equals(a.GetCustomAttribute<ExtensionAttribute>()?.Id, attribute.Id, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        // Las instaladas como paquete que dependen de esta se enlazaron con la versión que sale: se cargan otra vez contra el
-        // paquete, como hará la instalación, para comprobar que siguen compilando con la versión nueva.
+        // Installed packages that depend on this one were bound to the outgoing version: reload them against the package, as
+        // the install will, to check they still compile with the new version.
         foreach (var dependent in ExtensionGraph.DependentsOf(attribute.Id, others))
         {
             var dependentId = ExtensionGraph.IdOf(dependent)!;
@@ -153,7 +153,7 @@ public sealed class ExtensionValidator
                 continue;
             try
             {
-                // Lo que la instalada llama de esta extensión tiene que seguir existiendo con la misma firma (hallazgo 7).
+                // Whatever the installed extension calls in this one must still exist with the same signature.
                 var dependentAssemblies = ExtensionPackageReader.Read(image!).Assemblies;
                 var broken = AssemblyInspector.Inspect(dependentAssemblies, TargetsFor([.. others.Where(o => o != dependent), extension], dependentId), ExtensionLoadContext.IsShared)
                     .Where(f => f.Code == ExtensionSecurityErrors.BrokenReference).ToList();
@@ -193,7 +193,7 @@ public sealed class ExtensionValidator
             valid = false;
         }
 
-        // Los computed Sql: que su expresión se traduzca a SQL (DF0152), antes de que una lista falle con ella.
+        // Sql computed fields: check their expression translates to SQL (DF0152) before a list fails on it.
         if (model is not null)
         {
             var untranslatable = DotFoundry.Data.Querying.ComputedChecks.Check(model, t => t.Extension.Id == attribute.Id);
@@ -202,13 +202,13 @@ public sealed class ExtensionValidator
             valid &= untranslatable.Count == 0;
         }
 
-        // Una actualización con pasos de actualización: lo dice el informe (se ejecuta al instalar).
+        // An update with upgrade steps: the report says so (they run on install).
         var current = installed.FirstOrDefault(a => string.Equals(ExtensionGraph.IdOf(a), attribute.Id, StringComparison.OrdinalIgnoreCase));
         if (model is not null && current is not null && ExtensionVersion.Compare(extension.GetName().Version ?? new Version(0, 0), current.GetName().Version ?? new Version(0, 0)) > 0
             && model.Lifecycles.Any(l => l.Extension.Id == attribute.Id))
             messages.Add("OK  Its upgrade code (OnUpgrade, OnUpgradePerCompany) runs when it is installed.");
 
-        // El plan de esquema (punto 5.2): lo que la instalación crearía, cambiaría o borraría, sin aplicarlo.
+        // The schema plan: what the install would create, change or drop, without applying it.
         if (model is not null && valid && options.SchemaPlan is { } plan)
         {
             SchemaPlan? schema = null;
@@ -218,7 +218,7 @@ public sealed class ExtensionValidator
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Sin plan la validación sigue: la instalación sincroniza de verdad y rechaza lo destructivo.
+                // Validation continues without a plan: the install performs the real sync and rejects destructive changes.
                 messages.Add($"WARN Schema: the changes could not be computed ({ex.GetType().Name}: {ex.Message}); they are checked when it is installed.");
             }
             if (schema is not null)
@@ -246,10 +246,10 @@ public sealed class ExtensionValidator
     }
 
     /// <summary>
-    /// Las reglas de versión de una extensión frente a lo instalado (punto 5.1 del repaso): la versión del paquete es la del
-    /// ensamblado, cada dependencia está con la versión mínima que pide, no se baja de versión y las instaladas que dependen
-    /// de ella siguen teniendo la versión que necesitan. Escribe una línea por comprobación; las validación y la instalación
-    /// la usan las dos (lo instalado puede cambiar entre una y otra).
+    /// An extension's version rules against what is installed: the package version matches the assembly's, each dependency
+    /// is present with the minimum version it requires, there is no downgrade, and installed dependents still get the
+    /// version they need. Writes one line per check; both validation and install use it (what is installed can change
+    /// between them).
     /// </summary>
     internal static bool CheckVersions(Assembly extension, string? packageVersionText, IReadOnlyList<Assembly> installed, List<string> messages)
     {
@@ -270,7 +270,7 @@ public sealed class ExtensionValidator
             .ToDictionary(g => g.Key, g => g.First().Assembly, StringComparer.OrdinalIgnoreCase);
         foreach (var text in attribute.Dependencies)
         {
-            // Una dependencia mal escrita la explica el compilador (DF0290) más abajo.
+            // A malformed dependency is reported by the compiler (DF0290) further down.
             if (!ExtensionDependency.TryParse(text, out var dependency, out _))
                 continue;
             if (!installedById.TryGetValue(dependency.Id, out var present))
@@ -305,7 +305,7 @@ public sealed class ExtensionValidator
             else
                 messages.Add($"OK  Upgrades the installed version {ExtensionVersion.Format(currentVersion)} to {ExtensionVersion.Format(version)}.");
 
-            // Las instaladas que dependen de esta tienen que seguir teniendo la versión que piden.
+            // Installed extensions that depend on this one must still get the version they require.
             foreach (var (id, dependent) in installedById.Where(i => !string.Equals(i.Key, attribute.Id, StringComparison.OrdinalIgnoreCase)))
             {
                 foreach (var need in ExtensionGraph.Dependencies(dependent).Where(d => string.Equals(d.Id, attribute.Id, StringComparison.OrdinalIgnoreCase) && !d.IsSatisfiedBy(version)))
@@ -320,15 +320,15 @@ public sealed class ExtensionValidator
     }
 }
 
-/// <summary>Lo que la validación necesita del entorno además de los ensamblados instalados.</summary>
+/// <summary>What validation needs from the environment besides the installed assemblies.</summary>
 public sealed record ExtensionValidationOptions
 {
-    /// <summary>Ids de las extensiones compiladas con el host: un paquete no las sustituye.</summary>
+    /// <summary>Ids of the extensions compiled with the host: a package cannot replace them.</summary>
     public IReadOnlyCollection<string>? BuiltIn { get; init; }
 
-    /// <summary>El <c>.nupkg</c> de cada extensión instalada como paquete, por id: las que dependen de la que se valida se cargan otra vez con ella.</summary>
+    /// <summary>The <c>.nupkg</c> of each extension installed as a package, by id: dependents of the one being validated are reloaded with it.</summary>
     public IReadOnlyDictionary<string, byte[]>? InstalledPackages { get; init; }
 
-    /// <summary>Calcula el plan de esquema del modelo candidato contra la base de datos del entorno (sin aplicarlo).</summary>
+    /// <summary>Computes the candidate model's schema plan against the environment database (without applying it).</summary>
     public Func<MetadataModel, CancellationToken, Task<SchemaPlan>>? SchemaPlan { get; init; }
 }

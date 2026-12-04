@@ -1,6 +1,7 @@
-// Trabajos en segundo plano (Shiruka, 17/10/2026): los de la plataforma (crear, copiar y borrar entornos, validar
-// paquetes) se ven en «Operations» del centro de administración (/admin/operations, 26/11/2026), junto a los entornos, y no en la cola de trabajos del entorno («Job Queue
-// Entries», antes «Background jobs»), que solo tiene los jobs de extensión de ese entorno. Necesita trabajos de entornos ya ejecutados: va después de environments.mjs.
+// Background jobs: platform jobs (create, copy and delete environments, validate packages) show in the admin center's
+// "Operations" (/admin/operations), next to the environments, and not in the environment's job queue ("Job Queue
+// Entries"), which holds only that environment's extension jobs. Needs environment jobs that already ran: run it after
+// environments.mjs.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
@@ -28,7 +29,7 @@ await step('platform jobs list environment jobs with the environment they touch'
 });
 
 await step('the environment page does not show platform jobs', async () => {
-  // La dirección antigua lleva a la cola de trabajos del entorno (03/12/2026).
+  // The old address leads to the environment's job queue.
   await page.goto(base + '/background-jobs');
   await page.getByRole('heading', { name: 'Job Queue Entries', level: 1 }).waitFor();
   await page.waitForTimeout(1500);

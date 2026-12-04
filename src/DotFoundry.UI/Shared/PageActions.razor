@@ -18,21 +18,21 @@
 @inject ActionOutcomes Outcomes
 
 @*
-    Las acciones declaradas por la página ([PageAction]), dentro de la barra de acciones:
-    las promocionadas son botones propios (sección «promoted»); las demás van en un menú desplegable por área (Actions,
-    Navigate, Reports, Related; sección «menus»), con un submenú por grupo. Una acción se habilita según su ámbito (una
-    fila, una selección, siempre) y se oculta si el autorizador de acciones (el enganche de permisos) la niega; un área
-    o una sección que se queda sin acciones permitidas no se pinta, ni su separador. Al pulsarla: confirmación si la declara,
-    ejecución en su unidad de trabajo, notificaciones, páginas apiladas que pidió y aviso al padre para que recargue.
-    Los informes colocados en la página ([PageReport], 13/11/2026) van con ellas, en su área (Reports por defecto) o como
-    botón propio: abren la petición del informe con la fila de la ficha o la selección de la lista.
+    The actions the page declares ([PageAction]), inside the action bar: promoted ones are their own buttons
+    ("promoted" section); the rest go in a dropdown menu per area (Actions, Navigate, Reports, Related; "menus"
+    section), with a submenu per group. An action is enabled according to its scope (a row, a selection, always) and
+    hidden if the action authorizer (the permissions hook) denies it; an area or section left without allowed actions
+    is not rendered, nor is its separator. On click: confirmation if declared, execution in its unit of work,
+    notifications, any stacked pages it requested and a notice to the parent to reload.
+    Reports placed on the page ([PageReport]) go with them, in their area (Reports by default) or as their own button:
+    they open the report request with the card's row or the list's selection.
 *@
 <ActionGroup Name="promoted" Position="Position" Visible="@(_shown.Any(a => a.Promoted) || _reports.Any(r => r.Promoted))">
     @foreach (var action in _shown.Where(a => a.Promoted))
     {
         @if (action.Tooltip is not null)
         {
-            @* Con Tooltip, el botón va dentro de un BbTooltip (AsChild: el propio botón es el disparador). *@
+            @* With Tooltip, the button goes inside a BbTooltip (AsChild: the button itself is the trigger). *@
             <BbTooltip @key="action.Name">
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => RunAsync(action)"
@@ -103,7 +103,7 @@
 </ActionGroup>
 
 @code {
-    // Se construyen en cada pintado: el caption de cada área sale en el idioma del usuario del circuito.
+    // Built on every render: each area's caption comes in the circuit user's language.
     private static (ActionArea Area, string Caption, string Icon)[] Areas =>
     [
         (ActionArea.Process, T("Actions"), "zap"),
@@ -118,25 +118,27 @@
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
 
-    /// <summary>Posición de las dos secciones (promocionadas y menús) en la ActionBar, entre las de la página.</summary>
+    /// <summary>Position of the two sections (promoted and menus) in the ActionBar, among the page's.</summary>
     [Parameter] public int Position { get; set; }
 
-    /// <summary>Sobre qué filas corre una acción ahora mismo: la selección de la lista o la fila de la ficha.</summary>
+    /// <summary>The rows an action runs on right now: the list's selection or the card's row.</summary>
     [Parameter, EditorRequired] public ActionTarget Target { get; set; } = ActionTarget.None;
 
-    /// <summary>La fila sobre la que se evalúan los Enabled/Visible de las acciones: la de la ficha o la única seleccionada.</summary>
+    /// <summary>The row the actions' Enabled/Visible are evaluated on: the card's or the single selected one.</summary>
     [Parameter] public TableEntity? Record { get; set; }
 
-    /// <summary>El padre está ocupado (guardando, borrando): las acciones se deshabilitan mientras tanto.</summary>
+    /// <summary>The parent is busy (saving, deleting): actions are disabled meanwhile.</summary>
     [Parameter] public bool Disabled { get; set; }
 
-    /// <summary>Antes de ejecutar: la ficha guarda sus cambios. Devuelve false para no seguir.</summary>
+    /// <summary>Before running: the card saves its changes. Returns false to stop.</summary>
     [Parameter] public Func<Task<bool>>? BeforeRun { get; set; }
 
-    /// <summary>Tras ejecutar bien (o fallar tras cambiar algo): el padre recarga la lista o la ficha.</summary>
+    /// <summary>
+    /// After a successful run (or a failure after changing something): the parent reloads the list or card.
+    /// </summary>
     [Parameter] public EventCallback<ActionOutcome> Executed { get; set; }
 
-    /// <summary>Un error de negocio de la acción, para que el padre lo muestre en su alerta.</summary>
+    /// <summary>A business error from the action, for the parent to show in its alert.</summary>
     [Parameter] public EventCallback<string> Failed { get; set; }
 
     private bool Busy => Disabled || _running;
@@ -150,7 +152,7 @@
                 allowed.Add(action);
         }
         _allowed = allowed;
-        // Visible/Enabled por fila: sin fila, las acciones de una fila ya están apagadas por su ámbito.
+        // Per-row Visible/Enabled: without a row, single-row actions are already off by their scope.
         _availability.Clear();
         foreach (var action in _allowed)
             _availability[action.Name] = Runner.Availability(action, Record);
@@ -159,8 +161,8 @@
     }
 
     /// <summary>
-    /// Abre la petición del informe con la fila de la ficha (en la dirección, que se puede compartir) o con la selección de la
-    /// lista (en el circuito, con un vale). Sin selección, el informe se abre sin filas fijas y se filtra en su petición.
+    /// Opens the report request with the card's row (in the address, shareable) or the list's selection (in the
+    /// circuit, with a token). Without a selection, the report opens with no fixed rows and is filtered in its request.
     /// </summary>
     private async Task OpenReportAsync(PageReportMetadata report)
     {
@@ -193,7 +195,7 @@
     private bool Enabled(PageActionMetadata action)
         => PageActionRunner.IsEnabled(action, Target) && (!_availability.TryGetValue(action.Name, out var availability) || availability.Enabled);
 
-    /// <summary>El icono de una acción, si declara uno.</summary>
+    /// <summary>An action's icon, if it declares one.</summary>
     private static RenderFragment ActionIcon(string? icon) => __builder =>
     {
         @if (icon is not null)
@@ -225,7 +227,7 @@
                 new ConfirmDialogOptions { ConfirmText = action.Caption, CancelText = T("Cancel"), Destructive = action.Destructive });
             if (!confirmed.Confirmed) return;
         }
-        // Una acción que recibe un archivo lo pide antes (como UploadIntoStream): sin archivo no se ejecuta.
+        // An action that takes a file asks for it first (like UploadIntoStream): without a file it does not run.
         ActionFile? file = null;
         if (action.NeedsFile)
         {
@@ -237,7 +239,7 @@
         }
         if (BeforeRun is not null && !await BeforeRun()) return;
 
-        // Una acción con opciones las pide en un diálogo, que la ejecuta: un error se queda allí.
+        // An action with options asks for them in a dialog, which runs it: an error stays there.
         if (action.Options is { } table)
         {
             ActionOutcome? done = null;
@@ -259,7 +261,7 @@
                         }
                         catch (PlatformException ex)
                         {
-                            // El ejecutor ya traduce todo error (03/12/2026): nunca el texto interno de PostgreSQL.
+                            // The executor already translates every error: never PostgreSQL's internal text.
                             return ex.Message;
                         }
                     }),
@@ -281,7 +283,7 @@
         }
         catch (PartlyCommittedException ex)
         {
-            // Lo confirmado antes del error queda (03/12/2026): se recarga la página para no enseñar datos viejos.
+            // What was committed before the error stays: reload the page so it does not show stale data.
             await Executed.InvokeAsync(new ActionOutcome([], []));
             await Failed.InvokeAsync(ex.Message);
         }
@@ -295,7 +297,10 @@
         }
     }
 
-    /// <summary>Lo que la acción pidió al terminar: notificaciones, recarga del padre y lo demás (<see cref="ActionOutcomes"/>).</summary>
+    /// <summary>
+    /// What the action requested on finishing: notifications, parent reload and the rest (<see
+    /// cref="ActionOutcomes"/>).
+    /// </summary>
     private async Task DeliverAsync(PageActionMetadata action, ActionOutcome outcome)
     {
         if (outcome.Messages.Count == 0 && outcome.Opens.Count == 0 && outcome.Dialogs.Count == 0 && outcome.Link is null && outcome.Download is null)

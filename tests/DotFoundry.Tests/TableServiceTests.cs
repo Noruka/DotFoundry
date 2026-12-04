@@ -10,7 +10,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>El servicio genérico de tabla que usa el cliente: lista, busca, guarda con concurrencia y borra con ganchos.</summary>
+/// <summary>
+/// The generic table service the client uses: lists, finds, saves with concurrency and deletes with hooks.
+/// </summary>
 public class TableServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -32,15 +34,15 @@ public class TableServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
     {
         pg.SkipIfUnavailable();
         var service = Service;
-        var saved = await service.SaveAsync(Table, new Customer { No = "S001", Name = "Nueva" }, version: null);
+        var saved = await service.SaveAsync(Table, new Customer { No = "S001", Name = "New" }, version: null);
         Assert.NotEqual(Guid.Empty, saved.Entity.SystemId);
 
         var found = await service.FindAsync(Table, saved.Entity.SystemId);
         Assert.NotNull(found);
-        Assert.Equal("Nueva", ((Customer)found.Entity).Name);
+        Assert.Equal("New", ((Customer)found.Entity).Name);
         Assert.Equal(saved.Version, found.Version);
 
-        // Dos personas leen la misma fila; la segunda en guardar pierde.
+        // Two people read the same row; the second to save loses.
         var other = await service.FindAsync(Table, saved.Entity.SystemId);
         ((Customer)found.Entity).Name = "Primera";
         var first = await service.SaveAsync(Table, found.Entity, found.Version);
@@ -59,9 +61,9 @@ public class TableServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
     {
         pg.SkipIfUnavailable();
         var service = Service;
-        var error = await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(Table, new Customer { Name = "Sin número" }, null));
+        var error = await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(Table, new Customer { Name = "No number" }, null));
         Assert.Equal(nameof(Customer.No), error.FieldName);
-        var page = await service.ListAsync(Table, new ListQuery { Filters = [new ListFilter(nameof(Customer.Name), ListOperator.Equals, "Sin número")] });
+        var page = await service.ListAsync(Table, new ListQuery { Filters = [new ListFilter(nameof(Customer.Name), ListOperator.Equals, "No number")] });
         Assert.Equal(0, page.Total);
     }
 
@@ -71,7 +73,7 @@ public class TableServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         pg.SkipIfUnavailable();
         var service = Service;
         for (var i = 1; i <= 7; i++)
-            await service.SaveAsync(Table, new Customer { No = $"L{i:000}", Name = $"Lista {i}", Blocked = i % 2 == 0 }, null);
+            await service.SaveAsync(Table, new Customer { No = $"L{i:000}", Name = $"List {i}", Blocked = i % 2 == 0 }, null);
 
         var page = await service.ListAsync(Table, new ListQuery
         {
@@ -94,7 +96,7 @@ public class TableServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         Assert.Equal(2, await service.CountAsync(Table, [prefix]));
     }
 
-    /// <summary>Factoría mínima sobre la base de la prueba, con el reloj falso.</summary>
+    /// <summary>Minimal factory over the test database, with the fake clock.</summary>
     private sealed class Factory(PostgresFixture pg, MetadataModel model, TimeProvider time) : IDbContextFactory<PlatformDbContext>
     {
         public PlatformDbContext CreateDbContext() => pg.CreateContext(model, time: time);

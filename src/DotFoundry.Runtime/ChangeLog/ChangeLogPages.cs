@@ -9,9 +9,8 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.ChangeLog;
 
-// El registro de cambios en la interfaz (20/11/2026), *Change Log Entries* y *Change Log Setup*: la
-// lista de todo el entorno, la ficha de una entrada (de solo lectura) y la configuración de la retención. El FactBox de una
-// ficha o lista que declara ChangeLog() es DotFoundry.UI/Pages/ChangeLogBox.
+// The change log in the UI, *Change Log Entries* and *Change Log Setup*: the environment-wide list, the read-only entry
+// card and the retention setup. The FactBox for a card or list that declares ChangeLog() is DotFoundry.UI/Pages/ChangeLogBox.
 
 [Page(UsageCategory.Administration), Caption("Change Log Entries")]
 public class ChangeLogEntryList : ListPage<ChangeLogEntry>
@@ -121,7 +120,7 @@ public class ChangeLogSetupCard : SetupPage<ChangeLogSetup>
 
 internal static class ChangeLogActions
 {
-    /// <summary>Abre la ficha de la fila cambiada: la que abre su lista, o la primera ficha de su tabla.</summary>
+    /// <summary>Opens the card of the changed row: the one its list opens, or the table's first card.</summary>
     public static void OpenRecord(ChangeLogEntry entry, ActionContext context, MetadataModel model)
     {
         var table = model.Tables.FirstOrDefault(t => t.QualifiedName == entry.TableName && !t.IsExtension)
@@ -133,7 +132,7 @@ internal static class ChangeLogActions
         context.Open(card.ClrType, entry.RecordId);
     }
 
-    /// <summary>Los valores que tenía la fila al borrarse, uno por línea con el caption del campo si sigue existiendo.</summary>
+    /// <summary>The row's values when it was deleted, one per line with the field caption if the field still exists.</summary>
     public static void ShowSnapshot(ChangeLogEntry entry, ActionContext context, MetadataModel model)
     {
         if (entry.Snapshot is null)
@@ -153,7 +152,7 @@ internal static class ChangeLogActions
     }
 }
 
-/// <summary>Ver el registro de cambios: la lista, la ficha de una entrada y el FactBox de las páginas que lo muestran.</summary>
+/// <summary>View the change log: the list, the entry card and the FactBox of the pages that show it.</summary>
 [PermissionSet("CHANGELOG-VIEW", "View the change log")]
 public sealed class ChangeLogViewPermissions : PermissionSetDefinition
 {
@@ -163,7 +162,7 @@ public sealed class ChangeLogViewPermissions : PermissionSetDefinition
         .Page<ChangeLogEntryCard>();
 }
 
-/// <summary>Además de verlo, configurar la retención y borrar lo antiguo.</summary>
+/// <summary>Besides viewing it, configure retention and delete old entries.</summary>
 [PermissionSet("CHANGELOG-ADMIN", "Change log setup")]
 public sealed class ChangeLogAdminPermissions : PermissionSetDefinition
 {

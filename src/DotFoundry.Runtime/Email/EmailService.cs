@@ -12,10 +12,10 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Email;
 
 /// <summary>
-/// <see cref="IEmail"/> sobre la unidad de trabajo de quien encola (la acción, el suscriptor o el job): el correo es una fila
-/// de <see cref="EmailOutboxEntry"/> en su transacción, con los adjuntos copiados al almacenamiento del entorno. Al
-/// confirmarse, despierta el envío en segundo plano para que no espere a la siguiente pasada. La bandeja es de la plataforma:
-/// encolar no pide permisos de tabla a quien actúa.
+/// <see cref="IEmail"/> on the enqueuer's unit of work (the action, subscriber or job): the email is an
+/// <see cref="EmailOutboxEntry"/> row in its transaction, with attachments copied to the environment's storage. On commit,
+/// it wakes the background sender so it does not wait for the next pass. The outbox belongs to the platform: enqueuing
+/// does not require table permissions from the actor.
 /// </summary>
 public sealed class EmailService(PlatformDbContext db, IServiceProvider services) : IEmail
 {
@@ -96,8 +96,8 @@ public sealed class EmailService(PlatformDbContext db, IServiceProvider services
     }
 
     /// <summary>
-    /// El código del buzón: el indicado o el de por defecto, existente y habilitado. No lee las credenciales: encolar no
-    /// necesita descifrarlas.
+    /// The email account code: the given one or the default, existing and enabled. It does not read the credentials:
+    /// enqueuing does not need to decrypt them.
     /// </summary>
     public static async Task<string> AccountAsync(PlatformDbContext db, string? code, CancellationToken cancellationToken)
     {
@@ -166,7 +166,7 @@ public sealed class EmailService(PlatformDbContext db, IServiceProvider services
                 }
                 catch (PlatformException) when (remaining < storage.MaxFileSize)
                 {
-                    // Lo que pasa del límite es el total de los adjuntos, no el tamaño máximo de un archivo.
+                    // The limit applies to the total of the attachments, not to a single file's maximum size.
                     throw TooLarge(options);
                 }
             }

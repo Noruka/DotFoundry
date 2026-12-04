@@ -19,9 +19,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// El modo de identidad Oidc (26/11/2026): cualquier proveedor OpenID Connect configurado en <c>DotFoundry:Identity:Oidc</c>,
-/// con usuarios sombra comunes con el Hub (<see cref="ExternalUsers"/>), organizaciones locales u opcionalmente por claim,
-/// y sin licencias.
+/// The Oidc identity mode: any OpenID Connect provider configured in <c>DotFoundry:Identity:Oidc</c>, with shadow users
+/// shared with the Hub (<see cref="ExternalUsers"/>), local organizations or optionally by claim, and no licenses.
 /// </summary>
 public class OidcIdentityTests
 {
@@ -124,7 +123,7 @@ public class OidcIdentityTests
         Assert.Equal("display_name", oidc.TokenValidationParameters.NameClaimType);
         Assert.Null(oidc.TokenValidationParameters.IssuerSigningKeyResolver);
         Assert.IsType<TolerantProviderConfiguration>(oidc.ConfigurationManager);
-        // Sin proveedor que responda, la configuración llega vacía en lugar de tumbar la petición.
+        // With no provider responding, the configuration arrives empty instead of failing the request.
         Assert.Null((await oidc.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None)).AuthorizationEndpoint);
 
         Assert.Equal(typeof(OrganizationEnvironmentMembership), Assert.Single(builder.Services, d => d.ServiceType == typeof(IEnvironmentMembership)).ImplementationType);
@@ -146,7 +145,9 @@ public class OidcIdentityTests
     }
 }
 
-/// <summary>Los usuarios sombra contra la base de datos: enlace por correo, altas, dominios, conflictos y organizaciones por claim.</summary>
+/// <summary>
+/// Shadow users against the database: link by email, sign-ups, domains, conflicts and organizations by claim.
+/// </summary>
 public class ExternalUsersTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static readonly FakeTimeProvider Clock = new(new DateTimeOffset(2026, 11, 26, 8, 0, 0, TimeSpan.Zero));
@@ -189,17 +190,18 @@ public class ExternalUsersTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         string Mail(string name) => $"{name}-{tag}@contoso.com";
         var existing = new ExternalLinkOptions { CreateUsers = false };
 
-        // Un usuario dado de alta en el centro se enlaza por su correo verificado y toma el nombre del proveedor.
+        // A user created in the admin center is linked by verified email and takes the provider's name.
         var ana = await users.CreateAsync(Mail("ana"), "ana", null, []);
         var linked = await external.LinkAsync(new ExternalPerson($"sub-ana-{tag}", Mail("ana"), true, "Ana García"), existing);
         Assert.Null(linked.Error);
         Assert.Equal(ana.Id, linked.User!.Id);
         Assert.Equal($"sub-ana-{tag}", (await users.FindAsync(ana.Id))!.ExternalSubject);
         Assert.Equal("Ana García", (await users.FindAsync(ana.Id))!.DisplayName);
-        // Después se encuentra por su sub aunque cambie el correo en el proveedor.
+        // Later they are found by their sub even if the email changes at the provider.
         Assert.Equal(ana.Id, (await external.LinkAsync(new ExternalPerson($"sub-ana-{tag}", Mail("ana.garcia"), true, null), existing)).User!.Id);
 
-        // Sin usuario y con NewUsers=Existing, no entra (DF0362); con Create, se crea sin roles y con código.
+        // No user and NewUsers=Existing: no entry (DF0362); with Create, a user is created without roles and with
+        // a code.
         Assert.Equal(IdentityErrors.UserNotAllowed, (await external.LinkAsync(new ExternalPerson($"sub-bob-{tag}", Mail("bob"), true, "Bob"), existing)).Error);
         var bob = await external.LinkAsync(new ExternalPerson($"sub-bob-{tag}", Mail("bob"), true, "Bob"), new ExternalLinkOptions(),
             [new ExternalMembership(contosoId.ToString(), "owner"), new ExternalMembership("northwind", null), new ExternalMembership("unknown", "owner")]);
@@ -207,32 +209,32 @@ public class ExternalUsersTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         Assert.False(string.IsNullOrEmpty(bob.User!.UserCode));
         Assert.Equal([("contoso", OrganizationRole.Owner, MemberSource.External), ("northwind", OrganizationRole.Member, MemberSource.External)],
             members.OrganizationsOf(bob.User.Id).Select(m => (m.CustomerCode, m.Role, m.Source)).OrderBy(m => m.CustomerCode));
-        // El proveedor manda: lo que deja de dar se quita; lo dado de alta en el centro se queda.
+        // The provider rules: what it stops providing is removed; what was set up in the admin center stays.
         await members.SaveAsync("northwind", ana.Id, OrganizationRole.Member, MemberSource.Local);
         await external.LinkAsync(new ExternalPerson($"sub-ana-{tag}", Mail("ana"), true, null), existing, []);
         Assert.Equal(["northwind"], members.OrganizationsOf(ana.Id).Select(m => m.CustomerCode));
         await external.LinkAsync(new ExternalPerson($"sub-bob-{tag}", Mail("bob"), true, null), existing, [new ExternalMembership("northwind", null)]);
         Assert.Equal(["northwind"], members.OrganizationsOf(bob.User.Id).Select(m => m.CustomerCode));
 
-        // Solo los dominios permitidos.
+        // Only allowed domains.
         var domains = new ExternalLinkOptions { AllowedEmailDomains = ["fabrikam.com"] };
         Assert.Equal(IdentityErrors.UserNotAllowed, (await external.LinkAsync(new ExternalPerson($"sub-carol-{tag}", Mail("carol"), true, null), domains)).Error);
 
-        // El correo de Ana con otro sub, o un correo sin verificar de alguien que ya existe, no se enlazan (DF0363).
+        // Ana's email with another sub, or an unverified email of an existing user, is not linked (DF0363).
         Assert.Equal(IdentityErrors.SubjectConflict, (await external.LinkAsync(new ExternalPerson($"sub-other-{tag}", Mail("ana"), true, null), new ExternalLinkOptions())).Error);
         await users.CreateAsync(Mail("dave"), "Dave", null, []);
         Assert.Equal(IdentityErrors.SubjectConflict, (await external.LinkAsync(new ExternalPerson($"sub-dave-{tag}", Mail("dave"), false, null), new ExternalLinkOptions())).Error);
         Assert.Equal(IdentityErrors.SubjectConflict, (await external.LinkAsync(new ExternalPerson(null, Mail("eve"), true, null), new ExternalLinkOptions())).Error);
-        // El personal solo se enlaza por un correo que verifica el propio proveedor, no por TrustEmail (S-15).
+        // Staff are only linked by an email the provider itself verifies, not through TrustEmail.
         await users.CreateAsync(Mail("frank"), "Frank", null, [SecurityDefaults.AdministratorRole]);
         Assert.Equal(IdentityErrors.SubjectConflict, (await external.LinkAsync(new ExternalPerson($"sub-frank-{tag}", Mail("frank"), true, null, EmailVerifiedByProvider: false), existing)).Error);
         Assert.Null((await external.LinkAsync(new ExternalPerson($"sub-frank-{tag}", Mail("frank"), true, null), existing)).Error);
 
-        // Un usuario bloqueado no entra.
+        // A blocked user does not get in.
         await users.SetLockedAsync(ana.Id, true);
         Assert.Equal(IdentityErrors.UserNotAllowed, (await external.LinkAsync(new ExternalPerson($"sub-ana-{tag}", Mail("ana"), true, null), existing)).Error);
 
-        // Desenlazar deja que se enlace otra identidad por el correo (cambio de proveedor).
+        // Unlinking allows another identity to link by email (provider change).
         await users.SetLockedAsync(ana.Id, false);
         await users.UnlinkExternalAsync(ana.Id);
         Assert.Null((await users.FindAsync(ana.Id))!.ExternalSubject);

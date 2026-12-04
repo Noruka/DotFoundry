@@ -6,9 +6,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.NumberSeries;
 
 /// <summary>
-/// Una serie numérica (15/10/2026): un código que las tablas de configuración guardan
-/// (<c>CrmSetup.AccountNos = "ACC"</c>) y del que salen los números de los campos con <c>[NumberSeries]</c>. Los tramos están
-/// en <see cref="NoSeriesLine"/>. Por empresa, en el esquema de la plataforma.
+/// A number series: a code that setup tables store (<c>CrmSetup.AccountNos = "ACC"</c>) and from which fields with
+/// <c>[NumberSeries]</c> get their numbers. The ranges are in <see cref="NoSeriesLine"/>. Per company, in the platform
+/// schema.
 /// </summary>
 [Table("no_series"), Caption("No. Series")]
 public class NoSeries : TableEntity
@@ -21,15 +21,15 @@ public class NoSeries : TableEntity
     [Field("description"), Caption("Description")]
     public string Description { get; set; } = string.Empty;
 
-    /// <summary>Si la serie numera sola las filas nuevas (sin ella, el número siempre se escribe a mano).</summary>
+    /// <summary>Whether the series numbers new rows automatically (without it, the number is always typed manually).</summary>
     [Field("default_nos"), Caption("Default Nos.")]
     public bool DefaultNos { get; set; } = true;
 
-    /// <summary>Si se puede escribir un número a mano en vez de tomar el siguiente.</summary>
+    /// <summary>Whether a number can be typed manually instead of taking the next one.</summary>
     [Field("manual_nos"), Caption("Manual Nos.")]
     public bool ManualNos { get; set; }
 
-    /// <summary>Si los números tienen que salir en orden de fecha (no se puede numerar con una fecha anterior a la última usada).</summary>
+    /// <summary>Whether numbers must follow date order (a number cannot be drawn with a date earlier than the last one used).</summary>
     [Field("date_order"), Caption("Date Order")]
     public bool DateOrder { get; set; }
 
@@ -41,9 +41,9 @@ public class NoSeries : TableEntity
 }
 
 /// <summary>
-/// Un tramo de una serie: desde qué fecha vale, de qué número a qué número, de cuánto en cuánto y cuál fue el último.
-/// La serie usa el tramo abierto con la fecha de inicio más reciente que no pase de la fecha pedida. «Allow Gaps» hace que
-/// el número se confirme aparte, sin esperar a la transacción (puede haber huecos si esta se revierte).
+/// A range of a series: from which date it applies, from which number to which, the increment and the last one used.
+/// The series uses the open range with the latest starting date not after the requested date. "Allow Gaps" commits the
+/// number separately, without waiting for the transaction (gaps can appear if it rolls back).
 /// </summary>
 [Table("no_series_line"), Caption("No. Series Line")]
 public class NoSeriesLine : TableEntity
@@ -71,7 +71,7 @@ public class NoSeriesLine : TableEntity
     [Field("increment_by"), Caption("Increment-by No.")]
     public int IncrementBy { get; set; } = 1;
 
-    /// <summary>Cambia con cada número: fuera del registro de cambios.</summary>
+    /// <summary>Changes with every number: excluded from the change log.</summary>
     [MaxLength(20), NoChangeLog]
     [Field("last_no_used"), Caption("Last No. Used")]
     public string? LastNoUsed { get; set; }
@@ -116,7 +116,7 @@ public class NoSeriesLine : TableEntity
     }
 }
 
-/// <summary>Series relacionadas con otra, para elegir entre ellas al numerar (la serie de facturas de exportación junto a la normal).</summary>
+/// <summary>Series related to another, to choose between them when numbering (the export invoice series next to the normal one).</summary>
 [Table("no_series_relationship"), Caption("No. Series Relationship")]
 public class NoSeriesRelationship : TableEntity
 {

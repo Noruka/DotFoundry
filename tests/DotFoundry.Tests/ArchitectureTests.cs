@@ -3,8 +3,8 @@ using System.Xml.Linq;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// El framework no depende del Hub (24/11/2026): solo <c>DotFoundry.Hub</c> referencia el SDK de Dynasoft Hub, y solo el host
-/// web (y estas pruebas) referencian <c>DotFoundry.Hub</c>, con la condición que permite compilar sin él.
+/// The framework does not depend on the Hub: only <c>DotFoundry.Hub</c> references the Dynasoft Hub SDK, and only the
+/// web host (and these tests) reference <c>DotFoundry.Hub</c>, under the condition that allows building without it.
 /// </summary>
 public class ArchitectureTests
 {

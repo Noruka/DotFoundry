@@ -1,21 +1,21 @@
 namespace DotFoundry.UI.Shared;
 
 /// <summary>
-/// Los grupos de una barra de acciones, en su orden, y cuáles están visibles. Un grupo lleva separador delante solo
-/// si hay otro visible antes que él, así una barra nunca empieza por un separador ni pinta dos seguidos cuando un
-/// grupo se queda vacío (sin permiso, sin selección, sin acciones permitidas). El orden es el de la posición declarada
-/// (<see cref="Add"/>) y, a igual posición, el de registro: un componente hijo (PageActions) se registra más tarde que
-/// los grupos de su página, por eso la posición no puede fiarse del orden de creación.
+/// The groups of an action bar, in order, and which ones are visible. A group gets a leading separator only if another
+/// visible group precedes it, so a bar never starts with a separator nor renders two in a row when a group ends up
+/// empty (no permission, no selection, no allowed actions). The order is the declared position (<see cref="Add"/>)
+/// and, for equal positions, registration order: a child component (PageActions) registers later than its page's
+/// groups, so position cannot rely on creation order.
 /// </summary>
 public sealed class ActionBarSections
 {
     private readonly List<object> _order = [];
     private readonly Dictionary<object, (int Position, bool Visible)> _sections = [];
 
-    /// <summary>Grupos visibles ahora mismo.</summary>
+    /// <summary>Currently visible groups.</summary>
     public int VisibleCount => _sections.Count(pair => pair.Value.Visible);
 
-    /// <summary>Registra un grupo en su posición (a igual posición, detrás de los ya registrados).</summary>
+    /// <summary>Registers a group at its position (for equal positions, after those already registered).</summary>
     public void Add(object section, bool visible, int position = 0)
     {
         if (_sections.ContainsKey(section)) return;
@@ -25,7 +25,7 @@ public sealed class ActionBarSections
         _sections[section] = (position, visible);
     }
 
-    /// <summary>Cambia la visibilidad (y la posición) de un grupo; devuelve true si cambió algo.</summary>
+    /// <summary>Changes a group's visibility (and position); returns true if anything changed.</summary>
     public bool Set(object section, bool visible, int position = 0)
     {
         if (!_sections.TryGetValue(section, out var current))
@@ -45,7 +45,7 @@ public sealed class ActionBarSections
         return true;
     }
 
-    /// <summary>Quita un grupo; devuelve true si estaba registrado.</summary>
+    /// <summary>Removes a group; returns true if it was registered.</summary>
     public bool Remove(object section)
     {
         if (!_sections.Remove(section)) return false;
@@ -53,7 +53,9 @@ public sealed class ActionBarSections
         return true;
     }
 
-    /// <summary>Si el grupo debe pintar un separador delante: es visible y hay otro grupo visible antes que él.</summary>
+    /// <summary>
+    /// Whether the group must render a leading separator: it is visible and another visible group precedes it.
+    /// </summary>
     public bool NeedsSeparator(object section)
     {
         if (!_sections.TryGetValue(section, out var current) || !current.Visible) return false;

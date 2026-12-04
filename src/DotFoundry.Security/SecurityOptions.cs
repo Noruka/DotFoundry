@@ -1,7 +1,7 @@
 namespace DotFoundry.Security;
 
 /// <summary>
-/// Configuración de la seguridad (sección <c>Security</c> de la configuración o variables <c>DOTFOUNDRY_*</c>, ver
+/// Security configuration (<c>Security</c> configuration section or <c>DOTFOUNDRY_*</c> variables, see
 /// docs/despliegue.md).
 /// </summary>
 public sealed class SecurityOptions
@@ -9,13 +9,13 @@ public sealed class SecurityOptions
     public const string Section = "Security";
 
     /// <summary>
-    /// Carpeta donde se guardan las claves de Data Protection (cookies, antiforgery, tickets de inicio de sesión) y
-    /// los certificados de firma y cifrado de los tokens de OpenIddict. En Docker es un volumen; sin valor, Data
-    /// Protection usa su carpeta por defecto y OpenIddict certificados de desarrollo.
+    /// Folder for the Data Protection keys (cookies, antiforgery, sign-in tickets) and the OpenIddict token signing and
+    /// encryption certificates. In Docker it is a volume; without a value, Data Protection uses its default folder and
+    /// OpenIddict uses development certificates.
     /// </summary>
     public string? KeysPath { get; set; }
 
-    /// <summary>Primer administrador: se crea al arrancar si no existe ningún usuario con ese correo.</summary>
+    /// <summary>First administrator: created at startup if no user with that email exists.</summary>
     public AdminOptions Admin { get; set; } = new();
 
     public sealed class AdminOptions
@@ -25,8 +25,8 @@ public sealed class SecurityOptions
         public string? Name { get; set; }
 
         /// <summary>
-        /// Con inicio de sesión externo, el identificador (<c>sub</c>) del primer administrador en el proveedor: lo enlaza
-        /// sin pasar por el correo (auditoría S-15, 03/12/2026). Hace falta si el proveedor no verifica correos.
+        /// With external sign-in, the first administrator's identifier (<c>sub</c>) at the provider: links it without
+        /// going through the email. Required if the provider does not verify emails.
         /// </summary>
         public string? Subject { get; set; }
     }

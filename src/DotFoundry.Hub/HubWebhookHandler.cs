@@ -6,9 +6,9 @@ using DotFoundry.Runtime.Licensing;
 namespace DotFoundry.Hub;
 
 /// <summary>
-/// Los avisos del Hub (24/11/2026): una persona aceptada se une a la organización, un cambio de licencia o de suscripción
-/// vuelve a comprobar los entornos del cliente (y una suscripción al producto base crea el cliente si no existe), y un
-/// asiento liberado se quita del usuario sombra.
+/// Hub webhooks: an accepted person joins the organization, a license or subscription change
+/// rechecks the customer's environments (and a subscription to the base product creates the customer if it does not exist),
+/// and a released seat is removed from the shadow user.
 /// </summary>
 internal sealed class HubWebhookHandler(IServiceProvider services, LicensingState state, LicensingOptions options, EnvironmentRegistry registry) : HubWebhookReceiver
 {
@@ -38,7 +38,7 @@ internal sealed class HubWebhookHandler(IServiceProvider services, LicensingStat
         CheckCustomer(change.OrganizationId);
     }
 
-    /// <summary>Encola la comprobación de cada entorno del cliente de la organización.</summary>
+    /// <summary>Enqueues the check of each environment of the organization's customer.</summary>
     private void CheckCustomer(Guid organization)
     {
         state.InvalidateCustomers();
@@ -49,9 +49,9 @@ internal sealed class HubWebhookHandler(IServiceProvider services, LicensingStat
 }
 
 /// <summary>
-/// Los eventos de uso de las extensiones van al Hub por la cola en PostgreSQL del SDK, con la organización del cliente
-/// (<c>organizationId</c>, la que empareja el evento con la suscripción), el entorno y la empresa. El tipo pasa las reglas
-/// de <see cref="UsageEventTypes"/> (DF0337).
+/// Extension usage events go to the Hub through the SDK's PostgreSQL queue, with the customer's organization
+/// (<c>organizationId</c>, which matches the event with the subscription), the environment and the company. The type
+/// must pass the <see cref="UsageEventTypes"/> rules (DF0337).
 /// </summary>
 internal sealed class HubUsageEvents(IHubEvents events, EnvironmentAccessor session, LicensingState state, LicensingOptions options) : DotFoundry.Licensing.IUsageEvents
 {
@@ -62,7 +62,7 @@ internal sealed class HubUsageEvents(IHubEvents events, EnvironmentAccessor sess
         return Task.CompletedTask;
     }
 
-    /// <summary>Lo que se envía: los datos del evento más la organización, el entorno y la empresa de la sesión.</summary>
+    /// <summary>What is sent: the event data plus the session's organization, environment and company.</summary>
     public static Dictionary<string, object?> Properties(IReadOnlyDictionary<string, object?> properties, EnvironmentAccessor session, LicensingState state)
         => new(properties)
         {

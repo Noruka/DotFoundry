@@ -16,12 +16,12 @@
 @inject DotFoundry.UI.Services.VisitorAddress Visitor
 
 @*
-    Inicio de sesión con usuario y contraseña locales (ASP.NET Core Identity). La pantalla es interactiva, así que no
-    puede escribir la cookie: comprueba la contraseña, pide un ticket de un solo uso y navega con recarga completa a
-    /account/signin, que emite la cookie y vuelve a la página pedida (returnUrl). Diez intentos fallidos bloquean la
-    cuenta cinco minutos.
-    Con inicio de sesión externo (el Hub o el modo Oidc, 26/11/2026) no hay contraseñas: la pantalla solo se ve al salir o
-    cuando no se pudo entrar (failed=DF0361…), con el motivo y el botón para volver a intentarlo en el proveedor.
+    Sign-in with a local user and password (ASP.NET Core Identity). The screen is interactive, so it cannot write the
+    cookie: it checks the password, requests a one-time ticket and navigates with a full reload to /account/signin,
+    which issues the cookie and returns to the requested page (returnUrl). Ten failed attempts lock the account for
+    five minutes.
+    With external sign-in (the Hub or Oidc mode) there are no passwords: the screen is only shown after signing out or
+    when sign-in failed (failed=DF0361…), with the reason and a button to retry with the provider.
 *@
 <PageTitle>@T("Sign in")</PageTitle>
 
@@ -116,7 +116,7 @@ else
     [SupplyParameterFromQuery(Name = "expired")] public string? Expired { get; set; }
     [SupplyParameterFromQuery(Name = "failed")] public string? Failed { get; set; }
 
-    /// <summary>Por qué no se pudo entrar con el proveedor externo.</summary>
+    /// <summary>Why sign-in with the external provider failed.</summary>
     private string FailureText => Failed switch
     {
         IdentityErrors.UserNotAllowed => T("Your account cannot use this platform yet: ask an administrator to add you with this e-mail. ({0})", Failed),
@@ -233,7 +233,7 @@ else
         Finish();
     }
 
-    /// <summary>Lo que falta después de la contraseña: el código, la contraseña nueva o, si nada, entrar.</summary>
+    /// <summary>What remains after the password: the code, a new password or, if nothing, signing in.</summary>
     private async Task NextAsync(bool twoFactorDone = false)
     {
         if (!twoFactorDone && await Users.GetTwoFactorEnabledAsync(_user!))

@@ -7,20 +7,20 @@ using DotFoundry.Runtime.Environments;
 
 namespace DotFoundry.Runtime.Storage;
 
-/// <summary>Lo que quitó una pasada de limpieza en un entorno.</summary>
+/// <summary>What a cleanup pass removed in an environment.</summary>
 public sealed record StorageCleanupResult(int Attachments, int MediaFiles, int Objects);
 
 /// <summary>
-/// Limpieza diaria del almacenamiento (15/10/2026), en todos los entornos: adjuntos cuyo registro ya no existe (borrado por
-/// SQL o desde otro sistema), archivos de campos <c>[Media]</c> que ya no referencia ninguna fila y objetos del almacén sin
-/// fila en <c>dotfoundry.stored_file</c> (una subida cuya transacción se revirtió, o un archivo ya borrado). Lo reciente
-/// (<see cref="StorageOptions.OrphanGraceHours"/>) se respeta: puede estar a punto de guardarse.
+/// Daily storage cleanup across all environments: attachments whose record no longer exists (deleted via SQL or from
+/// another system), <c>[Media]</c> field files no row references any more, and store objects without a row in
+/// <c>dotfoundry.stored_file</c> (an upload whose transaction rolled back, or an already deleted file). Recent items
+/// (<see cref="StorageOptions.OrphanGraceHours"/>) are spared: they may be about to be saved.
 /// </summary>
 public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blobs, StorageOptions options, IServiceScopeFactory scopes, TimeProvider time, ILogger<StorageCleanup> logger)
 {
     public const string RecurringJobId = "dotfoundry:storage-cleanup";
 
-    /// <summary>Limpia todos los entornos cargados (el job recurrente).</summary>
+    /// <summary>Cleans every loaded environment (the recurring job).</summary>
     [Hangfire.AutomaticRetry(Attempts = 0)]
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -39,7 +39,7 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blob
         }
     }
 
-    /// <summary>Una pasada sobre un entorno.</summary>
+    /// <summary>One pass over an environment.</summary>
     public async Task<StorageCleanupResult> CleanAsync(EnvironmentRuntime runtime, CancellationToken cancellationToken = default)
     {
         await using var scope = runtime.CreateScope(scopes);
@@ -47,7 +47,7 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blob
         return await CleanAsync(factory, runtime.DatabaseName, cancellationToken);
     }
 
-    /// <summary>Una pasada sobre la base de datos de <paramref name="factory"/> (sin empresa: todas) y el prefijo de <paramref name="database"/>.</summary>
+    /// <summary>One pass over the database of <paramref name="factory"/> (no company filter: all of them) and the prefix of <paramref name="database"/>.</summary>
     public async Task<StorageCleanupResult> CleanAsync(IDbContextFactory<PlatformDbContext> factory, string database, CancellationToken cancellationToken = default)
     {
         var cutoff = time.GetUtcNow().AddHours(-options.OrphanGraceHours);
@@ -62,17 +62,17 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blob
             var filesTable = Quote(files.Schema, files.Name);
             var tables = model.Tables.Where(t => !t.IsExtension && t.IsStored && t.ClrType != typeof(StoredFile)).ToList();
 
-            // Adjuntos cuyo registro ya no existe.
+            // Attachments whose record no longer exists.
             var withAttachments = await context.Set<StoredFile>().IgnoreQueryFilters().Where(f => f.RecordId != null && f.TableName != null)
                 .Select(f => f.TableName!).Distinct().ToListAsync(cancellationToken);
             foreach (var table in tables.Where(t => withAttachments.Contains(t.QualifiedName)))
             {
-                // Los identificadores salen de los metadatos y van entrecomillados; los valores, como parámetros.
+                // Identifiers come from metadata and are quoted; values go as parameters.
                 var sql = $"delete from {filesTable} f where f.table_name = {{0}} and f.record_id is not null and not exists (select 1 from {Quote(table.Schema, table.Name)} r where r.system_id = f.record_id)";
                 attachments += await context.Database.ExecuteSqlRawAsync(sql, [table.QualifiedName], cancellationToken);
             }
 
-            // Archivos de campos [Media] que ya no referencia ninguna fila (también los de un campo de extensión de tabla).
+            // [Media] field files no row references any more (including table extension fields).
             foreach (var table in tables)
             {
                 foreach (var field in table.MediaFields)
@@ -85,7 +85,7 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blob
             alive = (await context.Set<StoredFile>().IgnoreQueryFilters().Select(f => f.Id).ToListAsync(cancellationToken)).ToHashSet();
         }
 
-        // Objetos sin fila.
+        // Objects without a row.
         var objects = 0;
         var prefix = FileStorage.EnvironmentPrefix(database) + "files/";
         var orphans = new List<string>();

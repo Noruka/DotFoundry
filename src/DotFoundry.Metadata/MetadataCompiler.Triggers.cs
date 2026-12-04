@@ -5,15 +5,15 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Triggers de página, AssistEdit, estado de página y condiciones por nombre de método (03/12/2026, puntos 3.2 y 4.4 del
-/// repaso). Códigos <c>DF0200</c>–<c>DF0203</c>.
+/// Page triggers, AssistEdit, page state and conditions by method name.
+/// Codes <c>DF0200</c>–<c>DF0203</c>.
 /// </summary>
 public static partial class MetadataCompiler
 {
     private static bool Implements(Type type, Type generic)
         => type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == generic);
 
-    /// <summary>Las propiedades <see cref="PageStateAttribute"/> de una página, con sus reglas (<c>DF0202</c>).</summary>
+    /// <summary>The <see cref="PageStateAttribute"/> properties of a page, with their rules (<c>DF0202</c>).</summary>
     private static List<PropertyInfo> CompileState(Type type, List<MetadataError> errors)
     {
         var state = new List<PropertyInfo>();
@@ -33,7 +33,7 @@ public static partial class MetadataCompiler
         return state;
     }
 
-    /// <summary>Un <c>[PageState]</c> en una clase que no es una página (una extensión de página): <c>DF0202</c>.</summary>
+    /// <summary>A <c>[PageState]</c> in a class that is not a page (a page extension): <c>DF0202</c>.</summary>
     private static void StateOutsidePage(Type type, List<MetadataError> errors)
     {
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)

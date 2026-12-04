@@ -5,52 +5,52 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DotFoundry.Runtime.Api.Webhooks;
 
 /// <summary>
-/// Las suscripciones a cambios de la API (webhooks), sección <c>DotFoundry:Api:Webhooks</c> (en un despliegue,
-/// <c>DotFoundry__Api__Webhooks__*</c>). Los valores por defecto son los habituales en este tipo de suscripciones.
+/// API change subscriptions (webhooks), section <c>DotFoundry:Api:Webhooks</c> (in a deployment,
+/// <c>DotFoundry__Api__Webhooks__*</c>). The defaults are the usual ones for this kind of subscription.
 /// </summary>
 public sealed class WebhookOptions
 {
     public const string Section = "DotFoundry:Api:Webhooks";
-    /// <summary>El nombre del <see cref="HttpClient"/> con el que se llama a los receptores.</summary>
+    /// <summary>The name of the <see cref="HttpClient"/> used to call receivers.</summary>
     public const string HttpClientName = "dotfoundry-webhooks";
 
-    /// <summary>Cada cuánto se recogen los cambios y se avisa (30 s).</summary>
+    /// <summary>How often changes are collected and notified (30 s).</summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>Cuánto dura una suscripción hasta que el cliente la renueva (3 días).</summary>
+    /// <summary>How long a subscription lasts until the client renews it (3 days).</summary>
     public TimeSpan Lifetime { get; set; } = TimeSpan.FromDays(3);
 
-    /// <summary>Cuánto espera la plataforma a que el receptor devuelva el <c>validationToken</c> (5 s).</summary>
+    /// <summary>How long the platform waits for the receiver to return the <c>validationToken</c> (5 s).</summary>
     public TimeSpan HandshakeTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Cuánto espera a que el receptor acepte un aviso (10 s).</summary>
+    /// <summary>How long it waits for the receiver to accept a notification (10 s).</summary>
     public TimeSpan NotificationTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Tras cuánto tiempo fallando sin interrupción se desactiva la suscripción (36 h).</summary>
+    /// <summary>After how long of continuous failure the subscription is disabled (36 h).</summary>
     public TimeSpan DisableAfter { get; set; } = TimeSpan.FromHours(36);
 
-    /// <summary>Más cambios que estos para una suscripción en un aviso se mandan como uno solo de tipo <c>collection</c>.</summary>
+    /// <summary>More changes than this for one subscription in a notification are sent as a single <c>collection</c>.</summary>
     public int MaxChanges { get; set; } = 1000;
 
-    /// <summary>Avisos que se envían a la vez en un entorno.</summary>
+    /// <summary>Notifications sent concurrently in an environment.</summary>
     public int Parallelism { get; set; } = 4;
 
     /// <summary>
-    /// Si se admiten receptores en redes privadas, de <i>loopback</i> o de enlace local (por defecto no: un cliente no puede
-    /// hacer que la plataforma llame a sus propios servicios internos). Para un ERP en la misma red que el servidor.
+    /// Whether receivers on private, <i>loopback</i> or link-local networks are allowed (false by default: a client must not
+    /// make the platform call its own internal services). For an ERP on the same network as the server.
     /// </summary>
     public bool AllowPrivateNetworks { get; set; }
 
-    /// <summary>Si se admiten receptores <c>http://</c> (por defecto solo <c>https://</c>; en desarrollo, ambos).</summary>
+    /// <summary>Whether <c>http://</c> receivers are allowed (by default only <c>https://</c>; both in development).</summary>
     public bool AllowHttp { get; set; }
 }
 
-/// <summary>Los servicios de los webhooks de la API.</summary>
+/// <summary>API webhook services.</summary>
 public static class WebhookServiceCollectionExtensions
 {
     /// <summary>
-    /// Suscripciones, registro de cambios y, con <paramref name="dispatch"/>, el servicio de fondo que envía los avisos (el host;
-    /// las pruebas lo llaman a mano con <see cref="WebhookDispatcher.RunOnceAsync"/>).
+    /// Subscriptions, change recording and, with <paramref name="dispatch"/>, the background service that sends notifications
+    /// (the host; tests call <see cref="WebhookDispatcher.RunOnceAsync"/> by hand).
     /// </summary>
     public static IServiceCollection AddDotFoundryWebhooks(this IServiceCollection services, WebhookOptions options, bool dispatch)
     {
@@ -65,10 +65,10 @@ public static class WebhookServiceCollectionExtensions
     }
 }
 
-/// <summary>Comprueba a dónde puede llamar la plataforma: la defensa contra SSRF de los webhooks.</summary>
+/// <summary>Checks where the platform may call: the webhooks' SSRF defense.</summary>
 public static class WebhookAddresses
 {
-    /// <summary>El error de una URL de receptor que no se admite, o null si vale (sin mirar aún a qué direcciones resuelve).</summary>
+    /// <summary>The error for a receiver URL that is not allowed, or null if valid (without yet checking what addresses it resolves to).</summary>
     public static string? Problem(string? url, WebhookOptions options)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
@@ -84,7 +84,7 @@ public static class WebhookAddresses
         return null;
     }
 
-    /// <summary>Si una dirección es de una red privada, de <i>loopback</i>, de enlace local, sin especificar o de multidifusión.</summary>
+    /// <summary>Whether an address is private, <i>loopback</i>, link-local, unspecified or multicast.</summary>
     public static bool IsPrivate(IPAddress address)
     {
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
@@ -94,8 +94,8 @@ public static class WebhookAddresses
         {
             if (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast || address.IsIPv6UniqueLocal || address.IsIPv6Teredo)
                 return true;
-            // Direcciones IPv6 que llevan dentro una IPv4 (03/12/2026, auditoría S-08): NAT64 (64:ff9b::/96) y 6to4 (2002::/16)
-            // se juzgan por la IPv4 que esconden, para que no sirvan de atajo hacia una red privada.
+            // IPv6 addresses that embed an IPv4 one: NAT64 (64:ff9b::/96) and 6to4 (2002::/16) are judged by the IPv4 they hide, so
+            // they cannot be used as a shortcut to a private network.
             var v6 = address.GetAddressBytes();
             if (v6[0] == 0x00 && v6[1] == 0x64 && v6[2] == 0xff && v6[3] == 0x9b && v6.AsSpan(4, 8).IndexOfAnyExcept((byte)0) < 0)
                 return IsPrivate(new IPAddress(v6.AsSpan(12, 4)));
@@ -107,19 +107,19 @@ public static class WebhookAddresses
         return b[0] switch
         {
             0 or 10 or 127 => true,
-            100 => b[1] >= 64 && b[1] <= 127,          // 100.64.0.0/10, NAT del operador
-            169 => b[1] == 254,                         // enlace local (también los metadatos de las nubes)
+            100 => b[1] >= 64 && b[1] <= 127,          // 100.64.0.0/10, carrier-grade NAT
+            169 => b[1] == 254,                         // link-local (including cloud metadata endpoints)
             172 => b[1] >= 16 && b[1] <= 31,
             192 => b[1] == 168 || (b[1] == 0 && b[2] is 0 or 2), // 192.168/16, 192.0.0/24, 192.0.2/24
-            198 => b[1] is 18 or 19,                    // 198.18.0.0/15, pruebas de rendimiento
-            >= 224 => true,                             // multidifusión y reservadas
+            198 => b[1] is 18 or 19,                    // 198.18.0.0/15, benchmarking
+            >= 224 => true,                             // multicast and reserved
             _ => false,
         };
     }
 
     /// <summary>
-    /// El <see cref="HttpClient"/> de los webhooks: sin redirecciones ni cookies, y la conexión se rechaza si el nombre resuelve
-    /// a una dirección privada (también si cambia entre la comprobación y la llamada, el <i>DNS rebinding</i>).
+    /// The webhooks' <see cref="HttpClient"/>: no redirects or cookies, and the connection is refused if the name resolves to
+    /// a private address (also if it changes between the check and the call, <i>DNS rebinding</i>).
     /// </summary>
     public static IHttpClientBuilder AddWebhookHttpClient(this IServiceCollection services, WebhookOptions options)
         => services.AddHttpClient(WebhookOptions.HttpClientName)

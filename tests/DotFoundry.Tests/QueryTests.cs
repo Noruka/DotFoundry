@@ -10,9 +10,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Consultas declarativas (03/12/2026, punto 3.5 del repaso): uniones, agrupación y totales en una sola sentencia SQL, campos de
-/// filtro antes de agrupar, filtros sobre totales, orden y Top, el id estable de cada fila, la lista sobre una consulta, solo
-/// lectura y los errores DF0270–DF0278.
+/// Declarative queries: joins, grouping and totals in a single SQL statement, filter fields before grouping, filters on
+/// totals, ordering and Top, the stable id of each row, the list over a query, read-only access and errors
+/// DF0270–DF0278.
 /// </summary>
 public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
@@ -199,7 +199,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
         Invoice(context, "C2", new DateOnly(2026, 2, 10), 70m, null);
         Invoice(context, "C3", new DateOnly(2026, 3, 1), 999m, new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
         await context.SaveChangesAsync();
-        // Otra empresa: una consulta no la ve.
+        // Another company: a query does not see it.
         await using var other = pg.CreateContext(Model, company: "Other");
         Add(other, "customer", ("No", "C1"), ("Name", "Other Ana"));
         Invoice(other, "C1", new DateOnly(2026, 1, 1), 5000m, null);
@@ -239,7 +239,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
         Assert.True(sales.Query.IsGrouped);
         Assert.Equal([Table("customer"), Table("sales_invoice")], sales.Query.Sources);
         Assert.True(Table("customer_total").Query!.DataItems[1].Optional);
-        // La página API de una consulta solo lee.
+        // A query's API page is read-only.
         var api = Model.Pages.Single(p => p.ClrType.Name == "CustomerSalesApi").Api!;
         Assert.False(api.InsertAllowed || api.ModifyAllowed || api.DeleteAllowed || api.WebhooksAllowed);
         var list = Model.Pages.Single(p => p.ClrType.Name == "CustomerSalesList");
@@ -258,7 +258,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
             Assert.Contains("md5", sql);
         }
         var rows = await RowsAsync("customer_sales");
-        // C3 está bloqueado (filtro fijo), C4 no tiene facturas (unión interna); la otra empresa no cuenta.
+        // C3 is blocked (fixed filter), C4 has no invoices (inner join); the other company does not count.
         Assert.Equal(["C1|2025|10|1", "C1|2026|150|2", "C2|2026|70|1"],
             rows.Select(r => $"{V(r, "CustomerNo")}|{V(r, "Year")}|{V(r, "Amount"):0.##}|{V(r, "Invoices")}"));
         Assert.Equal("Ana", V(rows[0], "CustomerName"));
@@ -300,7 +300,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
         var rows = await RowsAsync("customer_sales", scope);
         Assert.Equal(["C1:50:1", "C2:70:1"], rows.Select(r => $"{V(r, "CustomerNo")}:{V(r, "Amount"):0.##}:{V(r, "Invoices")}"));
 
-        // HAVING Amount > 100 y Top 1 por importe: C3 (999).
+        // HAVING Amount > 100 and Top 1 by amount: C3 (999).
         var top = await RowsAsync("top_customer");
         Assert.Equal(["C3:999"], top.Select(r => $"{V(r, "CustomerNo")}:{V(r, "Amount"):0.##}"));
     }
@@ -322,7 +322,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
         Assert.Equal(150m, V(page.Items[0], "Amount"));
         Assert.Equal(3, await service.CountAsync(table, []));
 
-        // El id es estable entre lecturas y la fila se encuentra por él.
+        // The id is stable across reads and the row is found by it.
         var again = await service.ListAsync(table, new ListQuery
         {
             Filters = [ListFilter.Of("Amount", ">20"), ListFilter.Of("PostingDateFilter", "2026-01-01..2026-12-31")],
@@ -333,7 +333,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
         var found = await service.FindAsync(table, page.Items[0].SystemId);
         Assert.Equal("C1", V(found!.Entity, "CustomerNo"));
 
-        // Totales de la barra sobre la consulta.
+        // Bar totals over the query.
         var totals = await service.TotalsAsync(table, new ListQuery(), [(table.Field("Amount"), DotFoundry.Pages.TotalKind.Sum)]);
         Assert.Equal(230m, totals[0]);
     }

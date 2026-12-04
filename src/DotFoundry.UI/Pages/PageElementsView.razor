@@ -5,33 +5,33 @@
 @implements IDisposable
 
 @*
-    El contenido de una página como árbol de elementos (25/11/2026): grupos, subpáginas, la tabla de una lista, filas con
-    columnas y pestañas, en el orden del árbol. Lo usan la ficha y la lista, que dan cómo se pintan sus grupos (GroupRun: la
-    ficha los edita con su layout, la lista enseña la fila seleccionada) y su tabla (Repeater). Dentro de cada contenedor,
-    los grupos y las subpáginas ocupan sus huecos en el orden personalizado y sin los ocultos, como antes. Una subpágina
-    sigue al registro de la página o, con FromPart, a la fila elegida en otra subpágina (PartSelections). Solo se pintan
-    las subpáginas que quien actúa puede ejecutar y cuya tabla puede leer.
+    A page's content as an element tree: groups, subpages, a list's table, rows with columns, and tabs, in tree order.
+    Used by the card and the list, which supply how their groups render (GroupRun: the card edits them with its
+    layout, the list shows the selected row) and their table (Repeater). Within each container, groups and subpages
+    fill their slots in personalized order and without hidden ones. A subpage follows the page's record or, with
+    FromPart, the row selected in another subpage (PartSelections). Only subpages the current user can run and whose
+    table they can read are rendered.
 *@
 @Render(Elements, true)
 
 @code {
-    /// <summary>La página que se pinta.</summary>
+    /// <summary>The page being rendered.</summary>
     [Parameter, EditorRequired] public PageMetadata Host { get; set; } = null!;
-    /// <summary>Los elementos del contenido.</summary>
+    /// <summary>The content elements.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<PageElement> Elements { get; set; } = [];
-    /// <summary>El registro de la página: el de la ficha o la fila seleccionada de la lista (null si no hay).</summary>
+    /// <summary>The page's record: the card's, or the list's selected row (null if none).</summary>
     [Parameter] public TableEntity? Record { get; set; }
-    /// <summary>Si se pintan las subpágina (una ficha nueva aún no tiene con qué enlazarlas).</summary>
+    /// <summary>Whether subpages are rendered (a new card has nothing to link them to yet).</summary>
     [Parameter] public bool ShowParts { get; set; } = true;
-    /// <summary>Las filas elegidas en los ListParts de la página, para las subpáginas con FromPart.</summary>
+    /// <summary>The rows selected in the page's ListParts, for subpages with FromPart.</summary>
     [Parameter] public PartSelections? Selections { get; set; }
-    /// <summary>Los grupos personalizados que se ven (ordenados y con sus campos visibles).</summary>
+    /// <summary>The visible personalized groups (ordered and with their visible fields).</summary>
     [Parameter] public IReadOnlyList<PageGroupLayout> Groups { get; set; } = [];
-    /// <summary>El orden y lo oculto de las subpáginas del contenido según la personalización.</summary>
+    /// <summary>The order and hidden items of the content's subpages per the personalization.</summary>
     [Parameter] public IReadOnlyList<PersonalizedItem> PartOrder { get; set; } = [];
-    /// <summary>Cómo se pinta una serie de grupos seguidos.</summary>
+    /// <summary>How a run of consecutive groups is rendered.</summary>
     [Parameter] public RenderFragment<IReadOnlyList<PageGroupLayout>>? GroupRun { get; set; }
-    /// <summary>La tabla principal de una lista.</summary>
+    /// <summary>A list's main table.</summary>
     [Parameter] public RenderFragment? Repeater { get; set; }
 
     private Dictionary<string, (PagePartLayout Layout, PageMetadata Page)> _parts = [];
@@ -55,13 +55,13 @@
         if (_subscribed is not null) _subscribed.Changed -= Refresh;
     }
 
-    /// <summary>Un hueco del contenedor ya resuelto: una serie de grupos o un elemento.</summary>
+    /// <summary>A resolved container slot: a run of groups or an element.</summary>
     private sealed record Slot(IReadOnlyList<PageGroupLayout>? Groups, PageElement? Element, (PagePartLayout Layout, PageMetadata Page)? Part = null);
 
     /// <summary>
-    /// Los huecos de un contenedor: cada grupo y cada subpágina se sustituye por el siguiente de su clase en el orden
-    /// personalizado (así, reordenar en «Personalizar» mueve los grupos y las subpáginas entre sus huecos), y los grupos
-    /// seguidos se juntan para que la ficha les aplique su layout.
+    /// A container's slots: each group and each subpage is replaced by the next one of its kind in personalized order
+    /// (so reordering in "Personalize" moves groups and subpages between their slots), and consecutive groups are
+    /// joined so the card can apply its layout to them.
     /// </summary>
     private List<Slot> Arrange(IReadOnlyList<PageElement> elements)
     {
@@ -93,7 +93,7 @@
 
     private RenderFragment Render(IReadOnlyList<PageElement> elements, bool arrange) => __builder =>
     {
-        // Dentro de una fila cada hijo es una celda: se pinta solo, sin juntar grupos.
+        // Inside a row each child is a cell: rendered on its own, without joining groups.
         var slots = arrange ? Arrange(elements) : [.. elements.SelectMany(e => Arrange([e]))];
         foreach (var slot in slots)
         {
@@ -149,12 +149,12 @@
     private RenderFragment PartView(PagePartLayout layout, PageMetadata page) => __builder =>
     {
         if (!ShowParts) return;
-        // El registro que sigue: el de la página o, con FromPart, la fila elegida en otra subpágina.
+        // The record it follows: the page's or, with FromPart, the row selected in another subpage.
         var source = layout.FromPart is { } from ? Selections?.Get(from) : Record;
         if (Record is not null && layout.VisibleWhen is { } visible && !visible(Record)) return;
         var caption = Host.TextOrNull(layout.Caption) ?? page.Caption;
         var fold = $"part:{page.Name}";
-        @* Una subpágina se pliega como un grupo; plegada, su lista no se carga (ForceMount=false en FoldableCard). *@
+        @* A subpage collapses like a group; when collapsed its list is not loaded (ForceMount=false in FoldableCard). *@
         <FoldableCard @key="layout.ElementName" Title="@caption" CardClass="overflow-hidden" ContentClass="@(page.Kind == PageKind.ListPart && source is not null ? "p-0" : null)"
                       Open="@Folds.IsOpen(Host.Name, fold, true)"
                       OpenChanged="@(open => Folds.Set(Host.Name, fold, open))"
@@ -175,7 +175,7 @@
         </FoldableCard>
     };
 
-    /// <summary>La tabla del registro que sigue la subpágina: la de la página o la de la subpágina de FromPart.</summary>
+    /// <summary>The table of the record the subpage follows: the page's, or the FromPart subpage's.</summary>
     private TableMetadata SourceTable(PagePartLayout layout)
     {
         if (layout.FromPart is not { } from) return Host.Table;

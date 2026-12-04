@@ -5,7 +5,9 @@ public enum ObsoleteState
 {
     /// <summary>Still exists but must not be used; the UI hides it and an upgrade step moves its data.</summary>
     Pending,
-    /// <summary>No longer exists in the database; the declaration is kept for one version to document the change.</summary>
+    /// <summary>
+    /// No longer exists in the database; the declaration is kept for one version to document the change.
+    /// </summary>
     Removed,
 }
 

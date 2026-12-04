@@ -3,23 +3,23 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    @* La base es el prefijo del entorno de la dirección (/default/production/): las páginas y los recursos se resuelven bajo él (ver EnvironmentAddress). *@
+    @* The base is the environment prefix of the URL (/default/production/): pages and resources resolve under it (see EnvironmentAddress). *@
     <base href="@DotFoundry.UI.EnvironmentAddress.BaseHref(_environment)" />
-    @* Icono de la pestaña: el de la marca (DotFoundry:Branding), ver DotFoundry.UI/Branding/Favicon. *@
+    @* Tab icon from the branding (DotFoundry:Branding); see DotFoundry.UI/Branding/Favicon. *@
     <DotFoundry.UI.Branding.FaviconLinks />
-    @* El tema (variables de color) va antes de los estilos de Blazor Blueprint, como pide su guía de temas. *@
+    @* The theme (color variables) goes before the Blazor Blueprint styles, as its theming guide requires. *@
     <link rel="stylesheet" href="_content/DotFoundry.UI/css/theme.css" />
     <link rel="stylesheet" href="_content/BlazorBlueprint.Components/blazorblueprint.css" />
-    @* Utilidades de Tailwind de la app (tools/tailwind), después de Blueprint: así su capa «utilities» queda por encima de «bb-utilities» y una clase propia (max-w-6xl) gana a la del componente (bb:max-w-lg). *@
+    @* App Tailwind utilities (tools/tailwind), after Blueprint: their "utilities" layer stays above "bb-utilities", so an app class (max-w-6xl) wins over the component's (bb:max-w-lg). *@
     <link rel="stylesheet" href="_content/DotFoundry.UI/css/app.css" />
-    @* Z.Blazor.Diagrams (páginas de diagrama): su hoja de estilos estructural (lienzo, capas, nodos arrastrables) y su JS de medidas. Los nodos se pintan con Blueprint. *@
+    @* Z.Blazor.Diagrams (diagram pages): its structural stylesheet (canvas, layers, draggable nodes) and its measurement JS. Nodes are rendered with Blueprint. *@
     <link rel="stylesheet" href="_content/Z.Blazor.Diagrams/style.min.css" />
-    @* Aplica el modo guardado (claro u oscuro) antes del primer pintado; debe ser un script clásico y bloqueante. *@
+    @* Applies the saved mode (light or dark) before first paint; it must be a classic, blocking script. *@
     <script src="_content/BlazorBlueprint.Components/js/theme-init.js"></script>
     <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 </head>
 <body>
-    @* El entorno sale de la dirección (o, en una página de la plataforma, de la cookie) y la empresa de su cookie (ver EnvironmentAddress y SessionEndpoints). *@
+    @* The environment comes from the URL (or, on a platform page, from the cookie) and the company from its cookie (see EnvironmentAddress and SessionEndpoints). *@
     <DotFoundry.UI.Routes @rendermode="new InteractiveServerRenderMode(prerender: false)"
                       Environment="@(_environment?.Name ?? HttpContext?.Request.Cookies[DotFoundry.UI.SessionEndpoints.EnvironmentCookie])"
                       FromAddress="@(_environment is not null)"
@@ -27,8 +27,8 @@
                       Company="@HttpContext?.Request.Cookies[DotFoundry.UI.SessionEndpoints.CompanyCookie]" />
 
     @*
-        Aviso de reconexión del circuito: lo pinta Blazor desde la página anfitriona, porque un circuito caído no puede
-        renderizar componentes. El estilo viene en blazorblueprint.css y sigue el tema (claro y oscuro).
+        Circuit reconnection notice: Blazor renders it from the host page, because a dropped circuit cannot render
+        components. The style comes from blazorblueprint.css and follows the theme (light and dark).
     *@
     <div id="components-reconnect-modal">
         <div class="bb-reconnect-dialog" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="bb-reconnect-heading">
@@ -61,11 +61,11 @@
 
     <script src="_framework/blazor.web.js"></script>
     <script src="_content/Z.Blazor.Diagrams/script.min.js"></script>
-    @* Descarta los avisos de tamaño 0 de los nodos y lienzos ya quitados del DOM (ver el propio archivo). *@
+    @* Discards zero-size warnings from nodes and canvases already removed from the DOM (see the file itself). *@
     <script src="_content/DotFoundry.UI/js/diagrams.js"></script>
-    @* La zona horaria del navegador, que la raíz de la aplicación pide al abrir el circuito (UserTimeZone). *@
+    @* The browser time zone, which the app root requests when the circuit opens (UserTimeZone). *@
     <script src="_content/DotFoundry.UI/js/timezone.js"></script>
-    @* Los botones del aviso de reconexión, sin JavaScript en línea (la política de contenido no lo deja). *@
+    @* The reconnection notice buttons, without inline JavaScript (the content security policy forbids it). *@
     <script src="_content/DotFoundry.UI/js/reconnect.js"></script>
 </body>
 </html>

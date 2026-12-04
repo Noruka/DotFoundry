@@ -5,7 +5,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Acme.Customers;
 
-/// <summary>Un enumerado se guarda como entero y la UI lo pinta como lista de opciones.</summary>
+/// <summary>An enum is stored as an integer and the UI renders it as an option list.</summary>
 public enum CustomerKind
 {
     Company,
@@ -14,10 +14,10 @@ public enum CustomerKind
 }
 
 /// <summary>
-/// Estado comercial del cliente: un enumerado extensible, así otra extensión
-/// le añade valores (Fabrikam añade «Fleet review»). Cada valor lleva el estilo con el que se pinta como insignia y su política
-/// de facturación (<c>implements</c>): quien no indica la suya usa <see cref="InvoicingAllowed"/>; un valor de una extensión
-/// desinstalada, <see cref="InvoicingBlocked"/>.
+/// The customer's commercial status: an extensible enum, so another extension can add values (Fabrikam adds
+/// "Fleet review"). Each value carries the style used to render it as a badge and its invoicing policy
+/// (<c>implements</c>): a value that does not specify one uses <see cref="InvoicingAllowed"/>; a value from an
+/// uninstalled extension uses <see cref="InvoicingBlocked"/>.
 /// </summary>
 [Implements(typeof(ICustomerStatusPolicy), Default = typeof(InvoicingAllowed), UnknownValue = typeof(InvoicingBlocked))]
 public sealed class CustomerStatus : ExtensibleEnum<CustomerStatus>
@@ -27,10 +27,12 @@ public sealed class CustomerStatus : ExtensibleEnum<CustomerStatus>
     [Caption("Closed"), Style(FieldStyle.Unfavorable), Implementation(typeof(InvoicingBlocked))] public static readonly CustomerStatus Closed = Value(2);
 }
 
-/// <summary>Lo que cada estado dice de la facturación; las facturas lo consultan al insertarse (<see cref="SalesInvoiceEvents"/>).</summary>
+/// <summary>
+/// What each status says about invoicing; invoices check it on insert (<see cref="SalesInvoiceEvents"/>).
+/// </summary>
 public interface ICustomerStatusPolicy
 {
-    /// <summary>Si se pueden crear facturas a un cliente en este estado.</summary>
+    /// <summary>Whether invoices can be created for a customer in this status.</summary>
     bool CanInvoice { get; }
 }
 
@@ -46,7 +48,7 @@ public sealed class InvoicingBlocked : ICustomerStatusPolicy
 
 public enum CustomerPriority { Low, Normal, High }
 
-/// <summary>Un enumerado [Flags] se guarda como entero y se edita con un selector múltiple.</summary>
+/// <summary>A [Flags] enum is stored as an integer and edited with a multi-select.</summary>
 [Flags]
 public enum ContactChannel
 {
@@ -57,12 +59,14 @@ public enum ContactChannel
     [Caption("SMS")] Sms = 8,
 }
 
-/// <summary>Una tabla como la escribiría un desarrollador: una clase C# con atributos; EF Core y la UI salen de aquí.</summary>
-// La lista del «…» de una relación con clientes (LookupPage, 03/12/2026): la principal, no la de desplazamiento infinito.
+/// <summary>
+/// A table as a developer would write it: a C# class with attributes; EF Core and the UI come from it.
+/// </summary>
+// The list for the "…" of a relation to customers (LookupPage): the main one, not the infinite-scroll one.
 [Table("customer", LookupPage = typeof(CustomerList)), Caption("Customer")]
 public class Customer : TableEntity, IComputedFields<Customer>
 {
-    // Propiedades de campo (12/11/2026): la tabla valida longitud, vacío, límites y decimales en todo camino.
+    // Field properties: the table validates length, blank, limits and decimals on every path.
     [Key, MaxLength(20), NotBlank]
     [Field("no"), Caption("No.")]
     public string No { get; set; } = string.Empty;
@@ -71,7 +75,7 @@ public class Customer : TableEntity, IComputedFields<Customer>
     [Field("name"), Caption("Name")]
     public string Name { get; set; } = string.Empty;
 
-    // Valor por defecto de una fila nueva: un inicializador de C#, no un gancho Init.
+    // Default value of a new row: a C# initializer, not an Init hook.
     [DecimalPlaces(2, 2)]
     [Field("credit_limit"), Caption("Credit Limit")]
     public decimal CreditLimit { get; set; } = 1000m;
@@ -92,7 +96,7 @@ public class Customer : TableEntity, IComputedFields<Customer>
     [Field("last_contact_at"), Caption("Last Contact")]
     public DateTimeOffset? LastContactAt { get; set; }
 
-    // ---- Campos de ejemplo de los controles de Blueprint (10/10/2026): cada uno se pinta con un control distinto ----
+    // ---- Sample fields for the Blueprint controls: each one renders with a different control ----
 
     [Field("status"), Caption("Status")]
     public CustomerStatus Status { get; set; } = CustomerStatus.Active;
@@ -145,8 +149,8 @@ public class Customer : TableEntity, IComputedFields<Customer>
     [Field("logo"), Caption("Logo")]
     public byte[]? Logo { get; set; }
 
-    // Campos calculados: no hay columna; cada uno es una subconsulta sobre las
-    // facturas del cliente que viaja en la misma consulta que trae las filas de la lista o la ficha.
+    // FlowFields: there is no column; each one is a subquery over the customer's invoices that travels in the same
+    // query that loads the rows of the list or the card.
     [Field("balance"), Caption("Balance")]
     [FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]
     [FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
@@ -168,8 +172,9 @@ public class Customer : TableEntity, IComputedFields<Customer>
     [FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
     public DateOnly? LastInvoiceDate { get; set; }
 
-    // Campos computed (03/12/2026): sin columna, con su cálculo en Computed. El de Sql va en la misma consulta y se ordena y
-    // filtra por él; el de Value se calcula en memoria con la fila leída (también con el saldo, que ya llega calculado).
+    // Computed fields: no column, with their calculation in Computed. The Sql one goes in the same query and can be
+    // sorted and filtered; the Value one is calculated in memory from the row read (also from the balance, which
+    // already arrives calculated).
     [Computed, Caption("Available Credit")]
     public decimal AvailableCredit { get; private set; }
 

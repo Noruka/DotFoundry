@@ -1,11 +1,10 @@
 @using DotFoundry.UI.Services
 
 @*
-    Un nodo del diagrama, pintado con el Item de Blazor Blueprint: icono, título (el campo Title de la página), subtítulo e
-    insignias de cabecera si la página los declara, y los campos declarados con Field(...) debajo, cada uno con su control
-    de solo lectura (FieldValue). Tamaño, forma y color (Accent, por el estilo del valor) salen de la declaración; el nodo
-    seleccionado se resalta con el anillo del tema. Z.Blazor.Diagrams pone el contenedor arrastrable alrededor; aquí no
-    hay HTML propio.
+    A diagram node rendered with the Blazor Blueprint Item: icon, title (the page's Title field), subtitle and header
+    badges if the page declares them, and the fields declared with Field(...) below, each with its read-only control
+    (FieldValue). Size, shape and color (Accent, from the value's style) come from the declaration; the selected node
+    is highlighted with the theme ring. Z.Blazor.Diagrams wraps it in the draggable container; there is no own HTML here.
 *@
 @{
     var diagram = Node.Page.Layout.Diagram!;

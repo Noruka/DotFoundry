@@ -5,8 +5,8 @@ using DotFoundry.Pages;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Una acción de una página, ya validada: el método que la ejecuta, la clase que lo declara (la página o una clase con
-/// <see cref="ExtendsPageAttribute"/>) y cómo se muestra. El ámbito está resuelto (nunca <see cref="ActionScope.Auto"/>).
+/// A validated page action: the method that runs it, the declaring class (the page or a class with
+/// <see cref="ExtendsPageAttribute"/>) and how it is shown. The scope is resolved (never <see cref="ActionScope.Auto"/>).
 /// </summary>
 public sealed record PageActionMetadata(
     string Name,
@@ -26,56 +26,56 @@ public sealed record PageActionMetadata(
 {
     private readonly string _caption = Caption;
 
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption { get => Translations.Of(Method.DeclaringType?.Assembly, _caption); init => _caption = value; }
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones y de las direcciones.</summary>
+    /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 
-    /// <summary>La confirmación y el tooltip en el idioma del usuario.</summary>
+    /// <summary>The confirmation and tooltip in the user's language.</summary>
     public string? ConfirmText => Confirm is null ? null : Translations.Of(Method.DeclaringType?.Assembly, Confirm);
     public string? TooltipText => Tooltip is null ? null : Translations.Of(Method.DeclaringType?.Assembly, Tooltip);
     public string? GroupText => Group is null ? null : Translations.Of(Method.DeclaringType?.Assembly, Group);
 
     /// <summary>
-    /// El permiso que se comprueba (03/12/2026, auditoría S-02): el declarado o, sin declarar, el del área. Una acción de
-    /// <see cref="ActionArea.Process"/> cambia datos y pide <c>Modify</c> sobre la tabla de la página; las demás abren
-    /// páginas o informes y piden <c>Read</c>. Una acción que solo lee y va en Process lo declara: <c>Permission = "Read"</c>.
+    /// The permission that is checked: the declared one or, if none, the area's default. A
+    /// <see cref="ActionArea.Process"/> action changes data and requires <c>Modify</c> on the page's table; the others open
+    /// pages or reports and require <c>Read</c>. A read-only action in Process declares it: <c>Permission = "Read"</c>.
     /// </summary>
     public string EffectivePermission => string.IsNullOrWhiteSpace(Permission) ? DefaultPermission(Area) : Permission;
 
-    /// <summary>El permiso de una acción sin <c>Permission</c> en esa área.</summary>
+    /// <summary>The permission of an action without <c>Permission</c> in that area.</summary>
     public static string DefaultPermission(ActionArea area) => area == ActionArea.Process ? "Modify" : "Read";
 
-    /// <summary>La acción declarada por una clase ajena a la página (<see cref="ExtendsPageAttribute"/>).</summary>
+    /// <summary>Whether the action is declared by a class other than the page (<see cref="ExtendsPageAttribute"/>).</summary>
     public bool IsExtension => !Method.DeclaringType!.IsAssignableTo(typeof(PageDefinition));
 
-    /// <summary>El tipo de cada parámetro, en el mismo orden que <see cref="Parameters"/>; en los de tipo <see cref="ActionParameter.Service"/> es el servicio a resolver.</summary>
+    /// <summary>Each parameter's type, in the same order as <see cref="Parameters"/>; for <see cref="ActionParameter.Service"/> it is the service to resolve.</summary>
     public IReadOnlyList<Type> ParameterTypes { get; init; } = [];
 
-    /// <summary>El método <c>bool M()</c> o <c>bool M(TEntity)</c> de <see cref="PageActionAttribute.Enabled"/>, o null (siempre habilitada).</summary>
+    /// <summary>The <c>bool M()</c> or <c>bool M(TEntity)</c> method of <see cref="PageActionAttribute.Enabled"/>, or null (always enabled).</summary>
     public MethodInfo? EnabledWhen { get; init; }
 
-    /// <summary>El método <c>bool M()</c> o <c>bool M(TEntity)</c> de <see cref="PageActionAttribute.Visible"/>, o null (siempre visible).</summary>
+    /// <summary>The <c>bool M()</c> or <c>bool M(TEntity)</c> method of <see cref="PageActionAttribute.Visible"/>, or null (always visible).</summary>
     public MethodInfo? VisibleWhen { get; init; }
 
-    /// <summary>Si la acción recibe un <see cref="ActionFile"/>: la UI pide el archivo antes de ejecutarla.</summary>
+    /// <summary>Whether the action receives an <see cref="ActionFile"/>: the UI asks for the file before running it.</summary>
     public bool NeedsFile => Parameters.Contains(ActionParameter.File);
 
     /// <summary>
-    /// La tabla virtual de las opciones que el usuario rellena antes de ejecutar (un parámetro que es una fila de ella), o
-    /// null. La UI las pide en un diálogo con un editor por campo, con sus lookups y su <c>OnValidate</c>.
+    /// The virtual table of options the user fills in before running (a parameter that is one of its rows), or null. The UI
+    /// asks for them in a dialog with an editor per field, with their lookups and <c>OnValidate</c>.
     /// </summary>
     public TableMetadata? Options { get; init; }
 
-    /// <summary>Los tipos de archivo que ofrece (<see cref="PageActionAttribute.Accept"/>), o null.</summary>
+    /// <summary>The accepted file types (<see cref="PageActionAttribute.Accept"/>), or null.</summary>
     public string? Accept { get; init; }
 
-    /// <summary>Tamaño máximo del archivo, en bytes (<see cref="PageActionAttribute.MaxFileSize"/>).</summary>
+    /// <summary>Maximum file size in bytes (<see cref="PageActionAttribute.MaxFileSize"/>).</summary>
     public long MaxFileSize { get; init; } = PageActionAttribute.DefaultMaxFileSize;
 }
 
-/// <summary>Qué recibe cada parámetro del método de la acción.</summary>
+/// <summary>What each parameter of the action method receives.</summary>
 public enum ActionParameter
 {
     Context,
@@ -84,10 +84,10 @@ public enum ActionParameter
     Data,
     User,
     CancellationToken,
-    /// <summary>Un servicio de una extensión o de la plataforma, resuelto por inyección de dependencias al ejecutar.</summary>
+    /// <summary>An extension or platform service, resolved through dependency injection when running.</summary>
     Service,
-    /// <summary>El archivo que el usuario elige antes de ejecutar (<see cref="ActionFile"/>).</summary>
+    /// <summary>The file the user picks before running (<see cref="ActionFile"/>).</summary>
     File,
-    /// <summary>Las opciones que el usuario rellena antes de ejecutar: una fila de la tabla virtual <see cref="PageActionMetadata.Options"/>.</summary>
+    /// <summary>The options the user fills in before running: a row of the virtual table <see cref="PageActionMetadata.Options"/>.</summary>
     Options,
 }

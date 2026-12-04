@@ -15,10 +15,10 @@
 @inject DotFoundry.Runtime.Licensing.IEnvironmentMembership Membership
 
 @*
-    Shell del centro de administración (26/11/2026): el plano de control bajo /admin, con una barra lateral (BbSidebar) en
-    lugar de la App Bar de los entornos. Las secciones son las páginas del centro que quien entra puede abrir
-    (Tables.CanOpen: los usuarios de la plataforma, solo su personal); Ctrl+K busca entre ellas. Abajo, los entornos en los
-    que es miembro (abrir uno es otra dirección, con recarga) y su menú de usuario.
+    Admin center shell: the control plane under /admin, with a sidebar (BbSidebar) instead of the environments'
+    App Bar. The sections are the admin center pages the user can open (Tables.CanOpen: platform users, staff only);
+    Ctrl+K searches them. At the bottom, the environments the user is a member of (opening one is another address, with
+    a full reload) and the user menu.
 *@
 <BbSidebarProvider DefaultOpen="true">
     <BbSidebar>
@@ -145,10 +145,10 @@
 <BbToastProvider Position="ToastPosition.BottomRight" />
 
 @code {
-    /// <summary>Una sección de la barra lateral: una página del centro, su dirección relativa a <c>/admin/</c> y su icono.</summary>
+    /// <summary>A sidebar section: an admin center page, its address relative to <c>/admin/</c> and its icon.</summary>
     private sealed record Section(string Href, string Caption, string Icon);
 
-    /// <summary>Las páginas de la barra, en este orden, con su icono.</summary>
+    /// <summary>The sidebar pages, in this order, with their icons.</summary>
     private static readonly (Type Page, string Icon)[] Pages =
     [
         (typeof(DotFoundry.Runtime.Platform.PlatformEnvironmentList), "server"),
@@ -187,7 +187,7 @@
 
     private Task ShowPaletteAsync() => _palette?.Show() ?? Task.CompletedTask;
 
-    /// <summary>«Cambiar de cuenta» con un proveedor externo (26/11/2026): el selector de cuentas del proveedor y vuelta aquí.</summary>
+    /// <summary>"Switch account" with an external provider: the provider's account picker, then back here.</summary>
     private void SwitchAccount()
         => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?prompt={SecurityEndpoints.SelectAccountPrompt}&returnUrl={Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery)}", forceLoad: true);
 

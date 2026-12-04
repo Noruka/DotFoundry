@@ -11,9 +11,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Relaciones condicionales y con filtro, y renombrar registros (03/12/2026, puntos 2.3 y 2.5 del repaso): la relación que
-/// vale según la fila, la comprobación al guardar y al borrar, el renombrado con las claves foráneas <c>ON UPDATE CASCADE</c>
-/// y las relaciones condicionales que lo siguen, y los errores DF0180–DF0184.
+/// Conditional and filtered relations, and renaming records: the relation that applies to each row, the check on save
+/// and delete, renaming with <c>ON UPDATE CASCADE</c> foreign keys and the conditional relations that follow it, and
+/// errors DF0180–DF0184.
 /// </summary>
 public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
@@ -198,7 +198,7 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
     {
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.renbad", source))).Errors;
         Assert.Contains(errors, e => e.Code == MetadataErrorCodes.InvalidAllowRename);
-        // Sin pedirlo, simplemente no se renombra.
+        // Unless requested, the record is simply not renamed.
         var quiet = MetadataCompiler.Compile(DynamicAssembly.Compile("t.renok", source.Replace(", AllowRename = true", "")));
         Assert.False(quiet.Tables.Single(t => t.Name == "t").AllowRename);
         var off = MetadataCompiler.Compile(DynamicAssembly.Compile("t.renoff", "[Table(\"t\", AllowRename = false)] public class T : TableEntity { [Key, Field(\"no\")] public string No { get; set; } = \"\"; }"));
@@ -212,16 +212,16 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         await SeedAsync();
         Assert.Equal("ok", await SaveEntryAsync("Customer", "C1"));
         Assert.Equal("ok", await SaveEntryAsync("Vendor", "V1"));
-        // Sin relación activa, cualquier valor.
+        // Without an active relation, any value is accepted.
         Assert.Equal("ok", await SaveEntryAsync("None", "ANYTHING"));
         Assert.Equal("PartyNo: 'V1' does not exist in Customer.", await SaveEntryAsync("Customer", "V1"));
         Assert.Equal("PartyNo: Customer 'CB' does not meet the filter Blocked=No.", await SaveEntryAsync("Customer", "CB"));
         Assert.Equal("PartyNo: 'C2' does not exist in Vendor.", await SaveEntryAsync("Vendor", "C2"));
-        // El filtro con el valor de otro campo de la fila; la existencia la sigue comprobando la clave foránea.
+        // The filter uses another field of the row; the foreign key still checks existence.
         Assert.Equal("ok", await SaveEntryAsync("None", null, "G1", "C1"));
         Assert.Equal("CustomerNo: Customer 'C2' does not meet the filter GroupCode=G1.", await SaveEntryAsync("None", null, "G1", "C2"));
 
-        // Al modificar, solo si cambia el campo o algo de lo que depende su relación.
+        // On modify, only if the field or something its relation depends on changes.
         await using var db = pg.CreateContext(Model);
         var entry = await db.Query(Entries).FirstAsync(e => ((string?)EF.Property<string>(e, "PartyNo")) == "V1");
         Entries.Field("PartyType").SetValue(entry, PartyType("Customer"));
@@ -254,7 +254,7 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         var tables = new TableService(new Factory(pg, Model), TimeProvider.System);
         await using (var db = pg.CreateContext(Model))
         {
-            // El cliente C1 no está referenciado: la entrada apunta al proveedor C1.
+            // Customer C1 is not referenced: the entry points to vendor C1.
             var c1 = await db.Query(Customers).AsNoTracking().FirstAsync(c => ((string)EF.Property<string>(c, "No")) == "C1");
             Assert.Equal(1, await tables.DeleteAsync(Customers, [c1.SystemId]));
         }
@@ -283,14 +283,14 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
             Assert.Equal("C9", Customers.Field("No").GetValue(customer));
             Assert.Equal(EntityState.Unchanged, db.Entry(customer).State);
             Assert.NotEqual(before, db.Entry(customer).Property<uint>("xmin").CurrentValue);
-            // La fila sigue rastreada con su versión nueva: se puede seguir cambiando.
+            // The row is still tracked with its new version: it can keep changing.
             Customers.Field("GroupCode").SetValue(customer, "G1");
             await db.SaveChangesAsync();
         }
-        // La clave foránea arrastra CustomerNo; la relación condicional, el PartyNo de la entrada de cliente (no las demás).
+        // The foreign key carries CustomerNo; the conditional relation carries the customer entry's PartyNo (only).
         Assert.Equal(["Customer:C9:C9", "None:C1:", "Vendor:C1:"], await EntriesAsync());
 
-        // Ya existe / la tabla no se renombra / el gancho lo impide.
+        // Already exists / the table cannot be renamed / the hook prevents it.
         await using (var db = pg.CreateContext(Model))
         {
             var customer = await db.Query(Customers).FirstAsync(c => ((string)EF.Property<string>(c, "No")) == "C9");
@@ -334,7 +334,7 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         await using var db = pg.CreateContext(Model);
         const string query = "select confupdtype::text from pg_constraint where conname = 'fk_entry_customer_no'";
         Assert.Equal("c", await Scalar(db, query));
-        // Una clave foránea de antes de renombrar (sin ON UPDATE CASCADE) se rehace al sincronizar.
+        // A foreign key from before renaming (without ON UPDATE CASCADE) is rebuilt on synchronization.
         await db.Database.ExecuteSqlRawAsync("""
             alter table t_rel.entry drop constraint fk_entry_customer_no;
             alter table t_rel.entry add constraint fk_entry_customer_no foreign key (company_name, customer_no) references t_rel.customer (company_name, no) on delete restrict;

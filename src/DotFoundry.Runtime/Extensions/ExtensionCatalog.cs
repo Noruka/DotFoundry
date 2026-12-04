@@ -10,11 +10,12 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Extensions;
 
 /// <summary>
-/// Las extensiones vivas de un entorno: la de sistema, las compiladas con el host (<see cref="PlatformOptions.Extensions"/>) y
-/// los paquetes instalados en la base de datos de ese entorno, cada uno en su <see cref="ExtensionLoadContext"/>. Hay un
-/// catálogo por <see cref="EnvironmentRuntime"/>: lo que un cliente instala en su entorno no lo ve otro. Instalar o
-/// desinstalar recompila el <see cref="MetadataModel"/>, sincroniza el esquema (solo añadidos) y lo intercambia en el
-/// <see cref="IMetadataModelProvider"/> del entorno; los <c>DbContext</c> nuevos y la UI ven la extensión al instante, sin reiniciar.
+/// The live extensions of an environment: the system extension, those compiled with the host
+/// (<see cref="PlatformOptions.Extensions"/>) and the packages installed in that environment's database, each in its own
+/// <see cref="ExtensionLoadContext"/>. There is one catalog per <see cref="EnvironmentRuntime"/>: what a customer installs
+/// in their environment is invisible to others. Installing or uninstalling recompiles the <see cref="MetadataModel"/>,
+/// syncs the schema (additions only) and swaps it in the environment's <see cref="IMetadataModelProvider"/>; new
+/// <c>DbContext</c> instances and the UI see the extension immediately, without a restart.
 /// </summary>
 public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, EnvironmentRuntime environment, IServiceScopeFactory scopes, ILogger<ExtensionCatalog> logger)
 {
@@ -23,7 +24,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     private readonly Dictionary<Guid, (ExtensionLoadContext Context, Assembly Assembly)> _loaded = [];
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <summary>Los ensamblados que forman el modelo ahora mismo.</summary>
+    /// <summary>The assemblies that make up the model right now.</summary>
     public IReadOnlyList<Assembly> Assemblies
     {
         get
@@ -33,17 +34,17 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         }
     }
 
-    /// <summary>Ids de las extensiones compiladas con el host (y la de sistema): un paquete no las sustituye.</summary>
+    /// <summary>Ids of the extensions compiled with the host (and the system one): a package cannot replace them.</summary>
     public IReadOnlyCollection<string> BuiltInExtensions { get; } =
         baseAssemblies.Select(ExtensionIdOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Ids de paquete cargados en este proceso.</summary>
+    /// <summary>Package ids loaded in this process.</summary>
     public IReadOnlyCollection<Guid> LoadedPackages
     {
         get { lock (_loaded) return [.. _loaded.Keys]; }
     }
 
-    /// <summary>Al arrancar: carga los paquetes con estado Installed y aplica el modelo resultante.</summary>
+    /// <summary>At startup: loads packages with status Installed and applies the resulting model.</summary>
     public async Task LoadInstalledAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -54,7 +55,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
             var installed = await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.Status == PackageStatus.Installed).OrderBy(p => p.InstalledAt).ToListAsync(cancellationToken);
             foreach (var package in installed)
             {
-                // La extensión pasó a compilarse con el host (un host propio que la referencia): manda la del host.
+                // The extension is now compiled with the host (a custom host referencing it): the host's version wins.
                 if (BuiltInExtensions.Contains(package.ExtensionId))
                 {
                     logger.LogWarning("Package {Package} ({Extension}) is skipped: the host compiles that extension.", package.SystemId, package.ExtensionId);
@@ -68,7 +69,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 catch (Exception ex) when (ex is PackageFormatException or BadImageFormatException or FileLoadException)
                 {
                     logger.LogError(ex, "Package {Package} ({Extension}) could not be loaded and is skipped.", package.SystemId, package.ExtensionId);
-                    // Se ve en Extensions (03/12/2026): por ejemplo, un paquete instalado antes que hoy no pasa el escaneo de API.
+                    // Visible in Extensions: e.g. a package installed before the API scan existed may not pass it.
                     await SetStatusAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), package.SystemId, PackageStatus.Failed,
                         "ERR Not loaded at startup: " + ex.Message, null, cancellationToken);
                 }
@@ -87,7 +88,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         }
     }
 
-    /// <summary>Instala un paquete validado: lo carga, recompila el modelo y crea sus tablas. Si falla, queda en Failed con el motivo.</summary>
+    /// <summary>Installs a validated package: loads it, recompiles the model and creates its tables. On failure it is left Failed with the reason.</summary>
     public async Task InstallAsync(Guid packageId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -101,15 +102,15 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 ?? throw new InvalidOperationException($"Package {packageId} does not exist.");
             if (package.Status is not (PackageStatus.Valid or PackageStatus.Failed or PackageStatus.Uninstalled))
                 throw new InvalidOperationException(T("Package {0} {1} is {2}; only a validated package can be installed.", package.ExtensionId, package.Version, package.Status));
-            // Validado antes de que el host la compilara (un host propio que la referencia): el modelo la tendría dos veces.
+            // Validated before the host compiled it (a custom host referencing it): the model would contain it twice.
             if (BuiltInExtensions.Contains(package.ExtensionId))
                 throw new InvalidOperationException(T("The extension {0} is compiled into the host; it cannot also be installed as a package.", package.ExtensionId));
 
-            // Otra versión de la misma extensión instalada: se sustituye en el modelo (el esquema conserva los datos).
+            // Another version of the same extension is installed: it is replaced in the model (the schema keeps the data).
             var previous = await context.Set<ExtensionPackage>().AsNoTracking()
                 .Where(p => p.ExtensionId == package.ExtensionId && p.Status == PackageStatus.Installed && p.SystemId != packageId).ToListAsync(cancellationToken);
-            // Se descarga lo que haya en memoria de esa misma extensión, también lo que ya no figure como Installed
-            // (por ejemplo, un paquete borrado de la tabla con el host arrancado): si no, la extensión se compilaría dos veces.
+            // Unload whatever is in memory for that same extension, including anything no longer marked Installed (e.g. a package
+            // deleted from the table while the host was running); otherwise the extension would be compiled twice.
             var unloaded = new List<(Guid Id, ExtensionLoadContext Context, Assembly Assembly)>();
             lock (_loaded)
             {
@@ -120,8 +121,8 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 }
             }
 
-            // Las instaladas como paquete que dependen de ella (también de forma indirecta) se enlazaron con el ensamblado que
-            // sale: se vuelven a cargar después de la nueva versión para que usen el suyo.
+            // Packages that depend on it (directly or indirectly) were bound to the outgoing assembly: reload them after the new
+            // version so they use the new one.
             var dependents = PackageDependentsOf(package.ExtensionId, packageId);
             lock (_loaded)
             {
@@ -141,8 +142,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                         string.Join(" ", messages.Where(m => m.StartsWith("ERR", StringComparison.Ordinal)).Select(m => m[4..]))));
                 foreach (var dependent in await PackagesAsync(factory, dependents.Select(d => d.Id), cancellationToken))
                     Load(dependent);
-                // Actualizar una producción (03/12/2026, hallazgo 8 del informe de solidez): antes de tocar el esquema y los
-                // datos, una copia de la base; sin copia no se actualiza (DF0388).
+                // Updating production: copy the database before touching schema and data; without a copy there is no update (DF0388).
                 if (previous.Count > 0 && environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production && !environment.IsControlPlane
                     && scope.ServiceProvider.GetService<PlatformOptions>() is { BackupBeforeUpgrade: true }
                     && scope.ServiceProvider.GetService<EnvironmentSnapshots>() is { } snapshots)
@@ -151,8 +151,8 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
             }
             catch (Exception ex)
             {
-                // Cualquier fallo (también uno inesperado del código de la extensión) deja el catálogo y el modelo vivo como
-                // estaban: ApplyAsync ya volvió al modelo anterior (03/12/2026).
+                // Any failure (including an unexpected one in extension code) leaves the catalog and the live model as they were:
+                // ApplyAsync has already reverted to the previous model.
                 lock (_loaded)
                 {
                     _loaded.Remove(packageId);
@@ -179,10 +179,10 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     }
 
     /// <summary>
-    /// Quita la extensión del modelo; sus tablas y datos se quedan en la base de datos. Si otra
-    /// extensión instalada depende de ella, se rechaza con la lista, salvo con <paramref name="withDependents"/>, que también
-    /// desinstala esas (las que dependen de las que dependen, etc.). Una extensión compilada con el host que dependa de ella
-    /// impide siempre desinstalarla. Devuelve los ids de las extensiones desinstaladas.
+    /// Removes the extension from the model; its tables and data stay in the database. If another installed extension depends
+    /// on it, the call is rejected with the list, unless <paramref name="withDependents"/> is set, which also uninstalls those
+    /// (and their dependents, and so on). An extension compiled with the host that depends on it always prevents uninstalling.
+    /// Returns the ids of the uninstalled extensions.
     /// </summary>
     public async Task<IReadOnlyList<string>> UninstallAsync(Guid packageId, bool withDependents = false, CancellationToken cancellationToken = default)
     {
@@ -241,8 +241,8 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     }
 
     /// <summary>
-    /// Los paquetes cargados que dependen de <paramref name="extensionId"/> (directa o indirectamente), sin <paramref name="except"/>,
-    /// en orden de dependencias: primero los que solo dependen de ella.
+    /// The loaded packages that depend on <paramref name="extensionId"/> (directly or indirectly), excluding
+    /// <paramref name="except"/>, in dependency order: first those that only depend on it.
     /// </summary>
     private List<(Guid Id, string ExtensionId, Assembly Assembly)> PackageDependentsOf(string extensionId, Guid except)
     {
@@ -253,7 +253,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         return [.. ordered.Select(a => loaded.First(l => l.Assembly == a)).Select(l => (l.Id, ExtensionIdOf(l.Assembly)!, l.Assembly))];
     }
 
-    /// <summary>Lo que forma el modelo sin el paquete <paramref name="except"/>.</summary>
+    /// <summary>What makes up the model without package <paramref name="except"/>.</summary>
     private IReadOnlyList<Assembly> BaseAndLoaded(Guid except)
     {
         lock (_loaded)
@@ -270,9 +270,9 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     }
 
     /// <summary>
-    /// Al arrancar: un paquete cuya dependencia no está o es más vieja de lo que pide no se carga (y así los que dependen de
-    /// él, en cadena); queda <see cref="PackageStatus.Failed"/> con el motivo y el entorno arranca con el resto en lugar de
-    /// detenerse por <c>DF0291</c>.
+    /// At startup: a package whose dependency is missing or older than required is not loaded (nor, in turn, its dependents);
+    /// it is left <see cref="PackageStatus.Failed"/> with the reason and the environment starts with the rest instead of
+    /// stopping on <c>DF0291</c>.
     /// </summary>
     private async Task SkipUnsatisfiedAsync(IDbContextFactory<PlatformDbContext> factory, CancellationToken cancellationToken)
     {
@@ -303,7 +303,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         }
     }
 
-    /// <summary>Añade una línea al informe del paquete instalado de esa extensión (si es un paquete), sin cambiar su estado.</summary>
+    /// <summary>Appends a line to the report of the installed package for that extension (if it is a package), without changing its status.</summary>
     public async Task ReportAsync(string extensionId, string line, CancellationToken cancellationToken = default)
     {
         await using var scope = environment.CreateScope(scopes);
@@ -328,9 +328,9 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     }
 
     /// <summary>
-    /// Compila el modelo con lo cargado, lo publica (con los servicios de las extensiones) y sincroniza el esquema; si el
-    /// esquema falla, vuelve al modelo anterior. Después corren los pasos de instalación o actualización de lo nuevo, se
-    /// registran sus jobs y se sincronizan sus conjuntos de permisos (<see cref="Extensibility.ExtensionLifecycleRunner"/>).
+    /// Compiles the model from what is loaded, publishes it (with the extension services) and syncs the schema; if the
+    /// schema sync fails, reverts to the previous model. Then the install or upgrade steps of whatever is new run, its jobs
+    /// are registered and its permission sets synced (<see cref="Extensibility.ExtensionLifecycleRunner"/>).
     /// </summary>
     private async Task ApplyAsync(CancellationToken cancellationToken)
     {
@@ -357,15 +357,15 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
             }
             catch
             {
-                // Un paso de instalación que falla no deja publicada una versión que oficialmente no está instalada
-                // (03/12/2026): las sesiones vuelven al modelo anterior. El esquema añadido se queda (solo son añadidos).
+                // A failing install step must not leave published a version that is not officially installed: sessions go back to
+                // the previous model. The added schema stays (it only contains additions).
                 await environment.ReplaceModelAsync(previous);
                 throw;
             }
         }
     }
 
-    // Al arrancar, el entorno hace la reconciliación una sola vez al final (después de cargar los paquetes instalados).
+    // At startup the environment reconciles only once, at the end (after loading the installed packages).
     private bool _reconcile = true;
 
     private static async Task SetStatusAsync(IDbContextFactory<PlatformDbContext> factory, Guid packageId, PackageStatus status, string? report, DateTimeOffset? installedAt, CancellationToken cancellationToken)
@@ -378,12 +378,12 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 row.Report = status is PackageStatus.Installed or PackageStatus.Failed ? $"{row.Report}{Environment.NewLine}{report}".Trim() : report;
             if (installedAt is not null)
                 row.InstalledAt = installedAt;
-            // La actualización anotada era de la versión instalada: al dejar de estarlo (o al instalarse otra vez) se comprueba de nuevo.
+            // The recorded update was for the installed version: once it no longer is (or is reinstalled), it is checked again.
             row.AvailableVersion = null;
             row.AvailableFrom = null;
         }, cancellationToken);
     }
 }
 
-/// <summary>Un paquete que no cumple las reglas de versión al instalarse (dependencia vieja, bajada de versión…).</summary>
+/// <summary>A package that breaks the version rules on install (outdated dependency, downgrade…).</summary>
 public sealed class ExtensionVersionException(string message) : InvalidOperationException(message);

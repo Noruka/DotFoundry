@@ -9,39 +9,39 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Data;
 
-/// <summary>Una fila que se va a guardar o se acaba de guardar, con lo que le pasa; lo que reciben los suscriptores de eventos de tabla.</summary>
+/// <summary>A row about to be saved or just saved, with what happens to it; what table event subscribers receive.</summary>
 public sealed record EntityChange(TableEntity Entity, EntityState State);
 
 /// <summary>
-/// Quien publica los eventos de tabla (<c>OnBeforeInsert</c>, <c>OnAfterModify</c>…) a los suscriptores de las extensiones.
-/// Lo implementa el runtime; sin él (pruebas de datos) no hay eventos.
+/// Publishes table events (<c>OnBeforeInsert</c>, <c>OnAfterModify</c>…) to extension subscribers.
+/// Implemented by the runtime; without it (data tests) there are no events.
 /// </summary>
 public interface IEntityEventDispatcher
 {
-    /// <summary>Antes de escribir, con los ganchos de las entidades ya ejecutados; un suscriptor puede cambiar las filas.</summary>
+    /// <summary>Before writing, after the entity hooks have run; a subscriber can change the rows.</summary>
     Task BeforeSaveAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>Después de escribir, dentro de la misma transacción.</summary>
+    /// <summary>After writing, inside the same transaction.</summary>
     Task AfterSaveAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>Los eventos <c>OnBeforeRename</c> (<paramref name="before"/>) y <c>OnAfterRename</c> de una fila que se renombra.</summary>
+    /// <summary>The <c>OnBeforeRename</c> (<paramref name="before"/>) and <c>OnAfterRename</c> events of a row being renamed.</summary>
     Task RenameAsync(PlatformDbContext context, TableEntity entity, bool before, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-/// <summary>Los suscriptores «después» de un guardado se realimentan sin fin (<c>DF0380</c>); la transacción se revierte.</summary>
+/// <summary>The "after" subscribers of a save keep feeding back into each other (<c>DF0380</c>); the transaction is rolled back.</summary>
 public sealed class SaveCascadeException(string message) : PlatformException(message);
 
 /// <summary>
-/// Antes de guardar, recorre el <c>ChangeTracker</c>: rellena los campos de sistema y llama a <c>OnInsert</c>,
-/// <c>OnModify</c> y <c>OnDelete</c> de cada <see cref="TableEntity"/>. Una excepción de un gancho aborta el guardado.
-/// En las tablas por empresa, una fila nueva sin empresa se asigna a la empresa actual del contexto; sin empresa en la
-/// sesión (un job, el centro de administración) la fila debe traerla puesta. Las filas de extensión de tabla que acompañan a
-/// una fila (<see cref="TableEntity.AttachedExtensions"/>) se guardan con ella. Después, publica los eventos de tabla a los
-/// suscriptores (antes y después de escribir), que corren dentro de la misma transacción.
+/// Before saving, walks the <c>ChangeTracker</c>: fills in system fields and calls <c>OnInsert</c>,
+/// <c>OnModify</c> and <c>OnDelete</c> on each <see cref="TableEntity"/>. An exception from a hook aborts the save.
+/// In per-company tables, a new row without a company is assigned the context's current company; with no company in the
+/// session (a job, the admin center) the row must already carry one. Table extension rows attached to a row
+/// (<see cref="TableEntity.AttachedExtensions"/>) are saved with it. Afterwards, publishes table events to
+/// subscribers (before and after writing), which run inside the same transaction.
 /// </summary>
 public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvider time, IEntityEventDispatcher? events = null) : SaveChangesInterceptor
 {
-    // Lo que se guardó en cada contexto, para los eventos «después»; la tabla débil no retiene contextos.
+    // What was saved in each context, for the "after" events; the weak table does not keep contexts alive.
     private readonly ConditionalWeakTable<DbContext, List<EntityChange>> _pending = [];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -71,8 +71,8 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     }
 
     /// <summary>
-    /// Lo del registro de cambios de este guardado ya está escrito: espera al commit de la transacción en curso
-    /// (<see cref="ChangeLogTransactionInterceptor"/>) o, sin transacción abierta (EF usó la suya y ya confirmó), va a la cola.
+    /// This save's change log entries are already written: they wait for the commit of the current transaction
+    /// (<see cref="ChangeLogTransactionInterceptor"/>) or, with no open transaction (EF used its own and already committed), go to the queue.
     /// </summary>
     private static async ValueTask ChangeLogSavedAsync(DbContext context, CancellationToken cancellationToken)
     {
@@ -99,26 +99,26 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
 
     private async Task BeforeAsync(DbContext context, CancellationToken cancellationToken)
     {
-        // Mientras corren ganchos y suscriptores, sus consultas no vuelven a guardar lo pendiente (PendingChangesQueryProvider).
+        // While hooks and subscribers run, their queries do not save pending changes again (PendingChangesQueryProvider).
         using var _ = Saving(context);
         var changes = await ApplyAsync(context, cancellationToken);
         if (events is not null && changes.Count > 0)
             await events.BeforeSaveAsync((PlatformDbContext)context, changes, cancellationToken);
-        // Después de ganchos y suscriptores, que también escriben valores: lo que llega a PostgreSQL cumple las reglas del campo.
+        // After hooks and subscribers, which also write values: what reaches PostgreSQL satisfies the field rules.
         ApplyFieldRules(context);
-        // Las relaciones sin clave foránea (condicionales) y los Filter de las relaciones, con los valores finales (03/12/2026).
+        // Relations without a foreign key (conditional) and relation Filters, checked with the final values.
         if (context is PlatformDbContext checkedContext)
             await RelationChecks.BeforeSaveAsync(checkedContext, cancellationToken);
-        // El registro de cambios compara en memoria los valores finales con los originales; se escribe tras el commit (20/11/2026).
+        // The change log compares final and original values in memory; it is written after the commit.
         if (context is PlatformDbContext { ChangeLog: { } sink } platform && sink.IsAvailable(platform.Metadata))
             ChangeLogCapture.Capture(platform, currentUser, time.GetUtcNow());
     }
 
     /// <summary>
-    /// Las propiedades de campo de la tabla (<c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
-    /// <c>[DecimalPlaces]</c>; 12/11/2026) en todo guardado, también desde el código de una extensión: una fila nueva en
-    /// todos sus campos y una modificada solo en los que cambian (una fila antigua que no cumple una regla añadida después
-    /// se sigue pudiendo editar en lo demás). Redondea los decimales y lanza <see cref="FieldValidationException"/> con el campo.
+    /// Enforces the table's field properties (<c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
+    /// <c>[DecimalPlaces]</c>) on every save, including from extension code: all fields of a new row, and only the
+    /// changed fields of a modified row (an old row that breaks a rule added later can still be edited otherwise).
+    /// Rounds decimals and throws <see cref="FieldValidationException"/> with the field.
     /// </summary>
     private static void ApplyFieldRules(DbContext context)
     {
@@ -149,10 +149,10 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         if (changes.Count == 0) return;
         using (Saving(context))
             await events.AfterSaveAsync((PlatformDbContext)context, changes, cancellationToken);
-        // El valor anterior de este guardado ya no hace falta; el siguiente guardado toma su propia foto.
+        // This save's previous values are no longer needed; the next save takes its own snapshot.
         ((PlatformDbContext)context).Originals.Clear();
-        // Lo que un suscriptor «después» haya cambiado se escribe también (y publica sus propios eventos); termina cuando ya
-        // no hay cambios o, si los suscriptores se realimentan sin fin, al llegar a MaxCascade vueltas con DF0380 (03/12/2026).
+        // Whatever an "after" subscriber changed is written too (and publishes its own events); it ends when there are no
+        // more changes or, if subscribers feed back endlessly, after MaxCascade rounds with DF0380.
         if (context.ChangeTracker.HasChanges())
         {
             var platform = (PlatformDbContext)context;
@@ -175,7 +175,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         }
     }
 
-    /// <summary>Guardados encadenados como máximo por lo que cambian los suscriptores «después» de un mismo guardado.</summary>
+    /// <summary>Maximum number of chained saves caused by what the "after" subscribers of a single save change.</summary>
     public const int MaxCascade = 10;
 
     private static SavingScope Saving(DbContext context) => new(context as PlatformDbContext);
@@ -203,9 +203,9 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         var platform = context as PlatformDbContext;
         var data = platform?.Data;
 
-        // Primero las filas de extensión de tabla que acompañan a las filas rastreadas: necesitan la SystemId de su fila. También
-        // las de una fila sin cambios propios (el código solo tocó campos de la extensión): una compañera que aún no existe se
-        // inserta y una que existe pero no está rastreada se escribe entera; la que ya rastrea el contexto sigue su propio estado.
+        // First the table extension rows attached to tracked rows: they need their row's SystemId. Also those of a row
+        // without changes of its own (code only touched extension fields): a companion that does not exist yet is
+        // inserted, and one that exists but is not tracked is written in full; one already tracked follows its own state.
         foreach (var entry in context.ChangeTracker.Entries<TableEntity>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Unchanged).ToList())
         {
             var entity = entry.Entity;
@@ -218,19 +218,19 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
                 extension.SystemId = entity.SystemId;
                 extension.CompanyName = entity.CompanyName;
                 companion.State = extension.IsPersisted ? EntityState.Modified : EntityState.Added;
-                // Una compañera suelta se escribe entera; sus valores originales son los de la base, para el valor anterior.
+                // A detached companion is written in full; its original values are the database ones, for the previous value.
                 if (extension.IsPersisted && platform is not null && await companion.GetDatabaseValuesAsync(cancellationToken) is { } stored)
                     companion.OriginalValues.SetValues(stored);
             }
         }
 
-        // La foto de lo guardado antes de los ganchos (que pueden cambiar la fila): el valor anterior de OriginalAsync.
+        // Snapshot of the saved values before the hooks (which can change the row): the previous value for OriginalAsync.
         if (platform is not null)
             foreach (var entry in context.ChangeTracker.Entries<TableEntity>().Where(e => e.State is EntityState.Modified or EntityState.Deleted))
                 platform.Originals.AddOrUpdate(entry.Entity, entry.OriginalValues.Clone());
 
         var changes = new List<EntityChange>();
-        // Los ganchos pueden tocar otras entidades, así que se toma una foto antes de recorrer.
+        // Hooks can touch other entities, so take a snapshot before iterating.
         foreach (var entry in context.ChangeTracker.Entries<TableEntity>().ToList())
         {
             var entity = entry.Entity;
@@ -265,7 +265,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
             }
         }
 
-        // Los adjuntos de las filas borradas se borran con ellas, en la misma transacción.
+        // Attachments of deleted rows are deleted with them, in the same transaction.
         if (platform?.Attachments is { } attachments && changes.Where(c => c.State == EntityState.Deleted && c.Entity is not TableExtension).Select(c => c.Entity).ToList() is { Count: > 0 } deleted)
             await attachments.OnDeletingAsync(platform, deleted, cancellationToken);
 
@@ -278,10 +278,10 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     }
 
     /// <summary>
-    /// Renombra una fila guardada (03/12/2026): pone la clave nueva, corre <c>OnBeforeRename</c>, <see cref="TableEntity.OnRenameAsync"/>,
-    /// cambia la clave en la base (las claves foráneas la arrastran con <c>ON UPDATE CASCADE</c> y las relaciones condicionales
-    /// se actualizan aquí, en su empresa) y corre <c>OnAfterRename</c>, todo en la transacción del contexto (una propia si no
-    /// hay). No pasa por <c>OnModify</c>. Lo pendiente del contexto se guarda antes.
+    /// Renames a saved row: sets the new key, runs <c>OnBeforeRename</c>, <see cref="TableEntity.OnRenameAsync"/>,
+    /// changes the key in the database (foreign keys carry it with <c>ON UPDATE CASCADE</c>, and conditional relations
+    /// are updated here, in the row's company) and runs <c>OnAfterRename</c>, all in the context's transaction (its own if
+    /// there is none). It does not go through <c>OnModify</c>. Pending changes in the context are saved first.
     /// </summary>
     public async Task RenameAsync(PlatformDbContext context, TableEntity entity, IReadOnlyList<object?> newKey, CancellationToken cancellationToken = default)
     {
@@ -297,7 +297,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         var entry = context.Entry(entity);
         if (entry.State is EntityState.Added or EntityState.Detached or EntityState.Deleted)
             throw new PlatformException(T("Only a saved record can be renamed."));
-        // Lo pendiente (también los cambios de la propia fila) se escribe antes: el renombrado solo cambia la clave.
+        // Pending changes (including the row's own) are written first: the rename only changes the key.
         if (context.ChangeTracker.HasChanges()) await context.SaveChangesAsync(cancellationToken);
 
         var values = new object?[keys.Count];
@@ -318,7 +318,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         var modifiedAt = entity.SystemModifiedAt;
         var modifiedBy = entity.SystemModifiedBy;
         var original = entry.OriginalValues.Clone();
-        // La fila sale del rastreo mientras cambia su clave (EF Core no deja cambiar la clave de una fila rastreada).
+        // The row leaves the change tracker while its key changes (EF Core does not allow changing a tracked row's key).
         entry.State = EntityState.Detached;
         context.Originals.AddOrUpdate(entity, original);
         var renamed = false;
@@ -331,7 +331,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
                 entity.SystemModifiedBy = currentUser.UserId;
                 if (events is not null) await events.RenameAsync(context, entity, before: true, cancellationToken);
                 await HookAsync(context, entity, () => entity.OnRenameAsync(context.Data, cancellationToken));
-                // Los ganchos pueden haber ajustado la clave nueva; la que vale es la que tiene la fila ahora.
+                // Hooks may have adjusted the new key; the one the row has now is what counts.
                 for (var i = 0; i < keys.Count; i++)
                     if (keys[i].GetValue(entity) is null or "")
                         throw new FieldValidationException(keys[i].Key, T("{0} must have a value.", keys[i].Caption));
@@ -339,7 +339,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
                 renamed = true;
                 await UpdateConditionalReferencesAsync(context, table, entity, keys, oldKey, cancellationToken);
             }
-            // De vuelta al rastreo con la clave y la versión nuevas, como si se acabara de leer.
+            // Back into the change tracker with the new key and version, as if just read.
             Reattach(context, entity, version);
             using (Saving(context))
                 if (events is not null) await events.RenameAsync(context, entity, before: false, cancellationToken);
@@ -351,7 +351,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
             if (owned is not null) await owned.RollbackAsync(CancellationToken.None);
             if (!renamed || owned is not null)
             {
-                // La fila vuelve a su clave y a su versión: nada cambió en la base (o se deshizo).
+                // The row goes back to its key and version: nothing changed in the database (or it was undone).
                 if (context.Entry(entity).State != EntityState.Detached) context.Entry(entity).State = EntityState.Detached;
                 for (var i = 0; i < keys.Count; i++) keys[i].SetValue(entity, oldKey[i]);
                 entity.SystemModifiedAt = modifiedAt;
@@ -369,7 +369,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
 
     private const string Version = "xmin";
 
-    /// <summary>La fila vuelve al rastreo sin cambios, con su versión (la propiedad oculta se pierde al soltarla).</summary>
+    /// <summary>The row goes back into the change tracker unchanged, with its version (the shadow property is lost when detached).</summary>
     private static void Reattach(PlatformDbContext context, TableEntity entity, uint version)
     {
         var entry = context.Entry(entity);
@@ -378,7 +378,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         entry.State = EntityState.Unchanged;
     }
 
-    /// <summary>Si ya hay otra fila con esa clave (en la empresa de la fila, en una tabla por empresa).</summary>
+    /// <summary>Whether another row already has that key (in the row's company, for a per-company table).</summary>
     private static async Task<bool> KeyExistsAsync(PlatformDbContext context, TableMetadata table, TableEntity entity, List<FieldMetadata> keys, object?[] values, CancellationToken cancellationToken)
     {
         var filters = keys.Select((k, i) => new Querying.ListFilter(k.Property.Name, Querying.ListOperator.Equals, values[i])).ToList();
@@ -388,8 +388,8 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     }
 
     /// <summary>
-    /// <c>UPDATE … SET clave = nueva WHERE system_id = … AND xmin = versión RETURNING xmin</c>: la versión comprueba que nadie
-    /// cambió la fila desde que se leyó. Devuelve la versión nueva.
+    /// <c>UPDATE … SET key = new WHERE system_id = … AND xmin = version RETURNING xmin</c>: the version checks that nobody
+    /// changed the row since it was read. Returns the new version.
     /// </summary>
     private static async Task<uint> UpdateKeyAsync(PlatformDbContext context, TableMetadata table, TableEntity entity, List<FieldMetadata> keys, uint version, CancellationToken cancellationToken)
     {
@@ -433,8 +433,8 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     }
 
     /// <summary>
-    /// Las relaciones condicionales que apuntan a la fila (sin clave foránea que las arrastre): las filas cuyo campo tenía la
-    /// clave anterior y cuyo <c>When</c> elige esta tabla pasan a la nueva, en la empresa de la fila.
+    /// The conditional relations pointing to the row (no foreign key carries them): rows whose field had the
+    /// previous key and whose <c>When</c> selects this table move to the new one, in the row's company.
     /// </summary>
     private static async Task UpdateConditionalReferencesAsync(PlatformDbContext context, TableMetadata table, TableEntity entity, List<FieldMetadata> keys, object?[] oldKey, CancellationToken cancellationToken)
     {
@@ -442,7 +442,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         {
             var index = keys.IndexOf(reference.Relation.Field);
             if (index < 0 || Equals(oldKey[index], keys[index].GetValue(entity)) || oldKey[index] is null) continue;
-            // Con la clave anterior: la fila ya tiene la nueva, así que se busca con una copia que conserva la empresa.
+            // Look up with the previous key: the row already has the new one, so use a copy that keeps the company.
             if (RelationChecks.Referencing(context, reference, oldKey[index]!, entity) is not { } referencing) continue;
             await (Task<int>)SetMethod.MakeGenericMethod(reference.Source.ClrType, reference.Field.ClrType)
                 .Invoke(null, [referencing, reference.Field.Property.Name, keys[index].GetValue(entity), cancellationToken])!;
@@ -454,7 +454,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     private static Task<int> SetAsync<TEntity, TValue>(IQueryable<TableEntity> query, string property, object? value, CancellationToken cancellationToken) where TEntity : TableEntity
         => ((IQueryable<TEntity>)query).ExecuteUpdateAsync(s => s.SetProperty(e => EF.Property<TValue>(e, property), (TValue)value!), cancellationToken);
 
-    /// <summary>Un gancho de tabla corre con los permisos de quien actúa más los indirectos que declara la tabla (03/12/2026).</summary>
+    /// <summary>A table hook runs with the acting user's permissions plus the indirect ones the table declares.</summary>
     private static async Task HookAsync(PlatformDbContext? platform, TableEntity entity, Func<Task> hook)
     {
         var frame = platform is null ? null : CodeFrame.EnterTable(platform, entity.GetType());

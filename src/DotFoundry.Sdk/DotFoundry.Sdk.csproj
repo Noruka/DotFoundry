@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>DotFoundry</RootNamespace>
-    <Description>Lo único que referencia una extensión: atributos, clases base y contratos del framework.</Description>
+    <Description>The only package an extension references: framework attributes, base classes and contracts.</Description>
     <PackageId>DotFoundry.Sdk</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Solo para fijar lo declarado al entrar en código de extensión (CodeContext.Swap). -->
+    <!-- Only to capture what is declared when entering extension code (CodeContext.Swap). -->
     <InternalsVisibleTo Include="DotFoundry.Runtime" />
     <InternalsVisibleTo Include="DotFoundry.Data" />
     <InternalsVisibleTo Include="DotFoundry.Metadata" />
@@ -16,16 +16,16 @@
   <PropertyGroup>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Solo el contrato de inyección de dependencias (IServiceCollection), para que una extensión registre sus servicios. -->
+    <!-- Only the dependency injection contract (IServiceCollection), so an extension can register its services. -->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Incrusta las traducciones (Translations/*.json) de la extensión que referencia el paquete. -->
+    <!-- Embeds the translations (Translations/*.json) of the extension that references the package. -->
     <None Include="build\DotFoundry.Sdk.targets" Pack="true" PackagePath="build;buildTransitive" />
   </ItemGroup>
   <ItemGroup>
-    <!-- El analizador y sus correcciones viajan dentro del paquete (analyzers/dotnet/cs): quien referencia DotFoundry.Sdk
-         desde NuGet los tiene sin añadir nada. Se compilan antes, pero no son dependencias del paquete ni de la librería. -->
+    <!-- The analyzer and its code fixes ship inside the package (analyzers/dotnet/cs), so anyone referencing DotFoundry.Sdk
+         from NuGet gets them with nothing else to add. They build first but are not dependencies of the package or library. -->
     <ProjectReference Include="..\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="..\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>

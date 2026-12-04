@@ -5,36 +5,35 @@ using DotFoundry.Data;
 
 namespace DotFoundry.Runtime.Environments;
 
-/// <summary>Un miembro de una organización, tal como lo recuerda la plataforma.</summary>
+/// <summary>A member of an organization, as the platform stores it.</summary>
 public sealed record OrganizationMembership(string CustomerCode, Guid UserId, OrganizationRole Role, MemberSource Source);
 
 /// <summary>
-/// Los miembros de las organizaciones (<see cref="CustomerMember"/>, 26/11/2026), leídos del plano de control y guardados en
-/// memoria: la pertenencia y el centro de administración los consultan en cada operación. Cualquier cambio pasa por aquí y
-/// vacía lo guardado. Singleton.
+/// Organization members (<see cref="CustomerMember"/>), read from the control plane and cached in memory: membership and
+/// the admin center query them on every operation. Every change goes through here and clears the cache. Singleton.
 /// </summary>
 public sealed class OrganizationMembers(EnvironmentRegistry registry, IServiceScopeFactory scopes)
 {
     private volatile IReadOnlyList<OrganizationMembership>? _all;
 
-    /// <summary>Todos los miembros de todas las organizaciones.</summary>
+    /// <summary>All members of all organizations.</summary>
     public IReadOnlyList<OrganizationMembership> All => _all ??= Load();
 
-    /// <summary>Los miembros de una organización.</summary>
+    /// <summary>The members of an organization.</summary>
     public IReadOnlyList<OrganizationMembership> Of(string customerCode)
         => [.. All.Where(m => string.Equals(m.CustomerCode, customerCode, StringComparison.OrdinalIgnoreCase))];
 
-    /// <summary>Las organizaciones de un usuario.</summary>
+    /// <summary>The organizations of a user.</summary>
     public IReadOnlyList<OrganizationMembership> OrganizationsOf(Guid userId) => [.. All.Where(m => m.UserId == userId)];
 
-    /// <summary>Si el usuario es miembro (o propietario) de la organización.</summary>
+    /// <summary>Whether the user is a member (or owner) of the organization.</summary>
     public bool IsMember(Guid userId, string customerCode)
         => All.Any(m => m.UserId == userId && string.Equals(m.CustomerCode, customerCode, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Las organizaciones de las que el usuario es propietario.</summary>
+    /// <summary>The organizations the user owns.</summary>
     public IReadOnlyList<string> OwnedBy(Guid userId) => [.. All.Where(m => m.UserId == userId && m.Role == OrganizationRole.Owner).Select(m => m.CustomerCode)];
 
-    /// <summary>Da de alta al miembro o le cambia el papel (y el origen).</summary>
+    /// <summary>Adds the member or changes their role (and source).</summary>
     public async Task SaveAsync(string customerCode, Guid userId, OrganizationRole role, MemberSource source, CancellationToken cancellationToken = default)
     {
         await WriteAsync(async db =>
@@ -50,21 +49,21 @@ public sealed class OrganizationMembers(EnvironmentRegistry registry, IServiceSc
         }, cancellationToken);
     }
 
-    /// <summary>Quita al usuario de la organización.</summary>
+    /// <summary>Removes the user from the organization.</summary>
     public Task RemoveAsync(string customerCode, Guid userId, CancellationToken cancellationToken = default)
         => WriteAsync(async db => db.RemoveRange(await db.Set<CustomerMember>().Where(m => m.CustomerCode == customerCode && m.UserId == userId).ToListAsync(cancellationToken)), cancellationToken);
 
-    /// <summary>Quita al usuario de todas sus organizaciones (al borrarlo de la plataforma).</summary>
+    /// <summary>Removes the user from all their organizations (when the user is deleted from the platform).</summary>
     public Task ForgetUserAsync(Guid userId, CancellationToken cancellationToken = default)
         => WriteAsync(async db => db.RemoveRange(await db.Set<CustomerMember>().Where(m => m.UserId == userId).ToListAsync(cancellationToken)), cancellationToken);
 
-    /// <summary>Quita todos los miembros de una organización (al borrarla).</summary>
+    /// <summary>Removes all members of an organization (when it is deleted).</summary>
     public Task ForgetOrganizationAsync(string customerCode, CancellationToken cancellationToken = default)
         => WriteAsync(async db => db.RemoveRange(await db.Set<CustomerMember>().Where(m => m.CustomerCode == customerCode).ToListAsync(cancellationToken)), cancellationToken);
 
     /// <summary>
-    /// Deja las pertenencias de un origen (el Hub) tal como las da: añade, cambia de papel y quita las que ya no están. Las
-    /// de otro origen no se tocan. Devuelve las organizaciones en las que el usuario pasó a ser propietario.
+    /// Makes the memberships from one source (the Hub) match the given list: adds, changes roles and removes those no longer
+    /// present. Memberships from other sources are left untouched. Returns the organizations the user became owner of.
     /// </summary>
     public async Task<IReadOnlyList<string>> SyncAsync(Guid userId, MemberSource source, IReadOnlyCollection<(string CustomerCode, OrganizationRole Role)> memberships,
         CancellationToken cancellationToken = default)
@@ -93,7 +92,7 @@ public sealed class OrganizationMembers(EnvironmentRegistry registry, IServiceSc
         return promoted;
     }
 
-    /// <summary>Olvida lo leído; la siguiente consulta vuelve a la base de datos.</summary>
+    /// <summary>Drops the cache; the next query reads the database again.</summary>
     public void Invalidate() => _all = null;
 
     private IReadOnlyList<OrganizationMembership> Load()
@@ -117,8 +116,8 @@ public sealed class OrganizationMembers(EnvironmentRegistry registry, IServiceSc
 }
 
 /// <summary>
-/// Lo que la seguridad hace cuando cambia un entorno (26/11/2026): al registrar uno nuevo, los propietarios de su organización
-/// reciben SUPER en él (una asignación que se puede quitar); al borrarlo, sus asignaciones desaparecen. Sin seguridad, nada.
+/// What security does when an environment changes: when a new one is registered, the owners of its organization get SUPER
+/// in it (an assignment that can be removed); when it is deleted, its assignments go away. Without security, nothing.
 /// </summary>
 public interface IEnvironmentLifecycleEvents
 {

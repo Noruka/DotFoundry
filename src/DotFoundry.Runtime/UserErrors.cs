@@ -7,15 +7,15 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime;
 
-/// <summary>Otra sesión cambió el registro mientras se trabajaba con él (<c>DF0382</c>); la API lo devuelve como 412.</summary>
+/// <summary>Another session changed the record while it was being worked on (<c>DF0382</c>); the API returns it as 412.</summary>
 public sealed class ConcurrentChangeException(string message, Exception inner) : PlatformException(message)
 {
     public Exception Cause { get; } = inner;
 }
 
 /// <summary>
-/// Un error no previsto en el código de una extensión o de la plataforma (<c>DF0381</c>): el usuario ve un mensaje con
-/// <see cref="ErrorId"/> y el detalle queda en el registro con ese id. La API lo devuelve como 500.
+/// An unforeseen error in extension or platform code (<c>DF0381</c>): the user sees a message with
+/// <see cref="ErrorId"/> and the details are logged under that id. The API returns it as 500.
 /// </summary>
 public sealed class UnexpectedErrorException(string message, string errorId, Exception inner) : PlatformException(message)
 {
@@ -24,16 +24,15 @@ public sealed class UnexpectedErrorException(string message, string errorId, Exc
 }
 
 /// <summary>
-/// Convierte cualquier excepción del código que corre por una acción del usuario (03/12/2026, hallazgo 4 y 16 del informe
-/// de solidez) en un error de negocio que la interfaz sabe pintar: los de negocio pasan tal cual; un conflicto de
-/// concurrencia y los errores de PostgreSQL se traducen a un texto para el usuario, sin nombres internos; el resto se
-/// registra con un id corto y el usuario ve ese id. Así un fallo del código de una extensión no cierra la sesión.
+/// Turns any exception from code run by a user action into a business error the UI can display: business errors pass
+/// through unchanged; a concurrency conflict and PostgreSQL errors become user-facing text without internal names; the
+/// rest are logged with a short id that the user sees. This way a failure in extension code does not end the session.
 /// </summary>
 public static class UserErrors
 {
     /// <summary>
-    /// La excepción como <see cref="PlatformException"/>, o null si debe seguir su camino (una cancelación). <paramref name="what"/>
-    /// nombra lo que se estaba haciendo (la acción, la página) para el registro y el mensaje.
+    /// The exception as a <see cref="PlatformException"/>, or null if it should propagate (a cancellation).
+    /// <paramref name="what"/> names what was being done (the action, the page) for the log and the message.
     /// </summary>
     public static PlatformException? Translate(Exception exception, ILogger logger, string what)
     {
@@ -57,7 +56,7 @@ public static class UserErrors
                 PostgresErrorCodes.NotNullViolation => T("A required value is missing."),
                 PostgresErrorCodes.CheckViolation => T("A value is not allowed."),
                 PostgresErrorCodes.SerializationFailure => T("Another process was working with the same records. Try again."),
-                // Bloqueo agotado (lock_timeout o NOWAIT) e interbloqueo (03/12/2026).
+                // Lock timeout (lock_timeout or NOWAIT) and deadlock.
                 PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected => T("We can't save your changes right now, because a record is being updated in a transaction done by another session. Try again in a moment."),
                 PostgresErrorCodes.QueryCanceled => T("The database took too long to answer. Try again in a moment."),
                 _ => null,
@@ -73,15 +72,15 @@ public static class UserErrors
     }
 
     /// <summary>
-    /// Un bloqueo agotado (<c>lock_timeout</c> o <c>NOWAIT</c>) o un interbloqueo al guardar <paramref name="table"/>
-    /// (03/12/2026), como error de negocio que nombra la tabla; null si no es eso.
+    /// A lock timeout (<c>lock_timeout</c> or <c>NOWAIT</c>) or deadlock while saving <paramref name="table"/>, as a
+    /// business error that names the table; null otherwise.
     /// </summary>
     public static PlatformException? Locked(Exception exception, Metadata.TableMetadata table)
         => Postgres(exception) is { SqlState: PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected }
             ? new PlatformException(T("We can't save your changes right now, because a record in table '{0}' is being updated in a transaction done by another session.", table.Caption))
             : null;
 
-    /// <summary>Un id corto para buscar el error en el registro.</summary>
+    /// <summary>A short id for finding the error in the log.</summary>
     public static string ErrorId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
 
     private static PostgresException? Postgres(Exception exception)

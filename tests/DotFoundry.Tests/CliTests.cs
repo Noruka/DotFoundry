@@ -4,8 +4,8 @@ using DotFoundry.Cli;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// El asistente <c>dotnet dotfoundry new</c> (tools/DotFoundry.Cli): lectura de argumentos, reglas de los datos, preguntas con
-/// respuestas escritas y, de punta a punta, la extensión creada con la plantilla del repositorio.
+/// The <c>dotnet dotfoundry new</c> wizard (tools/DotFoundry.Cli): argument parsing, data rules, prompts answered from
+/// input and, end to end, the extension created from the repository template.
 /// </summary>
 public class CliTests
 {
@@ -105,7 +105,8 @@ public class CliTests
     public void The_wizard_asks_what_is_missing_and_asks_again_after_a_wrong_answer()
     {
         var output = new StringWriter();
-        // nombre (mal y bien), nombre visible, id (Enter), editor, versión (mal y bien), descripción, ejemplo, pruebas, carpeta, origen.
+        // name (bad, good), display name, id (Enter), publisher, version (bad, good), description, sample, tests,
+        // folder, source.
         var answers = string.Join('\n', "Fabrikam-Fleet", "Fabrikam.Fleet", "Fabrikam Fleet", "", "Fabrikam Inc.", "1.2", "1.2.0", "Fleet management.", "n", "", "", "", "");
         var wizard = new NewExtensionWizard(new StringReader(answers), output, interactive: true);
 
@@ -124,7 +125,7 @@ public class CliTests
         Assert.Contains("'1.2' is not a valid version", output.ToString());
         Assert.Contains("Extension id (package id) [fabrikam.fleet]: ", output.ToString());
 
-        Assert.True(wizard.Confirm(options));                          // la última respuesta vacía acepta el resumen
+        Assert.True(wizard.Confirm(options));                          // the last empty answer accepts the summary
         Assert.Contains("Summary", output.ToString());
     }
 

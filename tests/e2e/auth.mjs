@@ -9,14 +9,14 @@ page.setDefaultTimeout(8000);
 const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-// 401 esperado: la API y /jobs sin sesión; el resto de 4xx/5xx es un fallo.
+// Expected 401: the API and /jobs without a session; any other 4xx/5xx is a failure.
 page.on('response', r => { if (r.status() >= 400 && !(r.status() === 401 && /\/(api|jobs|connect)/.test(r.url()))) errors.push(`http ${r.status()} ${r.url()}`); });
 const shot = (n) => page.screenshot({ path: `${(process.env.OUT ?? 'out')}/${n}.png`, fullPage: true });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); errors.push('step ' + name); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const stamp = Date.now().toString(36);
-const reader = { email: `reader-${stamp}@example.com`, password: 'Reader1234567', name: 'Lectora Pérez' };
-// Lo que dejaron ejecuciones anteriores (lectores, roles y conjuntos con su sello): con más de una página de conjuntos,
-// el nuevo no saldría en la primera.
+const reader = { email: `reader-${stamp}@example.com`, password: 'Reader1234567', name: 'Rita Reader' };
+// Leftovers from previous runs (readers, roles and permission sets with their stamp): with more than one page of
+// permission sets, the new one would not show on the first page.
 execSync(`psql -h localhost -U postgres -d dotfoundry -qc "delete from dotfoundry_security.\\"user\\" where \\"Email\\" like 'reader-%@example.com'; delete from dotfoundry_security.role where \\"Name\\" like 'Readers %'; delete from dotfoundry_security.permission_set where \\"Code\\" like 'READ-%' and not \\"IsSystem\\""`);
 await step('anonymous is sent to sign in', async () => {
   await page.goto(base + '/customers');
@@ -63,7 +63,7 @@ await step('create a role with that set', async () => {
 });
 await step('create a user with the role', async () => {
   await createUser(page, base, reader, [`Readers ${stamp}`]);
-  // Sin código escrito, se le propone uno a partir del correo.
+  // With no code typed, one is suggested from the email.
   if ((await page.locator('#field-UserCode').inputValue()) !== reader.email.split('@')[0].toUpperCase()) throw new Error('no user code proposed');
   await shot('auth-05-users');
 });
@@ -72,7 +72,7 @@ await step('create an M2M client and read its secret once', async () => {
   credentials = await createApiClient(page, base, `Integration ${stamp}`, [`Readers ${stamp}`]);
   if (!credentials.secret || credentials.secret.length < 20) throw new Error('secret not shown');
   await shot('auth-06-client-secret');
-  // Al volver a abrirlo, el secreto ya no se ve.
+  // On reopening, the secret is no longer shown.
   await page.reload();
   await page.locator('#field-ClientId').waitFor();
   await page.waitForTimeout(600);
@@ -100,7 +100,7 @@ await step('M2M clients only use client_credentials; the web signs in with code 
   if (code.status() !== 400) throw new Error('authorization_code status ' + code.status());
   const refresh = await page.request.post(base + '/connect/token', { form: { grant_type: 'refresh_token', client_id: credentials.id, client_secret: credentials.secret, refresh_token: 'x' } });
   if (refresh.status() !== 400) throw new Error('refresh_token status ' + refresh.status());
-  // Un cliente M2M no puede usar /connect/authorize, ni la web volver a otro sitio que no sea ella misma.
+  // An M2M client cannot use /connect/authorize, and the web client cannot redirect anywhere but itself.
   const m2m = await page.request.get(base + '/connect/authorize?response_type=code&scope=openid&code_challenge_method=S256&code_challenge=' + 'a'.repeat(43) + '&redirect_uri=https%3A%2F%2Fexample.test%2Fcb&client_id=' + credentials.id, { maxRedirects: 0 });
   if (m2m.status() !== 400) throw new Error('authorize with an M2M client: ' + m2m.status());
   const foreign = await page.request.get(base + '/connect/authorize?response_type=code&scope=openid&code_challenge_method=S256&code_challenge=' + 'a'.repeat(43) + '&redirect_uri=https%3A%2F%2Fevil.test%2Fsignin-oidc&client_id=dotfoundry-web', { maxRedirects: 0 });
@@ -112,7 +112,7 @@ await step('M2M clients only use client_credentials; the web signs in with code 
   if (discovery.code_challenge_methods_supported.join() !== 'S256') throw new Error('PKCE methods: ' + discovery.code_challenge_methods_supported);
   const jwks = await (await page.request.get(discovery.jwks_uri)).json();
   if (!jwks.keys?.length) throw new Error('no signing keys');
-  // El token de acceso es un JWT firmado (no cifrado) que se valida con esas claves.
+  // The access token is a signed (not encrypted) JWT validated with those keys.
   const header = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString());
   const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
   if (token.split('.').length !== 3 || header.alg !== 'RS256' || !jwks.keys.some(k => k.kid === header.kid)) throw new Error('not a signed JWT: ' + JSON.stringify(header));
@@ -152,7 +152,7 @@ await step('reader cannot open a page without execute', async () => {
 await step('reader cannot open system pages or the jobs dashboard', async () => {
   await page.goto(base + '/users');
   await page.getByText('No permission to open').waitFor();
-  await page.goto(base + '/system/users');   // la dirección antigua lleva a la misma página
+  await page.goto(base + '/system/users');   // the old address leads to the same page
   await page.getByText('No permission to open').waitFor();
   const r = await page.request.get(base + '/jobs', { maxRedirects: 0 });
   if (r.status() !== 302 && r.status() !== 403) throw new Error('jobs status for reader ' + r.status());

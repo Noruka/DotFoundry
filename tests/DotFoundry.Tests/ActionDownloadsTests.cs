@@ -4,7 +4,9 @@ using DotFoundry.Runtime.Actions;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Archivos que entrega una acción (<c>ActionContext.Download</c>, punto 8): una descarga, del mismo usuario, unos minutos.</summary>
+/// <summary>
+/// Files an action returns (<c>ActionContext.Download</c>): one download, for the same user, for a few minutes.
+/// </summary>
 public class ActionDownloadsTests
 {
     [Fact]

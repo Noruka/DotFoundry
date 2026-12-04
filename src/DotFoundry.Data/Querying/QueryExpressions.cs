@@ -8,23 +8,23 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Las filas de una consulta declarativa (03/12/2026) como un solo <see cref="IQueryable"/> que EF Core traduce a una sentencia
-/// SQL: cada elemento de datos es la consulta de su tabla (con el filtro de empresa, sus filtros fijos y los campos de filtro
-/// puestos), unidos con <c>SelectMany</c> (<c>JOIN</c>, <c>LEFT JOIN</c> con <c>DefaultIfEmpty</c>, <c>CROSS JOIN</c>), agrupados
-/// si hay totales y proyectados a la fila; después, los filtros sobre columnas (<c>HAVING</c>), el orden y <c>Top</c>. El
-/// <see cref="TableEntity.SystemId"/> de cada fila es un uuid sacado de los valores de sus columnas agrupadas (<see cref="RowId"/>):
-/// el mismo en cada lectura, así la lista selecciona y pagina por él.
+/// The rows of a declarative query as a single <see cref="IQueryable"/> that EF Core translates to one SQL
+/// statement: each data item is its table's query (with the company filter, its fixed filters and the filter fields
+/// set), combined with <c>SelectMany</c> (<c>JOIN</c>, <c>LEFT JOIN</c> with <c>DefaultIfEmpty</c>, <c>CROSS JOIN</c>), grouped
+/// if there are totals, and projected to the row; then column filters (<c>HAVING</c>), sort order and <c>Top</c>. The
+/// <see cref="TableEntity.SystemId"/> of each row is a uuid derived from its grouped column values (<see cref="RowId"/>):
+/// the same on every read, so the list selects and pages by it.
 /// </summary>
 public static class QueryExpressions
 {
     /// <summary>
-    /// <c>md5(texto)::uuid</c> en PostgreSQL (la registra <see cref="PlatformDbContext"/>): el id estable de una fila de consulta.
+    /// <c>md5(text)::uuid</c> in PostgreSQL (registered by <see cref="PlatformDbContext"/>): the stable id of a query row.
     /// </summary>
     public static Guid RowId(string text) => throw new NotSupportedException("RowId only runs inside a query translated to SQL.");
 
     internal static readonly MethodInfo RowIdMethod = typeof(QueryExpressions).GetMethod(nameof(RowId))!;
 
-    /// <summary>Las filas de la consulta de <paramref name="table"/>, con los campos de filtro de <paramref name="scope"/>.</summary>
+    /// <summary>The query rows of <paramref name="table"/>, with the filter fields from <paramref name="scope"/>.</summary>
     public static IQueryable Build(PlatformDbContext context, TableMetadata table, FlowScope? scope)
     {
         var query = table.Query ?? throw new ArgumentException($"{table.ClrType.Name} is not a query row.", nameof(table));
@@ -33,18 +33,18 @@ public static class QueryExpressions
         if (items.Count == 0 || items.Count > MetadataCompiler.MaxQueryDataItems)
             throw new InvalidOperationException($"Query {table.ClrType.Name} has {items.Count} data items.");
 
-        // La fila intermedia: un hueco por elemento de datos (los que sobran, object sin usar).
+        // The intermediate row: one slot per data item (unused slots are object).
         var slotTypes = Enumerable.Range(0, MetadataCompiler.MaxQueryDataItems).Select(i => i < items.Count ? items[i].Table.ClrType : typeof(object)).ToArray();
         var slots = typeof(QueryItems<,,,,,,,>).MakeGenericType(slotTypes);
         MemberInfo Slot(int index) => slots.GetProperty("I" + index)!;
 
-        // El From.
+        // The From item.
         var first = Source(context, query, items[0], scope, now);
         var x0 = Expression.Parameter(items[0].Table.ClrType, "x");
         var current = Call(QueryableSelect, [items[0].Table.ClrType, slots], first.Expression,
             Expression.Quote(Expression.Lambda(Expression.MemberInit(Expression.New(slots), Expression.Bind(Slot(0), x0)), x0)));
 
-        // Cada unión: e => origen.Where(x => x.Campo == e.Padre.Campo [&& …])[.DefaultIfEmpty()], (e, x) => { …e, Ik = x }.
+        // Each join: e => source.Where(x => x.Field == e.Parent.Field [&& …])[.DefaultIfEmpty()], (e, x) => { …e, Ik = x }.
         for (var k = 1; k < items.Count; k++)
         {
             var item = items[k];
@@ -73,7 +73,7 @@ public static class QueryExpressions
             current = Expression.Call(QueryableSelectMany.MakeGenericMethod(slots, type, slots), current, Expression.Quote(collectionSelector), Expression.Quote(result));
         }
 
-        // La fila: agrupada si hay totales.
+        // The row: grouped if there are totals.
         var rowType = table.ClrType;
         var row = Expression.Parameter(slots, "e");
         Expression projected;
@@ -108,7 +108,7 @@ public static class QueryExpressions
         }
 
         var rows = context.Query(items[0].Table).Provider.CreateQuery(projected);
-        // Los filtros sobre columnas, después de agrupar (HAVING), y el orden con su límite.
+        // Column filters, after grouping (HAVING), and the sort order with its limit.
         if (query.Having.Count > 0)
             rows = TableQuery.Where(rows, table, [.. query.Having.Select(h => ListFilter.Of(h.Field.Key, h.Filter))], now);
         if (query.Top is { } top)
@@ -119,11 +119,11 @@ public static class QueryExpressions
         return rows;
     }
 
-    /// <summary>El orden de la consulta y sus columnas agrupadas, para cuando la lista no pide otro (<see cref="TableQuery.OrderBy"/>).</summary>
+    /// <summary>The query's sort order and grouped columns, used when the list does not request another (<see cref="TableQuery.OrderBy"/>).</summary>
     internal static IEnumerable<(FieldMetadata Field, bool Descending)> DefaultOrder(QueryMetadata query)
         => query.Order.Concat(query.Columns.Where(c => c.Method == QueryColumnMethod.Group && query.Order.All(o => o.Column != c.Field)).Select(c => (c.Field, false)));
 
-    /// <summary>La consulta de la tabla de un elemento de datos con sus filtros fijos y los campos de filtro que lo filtran.</summary>
+    /// <summary>The query of a data item's table with its fixed filters and the filter fields that filter it.</summary>
     private static IQueryable Source(PlatformDbContext context, QueryMetadata query, QueryDataItemMetadata item, FlowScope? scope, DateTimeOffset now)
     {
         var filters = item.Filters.Select(f => ListFilter.Of(f.Field.Key, f.Filter)).ToList();
@@ -136,7 +136,7 @@ public static class QueryExpressions
         return filters.Count == 0 ? source : TableQuery.Where(source, item.Table, filters, now, context.Query);
     }
 
-    /// <summary>El valor de una columna sin total para la fila intermedia <paramref name="row"/>, con el tipo de la columna.</summary>
+    /// <summary>The value of a non-total column for the intermediate row <paramref name="row"/>, with the column type.</summary>
     private static Expression Value(QueryColumnMetadata column, Expression row, Type slots)
     {
         var value = SourceValue(column, row);
@@ -146,7 +146,7 @@ public static class QueryExpressions
             Expression number = Expression.Property(date, part.ToString());
             if (Nullable.GetUnderlyingType(value.Type) is not null || column.Field.ClrType == typeof(int?))
             {
-                // Una fecha que puede faltar: null si falta, la parte si no.
+                // A date that can be missing: null if missing, otherwise the part.
                 number = Expression.Convert(number, typeof(int?));
                 if (Nullable.GetUnderlyingType(value.Type) is not null)
                     number = Expression.Condition(Expression.Equal(value, Expression.Constant(null, value.Type)), Expression.Constant(null, typeof(int?)), number);
@@ -156,11 +156,11 @@ public static class QueryExpressions
         return Fit(value, column.Field.ClrType);
     }
 
-    /// <summary>El campo origen de la columna en su hueco de la fila intermedia.</summary>
+    /// <summary>The column's source field in its slot of the intermediate row.</summary>
     private static Expression SourceValue(QueryColumnMetadata column, Expression row)
         => Expression.Property(Expression.Property(row, "I" + column.DataItem!.Value), column.Source!.Property);
 
-    /// <summary>Un total sobre el grupo <paramref name="g"/>: Sum, Average, Min, Max o Count.</summary>
+    /// <summary>A total over group <paramref name="g"/>: Sum, Average, Min, Max or Count.</summary>
     private static Expression Aggregate(QueryColumnMetadata column, ParameterExpression g, Type slots)
     {
         var target = column.Field.ClrType;
@@ -176,7 +176,7 @@ public static class QueryExpressions
             return Fit(result, target);
         }
         var value = SourceValue(column, e);
-        // Sobre un elemento que puede faltar o un campo anulable, el valor es anulable: el total ignora los que faltan.
+        // Over an item that can be missing or a nullable field, the value is nullable: the total ignores missing ones.
         var underlying = Nullable.GetUnderlyingType(value.Type) ?? value.Type;
         if (underlying.IsValueType && Nullable.GetUnderlyingType(value.Type) is null)
             value = Expression.Convert(value, typeof(Nullable<>).MakeGenericType(underlying));
@@ -189,15 +189,15 @@ public static class QueryExpressions
             QueryColumnMethod.Max => Expression.Call(EnumerableMethod(nameof(System.Linq.Enumerable.Max), 2, generic: 2).MakeGenericMethod(slots, value.Type), g, selector),
             _ => throw new NotSupportedException(column.Method.ToString()),
         };
-        // Una suma sin valores es 0, no nulo, si la columna no admite nulos.
+        // A sum with no values is 0, not null, if the column is not nullable.
         if (column.Method == QueryColumnMethod.Sum && Nullable.GetUnderlyingType(target) is null && Nullable.GetUnderlyingType(aggregate.Type) is { } inner)
             aggregate = Expression.Coalesce(aggregate, Expression.Constant(Activator.CreateInstance(inner), inner));
         return Fit(aggregate, target);
     }
 
     /// <summary>
-    /// El id de la fila: <see cref="RowId"/> sobre el texto de los valores separados por <c>|</c> (vacío si falta). Un
-    /// enumerado extensible no entra (su conversión es del entorno); sin valores, el mismo id para la única fila.
+    /// The row id: <see cref="RowId"/> over the text of the values separated by <c>|</c> (empty if missing). An
+    /// extensible enum is excluded (its conversion depends on the environment); with no values, the same id for the single row.
     /// </summary>
     private static Expression Id(IReadOnlyList<Expression> values, IReadOnlyList<FieldMetadata> fields)
     {
@@ -211,7 +211,7 @@ public static class QueryExpressions
         return Expression.Call(RowIdMethod, text ?? Expression.Constant(string.Empty));
     }
 
-    /// <summary>El texto de un valor para el id: <c>COALESCE(CAST(valor AS text), '')</c> en SQL.</summary>
+    /// <summary>The text of a value for the id: <c>COALESCE(CAST(value AS text), '')</c> in SQL.</summary>
     private static Expression Text(Expression value)
     {
         if (value.Type == typeof(string))
@@ -224,7 +224,7 @@ public static class QueryExpressions
         return underlying is null ? text : Expression.Condition(Expression.Equal(value, Expression.Constant(null, value.Type)), Expression.Constant(string.Empty), text);
     }
 
-    /// <summary>La igualdad de dos campos de una unión, con los dos del mismo tipo (anulable si uno lo es).</summary>
+    /// <summary>Equality of two join fields, with both of the same type (nullable if either is).</summary>
     private static Expression Equal(Expression left, Expression right)
     {
         if (left.Type != right.Type)
@@ -236,7 +236,7 @@ public static class QueryExpressions
         return Expression.Equal(left, right);
     }
 
-    /// <summary>El valor con el tipo de la columna.</summary>
+    /// <summary>The value with the column type.</summary>
     private static Expression Fit(Expression value, Type type) => value.Type == type ? value : Expression.Convert(value, type);
 
     private static Expression Call(MethodInfo definition, Type[] arguments, Expression source, Expression lambda)
@@ -246,7 +246,7 @@ public static class QueryExpressions
         => typeof(System.Linq.Enumerable).GetMethods().Single(m => m.Name == name && m.GetParameters().Length == parameters && m.GetGenericArguments().Length == generic
             && (parameters == 1 || m.GetParameters()[1].ParameterType.GetGenericArguments().Length == 2));
 
-    /// <summary><c>Enumerable.Sum</c>/<c>Average</c> con un selector que devuelve <paramref name="type"/>.</summary>
+    /// <summary><c>Enumerable.Sum</c>/<c>Average</c> with a selector returning <paramref name="type"/>.</summary>
     private static MethodInfo Numeric(string name, Type type)
         => typeof(System.Linq.Enumerable).GetMethods().Single(m => m.Name == name && m.IsGenericMethodDefinition && m.GetGenericArguments().Length == 1
             && m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType.GetGenericArguments()[1] == type);
@@ -267,7 +267,7 @@ public static class QueryExpressions
         .Single(m => m.Name == nameof(Queryable.Take) && m.GetParameters()[1].ParameterType == typeof(int));
 }
 
-/// <summary>La fila intermedia de una consulta mientras se unen sus elementos de datos (uno por hueco). Uso interno.</summary>
+/// <summary>The intermediate row of a query while its data items are joined (one per slot). Internal use.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class QueryItems<T0, T1, T2, T3, T4, T5, T6, T7>
 {

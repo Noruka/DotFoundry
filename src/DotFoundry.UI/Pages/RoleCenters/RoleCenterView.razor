@@ -9,12 +9,12 @@
 @inject DialogService Dialogs
 
 @*
-    Un Role Center: la rejilla de widgets (Dashboard Grid de Blueprint, 12 columnas) con la disposición del usuario o la
-    por defecto de la extensión. «Edit layout» abre el modo edición: arrastrar para mover, tirar de un borde para
-    redimensionar, la papelera para quitar y «Add widget» para traer cualquier widget del catálogo (los de todas las
-    extensiones instaladas); «Save» la guarda solo para este usuario y «Restore default» vuelve a la del Role Center.
-    El perfil propio se cambia desde el desplegable de la derecha.
-    Solo se pintan (y se ofrecen) los widgets cuya tabla puede leer quien actúa; los demás no existen para él.
+    A Role Center: the widget grid (Blueprint Dashboard Grid, 12 columns) with the user's layout or the extension's
+    default. "Edit layout" enters edit mode: drag to move, pull an edge to resize, the trash icon to remove and
+    "Add widget" to bring in any widget from the catalog (those of all installed extensions); "Save" stores it for this
+    user only and "Restore default" returns to the Role Center's.
+    The user's own profile is changed from the dropdown on the right.
+    Only widgets whose table the current user can read are rendered (and offered); the rest do not exist for them.
 *@
 <div class="flex flex-col gap-5" data-role-center="@RoleCenter.Name">
     <PageHeader Title="@RoleCenter.Caption" Eyebrow="@Eyebrow" Description="@Greeting">
@@ -32,7 +32,7 @@
 
     <ActionBar Label="@T("Role center actions")">
         <ChildContent>
-            @* Las secciones se declaran todas y se ocultan con Visible, para que la barra sepa cuál lleva separador. *@
+            @* All sections are declared and hidden with Visible, so the bar knows which one gets a separator. *@
             <ActionGroup Name="view" Visible="!_editing">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="StartEdit" Disabled="_busy">
                     <LucideIcon Name="layout-dashboard" Size="16" />
@@ -186,7 +186,7 @@
     [Parameter] public Profile? Profile { get; set; }
     [Parameter] public bool IsAssigned { get; set; }
     [Parameter] public IReadOnlyList<Profile> Profiles { get; set; } = [];
-    /// <summary>El usuario cambió de perfil: la página de inicio vuelve a resolver su Role Center.</summary>
+    /// <summary>The user changed profile: the home page resolves its Role Center again.</summary>
     [Parameter] public EventCallback OnProfileChanged { get; set; }
 
     private DashboardGridState _state = new();
@@ -201,7 +201,7 @@
 
     private string Eyebrow => Profile is null ? T("Role center") : T("{0} · Role center", Of(Profile.Caption));
 
-    /// <summary>Tipo de widget en el idioma del usuario (atajo del menú «Add widget»).</summary>
+    /// <summary>Widget type in the user's language (shortcut of the "Add widget" menu).</summary>
     private static string KindText(WidgetKind kind) => kind switch
     {
         WidgetKind.Cue => T("Cue"),
@@ -232,7 +232,9 @@
         RebuildState();
     }
 
-    /// <summary>El estado del grid nace de la lista de widgets; al cambiar la lista por fuera del grid se vuelve a crear.</summary>
+    /// <summary>
+    /// The grid state is built from the widget list; when the list changes outside the grid it is recreated.
+    /// </summary>
     private void RebuildState()
     {
         var state = new DashboardGridState();
@@ -242,7 +244,7 @@
         _gridKey++;
     }
 
-    /// <summary>Las posiciones que el usuario ha dejado en el grid, con los widgets que siguen en la lista.</summary>
+    /// <summary>The positions the user left in the grid, for widgets still in the list.</summary>
     private List<RoleCenterWidget> Current()
     {
         var layout = _state.GetActiveLayout();

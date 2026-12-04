@@ -104,7 +104,6 @@ public class TicketCard : CardPage<Ticket>
         card.Part<TicketMessagesPart>().Caption("Conversation").Link<TicketMessage>(m => m.TicketNo, t => t.No);
         card.FactBox<TicketSlaFactBox>();
         card.FactBox<TicketAccountFactBox>().Link<Account>(a => a.No, t => t.AccountNo);
-        // Capturas, registros o contratos que acompañan al ticket.
         card.Attachments();
     }
 
@@ -141,7 +140,7 @@ public class TicketSlaFactBox : FactBoxPage<Ticket>
     }
 }
 
-/// <summary>Un FactBox sobre otra tabla (la cuenta del CRM con sus campos de soporte), enlazado por el número de cuenta.</summary>
+/// <summary>A FactBox on another table (the CRM account with its support fields), linked by account number.</summary>
 [Page, Caption("Customer")]
 public class TicketAccountFactBox : FactBoxPage<Account>
 {
@@ -169,7 +168,7 @@ public class TicketMessagesPart : ListPartPage<TicketMessage>
     }
 }
 
-// ---- Configuración ----
+// ---- Setup ----
 
 [Page(UsageCategory.Administration, DelayedInsert = true), Caption("SLA Policies")]
 public class SlaPolicyList : ListPage<SlaPolicy>
@@ -221,14 +220,14 @@ public class AgentCard : CardPage<Agent>
     }
 }
 
-// ---- La cuenta del CRM con lo del helpdesk (extensión de página) ----
+// ---- The CRM account with helpdesk data (page extension) ----
 
 [ExtendsPage(typeof(AccountCard))]
 public class AccountCardSupport : PageExtension<Account>
 {
     protected override void Build(PageExtensionBuilder<Account> page)
     {
-        // Con anclas (25/11/2026): el grupo Support justo detrás de General y los tickets delante de los contactos.
+        // Anchors: the Support group right after General, and tickets before contacts.
         page.AddAfter("General", c => c.Group("Support", g =>
         {
             g.Field<AccountSupport>(s => s.SupportTier).Control(FieldControl.ToggleGroup);
@@ -272,10 +271,10 @@ public class AccountTicketsPart : ListPartPage<Ticket>
     }
 }
 
-/// <summary>Lo que comparten las acciones de la lista y de la ficha.</summary>
+/// <summary>Logic shared by the list and card actions.</summary>
 internal static class TicketWork
 {
-    /// <summary>Asigna al agente del usuario que actúa (por su código de usuario; si ningún agente lo tiene, por el correo o el nombre).</summary>
+    /// <summary>Assigns the acting user's agent (by user code; if no agent has it, by email or name).</summary>
     public static void Assign(IQueryable<Ticket> tickets, ActionContext<Ticket> context)
     {
         var code = context.User.UserCode;
@@ -302,9 +301,9 @@ internal static class TicketWork
 }
 
 /// <summary>
-/// Formulario público de alta de tickets (punto 2, <c>PageAccess.Public</c>): se abre sin sesión en
-/// <c>/{tenant}/{entorno}/public/open-a-ticket</c> con el rol Anonymous, que necesita el conjunto NW-HELPDESK-PUBLIC. El
-/// número de cuenta se escribe como texto (el visitante no puede leer las cuentas) y lo comprueba la clave foránea.
+/// Public ticket form (<c>PageAccess.Public</c>): opens with no sign-in at
+/// <c>/{tenant}/{environment}/public/open-a-ticket</c> under the Anonymous role, which needs the NW-HELPDESK-PUBLIC
+/// permission set. The account number is typed as text (the visitor cannot read accounts) and the foreign key checks it.
 /// </summary>
 [Page(Access = PageAccess.Public), Caption("Open a ticket")]
 public class PublicTicketForm : CardPage<Ticket>
@@ -321,11 +320,11 @@ public class PublicTicketForm : CardPage<Ticket>
     }
 }
 
-/// <summary>Lo que el rol Anonymous necesita para el formulario público: insertar tickets y abrir esa página.</summary>
+/// <summary>What the Anonymous role needs for the public form: insert tickets and open that page.</summary>
 [PermissionSet("NW-HELPDESK-PUBLIC", "Northwind Helpdesk: public ticket form")]
 public sealed class PublicTicketPermissions : PermissionSetDefinition
 {
     protected override void Build(PermissionSetBuilder permissions) => permissions.Table<Ticket>(TablePermission.Insert).Page<PublicTicketForm>()
-        // Para el SLA que calcula el suscriptor al abrir el ticket, nunca para leer desde la página.
+        // For the SLA the subscriber computes on ticket creation; never for reading from the page.
         .Indirect<Account>(TablePermission.Read).Indirect<SlaPolicy>(TablePermission.Read);
 }

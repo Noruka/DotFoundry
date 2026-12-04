@@ -4,63 +4,63 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Email;
 
-// Correo saliente (03/12/2026, plan «buzones de correo»): los buzones son una tabla del entorno que mantiene el
-// administrador (SMTP o Microsoft Graph, con las credenciales cifradas) y la bandeja de salida los envía en segundo plano con
-// reintentos. Una extensión solo ve estas piezas: elegir buzón en su configuración y encolar correos. Ver docs/correo.md.
+// Outgoing email: mailboxes are an environment table maintained by the administrator (SMTP or Microsoft Graph, with
+// encrypted credentials) and the outbox sends through them in the background with retries. An extension only sees these
+// pieces: picking a mailbox in its setup and enqueueing emails. See docs/correo.md.
 
 /// <summary>
-/// El campo guarda el código de un buzón de correo del entorno (el «Notification Email Account» de una tabla de
-/// configuración): en la ficha se elige de la lista de buzones, con su validación y sin dejar borrar un buzón que se usa, como
-/// una relación con la tabla de buzones de la plataforma (que una extensión no puede nombrar con <c>[TableRelation]</c>). Solo
-/// en un campo de texto; en otro, el error <c>DF0240</c>.
+/// The field stores the code of an environment mailbox (a setup table's notification email account): on the card it is
+/// picked from the mailbox list, validated, and a mailbox in use cannot be deleted, just like a relation to the
+/// platform's mailbox table (which an extension cannot name with <c>[TableRelation]</c>). Only on a text field;
+/// elsewhere, error <c>DF0240</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
 public sealed class EmailAccountCodeAttribute : Attribute;
 
-/// <summary>Un correo para encolar con <see cref="IEmail.EnqueueAsync"/>.</summary>
+/// <summary>An email to enqueue with <see cref="IEmail.EnqueueAsync"/>.</summary>
 public sealed class EmailMessage
 {
-    /// <summary>Destinatarios; cada elemento puede llevar varias direcciones separadas por <c>;</c>.</summary>
+    /// <summary>Recipients; each element can hold several addresses separated by <c>;</c>.</summary>
     public IReadOnlyList<string> To { get; init; } = [];
 
     public IReadOnlyList<string> Cc { get; init; } = [];
 
     public IReadOnlyList<string> Bcc { get; init; } = [];
 
-    /// <summary>A quién contestan los destinatarios; sin él, al remitente del buzón.</summary>
+    /// <summary>Who recipients reply to; without it, the mailbox sender.</summary>
     public string? ReplyTo { get; init; }
 
     public string Subject { get; init; } = string.Empty;
 
-    /// <summary>El cuerpo, en texto o en HTML (<see cref="IsHtml"/>). El HTML se sanea al encolar: sin scripts ni eventos.</summary>
+    /// <summary>The body, as text or HTML (<see cref="IsHtml"/>). HTML is sanitized on enqueue: no scripts or event handlers.</summary>
     public string Body { get; init; } = string.Empty;
 
     public bool IsHtml { get; init; }
 
     public IReadOnlyList<EmailAttachment> Attachments { get; init; } = [];
 
-    /// <summary>El registro del que trata el correo: la bandeja lo enseña, lo abre con «Show record» y lo pasa a los eventos.</summary>
+    /// <summary>The record the email is about: the outbox shows it, opens it with "Show record" and passes it to the events.</summary>
     public TableEntity? Source { get; init; }
 }
 
-/// <summary>Un adjunto: un archivo ya guardado en el entorno o un contenido que se guarda al encolar.</summary>
+/// <summary>An attachment: a file already stored in the environment or content stored on enqueue.</summary>
 public sealed class EmailAttachment
 {
     private EmailAttachment() { }
 
-    /// <summary>El id de un archivo del entorno (<c>IFileStorage</c>, un campo <c>[Media]</c> o un adjunto de un registro); se copia al encolar.</summary>
+    /// <summary>The id of an environment file (<c>IFileStorage</c>, a <c>[Media]</c> field or a record attachment); copied on enqueue.</summary>
     public Guid? FileId { get; private init; }
 
-    /// <summary>El contenido, para un archivo que no está guardado; se lee entero al encolar.</summary>
+    /// <summary>The content, for a file that is not stored; read in full on enqueue.</summary>
     public Stream? Content { get; private init; }
 
-    /// <summary>El nombre que ve el destinatario; con un <see cref="FileId"/>, sin él, el del archivo.</summary>
+    /// <summary>The name the recipient sees; with a <see cref="FileId"/> and no name, the file's name.</summary>
     public string? FileName { get; private init; }
 
-    /// <summary>El tipo de contenido; sin él, el del archivo o el que corresponde a la extensión del nombre.</summary>
+    /// <summary>The content type; without it, the file's or the one matching the name's extension.</summary>
     public string? ContentType { get; private init; }
 
-    /// <summary>Para una imagen en línea en un cuerpo HTML (<c>&lt;img src="cid:logo"&gt;</c>).</summary>
+    /// <summary>For an inline image in an HTML body (<c>&lt;img src="cid:logo"&gt;</c>).</summary>
     public string? ContentId { get; private init; }
 
     public static EmailAttachment FromFile(Guid fileId, string? fileName = null, string? contentId = null)
@@ -74,32 +74,33 @@ public sealed class EmailAttachment
 }
 
 /// <summary>
-/// El correo saliente del entorno. Se recibe por inyección en acciones, suscriptores y jobs. Un correo encolado es una fila
-/// de la bandeja de salida escrita <b>en la transacción de quien lo pide</b>: si la acción falla y se revierte, el correo no
-/// sale. La plataforma lo envía después, en segundo plano y con reintentos.
+/// The environment's outgoing email. Injected into actions, subscribers and jobs. An enqueued email is an outbox row
+/// written <b>in the caller's transaction</b>: if the action fails and rolls back, the email is not sent. The platform
+/// sends it afterwards, in the background with retries.
 /// </summary>
 public interface IEmail
 {
     /// <summary>
-    /// Encola un correo en el buzón <paramref name="account"/> (el código de un campo <see cref="EmailAccountCodeAttribute"/>;
-    /// null, el buzón por defecto del entorno) y devuelve su número en la bandeja. Lanza <see cref="PlatformException"/> sin
-    /// buzón (<c>DF0241</c>), con un buzón que no existe o está deshabilitado (<c>DF0242</c>), con direcciones mal formadas o
-    /// sin destinatarios (<c>DF0243</c>) y con adjuntos que pasan el límite (<c>DF0244</c>).
+    /// Enqueues an email in the <paramref name="account"/> mailbox (the code from an <see cref="EmailAccountCodeAttribute"/>
+    /// field; null means the environment's default mailbox) and returns its outbox number. Throws
+    /// <see cref="PlatformException"/> with no mailbox (<c>DF0241</c>), with a mailbox that does not exist or is disabled
+    /// (<c>DF0242</c>), with malformed addresses or no recipients (<c>DF0243</c>) and with attachments over the limit (<c>DF0244</c>).
     /// </summary>
     Task<int> EnqueueAsync(EmailMessage message, string? account = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// La cultura del usuario de la plataforma con ese código (su idioma y región de «My settings»), para escribir el correo
-    /// en su idioma con <c>using (Translations.Use(cultura)) { … T(…) … }</c>. Sin usuario o sin idioma, la del entorno (inglés).
+    /// The culture of the platform user with that code (their language and region from "My settings"), for writing the
+    /// email in their language with <c>using (Translations.Use(culture)) { … T(…) … }</c>. Without a user or language, the
+    /// environment's (English).
     /// </summary>
     Task<CultureInfo> CultureOfAsync(string userCode, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Un correo de la bandeja se envió (evento de integración de la plataforma; 03/12/2026). Corre en la transacción con la que
-/// la bandeja lo marca enviado, como el sistema, en la empresa desde la que se encoló.
+/// An outbox email was sent (platform integration event). Runs in the transaction in which the outbox marks it sent, as
+/// the system user, in the company it was enqueued from.
 /// </summary>
 public sealed record OnAfterEmailSent(int EntryNo, string? SourceTable, Guid? SourceRecord) : IIntegrationEvent;
 
-/// <summary>Un correo de la bandeja quedó fallido: un error definitivo o se agotaron los intentos. Como <see cref="OnAfterEmailSent"/>.</summary>
+/// <summary>An outbox email failed: a permanent error or retries exhausted. Same as <see cref="OnAfterEmailSent"/>.</summary>
 public sealed record OnAfterEmailFailed(int EntryNo, string? SourceTable, Guid? SourceRecord, string Error) : IIntegrationEvent;

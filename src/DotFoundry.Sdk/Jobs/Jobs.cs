@@ -4,74 +4,74 @@ using DotFoundry.Tables;
 namespace DotFoundry.Jobs;
 
 /// <summary>
-/// Declara una clase <see cref="IJob"/> como job de la cola de trabajos. La cola es una tabla del entorno (*Job Queue
-/// Entries*, 03/12/2026) que el administrador gestiona: con <see cref="Cron"/>, al instalar la extensión se crea una entrada
-/// programada (una por empresa si es <see cref="PerCompany"/>) que después manda el administrador (una actualización con otro
-/// cron no la pisa; al desinstalar queda en espera). Sin él, solo corre cuando alguien crea una entrada, desde su página, con
-/// <see cref="IJobQueue"/> o con <see cref="IJobScheduler"/>. La clase se crea por inyección de dependencias y corre en su
-/// propia transacción, en el entorno donde está instalada la extensión.
+/// Declares an <see cref="IJob"/> class as a job queue job. The job queue is an environment table (*Job Queue Entries*)
+/// managed by the administrator: with <see cref="Cron"/>, installing the extension creates a scheduled entry (one per
+/// company if <see cref="PerCompany"/>) that the administrator then owns (an upgrade with a different cron does not
+/// overwrite it; uninstalling puts it on hold). Without it, the job only runs when someone creates an entry, from its
+/// page, with <see cref="IJobQueue"/> or with <see cref="IJobScheduler"/>. The class is created through dependency
+/// injection and runs in its own transaction, in the environment where the extension is installed.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class JobAttribute(string name) : Attribute
 {
-    /// <summary>Nombre único dentro de la extensión (letras, números, guiones); forma el id del job en la cola.</summary>
+    /// <summary>Unique name within the extension (letters, digits, hyphens); forms the job id in the queue.</summary>
     public string Name { get; } = name;
 
-    /// <summary>Texto que se muestra en el panel de jobs.</summary>
+    /// <summary>Text shown in the jobs panel.</summary>
     public string? Caption { get; init; }
 
     /// <summary>
-    /// Expresión cron de cinco campos (<c>0 2 * * *</c> = cada día a las 2:00 UTC): la programación de la entrada que se crea
-    /// al instalar la extensión. Es solo el valor inicial: el administrador la cambia en la entrada.
+    /// Five-field cron expression (<c>0 2 * * *</c> = every day at 2:00 UTC): the schedule of the entry created when the
+    /// extension is installed. It is only the initial value: the administrator changes it on the entry.
     /// </summary>
     public string? Cron { get; init; }
 
-    /// <summary>Si corre una vez por cada empresa del entorno (por defecto) o una vez por entorno, sin empresa.</summary>
+    /// <summary>Whether it runs once per company in the environment (the default) or once per environment, without a company.</summary>
     public bool PerCompany { get; init; } = true;
 
     /// <summary>
-    /// Minutos que puede durar una ejecución (por defecto 60): pasado ese tiempo se cancela su token y, si no termina, se
-    /// revierte y queda fallida (<c>DF0386</c>). Valor inicial de las entradas nuevas de la cola; 0 = sin límite.
+    /// Minutes a run may last (60 by default): after that its token is cancelled and, if it does not finish, it rolls back
+    /// and fails (<c>DF0386</c>). Initial value for new queue entries; 0 = no limit.
     /// </summary>
     public int TimeoutMinutes { get; init; } = 60;
 
-    /// <summary>Intentos de cada ejecución antes de quedar en error (por defecto 1: sin reintentos). Valor inicial de las entradas nuevas.</summary>
+    /// <summary>Attempts per run before it ends in error (1 by default: no retries). Initial value for new entries.</summary>
     public int MaxAttempts { get; init; } = 1;
 
-    /// <summary>Segundos entre un intento fallido y el siguiente (por defecto 60). Valor inicial de las entradas nuevas.</summary>
+    /// <summary>Seconds between a failed attempt and the next one (60 by default). Initial value for new entries.</summary>
     public int RerunDelaySeconds { get; init; } = 60;
 
     /// <summary>
-    /// Categoría de la cola (mayúsculas, cifras y guiones, hasta 20): dos entradas de la misma categoría nunca corren a la
-    /// vez. Valor inicial de las entradas nuevas; la categoría se crea si no existe.
+    /// Queue category (uppercase letters, digits and hyphens, up to 20): two entries of the same category never run at the
+    /// same time. Initial value for new entries; the category is created if it does not exist.
     /// </summary>
     public string? Category { get; init; }
 }
 
 /// <summary>
-/// Un parámetro que el job entiende (03/12/2026): la ficha de la entrada lo ofrece para rellenarlo y no deja ponerla
-/// preparada si falta uno obligatorio. Los valores son texto, como en <see cref="JobContext.Parameters"/>.
+/// A parameter the job understands: the entry card offers it for input and does not allow setting the entry to ready
+/// while a required one is missing. Values are text, as in <see cref="JobContext.Parameters"/>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class JobParameterAttribute(string name) : Attribute
 {
-    /// <summary>Nombre del parámetro (letras, cifras, guiones y guiones bajos, hasta 50), único en el job.</summary>
+    /// <summary>Parameter name (letters, digits, hyphens and underscores, up to 50), unique within the job.</summary>
     public string Name { get; } = name;
 
-    /// <summary>Si la entrada no puede ponerse preparada sin él.</summary>
+    /// <summary>Whether the entry cannot be set to ready without it.</summary>
     public bool Required { get; init; }
 
-    /// <summary>Lo que significa, para la ficha.</summary>
+    /// <summary>What it means, shown on the card.</summary>
     public string? Description { get; init; }
 }
 
-/// <summary>Un trabajo de la cola. El método recibe el contexto y hace su trabajo; si lanza, el job queda fallido y Hangfire lo reintenta.</summary>
+/// <summary>A job queue job. The method receives the context and does its work; if it throws, the run fails and is retried while attempts remain.</summary>
 public interface IJob
 {
     Task RunAsync(JobContext context);
 }
 
-/// <summary>Lo que recibe un job: los datos (de la empresa, si corre por empresa), quién lo lanzó, sus parámetros y el token.</summary>
+/// <summary>What a job receives: the data (of the company, if it runs per company), who started it, its parameters and the token.</summary>
 public sealed class JobContext
 {
     public JobContext(IDataContext data, ICurrentUser user, string? company, IReadOnlyDictionary<string, string> parameters, CancellationToken cancellationToken)
@@ -89,44 +89,44 @@ public sealed class JobContext
         CancellationToken = cancellationToken;
     }
 
-    /// <summary>Consultas y cambios en la transacción del job; se guardan al terminar.</summary>
+    /// <summary>Queries and changes in the job's transaction; saved when it finishes.</summary>
     public IDataContext Data { get; }
 
     public ICurrentUser User { get; }
 
-    /// <summary>La empresa sobre la que corre, o null en un job por entorno.</summary>
+    /// <summary>The company it runs for, or null for a per-environment job.</summary>
     public string? Company { get; }
 
-    /// <summary>Los parámetros de la entrada (los que se encolaron o los que el administrador rellenó en ella).</summary>
+    /// <summary>The entry's parameters (those enqueued or filled in by the administrator).</summary>
     public IReadOnlyDictionary<string, string> Parameters { get; }
 
     public CancellationToken CancellationToken { get; }
 
-    /// <summary>La entrada de la cola que lo ejecuta (id, descripción, intento, si es recurrente), o null si se ejecutó directamente.</summary>
+    /// <summary>The queue entry running it (id, description, attempt, whether it is recurring), or null if it ran directly.</summary>
     public JobQueueEntryInfo? Entry { get; }
 
-    /// <summary>Un parámetro, o null si no se pasó.</summary>
+    /// <summary>A parameter, or null if it was not passed.</summary>
     public string? Parameter(string name) => Parameters.GetValueOrDefault(name);
 }
 
 /// <summary>
-/// Encola jobs desde el código de negocio (una acción que lanza un proceso largo). Se recibe por inyección. Cada llamada crea
-/// una entrada de un solo uso en la cola de trabajos del entorno, preparada para ahora o pasado el tiempo, que corre como quien
-/// la encola y se borra al terminar bien (03/12/2026); para programar o elegir intentos y categoría, <see cref="IJobQueue"/>.
+/// Enqueues jobs from business code (an action that starts a long process). Injected. Each call creates a one-off entry
+/// in the environment's job queue, ready now or after a delay, which runs as the caller and is deleted when it succeeds;
+/// to schedule it or choose attempts and category, use <see cref="IJobQueue"/>.
 /// </summary>
 public interface IJobScheduler
 {
-    /// <summary>Ejecuta el job cuanto antes, en el entorno actual y en <paramref name="company"/> (por defecto, la de la sesión).</summary>
+    /// <summary>Runs the job as soon as possible, in the current environment and in <paramref name="company"/> (by default, the session's).</summary>
     Task EnqueueAsync<TJob>(IReadOnlyDictionary<string, string>? parameters = null, string? company = null, CancellationToken cancellationToken = default) where TJob : IJob;
 
-    /// <summary>Ejecuta el job pasado un tiempo.</summary>
+    /// <summary>Runs the job after a delay.</summary>
     Task ScheduleAsync<TJob>(TimeSpan delay, IReadOnlyDictionary<string, string>? parameters = null, string? company = null, CancellationToken cancellationToken = default) where TJob : IJob;
 }
 
-/// <summary>La entrada de la cola que ejecuta un job: su id, su descripción, el intento (desde 1) y si es recurrente.</summary>
+/// <summary>The queue entry running a job: its id, description, attempt (from 1) and whether it is recurring.</summary>
 public sealed record JobQueueEntryInfo(Guid Id, string Description, int Attempt, bool Recurring);
 
-/// <summary>Días de la semana en que puede correr una entrada recurrente.</summary>
+/// <summary>Days of the week a recurring entry may run.</summary>
 [Flags]
 public enum JobQueueDays
 {
@@ -143,17 +143,17 @@ public enum JobQueueDays
 }
 
 /// <summary>
-/// Una entrada nueva de la cola creada desde el código (<see cref="IJobQueue.CreateAsync{TJob}"/>). Sin recurrencia corre una
-/// vez (en <see cref="EarliestStartAt"/> o enseguida) y se borra al acabar bien. Con <see cref="Recurring"/>, corre los
-/// <see cref="Days"/> entre <see cref="StartingTime"/> y <see cref="EndingTime"/>, cada <see cref="MinutesBetweenRuns"/>
-/// (0: una vez al día a <see cref="StartingTime"/>), o según <see cref="Cron"/> si se da. Las horas son de
-/// <see cref="TimeZone"/> (IANA; vacío: la del entorno). Lo que no se da toma el valor de <c>[Job]</c>.
+/// A new queue entry created from code (<see cref="IJobQueue.CreateAsync{TJob}"/>). Without recurrence it runs once (at
+/// <see cref="EarliestStartAt"/> or right away) and is deleted when it succeeds. With <see cref="Recurring"/>, it runs on
+/// <see cref="Days"/> between <see cref="StartingTime"/> and <see cref="EndingTime"/>, every
+/// <see cref="MinutesBetweenRuns"/> (0: once a day at <see cref="StartingTime"/>), or by <see cref="Cron"/> if given.
+/// Times are in <see cref="TimeZone"/> (IANA; empty: the environment's). Anything not given takes the <c>[Job]</c> value.
 /// </summary>
 public sealed class JobQueueEntryOptions
 {
     public string? Description { get; init; }
 
-    /// <summary>La empresa en un job por empresa (por defecto, la de la sesión); se ignora en uno por entorno.</summary>
+    /// <summary>The company for a per-company job (by default, the session's); ignored for a per-environment job.</summary>
     public string? Company { get; init; }
 
     public IReadOnlyDictionary<string, string>? Parameters { get; init; }
@@ -168,7 +168,7 @@ public sealed class JobQueueEntryOptions
 
     public int MinutesBetweenRuns { get; init; }
 
-    /// <summary>Expresión cron de cinco campos; si se da, manda sobre días, ventana y minutos.</summary>
+    /// <summary>Five-field cron expression; when given, it overrides days, time window and minutes.</summary>
     public string? Cron { get; init; }
 
     public string? TimeZone { get; init; }
@@ -185,34 +185,34 @@ public sealed class JobQueueEntryOptions
 
     public string? Category { get; init; }
 
-    /// <summary>Si nace en espera (el administrador la pondrá preparada) en vez de preparada.</summary>
+    /// <summary>Whether it starts on hold (the administrator sets it to ready) instead of ready.</summary>
     public bool OnHold { get; init; }
 }
 
 /// <summary>
-/// La cola de trabajos del entorno para el código de una extensión (03/12/2026): crear entradas y cambiarles el estado, como
-/// las acciones de su página. Se recibe por inyección. Lo que se hace va en la transacción de quien llama.
+/// The environment's job queue for extension code: create entries and change their status, like the actions on its
+/// page. Injected. What it does runs in the caller's transaction.
 /// </summary>
 public interface IJobQueue
 {
-    /// <summary>Crea una entrada del job, preparada (o en espera con <see cref="JobQueueEntryOptions.OnHold"/>); devuelve su id.</summary>
+    /// <summary>Creates an entry for the job, ready (or on hold with <see cref="JobQueueEntryOptions.OnHold"/>); returns its id.</summary>
     Task<Guid> CreateAsync<TJob>(JobQueueEntryOptions options, CancellationToken cancellationToken = default) where TJob : IJob;
 
-    /// <summary>La pone preparada: calcula la próxima ejecución y pone a cero los intentos.</summary>
+    /// <summary>Sets it to ready: computes the next run and resets the attempts.</summary>
     Task SetReadyAsync(Guid entryId, CancellationToken cancellationToken = default);
 
-    /// <summary>La pone en espera: no corre hasta que alguien la vuelva a poner preparada.</summary>
+    /// <summary>Puts it on hold: it does not run until someone sets it to ready again.</summary>
     Task SetOnHoldAsync(Guid entryId, CancellationToken cancellationToken = default);
 
-    /// <summary>La ejecuta una vez enseguida, sin cambiar su programación.</summary>
+    /// <summary>Runs it once right away, without changing its schedule.</summary>
     Task RunNowAsync(Guid entryId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Una entrada de la cola empieza a ejecutarse (antes del job, en su propia transacción).</summary>
+/// <summary>A queue entry starts running (before the job, in its own transaction).</summary>
 public sealed record JobQueueEntryStarting(Guid EntryId, string Job, string? Company, int Attempt) : DotFoundry.Events.IIntegrationEvent;
 
-/// <summary>Una entrada de la cola terminó bien.</summary>
+/// <summary>A queue entry finished successfully.</summary>
 public sealed record JobQueueEntryFinished(Guid EntryId, string Job, string? Company, int Attempt, TimeSpan Duration) : DotFoundry.Events.IIntegrationEvent;
 
-/// <summary>Una entrada de la cola falló; <see cref="WillRetry"/> si le quedan intentos.</summary>
+/// <summary>A queue entry failed; <see cref="WillRetry"/> if it has attempts left.</summary>
 public sealed record JobQueueEntryFailed(Guid EntryId, string Job, string? Company, int Attempt, string Error, bool WillRetry) : DotFoundry.Events.IIntegrationEvent;

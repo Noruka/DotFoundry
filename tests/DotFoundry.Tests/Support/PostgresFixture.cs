@@ -10,19 +10,19 @@ using DotFoundry.Runtime;
 namespace DotFoundry.Tests.Support;
 
 /// <summary>
-/// Una base de datos vacía por clase de pruebas (<c>IClassFixture</c>), creada con la conexión de administrador de
-/// <c>DOTFOUNDRY_TEST_PG</c> y borrada al terminar. Sin la variable, las pruebas con PostgreSQL se saltan.
+/// An empty database per test class (<c>IClassFixture</c>), created with the admin connection from
+/// <c>DOTFOUNDRY_TEST_PG</c> and dropped at the end. Without the variable, PostgreSQL tests are skipped.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
     public const string EnvironmentVariable = "DOTFOUNDRY_TEST_PG";
     private readonly string? _admin = Environment.GetEnvironmentVariable(EnvironmentVariable);
-    private readonly string _database = $"dotfoundry_test_{Guid.NewGuid():N}"[..38]; // 22 cifras: con «_default_production» cabe en los 63 caracteres de PostgreSQL
+    private readonly string _database = $"dotfoundry_test_{Guid.NewGuid():N}"[..38]; // 22 digits: with "_default_production" it fits PostgreSQL's 63 characters
 
     public bool IsAvailable => !string.IsNullOrWhiteSpace(_admin);
     public string ConnectionString { get; private set; } = string.Empty;
 
-    public void SkipIfUnavailable() => Assert.SkipUnless(IsAvailable, $"Define {EnvironmentVariable} para las pruebas con PostgreSQL.");
+    public void SkipIfUnavailable() => Assert.SkipUnless(IsAvailable, $"Set {EnvironmentVariable} to run the PostgreSQL tests.");
 
     public async ValueTask InitializeAsync()
     {
@@ -34,7 +34,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         ConnectionString = new NpgsqlConnectionStringBuilder(_admin) { Database = _database }.ConnectionString;
     }
 
-    /// <summary>Nombre de la base de datos de la prueba; las bases de los entornos que cree la prueba llevan este prefijo y se borran con ella.</summary>
+    /// <summary>
+    /// The test database name; the environment databases the test creates carry this prefix and are dropped with it.
+    /// </summary>
     public string DatabaseName => _database;
 
     public async ValueTask DisposeAsync()
@@ -57,10 +59,13 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
     }
 
-    /// <summary>Empresa con la que trabajan los contextos de prueba salvo que se pida otra (o null para ver todas).</summary>
+    /// <summary>The company test contexts work with unless another is requested (or null to see all).</summary>
     public const string Company = "Main";
 
-    /// <summary>Un contexto sobre el modelo dado, con el interceptor de ganchos, el usuario de desarrollo y la empresa <see cref="Company"/>.</summary>
+    /// <summary>
+    /// A context over the given model, with the hooks interceptor, the development user and the company
+    /// <see cref="Company"/>.
+    /// </summary>
     public PlatformDbContext CreateContext(MetadataModel model, ICurrentUser? user = null, TimeProvider? time = null, string? company = Company)
     {
         var options = new DbContextOptionsBuilder<PlatformDbContext>()

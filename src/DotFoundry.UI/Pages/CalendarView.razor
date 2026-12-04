@@ -11,11 +11,11 @@
 @inject PagePanes Panes
 
 @*
-    Página de calendario (punto 5, 15/10/2026): las filas de la tabla como citas del Scheduler de Blueprint (vistas día,
-    semana, semana laboral y mes; recursos como carriles). Arrastrar o estirar una cita valida y guarda los campos de
-    inicio, fin (o duración) y recurso como lo haría la ficha; si la validación falla, la cita vuelve a su sitio y el error
-    se muestra. El doble clic abre el editor del Scheduler con la cita y un botón a la ficha; en un hueco vacío lleva a la
-    ficha nueva con el inicio y el recurso ya puestos. Las horas son UTC, como las guarda la plataforma.
+    Calendar page: the table's rows as appointments in the Blueprint Scheduler (day, week, work week and month views;
+    resources as lanes). Dragging or resizing an appointment validates and saves the start, end (or duration) and
+    resource fields as the card would; if validation fails, the appointment snaps back and the error is shown.
+    Double-click opens the Scheduler editor with the appointment and a button to the card; on an empty slot it opens
+    the new card with the start and resource already set. Times are UTC, as the platform stores them.
 *@
 <div class="flex flex-col gap-5" data-calendar="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
@@ -164,7 +164,9 @@
     private string? _error;
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
-    /// <summary>Filtros con los que se abre el calendario (desde la dirección o una acción); se suman a los fijos de la página.</summary>
+    /// <summary>
+    /// Filters the calendar opens with (from the address or an action); added to the page's fixed filters.
+    /// </summary>
     [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
 
     private CalendarLayout Calendar => Page.Layout.Calendar!;
@@ -187,7 +189,7 @@
         await LoadAsync();
     }
 
-    /// <summary>Los días que enseña la vista: el día, su semana (de lunes a domingo) o las seis semanas del mes.</summary>
+    /// <summary>The days the view shows: the day, its week (Monday to Sunday) or the month's six weeks.</summary>
     private (DateOnly From, DateOnly To) Range()
     {
         DateOnly Monday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
@@ -246,9 +248,9 @@
     }
 
     /// <summary>
-    /// Lo que el Scheduler propone (mover, estirar, guardar el editor, borrar, crear). Se guarda en la tabla; si falla, se
-    /// cancela (la cita vuelve a su sitio) y el error se enseña. Crear lleva a la ficha nueva: la fila tiene más campos que
-    /// el editor del Scheduler.
+    /// What the Scheduler proposes (move, resize, save from the editor, delete, create). It is saved to the table; on
+    /// failure it is cancelled (the appointment snaps back) and the error is shown. Create opens the new card: the row
+    /// has more fields than the Scheduler editor.
     /// </summary>
     private async Task OnEventChangeAsync(SchedulerChangeContext change)
     {
@@ -284,11 +286,11 @@
             _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
             return;
         }
-        // La fila guardada manda (un OnValidate puede haber cambiado más campos): se vuelve a leer el tramo.
+        // The saved row wins (an OnValidate may have changed more fields): the range is read again.
         await LoadAsync();
     }
 
-    /// <summary>La ficha nueva con el inicio (y la hora, y el recurso) ya puestos como valores por defecto.</summary>
+    /// <summary>The new card with the start (and time, and resource) already set as default values.</summary>
     private void OpenNew(DateTimeOffset? start, string? resource)
     {
         if (_card is null) return;

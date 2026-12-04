@@ -12,22 +12,22 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Pages;
 
 /// <summary>
-/// Ejecuta los triggers de una página (03/12/2026, punto 3.2 del repaso): <see cref="IOnOpenPage"/>,
-/// <see cref="IOnNewRecord{TEntity}"/>, <see cref="IOnQueryClosePage{TEntity}"/> y los <c>AssistEdit</c> de los campos.
-/// Cada uno con una instancia nueva de la página (con su estado, <see cref="PageStateStore"/>) dentro de una ejecución de
-/// extensión con su propia unidad de trabajo: se confirma salvo en <c>OnNewRecord</c>, que se revierte siempre.
+/// Runs a page's triggers: <see cref="IOnOpenPage"/>, <see cref="IOnNewRecord{TEntity}"/>,
+/// <see cref="IOnQueryClosePage{TEntity}"/> and the fields' <c>AssistEdit</c>. Each runs with a new page instance (with
+/// its state, <see cref="PageStateStore"/>) inside an extension execution with its own unit of work: it commits except
+/// in <c>OnNewRecord</c>, which always rolls back.
 /// </summary>
 public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> factory, ICurrentUser user, TimeProvider time, PageStateStore state,
     IServiceProvider? services = null, Environments.EnvironmentAccessor? session = null, ILogger<PageTriggerRunner>? logger = null)
 {
     private readonly ILogger _logger = (ILogger?)logger ?? NullLogger.Instance;
 
-    /// <summary>El estado de las páginas de este circuito.</summary>
+    /// <summary>The state of this circuit's pages.</summary>
     public PageStateStore State => state;
 
     /// <summary>
-    /// Al abrir la página: olvida su estado anterior y, si tiene <see cref="IOnOpenPage"/>, lo ejecuta y devuelve los filtros
-    /// que pidió. Si lanza, la página no se abre (el error sale como <see cref="PlatformException"/>).
+    /// On page open: forgets its previous state and, if it implements <see cref="IOnOpenPage"/>, runs it and returns the
+    /// filters it requested. If it throws, the page does not open (the error surfaces as <see cref="PlatformException"/>).
     /// </summary>
     public async Task<IReadOnlyList<PageFilter>> OpenAsync(PageMetadata page, CancellationToken cancellationToken = default)
     {
@@ -43,8 +43,8 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
     }
 
     /// <summary>
-    /// Una fila nueva de la página: <see cref="IOnNewRecord{TEntity}"/> la rellena (lo que escriba en la base se revierte)
-    /// y se le deja el estado de la página. <paramref name="previous"/> es la fila de encima en una lista, null en una ficha.
+    /// A new row on the page: <see cref="IOnNewRecord{TEntity}"/> fills it (database writes are rolled back) and the page
+    /// state is attached. <paramref name="previous"/> is the row above in a list, null on a card.
     /// </summary>
     public async Task NewRecordAsync(PageMetadata page, TableEntity record, TableEntity? previous, CancellationToken cancellationToken = default)
     {
@@ -58,7 +58,7 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
         state.Stamp(page, [record]);
     }
 
-    /// <summary>Al salir de la página: false si <see cref="IOnQueryClosePage{TEntity}"/> pide quedarse. Sin trigger, true.</summary>
+    /// <summary>On leaving the page: false if <see cref="IOnQueryClosePage{TEntity}"/> asks to stay. Without the trigger, true.</summary>
     public async Task<bool> QueryCloseAsync(PageMetadata page, TableEntity? record, CancellationToken cancellationToken = default)
     {
         if (!page.OnQueryClosePage) return true;
@@ -71,8 +71,8 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
     }
 
     /// <summary>
-    /// El botón «…» de un campo (<c>AssistEdit</c>): llama al método con la fila de la pantalla, que queda con lo que el
-    /// método le deje (pendiente de escribir, como si lo hubiera tecleado el usuario). Lo que escriba en la base se confirma.
+    /// A field's "…" button (<c>AssistEdit</c>): calls the method with the on-screen row, which keeps whatever the method
+    /// leaves (pending write, as if the user had typed it). Database writes are committed.
     /// </summary>
     public async Task AssistEditAsync(PageMetadata page, PageFieldLayout field, TableEntity record, CancellationToken cancellationToken = default)
     {
@@ -95,7 +95,7 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
     private static IUserDialogs Dialogs(Extensibility.ExtensionExecution execution, CancellationToken cancellationToken)
         => execution.GetService(typeof(IUserDialogs)) as IUserDialogs ?? new NoDialogs();
 
-    /// <summary>Sin servicio de preguntas (no debería pasar): nadie contesta.</summary>
+    /// <summary>No dialog service (should not happen): nobody answers.</summary>
     private sealed class NoDialogs : IUserDialogs
     {
         public bool GuiAllowed => false;
@@ -128,7 +128,7 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
             }
             state.Capture(instance);
             if (commit) await scope.CompleteAsync(cancellationToken);
-            // Sin CompleteAsync (OnNewRecord): el ámbito se revierte al cerrarse.
+            // No CompleteAsync (OnNewRecord): the scope rolls back when disposed.
         }
         catch (Exception ex) when (ex is not PlatformException and not OperationCanceledException && UserErrors.Translate(ex, _logger, $"{page.Caption} · {entry.Name}") is { } translated)
         {

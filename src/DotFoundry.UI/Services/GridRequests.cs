@@ -7,9 +7,9 @@ using DotFoundry.Data.Querying;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Paso de lo que pide el DataGrid de Blazor Blueprint (tramo, orden y filtros por columna) a <see cref="ListQuery"/>, lo
-/// que entiende la plataforma. El id de cada columna es el nombre de la propiedad de la entidad y los operadores se llaman
-/// igual en ambos lados, así que la traducción es por nombre.
+/// Converts what the Blazor Blueprint DataGrid requests (range, sort and per-column filters) into
+/// <see cref="ListQuery"/>, which the platform understands. Each column's id is the entity property name and the
+/// operators have the same names on both sides, so the mapping is by name.
 /// </summary>
 public static class GridRequests
 {
@@ -29,7 +29,7 @@ public static class GridRequests
             ? ListFilter.Of(column, expression.Text)
             : new(column, Enum.Parse<ListOperator>(condition.Operator.ToString()), Plain(condition.Value), Plain(condition.ValueEnd));
 
-    /// <summary>Un filtro a medias (operador sin valor) no filtra, igual que en el DataGrid de la librería.</summary>
+    /// <summary>A half-built filter (operator without a value) does not filter, as in the library's DataGrid.</summary>
     public static bool IsComplete(ListFilter filter) => filter.Operator switch
     {
         ListOperator.IsEmpty or ListOperator.IsNotEmpty or ListOperator.IsTrue or ListOperator.IsFalse => true,
@@ -40,9 +40,9 @@ public static class GridRequests
     };
 
     /// <summary>
-    /// El paso contrario: un filtro de la plataforma como condición del DataGrid, para abrir una lista ya filtrada. Los
-    /// periodos y unidades vuelven a los enumerados de la librería; un valor enumerado va por su nombre (como en las opciones).
-    /// Un filtro con la sintaxis de filtros (<see cref="ListOperator.Matches"/>) va entero como <see cref="FilterText"/>.
+    /// The reverse: a platform filter as a DataGrid condition, to open an already filtered list. Periods and units map
+    /// back to the library's enums; an enum value goes by name (as in the options). A filter-syntax filter
+    /// (<see cref="ListOperator.Matches"/>) goes whole as <see cref="FilterText"/>.
     /// </summary>
     public static FilterCondition ToCondition(ListFilter filter) => filter.Operator == ListOperator.Matches
         ? new FilterCondition { Field = filter.Property, Operator = FilterOperator.Equals, Value = new FilterText(filter.Value?.ToString() ?? string.Empty) }
@@ -63,7 +63,9 @@ public static class GridRequests
         },
     };
 
-    /// <summary>Un valor como lo espera el editor de filtros del DataGrid: enumerados por nombre, números como double, fechas como DateTime.</summary>
+    /// <summary>
+    /// A value as the DataGrid filter editor expects it: enums by name, numbers as double, dates as DateTime.
+    /// </summary>
     private static object? Display(object? value) => value switch
     {
         null => null,
@@ -76,7 +78,7 @@ public static class GridRequests
         _ => value,
     };
 
-    /// <summary>Los enumerados de la librería (periodos, unidades) viajan por su nombre; lo demás, tal cual.</summary>
+    /// <summary>The library's enums (periods, units) travel by name; everything else as is.</summary>
     private static object? Plain(object? value) => value switch
     {
         Enum choice => choice.ToString(),

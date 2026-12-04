@@ -23,12 +23,12 @@
 @inject PagePanes Panes
 
 @*
-    Página de diagrama (Shiruka, 10/10/2026): las filas de la tabla como nodos de Z.Blazor.Diagrams, cada nodo pintado con
-    Blueprint (EntityNodeWidget) y los enlaces leídos de la tabla de enlaces o del campo padre que declara la DiagramPage.
-    Arrastrar un nodo guarda su posición (por empresa, en dotfoundry.diagram_layout); doble clic navega a su ficha; con
-    Editable() y una tabla de enlaces, arrastrar desde el asa de un nodo seleccionado crea un enlace y Suprimir lo borra.
-    Los FactBoxes siguen al nodo seleccionado. Z.Blazor.Diagrams pone su propia hoja de estilos (style.min.css) para el
-    lienzo y las capas: es la excepción asumida a «solo Blueprint», porque Blueprint no trae diagramas.
+    Diagram page: the table's rows as Z.Blazor.Diagrams nodes, each rendered with Blueprint (EntityNodeWidget), with
+    links read from the link table or from the parent field the DiagramPage declares. Dragging a node saves its
+    position (per company, in dotfoundry.diagram_layout); double-click navigates to its card; with Editable() and a
+    link table, dragging from a selected node's handle creates a link and Delete removes it.
+    FactBoxes follow the selected node. Z.Blazor.Diagrams ships its own stylesheet (style.min.css) for the canvas and
+    layers: an accepted exception to "Blueprint only", because Blueprint has no diagrams.
 *@
 <div class="flex flex-col gap-5" data-diagram="@Page.Name">
     @if (!ReadOnly)
@@ -135,7 +135,8 @@
             }
             else
             {
-                @* El lienzo ocupa el alto disponible; Z.Blazor.Diagrams lo llena (width/height 100% en su hoja de estilos). *@
+                @* The canvas takes the available height; Z.Blazor.Diagrams fills it (width/height 100% in its
+                   stylesheet). *@
                 <BbCardContent Class="@(ReadOnly ? "h-[calc(100vh-2rem)] min-h-96 p-0" : "h-[calc(100vh-18rem)] min-h-96 p-0")">
                     <CascadingValue Value="_diagram" IsFixed="true">
                         <DiagramCanvas>
@@ -170,23 +171,25 @@
     private string? _error;
     private bool _factBoxOpen;
     private bool _fitted;
-    /// <summary>Si el usuario puede borrar enlaces (la página lo permite y tiene permiso de borrar en la tabla de enlaces).</summary>
+    /// <summary>
+    /// Whether the user can delete links (the page allows it and the user has delete permission on the link table).
+    /// </summary>
     private bool _canDelete;
 
-    /// <summary>Posiciones cambiadas por el usuario pendientes de guardar; se escriben juntas medio segundo después del último movimiento.</summary>
+    /// <summary>User-moved positions waiting to be saved; written together half a second after the last move.</summary>
     private readonly Dictionary<Guid, DiagramPoint> _dirty = [];
     private CancellationTokenSource? _saveDelay;
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
-    /// <summary>Filtros con los que se abre el diagrama (desde una acción); se suman a los fijos de la página.</summary>
+    /// <summary>Filters the diagram opens with (from an action); added to the page's fixed filters.</summary>
     [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
 
     private DiagramLayout Diagram => Page.Layout.Diagram!;
     private bool HasFactBoxes => !ReadOnly && PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions);
 
     /// <summary>
-    /// Solo para mirar (incrustado, 13/11/2026): sin cabecera ni barra de acciones, los nodos no se mueven y el doble clic
-    /// no navega. Los permisos del circuito ya impiden crear o borrar enlaces.
+    /// Read-only (embedded): no header or action bar, nodes do not move and double-click does not navigate. The
+    /// circuit's permissions already prevent creating or deleting links.
     /// </summary>
     [Parameter] public bool ReadOnly { get; set; }
 
@@ -201,13 +204,14 @@
         {
             AllowMultiSelection = canvas.MultiSelect,
             Zoom = { Enabled = canvas.Zoomable, Minimum = canvas.MinZoom, Maximum = canvas.MaxZoom },
-            // Los colores salen de las variables del tema (theme.css), así el diagrama sigue al modo claro y oscuro.
+            // Colors come from the theme variables (theme.css), so the diagram follows light and dark mode.
             Links = { DefaultColor = "var(--muted-foreground)", DefaultSelectedColor = "var(--primary)", RequireTarget = true },
         });
         _diagram.RegisterComponent<EntityNodeModel, EntityNodeWidget>();
         _diagram.RegisterComponent<LinkLabelModel, LinkLabelWidget>();
         _diagram.Options.Links.Factory = (diagram, source, target) => new EntityLinkModel(new Blazor.Diagrams.Core.Anchors.ShapeIntersectionAnchor((NodeModel)source), target);
-        // Suprimir nunca borra un nodo (sería borrar la fila); un enlace solo si el diagrama es editable, y se borra antes en la tabla.
+        // Delete never removes a node (that would delete the row); a link only if the diagram is editable, deleting
+        // it in the table first.
         _diagram.Options.Constraints.ShouldDeleteNode = _ => ValueTask.FromResult(false);
         _diagram.Options.Constraints.ShouldDeleteLink = link => new ValueTask<bool>(TryRemoveLinkAsync(link));
         _diagram.SelectionChanged += OnSelectionChanged;
@@ -240,9 +244,9 @@
     }
 
     /// <summary>
-    /// Vuelca los datos en el modelo del diagrama: un nodo por fila (en su posición guardada o la calculada) y un enlace por
-    /// fila de enlace. Los nodos que ya existían se actualizan en su sitio (quitarlos y volverlos a crear dejaba observadores
-    /// de tamaño huérfanos en el navegador y perdía la selección); solo se crean los nuevos y se quitan los que ya no están.
+    /// Loads the data into the diagram model: one node per row (at its saved or computed position) and one link per
+    /// link row. Existing nodes are updated in place (removing and recreating them left orphaned size observers in the
+    /// browser and lost the selection); only new nodes are created and missing ones removed.
     /// </summary>
     private void Build(DiagramData data)
     {
@@ -289,7 +293,9 @@
         TryFit();
     }
 
-    /// <summary>Aspecto de una flecha según la declaración de la página: trazado, puntas, grosor, etiqueta y color por el estilo de un campo.</summary>
+    /// <summary>
+    /// An arrow's look per the page declaration: routing, markers, width, label and color from a field's style.
+    /// </summary>
     private EntityLinkModel Decorate(EntityLinkModel link, string? label)
     {
         var layout = Diagram.Links;
@@ -308,7 +314,9 @@
         return link;
     }
 
-    /// <summary>Encuadra el diagrama una vez, cuando el lienzo y los nodos ya tienen tamaño (llega por JS tras el primer pintado).</summary>
+    /// <summary>
+    /// Fits the diagram once, when the canvas and nodes have a size (signalled from JS after the first render).
+    /// </summary>
     private void TryFit()
     {
         if (_fitted || _diagram.Container is null || _diagram.Nodes.Count == 0 || _diagram.Nodes.Any(n => n.Size is null)) return;
@@ -317,8 +325,8 @@
     }
 
     /// <summary>
-    /// Encuadra todos los nodos (no solo los seleccionados, como hace <c>ZoomToFit</c> de la librería) sin ampliar por encima
-    /// del tamaño natural: reduce el zoom si no caben y centra el conjunto en el lienzo.
+    /// Fits all nodes (not only the selected ones, as the library's <c>ZoomToFit</c> does) without zooming beyond the
+    /// natural size: zooms out if they do not fit and centers them on the canvas.
     /// </summary>
     private void FitAll()
     {
@@ -335,7 +343,7 @@
         });
     }
 
-    // ---- Selección, apertura y FactBoxes ----
+    // ---- Selection, opening and FactBoxes ----
 
     private void OnSelectionChanged(SelectableModel model)
     {
@@ -371,7 +379,7 @@
         Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
     }
 
-    /// <summary>Las acciones de la página corren sobre los nodos seleccionados (o sobre el nodo en curso).</summary>
+    /// <summary>The page's actions run on the selected nodes (or on the current node).</summary>
     private ActionTarget CurrentTarget()
     {
         var ids = _diagram.Nodes.OfType<EntityNodeModel>().Where(n => n.Selected).Select(n => n.Entity.SystemId).ToList();
@@ -385,7 +393,7 @@
         await LoadAsync();
     }
 
-    // ---- Posiciones ----
+    // ---- Positions ----
 
     private void OnMoved(MovableModel model)
     {
@@ -413,7 +421,7 @@
         }
     }
 
-    /// <summary>Olvida las posiciones guardadas y vuelve a colocar los nodos con el algoritmo de la página.</summary>
+    /// <summary>Forgets the saved positions and lays out the nodes again with the page's algorithm.</summary>
     private async Task ArrangeAsync()
     {
         _busy = true;
@@ -438,9 +446,9 @@
         }
     }
 
-    // ---- Enlaces editables ----
+    // ---- Editable links ----
 
-    /// <summary>Un enlace que el usuario empieza a arrastrar: cuando suelta sobre otro nodo se guarda en la tabla de enlaces.</summary>
+    /// <summary>A link the user starts dragging: dropped on another node, it is saved to the link table.</summary>
     private void OnLinkAdded(BaseLinkModel link)
     {
         if (link is EntityLinkModel { Entity: null } pending && pending.SourceNode is not null)
@@ -473,7 +481,9 @@
         StateHasChanged();
     }
 
-    /// <summary>Borra la fila de enlace antes de quitar la flecha; si no se puede, la flecha se queda y el error se muestra.</summary>
+    /// <summary>
+    /// Deletes the link row before removing the arrow; if that fails, the arrow stays and the error is shown.
+    /// </summary>
     private async Task<bool> TryRemoveLinkAsync(BaseLinkModel link)
     {
         if (link is not EntityLinkModel { Entity: { } row } || !_canDelete || _data is null) return false;
@@ -508,7 +518,7 @@
         _diagram.ContainerChanged -= TryFit;
         _diagram.Links.Added -= OnLinkAdded;
         _saveDelay?.Cancel();
-        // Lo movido en el último medio segundo se guarda al salir.
+        // Positions moved in the last half second are saved on leaving.
         if (_dirty.Count > 0)
             await SavePositionsAsync();
     }

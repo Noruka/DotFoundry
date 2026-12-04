@@ -8,7 +8,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Multiempresa: las tablas por empresa llevan la empresa en la clave y se filtran por la empresa de la sesión.</summary>
+/// <summary>
+/// Multi-company: per-company tables have the company in the key and are filtered by the session company.
+/// </summary>
 public class CompanyScopingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(ExtensionCatalog).Assembly, typeof(Customer).Assembly);
@@ -22,17 +24,17 @@ public class CompanyScopingTests(PostgresFixture pg) : IClassFixture<PostgresFix
         Assert.Equal(MetadataCompiler.CompanyFieldName, company.Name);
         Assert.True(company.IsSystem);
         Assert.Equal(MetadataCompiler.CompanyNameMaxLength, company.MaxLength);
-        // La empresa encabeza la clave: el mismo «No.» puede existir en dos empresas.
+        // The company leads the key: the same "No." can exist in two companies.
         Assert.Equal(["company_name", "no"], customer.PrimaryKey.Select(f => f.Name));
 
-        // Las tablas de sistema son comunes al entorno: sin columna de empresa.
+        // System tables are shared by the environment: no company column.
         var packages = Model.Table(typeof(ExtensionPackage));
         Assert.False(packages.DataPerCompany);
         Assert.Null(packages.CompanyField);
         Assert.DoesNotContain(packages.Fields, f => f.Name == MetadataCompiler.CompanyFieldName);
         Assert.Equal(["system_id"], packages.PrimaryKey.Select(f => f.Name));
 
-        // Una tabla por empresa sin clave propia sigue usando SystemId (ya es único) y lleva la empresa como columna.
+        // A per-company table without its own key still uses SystemId (already unique) and has the company as a column.
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("acme.notes", """
             [Table("note")] public class Note : TableEntity { [Field("text")] public string Text { get; set; } = ""; }
             """));
@@ -48,7 +50,7 @@ public class CompanyScopingTests(PostgresFixture pg) : IClassFixture<PostgresFix
         await using (var setup = pg.CreateContext(Model, company: null))
             await pg.Synchronizer(setup).SynchronizeAsync();
 
-        // Cada contexto inserta en su empresa; el mismo «No.» en dos empresas no choca.
+        // Each context inserts into its company; the same "No." in two companies does not collide.
         await using (var main = pg.CreateContext(Model, company: "Main"))
         {
             main.Add(new Customer { No = "C001", Name = "Main only" });
@@ -66,7 +68,7 @@ public class CompanyScopingTests(PostgresFixture pg) : IClassFixture<PostgresFix
             var rows = await main.Set<Customer>().OrderBy(c => c.No).ToListAsync();
             Assert.Equal(["Main only", "Main two"], rows.Select(r => r.Name));
             Assert.All(rows, r => Assert.Equal("Main", r.CompanyName));
-            // La consulta sin tipo de la UI genérica también va filtrada.
+            // The untyped query of the generic UI is filtered too.
             Assert.Equal(2, await main.Query(Model.Table(typeof(Customer))).CountAsync());
         }
         await using (var second = pg.CreateContext(Model, company: "Second"))
@@ -74,7 +76,7 @@ public class CompanyScopingTests(PostgresFixture pg) : IClassFixture<PostgresFix
             var row = Assert.Single(await second.Set<Customer>().ToListAsync());
             Assert.Equal("Second only", row.Name);
         }
-        // Sin empresa en la sesión (un job de plataforma) se ve todo y no se puede insertar sin decir la empresa.
+        // Without a company in the session (a platform job) everything is visible and inserting requires a company.
         await using (var all = pg.CreateContext(Model, company: null))
         {
             Assert.Equal(3, await all.Set<Customer>().CountAsync());

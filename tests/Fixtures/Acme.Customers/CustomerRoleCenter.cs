@@ -3,8 +3,8 @@ using DotFoundry.Tables;
 
 namespace Acme.Customers;
 
-// Widgets de la extensión de ejemplo y el Role Center «Sales Manager» que los coloca. Cada widget es una clase con
-// atributos, como una página; cualquier usuario puede añadirlos a su inicio aunque su Role Center no los traiga.
+// The sample extension's widgets and the "Sales Manager" Role Center that places them. Each widget is a class with
+// attributes, like a page; any user can add them to their home page even if their Role Center does not include them.
 
 [Caption("Customers")]
 public class CustomersCue : CueWidget<Customer>
@@ -93,7 +93,7 @@ public class SalesLinks : LinksWidget
         .Page<CustomerCard>("New customer", "user-plus", "Create a customer");
 }
 
-/// <summary>Inicio del gestor de ventas; es el perfil por defecto del tenant de ejemplo.</summary>
+/// <summary>The sales manager's home page; the default profile of the sample tenant.</summary>
 [Profile("SALES MANAGER", Caption = "Sales Manager", IsDefault = true), Caption("Sales Manager")]
 public class SalesManagerRoleCenter : RoleCenter
 {

@@ -1,6 +1,6 @@
-// Personalizar páginas y favoritos (13/11/2026): en la lista de cuentas del CRM se oculta una columna y se ve sin ella,
-// en la ficha de cuenta se oculta un grupo, «Restore default» lo devuelve todo, y la estrella deja la lista en
-// «Favorites» de Ctrl+K y abrirla la pone en «Recent». Deja la página sin personalizar y sin favorito.
+// Page personalization and favorites: on the CRM account list a column is hidden and the list shows without it; on
+// the account card a group is hidden; "Restore default" brings everything back; the star puts the list in Ctrl+K's
+// "Favorites" and opening it puts it in "Recent". Leaves the page unpersonalized and not a favorite.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
@@ -26,7 +26,7 @@ await step('hide the City column of the accounts list', async () => {
   await page.waitForTimeout(500);
   const item = sheet().locator('[data-personalize-section="columns"] [data-personalize-item="City"]');
   await item.getByRole('switch').click();
-  // La clave no se puede ocultar.
+  // The key cannot be hidden.
   expect(await sheet().locator('[data-personalize-item="No"]').getByRole('switch').isDisabled(), 'No can be hidden');
   await shot('personalization-list-sheet');
   await save();
@@ -51,7 +51,7 @@ await step('hide the Notes group of the account card', async () => {
   await shot('personalization-card-sheet');
   await save();
   await page.locator('[data-group="General"]').first().waitFor();
-  // La ficha se vuelve a pintar al guardar: se espera a que el grupo desaparezca.
+  // The card re-renders on save: wait for the group to disappear.
   const hidden = await page.locator('[data-group="Notes"]').first().waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
   expect(hidden, 'Notes still shown');
   await shot('personalization-card');

@@ -9,13 +9,13 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Reporting;
 
 /// <summary>
-/// Pinta un informe en PDF con MigraDoc (13/11/2026): traduce el diseño declarado con <c>PdfLayout</c> (o el de por
-/// defecto, a partir del dataset) a un documento de MigraDoc y lo renderiza con PDFsharp, con la fuente Inter incrustada
-/// (<see cref="InterFontResolver"/>). Nada aquí depende de la UI.
+/// Renders a report to PDF with MigraDoc: translates the layout declared with <c>PdfLayout</c> (or the default one built
+/// from the dataset) into a MigraDoc document and renders it with PDFsharp, with the Inter font embedded
+/// (<see cref="InterFontResolver"/>). Nothing here depends on the UI.
 /// </summary>
 public sealed class PdfReportRenderer : IReportRenderer
 {
-    /// <summary>Cuántas columnas lleva como mucho una tabla del diseño por defecto (el Excel las lleva todas).</summary>
+    /// <summary>Maximum number of columns in a default-layout table (the Excel output has them all).</summary>
     public const int DefaultMaxColumns = 8;
 
     private static readonly Color Muted = Color.FromRgb(100, 116, 139);
@@ -63,8 +63,8 @@ public sealed class PdfReportRenderer : IReportRenderer
     }
 
     /// <summary>
-    /// El diseño por defecto: el título, la empresa y la fecha, los filtros aplicados y, por cada nivel de primer orden, una
-    /// tabla (si no tiene hijos) o una sección por fila con sus campos y lo de sus hijos. Número de página al pie.
+    /// The default layout: title, company and date, the applied filters and, for each top-level item, a table (if it has no
+    /// children) or a section per row with its fields and its children. Page number in the footer.
     /// </summary>
     public static PdfDocumentLayout DefaultLayout(ReportMetadata report)
     {
@@ -164,7 +164,7 @@ public sealed class PdfReportRenderer : IReportRenderer
         }
     }
 
-    /// <summary>«Página N de M» en el idioma del informe: el texto traducido con los dos números como campos de página.</summary>
+    /// <summary>"Page N of M" in the report's language: the translated text with both numbers as page fields.</summary>
     private static void PageNumbers(Paragraph paragraph)
     {
         var format = T("Page {0} of {1}");
@@ -198,7 +198,7 @@ public sealed class PdfReportRenderer : IReportRenderer
         }
     }
 
-    /// <summary>Los elementos de un cuerpo con el nivel y la fila en curso (null en el cuerpo del documento).</summary>
+    /// <summary>The elements of a body with the current item and row (null in the document body).</summary>
     private static void Elements(Context context, IReadOnlyList<PdfElement> elements, ReportItemMetadata? level, ReportRow? row, Section section)
     {
         foreach (var element in elements)
@@ -256,11 +256,11 @@ public sealed class PdfReportRenderer : IReportRenderer
         }
     }
 
-    /// <summary>Las filas de un nivel: las de primer orden en el cuerpo, las hijas de la fila en curso dentro de una sección.</summary>
+    /// <summary>An item's rows: top-level ones in the body, the current row's children inside a section.</summary>
     private static IReadOnlyList<ReportRow> Rows(Context context, ReportItemMetadata item, ReportRow? row)
         => row is null ? context.Data.RowsOf(item) : row.ChildrenOf(item);
 
-    /// <summary>Pares «caption: valor» en dos columnas de pares.</summary>
+    /// <summary>"caption: value" pairs in two columns of pairs.</summary>
     private static void Fields(Context context, PdfFieldsElement element, ReportItemMetadata level, ReportRow row, Section section)
     {
         var pairs = element.Fields.Select(f => ReportData.Resolve(level, f)).OfType<ReportColumnMetadata>()
@@ -299,7 +299,7 @@ public sealed class PdfReportRenderer : IReportRenderer
         var fixedWidth = columns.Sum(c => c.Layout.WidthMm ?? 0);
         var free = columns.Count(c => c.Layout.WidthMm is null);
         var share = free == 0 ? 0 : Math.Max(12, (context.AvailableMm - fixedWidth) / free);
-        // La alineación va en cada párrafo: el estilo «Cell» de un párrafo pesa más que el formato de su columna.
+        // Alignment goes on each paragraph: a paragraph's "Cell" style takes precedence over its column's format.
         var aligns = columns.Select(c => Alignment(ReportValues.Align(c.Column, c.Layout.Align))).ToArray();
         foreach (var (layout, _) in columns)
             table.AddColumn(Unit.FromMillimeter(layout.WidthMm ?? share));
@@ -341,7 +341,7 @@ public sealed class PdfReportRenderer : IReportRenderer
                 }
                 else if (!labelled)
                 {
-                    // La etiqueta ocupa las columnas sin total que la siguen, para que «Total Negotiation» no se parta.
+                    // The label spans the following columns without totals so "Total Negotiation" does not wrap.
                     var span = 0;
                     while (i + span + 1 < columns.Count && !totals[i + span + 1]) span++;
                     target.Cells[i].MergeRight = span;
@@ -412,7 +412,7 @@ public sealed class PdfReportRenderer : IReportRenderer
         section.AddParagraph().Format.SpaceAfter = Unit.FromPoint(2);
     }
 
-    /// <summary>Un total en el tipo de su columna, para que salga con el mismo formato (un entero sin decimales).</summary>
+    /// <summary>A total in its column's type so it gets the same format (an integer without decimals).</summary>
     private static object ConvertBack(decimal value, Type type)
     {
         var t = Nullable.GetUnderlyingType(type) ?? type;
@@ -427,5 +427,5 @@ public sealed class PdfReportRenderer : IReportRenderer
     };
 }
 
-/// <summary>Los filtros aplicados en la petición (solo en el diseño por defecto).</summary>
+/// <summary>The filters applied in the request (default layout only).</summary>
 internal sealed record PdfDefaultFiltersElement : PdfElement;

@@ -1,7 +1,7 @@
-// Proveedor OpenID Connect falso para probar el modo de identidad Oidc (26/11/2026) sin Entra, Google ni Keycloak.
-// Publica su configuración, sus claves (JWKS), una pantalla de autorización con un botón por persona, el canje del código
-// (con PKCE S256 y secreto), y la salida. El id_token va firmado con RS256 con una clave que se guarda en la carpeta temporal.
-// Uso suelto: node oidc-provider.mjs (puerto OIDC_PORT, 5599). oidc.mjs lo arranca solo.
+// Fake OpenID Connect provider to test the Oidc identity mode without Entra, Google or Keycloak. It publishes its
+// configuration, its keys (JWKS), an authorization screen with one button per person, the code exchange (with PKCE S256
+// and a secret), and sign-out. The id_token is signed with RS256 using a key stored in the temp folder.
+// Standalone: node oidc-provider.mjs (port OIDC_PORT, 5599). oidc.mjs starts it by itself.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ export const people = {
 
 export function startProvider({ port = Number(process.env.OIDC_PORT ?? 5599), clientId = 'dotfoundry-web', clientSecret = 'fake-secret' } = {}) {
   const issuer = `http://localhost:${port}`;
-  // La clave se guarda entre ejecuciones: el host guarda en caché el JWKS y una clave nueva no se validaría hasta que lo renueve.
+  // The key persists across runs: the host caches the JWKS and would not validate a new key until it refreshes.
   const keyFile = path.join(os.tmpdir(), 'dotfoundry-fake-oidc-key.pem');
   if (!fs.existsSync(keyFile))
     fs.writeFileSync(keyFile, crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }));
@@ -58,7 +58,7 @@ export function startProvider({ port = Number(process.env.OIDC_PORT ?? 5599), cl
       const q = url.searchParams;
       const code = crypto.randomUUID();
       codes.set(code, { person: people[q.get('person')], nonce: q.get('nonce'), challenge: q.get('code_challenge'), redirect: q.get('redirect_uri') });
-      // El cliente de ASP.NET Core pide response_mode=form_post: el código vuelve en un formulario que se envía solo.
+      // The ASP.NET Core client requests response_mode=form_post: the code returns in a self-submitting form.
       const fields = { code, state: q.get('state') ?? '' };
       const inputs = Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${escape(v)}">`).join('');
       if (q.get('response_mode') === 'form_post')

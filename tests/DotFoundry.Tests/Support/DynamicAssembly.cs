@@ -7,8 +7,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Tests.Support;
 
 /// <summary>
-/// Compila una extensión a partir de código C# en la propia prueba, para declarar tablas distintas (una versión y la
-/// siguiente) sin ensuciar el proyecto de pruebas con decenas de clases.
+/// Compiles an extension from C# source inside the test, to declare different tables (one version and the next)
+/// without cluttering the test project with dozens of classes.
 /// </summary>
 public static class DynamicAssembly
 {
@@ -19,8 +19,8 @@ public static class DynamicAssembly
         => new AssemblyLoadContext(assemblyName, isCollectible: false).LoadFromStream(new MemoryStream(image));
 
     /// <summary>
-    /// El ensamblado como bytes, para meterlo en un paquete .nupkg de prueba. <paramref name="references"/> son las imágenes
-    /// de otros ensamblados dinámicos (otra extensión de la que esta depende).
+    /// The assembly as bytes, to put in a test .nupkg package. <paramref name="references"/> are the images of other
+    /// dynamic assemblies (another extension this one depends on).
     /// </summary>
     public static byte[] CompileBytes(string extensionId, string code, string assemblyName = "Dynamic", bool withExtensionAttribute = true, IEnumerable<byte[]>? references = null)
     {
@@ -40,9 +40,9 @@ public static class DynamicAssembly
             .Select(a => MetadataReference.CreateFromFile(a.Location))
             .Cast<MetadataReference>()
             .Append(MetadataReference.CreateFromFile(typeof(TableEntity).Assembly.Location))
-            // Aún no cargado cuando la primera prueba que se ejecuta es de esta clase.
+            // Not yet loaded when the first test to run belongs to this class.
             .Append(MetadataReference.CreateFromFile(typeof(System.ComponentModel.DataAnnotations.KeyAttribute).Assembly.Location))
-            // Las páginas usan expresiones (list.Column(t => t.X)); tampoco tienen por qué estar cargadas aún.
+            // Pages use expressions (list.Column(t => t.X)); those need not be loaded yet either.
             .Append(MetadataReference.CreateFromFile(typeof(System.Linq.Expressions.Expression).Assembly.Location))
             .Append(MetadataReference.CreateFromFile(typeof(System.Linq.Queryable).Assembly.Location))
             .Concat((references ?? []).Select(image => MetadataReference.CreateFromImage(image)))

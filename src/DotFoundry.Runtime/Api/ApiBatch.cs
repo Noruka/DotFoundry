@@ -6,21 +6,21 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DotFoundry.Runtime.Api;
 
 /// <summary>
-/// <c>POST …/api/{publisher}/{group}/{version}/$batch</c> en el formato JSON de OData 4.01:
-/// varias operaciones en una petición. Cada operación se atiende con un <see cref="HttpContext"/> propio que pasa por
-/// <see cref="ApiService.HandleAsync"/>, así que permisos, validación, etags y errores son los de esa operación suelta.
+/// <c>POST …/api/{publisher}/{group}/{version}/$batch</c> in the OData 4.01 JSON format: several operations in one
+/// request. Each operation is handled with its own <see cref="HttpContext"/> that goes through
+/// <see cref="ApiService.HandleAsync"/>, so permissions, validation, etags and errors are those of the single operation.
 /// <list type="bullet">
-/// <item>Las operaciones con el mismo <c>atomicityGroup</c> (contiguas) corren en una sola transacción de
-/// <see cref="TableService.InTransactionAsync{T}"/>: si una falla, se revierte el grupo y todas responden con su error. La
-/// cabecera <c>Isolation: snapshot</c> hace del lote entero un grupo.</item>
-/// <item><c>$&lt;id&gt;</c> al principio de una URL es la fila creada por esa operación (<c>$1/contacts</c>); <c>dependsOn</c>
-/// exige que las otras (u otros grupos) hayan ido bien, y si no, responde <c>424 Failed Dependency</c>.</item>
-/// <item>Fuera de un grupo, un error no para el lote, salvo <c>Prefer: odata.continue-on-error=false</c>.</item>
+/// <item>Operations with the same (contiguous) <c>atomicityGroup</c> run in a single
+/// <see cref="TableService.InTransactionAsync{T}"/> transaction: if one fails, the group is rolled back and all of them
+/// respond with its error. The <c>Isolation: snapshot</c> header makes the whole batch one group.</item>
+/// <item><c>$&lt;id&gt;</c> at the start of a URL is the row created by that operation (<c>$1/contacts</c>); <c>dependsOn</c>
+/// requires the others (or other groups) to have succeeded, otherwise it responds <c>424 Failed Dependency</c>.</item>
+/// <item>Outside a group, an error does not stop the batch, unless <c>Prefer: odata.continue-on-error=false</c>.</item>
 /// </list>
 /// </summary>
 internal sealed class ApiBatch(ApiService api, TableService tables)
 {
-    /// <summary>Operaciones por lote como mucho.</summary>
+    /// <summary>Maximum operations per batch.</summary>
     public const int MaxRequests = 100;
     public const string Path = "$batch";
 
@@ -34,7 +34,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         public bool Succeeded => Status is >= 200 and < 300;
     }
 
-    /// <summary>Un error de una operación de un grupo atómico: revierte la transacción del grupo.</summary>
+    /// <summary>An error in an operation of an atomic group: rolls back the group's transaction.</summary>
     private sealed class GroupFailed(Result result) : Exception
     {
         public Result Result { get; } = result;
@@ -56,7 +56,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         Validate(operations);
 
         var results = new Dictionary<string, Result>(StringComparer.Ordinal);
-        // El estado de cada grupo atómico, para los dependsOn que apuntan a un grupo.
+        // The state of each atomic group, for dependsOn entries that point to a group.
         var groups = new Dictionary<string, bool>(StringComparer.Ordinal);
         var ordered = new List<Result>();
         for (var i = 0; i < operations.Count;)
@@ -109,7 +109,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         writer.WriteEndObject();
     }
 
-    // ---- Lectura y comprobación del lote ----
+    // ---- Reading and checking the batch ----
 
     private static async Task<List<Operation>> ReadAsync(HttpContext http)
     {
@@ -172,7 +172,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         }
     }
 
-    // ---- Ejecución ----
+    // ---- Execution ----
 
     private async Task<List<Result>> RunGroupAsync(HttpContext http, string tenant, string environment, string serviceRoot,
         List<Operation> members, Dictionary<string, Result> results, Dictionary<string, bool> groups)
@@ -184,7 +184,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
             {
                 foreach (var operation in members)
                 {
-                    // Dentro del grupo, $1 y dependsOn ven también lo que el grupo ya hizo.
+                    // Inside the group, $1 and dependsOn also see what the group already did.
                     var known = new Dictionary<string, Result>(results, StringComparer.Ordinal);
                     foreach (var result in done) known[result.Id] = result;
                     var outcome = await RunOneAsync(http, tenant, environment, serviceRoot, operation, known, groups);
@@ -197,7 +197,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         }
         catch (GroupFailed failed)
         {
-            // Se revirtió todo el grupo: cada operación responde con el error de la que falló.
+            // The whole group was rolled back: each operation responds with the error of the one that failed.
             return [.. members.Select(m => failed.Result with { Id = m.Id })];
         }
     }
@@ -253,7 +253,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Un fallo inesperado de una operación no tumba el lote: responde 500 (y en un grupo, lo revierte).
+            // An unexpected failure in one operation does not bring down the batch: it responds 500 (and rolls back its group).
             return Error(operation.Id, StatusCodes.Status500InternalServerError, "InternalServerError", "The request failed unexpectedly.");
         }
 
@@ -267,7 +267,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
 
     private static bool IsJson(string? contentType) => contentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true;
 
-    /// <summary>La URL con <c>$id</c> sustituido por la dirección de la fila que creó esa operación (su <c>Location</c>).</summary>
+    /// <summary>The URL with <c>$id</c> replaced by the address of the row that operation created (its <c>Location</c>).</summary>
     private static string Resolve(Operation operation, IReadOnlyDictionary<string, Result> results)
     {
         var url = operation.Url;
@@ -284,8 +284,9 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
     private readonly record struct BatchTarget(string Path, string Query, string Publisher, string Group, string Version, string Resource);
 
     /// <summary>
-    /// A qué API del mismo entorno va una URL: absoluta (<c>https://host/…</c>), desde la raíz (<c>/{tenant}/{entorno}/api/…</c>)
-    /// o relativa a la raíz del servicio del lote (<c>companies(…)/accounts</c>). Null si sale del entorno o es otro <c>$batch</c>.
+    /// Which API in the same environment a URL targets: absolute (<c>https://host/…</c>), from the root
+    /// (<c>/{tenant}/{environment}/api/…</c>) or relative to the batch's service root (<c>companies(…)/accounts</c>).
+    /// Null if it leaves the environment or is another <c>$batch</c>.
     /// </summary>
     private static BatchTarget? Target(HttpContext http, string tenant, string environment, string serviceRoot, string url)
     {

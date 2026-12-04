@@ -56,7 +56,9 @@ public sealed class TableAttribute(string name) : Attribute
     /// </summary>
     public bool AllowRename { get => _allowRename ?? true; init => _allowRename = value; }
 
-    /// <summary>Whether <see cref="AllowRename"/> was set in the attribute (to warn about a <c>true</c> that cannot be honored).</summary>
+    /// <summary>
+    /// Whether <see cref="AllowRename"/> was set in the attribute (to warn about a <c>true</c> that cannot be honored).
+    /// </summary>
     internal bool AllowRenameDeclared => _allowRename.HasValue;
 }
 

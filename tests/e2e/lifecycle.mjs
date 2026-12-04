@@ -1,6 +1,6 @@
-// Ciclo de vida de extensiones (puntos 5.1, 5.2 y 5.4 del repaso, 13/11/2026): las páginas de metadatos (Table
-// Information, Fields, Page Information) y la inspección de página (Ctrl+Alt+F1 y «Inspect page» del menú de usuario)
-// en una lista y en una ficha. Necesita el cliente C001 en Acme.Customers para inspeccionar su ficha.
+// Extension lifecycle: the metadata pages (Table Information, Fields, Page Information) and page inspection
+// (Ctrl+Alt+F1 and "Inspect page" in the user menu) on a list and a card. Needs customer C001 in Acme.Customers to
+// inspect its card.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
@@ -51,7 +51,7 @@ await step('inspect a card from the user menu', async () => {
   await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('menuitem', { name: 'Inspect page' }).click();
   await inspector.waitFor();
-  // Los campos del registro con su clave: el número del cliente y los que añade Fabrikam Vehicles si está instalada.
+  // The record's fields with their key: the customer number, plus those Fabrikam Vehicles adds when installed.
   await inspector.getByText('No. · No', { exact: true }).waitFor();
   await shot('lifecycle-04-inspect-card');
 });

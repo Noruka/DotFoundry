@@ -16,7 +16,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Informes (13/11/2026): el compilador (DF0250–DF0256), la lectura del dataset y los motores de PDF y Excel.</summary>
+/// <summary>Reports: the compiler (DF0250–DF0256), dataset reading and the PDF and Excel engines.</summary>
 public class ReportCompilerTests
 {
     private static readonly MetadataModel Samples = MetadataCompiler.Compile(SampleExtensionsCompilerTests.Assemblies);
@@ -52,7 +52,7 @@ public class ReportCompilerTests
         Assert.Equal(1, opportunities.Depth);
         Assert.True(opportunities.RequiredByParent);
         Assert.Equal([("AccountNo", "No")], opportunities.Link.Select(l => (l.Field.Key, l.ParentField.Key)));
-        // El orden siempre termina en la clave, para leer por lotes sin repetir filas.
+        // The order always ends with the key, to read in batches without repeating rows.
         Assert.Equal(["Stage", "No"], opportunities.OrderBy.Select(o => o.Field.Key));
         Assert.Equal("Days to close", opportunities.Columns[^1].Key);
         Assert.True(pipeline.HasRequest);
@@ -63,7 +63,7 @@ public class ReportCompilerTests
         Assert.True(invoiceCard.Reports.Single().Promoted);
         Assert.Equal("Print", invoiceCard.Reports.Single().Caption);
         Assert.Equal("printer", invoiceCard.Reports.Single().Icon);
-        // Los conjuntos de permisos de las muestras dan sus informes.
+        // The samples' permission sets grant their reports.
         Assert.Contains(Samples.PermissionSets, s => s.Code == "NW-CRM" && s.Reports.Any(r => r.ClrType == typeof(SalesPipelineReport)));
     }
 
@@ -193,7 +193,9 @@ public class ReportCompilerTests
     }
 }
 
-/// <summary>La ejecución de informes contra PostgreSQL: lectura por lotes, filtros, opciones, permisos y los dos motores.</summary>
+/// <summary>
+/// Running reports against PostgreSQL: batched reading, filters, options, permissions and both engines.
+/// </summary>
 public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly Assembly Extension = DynamicAssembly.Compile("t.reports", """
@@ -257,7 +259,7 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         await using var context = pg.CreateContext(Model);
         await pg.Synchronizer(context).SynchronizeAsync();
         if (await context.Query(CustomerTable).Cast<TableEntity>().AnyAsync()) return;
-        // Siete clientes (uno sin pedidos) con dos pedidos cada uno: más que los lotes de la prueba.
+        // Seven customers (one without orders) with two orders each: more than the test's batch sizes.
         for (var i = 1; i <= 7; i++)
         {
             context.Add(Entity(CustomerTable, ("No", $"C{i:00}"), ("Name", $"Customer {8 - i}"), ("City", i % 2 == 0 ? "Madrid" : "Lisboa")));
@@ -296,10 +298,10 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
     public async Task The_dataset_is_read_in_batches_linked_to_each_parent_with_computed_columns()
     {
         pg.SkipIfUnavailable();
-        // Lotes de 2 filas y de 2 padres: el resultado tiene que ser el mismo que de una vez.
+        // Batches of 2 rows and 2 parents: the result must equal reading everything at once.
         var data = await Runner(new ReportLimits(BatchSize: 2) { ParentBatch = 2 }).ReadAsync(Orders, new ReportRequest { Options = OptionsWith(0) });
         var customers = data.RowsOf(Orders.Items[0]);
-        // C07 no tiene pedidos y el nivel de pedidos es RequiredByParent: no sale. El orden es por nombre.
+        // C07 has no orders and the orders level is RequiredByParent: it is skipped. Ordered by name.
         Assert.Equal(["Customer 2", "Customer 3", "Customer 4", "Customer 5", "Customer 6", "Customer 7"], customers.Select(c => CustomerTable.Field("Name").GetValue(c.Entity)));
         var orders = Orders.Items[0].Children[0];
         Assert.All(customers, c => Assert.Equal(2, c.ChildrenOf(orders).Count));
@@ -307,7 +309,7 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         var first = customers[0].ChildrenOf(orders)[0];
         Assert.Equal(1200m, first.Value(orders.Columns.Single(c => c.Key == "Double")));
         Assert.Equal("Customer 2", first.Value(orders.Columns.Single(c => c.Key == "Customer name")));
-        Assert.Equal(7 + 12, data.RowCount);   // los siete clientes leídos (también el que se quita después) y sus doce pedidos
+        Assert.Equal(7 + 12, data.RowCount);   // the seven customers read (including the one removed later) and their twelve orders
     }
 
     [Fact]
@@ -324,11 +326,11 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
             },
         };
         var data = await Runner().ReadAsync(Orders, request);
-        // Madrid son los pares (C02, C04, C06); con importe de 300 o más quedan C04 (400) y C06 (600).
+        // Madrid gets the even ones (C02, C04, C06); with an amount of 300 or more, C04 (400) and C06 (600) remain.
         Assert.Equal(["C06", "C04"], data.RowsOf(Orders.Items[0]).Select(c => CustomerTable.Field("No").GetValue(c.Entity)));
         Assert.Contains(data.AppliedFilters(), f => f.Contains("Madrid"));
 
-        // Las filas concretas del primer nivel (la ficha o la selección desde la que se abrió).
+        // The specific first-level rows (the card or the selection it was opened from).
         var c04 = data.RowsOf(Orders.Items[0]).Single(c => (string)CustomerTable.Field("No").GetValue(c.Entity)! == "C04").Entity.SystemId;
         var one = await Runner().ReadAsync(Orders, new ReportRequest { Options = OptionsWith(0), Records = [c04] });
         Assert.Single(one.RowsOf(Orders.Items[0]));
@@ -365,10 +367,10 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         Assert.Contains("C06 Customer 2", text);
         Assert.Contains("Customer 7", text);
         Assert.DoesNotContain("C07", text);
-        // Agrupado por estado, con el subtotal de cada grupo y el total de cada tabla.
+        // Grouped by status, with each group's subtotal and each table's total.
         Assert.Contains("Status: Open", text);
         Assert.Contains("Total Closed", text);
-        Assert.Contains("610.00", text.Replace(",", ""));   // 600 + 10, total de C06 (el formato de número depende de la cultura)
+        Assert.Contains("610.00", text.Replace(",", ""));   // 600 + 10, total for C06 (number format depends on the culture)
     }
 
     [Fact]
@@ -381,14 +383,14 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         {
             var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
             Assert.Contains("PlainReport", text);
-            Assert.Contains("C07", text);   // sin RequiredByParent, el cliente sin pedidos sale
-            Assert.Matches("Page 1 of \\d", text);   // el diseño por defecto numera las páginas
+            Assert.Contains("C07", text);   // without RequiredByParent, the customer without orders is shown
+            Assert.Matches("Page 1 of \\d", text);   // the default layout numbers the pages
         }
         var excel = await Runner().RenderAsync(plain, ReportFormat.Excel, new ReportRequest());
         using var workbook = new XLWorkbook(new MemoryStream(excel.Content));
         Assert.Equal(2, workbook.Worksheets.Count);
         var orders = workbook.Worksheets.Worksheet(2);
-        // La hoja de un nivel hijo empieza con la clave de su padre.
+        // A child level's sheet starts with its parent's key.
         Assert.Equal("Customer No", orders.Cell(1, 1).GetString());
         Assert.Equal(13, orders.LastRowUsed()!.RowNumber());
     }

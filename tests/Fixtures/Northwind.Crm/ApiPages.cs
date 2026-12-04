@@ -4,9 +4,9 @@ using DotFoundry.Tables;
 
 namespace Northwind.Crm;
 
-// ---- API OData (punto 4 del plan SaaS): /{tenant}/{entorno}/api/northwind/crm/v1.0/companies({id})/accounts ----
+// ---- OData API: /{tenant}/{environment}/api/northwind/crm/v1.0/companies({id})/accounts ----
 
-/// <summary>Cuentas por la API, con sus contactos y oportunidades como navegaciones (<c>$expand=contacts</c>).</summary>
+/// <summary>Accounts over the API, with contacts and opportunities as navigation properties (<c>$expand=contacts</c>).</summary>
 [Page, ApiPage(Publisher = "northwind", Group = "crm", EntityName = "account", EntitySetName = "accounts")]
 public class AccountApi : ApiPage<Account>
 {
@@ -31,13 +31,13 @@ public class AccountApi : ApiPage<Account>
     }
 
     /// <summary>
-    /// Página incrustada (13/11/2026): <c>POST …/accounts({id})/DotFoundry.embedLink</c> devuelve <c>{"value": "https://…"}</c>,
-    /// la dirección de la ficha de la cuenta para un iframe, de solo lectura y válida 10 minutos.
+    /// Embedded page: <c>POST …/accounts({id})/DotFoundry.embedLink</c> returns <c>{"value": "https://…"}</c>,
+    /// the URL of the account card for an iframe, read-only and valid for 10 minutes.
     /// </summary>
     [PageAction("Embed link", Permission = "Read"), ServiceEnabled]
     public void EmbedLink(Account account, ActionContext<Account> context, IEmbedLinks links) => context.Hyperlink(links.Create<AccountCard>(account));
 
-    /// <summary>La jerarquía del grupo de la cuenta incrustada: <c>POST …/accounts({id})/DotFoundry.hierarchyLink</c>.</summary>
+    /// <summary>Embedded hierarchy of the account's group: <c>POST …/accounts({id})/DotFoundry.hierarchyLink</c>.</summary>
     [PageAction("Hierarchy link", Permission = "Read"), ServiceEnabled]
     public void HierarchyLink(Account account, ActionContext<Account> context, IEmbedLinks links)
         => context.Hyperlink(links.Create<AccountHierarchy>(new Dictionary<string, string> { [nameof(Account.No)] = $"{account.No}|{account.ParentNo ?? account.No}" }));
@@ -59,7 +59,7 @@ public class ContactApi : ApiPage<Contact>
     }
 }
 
-/// <summary>Oportunidades; <c>POST …/opportunities({id})/DotFoundry.markWon</c> la cierra como ganada, igual que la ficha, y <c>markLost</c> como perdida.</summary>
+/// <summary>Opportunities; <c>POST …/opportunities({id})/DotFoundry.markWon</c> closes one as won, like the card, and <c>markLost</c> as lost.</summary>
 [Page, ApiPage(Publisher = "northwind", Group = "crm", EntityName = "opportunity", EntitySetName = "opportunities", DeleteAllowed = false)]
 public class OpportunityApi : ApiPage<Opportunity>
 {
@@ -80,7 +80,7 @@ public class OpportunityApi : ApiPage<Opportunity>
     public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> context, IEventPublisher events)
         => await OpportunityClosing.WinAsync([opportunity], context, events);
 
-    /// <summary>Con parámetros: <c>POST …/DotFoundry.markLost</c> con <c>{"closedOn": "2026-10-01"}</c> (sin cuerpo, hoy).</summary>
+    /// <summary>With parameters: <c>POST …/DotFoundry.markLost</c> with <c>{"closedOn": "2026-10-01"}</c> (no body: today).</summary>
     [PageAction("Mark as lost", Permission = "Modify"), ServiceEnabled]
     public void MarkLost(Opportunity opportunity, LoseOptions options) => OpportunityClosing.Lose([opportunity], options);
 }

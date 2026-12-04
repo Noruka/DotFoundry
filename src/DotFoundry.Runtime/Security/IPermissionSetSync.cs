@@ -3,8 +3,8 @@ using DotFoundry.Metadata;
 namespace DotFoundry.Runtime.Security;
 
 /// <summary>
-/// Lleva a la base de datos de seguridad los conjuntos de permisos declarados en código (<c>[PermissionSet]</c>) al aplicar
-/// un modelo. Lo implementa DotFoundry.Security; sin seguridad registrada (pruebas) no hace nada.
+/// Writes the permission sets declared in code (<c>[PermissionSet]</c>) to the security database when a model is
+/// applied. Implemented by DotFoundry.Security; without security registered (tests) it does nothing.
 /// </summary>
 public interface IPermissionSetSync
 {

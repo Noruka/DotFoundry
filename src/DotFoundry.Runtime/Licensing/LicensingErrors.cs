@@ -4,29 +4,29 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Licensing;
 
 /// <summary>
-/// Los códigos del licenciamiento (24/11/2026, tramo <c>DF0330</c>–<c>DF0339</c>). No los produce el compilador: salen en
-/// los mensajes de permisos y en el registro de la comprobación de licencias (docs/errores.md).
+/// Licensing error codes (range <c>DF0330</c>–<c>DF0339</c>). The compiler does not produce them: they appear in
+/// permission messages and in the license check log (docs/errores.md).
 /// </summary>
 public static class LicensingErrors
 {
-    /// <summary>La persona no es miembro de la organización del cliente del entorno.</summary>
+    /// <summary>The person is not a member of the organization of the environment's customer.</summary>
     public const string NotMember = "DF0330";
-    /// <summary>La extensión no tiene licencia usable en el entorno: se lee, no se cambia.</summary>
+    /// <summary>The extension has no usable license in the environment: data can be read but not changed.</summary>
     public const string NotLicensed = "DF0331";
-    /// <summary>El licenciador rechazó la comprobación (no es un fallo pasajero).</summary>
+    /// <summary>The license checker rejected the check (not a transient failure).</summary>
     public const string CheckRejected = "DF0332";
-    /// <summary>Un token del Hub sin organización o de una organización sin cliente en la plataforma.</summary>
+    /// <summary>A Hub token without an organization, or from an organization with no customer on the platform.</summary>
     public const string ForeignToken = "DF0333";
-    /// <summary>La persona no ocupa asiento del producto de la extensión.</summary>
+    /// <summary>The person does not hold a seat for the extension's product.</summary>
     public const string NoSeat = "DF0334";
-    /// <summary>Pasaron más días de los permitidos sin una comprobación correcta.</summary>
+    /// <summary>More days than allowed have passed without a successful check.</summary>
     public const string Offline = "DF0335";
-    /// <summary>El entorno está en su periodo de gracia sin licencia base.</summary>
+    /// <summary>The environment is in its grace period without a base license.</summary>
     public const string Grace = "DF0336";
-    /// <summary>Un evento de uso con un tipo mal escrito o sin el producto de su extensión delante.</summary>
+    /// <summary>A usage event with a malformed type or without its extension's product as prefix.</summary>
     public const string UsageEventType = "DF0337";
 
-    /// <summary>Por qué la licencia no deja hacer algo, con su código; null si la licencia lo permite.</summary>
+    /// <summary>Why the license does not allow something, with its code; null if the license allows it.</summary>
     public static string? Explain(ExtensionLicense license, string extensionName) => license switch
     {
         { HasSeat: false } => T("You have no seat for {0} in this organization. Ask an administrator of the organization to assign you one. ({1})", extensionName, NoSeat),

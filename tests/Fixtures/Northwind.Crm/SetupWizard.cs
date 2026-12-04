@@ -5,10 +5,10 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Crm;
 
-// Asistente «Set up CRM» (03/12/2026): las mismas opciones que la configuración del CRM, paso a paso, con un estado en
-// memoria que solo se escribe en CrmSetup al terminar.
+// "Set up CRM" wizard: the same options as the CRM setup, step by step, with in-memory state that is written to
+// CrmSetup only on finish.
 
-/// <summary>El estado del asistente: una tabla virtual sin origen, que no se guarda en ningún sitio.</summary>
+/// <summary>Wizard state: a virtual table with no source that is never stored.</summary>
 [Table("crm_setup_wizard", Type = TableType.Virtual), Caption("Set up CRM")]
 public class CrmSetupWizardState : TableEntity
 {
@@ -25,7 +25,7 @@ public class CrmSetupWizardState : TableEntity
     [Field("default_close_months"), Caption("Default Close (months)")]
     public int DefaultCloseMonths { get; set; } = 1;
 
-    /// <summary>Si el CRM escribe correos: sin marcar, el paso del buzón no se muestra.</summary>
+    /// <summary>Whether the CRM sends email; when cleared, the mailbox step is hidden.</summary>
     [Field("send_email"), Caption("Send email from the CRM")]
     public bool SendEmail { get; set; }
 
@@ -35,8 +35,8 @@ public class CrmSetupWizardState : TableEntity
 }
 
 /// <summary>
-/// Configura el CRM en cuatro pasos: bienvenida, numeración, oportunidades y correo (solo si el CRM envía correos). Abre
-/// con los valores actuales de <see cref="CrmSetup"/> y al terminar los escribe y abre la configuración.
+/// Sets up the CRM in four steps: welcome, numbering, opportunities and email (only if the CRM sends email). Opens
+/// with the current values of <see cref="CrmSetup"/>, and on finish writes them and opens the setup page.
 /// </summary>
 [Page(UsageCategory.Tasks), Caption("Set up CRM")]
 public class CrmSetupWizard : WizardPage<CrmSetupWizardState>

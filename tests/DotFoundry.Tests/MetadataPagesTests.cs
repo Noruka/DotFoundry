@@ -11,7 +11,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Punto 5.4 del repaso: las tablas, los campos y las páginas del modelo como tablas virtuales.</summary>
+/// <summary>The model's tables, fields and pages as virtual tables.</summary>
 public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]
@@ -45,7 +45,7 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         async Task<List<T>> Rows<T>() where T : DotFoundry.Tables.TableEntity
             => [.. (await tables.ListAsync(model.Table(typeof(T)), ListQuery.All)).Items.Cast<T>()];
 
-        // Tablas: la de clientes con sus filas estimadas y la compañera de Fabrikam como extensión de tabla.
+        // Tables: customers with their estimated rows, and Fabrikam's companion table as a table extension.
         var info = await Rows<TableInformation>();
         var customer = info.Single(t => t.TableName == "acme_customers.customer");
         Assert.Equal(TableInformationKind.Normal, customer.Kind);
@@ -55,7 +55,7 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         Assert.Equal(TableInformationKind.TableExtension, fleet.Kind);
         Assert.Contains(info, t => t.TableName == "dotfoundry.table_information" && t.Kind == TableInformationKind.Virtual);
 
-        // Campos: los de la extensión de tabla salen en la tabla base, con su clave Clase.Propiedad y su extensión.
+        // Fields: table extension fields appear on the base table, with their Class.Property key and their extension.
         var fields = await Rows<FieldInformation>();
         var discount = fields.Single(f => f.TableName == "acme_customers.customer" && f.FieldKey == "CustomerFleet.FleetDiscount");
         Assert.Equal("fleet_discount", discount.ColumnName);
@@ -67,13 +67,13 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         Assert.Contains(fields, f => f.TableName == "fabrikam_vehicles.vehicle" && f.Relation == "acme_customers.customer");
         Assert.Contains(fields, f => f.FieldClass == FieldInformationClass.FlowField && f.ColumnName == "");
 
-        // Páginas: la ficha de clientes dice qué extensión de página la modifica.
+        // Pages: the customer card says which page extension modifies it.
         var pages = await Rows<PageInformation>();
         var card = pages.Single(p => p.PageName == typeof(CustomerCard).FullName);
         Assert.Equal("acme_customers.customer", card.TableName);
         Assert.Contains("Fabrikam Vehicles (CustomerCardFleet)", card.ExtendedBy);
 
-        // Contar de verdad, por empresa.
+        // Actual count, per company.
         var metadata = session.ServiceProvider.GetRequiredService<MetadataInformationService>();
         var customers = model.Table(typeof(Customer));
         var row = DotFoundry.Runtime.EntityTools.New(customers);

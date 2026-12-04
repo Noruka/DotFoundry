@@ -17,38 +17,38 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Api;
 
 /// <summary>
-/// El servicio OData v4 de las páginas API (punto 4 del plan SaaS):
-/// <c>/{tenant}/{entorno}/api/{publisher}/{group}/{version}/companies({id})/{conjunto}</c>. Resuelve el entorno por su
-/// nombre (y comprueba que sea del cliente <c>tenant</c>) y la empresa por su <c>SystemId</c>; a partir de ahí todo pasa
-/// por lo mismo que la UI: <see cref="TableService"/> (permisos de tabla, ganchos, concurrencia por <c>xmin</c>),
-/// <see cref="EventDispatcher.ValidateAsync"/> por cada propiedad que se escribe y
-/// <see cref="PageActionRunner"/> para las acciones <c>[ServiceEnabled]</c>. Las respuestas se escriben a mano con
-/// <see cref="Utf8JsonWriter"/> en el formato JSON de OData (<c>odata.metadata=minimal</c>).
+/// The OData v4 service of API pages:
+/// <c>/{tenant}/{environment}/api/{publisher}/{group}/{version}/companies({id})/{entitySet}</c>. Resolves the environment
+/// by name (checking that it belongs to the <c>tenant</c> customer) and the company by its <c>SystemId</c>; from there on
+/// everything goes through the same path as the UI: <see cref="TableService"/> (table permissions, hooks, <c>xmin</c>
+/// concurrency), <see cref="EventDispatcher.ValidateAsync"/> for each written property and
+/// <see cref="PageActionRunner"/> for <c>[ServiceEnabled]</c> actions. Responses are written by hand with
+/// <see cref="Utf8JsonWriter"/> in the OData JSON format (<c>odata.metadata=minimal</c>).
 /// </summary>
 public sealed partial class ApiService(EnvironmentRegistry registry, EnvironmentAccessor session, IServiceProvider services, TimeProvider time)
 {
     public const string ContentType = "application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8";
 
     /// <summary>
-    /// Claim del token con un entorno permitido (<c>cliente/entorno</c>). Un cliente M2M limitado a unos entornos lleva uno
-    /// por entorno y la API rechaza (403) los demás; sin ninguno puede llamar a todos.
+    /// Token claim with an allowed environment (<c>customer/environment</c>). An M2M client limited to some environments has
+    /// one per environment and the API rejects the others (403); with none, it can call all of them.
     /// </summary>
     public const string EnvironmentClaim = "dotfoundry:environment";
 
     /// <summary>
-    /// La organización de un cliente de la API (26/11/2026), si es de una: solo llama a los entornos de esa organización,
-    /// tenga la lista de entornos que tenga.
+    /// The organization of an API client, if it belongs to one: it can only call that organization's environments,
+    /// regardless of its environment list.
     /// </summary>
     public const string OrganizationClaim = "dotfoundry:organization";
 
-    /// <summary>Claim del token con el <c>client_id</c> del cliente M2M (el mismo que <c>SecurityDefaults.ClientIdClaim</c>).</summary>
+    /// <summary>Token claim with the M2M client's <c>client_id</c> (same as <c>SecurityDefaults.ClientIdClaim</c>).</summary>
     public const string ClientIdClaim = "dotfoundry:client_id";
     private const string ActionPrefix = ApiModel.Namespace + ".";
 
     [GeneratedRegex(@"^(?<name>[A-Za-z][A-Za-z0-9.]*)(\((?:id=)?(?<id>[^)]*)\))?$")]
     private static partial Regex Segment();
 
-    /// <summary>Atiende una petición: lee la dirección, ejecuta y escribe la respuesta (o el error de OData).</summary>
+    /// <summary>Serves a request: parses the address, executes and writes the response (or the OData error).</summary>
     public async Task HandleAsync(HttpContext http, string tenant, string environment, string publisher, string group, string version, string? path)
     {
         http.Response.Headers["OData-Version"] = "4.0";
@@ -73,8 +73,8 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     }
 
     /// <summary>
-    /// El entorno de la dirección (<c>tenant</c> es el código de su cliente), comprobado contra los entornos que permite el
-    /// token, y fijado en la sesión sin empresa. Lo comparten las páginas API y las suscripciones.
+    /// The environment in the address (<c>tenant</c> is its customer's code), checked against the environments the token
+    /// allows and set in the session without a company. Shared by API pages and subscriptions.
     /// </summary>
     internal EnvironmentRuntime UseEnvironment(HttpContext http, string tenant, string environment)
     {
@@ -90,7 +90,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         return runtime;
     }
 
-    /// <summary>Escribe el error de OData de una excepción esperada y devuelve true; con otra, no escribe nada y devuelve false.</summary>
+    /// <summary>Writes the OData error for an expected exception and returns true; for any other, writes nothing and returns false.</summary>
     internal static async Task<bool> TryWriteErrorAsync(HttpContext http, Exception ex)
     {
         if (Error(ex) is not { } error || http.Response.HasStarted) return false;
@@ -129,7 +129,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         public string CompanyPath => $"{ApiModel.CompaniesSet}({Company!.SystemId})";
     }
 
-    /// <summary>La excepción convertida en error de OData; null si no es de las que se esperan (y sigue como un 500).</summary>
+    /// <summary>The exception converted to an OData error; null if it is not an expected one (it then becomes a 500).</summary>
     private static ApiError? Error(Exception ex) => ex switch
     {
         ApiStatusException status => new(status.Status, status.Code, status.Message),
@@ -176,7 +176,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         request.Company = all.FirstOrDefault(c => c.SystemId == segments[0].Id)
             ?? throw new ApiStatusException(StatusCodes.Status404NotFound, "NotFound", $"The company {segments[0].Id} does not exist.");
         session.Use(session.Current, request.Company.Name);
-        // Dentro de un grupo atómico de $batch la transacción ya está abierta: trabaja en la empresa de esta operación.
+        // Inside an atomic $batch group the transaction is already open: work in this operation's company.
         if (TableService.CurrentTransaction is { } shared) shared.CurrentCompany = request.Company.Name;
         if (segments.Count == 1)
         {
@@ -213,8 +213,8 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
                 http.Response.StatusCode = StatusCodes.Status204NoContent;
                 return;
             }
-            // Una acción que pide abrir una dirección (Hyperlink, como el enlace de una página incrustada, 13/11/2026) la
-            // devuelve como valor de la acción: {"value": "https://…"}.
+            // An action that asks to open an address (Hyperlink, such as an embedded page link) returns it as the action's
+            // value: {"value": "https://…"}.
             http.Response.StatusCode = StatusCodes.Status200OK;
             http.Response.ContentType = ContentType;
             await using (var writer = new Utf8JsonWriter(http.Response.Body))
@@ -245,7 +245,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         throw NotFound(path);
     }
 
-    /// <summary>Una parte navegada desde una fila del anfitrión: sus filas son las que cumplen los enlaces.</summary>
+    /// <summary>A part navigated from a host row: its rows are those matching the links.</summary>
     private sealed record PartScope(ApiPartMetadata Part, TableEntity Host)
     {
         public IReadOnlyList<ListFilter> Filters => Part.Links
@@ -292,7 +292,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
 
     private Task<TableRecord?> FindAsync(ApiEntity entity, Guid id) => Tables.FindAsync(entity.Page.Table, id);
 
-    // ---- Colecciones ----
+    // ---- Collections ----
 
     private async Task CollectionAsync(ApiRequest request, ApiEntity entity, string path, PartScope? scope)
     {
@@ -338,7 +338,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         return $"{request.Http.Request.Scheme}://{request.Http.Request.Host}{request.Http.Request.PathBase}{request.Http.Request.Path}?{string.Join("&", query)}";
     }
 
-    /// <summary>Las filas de cada parte expandida, por parte, leídas con una consulta por parte para todas las filas del anfitrión.</summary>
+    /// <summary>The rows of each expanded part, by part, read with one query per part for all host rows.</summary>
     private async Task<Dictionary<ApiPartMetadata, IReadOnlyList<TableEntity>>> ExpandAsync(ApiRequest request, ApiEntity entity, IReadOnlyList<ApiPartMetadata> parts, IReadOnlyList<TableEntity> hosts)
     {
         var result = new Dictionary<ApiPartMetadata, IReadOnlyList<TableEntity>>();
@@ -391,7 +391,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
 
     private static string ETag(uint version) => $"W/\"{version.ToString(CultureInfo.InvariantCulture)}\"";
 
-    // ---- Una entidad ----
+    // ---- Single entity ----
 
     private async Task RecordAsync(ApiRequest request, ApiEntity entity, Guid id, string path, PartScope? scope)
     {
@@ -421,7 +421,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
                     var index = keys.IndexOf(field.Field);
                     if (index >= 0 || table.PrimaryKey.Contains(field.Field))
                     {
-                        // Un campo de la clave que cambia renombra la fila (03/12/2026), después de guardar lo demás.
+                        // A changed key field renames the row, after saving the rest.
                         var value = ApiJson.Read(element, field);
                         if (Equals(value, field.Field.GetValue(record.Entity))) continue;
                         if (index < 0 || !table.AllowRename)
@@ -469,7 +469,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         writer.WriteEndObject();
     }
 
-    /// <summary>La dirección de contexto de una entidad: sin la clave del último tramo (<c>accounts(1)</c> → <c>accounts</c>).</summary>
+    /// <summary>An entity's context address: without the last segment's key (<c>accounts(1)</c> → <c>accounts</c>).</summary>
     private static string EntitySetPath(string path)
     {
         var open = path.LastIndexOf('(');
@@ -480,8 +480,8 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         => new(StatusCodes.Status405MethodNotAllowed, "MethodNotAllowed", $"{entity.Api.EntitySetName} cannot be {what} through this API.");
 
     /// <summary>
-    /// La versión con la que se guarda: la de <c>If-Match</c> (<c>W/"123"</c>), que debe coincidir con la actual, o la actual
-    /// con <c>*</c>. Sin <c>If-Match</c> se rechaza: nadie escribe sin decir qué versión leyó.
+    /// The version used to save: the one in <c>If-Match</c> (<c>W/"123"</c>), which must match the current one, or the current
+    /// one with <c>*</c>. Without <c>If-Match</c> the request is rejected: nobody writes without stating which version they read.
     /// </summary>
     private static uint RequireIfMatch(ApiRequest request, uint current)
     {
@@ -497,12 +497,12 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         return version;
     }
 
-    // ---- Escritura ----
+    // ---- Writing ----
 
     /// <summary>
-    /// Las opciones de una acción con parámetros (<see cref="PageActionMetadata.Options"/>), del cuerpo de la petición: cada
-    /// propiedad es un campo de las opciones en camelCase y se valida como en el diálogo de la UI; las que no llegan quedan
-    /// con su valor por defecto. Sin opciones, el cuerpo no puede traer propiedades.
+    /// The options of an action with parameters (<see cref="PageActionMetadata.Options"/>), from the request body: each
+    /// property is an options field in camelCase and is validated as in the UI dialog; missing ones keep their default value.
+    /// Without options, the body cannot contain properties.
     /// </summary>
     private async Task<TableEntity?> ActionOptionsAsync(ApiRequest request, PageActionMetadata action)
     {
@@ -524,9 +524,9 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     }
 
     /// <summary>
-    /// Inserta la fila y, si el cuerpo trae partes (<c>"lines": [ … ]</c>), sus filas, en una sola transacción: la inserción
-    /// profunda de OData. Cada parte se inserta después de su anfitrión, con los enlaces ya rellenos (también la clave que
-    /// le haya dado una serie o un autoincremental); si una fila falla, no queda nada.
+    /// Inserts the row and, if the body contains parts (<c>"lines": [ … ]</c>), their rows, in a single transaction: OData deep
+    /// insert. Each part is inserted after its host, with the links already filled (including a key assigned by a number
+    /// series or auto-increment); if any row fails, nothing is kept.
     /// </summary>
     private async Task InsertAsync(ApiRequest request, ApiEntity entity, string path, PartScope? scope)
     {
@@ -544,7 +544,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         var row = EntityTools.New(entity.Page.Table);
         if (scope is not null)
         {
-            // Los enlaces de la parte: la fila nueva pertenece a la del anfitrión.
+            // The part's links: the new row belongs to the host's.
             foreach (var (partField, hostField) in scope.Part.Links)
                 partField.SetValue(row, hostField.GetValue(scope.Host));
         }
@@ -589,7 +589,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         }
         catch (FieldValidationException ex) when (ex.FieldName == field.Field.Property.Name || ex.FieldName == field.Field.Key)
         {
-            // El error de un campo apunta a su nombre en la API (closedOn), no al de la propiedad (ClosedOn).
+            // A field error points to its API name (closedOn), not the property name (ClosedOn).
             throw new FieldValidationException(field.Name, ex.Message);
         }
     }
@@ -608,9 +608,9 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     }
 
     /// <summary>
-    /// Las propiedades del cuerpo, en el orden de la página (se validan campo a campo en ese orden), sin las
-    /// anotaciones <c>@odata.*</c>. Una propiedad que no existe o que no se puede escribir es un error, para que el cliente
-    /// no crea que guardó algo que se ignoró.
+    /// The body properties, in page order (validated field by field in that order), without <c>@odata.*</c> annotations. A
+    /// property that does not exist or cannot be written is an error, so the client does not believe it saved something that
+    /// was ignored.
     /// </summary>
     private static IEnumerable<(ApiFieldMetadata Field, JsonElement Value)> WritableProperties(ApiEntity entity, JsonElement body, bool parts = false)
     {
@@ -618,7 +618,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         foreach (var property in body.EnumerateObject())
         {
             if (property.Name.Contains('@')) continue;
-            // Al insertar, una parte del cuerpo son sus filas (la inserción profunda); las inserta InsertRowAsync.
+            // On insert, a part in the body holds its rows (deep insert); InsertRowAsync inserts them.
             if (parts && entity.Api.Parts.Any(p => p.Name == property.Name)) continue;
             var field = entity.Api.FindField(property.Name);
             if (field is null)
@@ -634,7 +634,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
                 yield return (field, value);
     }
 
-    // ---- Documento de servicio y empresas ----
+    // ---- Service document and companies ----
 
     private static async Task WriteServiceDocumentAsync(ApiRequest request)
     {

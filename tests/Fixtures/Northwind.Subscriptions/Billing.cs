@@ -9,8 +9,8 @@ using static DotFoundry.Globalization.Translations;
 namespace Northwind.Subscriptions;
 
 /// <summary>
-/// El motor de facturación como servicio de la extensión: precio de un periodo, MRR, siguiente fecha y la factura de un
-/// periodo con su consumo. Lo usan la ficha (al cambiar plan o puestos), las acciones y el job.
+/// The billing engine as an extension service: period price, MRR, next date and a period's invoice with its usage. Used
+/// by the card (when plan or seats change), the actions and the job.
 /// </summary>
 public interface IBillingEngine
 {
@@ -27,7 +27,7 @@ public sealed class BillingEngine : IBillingEngine
         var extraSeats = Math.Max(0, subscription.Seats - plan.IncludedSeats);
         var monthly = plan.BasePrice + extraSeats * plan.PricePerSeat;
         var months = Months(plan.Interval);
-        var period = monthly * months * (plan.Interval == BillingInterval.Yearly ? 0.85m : 1m);   // el anual lleva un 15 % menos
+        var period = monthly * months * (plan.Interval == BillingInterval.Yearly ? 0.85m : 1m);   // yearly billing is 15% cheaper
         period *= 1 - subscription.DiscountPct / 100m;
         subscription.PeriodPrice = Math.Round(period, 2);
         subscription.Mrr = subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.PastDue ? Math.Round(subscription.PeriodPrice / months, 2) : 0;
@@ -42,7 +42,7 @@ public sealed class BillingEngine : IBillingEngine
         if (start > today) return null;
         var end = NextPeriod(start, plan.Interval).AddDays(-1);
 
-        // Consumo por encima de lo incluido: las llamadas a la API sin facturar del periodo.
+        // Usage above the included amount: the period's unbilled API calls.
         var usage = data.Query<UsageRecord>().Where(u => u.SubscriptionNo == subscription.No && !u.Billed && u.Date <= end).ToList();
         var calls = usage.Where(u => u.Metric == UsageMetric.ApiCalls).Sum(u => u.Quantity);
         var overage = Math.Max(0, calls - plan.ApiCallsIncluded * Months(plan.Interval));
@@ -96,12 +96,12 @@ public sealed class SubscriptionsStartup : IExtensionStartup
     public void ConfigureServices(IServiceCollection services) => services.AddScoped<IBillingEngine, BillingEngine>();
 }
 
-/// <summary>Una suscripción que pasa a activa (fin de la prueba o alta directa); la escuchan quienes quieran.</summary>
+/// <summary>A subscription became active (trial ended or direct sign-up); any subscriber may listen.</summary>
 public sealed record SubscriptionActivated(int SubscriptionNo, string AccountNo, decimal Mrr) : IIntegrationEvent;
 
 public class SubscriptionEvents
 {
-    /// <summary>Al cambiar plan, puestos, descuento o estado en la ficha, se recalculan el precio y el MRR.</summary>
+    /// <summary>Changing plan, seats, discount or status on the card recalculates the price and the MRR.</summary>
     [EventSubscriber(typeof(Subscription), TableEvent.OnBeforeModify)]
     [EventSubscriber(typeof(Subscription), TableEvent.OnBeforeInsert)]
     public void Reprice(Subscription subscription, IDataContext data, IBillingEngine billing)
@@ -110,7 +110,7 @@ public class SubscriptionEvents
         if (plan is not null) billing.Reprice(subscription, plan);
     }
 
-    /// <summary>Elegir un plan inactivo no se permite (se valida al aceptar el campo).</summary>
+    /// <summary>An inactive plan cannot be selected (validated when the field is accepted).</summary>
     [EventSubscriber(typeof(Subscription), TableEvent.OnAfterValidate, Field = nameof(Subscription.PlanCode))]
     public void PlanChosen(Subscription subscription, IDataContext data, IBillingEngine billing)
     {
@@ -121,8 +121,8 @@ public class SubscriptionEvents
     }
 
     /// <summary>
-    /// Escucha un evento de integración de OTRA extensión: cuando el CRM gana una oportunidad y la cuenta no tiene
-    /// suscripción, se le abre una prueba del plan activo más barato.
+    /// Subscribes to an integration event from ANOTHER extension: when the CRM wins an opportunity and the account has no
+    /// subscription, a trial of the cheapest active plan starts.
     /// </summary>
     [EventSubscriber]
     public void OnOpportunityWon(OpportunityWon won, IDataContext data, IBillingEngine billing, TimeProvider clock)
@@ -133,7 +133,7 @@ public class SubscriptionEvents
         billing.StartTrial(data, won.AccountNo, plan, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
     }
 
-    /// <summary>Una cuenta con suscripciones en vigor no se borra.</summary>
+    /// <summary>An account with active subscriptions cannot be deleted.</summary>
     [EventSubscriber(typeof(Account), TableEvent.OnBeforeDelete)]
     public void KeepSubscribedAccounts(Account account, IDataContext data)
     {
@@ -143,8 +143,8 @@ public class SubscriptionEvents
 }
 
 /// <summary>
-/// La facturación diaria: pruebas que terminan pasan a activas, cada suscripción con el periodo vencido recibe su factura
-/// y las facturas impagadas más de 15 días dejan la suscripción como «Past due».
+/// Daily billing: ending trials become active, every subscription with an elapsed period gets its invoice, and invoices
+/// unpaid for more than 15 days set the subscription to "Past due".
 /// </summary>
 [Job("billing-run", Caption = "Subscription billing run", Cron = "0 1 * * *")]
 public sealed class BillingRunJob(IBillingEngine billing, IEventPublisher events, TimeProvider clock) : IJob
@@ -160,10 +160,10 @@ public sealed class BillingRunJob(IBillingEngine billing, IEventPublisher events
             billing.Reprice(trial, plans[trial.PlanCode]);
             await events.PublishAsync(new SubscriptionActivated(trial.No, trial.AccountNo, trial.Mrr), context.CancellationToken);
         }
-        // Las consultas ven lo pendiente: las recién activadas entran en la facturación sin guardar a mano.
+        // Queries see pending changes, so just-activated subscriptions are billed without an explicit save.
         foreach (var subscription in context.Data.Query<Subscription>().Where(s => s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.PastDue).ToList())
         {
-            // Un periodo por ejecución y suscripción: si el job estuvo parado, se pone al día en las siguientes.
+            // One period per run and subscription: if the job was stopped, it catches up over the following runs.
             if (!subscription.AutoRenew && subscription.NextBillingDate <= today)
             {
                 subscription.Status = SubscriptionStatus.Cancelled;
@@ -181,8 +181,8 @@ public sealed class BillingRunJob(IBillingEngine billing, IEventPublisher events
 }
 
 /// <summary>
-/// Instalación: el catálogo de planes es común al entorno y se siembra una vez (<see cref="OnInstallAsync"/>); las
-/// suscripciones de demostración, por empresa. La actualización recalcula el MRR de todas una sola vez.
+/// Installation: the plan catalog is shared by the environment and seeded once (<see cref="OnInstallAsync"/>); demo
+/// subscriptions are seeded per company. The upgrade recalculates the MRR of all subscriptions once.
 /// </summary>
 public sealed class SubscriptionsLifecycle : ExtensionLifecycle
 {

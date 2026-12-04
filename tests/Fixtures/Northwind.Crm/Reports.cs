@@ -5,9 +5,9 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Crm;
 
-// ---- Informes (13/11/2026): el pipeline por etapa, con opciones, agrupado y con totales ----
+// ---- Reports: the pipeline by stage, with options, grouping and totals ----
 
-/// <summary>Las opciones del informe del pipeline: la petición pinta un editor por campo, como las de una acción.</summary>
+/// <summary>Pipeline report options: the request page renders one editor per field, as for an action.</summary>
 [Table("pipeline_report_options", Type = TableType.Virtual), Caption("Pipeline Options")]
 public class PipelineReportOptions : TableEntity
 {
@@ -19,8 +19,8 @@ public class PipelineReportOptions : TableEntity
 }
 
 /// <summary>
-/// El pipeline de ventas por cuenta: una sección por cuenta con sus oportunidades agrupadas por etapa, importes y su
-/// ponderado con totales. Sale en Ctrl+K (Reports and Analysis) y en el área de informes de las cuentas.
+/// Sales pipeline by account: one section per account with its opportunities grouped by stage, amounts and weighted
+/// amounts with totals. Listed in Ctrl+K (Reports and Analysis) and in the accounts' report area.
 /// </summary>
 [Report("sales-pipeline", UsageCategory.ReportsAndAnalysis), Caption("Sales Pipeline")]
 public class SalesPipelineReport : ReportDefinition<PipelineReportOptions>
@@ -74,7 +74,7 @@ public class SalesPipelineReport : ReportDefinition<PipelineReportOptions>
             .Totals());
 }
 
-/// <summary>El listado de cuentas con el diseño por defecto: una tabla en el PDF y una hoja en el Excel, sin declarar nada más.</summary>
+/// <summary>Account list with the default layout: a table in the PDF and a sheet in Excel, with nothing else declared.</summary>
 [Report("account-list", UsageCategory.ReportsAndAnalysis), Caption("Account List")]
 public class AccountListReport : ReportDefinition
 {

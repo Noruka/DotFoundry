@@ -7,13 +7,13 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Reporting;
 
 /// <summary>
-/// Pinta un informe en Excel con ClosedXML (13/11/2026): una hoja por nivel declarado con <c>ExcelLayout</c> (o una por
-/// nivel del dataset, por defecto), con el valor de cada celda en su tipo real (número, fecha, booleano), la cabecera en
-/// negrita, autofiltro, la primera fila fija y, si se pide, una fila de totales con <c>SUBTOTAL</c>, que respeta el filtro.
+/// Renders a report to Excel with ClosedXML: one sheet per item declared with <c>ExcelLayout</c> (or one per dataset item
+/// by default), each cell holding its real type (number, date, boolean), bold header, autofilter, frozen first row and,
+/// if requested, a totals row with <c>SUBTOTAL</c>, which honors the filter.
 /// </summary>
 public sealed class ExcelReportRenderer : IReportRenderer
 {
-    /// <summary>Ancho máximo de una columna, en caracteres.</summary>
+    /// <summary>Maximum column width, in characters.</summary>
     private const int MaxWidth = 60;
 
     public ReportFormat Format => ReportFormat.Excel;
@@ -46,8 +46,8 @@ public sealed class ExcelReportRenderer : IReportRenderer
     }
 
     /// <summary>
-    /// Una hoja por nivel del dataset con sus columnas y, delante, la clave de cada padre (así cada hoja se entiende sola y
-    /// se puede cruzar con la de su padre).
+    /// One sheet per dataset item with its columns, preceded by each parent's key (so each sheet stands on its own and can
+    /// be matched against its parent's).
     /// </summary>
     private static IEnumerable<(ExcelSheetLayout Sheet, string Name)> DefaultSheets(ReportMetadata report)
     {
@@ -66,7 +66,7 @@ public sealed class ExcelReportRenderer : IReportRenderer
         for (var i = 0; i < columns.Count; i++)
         {
             var (column, captionKey) = columns[i];
-            // La columna de un padre lleva su nivel delante («Customer No.» en la hoja de movimientos).
+            // A parent column is prefixed with its item ("Customer No." on the entries sheet).
             var caption = ReportValues.Caption(column, captionKey);
             if (captionKey is null && column.Item != item && column.Field is not null)
                 caption = $"{column.Item.Caption} {caption}";
@@ -125,7 +125,7 @@ public sealed class ExcelReportRenderer : IReportRenderer
         }
     }
 
-    /// <summary>El valor en la celda con su tipo: números y fechas de verdad; enumerados y el resto como su texto.</summary>
+    /// <summary>The cell value with its type: real numbers and dates; enums and everything else as text.</summary>
     private static void Set(IXLCell cell, ReportColumnMetadata column, object? value)
     {
         switch (value)
@@ -167,7 +167,7 @@ public sealed class ExcelReportRenderer : IReportRenderer
         cell.Value = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
-    /// <summary>El formato numérico de Excel: los decimales de <c>[DecimalPlaces]</c>, dos en un importe y ninguno en un entero.</summary>
+    /// <summary>The Excel number format: the <c>[DecimalPlaces]</c> decimals, two for an amount and none for an integer.</summary>
     private static string NumberFormat(ReportColumnMetadata column)
     {
         var type = Nullable.GetUnderlyingType(column.ValueType) ?? column.ValueType;
@@ -175,7 +175,7 @@ public sealed class ExcelReportRenderer : IReportRenderer
         return decimals == 0 ? "#,##0" : "#,##0." + new string('0', decimals);
     }
 
-    /// <summary>Un nombre de hoja válido (31 caracteres, sin <c>[ ] : * ? / \</c>) que no se repita.</summary>
+    /// <summary>A valid, unique sheet name (31 characters, without <c>[ ] : * ? / \</c>).</summary>
     private static string UniqueName(string name, HashSet<string> taken)
     {
         var clean = new string([.. name.Select(c => "[]:*?/\\".Contains(c) ? ' ' : c)]).Trim();

@@ -3,15 +3,15 @@ using DotFoundry.Pages;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Qué control de Blazor Blueprint pinta cada campo y qué controles admite cada tipo .NET. Lo usa el compilador para
-/// validar <c>Control(...)</c> (DF0040/DF0041) y la UI para resolver <see cref="FieldControl.Default"/>.
+/// Which Blazor Blueprint control renders each field and which controls each .NET type supports. The compiler uses it to
+/// validate <c>Control(...)</c> (DF0040/DF0041) and the UI to resolve <see cref="FieldControl.Default"/>.
 /// </summary>
 public static class FieldControls
 {
-    /// <summary>Controles que solo muestran el valor: en la ficha no se editan aunque el campo sea editable.</summary>
+    /// <summary>Display-only controls: not editable on the card even if the field is editable.</summary>
     public static bool IsReadOnlyControl(FieldControl control) => control is FieldControl.Badge or FieldControl.Progress or FieldControl.Barcode or FieldControl.QrCode;
 
-    /// <summary>Controles que ocupan todo el ancho del grupo por sí solos.</summary>
+    /// <summary>Controls that take the full width of the group on their own.</summary>
     public static bool IsWide(FieldControl control) => control is FieldControl.Textarea or FieldControl.RichText or FieldControl.Markdown or FieldControl.Image or FieldControl.File or FieldControl.Preview;
 
     public static Type Underlying(Type type) => Nullable.GetUnderlyingType(type) ?? type;
@@ -25,10 +25,10 @@ public static class FieldControls
 
     public static bool IsFlagsEnum(Type type) => type.IsEnum && type.IsDefined(typeof(FlagsAttribute), false);
 
-    /// <summary>Control con el que se pinta el campo: el fijado por el desarrollador o el que corresponde al tipo .NET.</summary>
+    /// <summary>The control that renders the field: the one the developer set, or the one matching the .NET type.</summary>
     public static FieldControl Resolve(FieldMetadata field, PageFieldLayout layout)
     {
-        // Un secreto se edita siempre como contraseña (03/12/2026, auditoría S-07), declare la página lo que declare.
+        // A secret is always edited as a password, whatever the page declares.
         if (field.IsSecret)
             return FieldControl.Password;
         if (layout.Control != FieldControl.Default)
@@ -38,7 +38,7 @@ public static class FieldControls
         return Default(field);
     }
 
-    /// <summary>Control por defecto de un campo según su tipo y su relación.</summary>
+    /// <summary>Default control of a field based on its type and relation.</summary>
     public static FieldControl Default(FieldMetadata field)
     {
         if (field.IsSecret) return FieldControl.Password;
@@ -56,11 +56,11 @@ public static class FieldControls
         return FieldControl.Text;
     }
 
-    /// <summary>Si <paramref name="control"/> sabe pintar un valor del tipo <paramref name="clrType"/>.</summary>
+    /// <summary>Whether <paramref name="control"/> can render a value of type <paramref name="clrType"/>.</summary>
     public static bool Accepts(FieldControl control, Type clrType, bool hasRelation = false, bool isMedia = false)
     {
         var type = Underlying(clrType);
-        // Un campo [Media] es un Guid que apunta a un archivo del almacenamiento: solo se pinta como archivo, imagen o texto.
+        // A [Media] field is a Guid pointing to a stored file: it only renders as file, image or text.
         if (isMedia) return control is FieldControl.Default or FieldControl.File or FieldControl.Image or FieldControl.Preview or FieldControl.Text;
         return control switch
         {
@@ -85,13 +85,13 @@ public static class FieldControls
         };
     }
 
-    /// <summary>Comprueba el control y sus opciones de un campo de una página y añade DF0040/DF0041 a <paramref name="errors"/>.</summary>
+    /// <summary>Checks the control and its options for a page field and adds DF0040/DF0041 to <paramref name="errors"/>.</summary>
     public static void Validate(TableMetadata table, PageFieldLayout layout, string pageName, List<MetadataError> errors, IReadOnlyList<FieldMetadata>? variables = null)
     {
         var where = $"{pageName}.{layout.Property.Name}";
         var found = layout.IsVariable ? variables?.FirstOrDefault(v => v.Property.Name == layout.Property.Name) : table.FindField(layout.Property.Name);
         if (found is not { } field)
-            return; // Lo señala ya la validación de la página.
+            return; // Already reported by page validation.
 
         var type = Underlying(field.ClrType);
         if (layout.Control == FieldControl.Preview && !field.IsMedia)
@@ -112,7 +112,7 @@ public static class FieldControls
                 errors.Add(new(MetadataErrorCodes.InvalidControlOptions, $"Field '{layout.Property.Name}' of page '{pageName}' has a Range but is not numeric.", where));
             else if (range.Min >= range.Max || range.Step <= 0)
                 errors.Add(new(MetadataErrorCodes.InvalidControlOptions, $"Field '{layout.Property.Name}' of page '{pageName}' has an invalid Range: Min must be less than Max and Step positive.", where));
-            // La tabla manda al guardar: un deslizador o contador que ofrece valores que la tabla rechaza es un error (12/11/2026).
+            // The table rules on save: a slider or counter offering values the table rejects is an error.
             else if ((field.MinValue is { } min && range.Min < Convert.ToDouble(min, System.Globalization.CultureInfo.InvariantCulture))
                 || (field.MaxValue is { } max && range.Max > Convert.ToDouble(max, System.Globalization.CultureInfo.InvariantCulture)))
                 errors.Add(new(MetadataErrorCodes.PageRangeOutsideTable,

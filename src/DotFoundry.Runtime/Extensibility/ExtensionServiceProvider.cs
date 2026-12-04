@@ -10,12 +10,12 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// El contenedor de servicios de las extensiones de un entorno: lo que cada <see cref="IExtensionStartup"/> registró, en
-/// orden de dependencias, más los servicios de la plataforma que una extensión puede pedir (<see cref="IDataContext"/>, <see cref="INumberSeries"/>,
+/// The service container for an environment's extensions: what each <see cref="IExtensionStartup"/> registered, in
+/// dependency order, plus the platform services an extension can request (<see cref="IDataContext"/>, <see cref="INumberSeries"/>,
 /// <see cref="IEnumValues"/>, <see cref="IEnumImplementations"/>, <see cref="ICurrentUser"/>, <see cref="IPermissions"/>, <see cref="IEventPublisher"/>, <see cref="IJobScheduler"/>, <see cref="IJobQueue"/>, <c>IEmail</c>,
-/// <c>ILogger&lt;T&gt;</c>, <c>TimeProvider</c>), que se reenvían a la ejecución en curso (<see cref="ExtensionExecution"/>).
-/// Se construye con cada modelo (instalar o desinstalar lo sustituye y libera el anterior): los singletons viven lo que la
-/// extensión esté instalada; lo scoped, lo que una unidad de trabajo.
+/// <c>ILogger&lt;T&gt;</c>, <c>TimeProvider</c>), which are forwarded to the current execution (<see cref="ExtensionExecution"/>).
+/// Built for each model (install or uninstall replaces it and disposes the previous one): singletons live as long as the
+/// extension is installed; scoped services, as long as a unit of work.
 /// </summary>
 public sealed class ExtensionServiceProvider : IAsyncDisposable
 {
@@ -27,17 +27,17 @@ public sealed class ExtensionServiceProvider : IAsyncDisposable
         Model = model;
     }
 
-    /// <summary>El modelo con el que se registraron los servicios.</summary>
+    /// <summary>The model the services were registered with.</summary>
     public MetadataModel Model { get; }
 
-    /// <summary>El contenedor del modelo; <paramref name="overrides"/> va después de los registros de las extensiones y los sustituye (el kit de pruebas lo usa para dobles).</summary>
+    /// <summary>The model's container; <paramref name="overrides"/> runs after the extension registrations and replaces them (the test kit uses it for test doubles).</summary>
     public static ExtensionServiceProvider Build(MetadataModel model, ILoggerFactory loggers, TimeProvider time, Action<IServiceCollection>? overrides = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(loggers);
         services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
         services.AddSingleton(time);
-        // Lo de la plataforma, reenviado a la unidad de trabajo que esté ejecutando código de la extensión.
+        // Platform services, forwarded to the unit of work currently running extension code.
         services.AddScoped(_ => ExtensionExecution.Required.Data);
         services.AddScoped<INumberSeries>(_ => new NumberSeries.NumberSeriesService(ExtensionExecution.Required.Db));
         services.AddSingleton<IEnumValues>(new EnumValues(model));
@@ -66,16 +66,15 @@ public sealed class ExtensionServiceProvider : IAsyncDisposable
 }
 
 /// <summary>
-/// La ejecución de código de extensión en curso en este hilo (una acción de página, un suscriptor, un job, un paso de
-/// instalación): su unidad de trabajo, el ámbito de servicios del host y el ámbito de servicios de las extensiones. Es lo que
-/// resuelve los parámetros de los métodos y los constructores de las clases de extensión: primero los servicios de la
-/// extensión, después los del host.
+/// The extension code execution running on this thread (a page action, a subscriber, a job, an install step): its unit of
+/// work, the host service scope and the extension service scope. It resolves the parameters of methods and the
+/// constructors of extension classes: extension services first, then host services.
 /// </summary>
 public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
 {
     private static readonly AsyncLocal<ExtensionExecution?> Ambient = new();
 
-    // Dialog (la clase estática del SDK) pregunta con la ejecución en curso; fuera de una, nadie contesta.
+    // Dialog (the SDK's static class) asks through the current execution; outside one, nobody answers.
     static ExtensionExecution() => DotFoundry.Dialogs.Dialog.Resolver = () => Ambient.Value?.GetService(typeof(DotFoundry.Dialogs.IUserDialogs)) as DotFoundry.Dialogs.IUserDialogs;
     private readonly ExtensionExecution? _previous;
     private readonly AsyncServiceScope? _scope;
@@ -90,10 +89,10 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         Ambient.Value = this;
     }
 
-    /// <summary>La ejecución en curso, o null fuera de una.</summary>
+    /// <summary>The current execution, or null outside one.</summary>
     public static ExtensionExecution? Current => Ambient.Value;
 
-    /// <summary>La ejecución en curso; fuera de una, un error claro (publicar un evento desde donde no toca).</summary>
+    /// <summary>The current execution; outside one, a clear error (e.g. publishing an event from the wrong place).</summary>
     public static ExtensionExecution Required => Ambient.Value
         ?? throw new InvalidOperationException("No extension code is running: platform services are only available inside a page action, an event subscriber, a job or an install/upgrade step.");
 
@@ -101,10 +100,10 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
     public IDataContext Data { get; }
     public IServiceProvider Host { get; }
 
-    /// <summary>Abre una ejecución sobre esa unidad de trabajo; se cierra con <c>await using</c>. Anidar una ejecución sobre el mismo contexto reutiliza la actual.</summary>
+    /// <summary>Opens an execution on that unit of work; close it with <c>await using</c>. Nesting an execution on the same context reuses the current one.</summary>
     public static ExtensionExecution Begin(Data.PlatformDbContext db, IServiceProvider host, ExtensionServiceProvider? extensions) => new(db, host, extensions);
 
-    /// <summary>Un anfitrión sin servicios (pruebas sin contenedor): solo se resuelve lo propio de la ejecución.</summary>
+    /// <summary>A host without services (tests without a container): only the execution's own services resolve.</summary>
     public static IServiceProvider EmptyHost { get; } = new ServiceCollection().BuildServiceProvider();
 
     public object? GetService(Type serviceType)
@@ -112,19 +111,19 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         if (serviceType == typeof(IDataContext)) return Data;
         if (serviceType == typeof(INumberSeries)) return new NumberSeries.NumberSeriesService(Db);
         if (serviceType == typeof(IEnumValues)) return new EnumValues(Db.Metadata);
-        // El correo se encola en la unidad de trabajo de quien lo pide (03/12/2026).
+        // Email is queued in the caller's unit of work.
         if (serviceType == typeof(DotFoundry.Email.IEmail)) return new Email.EmailService(Db, Host);
-        // La cola de trabajos, también en la unidad de trabajo de quien llama (03/12/2026).
+        // The job queue, also in the caller's unit of work.
         if (serviceType == typeof(IJobQueue)) return new JobQueue.JobQueueService(Db, Host);
         if (serviceType == typeof(IEnumImplementations)) return new EnumImplementations(Db.Metadata, this);
-        // Las preguntas al usuario (03/12/2026): con la superficie del circuito si la hay, y las reglas sobre esta unidad de trabajo.
+        // User dialogs: with the circuit's surface if there is one, and the rules on this unit of work.
         if (serviceType == typeof(DotFoundry.Dialogs.IUserDialogs))
             return new Dialogs.RuntimeUserDialogs(Db, Host.GetService(typeof(Dialogs.DialogPresenter)) as Dialogs.DialogPresenter,
                 (Host.GetService(typeof(PlatformOptions)) as PlatformOptions)?.DialogTimeout ?? TimeSpan.FromMinutes(10));
         if (serviceType == typeof(ExtensionExecution) || serviceType == typeof(IServiceProvider)) return this;
         if (_scope?.ServiceProvider.GetService(serviceType) is { } own) return own;
-        // El código de un paquete solo recibe del host lo que el SDK le da (03/12/2026, auditoría S-01): un servicio interno
-        // de la plataforma (la configuración, los usuarios, el registro de entornos…) no le llega aunque lo pida (DF0123).
+        // Package code only gets from the host what the SDK exposes: an internal platform service (configuration, users,
+        // the environment registry…) is withheld even if requested (DF0123).
         if (_untrusted > 0 && !AllowedForPackages(serviceType))
             throw new InvalidOperationException($"An extension cannot use the platform service {serviceType.FullName}; it only gets what DotFoundry.Sdk offers. ({Extensions.ExtensionSecurityErrors.HostServiceNotAllowed})");
         return Host.GetService(serviceType);
@@ -132,12 +131,12 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
 
     private int _untrusted;
 
-    /// <summary>Si el tipo viene de un paquete instalado (cargado en un <see cref="Extensions.ExtensionLoadContext"/>), no del host.</summary>
+    /// <summary>Whether the type comes from an installed package (loaded in an <see cref="Extensions.ExtensionLoadContext"/>), not the host.</summary>
     public static bool IsPackageCode(Type type) => System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(type.Assembly) is Extensions.ExtensionLoadContext;
 
     /// <summary>
-    /// Lo que un paquete puede pedir al host: los servicios declarados en <c>DotFoundry.Sdk</c> y los genéricos de .NET
-    /// (registro, reloj); nada de la plataforma por dentro. Las llamadas salientes, por <c>IOutboundHttp</c> del SDK.
+    /// What a package may request from the host: services declared in <c>DotFoundry.Sdk</c> and generic .NET services
+    /// (logging, clock); no platform internals. Outbound calls go through the SDK's <c>IOutboundHttp</c>.
     /// </summary>
     public static bool AllowedForPackages(Type serviceType)
     {
@@ -147,7 +146,7 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
             || assembly is "Microsoft.Extensions.Logging.Abstractions" || serviceType == typeof(TimeProvider);
     }
 
-    /// <summary>Resuelve <paramref name="serviceType"/> para el código de <paramref name="caller"/>: con las reglas de paquete si es de un paquete.</summary>
+    /// <summary>Resolves <paramref name="serviceType"/> for <paramref name="caller"/>'s code: with package rules if it comes from a package.</summary>
     public object GetRequiredServiceFor(Type serviceType, Type caller)
     {
         var untrusted = IsPackageCode(caller);
@@ -157,21 +156,22 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
     }
 
     /// <summary>
-    /// Abre el marco de permisos del código de <paramref name="entry"/> (el método y su clase; 03/12/2026): lo que haga corre con
-    /// los permisos de quien actúa más los indirectos que declara. Se cierra con <see cref="DotFoundry.Data.CodeFrame.Check"/> y
-    /// <c>Dispose</c>; sin seguridad registrada no hay marco. Sin <c>async</c>, para que sea el actual en quien llama.
+    /// Opens the permission frame for <paramref name="entry"/>'s code (the method and its class): whatever it does runs with
+    /// the acting user's permissions plus the indirect ones it declares. Close it with
+    /// <see cref="DotFoundry.Data.CodeFrame.Check"/> and <c>Dispose</c>; without registered security there is no frame. Not
+    /// <c>async</c>, so it becomes the current frame in the caller.
     /// </summary>
     public DotFoundry.Data.CodeFrame? EnterCode(params System.Reflection.MemberInfo?[] entry)
         => DotFoundry.Data.CodeFrame.Enter(Db, DotFoundry.Data.CodeFrame.Current is { } outer && outer.Db == Db ? outer.Permissions : Host.GetService(typeof(IPermissions)) as IPermissions, entry);
 
-    /// <summary>Un marco del sistema (pasos de instalación y actualización): lo que llame dentro, también los suscriptores, lo puede todo.</summary>
+    /// <summary>A system frame (install and upgrade steps): everything called inside, subscribers included, can do anything.</summary>
     public DotFoundry.Data.CodeFrame? EnterSystem() => DotFoundry.Data.CodeFrame.Enter(Db, Security.AllowAllPermissions.Instance);
 
-    /// <summary>Un servicio obligatorio, con un error que dice qué falta y dónde registrarlo.</summary>
+    /// <summary>A required service, with an error stating what is missing and where to register it.</summary>
     public object GetRequiredService(Type serviceType) => GetService(serviceType)
         ?? throw new InvalidOperationException($"No service of type {serviceType.Name} is registered; register it in an IExtensionStartup of the extension.");
 
-    /// <summary>Crea una clase de extensión (suscriptor, job, paso de ciclo de vida) resolviendo su constructor por inyección.</summary>
+    /// <summary>Creates an extension class (subscriber, job, lifecycle step) resolving its constructor through injection.</summary>
     public object CreateInstance(Type type)
     {
         var untrusted = IsPackageCode(type);
@@ -180,8 +180,8 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         finally { if (untrusted) _untrusted--; }
     }
 
-    // Sin async: un AsyncLocal asignado dentro de un método async se pierde al volver, y la ejecución anterior no se
-    // restauraba en quien cierra; la siguiente veía como actual una ejecución ya cerrada, con su contexto desechado.
+    // Not async: an AsyncLocal assigned inside an async method is lost on return, so the previous execution would not be
+    // restored in the caller and the next one would see an already disposed execution as current.
     public ValueTask DisposeAsync()
     {
         Ambient.Value = _previous;

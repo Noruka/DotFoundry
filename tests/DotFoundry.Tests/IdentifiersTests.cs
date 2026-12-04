@@ -16,7 +16,7 @@ public class IdentifiersTests
     public void ToSnakeCase_follows_postgres_naming(string name, string expected)
     {
         Assert.Equal(expected, Identifiers.ToSnakeCase(name));
-        // El analizador lleva su propia copia; las dos tienen que coincidir siempre.
+        // The analyzer has its own copy; both must always match.
         Assert.Equal(expected, SnakeCase.From(name));
     }
 

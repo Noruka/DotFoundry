@@ -13,10 +13,10 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Role Centers: su compilación, los agregados de los widgets y el servicio de perfiles y disposiciones por usuario.</summary>
+/// <summary>Role Centers: compilation, widget aggregates and the per-user profile and layout service.</summary>
 public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
-    // La extensión de sistema y la de ejemplo juntas, como en el host.
+    // The system extension and the sample one together, as in the host.
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(ExtensionCatalog).Assembly, typeof(Customer).Assembly);
     private static readonly FakeTimeProvider Clock = new(new DateTimeOffset(2026, 10, 10, 8, 0, 0, TimeSpan.Zero));
     private static readonly Guid Alice = Guid.NewGuid();
@@ -43,7 +43,7 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.True(sales.Profile.IsDefault);
         Assert.Equal(9, sales.Widgets.Count);
 
-        // Colocación automática: cuatro indicadores de 3 columnas llenan la primera fila; el siguiente baja a la fila 4.
+        // Automatic placement: four 3-column KPIs fill the first row; the next one goes to row 4.
         var cues = sales.Widgets.Take(4).ToList();
         Assert.Equal([1, 4, 7, 10], cues.Select(w => w.Column));
         Assert.All(cues, w => Assert.Equal(1, w.Row));
@@ -63,7 +63,7 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Null(links.Table);
         Assert.Equal(3, links.Layout.Links.Count);
 
-        // La extensión de sistema aporta su propio Role Center; una posición fijada con At se respeta.
+        // The system extension contributes its own Role Center; a position fixed with At is respected.
         var admin = Model.FindRoleCenter(typeof(AdministratorRoleCenter).FullName!)!;
         var chart = admin.Widgets.Single(w => w.Widget.ClrType == typeof(PackagesByStatusChart));
         Assert.Equal((6, 4), (chart.Column, chart.Row));
@@ -97,7 +97,7 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal(2, await data.CueAsync(Model.FindWidget(typeof(BlockedCustomersCue).FullName!)!));
         Assert.Equal(2100, await data.CueAsync(Model.FindWidget(typeof(CreditLimitCue).FullName!)!));
 
-        // Sin leer la tabla, el widget no se muestra ni calcula nada.
+        // Without reading the table, the widget is neither shown nor calculated.
         var denied = new WidgetDataService(Db, new TableService(Db, Clock, new DenyTables(typeof(Customer))), Clock, new DenyTables(typeof(Customer)));
         Assert.False(denied.CanShow(Model.FindWidget(typeof(CustomersCue).FullName!)!));
         Assert.True(data.CanShow(Model.FindWidget(typeof(CustomersCue).FullName!)!));
@@ -115,7 +115,7 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         var latest = await data.ListAsync(Model.FindWidget(typeof(LatestCustomersList).FullName!)!);
         Assert.Equal(6, latest.Count);
 
-        // Los filtros del widget son los mismos con los que se abre la lista.
+        // The widget's filters are the same ones the list opens with.
         var filters = WidgetDataService.Filters(Model.FindWidget(typeof(BlockedCustomersCue).FullName!)!.Layout);
         Assert.Equal(2, await tables.CountAsync(Customers, filters));
     }
@@ -134,7 +134,7 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal(["ADMINISTRATOR", "SALES MANAGER"], profiles.Select(p => p.Code).OrderBy(c => c));
         Assert.Single(profiles, p => p.IsDefault);
 
-        // Volver a resolver no duplica ni toca lo que ya existe.
+        // Resolving again neither duplicates nor touches what already exists.
         await service.ResolveAsync(Guid.NewGuid());
         Assert.Equal(2, (await service.ListProfilesAsync()).Count);
 
@@ -168,11 +168,11 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         ]);
         (widgets, custom) = await service.GetLayoutAsync(bob, roleCenter);
         Assert.True(custom);
-        // El widget que ya no existe se omite; el de otra extensión entra con su posición.
+        // A widget that no longer exists is skipped; one from another extension comes in with its position.
         Assert.Equal([typeof(CustomersCue), typeof(InstalledExtensionsCue)], widgets.Select(w => w.Widget.ClrType));
         Assert.Equal((7, 1, 6, 3), (widgets[1].Column, widgets[1].Row, widgets[1].ColumnSpan, widgets[1].RowSpan));
 
-        // Guardar otra vez sustituye; otro usuario no se ve afectado.
+        // Saving again replaces; another user is not affected.
         await service.SaveLayoutAsync(bob, roleCenter, [new WidgetSlot(typeof(SalesLinks).FullName!, 1, 1, 3, 7)]);
         Assert.Single((await service.GetLayoutAsync(bob, roleCenter)).Widgets);
         Assert.False((await service.GetLayoutAsync(Guid.NewGuid(), roleCenter)).IsCustom);

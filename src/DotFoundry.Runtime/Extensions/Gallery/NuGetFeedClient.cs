@@ -8,52 +8,52 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Extensions.Gallery;
 
-/// <summary>Cómo se llega a una galería: el índice de servicios v3 y, si es privada, usuario y contraseña (o token) en claro.</summary>
+/// <summary>How to reach a gallery: the v3 service index and, if private, user name and password (or token) in plain text.</summary>
 public sealed record FeedConnection(string Url, string? UserName = null, string? Password = null)
 {
     public bool HasCredentials => !string.IsNullOrEmpty(Password);
 }
 
-/// <summary>Un paquete encontrado al buscar en una galería (lo que devuelve <c>SearchQueryService</c>).</summary>
+/// <summary>A package found when searching a gallery (what <c>SearchQueryService</c> returns).</summary>
 public sealed record FeedSearchResult(string Id, string Version, string? Title, string? Description, string? Authors, long? TotalDownloads, string? ProjectUrl, string? Tags);
 
-/// <summary>Una dependencia de un grupo de dependencias del paquete, con su rango tal como lo publica NuGet (<c>[1.0.0, )</c>).</summary>
+/// <summary>A dependency in one of the package's dependency groups, with its range as NuGet publishes it (<c>[1.0.0, )</c>).</summary>
 public sealed record FeedDependency(string Id, string? Range);
 
-/// <summary>Las dependencias de un paquete para un marco (<c>net10.0</c>); sin marco, para todos.</summary>
+/// <summary>A package's dependencies for a framework (<c>net10.0</c>); without a framework, for all.</summary>
 public sealed record FeedDependencyGroup(string? TargetFramework, IReadOnlyList<FeedDependency> Dependencies);
 
-/// <summary>Una versión publicada de un paquete, con sus dependencias (de <c>RegistrationsBaseUrl</c>).</summary>
+/// <summary>A published package version with its dependencies (from <c>RegistrationsBaseUrl</c>).</summary>
 public sealed record FeedPackageVersion(string Id, NuGetVersion Version, bool Listed, DateTimeOffset? Published, string? Description, string? Authors,
     IReadOnlyList<FeedDependencyGroup> DependencyGroups);
 
-/// <summary>Una galería que no responde, pide credenciales que no tenemos o no es un feed NuGet v3. El mensaje lleva el código DF.</summary>
+/// <summary>A gallery that does not respond, requires credentials we lack, or is not a NuGet v3 feed. The message carries the DF code.</summary>
 public sealed class PackageFeedException(string code, string message) : Exception($"{message} ({code})")
 {
     public string Code { get; } = code;
 }
 
 /// <summary>
-/// Cliente mínimo del protocolo NuGet v3 (03/12/2026): índice de servicios, búsqueda, registro (versiones con dependencias) y
-/// descarga del <c>.nupkg</c>. Lo habla con <see cref="HttpClient"/> para controlar las credenciales de cada petición: van
-/// como autenticación básica solo a direcciones del mismo servidor que el índice (un token de Azure DevOps no sale hacia otro
-/// dominio, y .NET lo quita en una redirección). Vale para nuget.org, Azure DevOps Artifacts, GitHub Packages y cualquier
-/// servidor v3. Singleton: guarda el índice de cada galería unos minutos.
+/// Minimal NuGet v3 protocol client: service index, search, registration (versions with dependencies) and
+/// <c>.nupkg</c> download. It uses <see cref="HttpClient"/> directly to control each request's credentials: they are sent
+/// as basic authentication only to addresses on the same server as the index (an Azure DevOps token never leaves for
+/// another domain, and .NET strips it on redirect). Works with nuget.org, Azure DevOps Artifacts, GitHub Packages and any
+/// v3 server. Singleton: caches each gallery's index for a few minutes.
 /// </summary>
 public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
 {
-    /// <summary>El nombre del cliente HTTP con nombre (descompresión gzip, tiempo de espera).</summary>
+    /// <summary>The name of the named HTTP client (gzip decompression, timeout).</summary>
     public const string HttpClientName = "DotFoundry.PackageFeeds";
 
-    /// <summary>Cuánto se guarda el índice de servicios de una galería.</summary>
+    /// <summary>How long a gallery's service index is cached.</summary>
     public static readonly TimeSpan IndexLifetime = TimeSpan.FromMinutes(30);
 
     private readonly ConcurrentDictionary<string, (FeedEndpoints Endpoints, DateTimeOffset At)> _indexes = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Las direcciones de los servicios que usa la plataforma.</summary>
+    /// <summary>The addresses of the services the platform uses.</summary>
     public sealed record FeedEndpoints(string? Search, string Registrations, string PackageBase);
 
-    /// <summary>Lee el índice de servicios (o lo toma de la memoria). Comprueba de paso que se llega y que las credenciales valen.</summary>
+    /// <summary>Reads the service index (or takes it from the cache). Also verifies the gallery is reachable and the credentials work.</summary>
     public async Task<FeedEndpoints> EndpointsAsync(FeedConnection feed, CancellationToken cancellationToken = default)
     {
         var key = feed.Url + "\u001f" + feed.UserName + "\u001f" + feed.Password?.GetHashCode();
@@ -77,14 +77,14 @@ public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
         return endpoints;
     }
 
-    /// <summary>Olvida el índice guardado de una galería (al cambiar su dirección o sus credenciales).</summary>
+    /// <summary>Drops a gallery's cached index (when its address or credentials change).</summary>
     public void Forget(string url)
     {
         foreach (var key in _indexes.Keys.Where(k => k.StartsWith(url + "\u001f", StringComparison.OrdinalIgnoreCase)).ToList())
             _indexes.TryRemove(key, out _);
     }
 
-    /// <summary>Busca en la galería; una página de <paramref name="take"/> resultados desde <paramref name="skip"/>.</summary>
+    /// <summary>Searches the gallery; one page of <paramref name="take"/> results starting at <paramref name="skip"/>.</summary>
     public async Task<IReadOnlyList<FeedSearchResult>> SearchAsync(FeedConnection feed, string? query, bool prerelease, int skip, int take, CancellationToken cancellationToken = default)
     {
         var endpoints = await EndpointsAsync(feed, cancellationToken);
@@ -106,8 +106,8 @@ public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
     }
 
     /// <summary>
-    /// Todas las versiones publicadas del paquete con sus dependencias, de la más nueva a la más antigua; vacío si la galería
-    /// no lo tiene. Las páginas del registro que no vienen dentro del índice se piden aparte.
+    /// All published versions of the package with their dependencies, newest first; empty if the gallery does not have it.
+    /// Registration pages not inlined in the index are requested separately.
     /// </summary>
     public async Task<IReadOnlyList<FeedPackageVersion>> VersionsAsync(FeedConnection feed, string packageId, CancellationToken cancellationToken = default)
     {
@@ -131,7 +131,7 @@ public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
         return [.. versions.DistinctBy(v => v.Version).OrderByDescending(v => v.Version)];
     }
 
-    /// <summary>Descarga el <c>.nupkg</c> de esa versión; lanza <see cref="PackageFeedErrors.PackageNotFound"/> si no está.</summary>
+    /// <summary>Downloads the <c>.nupkg</c> of that version; throws <see cref="PackageFeedErrors.PackageNotFound"/> if it is missing.</summary>
     public async Task<byte[]> DownloadAsync(FeedConnection feed, string packageId, NuGetVersion version, long maxSize, CancellationToken cancellationToken = default)
     {
         var endpoints = await EndpointsAsync(feed, cancellationToken);
@@ -173,7 +173,7 @@ public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
                                 dependencies.Add(new FeedDependency(dependencyId, String(dependency, "range")));
                     groups.Add(new FeedDependencyGroup(String(group, "targetFramework"), dependencies));
                 }
-            // nuget.org marca como no listada una versión con la fecha de publicación de 1900.
+            // nuget.org marks an unlisted version with a 1900 publish date.
             var published = DateTimeOffset.TryParse(String(entry, "published"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null;
             var listed = entry.TryGetProperty("listed", out var listedValue) ? listedValue.ValueKind != JsonValueKind.False : published is not { Year: 1900 };
             versions.Add(new FeedPackageVersion(id, version, listed, published is { Year: 1900 } ? null : published, String(entry, "description"), Text(entry, "authors"), groups));
@@ -219,7 +219,7 @@ public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
         }
     }
 
-    /// <summary>Las credenciales solo viajan al servidor del índice (mismo esquema, host y puerto).</summary>
+    /// <summary>Credentials only travel to the index's server (same scheme, host and port).</summary>
     public static bool SameServer(string feedUrl, Uri address)
         => Uri.TryCreate(feedUrl, UriKind.Absolute, out var feed)
            && string.Equals(feed.Scheme, address.Scheme, StringComparison.OrdinalIgnoreCase)
@@ -242,7 +242,7 @@ public sealed class NuGetFeedClient(IHttpClientFactory http, TimeProvider time)
     private static string? String(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    /// <summary>Un texto que unas galerías dan como cadena y otras como lista (autores, etiquetas).</summary>
+    /// <summary>A text some galleries return as a string and others as an array (authors, tags).</summary>
     private static string? Text(JsonElement element, string name)
     {
         if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out var value)) return null;

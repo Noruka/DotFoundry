@@ -10,90 +10,90 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Único <c>DbContext</c> de la plataforma. No tiene <c>DbSet</c> escritos a mano: el modelo se construye desde el
-/// <see cref="MetadataModel"/> del entorno (tablas de la plataforma más las de sus extensiones instaladas). EF Core cachea un
-/// modelo por huella de extensiones gracias a <see cref="FingerprintModelCacheKeyFactory"/>. Las tablas por empresa
-/// (<see cref="TableMetadata.DataPerCompany"/>) llevan un filtro global por <see cref="CurrentCompany"/>: con una empresa en
-/// la sesión solo se ven sus filas; sin empresa (un job de plataforma, el centro de administración) se ven todas.
+/// The platform's single <c>DbContext</c>. It has no hand-written <c>DbSet</c>: the model is built from the
+/// environment's <see cref="MetadataModel"/> (platform tables plus those of its installed extensions). EF Core caches one
+/// model per extension fingerprint through <see cref="FingerprintModelCacheKeyFactory"/>. Per-company tables
+/// (<see cref="TableMetadata.DataPerCompany"/>) have a global filter on <see cref="CurrentCompany"/>: with a company in
+/// the session only its rows are visible; without one (a platform job, the admin center) all rows are visible.
 /// </summary>
 public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMetadataModelProvider models, ICompanyContext? company = null) : DbContext(options)
 {
-    /// <summary>Metadatos con los que se construyó este contexto; no cambia aunque se instale una extensión después.</summary>
+    /// <summary>Metadata this context was built with; it does not change even if an extension is installed later.</summary>
     public MetadataModel Metadata { get; } = models.Current;
 
-    /// <summary>Empresa por la que se filtran las tablas por empresa y a la que se asignan sus filas nuevas; null no filtra.</summary>
+    /// <summary>Company that per-company tables are filtered by and that their new rows are assigned to; null does not filter.</summary>
     public string? CurrentCompany { get; set; } = company?.CompanyName;
 
-    /// <summary>Las series numéricas que numeran las claves con <c>[NumberSeries]</c>; la fija la factoría del entorno.</summary>
+    /// <summary>The number series that number keys marked with <c>[NumberSeries]</c>; set by the environment factory.</summary>
     public IKeyNumbering? Numbering { get; set; }
 
-    /// <summary>Los adjuntos de las filas: se borran con ellas en el mismo guardado; la fija la factoría del entorno.</summary>
+    /// <summary>Row attachments, deleted with their rows in the same save; set by the environment factory.</summary>
     public IRecordAttachments? Attachments { get; set; }
 
     /// <summary>
-    /// La cola del registro de cambios (20/11/2026); la fija la factoría del entorno. Sin ella (pruebas de datos, la
-    /// validación de un paquete) no se registra nada.
+    /// The change log queue; set by the environment factory. Without it (data tests, package
+    /// validation) nothing is logged.
     /// </summary>
     public IChangeLogSink? ChangeLog { get; set; }
 
-    /// <summary>Lo que el registro de cambios lleva de este contexto entre el guardado y el commit (<see cref="ChangeLogCapture"/>).</summary>
+    /// <summary>What the change log tracks for this context between the save and the commit (<see cref="ChangeLogCapture"/>).</summary>
     internal ChangeLogBuffer ChangeLogBuffer { get; } = new();
 
     /// <summary>
-    /// Los valores guardados de las filas que cambia o borra el guardado en curso, tomados antes de los ganchos: el
-    /// valor anterior de <see cref="DataContext.OriginalAsync{TEntity}"/>, también en los eventos «después». Lo lleva <see cref="EntityHooksInterceptor"/>.
+    /// The saved values of the rows the current save modifies or deletes, taken before the hooks: the
+    /// previous value of <see cref="DataContext.OriginalAsync{TEntity}"/>, also in the "after" events. Maintained by <see cref="EntityHooksInterceptor"/>.
     /// </summary>
     internal System.Runtime.CompilerServices.ConditionalWeakTable<TableEntity, Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues> Originals { get; } = [];
 
-    /// <summary>Lo que <see cref="CodeFrame"/> ya dio por bueno de cada fila rastreada (insertar, modificar, borrar).</summary>
+    /// <summary>What <see cref="CodeFrame"/> has already accepted for each tracked row (insert, modify, delete).</summary>
     internal Dictionary<TableEntity, Security.TablePermission> Approved { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// Quien confirma la transacción en curso a mitad de un proceso (<see cref="IDataContext.CommitAsync"/>, 03/12/2026): el
-    /// ámbito de la unidad de trabajo que abrió el contexto. Null, no se puede confirmar desde el código.
+    /// Who commits the current transaction midway through a process (<see cref="IDataContext.CommitAsync"/>): the
+    /// scope of the unit of work that opened the context. Null means code cannot commit.
     /// </summary>
     public ITransactionOwner? TransactionOwner { get; set; }
 
-    /// <summary>Por qué no se puede confirmar a mitad (la transacción compartida de una inserción profunda), o null.</summary>
+    /// <summary>Why committing midway is not allowed (the shared transaction of a deep insert), or null.</summary>
     public string? CommitDenied { get; set; }
 
-    /// <summary>Si el código confirmó a mitad (<see cref="IDataContext.CommitAsync"/>): un error después ya no lo deshace todo.</summary>
+    /// <summary>Whether code committed midway (<see cref="IDataContext.CommitAsync"/>): a later error no longer undoes everything.</summary>
     public bool Committed { get; internal set; }
 
     /// <summary>
-    /// Si la transacción en curso ya escribió en la base de datos (03/12/2026): un <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c>…
-    /// llegó al servidor. Lo marca <see cref="WriteTrackingInterceptor"/> y vuelve a false al empezar, confirmar o revertir la
-    /// transacción. Con escrituras pendientes no se pregunta al usuario (<c>Dialog.ConfirmAsync</c>, <c>DF0205</c>): la
-    /// transacción quedaría abierta y con bloqueos mientras decide.
+    /// Whether the current transaction has already written to the database: an <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c>…
+    /// reached the server. Set by <see cref="WriteTrackingInterceptor"/> and reset to false when the transaction starts,
+    /// commits or rolls back. With pending writes the user is not prompted (<c>Dialog.ConfirmAsync</c>, <c>DF0205</c>): the
+    /// transaction would stay open, holding locks, while they decide.
     /// </summary>
     public bool WroteInTransaction { get; internal set; }
 
-    /// <summary>Mayor que cero mientras se valida un campo: ahí no se confirma.</summary>
+    /// <summary>Greater than zero while a field is being validated; no commits are allowed then.</summary>
     public int ValidatingDepth { get; set; }
 
-    /// <summary>La validación de campos que usa <see cref="IDataContext.ValidateAsync"/>; la fija la factoría del entorno.</summary>
+    /// <summary>The field validation used by <see cref="IDataContext.ValidateAsync"/>; set by the environment factory.</summary>
     public IFieldValidation? FieldValidation { get; set; }
 
-    /// <summary>Quien calcula los computed de memoria en <see cref="IDataContext.CalcFieldsAsync{TEntity}(TEntity, System.Linq.Expressions.Expression{Func{TEntity, object}}[])"/>; sin él, esos se quedan sin calcular.</summary>
+    /// <summary>Calculates in-memory computed fields in <see cref="IDataContext.CalcFieldsAsync{TEntity}(TEntity, System.Linq.Expressions.Expression{Func{TEntity, object}}[])"/>; without it, they stay uncalculated.</summary>
     public IComputedFieldsEvaluator? ComputedFields { get; set; }
 
-    /// <summary>Las tablas que bloquea toda lectura hasta el próximo commit (<see cref="IDataContext.LockTable{TEntity}"/>).</summary>
+    /// <summary>The tables every read locks until the next commit (<see cref="IDataContext.LockTable{TEntity}"/>).</summary>
     internal HashSet<Type> LockedTables { get; } = [];
 
     private DataContext? _data;
 
-    /// <summary>El acceso a datos que recibe el código de las extensiones sobre este contexto (uno por contexto).</summary>
+    /// <summary>The data access extension code receives on this context (one per context).</summary>
     public DataContext Data => _data ??= new DataContext(this);
 
     /// <summary>
-    /// Mayor que cero mientras corren los ganchos y suscriptores de un guardado: sus consultas no vuelven a guardar lo
-    /// pendiente (sería guardar dentro del guardado). Lo lleva <see cref="EntityHooksInterceptor"/>.
+    /// Greater than zero while a save's hooks and subscribers run: their queries do not save pending changes again
+    /// (that would be saving inside the save). Maintained by <see cref="EntityHooksInterceptor"/>.
     /// </summary>
     public int SavingDepth { get; internal set; }
 
     /// <summary>
-    /// Cuántos guardados encadenados lleva este contexto por lo que cambiaron los suscriptores «después» (03/12/2026); lo
-    /// lleva <see cref="EntityHooksInterceptor"/>, que corta en <see cref="EntityHooksInterceptor.MaxCascade"/>.
+    /// Number of chained saves this context has done because of what the "after" subscribers changed;
+    /// maintained by <see cref="EntityHooksInterceptor"/>, which stops at <see cref="EntityHooksInterceptor.MaxCascade"/>.
     /// </summary>
     internal int CascadeDepth { get; set; }
 
@@ -103,9 +103,9 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
         new(value => SecretValues.Protect(value), value => SecretValues.Unprotect(value));
 
     /// <summary>
-    /// Ejecuta <paramref name="action"/> cuando se confirme la transacción en curso, o ya si no hay ninguna (03/12/2026,
-    /// informe de solidez, hallazgo 9): un job encolado desde una acción que luego se revierte no llega a la cola. Al
-    /// revertirse, se olvida. Sin el interceptor de transacciones registrado (un contexto hecho a mano) corre en el momento.
+    /// Runs <paramref name="action"/> when the current transaction commits, or immediately if there is none, so a
+    /// job enqueued from an action that is later rolled back never reaches the queue. On
+    /// rollback it is discarded. Without the transaction interceptor registered (a hand-made context) it runs immediately.
     /// </summary>
     public void OnCommitted(Action action)
     {
@@ -117,13 +117,13 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
         (_afterCommit ??= []).Add(action);
     }
 
-    /// <summary>El interceptor de ganchos del contexto (el que renombra filas), o null si se creó sin él.</summary>
+    /// <summary>The context's hooks interceptor (the one that renames rows), or null if it was created without one.</summary>
     public EntityHooksInterceptor? Hooks => this.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.Interceptors?.OfType<EntityHooksInterceptor>().FirstOrDefault();
 
     private bool TracksTransactions() =>
         this.GetService<IDbContextOptions>().FindExtension<Microsoft.EntityFrameworkCore.Infrastructure.CoreOptionsExtension>()?.Interceptors?.Contains(ChangeLogTransactionInterceptor.Instance) == true;
 
-    /// <summary>Lo pendiente de <see cref="OnCommitted"/>: lo saca para ejecutarlo (confirmada) o tirarlo (revertida).</summary>
+    /// <summary>Takes the pending <see cref="OnCommitted"/> callbacks to run them (committed) or drop them (rolled back).</summary>
     internal List<Action>? TakeAfterCommit()
     {
         var actions = _afterCommit;
@@ -131,14 +131,14 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
         return actions;
     }
 
-    /// <summary>Consulta sin tipo estático, para la UI genérica que solo conoce el <see cref="TableMetadata"/>.</summary>
+    /// <summary>Untyped query, for the generic UI that only knows the <see cref="TableMetadata"/>.</summary>
     public IQueryable<TableEntity> Query(TableMetadata table) => table.IsQuery
         ? (IQueryable<TableEntity>)QueryExpressions.Build(this, table, null)
         : (IQueryable<TableEntity>)QueryMethod.MakeGenericMethod(table.ClrType).Invoke(this, null)!;
 
     /// <summary>
-    /// Como <see cref="Query(TableMetadata)"/>, con los campos de filtro de una consulta (<see cref="FlowScope"/>): en una consulta
-    /// filtran antes de agrupar; en una tabla no cambian nada (sus FlowFilter van a los calculados).
+    /// Like <see cref="Query(TableMetadata)"/>, with a query's filter fields (<see cref="FlowScope"/>): on a query
+    /// they filter before grouping; on a table they change nothing (its FlowFilters go to the calculated fields).
     /// </summary>
     public IQueryable<TableEntity> Query(TableMetadata table, FlowScope scope) => table.IsQuery
         ? (IQueryable<TableEntity>)QueryExpressions.Build(this, table, scope)
@@ -153,21 +153,21 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // Un ExtensibleEnum es una clase: sin esto EF Core lo tomaría por una entidad relacionada. Cada campo lleva después el
-        // conversor con los valores del entorno (OnModelCreating).
+        // An ExtensibleEnum is a class: without this EF Core would take it for a related entity. Each field then gets the
+        // converter with the environment's values (OnModelCreating).
         foreach (var values in Metadata.Enums.Where(e => e.IsExtensible))
             configurationBuilder.Properties(values.ClrType).HaveConversion(ExtensibleEnumConversion.ConventionConverter(values.ClrType));
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Las clases base de las entidades no son entidades: cada tabla compañera se mapea como raíz con su propia clave.
+        // Entity base classes are not entities: each companion table is mapped as a root with its own key.
         modelBuilder.Ignore<TableEntity>();
         modelBuilder.Ignore<TableExtension>();
-        // El id de las filas de una consulta (03/12/2026): md5 de los valores de sus columnas agrupadas, como uuid.
+        // The id of a query row: md5 of its grouped column values, as a uuid.
         modelBuilder.HasDbFunction(QueryExpressions.RowIdMethod).HasTranslation(args => new SqlUnaryExpression(System.Linq.Expressions.ExpressionType.Convert,
             new SqlFunctionExpression("md5", args, nullable: true, argumentsPropagateNullability: [true], typeof(string), RowIdText), typeof(Guid), RowIdUuid));
-        // Una tabla virtual no está en la base de datos: sus filas las da su TableSource (15/10/2026).
+        // A virtual table is not in the database: its TableSource supplies its rows.
         foreach (var table in Metadata.Tables.Where(t => !t.IsStored))
             modelBuilder.Ignore(table.ClrType);
         foreach (var table in Metadata.Tables.Where(t => t.IsStored))
@@ -176,26 +176,26 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
             entity.ToTable(table.Name, table.Schema);
             entity.HasKey(table.PrimaryKey.Select(f => f.Property.Name).ToArray());
 
-            // Solo las propiedades con [Field] (y las de sistema) entran en el modelo; un campo calculado no es columna y
-            // CompanyName solo entra en las tablas por empresa.
+            // Only properties with [Field] (and system ones) enter the model; a calculated field is not a column and
+            // CompanyName only enters per-company tables.
             foreach (var property in table.ClrType.GetProperties())
             {
                 if (table.StoredFields.All(f => f.Property.Name != property.Name))
                     entity.Ignore(property.Name);
             }
 
-            // Las columnas en el orden en que están declaradas, con las de sistema al final (la empresa, la primera de ellas).
+            // Columns in declaration order, with the system ones last (company first among them).
             var order = 0;
             foreach (var field in table.StoredFields.OrderBy(f => f.IsSystem))
             {
                 var property = entity.Property(field.Property.Name).HasColumnName(field.Name).HasColumnOrder(order++);
-                // Un secreto cifrado ocupa más que el texto: la columna es text y la longitud la comprueban las reglas de campo.
+                // An encrypted secret is longer than the text: the column is text and the field rules check the length.
                 if (field.MaxLength is { } maxLength && !field.IsSecret) property.HasMaxLength(maxLength);
                 if (field.IsSecret) { property.HasConversion(SecretConverter).HasColumnType("text"); property.Metadata.SetMaxLength(null); }
                 if (field.Enum is { IsExtensible: true } values) property.HasConversion(ExtensibleEnumConversion.For(values));
                 property.IsRequired(field.IsRequired);
-                // Solo el campo autoincremental lo genera la base de datos (identidad de PostgreSQL); el resto de la clave nunca,
-                // aunque la convención de Npgsql haría identidad de cualquier clave entera de una sola columna.
+                // Only the autoincrement field is generated by the database (PostgreSQL identity); the rest of the key never is,
+                // even though the Npgsql convention would make any single-column integer key an identity.
                 if (field.AutoIncrement) property.UseIdentityByDefaultColumn();
                 else if (field.IsSystem || field.IsKey) property.ValueGeneratedNever();
             }
@@ -203,13 +203,13 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
             if (!table.IsExtension)
             {
                 entity.HasIndex(nameof(TableEntity.SystemId)).IsUnique();
-                // Concurrencia optimista con el xmin de PostgreSQL, sin columna propia. La tabla compañera de una extensión de
-                // tabla no lleva su propia versión: la fila extendida comprueba la suya al guardar y arrastra a las compañeras.
+                // Optimistic concurrency with PostgreSQL's xmin, without a dedicated column. A table extension's companion table
+                // has no version of its own: the extended row checks its version on save and carries the companions along.
                 entity.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             }
 
-            // Las claves secundarias ([Index], [Unique]), con la empresa delante en las tablas por empresa. Un único deja fuera
-            // las filas con un texto vacío o nulo en alguno de sus campos (índice parcial): los textos empiezan vacíos.
+            // Secondary keys ([Index], [Unique]), prefixed with the company in per-company tables. A unique key excludes
+            // rows with an empty or null text in any of its fields (partial index): texts start empty.
             foreach (var index in table.Indexes)
             {
                 string[] properties = [.. table.DataPerCompany ? [nameof(TableEntity.CompanyName)] : Array.Empty<string>(), .. index.Fields.Select(f => f.Property.Name)];
@@ -222,8 +222,8 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
                 entity.HasQueryFilter(CompanyFilter(table.ClrType));
         }
 
-        // Una extensión de tabla es una tabla compañera: misma SystemId que la fila extendida, clave foránea con borrado en
-        // cascada (borrar el cliente borra sus campos añadidos), sin navegaciones; el runtime carga y guarda las dos juntas.
+        // A table extension is a companion table: same SystemId as the extended row, foreign key with cascade
+        // delete (deleting the customer deletes its added fields), no navigations; the runtime loads and saves both together.
         foreach (var table in Metadata.Tables.Where(t => t.IsExtension))
         {
             modelBuilder.Entity(table.ClrType)
@@ -235,16 +235,16 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
                 .OnDelete(DeleteBehavior.Cascade);
         }
 
-        // Las relaciones, cuando ya existen todas las entidades: una clave foránea sin propiedades de navegación (el código
-        // de negocio consulta con LINQ y un join si lo necesita), también entre esquemas de extensiones distintas.
+        // Relations, once all entities exist: a foreign key without navigation properties (business code
+        // queries with LINQ and a join when needed), also across schemas of different extensions.
         foreach (var table in Metadata.Tables.Where(t => t.IsStored))
         {
-            // Hacia una tabla virtual no hay clave foránea: el valor solo se elige de su lista (lookup).
+            // No foreign key to a virtual table: the value is only picked from its list (lookup).
             foreach (var field in table.Relations.Where(f => !f.Relation!.Table.IsVirtual))
             {
                 var relation = field.Relation!;
-                // Entre dos tablas por empresa la clave foránea lleva la empresa delante (la clave primaria del destino
-                // también), así la misma clave puede repetirse en empresas distintas; hacia SystemId basta el propio campo.
+                // Between two per-company tables the foreign key is prefixed with the company (so is the target's primary
+                // key), so the same key can repeat across companies; towards SystemId the field alone is enough.
                 var withCompany = table.DataPerCompany && relation.Table.DataPerCompany && relation.Field.Property.Name != nameof(TableEntity.SystemId);
                 string[] dependent = withCompany ? [nameof(TableEntity.CompanyName), field.Property.Name] : [field.Property.Name];
                 string[] principal = withCompany ? [nameof(TableEntity.CompanyName), relation.Field.Property.Name] : [relation.Field.Property.Name];
@@ -264,12 +264,12 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
         }
     }
 
-    /// <summary>Nombre de la clave foránea que une una tabla compañera con la tabla que extiende.</summary>
+    /// <summary>Name of the foreign key linking a companion table to the table it extends.</summary>
     public static string ExtensionConstraintName(TableMetadata extension) => $"fk_{extension.Schema}_{extension.Name}_extends";
 
     /// <summary>
-    /// <c>e => CurrentCompany == null || e.CompanyName == CurrentCompany</c>. EF Core sustituye la constante del contexto por el
-    /// contexto que ejecuta la consulta, así que el modelo cacheado sirve para cualquier empresa.
+    /// <c>e => CurrentCompany == null || e.CompanyName == CurrentCompany</c>. EF Core replaces the context constant with the
+    /// context running the query, so the cached model works for any company.
     /// </summary>
     private LambdaExpression CompanyFilter(Type entityType)
     {
@@ -282,7 +282,7 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
     }
 }
 
-/// <summary>Un modelo de EF Core cacheado por combinación de extensiones instaladas.</summary>
+/// <summary>An EF Core model cached per combination of installed extensions.</summary>
 public sealed class FingerprintModelCacheKeyFactory : IModelCacheKeyFactory
 {
     public object Create(DbContext context, bool designTime) =>

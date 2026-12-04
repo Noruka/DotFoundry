@@ -9,7 +9,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Campos JSON (punto 1): <c>JsonDocument</c> en una columna <c>jsonb</c>, filtrado y ordenado por <c>Campo/clave</c> (<c>DF0113</c>).</summary>
+/// <summary>
+/// JSON fields: <c>JsonDocument</c> in a <c>jsonb</c> column, filtered and sorted by <c>Field/key</c> (<c>DF0113</c>).
+/// </summary>
 public class JsonFieldTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Source = """
@@ -64,12 +66,12 @@ public class JsonFieldTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(["D1"], await Nos(new ListFilter("Values/department", ListOperator.Equals, "sales")));
         Assert.Equal(["D1", "D2"], await Nos(ListFilter.Of("Values/department", "SA*|HR")));
         Assert.Equal(["D2"], await Nos(ListFilter.Of("Values/address/city", "Berg*")));
-        // Una clave que la fila no tiene es null: «vacío» la encuentra.
+        // A key the row does not have is null: "empty" finds it.
         Assert.Equal(["D3"], await Nos(ListFilter.Of("Values/department", "''")));
         var sorted = await service.ListAsync(table, new ListQuery { Sort = [new ListSort("Values/address/city", Descending: false)] });
         Assert.Equal(["D2", "D1", "D3"], sorted.Items.Select(e => (string)table.Field("No").GetValue(e)!));
 
-        // El documento entero vuelve tal cual y se puede cambiar.
+        // The whole document comes back as is and can be changed.
         var d2 = (await service.ListAsync(table, new ListQuery { Filters = [new ListFilter("No", ListOperator.Equals, "D2")] })).Items.Single();
         var found = (await service.FindAsync(table, d2.SystemId))!;
         Assert.Equal(300, ((JsonDocument)table.Field("Values").GetValue(found.Entity)!).RootElement.GetProperty("amount").GetInt32());
@@ -77,7 +79,7 @@ public class JsonFieldTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         await service.SaveAsync(table, found.Entity, found.Version);
         Assert.Equal(["D1", "D2"], await Nos(new ListFilter("Values/department", ListOperator.Equals, "SALES")));
 
-        // En el código, Npgsql traduce también un número: d.Values.RootElement.GetProperty("amount").GetDecimal() > 1000.
+        // In code, Npgsql also translates a number: d.Values.RootElement.GetProperty("amount").GetDecimal() > 1000.
         await using (var context = pg.CreateContext(model))
         {
             var e = System.Linq.Expressions.Expression.Parameter(table.ClrType, "d");

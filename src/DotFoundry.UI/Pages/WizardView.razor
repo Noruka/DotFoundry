@@ -12,11 +12,11 @@
 @implements IDisposable
 
 @*
-    Página asistente (03/12/2026, punto 4.5 del repaso): un BbStepper con los pasos que se muestran con el estado actual
-    (los de When que no se cumplen, fuera) y los botones propios Back, Skip, Next y Finish, porque el estado es una fila de
-    una tabla virtual que vive en el circuito (WizardRunner) y no un formulario de Blueprint. Cada campo se edita con
-    FieldEditor como en la ficha. Next valida el paso y corre OnNextAsync; Finish corre FinishAsync en su transacción y
-    entrega lo que pidió (sin páginas que abrir, vuelve atrás). Salir con cambios pregunta antes.
+    Wizard page: a BbStepper with the steps shown for the current state (those whose When is not met are left out) and
+    custom Back, Skip, Next and Finish buttons, because the state is a row of a virtual table living in the circuit
+    (WizardRunner), not a Blueprint form. Each field is edited with FieldEditor as on the card. Next validates the step
+    and runs OnNextAsync; Finish runs FinishAsync in its transaction and delivers what it requested (with no pages to
+    open, it goes back). Leaving with changes asks first.
 *@
 <NavigationLock ConfirmExternalNavigation="@(_dirty && !_finished)" />
 <div class="flex flex-col gap-5" data-wizard="@Page.Name">
@@ -107,7 +107,9 @@
 @code {
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
 
-    /// <summary>Los valores con que nace el estado: los filtros de igualdad de la dirección (lo que pidió <c>OpenNew</c>).</summary>
+    /// <summary>
+    /// The initial values of the state: the address's equality filters (what <c>OpenNew</c> requested).
+    /// </summary>
     [Parameter] public IReadOnlyList<ListFilter> Defaults { get; set; } = [];
 
     private DotFoundry.Pages.WizardLayout Layout => Page.Layout.Wizard!;
@@ -154,7 +156,7 @@
         else _errors[field.Key] = error;
     }
 
-    /// <summary>Los errores de campo del paso: con alguno no se avanza.</summary>
+    /// <summary>The step's field errors: with any of them, it does not advance.</summary>
     private bool HasErrors(WizardStepLayout step)
     {
         if (!step.Fields.Any(f => _errors.ContainsKey(Page.Table.Field(f.Property).Key)))
@@ -188,8 +190,8 @@
     }
 
     /// <summary>
-    /// Al paso siguiente o al anterior de los que se muestran ahora: un cambio en el paso puede haber mostrado u ocultado
-    /// los de después (When), así que se busca el paso de partida en la lista recalculada.
+    /// To the next or previous of the currently shown steps: a change in the step may have shown or hidden later ones
+    /// (When), so the starting step is looked up in the recalculated list.
     /// </summary>
     private void MoveFrom(WizardStepLayout step, int delta)
     {
@@ -208,7 +210,7 @@
         _finished = true;
         if (outcome!.Messages.Count == 0 && outcome.Opens.Count == 0 && outcome.Link is null && outcome.Download is null)
             Toasts.Success(T("{0} done.", Page.Caption), Page.Caption);
-        // Sin páginas que abrir ni dirección, se vuelve a donde se estaba.
+        // With no pages to open and no address, go back to where the user was.
         if (outcome.Opens.Count == 0 && outcome.Link is null)
             await Pages.BackAsync(PageRoutes.Home);
         await Outcomes.DeliverAsync(outcome, Page.Caption);
@@ -236,7 +238,7 @@
 
     private Task CancelAsync() => Pages.BackAsync(PageRoutes.Home);
 
-    /// <summary>Salir con algo escrito y sin terminar pregunta antes: lo escrito se pierde.</summary>
+    /// <summary>Leaving with unfinished input asks first: the input is lost.</summary>
     private async ValueTask OnLeavingAsync(LocationChangingContext context)
     {
         if (!_dirty || _finished) return;

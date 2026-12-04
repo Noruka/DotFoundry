@@ -6,12 +6,12 @@ using DotFoundry.Runtime.Actions;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// El autorizador de acciones de página sobre los permisos RBAC: una acción se ve y se ejecuta si quien actúa puede
-/// abrir la página y tiene lo que declara <c>[PageAction(Permission = "…")]</c> (<see cref="ActionPermissions"/>) o, sin
-/// declarar, lo del área (<see cref="PageActionMetadata.EffectivePermission"/>: Modify en Process, Read en las demás).
-/// Sustituye a <c>AllowAllActions</c> del runtime cuando la seguridad está registrada.
-/// Con licenciamiento (24/11/2026), la extensión que declara la acción (o la de la página) tiene que tener licencia usable:
-/// una extensión vencida se lee pero no ejecuta acciones.
+/// The page action authorizer on top of RBAC permissions: an action is shown and runs if the acting user can open the
+/// page and has what <c>[PageAction(Permission = "…")]</c> declares (<see cref="ActionPermissions"/>) or, when nothing
+/// is declared, what the area requires (<see cref="PageActionMetadata.EffectivePermission"/>: Modify in Process, Read
+/// elsewhere). Replaces the runtime's <c>AllowAllActions</c> when security is registered.
+/// With licensing, the extension that declares the action (or the page's) must have a usable license: an expired
+/// extension can be read but does not run actions.
 /// </summary>
 public sealed class PermissionActionAuthorizer(IPermissions permissions, IMetadataModelProvider? models = null) : IPageActionAuthorizer
 {

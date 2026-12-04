@@ -9,8 +9,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Una entrada del registro de cambios ya calculada, lista para escribir (20/11/2026). La forma la escribe el runtime en
-/// <c>dotfoundry.change_log_entry</c> con <c>COPY</c>, fuera de la transacción que la produjo.
+/// A computed change log entry, ready to write. The runtime writes it to
+/// <c>dotfoundry.change_log_entry</c> with <c>COPY</c>, outside the transaction that produced it.
 /// </summary>
 public sealed class ChangeLogItem
 {
@@ -19,57 +19,57 @@ public sealed class ChangeLogItem
     public Guid UserId { get; init; }
     public string UserCode { get; init; } = string.Empty;
     public ChangeLogOrigin Origin { get; init; }
-    /// <summary>La empresa de la fila; vacía en una tabla común a todas las empresas.</summary>
+    /// <summary>The row's company; empty for a table shared by all companies.</summary>
     public string Company { get; init; } = string.Empty;
-    /// <summary>La tabla (<c>esquema.tabla</c>); la de la fila extendida si el campo lo añade una extensión de tabla.</summary>
+    /// <summary>The table (<c>schema.table</c>); the extended row's table if the field is added by a table extension.</summary>
     public string TableName { get; init; } = string.Empty;
     public Guid RecordId { get; init; }
-    /// <summary>La clave de la fila en texto, <c>Caption=valor</c> separados por comas; se rellena al terminar de escribir.</summary>
+    /// <summary>The row key as text, comma-separated <c>Caption=value</c> pairs; filled in once the write finishes.</summary>
     public string PrimaryKey { get; set; } = string.Empty;
     public ChangeLogType Type { get; init; }
     /// <summary>
-    /// El campo (nombre físico); el de una extensión de tabla lleva delante el esquema de la extensión
-    /// (<c>fabrikam.vehicle_count</c>). Vacío en una inserción o un borrado.
+    /// The field (physical name); a table extension field is prefixed with the extension's schema
+    /// (<c>fabrikam.vehicle_count</c>). Empty for an insert or a delete.
     /// </summary>
     public string FieldName { get; init; } = string.Empty;
     public string? OldValue { get; init; }
     public string? NewValue { get; init; }
-    /// <summary>En un borrado, los valores de la fila (campo → valor) como objeto JSON.</summary>
+    /// <summary>For a delete, the row values (field → value) as a JSON object.</summary>
     public string? Snapshot { get; init; }
-    /// <summary>Agrupa las entradas de un mismo guardado.</summary>
+    /// <summary>Groups the entries of a single save.</summary>
     public Guid TransactionId { get; init; }
 }
 
-/// <summary>Las entradas de un guardado confirmado, con la base de datos del entorno en que hay que escribirlas.</summary>
+/// <summary>The entries of a committed save, with the environment database they must be written to.</summary>
 public sealed record ChangeLogBatch(string ConnectionString, IReadOnlyList<ChangeLogItem> Items);
 
 /// <summary>
-/// La cola del registro de cambios del proceso (la implementa el runtime). El interceptor le entrega lo confirmado y ella lo
-/// escribe en segundo plano, en otra conexión y otra transacción: un fallo al escribir nunca llega al guardado del usuario.
+/// The process-wide change log queue (implemented by the runtime). The interceptor hands it committed entries and the
+/// queue writes them in the background, on another connection and transaction: a write failure never reaches the user's save.
 /// </summary>
 public interface IChangeLogSink
 {
-    /// <summary>Si el modelo tiene la tabla del registro de cambios (un entorno; el plano de control, también).</summary>
+    /// <summary>Whether the model has the change log table (an environment; the control plane too).</summary>
     bool IsAvailable(MetadataModel model);
 
-    /// <summary>Entrega un lote confirmado. Si la cola está llena, espera un poco antes de descartarlo al log de la aplicación.</summary>
+    /// <summary>Hands over a committed batch. If the queue is full, waits briefly before dropping it to the application log.</summary>
     ValueTask EnqueueAsync(ChangeLogBatch batch, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Lo que el registro de cambios lleva de un contexto: lo de cada guardado y lo guardado que espera al commit.</summary>
+/// <summary>What the change log tracks for a context: each save's entries and the saved entries waiting for the commit.</summary>
 internal sealed class ChangeLogBuffer
 {
-    /// <summary>Lo del guardado en curso, aún sin escribir en PostgreSQL (la clave de una fila nueva aún no está).</summary>
+    /// <summary>Entries of the save in progress, not yet written to PostgreSQL (a new row's key is not known yet).</summary>
     public List<(ChangeLogItem Item, TableEntity? Entity, TableMetadata Table)> Staged { get; } = [];
 
-    /// <summary>Lo ya escrito dentro de la transacción en curso, que espera a su commit.</summary>
+    /// <summary>Entries already written inside the current transaction, waiting for its commit.</summary>
     public List<ChangeLogItem> Pending { get; } = [];
 }
 
 /// <summary>
-/// Calcula las entradas del registro de cambios de un guardado (20/11/2026) comparando en memoria lo que EF Core ya tiene: los
-/// valores originales y los actuales de cada fila. No consulta ni escribe nada. Insertar deja una entrada por fila, modificar
-/// una por campo que cambió (valor anterior y nuevo) y borrar una por fila con la foto de sus campos.
+/// Computes the change log entries of a save by comparing in memory what EF Core already has: the
+/// original and current values of each row. It does not query or write anything. An insert adds one entry per row, a
+/// modify one per changed field (old and new value), and a delete one per row with a snapshot of its fields.
 /// </summary>
 public static class ChangeLogCapture
 {
@@ -102,12 +102,12 @@ public static class ChangeLogCapture
                 Snapshot = snapshot,
                 TransactionId = transaction,
             };
-            // La clave sale de la fila extendida: la de una compañera es su SystemId. Si no está en el contexto, sin clave.
+            // The key comes from the extended row: a companion's key is its SystemId. If it is not in the context, no key.
             var keyRow = table.IsExtension ? entries.FirstOrDefault(e => e.Entity is not TableExtension && e.Entity.SystemId == entry.Entity.SystemId)?.Entity : entry.Entity;
             void Add(ChangeLogItem item) => context.ChangeLogBuffer.Staged.Add((item, keyRow, target));
 
-            // Una extensión de tabla: sus campos son de la fila extendida. Si esta también se inserta o se borra, esa entrada
-            // ya lo dice; si no, cada campo que cambia es una modificación de la fila extendida.
+            // A table extension: its fields belong to the extended row. If that row is also inserted or deleted, that entry
+            // already says so; otherwise each changed field is a modification of the extended row.
             var companionOfChangedRow = table.IsExtension && entries.Any(e => e.Entity is not TableExtension && e.Entity.SystemId == entry.Entity.SystemId
                 && e.State == entry.State && entry.State is EntityState.Added or EntityState.Deleted);
             if (companionOfChangedRow) continue;
@@ -122,7 +122,7 @@ public static class ChangeLogCapture
                     break;
                 default:
                     var passwords = ChangeLogValues.PasswordFields(model);
-                    // La compañera nueva de una fila que ya existía: sus campos valían lo que da C# por defecto.
+                    // The new companion of an existing row: its fields had the C# default values.
                     var defaults = entry.State == EntityState.Added && table.IsExtension ? Activator.CreateInstance(entry.Entity.GetType()) : null;
                     foreach (var field in table.Fields.Where(f => f.IsChangeLogged))
                     {
@@ -131,7 +131,7 @@ public static class ChangeLogCapture
                             : entry.State == EntityState.Added ? null : ChangeLogValues.Format(field, property.OriginalValue);
                         var newValue = entry.State == EntityState.Deleted ? null : ChangeLogValues.Format(field, property.CurrentValue);
                         if (string.Equals(oldValue, newValue, StringComparison.Ordinal)) continue;
-                        // Se compara el valor real y se apunta enmascarado: de una contraseña solo queda que cambió.
+                        // Compare the real value but record it masked: for a password only the fact that it changed is kept.
                         if (passwords.Contains(field.Property))
                             (oldValue, newValue) = (oldValue is null ? null : ChangeLogValues.Masked, newValue is null ? null : ChangeLogValues.Masked);
                         Add(Item(ChangeLogType.Modification, ChangeLogValues.FieldName(field), oldValue, newValue));
@@ -142,8 +142,8 @@ public static class ChangeLogCapture
     }
 
     /// <summary>
-    /// Un renombrado (03/12/2026): cada campo de la clave que cambia es una modificación de la fila, con la clave nueva. Lo
-    /// apunta ya listo para el commit (el renombrado no pasa por el guardado de EF Core).
+    /// A rename: each key field that changes is a modification of the row, with the new key. It is
+    /// recorded ready for the commit (a rename does not go through the EF Core save).
     /// </summary>
     internal static void CaptureRename(PlatformDbContext context, ICurrentUser user, DateTimeOffset now, TableMetadata table, TableEntity entity, IReadOnlyList<(FieldMetadata Field, object? Old)> changes)
     {
@@ -170,7 +170,7 @@ public static class ChangeLogCapture
         }
     }
 
-    /// <summary>Pasa lo del guardado recién escrito a lo que espera el commit: ya se conoce la clave de las filas nuevas.</summary>
+    /// <summary>Moves the just-written save entries to the commit queue: new rows' keys are known now.</summary>
     internal static void Promote(PlatformDbContext context)
     {
         var buffer = context.ChangeLogBuffer;
@@ -182,7 +182,7 @@ public static class ChangeLogCapture
         buffer.Staged.Clear();
     }
 
-    /// <summary>Entrega a la cola lo que esperaba el commit.</summary>
+    /// <summary>Hands the entries waiting for the commit to the queue.</summary>
     internal static async ValueTask FlushAsync(PlatformDbContext context, CancellationToken cancellationToken)
     {
         var buffer = context.ChangeLogBuffer;
@@ -192,20 +192,20 @@ public static class ChangeLogCapture
         await sink.EnqueueAsync(new ChangeLogBatch(context.Database.GetConnectionString()!, items), cancellationToken);
     }
 
-    /// <summary>Olvida lo del guardado en curso (falló) o también lo que esperaba el commit (la transacción se revirtió).</summary>
+    /// <summary>Discards the save in progress (it failed), or also the entries waiting for the commit (the transaction rolled back).</summary>
     internal static void Discard(PlatformDbContext context, bool pending)
     {
         context.ChangeLogBuffer.Staged.Clear();
         if (pending) context.ChangeLogBuffer.Pending.Clear();
     }
 
-    /// <summary>Quién actúa: un cliente M2M lleva el claim <c>dotfoundry:client_id</c>; sin usuario, un proceso del sistema.</summary>
+    /// <summary>Who is acting: an M2M client carries the <c>dotfoundry:client_id</c> claim; with no user, a system process.</summary>
     public static ChangeLogOrigin OriginOf(ICurrentUser user) =>
         user.Principal.HasClaim(c => c.Type == "dotfoundry:client_id") ? ChangeLogOrigin.ApiClient
         : user.UserId == Guid.Empty ? ChangeLogOrigin.System
         : ChangeLogOrigin.User;
 
-    /// <summary>La clave de la fila en texto legible: <c>No.=C0001</c>, varios separados por comas (sin la empresa).</summary>
+    /// <summary>The row key as readable text: <c>No.=C0001</c>, multiple values comma-separated (without the company).</summary>
     public static string PrimaryKeyText(TableMetadata table, TableEntity entity) => string.Join(", ",
         table.BusinessKey.Where(f => f.Name != "company_name").Select(f => $"{f.SourceCaption}={ChangeLogValues.Format(f, f.GetValue(entity))}"));
 
@@ -218,32 +218,32 @@ public static class ChangeLogCapture
     }
 }
 
-/// <summary>Cómo se guardan los nombres y valores de los campos en el registro de cambios.</summary>
+/// <summary>How field names and values are stored in the change log.</summary>
 public static class ChangeLogValues
 {
-    /// <summary>Cómo se ve una contraseña en el registro: el valor nunca se guarda.</summary>
+    /// <summary>How a password appears in the log: the value is never stored.</summary>
     public const string Masked = "***";
 
-    /// <summary>El nombre del campo en una entrada: el físico; el de una extensión de tabla, con su esquema delante.</summary>
+    /// <summary>The field name in an entry: the physical one; a table extension field is prefixed with its schema.</summary>
     public static string FieldName(FieldMetadata field) => field.IsExtensionField ? $"{field.Owner.Schema}.{field.Name}" : field.Name;
 
-    /// <summary>El campo de una entrada en la tabla (con sus extensiones), o null si ya no existe.</summary>
+    /// <summary>The entry's field in the table (including its extensions), or null if it no longer exists.</summary>
     public static FieldMetadata? FindField(TableMetadata table, string name) =>
         table.Fields.FirstOrDefault(f => FieldName(f) == name)
         ?? table.Extensions.SelectMany(e => e.Fields).FirstOrDefault(f => !f.IsSystem && FieldName(f) == name);
 
     /// <summary>
-    /// El valor en texto invariante: fechas ISO 8601, punto decimal, el nombre del miembro de un enumerado, el JSON tal cual,
-    /// el tamaño de unos bytes y <see cref="Masked"/> en un campo de contraseña.
+    /// The value as invariant text: ISO 8601 dates, decimal point, the enum member name, JSON as is,
+    /// the size of a byte array, and <see cref="Masked"/> for a password field.
     /// </summary>
     public static string? Format(MetadataModel model, FieldMetadata field, object? value) =>
         value is not null && PasswordFields(model).Contains(field.Property) ? Masked : Format(field, value);
 
-    /// <summary>El valor en texto invariante, sin mirar si es una contraseña (las claves de una fila).</summary>
+    /// <summary>The value as invariant text, without checking for passwords (row keys).</summary>
     public static string? Format(FieldMetadata field, object? value)
     {
         if (value is null) return null;
-        // Un enumerado guardado como número (un valor que no pasó por la propiedad) se escribe igual, por su nombre.
+        // An enum stored as a number (a value that did not go through the property) is written the same way, by name.
         var type = Nullable.GetUnderlyingType(field.Property.PropertyType) ?? field.Property.PropertyType;
         if (type.IsEnum && value is not Enum && value is IConvertible) value = Enum.ToObject(type, value);
         return value switch
@@ -265,13 +265,13 @@ public static class ChangeLogValues
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MetadataModel, HashSet<System.Reflection.PropertyInfo>> Passwords = [];
 
     /// <summary>
-    /// Los campos que alguna página del modelo pinta con el control <c>Password</c>: su valor nunca va al registro, solo que
-    /// cambió. Se calcula una vez por modelo.
+    /// The fields some page in the model renders with the <c>Password</c> control: their value never goes to the log, only
+    /// the fact that it changed. Computed once per model.
     /// </summary>
     public static HashSet<System.Reflection.PropertyInfo> PasswordFields(MetadataModel model) => Passwords.GetValue(model, m => [.. m.Pages
         .SelectMany(p => p.Layout.Columns.Concat(p.Layout.Groups.SelectMany(g => g.Fields)))
         .Where(f => f.Control == DotFoundry.Pages.FieldControl.Password)
         .Select(f => f.Property)
-        // Y los [Secret] (03/12/2026), los pinte una página o no.
+        // Plus [Secret] fields, whether a page renders them or not.
         .Concat(m.Tables.SelectMany(t => t.Fields).Where(f => f.IsSecret).Select(f => f.Property))]);
 }

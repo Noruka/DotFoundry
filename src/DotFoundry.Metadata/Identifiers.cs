@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace DotFoundry.Metadata;
 
-/// <summary>Reglas de los nombres físicos de tablas, campos y esquemas: snake_case en minúsculas, como los nombres de PostgreSQL.</summary>
+/// <summary>Rules for physical names of tables, fields and schemas: lowercase snake_case, like PostgreSQL names.</summary>
 public static partial class Identifiers
 {
-    /// <summary>Límite de PostgreSQL para un identificador.</summary>
+    /// <summary>PostgreSQL limit for an identifier.</summary>
     public const int MaxLength = 63;
 
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
@@ -17,10 +17,10 @@ public static partial class Identifiers
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
     private static partial Regex ValidIcon();
 
-    /// <summary>Un nombre de icono de Lucide: palabras en minúsculas unidas por guiones (<c>trending-up</c>, <c>rows-3</c>).</summary>
+    /// <summary>A Lucide icon name: lowercase words joined by hyphens (<c>trending-up</c>, <c>rows-3</c>).</summary>
     public static bool IsValidIcon(string icon) => ValidIcon().IsMatch(icon);
 
-    /// <summary>Convierte un nombre de C# en snake_case: <c>CreditLimit</c> → <c>credit_limit</c>, <c>VATNo</c> → <c>vat_no</c>, <c>Acme.Sales</c> → <c>acme_sales</c>.</summary>
+    /// <summary>Converts a C# name to snake_case: <c>CreditLimit</c> → <c>credit_limit</c>, <c>VATNo</c> → <c>vat_no</c>, <c>Acme.Sales</c> → <c>acme_sales</c>.</summary>
     public static string ToSnakeCase(string name)
     {
         var sb = new StringBuilder(name.Length + 8);

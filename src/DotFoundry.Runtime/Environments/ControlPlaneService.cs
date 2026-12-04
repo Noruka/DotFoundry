@@ -7,13 +7,13 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Environments;
 
-/// <summary>Un entorno con el nombre de su cliente, tal como lo lista el centro de administración.</summary>
+/// <summary>An environment with its customer's name, as the admin center lists it.</summary>
 public sealed record EnvironmentInfo(TenantEnvironment Environment, string CustomerName, int Companies);
 
 /// <summary>
-/// Lo que hace el centro de administración (<c>/admin</c>): clientes y entornos del plano de control. Crear, copiar y borrar
-/// un entorno dejan la fila en el estado pedido y encolan el job de <see cref="EnvironmentJobs"/>; la pantalla consulta el
-/// estado hasta que queda Active o Failed. Trabaja siempre sobre la base de datos de control, sea cual sea el entorno de la sesión.
+/// What the admin center (<c>/admin</c>) does: control plane customers and environments. Creating, copying and deleting an
+/// environment leave the row in the requested state and queue the <see cref="EnvironmentJobs"/> job; the screen polls the
+/// state until it is Active or Failed. Always works on the control database, whatever the session's environment.
 /// </summary>
 public sealed class ControlPlaneService(EnvironmentRegistry registry, EnvironmentProvisioner provisioner, EntityHooksInterceptor interceptor, IBackgroundJobClient jobs,
     Licensing.LicensingState? licensing = null, IEnumerable<IEnvironmentLifecycleEvents>? lifecycle = null, OrganizationMembers? members = null)
@@ -46,7 +46,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
                 }
                 catch (Npgsql.PostgresException ex) when (ex.SqlState is "42P01" or "3D000")
                 {
-                    // Un entorno que se está creando: su base o su esquema aún no existen.
+                    // An environment being created: its database or schema does not exist yet.
                 }
             }
             result.Add(new EnvironmentInfo(environment, customers.GetValueOrDefault(environment.CustomerCode, environment.CustomerCode), companies));
@@ -55,8 +55,8 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
     }
 
     /// <summary>
-    /// Crea un cliente nuevo o actualiza su nombre y contacto y, si se dan, su organización externa (la del Hub, 24/11/2026)
-    /// y si está bloqueado.
+    /// Creates a new customer or updates its name and contact and, if given, its external organization (the Hub's) and
+    /// whether it is blocked.
     /// </summary>
     public async Task SaveCustomerAsync(string code, string name, string? contactEmail, CancellationToken cancellationToken = default,
         Guid? externalOrganizationId = null, bool? blocked = null, bool setExternalOrganization = false)
@@ -64,7 +64,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
         code = EnvironmentProvisioner.NormalizeCustomerCode(code);
         if (!EnvironmentProvisioner.IsValidCustomerCode(code))
             throw new PlatformException(T("The customer code must be 2 to 40 lowercase letters, digits or hyphens (a GUID is valid), starting with a letter or a digit."));
-        // «admin» es el tramo del centro de administración en la dirección (/admin/…), 26/11/2026.
+        // "admin" is the admin center's address segment (/admin/…).
         if (string.Equals(code, AdminCenter.PathSegment, StringComparison.OrdinalIgnoreCase))
             throw new PlatformException(T("'{0}' is reserved for the admin center.", code));
         await using var context = Context();
@@ -91,7 +91,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
         licensing?.InvalidateCustomers();
     }
 
-    /// <summary>Borra un cliente sin entornos.</summary>
+    /// <summary>Deletes a customer without environments.</summary>
     public async Task DeleteCustomerAsync(string code, CancellationToken cancellationToken = default)
     {
         code = EnvironmentProvisioner.NormalizeCustomerCode(code);
@@ -110,7 +110,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
         licensing?.InvalidateCustomers();
     }
 
-    /// <summary>Registra el entorno (Creating) y encola su creación. Devuelve la fila tal como quedó.</summary>
+    /// <summary>Registers the environment (Creating) and queues its creation. Returns the row as stored.</summary>
     public async Task<TenantEnvironment> RequestCreateAsync(string customerCode, string name, EnvironmentType type, string firstCompany, CancellationToken cancellationToken = default)
     {
         var environment = await RegisterRowAsync(customerCode, name, type, EnvironmentState.Creating, copiedFrom: null, cancellationToken);
@@ -120,11 +120,11 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
         return environment;
     }
 
-    /// <summary>Solo al arrancar con el plano de control vacío: registra el entorno por defecto sin encolar nada (lo crea el propio arranque).</summary>
+    /// <summary>Only at startup with an empty control plane: registers the default environment without queuing anything (startup creates it).</summary>
     public Task RegisterDefaultEnvironmentAsync(string customerCode, string name, CancellationToken cancellationToken = default)
         => RegisterRowAsync(customerCode, name, EnvironmentType.Production, EnvironmentState.Creating, copiedFrom: null, cancellationToken);
 
-    /// <summary>Registra la copia (Copying) y encola la copia de la base de datos. La copia pertenece al mismo cliente que el origen.</summary>
+    /// <summary>Registers the copy (Copying) and queues the database copy. The copy belongs to the same customer as the source.</summary>
     public async Task<TenantEnvironment> RequestCopyAsync(string sourceName, string targetName, EnvironmentType type, CancellationToken cancellationToken = default)
     {
         TenantEnvironment? source;
@@ -139,8 +139,8 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
     }
 
     /// <summary>
-    /// Cambia la zona horaria del entorno (identificador IANA; null, la de la plataforma). Las sesiones abiertas la toman al
-    /// momento: la lleva el <see cref="EnvironmentRuntime"/> cargado.
+    /// Changes the environment's time zone (IANA identifier; null means the platform's). Open sessions pick it up immediately:
+    /// the loaded <see cref="EnvironmentRuntime"/> holds it.
     /// </summary>
     public async Task SetTimeZoneAsync(string name, string? timeZone, CancellationToken cancellationToken = default)
     {
@@ -158,7 +158,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
             runtime.TimeZone = timeZone;
     }
 
-    /// <summary>Marca el entorno Deleting y encola el borrado de su base de datos.</summary>
+    /// <summary>Marks the environment Deleting and queues the deletion of its database.</summary>
     public async Task RequestDeleteAsync(string name, CancellationToken cancellationToken = default)
     {
         await using var context = Context();
@@ -176,7 +176,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
             await events.EnvironmentDeletedAsync(name, cancellationToken);
     }
 
-    /// <summary>El entorno ya está registrado: la seguridad da SUPER en él a los propietarios de su organización.</summary>
+    /// <summary>The environment is registered: security grants SUPER in it to its organization's owners.</summary>
     private async Task RegisteredAsync(TenantEnvironment environment, CancellationToken cancellationToken)
     {
         foreach (var events in _lifecycle)
@@ -212,7 +212,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
-/// <summary>Entrega un contexto ya creado a <see cref="UnitOfWorkScope"/>, que lo cierra al terminar.</summary>
+/// <summary>Hands an already created context to <see cref="UnitOfWorkScope"/>, which disposes it when done.</summary>
 internal sealed class SingleContextFactory(PlatformDbContext context) : IDbContextFactory<PlatformDbContext>
 {
     public PlatformDbContext CreateDbContext() => context;

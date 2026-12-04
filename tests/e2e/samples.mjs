@@ -1,7 +1,7 @@
-// Recorrido de las extensiones de ejemplo Northwind (tests/Fixtures/Northwind.*), que el host de desarrollo carga con
-// DotFoundry:SampleExtensions=true: las listas y fichas de los cinco dominios con sus datos de partida, la ficha de cuenta
-// del CRM ampliada por soporte y suscripciones (extensiones de página de dos extensiones), FactBoxes, subpáginas, diagramas,
-// una acción de página con su mensaje y el Role Center de cada perfil. Falla si la consola o la red dan errores.
+// Northwind sample extensions (tests/Fixtures/Northwind.*, installed by install-samples.mjs): the lists and cards of
+// the five domains with their demo data, the CRM account card extended by support and subscriptions (page extensions
+// from two extensions), FactBoxes, parts, diagrams, a page action with its message and each profile's Role Center.
+// Fails on console or network errors.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
@@ -19,10 +19,10 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const layer = () => page.locator('[data-card]').first();
 
-// Cada lista abre por su dirección legible y enseña una fila sembrada por la instalación de la extensión.
+// Each list opens at its readable address and shows a row seeded by the extension's install.
 const lists = [
   ['accounts', 'Accounts', 'Northwind Traders Europe'],
-  // Acme.Customers también tiene una página «Contacts»: con dos captions iguales la dirección lleva la extensión delante.
+  // Acme.Customers also has a "Contacts" page: with two identical captions the address is prefixed with the extension.
   ['northwind-crm/contacts', 'Contacts', 'Maria Garcia'],
   ['opportunities', 'Opportunities', 'Northwind Traders Europe'],
   ['activities', 'Activities', 'Kick-off with the CIO'],
@@ -53,15 +53,15 @@ await step('account card: CRM parts plus support and subscriptions from other ex
   await page.goto(base + '/accounts/NW-1010');
   const card = layer();
   await card.getByRole('heading', { name: 'NW-1010' }).waitFor();
-  // Grupo «Support» y sus partes los añaden Helpdesk y Subscriptions con [ExtendsPage(typeof(AccountCard))].
+  // The "Support" group and its parts are added by Helpdesk and Subscriptions with [ExtendsPage(typeof(AccountCard))].
   await card.getByText('Support', { exact: true }).first().waitFor();
   for (const part of ['Northwind.Crm.AccountContactsPart', 'Northwind.Crm.AccountOpportunitiesPart', 'Northwind.Helpdesk.AccountTicketsPart', 'Northwind.Subscriptions.AccountSubscriptionsPart'])
     await card.locator(`[data-part="${part}"]`).waitFor();
   await card.locator('[data-factbox="Northwind.Crm.AccountStatisticsFactBox"]').waitFor();
-  // La relación y los calculados de la extensión de tabla del helpdesk: agente, su e-mail y los tickets abiertos.
+  // The relation and FlowFields of the helpdesk's table extension: agent, agent email and open tickets.
   const email = card.getByLabel('Agent E-Mail');
   await email.waitFor();
-  // Los calculados de solo lectura son enlaces de drill-down (03/12/2026): se lee su texto.
+  // Read-only FlowFields are drill-down links: read their text.
   const text = async (l) => (await l.innerText()).trim();
   if (await text(email) !== 'eva@northwind.example') throw new Error('agent e-mail: ' + await text(email));
   if (await text(card.getByLabel('Open Tickets')) !== '1') throw new Error('open tickets: ' + await text(card.getByLabel('Open Tickets')));
@@ -78,11 +78,11 @@ await step('ticket card with SLA factbox and messages part', async () => {
   await page.waitForTimeout(500);
   await shot('samples-ticket-card');
 });
-await step('agent linked to my user: «Assign to me» and the «My tickets» view (%me)', async () => {
+await step('agent linked to my user: "Assign to me" and the "My tickets" view (%me)', async () => {
   await page.goto(base + '/agents/ADMIN');
   const user = layer().getByRole('combobox', { name: 'User' });
   await page.waitForTimeout(400);
-  // Elegir la opción ya elegida la quita (el combobox alterna): en una segunda pasada el agente ya está enlazado.
+  // Picking the selected option clears it (the combobox toggles): on a second run the agent is already linked.
   if (!await user.getByText(/ADMIN/).count()) {
     await user.click();
     const search = page.getByPlaceholder('Search…');
@@ -90,7 +90,7 @@ await step('agent linked to my user: «Assign to me» and the «My tickets» vie
     await search.fill('admin');
     await page.getByRole('option', { name: /^ADMIN · / }).click();
     await user.getByText(/ADMIN/).waitFor();
-    await page.waitForTimeout(800);   // guardado automático al aceptar el campo
+    await page.waitForTimeout(800);   // autosave when the field is accepted
   }
   await page.goto(base + '/tickets/2');
   await page.getByRole('button', { name: 'Assign to me' }).click();
@@ -101,7 +101,7 @@ await step('agent linked to my user: «Assign to me» and the «My tickets» vie
   await page.locator('[data-view="My tickets"]').click();
   await page.waitForURL(/AgentUser=/);
   if (!decodeURIComponent(page.url()).includes('AgentUser=%me')) throw new Error('view filter: ' + page.url());
-  // El ticket de EVA sale de la lista cuando el grid aplica el filtro; el asignado al administrador se queda.
+  // EVA's ticket leaves the list once the grid applies the filter; the one assigned to the administrator stays.
   await page.getByText('Cannot export the monthly report').waitFor({ state: 'detached' });
   await page.getByText('Question about invoices').waitFor();
   await page.waitForTimeout(400);

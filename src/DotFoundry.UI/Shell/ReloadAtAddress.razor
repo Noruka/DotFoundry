@@ -1,6 +1,6 @@
 @inject NavigationManager Navigation
 
-@* Recarga completa de la dirección actual: el servidor la lleva bajo el prefijo de su entorno (EnvironmentAddress). *@
+@* Full reload of the current address: the server maps it under its environment prefix (EnvironmentAddress). *@
 @code {
     protected override void OnInitialized() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
 }

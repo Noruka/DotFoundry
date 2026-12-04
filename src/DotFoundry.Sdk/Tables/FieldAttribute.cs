@@ -1,13 +1,13 @@
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Marca una propiedad como campo de la tabla. <paramref name="name"/> es el nombre de la columna en PostgreSQL (snake_case)
-/// y su identificador estable (Shiruka, 10/10/2026: sin id aparte); la propiedad es el nombre humano. El analizador lo rellena
-/// desde el nombre de la propiedad.
+/// Marks a property as a table field. <paramref name="name"/> is the column name in PostgreSQL (snake_case) and its
+/// stable identifier (there is no separate id); the property is the human-readable name. The analyzer fills it in from
+/// the property name.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class FieldAttribute(string name) : Attribute
 {
-    /// <summary>Nombre de la columna en PostgreSQL.</summary>
+    /// <summary>Column name in PostgreSQL.</summary>
     public string Name { get; } = name;
 }

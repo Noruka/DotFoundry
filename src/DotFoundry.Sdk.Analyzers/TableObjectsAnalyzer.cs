@@ -6,9 +6,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// Hace en el editor lo que el compilador de metadatos hace al instalar: toda clase que hereda de <c>TableEntity</c> lleva
-/// <c>[Table("...")]</c>, toda propiedad pública de esa clase lleva <c>[Field("...")]</c>, y los nombres son snake_case.
-/// Los códigos coinciden con <c>DotFoundry.Metadata.MetadataErrorCodes</c>.
+/// Does in the editor what the metadata compiler does on install: every class deriving from <c>TableEntity</c> has
+/// <c>[Table("...")]</c>, every public property of that class has <c>[Field("...")]</c>, and names are snake_case.
+/// The codes match <c>DotFoundry.Metadata.MetadataErrorCodes</c>.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
@@ -118,7 +118,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         CheckReport(context, type);
         var tableEntity = context.Compilation.GetTypeByMetadataName(TableEntityName);
         if (tableEntity is null || !Inherits(type, tableEntity)) return;
-        // La fila de una consulta (03/12/2026) no es una tabla: ni [Table] ni [Field].
+        // A query row is not a table: neither [Table] nor [Field].
         var queryRow = context.Compilation.GetTypeByMetadataName("DotFoundry.Queries.QueryRow");
         if (queryRow is not null && Inherits(type, queryRow)) return;
 
@@ -126,7 +126,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         var fieldAttribute = context.Compilation.GetTypeByMetadataName(FieldAttributeName);
         var notMapped = context.Compilation.GetTypeByMetadataName(NotMappedAttributeName);
 
-        // Una extensión de tabla (hereda de TableExtension) lleva [ExtendsTable] en vez de [Table]: el nombre físico es el de la tabla extendida.
+        // A table extension (derives from TableExtension) has [ExtendsTable] instead of [Table]: the physical name is the extended table's.
         var tableExtension = context.Compilation.GetTypeByMetadataName(TableExtensionName);
         var isExtension = tableExtension is not null && Inherits(type, tableExtension);
         var table = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, tableAttribute));
@@ -135,7 +135,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         else if (table is not null)
         {
             CheckName(context, table);
-            // CopyWithCompany = false solo en una tabla por empresa (ni DataPerCompany = false ni virtual).
+            // CopyWithCompany = false only on a per-company table (neither DataPerCompany = false nor virtual).
             if (table.NamedArguments.Any(a => a.Key == "CopyWithCompany" && a.Value.Value is false)
                 && table.NamedArguments.Any(a => a.Key == "DataPerCompany" && a.Value.Value is false || a.Key == "Type" && a.Value.Value is int kind && kind != 0))
                 context.ReportDiagnostic(Diagnostic.Create(InvalidCopyWithCompany, table.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken).GetLocation() ?? type.Locations[0], type.Name));
@@ -150,7 +150,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             var attributes = member.GetAttributes();
             if (attributes.Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, notMapped))) continue;
             var field = attributes.FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, fieldAttribute));
-            // Un campo computed no tiene columna: sin [Field] su nombre es el de la propiedad (03/12/2026).
+            // A computed field has no column: without [Field] its name is the property's.
             if (field is null && Find(context, attributes, ComputedAttributeName) is null)
                 context.ReportDiagnostic(Diagnostic.Create(FieldWithoutName, member.Locations[0], member.Name, SnakeCase.From(member.Name)));
             else if (field is not null)
@@ -162,7 +162,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             CheckNoChangeLogField(context, member, attributes);
         }
 
-        // Más de un autoincremental en la misma tabla (cada uno válido por separado).
+        // More than one auto-increment field in the same table (each valid on its own).
         var autoIncrement = context.Compilation.GetTypeByMetadataName(AutoIncrementAttributeName);
         var counters = type.GetMembers().OfType<IPropertySymbol>().Where(p => p.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, autoIncrement))).ToList();
         if (autoIncrement is not null && counters.Count > 1)
@@ -170,7 +170,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
                 context.ReportDiagnostic(Diagnostic.Create(InvalidAutoIncrement, extra.Locations[0], extra.Name));
     }
 
-    /// <summary>Un informe (deriva de ReportBase) lleva [Report("nombre")] con un nombre válido (DF0250, 13/11/2026).</summary>
+    /// <summary>A report (deriving from ReportBase) has [Report("name")] with a valid name (DF0250).</summary>
     private static void CheckReport(SymbolAnalysisContext context, INamedTypeSymbol type)
     {
         var reportBase = context.Compilation.GetTypeByMetadataName(ReportBaseName);
@@ -182,13 +182,13 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(InvalidReport, type.Locations[0], type.Name));
     }
 
-    /// <summary>El mismo patrón que el compilador de metadatos: <c>^[a-z0-9][a-z0-9_-]{0,49}$</c>.</summary>
+    /// <summary>The same pattern as the metadata compiler: <c>^[a-z0-9][a-z0-9_-]{0,49}$</c>.</summary>
     private static bool IsReportName(string name)
         => name.Length is >= 1 and <= 50
             && name.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-')
             && name[0] is not '_' and not '-';
 
-    /// <summary>[AutoIncrement] solo en una propiedad con [Key] de tipo int (no int?, ni long).</summary>
+    /// <summary>[AutoIncrement] only on a [Key] property of type int (not int? nor long).</summary>
     private static void CheckAutoIncrement(SymbolAnalysisContext context, IPropertySymbol member, ImmutableArray<AttributeData> attributes)
     {
         var autoIncrement = context.Compilation.GetTypeByMetadataName(AutoIncrementAttributeName);
@@ -199,7 +199,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(InvalidAutoIncrement, member.Locations[0], member.Name));
     }
 
-    /// <summary>Una clase que hereda de SetupTable no declara su propia clave: la única es PrimaryKey.</summary>
+    /// <summary>A class deriving from SetupTable does not declare its own key: the only one is PrimaryKey.</summary>
     private static void CheckSetupKey(SymbolAnalysisContext context, INamedTypeSymbol type, IPropertySymbol member, ImmutableArray<AttributeData> attributes)
     {
         var setupTable = context.Compilation.GetTypeByMetadataName(SetupTableName);
@@ -209,7 +209,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(InvalidSetupTable, member.Locations[0], member.Name));
     }
 
-    /// <summary>[NumberSeries] solo en una clave de texto, y su primer argumento es una SetupTable.</summary>
+    /// <summary>[NumberSeries] only on a text key, and its first argument is a SetupTable.</summary>
     private static void CheckNumberSeries(SymbolAnalysisContext context, IPropertySymbol member, ImmutableArray<AttributeData> attributes)
     {
         var numberSeries = context.Compilation.GetTypeByMetadataName(NumberSeriesAttributeName);
@@ -223,18 +223,18 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(InvalidNumberSeries, member.Locations[0], member.Name));
     }
 
-    /// <summary>[NoChangeLog] en una tabla virtual no hace nada (DF0281, 20/11/2026): su origen no está en PostgreSQL.</summary>
+    /// <summary>[NoChangeLog] on a virtual table does nothing (DF0281): its source is not in PostgreSQL.</summary>
     private static void CheckNoChangeLogTable(SymbolAnalysisContext context, INamedTypeSymbol type, AttributeData table)
     {
         var attribute = Find(context, type.GetAttributes(), NoChangeLogAttributeName);
         if (attribute is null) return;
-        // TableType.Virtual es el valor 1 del enumerado.
+        // TableType.Virtual is enum value 1.
         var isVirtual = table.NamedArguments.Any(a => a.Key == "Type" && a.Value.Value is int value && value == 1);
         if (isVirtual)
             Report(context, InvalidNoChangeLog, attribute, type, type.Name, "the table is virtual");
     }
 
-    /// <summary>[NoChangeLog] en un campo calculado o un FlowFilter no hace nada (DF0281): no tienen columna.</summary>
+    /// <summary>[NoChangeLog] on a computed field or a FlowFilter does nothing (DF0281): they have no column.</summary>
     private static void CheckNoChangeLogField(SymbolAnalysisContext context, IPropertySymbol member, ImmutableArray<AttributeData> attributes)
     {
         var attribute = Find(context, attributes, NoChangeLogAttributeName);
@@ -244,7 +244,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             Report(context, InvalidNoChangeLog, attribute, member, member.Name, "the field is not stored");
     }
 
-    /// <summary>Las propiedades de campo (DF0130–DF0133): cada atributo solo en los tipos que admite y con valores coherentes.</summary>
+    /// <summary>Field properties (DF0130–DF0133): each attribute only on the types it supports and with consistent values.</summary>
     private static void CheckFieldRules(SymbolAnalysisContext context, IPropertySymbol member, ImmutableArray<AttributeData> attributes)
     {
         var type = member.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable ? nullable.TypeArguments[0] : member.Type;
@@ -275,7 +275,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         if (low is { } lowValue && high is { } highValue && lowValue > highValue)
             Report(context, InvalidValueLimit, Find(context, attributes, MinValueAttributeName)!, member, member.Name, "MinValue");
 
-        // El límite como número para comparar mínimo y máximo (null si no es un número o ya se informó).
+        // The bound as a number to compare minimum and maximum (null if it is not a number or was already reported).
         decimal? Limit(string attributeName, string shortName)
         {
             var attribute = Find(context, attributes, attributeName);
@@ -317,7 +317,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(descriptor, location, args));
     }
 
-    /// <summary>[Page(DelayedInsert = true)] solo en una clase que hereda de ListPage (o ListPartPage, que hereda de ella) o de CardPage.</summary>
+    /// <summary>[Page(DelayedInsert = true)] only on a class deriving from ListPage (or ListPartPage, which derives from it) or CardPage.</summary>
     private static void CheckDelayedInsert(SymbolAnalysisContext context, INamedTypeSymbol type)
     {
         var pageAttribute = context.Compilation.GetTypeByMetadataName(PageAttributeName);
@@ -334,7 +334,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(InvalidDelayedInsert, location, type.Name));
     }
 
-    /// <summary>[Page(ExcelExport = true)] o [Page(ExcelImport = true)] solo en una clase que hereda de ListPage (o ListPartPage).</summary>
+    /// <summary>[Page(ExcelExport = true)] or [Page(ExcelImport = true)] only on a class deriving from ListPage (or ListPartPage).</summary>
     private static void CheckExcel(SymbolAnalysisContext context, INamedTypeSymbol type)
     {
         var pageAttribute = context.Compilation.GetTypeByMetadataName(PageAttributeName);

@@ -2,46 +2,46 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Events;
 
-/// <summary>Los eventos de tabla que publica la plataforma y a los que se suscribe un <see cref="EventSubscriberAttribute"/>.</summary>
+/// <summary>The table events the platform publishes, which an <see cref="EventSubscriberAttribute"/> subscribes to.</summary>
 public enum TableEvent
 {
-    /// <summary>Antes de insertar, después de <c>OnInsert</c> de la propia tabla; la fila aún se puede cambiar.</summary>
+    /// <summary>Before inserting, after the table's own <c>OnInsert</c>; the row can still be changed.</summary>
     OnBeforeInsert,
-    /// <summary>Después de insertar, dentro de la misma transacción.</summary>
+    /// <summary>After inserting, inside the same transaction.</summary>
     OnAfterInsert,
     OnBeforeModify,
     OnAfterModify,
     OnBeforeDelete,
     OnAfterDelete,
-    /// <summary>Después de que el usuario cambie un campo en la ficha y la tabla lo haya validado (<c>OnValidate</c>). El suscriptor recibe el nombre del campo.</summary>
+    /// <summary>After the user changes a field on the card and the table has validated it (<c>OnValidate</c>). The subscriber receives the field name.</summary>
     OnAfterValidate,
     /// <summary>
-    /// Con el valor nuevo ya asignado, antes de <c>OnValidate</c> de la tabla (03/12/2026). Un suscriptor que lanza rechaza el
-    /// cambio: el campo recupera su valor y el error sale junto a él. Recibe el nombre del campo como <c>OnAfterValidate</c>.
+    /// With the new value already assigned, before the table's <c>OnValidate</c>. A subscriber that throws rejects the
+    /// change: the field gets its value back and the error is shown next to it. Receives the field name like <c>OnAfterValidate</c>.
     /// </summary>
     OnBeforeValidate,
     /// <summary>
-    /// Antes de renombrar una fila (cambiar su clave; 03/12/2026), con la clave nueva ya puesta en la fila; la anterior se lee con
-    /// <see cref="IDataContext.OriginalAsync{TEntity}"/>. Un suscriptor que lanza impide el cambio.
+    /// Before renaming a row (changing its key), with the new key already set on the row; read the previous one with
+    /// <see cref="IDataContext.OriginalAsync{TEntity}"/>. A subscriber that throws prevents the change.
     /// </summary>
     OnBeforeRename,
-    /// <summary>Después de renombrar, dentro de la misma transacción: las filas que la referenciaban ya llevan la clave nueva.</summary>
+    /// <summary>After renaming, inside the same transaction: the rows that referenced it already carry the new key.</summary>
     OnAfterRename,
 }
 
-/// <summary>Cuándo corre un suscriptor de una acción de página (03/12/2026).</summary>
+/// <summary>When a page action subscriber runs.</summary>
 public enum ActionEvent
 {
-    /// <summary>Antes del método de la acción, ya comprobados el permiso y la disponibilidad. Puede sustituirla con <see cref="HandledEvent.Handled"/>.</summary>
+    /// <summary>Before the action method, after permission and availability checks. It can replace the action with <see cref="HandledEvent.Handled"/>.</summary>
     OnBefore,
-    /// <summary>Después del método de la acción (también si un suscriptor la sustituyó), antes de confirmar.</summary>
+    /// <summary>After the action method (also when a subscriber replaced it), before committing.</summary>
     OnAfter,
 }
 
 /// <summary>
-/// Un evento que un suscriptor puede dar por resuelto (03/12/2026): pone <see cref="Handled"/> a <c>true</c> y el
-/// despachador no llama a los siguientes suscriptores; el publicador lo mira para no hacer lo suyo. Es una clase para que
-/// el publicador vea lo que cambian los suscriptores.
+/// An event a subscriber can mark as handled: it sets <see cref="Handled"/> to <c>true</c> and the dispatcher does not
+/// call the remaining subscribers; the publisher checks it to skip its own logic. It is a class so the publisher sees
+/// what subscribers change.
 /// <code>
 /// var e = new OnBeforeCalcDiscount { Line = line };
 /// await events.PublishAsync(e);
@@ -54,9 +54,9 @@ public abstract class HandledEvent : IIntegrationEvent
 }
 
 /// <summary>
-/// Lo que recibe un suscriptor de una acción de página (<see cref="ActionEvent"/>): la página, la acción y
-/// <see cref="HandledEvent.Handled"/>. En <see cref="ActionEvent.OnBefore"/>, marcarlo sustituye la acción: su método no
-/// corre, los suscriptores <see cref="ActionEvent.OnAfter"/> sí.
+/// What a page action subscriber (<see cref="ActionEvent"/>) receives: the page, the action and
+/// <see cref="HandledEvent.Handled"/>. In <see cref="ActionEvent.OnBefore"/>, setting it replaces the action: its method
+/// does not run, the <see cref="ActionEvent.OnAfter"/> subscribers do.
 /// </summary>
 public sealed class PageActionEvent(Type pageType, string actionName, ActionEvent when) : HandledEvent
 {
@@ -66,32 +66,32 @@ public sealed class PageActionEvent(Type pageType, string actionName, ActionEven
 }
 
 /// <summary>
-/// Marca un método como suscriptor de un evento. El método es público, de instancia
-/// (la clase se crea por inyección de dependencias en cada evento) o estático, devuelve <c>void</c>, <c>Task</c> o
-/// <c>ValueTask</c>, y recibe en el orden que quiera: la fila (del tipo de la tabla, o <see cref="TableEntity"/>), el
-/// objeto del evento (<see cref="IIntegrationEvent"/>), <c>string fieldName</c> en <see cref="TableEvent.OnAfterValidate"/>,
-/// <see cref="IDataContext"/>, <c>ICurrentUser</c>, <c>CancellationToken</c> o cualquier servicio registrado por una
-/// extensión. Corre dentro de la transacción del publicador: si lanza, se revierte todo y el error llega al usuario.
+/// Marks a method as an event subscriber. The method is public, either instance (the class is created through
+/// dependency injection for each event) or static, returns <c>void</c>, <c>Task</c> or <c>ValueTask</c>, and takes, in
+/// any order: the row (of the table type, or <see cref="TableEntity"/>), the event object
+/// (<see cref="IIntegrationEvent"/>), <c>string fieldName</c> in <see cref="TableEvent.OnAfterValidate"/>,
+/// <see cref="IDataContext"/>, <c>ICurrentUser</c>, <c>CancellationToken</c> or any service registered by an extension.
+/// It runs inside the publisher's transaction: if it throws, everything rolls back and the error reaches the user.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false, AllowMultiple = true)]
 public sealed class EventSubscriberAttribute : Attribute
 {
-    /// <summary>Suscribe un evento de tabla.</summary>
+    /// <summary>Subscribes to a table event.</summary>
     public EventSubscriberAttribute(Type tableType, TableEvent tableEvent)
     {
         TableType = tableType;
         Event = tableEvent;
     }
 
-    /// <summary>Suscribe un evento de integración: el tipo del evento es el del parámetro <see cref="IIntegrationEvent"/> del método.</summary>
+    /// <summary>Subscribes to an integration event: the event type is that of the method's <see cref="IIntegrationEvent"/> parameter.</summary>
     public EventSubscriberAttribute() { }
 
     /// <summary>
-    /// Suscribe una acción de página (03/12/2026): <c>[EventSubscriber(typeof(CustomerCard), nameof(CustomerCard.Block), ActionEvent.OnBefore)]</c>.
-    /// Vale para las acciones de la página y las que le añade una clase con <c>[ExtendsPage]</c> de cualquier extensión. El
-    /// método recibe, en el orden que quiera, lo mismo que la acción (la fila, <c>IQueryable&lt;T&gt;</c> con la selección,
-    /// <c>ActionContext&lt;T&gt;</c>, <c>IDataContext</c>, <c>ICurrentUser</c>, <c>CancellationToken</c>, servicios) y
-    /// <see cref="PageActionEvent"/>. Corre en la transacción de la acción.
+    /// Subscribes to a page action: <c>[EventSubscriber(typeof(CustomerCard), nameof(CustomerCard.Block), ActionEvent.OnBefore)]</c>.
+    /// Works for the page's actions and those added by an <c>[ExtendsPage]</c> class from any extension. The method takes,
+    /// in any order, the same as the action (the row, <c>IQueryable&lt;T&gt;</c> with the selection,
+    /// <c>ActionContext&lt;T&gt;</c>, <c>IDataContext</c>, <c>ICurrentUser</c>, <c>CancellationToken</c>, services) and
+    /// <see cref="PageActionEvent"/>. It runs in the action's transaction.
     /// </summary>
     public EventSubscriberAttribute(Type pageType, string actionName, ActionEvent actionEvent)
     {
@@ -103,42 +103,42 @@ public sealed class EventSubscriberAttribute : Attribute
     public Type? TableType { get; }
     public TableEvent? Event { get; }
 
-    /// <summary>La página de la acción suscrita, o null.</summary>
+    /// <summary>The page of the subscribed action, or null.</summary>
     public Type? PageType { get; }
 
-    /// <summary>El nombre del método de la acción suscrita (<c>nameof</c>), o null.</summary>
+    /// <summary>The method name of the subscribed action (<c>nameof</c>), or null.</summary>
     public string? ActionName { get; }
 
-    /// <summary>Antes o después de la acción suscrita, o null.</summary>
+    /// <summary>Before or after the subscribed action, or null.</summary>
     public ActionEvent? ActionEvent { get; }
 
-    /// <summary>En <see cref="TableEvent.OnBeforeValidate"/> y <see cref="TableEvent.OnAfterValidate"/>, solo cuando cambia este campo (nombre de la propiedad); null, cualquiera.</summary>
+    /// <summary>In <see cref="TableEvent.OnBeforeValidate"/> and <see cref="TableEvent.OnAfterValidate"/>, only when this field changes (property name); null means any field.</summary>
     public string? Field { get; init; }
 }
 
 /// <summary>
-/// Un evento de integración propio de una extensión: un record o clase con los datos
-/// que ve el suscriptor. El publicador lo lanza con <see cref="IEventPublisher.PublishAsync{TEvent}"/>; los suscriptores de
-/// cualquier extensión instalada lo reciben en orden de dependencias y dentro de la misma transacción.
+/// An extension's own integration event: a record or class with the data the subscriber sees. The publisher raises it
+/// with <see cref="IEventPublisher.PublishAsync{TEvent}"/>; subscribers from any installed extension receive it in
+/// dependency order and inside the same transaction.
 /// </summary>
 public interface IIntegrationEvent
 {
 }
 
-/// <summary>Publica eventos de integración. Se recibe por inyección en acciones, suscriptores, jobs y servicios.</summary>
+/// <summary>Publishes integration events. Injected into actions, subscribers, jobs and services.</summary>
 public interface IEventPublisher
 {
     /// <summary>
-    /// Llama a los suscriptores del evento, uno a uno, en la transacción actual. Con un <see cref="HandledEvent"/>, se
-    /// detiene en el primero que lo marca como resuelto.
+    /// Calls the event's subscribers one by one in the current transaction. With a <see cref="HandledEvent"/>, it stops at
+    /// the first one that marks it as handled.
     /// </summary>
     Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default) where TEvent : IIntegrationEvent;
 }
 
 /// <summary>
-/// Se publica al terminar «Copy company» (20/11/2026): los datos de
-/// <see cref="Source"/> ya están en <see cref="Target"/> (en su misma transacción). Los pasos de instalación por empresa
-/// no se ejecutan en una copia; un suscriptor ajusta lo suyo aquí (vaciar un contador, quitar algo que no debe copiarse).
-/// Se suscribe con <c>[EventSubscriber] Task M(CompanyCopied e, IDataContext data)</c>; <c>data</c> trabaja en la empresa nueva.
+/// Published when "Copy company" finishes: the data of <see cref="Source"/> is already in <see cref="Target"/> (in the
+/// same transaction). Per-company install steps do not run on a copy; a subscriber adjusts its own data here (resetting a
+/// counter, removing something that must not be copied).
+/// Subscribe with <c>[EventSubscriber] Task M(CompanyCopied e, IDataContext data)</c>; <c>data</c> works in the new company.
 /// </summary>
 public sealed record CompanyCopied(string Source, string Target) : IIntegrationEvent;

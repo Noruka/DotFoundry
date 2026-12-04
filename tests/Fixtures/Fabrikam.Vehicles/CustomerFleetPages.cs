@@ -4,8 +4,8 @@ using DotFoundry.Pages;
 namespace Fabrikam.Vehicles;
 
 /// <summary>
-/// Una extensión de página con disposición: añade a la ficha de cliente (de Acme) un grupo con los campos de la
-/// extensión de tabla y coloca uno de ellos detrás de un campo de la propia ficha.
+/// A page extension with layout: adds to (Acme's) customer card a group with the table extension's fields and places
+/// one of them after a field of the card itself.
 /// </summary>
 [ExtendsPage(typeof(CustomerCard))]
 public class CustomerCardFleet : PageExtension<Customer>
@@ -20,12 +20,12 @@ public class CustomerCardFleet : PageExtension<Customer>
         });
     }
 
-    /// <summary>Las acciones también pueden ir en la misma clase: esta abre la lista de vehículos desde la ficha de cliente.</summary>
+    /// <summary>Actions can live in the same class: this one opens the vehicle list from the customer card.</summary>
     [PageAction("Vehicles", Icon = "car", Area = ActionArea.Related)]
     public void OpenVehicles(ActionContext<Customer> context) => context.Open<VehicleList>();
 }
 
-/// <summary>A la lista de clientes le añade una columna de la extensión de tabla y la ofrece en el panel de filtros.</summary>
+/// <summary>Adds a table extension column to the customer list and offers it in the filter pane.</summary>
 [ExtendsPage(typeof(CustomerList))]
 public class CustomerListFleet : PageExtension<Customer>
 {

@@ -7,12 +7,12 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Las consultas declarativas (03/12/2026, punto 3.5 del repaso): cada <see cref="QueryDefinition{TRow}"/> se compila como una
-/// tabla de solo lectura (su fila) con un <see cref="QueryMetadata"/>. Códigos <c>DF0270</c>–<c>DF0278</c>.
+/// Declarative queries: each <see cref="QueryDefinition{TRow}"/> compiles as a
+/// read-only table (its row) with a <see cref="QueryMetadata"/>. Codes <c>DF0270</c>–<c>DF0278</c>.
 /// </summary>
 public static partial class MetadataCompiler
 {
-    /// <summary>Cuántos elementos de datos admite una consulta (la capa de datos los lleva en una fila intermedia de ese tamaño).</summary>
+    /// <summary>How many data items a query allows (the data layer carries them in an intermediate row of that size).</summary>
     public const int MaxQueryDataItems = 8;
 
     private static readonly HashSet<Type> NumericTypes = [typeof(int), typeof(long), typeof(short), typeof(decimal), typeof(double), typeof(float)];
@@ -24,7 +24,7 @@ public static partial class MetadataCompiler
     private static IEnumerable<Type> QueryRowTypes(Assembly assembly) =>
         SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(QueryRow).IsAssignableFrom(t));
 
-    /// <summary>Las consultas de todas las extensiones, cuando ya están todas las tablas: se añaden a <paramref name="tables"/> como filas.</summary>
+    /// <summary>The queries of all extensions, once all tables exist: added to <paramref name="tables"/> as rows.</summary>
     private static void CompileQueries(List<ExtensionMetadata> extensions, List<TableMetadata> tables, Dictionary<Type, TableMetadata> tablesByType,
         Dictionary<string, Assembly> typeNames, List<MetadataError> errors)
     {
@@ -81,7 +81,7 @@ public static partial class MetadataCompiler
         if (rowType.Assembly != type.Assembly)
             Error(MetadataErrorCodes.InvalidQueryRow, $"its row {rowType.Name} is declared in another assembly; declare it next to the query.");
 
-        // Los campos: SystemId (la clave, que calcula la capa de datos) y una propiedad por columna o campo de filtro.
+        // The fields: SystemId (the key, computed by the data layer) and one property per column or filter field.
         var filterFields = layout.FilterFields.Select(f => f.Field.Name).ToHashSet(StringComparer.Ordinal);
         var fields = new List<FieldMetadata>();
         var systemId = typeof(TableEntity).GetProperty(nameof(TableEntity.SystemId))!;
@@ -120,7 +120,7 @@ public static partial class MetadataCompiler
     {
         void Error(string code, string message) => errors.Add(new(code, $"Query '{type.Name}': {message}", type.FullName));
 
-        // Los elementos de datos: el primero es el From; cada Join cuelga de uno anterior.
+        // The data items: the first is the From; each Join hangs off an earlier one.
         var items = new List<QueryDataItemMetadata>();
         if (layout.DataItems.Count == 0)
             Error(MetadataErrorCodes.InvalidQueryDataItem, "it reads no table; start with q.From<T>().");
@@ -181,7 +181,7 @@ public static partial class MetadataCompiler
         }
         QueryDataItemMetadata? Item(int? index) => index is { } i ? items.FirstOrDefault(d => d.Index == i) : null;
 
-        // Las columnas: cada propiedad de la fila, una vez, con un origen de su tipo.
+        // The columns: each row property, once, with a source of its type.
         var columns = new List<QueryColumnMetadata>();
         foreach (var column in layout.Columns)
         {
@@ -276,17 +276,17 @@ public static partial class MetadataCompiler
         return new QueryMetadata(type, items, columns, filterFields, having, order, layout.Top is > 0 ? layout.Top : null);
     }
 
-    /// <summary>Un campo de la tabla que es columna de PostgreSQL (ni calculado, ni de extensión, ni JSON), o null.</summary>
+    /// <summary>A table field that is a PostgreSQL column (not calculated, extension or JSON), or null.</summary>
     private static FieldMetadata? Column(TableMetadata table, PropertyInfo property)
         => table.FindField(property) is { IsStored: true, IsExtensionField: false } field && NotNull(field.ClrType) != typeof(System.Text.Json.JsonDocument) && NotNull(field.ClrType) != typeof(byte[]) ? field : null;
 
-    /// <summary>Por qué una columna de tipo <paramref name="column"/> no puede calcularse así desde <paramref name="source"/>, o null.</summary>
+    /// <summary>Why a column of type <paramref name="column"/> cannot be computed this way from <paramref name="source"/>, or null.</summary>
     private static string? ColumnProblem(QueryColumnMethod method, DatePart? part, Type column, Type source, bool optional)
     {
         var target = NotNull(column);
         var from = NotNull(source);
         var nullable = !column.IsValueType || Nullable.GetUnderlyingType(column) is not null;
-        // De un elemento que puede faltar, o de un campo anulable, el valor puede ser nulo.
+        // From an item that can be missing, or a nullable field, the value can be null.
         var mayBeNull = optional || Nullable.GetUnderlyingType(source) is not null;
         switch (method)
         {
@@ -310,8 +310,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las páginas sobre una consulta (<c>DF0276</c>): listas, subpáginas de lista, FactBoxes y páginas API de solo lectura; y el
-    /// drill-down de cualquier lista (<c>DF0278</c>).
+    /// The pages over a query (<c>DF0276</c>): lists, list subpages, FactBoxes and read-only API pages; and the
+    /// drill-down of any list (<c>DF0278</c>).
     /// </summary>
     private static void ValidateQueryPages(IEnumerable<PageMetadata> pages, Dictionary<Type, PageMetadata> pagesByType, List<MetadataError> errors)
     {

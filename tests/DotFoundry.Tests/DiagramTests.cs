@@ -14,7 +14,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Páginas de diagrama (10/10/2026): su compilación y validación, la colocación de los nodos y el servicio de nodos, enlaces y posiciones.</summary>
+/// <summary>
+/// Diagram pages: compilation, validation, node placement and the service for nodes, links and positions.
+/// </summary>
 public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(ExtensionCatalog).Assembly, typeof(Customer).Assembly);
@@ -65,9 +67,9 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         Assert.Equal(nameof(Customer.No), MetadataCompiler.DiagramKey(page.Table, diagram)!.Property.Name);
         Assert.Equal([typeof(CustomerDetailsFactBox)], page.Layout.Parts.Select(p => p.PartPageType));
         Assert.Equal(["ContactedToday", "OpenLinks"], page.Actions.Select(a => a.Name));
-        // Las tablas de la muestra siguen compilando con la nueva de enlaces y sus claves foráneas.
+        // The sample tables still compile with the new links table and its foreign keys.
         Assert.Equal(2, Links.Relations.Count());
-        // La tabla de sistema de posiciones es por empresa con clave (diagrama, nodo).
+        // The positions system table is per company, keyed by (diagram, node).
         var positions = Model.Table(typeof(DiagramNodePosition));
         Assert.Equal(["company_name", "diagram", "node"], positions.PrimaryKey.Select(f => f.Name));
     }
@@ -105,11 +107,11 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
             public class Edge : TableEntity { public string Source { get; set; } = ""; public string Target { get; set; } = ""; }
             public class ItemDiagram : DiagramPage<Item> { protected override void Build(DiagramBuilder<Item> d) { d.Title(i => i.Name); d.Links<Edge>(e => e.Source, e => e.Target); } }
             """);
-        // Edge sin [Table] también es DF0001; aquí interesa el error del diagrama.
+        // Edge without [Table] is also DF0001; the diagram error is what matters here.
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(missingLinkTable)).Errors;
         Assert.Contains(errors, e => e.Code == MetadataErrorCodes.InvalidDiagramLink && e.Message.Contains("not an installed table"));
 
-        // Un campo padre del tipo de la clave compila; un diagrama con Key(...) explícita sobre una clave compuesta también.
+        // A parent field of the key's type compiles; so does a diagram with explicit Key(...) on a composite key.
         var parent = DynamicAssembly.Compile("d.five", """
             [Table("unit")] public class Unit : TableEntity { [Key, Field("code")] public string Code { get; set; } = ""; [Field("name")] public string Name { get; set; } = ""; [Field("parent")] public string? Parent { get; set; } }
             public class OrgChart : DiagramPage<Unit> { protected override void Build(DiagramBuilder<Unit> d) { d.Title(u => u.Name); d.Parent(u => u.Parent); d.Arrangement(DiagramArrangement.Grid); } }
@@ -118,7 +120,7 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         var chart = model.Pages.Single();
         Assert.Equal("Parent", chart.Layout.Diagram!.Parent!.Name);
         Assert.Null(chart.Layout.Diagram.Links);
-        Assert.False(chart.Layout.Diagram.Editable, "sin tabla de enlaces no hay edición");
+        Assert.False(chart.Layout.Diagram.Editable, "without a links table there is no editing");
     }
 
     [Fact]
@@ -154,7 +156,7 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         Assert.False(chart.Editable);
         Assert.True(chart.DeletableLinks);
         Assert.True(chart.EditableLinks);
-        // La separación con la que se colocan los nodos sigue a la declaración: nodo estrecho con dos líneas, capas de arriba abajo.
+        // Node spacing follows the declaration: a narrow node with two lines, layers from top to bottom.
         var spacing = DiagramSpacing.For(chart);
         Assert.Equal((192d, 78d, 10d, 1000d, DiagramDirection.TopToBottom), (spacing.NodeWidth, spacing.NodeHeight, spacing.NodeGap, spacing.LayerGap, spacing.Direction));
     }
@@ -163,7 +165,7 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
     public void Arranger_layers_nodes_along_the_links_and_falls_back_to_a_grid()
     {
         var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid(); var d = Guid.NewGuid(); var e = Guid.NewGuid();
-        // a → b → d, a → c → d, e suelto; b y c en la misma capa, d en la tercera.
+        // a → b → d, a → c → d, e on its own; b and c in the same layer, d in the third.
         var layered = DiagramArranger.Arrange([a, b, c, d, e], [(a, b), (a, c), (b, d), (c, d)], DiagramArrangement.Layered);
         Assert.Equal(5, layered.Count);
         Assert.Equal(0, layered[a].X);
@@ -172,12 +174,12 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         Assert.NotEqual(layered[b].Y, layered[c].Y);
         Assert.Equal(0, layered[e].X);
 
-        // Un ciclo no cuelga y cada nodo tiene posición.
+        // A cycle does not hang and every node gets a position.
         var cycle = DiagramArranger.Arrange([a, b, c], [(a, b), (b, c), (c, a)], DiagramArrangement.Layered);
         Assert.Equal(3, cycle.Count);
         Assert.Equal(3, cycle.Values.Select(p => p.X).Distinct().Count());
 
-        // Sin enlaces, o pidiendo rejilla, los nodos van en filas y columnas por su orden.
+        // Without links, or when a grid is requested, nodes go in rows and columns by their order.
         var grid = DiagramArranger.Arrange([a, b, c, d, e], [], DiagramArrangement.Layered);
         Assert.Equal(new DiagramPoint(0, 0), grid[a]);
         var spacing = DiagramSpacing.Default;
@@ -185,7 +187,7 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         Assert.Equal(new DiagramPoint(0, spacing.NodeHeight + spacing.NodeGap), grid[d]);
         Assert.Empty(DiagramArranger.Arrange([], [], DiagramArrangement.Grid));
 
-        // De arriba abajo, con la separación de la página: las capas son filas y la capa más corta se centra bajo la más larga.
+        // Top to bottom, with the page's spacing: layers are rows and the shortest layer is centered under the longest.
         var custom = new DiagramSpacing(200, 100, 20, 80, DiagramDirection.TopToBottom);
         var down = DiagramArranger.Arrange([a, b, c, d], [(a, b), (a, c), (b, d), (c, d)], DiagramArrangement.Layered, custom);
         Assert.Equal(0, down[a].Y);
@@ -214,11 +216,11 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         Assert.True(data.CanEditLinks);
         var link = Assert.Single(data.Links);
         Assert.Equal((data.Nodes[0].Entity.SystemId, data.Nodes[1].Entity.SystemId, "Supplier"), (link.From, link.To, link.Label));
-        // D001 → D002 en capas; D003 suelto en la primera capa.
+        // D001 → D002 in layers; D003 on its own in the first layer.
         Assert.True(data.Positions[link.To].X > data.Positions[link.From].X);
         Assert.Equal(0, data.Positions[data.Nodes[2].Entity.SystemId].X);
 
-        // Las posiciones se guardan por nodo y vuelven al cargar; borrarlas devuelve la colocación automática.
+        // Positions are stored per node and come back on load; deleting them restores automatic placement.
         var first = data.Nodes[0].Entity.SystemId;
         await service.SavePositionsAsync(Network, new Dictionary<Guid, DiagramPoint> { [first] = new(120, 40) });
         await service.SavePositionsAsync(Network, new Dictionary<Guid, DiagramPoint> { [first] = new(130, 45) });
@@ -229,7 +231,7 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         data = await service.LoadAsync(Network, [new ListFilter(nameof(Customer.No), ListOperator.StartsWith, "D00")]);
         Assert.Null(data.Nodes[0].Saved);
 
-        // Crear un enlace escribe la fila con los campos clave; borrarlo la quita; uno de un nodo a sí mismo lo rechaza OnInsert.
+        // Creating a link writes the row with the key fields; deleting it removes it; OnInsert rejects a self-link.
         var created = await service.AddLinkAsync(Network, data.Nodes[1].Entity, data.Nodes[2].Entity);
         var row = Assert.IsType<CustomerLink>(created);
         Assert.Equal(("D002", "D003"), (row.FromNo, row.ToNo));
@@ -240,7 +242,7 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         data = await service.LoadAsync(Network, [new ListFilter(nameof(Customer.No), ListOperator.StartsWith, "D00")]);
         Assert.Single(data.Links);
 
-        // Sin leer la tabla de enlaces no hay enlaces ni edición; sin leer la de nodos, nada.
+        // Without read access to the links table there are no links or editing; without the nodes table, nothing.
         var noLinks = new DenyTables(typeof(CustomerLink));
         var restricted = new DiagramService(Db, new TableService(Db, Clock, noLinks), new MetadataModelProvider(Model), noLinks);
         data = await restricted.LoadAsync(Network, [new ListFilter(nameof(Customer.No), ListOperator.StartsWith, "D00")]);
@@ -251,14 +253,14 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
         var noCustomers = new DenyTables(typeof(Customer));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => new DiagramService(Db, new TableService(Db, Clock, noCustomers), new MetadataModelProvider(Model), noCustomers).LoadAsync(Network));
 
-        // MaxNodes corta y lo dice.
+        // MaxNodes truncates and says so.
         await tables.SaveAsync(Links, new CustomerLink { FromNo = "D003", ToNo = "D001" }, null);
         var small = Network with { Layout = Network.Layout with { Diagram = Network.Layout.Diagram! with { MaxNodes = 2 } } };
         data = await service.LoadAsync(small, [new ListFilter(nameof(Customer.No), ListOperator.StartsWith, "D00")]);
         Assert.Equal(2, data.Nodes.Count);
         Assert.True(data.Truncated);
         Assert.Equal(3, data.Total);
-        Assert.Single(data.Links); // el enlace hacia D003, fuera del diagrama, no se pinta
+        Assert.Single(data.Links); // the link to D003, outside the diagram, is not drawn
     }
 
     private sealed class Factory(PostgresFixture pg, MetadataModel model, TimeProvider time) : IDbContextFactory<PlatformDbContext>

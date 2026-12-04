@@ -1,9 +1,8 @@
 @using System.Globalization
 @*
-    Barra de totales bajo una lista (13/11/2026): un
-    BbItem por columna con Total() (la suma, la media, el mínimo o el máximo de todas las filas que cumplen los filtros,
-    calculados en SQL) y, si la página lo pide con ShowCount(), el recuento. Con filas marcadas, debajo de cada total va el
-    de la selección. Solo se pinta si la página declara algún total.
+    Totals bar under a list: one BbItem per column with Total() (the sum, average, minimum or maximum of all rows
+    matching the filters, computed in SQL) and, if the page asks for it with ShowCount(), the count. With rows marked,
+    each total shows the selection's total below it. Rendered only if the page declares some total.
 *@
 @if (Totals.Count > 0 || Count is not null)
 {
@@ -41,18 +40,20 @@
 }
 
 @code {
-    /// <summary>Una columna con total: su campo, cómo se resume y cómo se pinta.</summary>
+    /// <summary>A column with a total: its field, how it is summarized and how it renders.</summary>
     public sealed record Total(FieldMetadata Field, PageFieldLayout Column, string Caption)
     {
         public TotalKind Kind => Column.Total ?? TotalKind.Sum;
     }
 
     [Parameter, EditorRequired] public IReadOnlyList<Total> Totals { get; set; } = [];
-    /// <summary>Los totales del filtro, en el orden de <see cref="Totals"/>.</summary>
+    /// <summary>The filter's totals, in the order of <see cref="Totals"/>.</summary>
     [Parameter] public IReadOnlyList<decimal?> Values { get; set; } = [];
-    /// <summary>Los de las filas marcadas, o null si no hay selección (o es «todas las que coinciden», que es el filtro).</summary>
+    /// <summary>
+    /// The marked rows' totals, or null if there is no selection (or it is "all matching", which is the filter).
+    /// </summary>
     [Parameter] public IReadOnlyList<decimal?>? Selection { get; set; }
-    /// <summary>El recuento (ShowCount); null, no se muestra; negativo, aún contando.</summary>
+    /// <summary>The count (ShowCount); null means hidden; negative means still counting.</summary>
     [Parameter] public int? Count { get; set; }
     [Parameter] public int? SelectedCount { get; set; }
     [Parameter] public bool Loading { get; set; }
@@ -65,7 +66,9 @@
         _ => total.Caption,
     };
 
-    /// <summary>Con el formato de la columna; si no tiene, enteros sin decimales (salvo la media) y el resto con dos.</summary>
+    /// <summary>
+    /// With the column's format; without one, integers with no decimals (except the average) and the rest with two.
+    /// </summary>
     private static string Format(Total total, decimal? value)
     {
         if (value is null) return "—";

@@ -11,7 +11,10 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Entornos como bases de datos: arranque con el entorno por defecto, crear, copiar y borrar desde el plano de control, y empresas.</summary>
+/// <summary>
+/// Environments as databases: startup with the default environment, create, copy and delete from the control plane,
+/// and companies.
+/// </summary>
 public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]
@@ -23,7 +26,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         var registry = await PlatformServices.StartAsync(provider);
         var provisioner = provider.GetRequiredService<EnvironmentProvisioner>();
 
-        // Arranque con el plano de control vacío: cliente y entorno de producción por defecto, con su primera empresa.
+        // Startup with an empty control plane: default customer and production environment, with its first company.
         var production = Assert.Single(registry.Environments);
         Assert.Equal("production", production.Name);
         Assert.Same(production, registry.Default);
@@ -36,14 +39,14 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
             Assert.Equal("Main", await session.ServiceProvider.GetRequiredService<CompanyService>().ResolveAsync("missing"));
         }
 
-        // Una fila en producción, para ver que la copia la trae y el entorno nuevo no.
+        // A row in production, to check that the copy brings it and the new environment does not.
         await using (var session = PlatformServices.Session(provider, production, "Main"))
         {
             var factory = session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
             await using var context = await factory.CreateDbContextAsync();
             context.Add(new Customer { No = "P001", Name = "Only in production" });
             await context.SaveChangesAsync();
-            // Y un archivo: la copia del entorno copia también su prefijo del almacenamiento.
+            // And a file: copying the environment also copies its storage prefix.
             var customer = await context.Set<Customer>().SingleAsync();
             await session.ServiceProvider.GetRequiredService<DotFoundry.Files.IFileStorage>().AttachAsync(customer, "contract.txt", "text/plain", new MemoryStream("signed"u8.ToArray()));
         }
@@ -51,7 +54,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         await using var control = PlatformServices.Session(provider, registry.ControlPlane, company: null);
         var service = control.ServiceProvider.GetRequiredService<ControlPlaneService>();
 
-        // Cliente nuevo y validación de nombres.
+        // New customer and name validation.
         await service.SaveCustomerAsync("Acme", "Acme Corp", "it@acme.example");
         var acme = Assert.Single(await service.ListCustomersAsync(), c => c.Code == "acme");
         Assert.Equal("Acme Corp", acme.Name);
@@ -61,7 +64,8 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         await Assert.ThrowsAsync<PlatformException>(() => service.RequestCreateAsync("nobody", "x-env", EnvironmentType.Sandbox, "CRONUS"));
         await Assert.ThrowsAsync<PlatformException>(() => service.DeleteCustomerAsync("default"));
 
-        // Crear: la pantalla registra la fila y el job (aquí a mano) crea la base de datos con su primera empresa.
+        // Create: the screen registers the row and the job (run by hand here) creates the database with its first
+        // company.
         var requested = await service.RequestCreateAsync("acme", "Acme-Sandbox", EnvironmentType.Sandbox, "CRONUS");
         Assert.Equal("acme-sandbox", requested.Name);
         Assert.Equal(EnvironmentState.Creating, requested.State);
@@ -80,8 +84,8 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
             Assert.Equal(["CRONUS"], (await context.Set<Company>().ToListAsync()).Select(c => c.Name));
         }
 
-        // Un GUID como código de cliente, escrito de cualquier forma: queda en minúsculas
-        // con guiones, su entorno tiene una base de datos de nombre válido y la dirección /{tenant}/{entorno} lo encuentra.
+        // A GUID as customer code, written in any form: it is stored lowercase with hyphens, its environment gets a
+        // database with a valid name and the /{tenant}/{environment} address finds it.
         const string tenantId = "77f3b87b-3ce3-472c-b539-8f7f349b4feb";
         await service.SaveCustomerAsync("{77F3B87B-3CE3-472C-B539-8F7F349B4FEB}", "Contoso", null);
         Assert.Single(await service.ListCustomersAsync(), c => c.Code == tenantId);
@@ -103,7 +107,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         await service.DeleteCustomerAsync(tenantId.ToUpperInvariant());
         Assert.DoesNotContain(await service.ListCustomersAsync(), c => c.Code == tenantId);
 
-        // Copiar producción a un sandbox: los datos y las empresas viajan.
+        // Copy production to a sandbox: data and companies travel along.
         var copyRequested = await service.RequestCopyAsync("production", "production-copy", EnvironmentType.Sandbox);
         Assert.Equal(EnvironmentState.Copying, copyRequested.State);
         Assert.Equal("production", copyRequested.CopiedFrom);
@@ -124,7 +128,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         Assert.Contains("(1 files)", copy.Environment.StatusMessage);
         var blobs = provider.GetRequiredService<DotFoundry.Runtime.Storage.IBlobStore>();
         var copyPrefix = DotFoundry.Runtime.Storage.FileStorage.EnvironmentPrefix(copy.Environment.DatabaseName);
-        // Y el original sigue funcionando después de cerrar sus conexiones para la copia.
+        // And the original keeps working after its connections were closed for the copy.
         await using (var session = PlatformServices.Session(provider, production, "Main"))
         {
             await using var context = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync();
@@ -132,7 +136,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         }
         await Assert.ThrowsAsync<PlatformException>(() => service.RequestCopyAsync("nope", "x", EnvironmentType.Sandbox));
 
-        // Borrar: desaparece de las sesiones, la base de datos y el plano de control.
+        // Delete: it disappears from the sessions, the database and the control plane.
         await service.RequestDeleteAsync("production-copy");
         await provisioner.DeleteAsync("production-copy");
         Assert.Null(registry.Find("production-copy"));
@@ -148,8 +152,8 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         }
         await Assert.ThrowsAsync<PlatformException>(() => service.RequestDeleteAsync("production-copy"));
 
-        // La base y los archivos del entorno borrado quedan en la papelera; una copia de producción se guarda igual y las
-        // dos se eliminan pasados los días de retención (hallazgo 8 del informe de solidez).
+        // The deleted environment's database and files go to the recycle bin; a production copy is kept the same way
+        // and both are purged after the retention days.
         var snapshots = provider.GetRequiredService<EnvironmentSnapshots>();
         var trash = Assert.Single(await snapshots.ListAsync(), s => s.Kind == SnapshotKind.Trash && s.Source == copy.Environment.DatabaseName);
         Assert.Single(await blobs.ListAsync(DotFoundry.Runtime.Storage.FileStorage.EnvironmentPrefix(trash.Database)).ToListAsync());
@@ -167,7 +171,8 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         Assert.Empty(await snapshots.ListAsync());
         Assert.Empty(await blobs.ListAsync(DotFoundry.Runtime.Storage.FileStorage.EnvironmentPrefix(trash.Database)).ToListAsync());
 
-        // Otro proceso arranca: carga los entornos activos del plano de control, no crea otro por defecto.
+        // Another process starts: it loads the active environments from the control plane and does not create a
+        // default.
         await using var restarted = PlatformServices.Build(pg, clock, typeof(Customer).Assembly);
         var restartedRegistry = await PlatformServices.StartAsync(restarted);
         Assert.Equal(["acme-sandbox", "production"], restartedRegistry.Environments.Select(e => e.Name));
@@ -217,7 +222,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
             await context.SaveChangesAsync();
         }
 
-        // Borrar Second se lleva sus filas y deja las de Main; la última empresa no se borra.
+        // Deleting Second removes its rows and keeps Main's; the last company cannot be deleted.
         Assert.Equal(1, await companies.DeleteAsync("Second"));
         Assert.Equal(["Main"], (await companies.ListAsync()).Select(c => c.Name));
         await using (var context = await factory.CreateDbContextAsync())
@@ -225,7 +230,7 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
             context.CurrentCompany = null;
             var row = Assert.Single(await context.Set<Customer>().Where(c => c.No == "S001").ToListAsync());
             Assert.Equal("In Main", row.Name);
-            // La base es de toda la clase: la otra prueba cuenta las filas de producción y no debe depender del orden.
+            // The database is shared by the class: the other test counts production rows and must not depend on order.
             context.Remove(row);
             await context.SaveChangesAsync();
         }

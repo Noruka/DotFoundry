@@ -4,9 +4,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// Qué versión de cada extensión ha pasado por los pasos de instalación en este entorno (las compiladas con el host y
-/// los paquetes instalados por igual). Al aplicar un modelo se compara con la versión del ensamblado: sin fila, se instala;
-/// con una versión menor, se actualiza. Tabla compartida del entorno.
+/// Which version of each extension has gone through the install steps in this environment (extensions compiled with the
+/// host and installed packages alike). When a model is applied it is compared with the assembly version: no row means
+/// install; a lower version means upgrade. Environment-wide table.
 /// </summary>
 [Table("installed_extension", DataPerCompany = false), Caption("Installed Extension"), NoChangeLog]
 public class InstalledExtension : TableEntity
@@ -25,12 +25,12 @@ public class InstalledExtension : TableEntity
     [Field("upgraded_at"), Caption("Upgraded")]
     public DateTimeOffset? UpgradedAt { get; set; }
 
-    /// <summary>Empresas en las que ya corrió la instalación por empresa, separadas por «|», para no repetirla al reintentar.</summary>
+    /// <summary>Companies where the per-company install already ran, separated by "|", so a retry does not repeat it.</summary>
     [Field("installed_companies"), Caption("Installed Companies")]
     public string InstalledCompanies { get; set; } = string.Empty;
 }
 
-/// <summary>Una etiqueta de upgrade ejecutada (<c>UpgradeContext.SetTagAsync</c>), por extensión y, si el paso fue por empresa, por empresa.</summary>
+/// <summary>An executed upgrade tag (<c>UpgradeContext.SetTagAsync</c>), per extension and, for per-company steps, per company.</summary>
 [Table("upgrade_tag", DataPerCompany = false), Caption("Upgrade Tag"), NoChangeLog]
 public class UpgradeTag : TableEntity
 {

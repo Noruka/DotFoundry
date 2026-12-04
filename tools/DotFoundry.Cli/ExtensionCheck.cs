@@ -5,10 +5,10 @@ using DotFoundry.Metadata;
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// <c>dotnet dotfoundry check &lt;ensamblado&gt;</c> (03/12/2026, hallazgo 19 del informe de solidez): compila el modelo de una
-/// extensión ya construida con el mismo compilador de metadatos que la plataforma, así que salen todos los errores
-/// <c>DF</c> del modelo, no solo los que ve el analizador al compilar C#. Las demás extensiones de la carpeta del ensamblado
-/// (sus dependencias) entran en el modelo; la plataforma no. Devuelve 0 sin errores y 1 con ellos.
+/// <c>dotnet dotfoundry check &lt;assembly&gt;</c>: compiles the model of a built extension with the same metadata
+/// compiler as the platform, so it reports every model <c>DF</c> error, not only those the analyzer sees while compiling
+/// C#. The other extensions in the assembly's folder (its dependencies) join the model; the platform does not. Returns 0
+/// with no errors and 1 otherwise.
 /// </summary>
 public static class ExtensionCheck
 {
@@ -31,7 +31,7 @@ public static class ExtensionCheck
         if (extension.GetCustomAttribute<DotFoundry.Extensions.ExtensionAttribute>() is null)
             throw new CliException(CliErrors.CheckFailed, Texts.T("{0} has no [Extension] attribute: it is not a DotFoundry extension.", Path.GetFileName(full)));
 
-        // Las extensiones de la misma carpeta (las referenciadas se copian al compilar) son sus dependencias.
+        // Extensions in the same folder are its dependencies (referenced projects are copied there on build).
         var dependencies = Directory.EnumerateFiles(folder, "*.dll")
             .Where(f => !string.Equals(f, full, StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("DotFoundry.", StringComparison.Ordinal))
             .Select(f => TryLoad(context, f))
@@ -66,8 +66,8 @@ public static class ExtensionCheck
     }
 
     /// <summary>
-    /// Carga lo de la carpeta de la extensión, salvo DotFoundry.Sdk y lo demás de la plataforma, que son los de la
-    /// herramienta: así los atributos son los mismos tipos que lee el compilador.
+    /// Loads assemblies from the extension's folder except DotFoundry.Sdk and the rest of the platform, which come from
+    /// the tool, so the attributes are the same types the compiler reads.
     /// </summary>
     private sealed class FolderLoadContext(string folder) : AssemblyLoadContext("dotfoundry-check")
     {

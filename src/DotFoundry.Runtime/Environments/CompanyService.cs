@@ -7,15 +7,15 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Environments;
 
 /// <summary>
-/// Las empresas del entorno de la sesión: listar, crear y borrar (borrar una
-/// empresa borra sus filas en todas las tablas por empresa del entorno). Trabaja sin filtro de empresa.
+/// The companies of the session's environment: list, create and delete (deleting a company deletes its rows in every
+/// per-company table of the environment). Works without a company filter.
 /// </summary>
 public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory, EnvironmentAccessor session, Extensibility.ExtensionLifecycleRunner lifecycles)
 {
     public async Task<IReadOnlyList<Company>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        // Solo las que se pueden usar: una copia en curso o fallida no se abre ni se elige (20/11/2026).
+        // Only usable ones: a copy in progress or failed is neither opened nor selected.
         return await context.Set<Company>().AsNoTracking().Where(c => c.Status == CompanyStatus.Active).OrderBy(c => c.Name).ToListAsync(cancellationToken);
     }
 
@@ -30,12 +30,12 @@ public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory,
             throw new PlatformException(T("A company named '{0}' already exists in this environment.", name));
         scope.Context.Add(company);
         await scope.CompleteAsync(cancellationToken);
-        // Los pasos de instalación por empresa de todas las extensiones del entorno (datos iniciales, configuración).
+        // Per-company install steps of all extensions in the environment (initial data, setup).
         await lifecycles.CompanyCreatedAsync(session.Current, name, cancellationToken);
         return company;
     }
 
-    /// <summary>Borra la empresa y todos sus datos; la última empresa activa del entorno no se puede borrar (una copia fallida, sí).</summary>
+    /// <summary>Deletes the company and all its data; the environment's last active company cannot be deleted (a failed copy can).</summary>
     public async Task<int> DeleteAsync(string name, CancellationToken cancellationToken = default)
     {
         await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);
@@ -46,7 +46,7 @@ public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory,
         if (company.Status == CompanyStatus.Active && await context.Set<Company>().CountAsync(c => c.Status == CompanyStatus.Active, cancellationToken) == 1)
             throw new PlatformException(T("The last company of an environment cannot be deleted."));
         var deleted = 0;
-        // Las que referencian, antes que las referenciadas: si no, la clave foránea entre dos tablas de la empresa lo impide.
+        // Referencing tables before referenced ones: otherwise the foreign key between two company tables blocks it.
         foreach (var table in CompanyCopier.InDependencyOrder(context.Metadata, _ => true).Where(t => t.Extends is null).Reverse())
             deleted += await context.Query(table).Where(e => e.CompanyName == name).ExecuteDeleteAsync(cancellationToken);
         context.Remove(company);
@@ -54,7 +54,7 @@ public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory,
         return deleted;
     }
 
-    /// <summary>La empresa con la que entra una sesión: la pedida si existe; si no, la primera del entorno; null si no hay ninguna.</summary>
+    /// <summary>The company a session enters with: the requested one if it exists; otherwise the environment's first; null if there is none.</summary>
     public async Task<string?> ResolveAsync(string? requested, CancellationToken cancellationToken = default)
     {
         var companies = await ListAsync(cancellationToken);
@@ -63,6 +63,6 @@ public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory,
         return companies.FirstOrDefault()?.Name;
     }
 
-    /// <summary>Nombre visible de la empresa actual de la sesión.</summary>
+    /// <summary>Display name of the session's current company.</summary>
     public string? CurrentCompany => session.CompanyName;
 }

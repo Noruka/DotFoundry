@@ -5,7 +5,9 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Acme.Customers;
 
-/// <summary>Tipo de relación entre dos clientes; cada valor lleva el estilo con el que se pinta como insignia.</summary>
+/// <summary>
+/// Type of relationship between two customers; each value carries the style used to render it as a badge.
+/// </summary>
 public enum CustomerLinkKind
 {
     [Caption("Partner"), Style(FieldStyle.StandardAccent)] Partner,
@@ -15,9 +17,9 @@ public enum CustomerLinkKind
 }
 
 /// <summary>
-/// Una relación entre dos clientes: la tabla de enlaces de la muestra de diagramas (10/10/2026). Cada fila es una flecha
-/// de <see cref="FromNo"/> a <see cref="ToNo"/> en <see cref="CustomerNetworkDiagram"/>; los dos campos llevan
-/// <see cref="TableRelationAttribute"/>, así que son claves foráneas y la ficha los elige con un desplegable.
+/// A relationship between two customers: the links table of the diagram sample. Each row is an arrow from
+/// <see cref="FromNo"/> to <see cref="ToNo"/> in <see cref="CustomerNetworkDiagram"/>; both fields have
+/// <see cref="TableRelationAttribute"/>, so they are foreign keys and the card picks them from a drop-down.
 /// </summary>
 [Table("customer_link"), Caption("Customer Link")]
 public class CustomerLink : TableEntity
@@ -54,7 +56,7 @@ public class CustomerLink : TableEntity
     }
 }
 
-/// <summary>Las relaciones como lista normal, para verlas y editarlas en tabla.</summary>
+/// <summary>The relationships as a plain list, to view and edit them in a grid.</summary>
 [Page(UsageCategory.Lists), Caption("Customer Links")]
 public class CustomerLinkList : ListPage<CustomerLink>
 {
@@ -77,7 +79,7 @@ public class CustomerLinkCard : CardPage<CustomerLink>
     {
         card.Group("General", g =>
         {
-            g.Field(l => l.FromNo);          // lookup con búsqueda sobre los clientes
+            g.Field(l => l.FromNo);          // lookup with search over customers
             g.Field(l => l.ToNo);
             g.Field(l => l.Kind).Control(FieldControl.ToggleGroup);
             g.Field(l => l.Description).FullWidth();
@@ -86,17 +88,17 @@ public class CustomerLinkCard : CardPage<CustomerLink>
 }
 
 /// <summary>
-/// La red de clientes como diagrama (Shiruka, 10/10/2026): cada cliente es un nodo con su número y su estado, y cada fila
-/// de <see cref="CustomerLink"/> una flecha con el tipo de relación como etiqueta y color. Doble clic abre la ficha del cliente;
-/// arrastrar desde el asa de un nodo seleccionado a otro crea un enlace (<c>Editable</c>) y Suprimir lo borra. Las
-/// posiciones se guardan por empresa; «Arrange» las olvida y vuelve a colocar los nodos en capas siguiendo las flechas.
+/// The customer network as a diagram: each customer is a node with its number and status, and each
+/// <see cref="CustomerLink"/> row is an arrow labeled and colored by relationship type. Double-click opens the customer
+/// card; dragging from a selected node's handle to another creates a link (<c>Editable</c>) and Delete removes it.
+/// Positions are stored per company; "Arrange" forgets them and lays out the nodes in layers following the arrows.
 /// </summary>
 [Page(UsageCategory.Lists), Caption("Customer Network")]
 public class CustomerNetworkDiagram : DiagramPage<Customer>
 {
     protected override void Build(DiagramBuilder<Customer> diagram)
     {
-        // Qué muestra cada nodo: título, subtítulo, insignia de cabecera y campos; el estado da el color de la franja y del icono.
+        // What each node shows: title, subtitle, header badge and fields; the status sets the stripe and icon color.
         diagram.Title(c => c.Name);
         diagram.Subtitle(c => c.No);
         diagram.Icon("building-2");
@@ -106,7 +108,7 @@ public class CustomerNetworkDiagram : DiagramPage<Customer>
         diagram.Field(c => c.Balance).Format("N2");
         diagram.NodeSize(DiagramNodeSize.Medium);
         diagram.NodeShape(DiagramNodeShape.Card);
-        // Las flechas: una por fila de enlace, con el tipo como etiqueta y como color, en ángulo recto y con punta en el destino.
+        // Arrows: one per link row, with the type as label and color, right-angled and with the tip at the target.
         diagram.Links<CustomerLink>(l => l.FromNo, l => l.ToNo)
             .Label<CustomerLink, CustomerLinkKind>(l => l.Kind)
             .Style<CustomerLink, CustomerLinkKind>(l => l.Kind)
@@ -116,21 +118,21 @@ public class CustomerNetworkDiagram : DiagramPage<Customer>
             .CardPage<CustomerLinkCard>();
         diagram.CardPage<CustomerCard>();
         diagram.OrderBy(c => c.No);
-        // Colocación: en capas de izquierda a derecha, con aire entre nodos y entre capas, encuadrado al abrir.
+        // Placement: layers from left to right, with space between nodes and layers, fitted on open.
         diagram.Arrangement(DiagramArrangement.Layered);
         diagram.Direction(DiagramDirection.LeftToRight);
         diagram.Spacing(betweenNodes: 56, betweenLayers: 160);
         diagram.Margin(64);
         diagram.Zoom(DiagramZoom.Fit, min: 0.2, max: 2);
         diagram.MaxNodes(100);
-        // Qué puede hacer el usuario: mover nodos (se guarda), seleccionar varios, crear y borrar enlaces.
+        // What the user can do: move nodes (saved), select several, create and delete links.
         diagram.Movable();
         diagram.MultiSelect();
         diagram.Editable(create: true, delete: true);
         diagram.FactBox<CustomerDetailsFactBox>();
     }
 
-    /// <summary>Una acción sobre los nodos seleccionados, como en una lista.</summary>
+    /// <summary>An action on the selected nodes, as in a list.</summary>
     [PageAction("Contacted today", Icon = "phone", Promoted = true, Permission = "Modify")]
     public void ContactedToday(IQueryable<Customer> selected, ActionContext<Customer> context)
     {

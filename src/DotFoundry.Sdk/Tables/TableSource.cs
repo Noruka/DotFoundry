@@ -3,57 +3,58 @@ using DotFoundry.Extensions;
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Quién da y guarda las filas de una tabla (15/10/2026), registrado en los servicios con <c>AddTableSource</c> (la
-/// plataforma) o en <c>IExtensionStartup.ConfigureServices</c> (una extensión). Es lo que permite que las pantallas de
-/// sistema sean páginas normales aunque sus datos no estén en la base de datos del entorno
-/// (usuarios, empresas, conjuntos de permisos):
+/// Provides and saves the rows of a table, registered in the services with <c>AddTableSource</c> (the platform) or in
+/// <c>IExtensionStartup.ConfigureServices</c> (an extension). It lets system screens be normal pages even though their
+/// data is not in the environment database (users, companies, permission sets):
 /// <list type="bullet">
-/// <item>En una tabla <see cref="TableType.Virtual"/> es obligatorio y lo hace todo: <see cref="ReadAsync"/> devuelve las
-/// filas (la plataforma filtra, ordena y pagina en memoria) y los métodos de escritura que sobrescriba deciden qué se puede
-/// hacer: sin <see cref="InsertAsync"/> no hay «New», sin <see cref="DeleteAsync"/> no hay «Delete».</item>
-/// <item>En una tabla normal es opcional: la lectura sigue siendo de PostgreSQL y las escrituras que sobrescriba sustituyen al
-/// guardado de EF Core (crear una empresa ejecuta las instalaciones por empresa; borrarla borra sus datos).</item>
+/// <item>On a <see cref="TableType.Virtual"/> table it is mandatory and does everything: <see cref="ReadAsync"/> returns
+/// the rows (the platform filters, sorts and pages in memory) and the write methods it overrides decide what can be
+/// done: without <see cref="InsertAsync"/> there is no "New", without <see cref="DeleteAsync"/> no "Delete".</item>
+/// <item>On a normal table it is optional: reads still come from PostgreSQL and the writes it overrides replace the EF
+/// Core save (creating a company runs the per-company installs; deleting it deletes its data).</item>
 /// </list>
-/// Los ganchos sin datos de la entidad (<c>OnInsert</c>, <c>OnModify</c>, <c>OnDelete</c>) corren antes de llamar al origen;
-/// los permisos de tabla se comprueban igual que en una tabla normal y <see cref="CanAccess"/> añade la condición propia del
-/// origen (solo administradores de la plataforma). Se crea en el ámbito de quien actúa: recibe por constructor sus servicios
-/// y su <see cref="ICurrentUser"/>. Un error para el usuario se lanza como <see cref="PlatformException"/>.
+/// The triggers without data access (<c>OnInsert</c>, <c>OnModify</c>, <c>OnDelete</c>) run before the source is
+/// called; table permissions are checked as on a normal table and <see cref="CanAccess"/> adds the source's own
+/// condition (platform administrators only). It is created in the acting user's scope: it receives its services and its
+/// <see cref="ICurrentUser"/> through the constructor. Throw a user-facing error as <see cref="PlatformException"/>.
 /// </summary>
 public abstract class TableSource<TEntity> : ITableSource where TEntity : TableEntity
 {
     /// <summary>
-    /// Las filas que puede ver quien actúa. <paramref name="query"/> trae los filtros de igualdad de la petición (el enlace de
-    /// una subpágina, la clave de una ficha) por si el origen quiere leer menos; la plataforma vuelve a aplicar todos los
-    /// filtros sobre lo que devuelva, así que devolver de más no es un error.
+    /// The rows the acting user can see. <paramref name="query"/> carries the request's equality filters (a subpage
+    /// link, a card's key) in case the source wants to read less; the platform reapplies every filter to what it
+    /// returns, so returning extra rows is not an error.
     /// </summary>
     public virtual Task<IReadOnlyList<TEntity>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
         => throw new NotSupportedException($"{GetType().Name} does not read rows: only a virtual table's source does.");
 
-    /// <summary>Inserta la fila y devuelve la guardada (con lo que haya calculado el origen: un id, un secreto que se enseña una vez).</summary>
+    /// <summary>
+    /// Inserts the row and returns the saved one (with whatever the source computed: an id, a secret shown once).
+    /// </summary>
     public virtual Task<TEntity> InsertAsync(TEntity row, CancellationToken cancellationToken) => throw NotSupported(TableOperations.Insert);
 
-    /// <summary>Guarda los cambios de una fila que ya existe y devuelve la guardada.</summary>
+    /// <summary>Saves the changes to an existing row and returns the saved one.</summary>
     public virtual Task<TEntity> ModifyAsync(TEntity row, CancellationToken cancellationToken) => throw NotSupported(TableOperations.Modify);
 
-    /// <summary>Borra la fila.</summary>
+    /// <summary>Deletes the row.</summary>
     public virtual Task DeleteAsync(TEntity row, CancellationToken cancellationToken) => throw NotSupported(TableOperations.Delete);
 
     /// <summary>
-    /// Si quien actúa puede usar la tabla, además de sus permisos de tabla. Sin acceso, sus páginas no salen en el buscador
-    /// ni se abren. Por defecto, sí.
+    /// Whether the acting user can use the table, in addition to their table permissions. Without access, its pages do
+    /// not appear in search and cannot be opened. Yes by default.
     /// </summary>
     public virtual bool CanAccess(ICurrentUser user) => true;
 
     /// <summary>
-    /// Qué se puede hacer con la tabla. Por defecto, en una tabla virtual, leer y las escrituras que el origen sobrescribe; en
-    /// una tabla normal, todo (lo que el origen no sobrescribe lo hace EF Core). Se sobrescribe para quitar una operación: los
-    /// paquetes de extensión no se insertan a mano, se suben con una acción.
+    /// What can be done with the table. By default, on a virtual table, read plus the writes the source overrides; on a
+    /// normal table, everything (what the source does not override, EF Core does). Override it to remove an operation:
+    /// extension packages are not inserted by hand, they are uploaded with an action.
     /// </summary>
     public virtual TableOperations Operations => typeof(TEntity).GetCustomAttributes(typeof(TableAttribute), false) is [TableAttribute { Type: TableType.Virtual }]
         ? TableOperations.Read | Implemented
         : TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
-    /// <summary>Las operaciones que el origen sobrescribe (las que hace él y no EF Core).</summary>
+    /// <summary>The operations the source overrides (the ones it performs instead of EF Core).</summary>
     public TableOperations Implemented => _implemented ??= Detect();
 
     private TableOperations? _implemented;
@@ -83,7 +84,7 @@ public abstract class TableSource<TEntity> : ITableSource where TEntity : TableE
     Task ITableSource.DeleteAsync(TableEntity row, CancellationToken cancellationToken) => DeleteAsync((TEntity)row, cancellationToken);
 }
 
-/// <summary>El origen de una tabla sin tipo estático, como lo usa la plataforma.</summary>
+/// <summary>A table's source without a static type, as the platform uses it.</summary>
 public interface ITableSource
 {
     Type EntityType { get; }
@@ -96,7 +97,7 @@ public interface ITableSource
     Task DeleteAsync(TableEntity row, CancellationToken cancellationToken);
 }
 
-/// <summary>Operaciones de un <see cref="TableSource{TEntity}"/>.</summary>
+/// <summary>Operations of a <see cref="TableSource{TEntity}"/>.</summary>
 [Flags]
 public enum TableOperations
 {
@@ -108,8 +109,8 @@ public enum TableOperations
 }
 
 /// <summary>
-/// Lo que la plataforma sabe de la petición cuando lee de un origen: los valores fijados por igualdad (el enlace de una
-/// subpágina, la clave de una ficha, <c>SystemId</c> al buscar una fila), por el nombre de la propiedad.
+/// What the platform knows about the request when it reads from a source: the values fixed by equality (a subpage
+/// link, a card's key, <c>SystemId</c> when looking up a row), by property name.
 /// </summary>
 public sealed class TableSourceQuery
 {
@@ -119,7 +120,7 @@ public sealed class TableSourceQuery
 
     public IReadOnlyDictionary<string, object?> Equalities { get; }
 
-    /// <summary>El valor fijado para la propiedad, si la petición la filtra por igualdad.</summary>
+    /// <summary>The value fixed for the property, if the request filters it by equality.</summary>
     public bool TryGet<T>(string property, out T value)
     {
         if (Equalities.TryGetValue(property, out var raw) && raw is T typed)

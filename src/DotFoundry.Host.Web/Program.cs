@@ -10,23 +10,23 @@ using DotFoundry.UI;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
-// El host solo trae lo del sistema (Shiruka, 25/11/2026): las extensiones (las de ejemplo están en el repositorio
-// DotFoundry-samples) se instalan desde la página Extensions o una galería NuGet, como cualquier otra.
+// The host only includes the system parts: extensions (the samples live in the DotFoundry-samples repository)
+// are installed from the Extensions page or a NuGet feed, like any other.
 builder.AddDotFoundryPlatform(_ => { });
-// La dirección pública y los proxies de confianza (03/12/2026): DotFoundry:PublicUrl y DotFoundry:Proxy:KnownNetworks.
+// Public URL and trusted proxies: DotFoundry:PublicUrl and DotFoundry:Proxy:KnownNetworks.
 builder.AddDotFoundryPublicAddress();
-// Usuarios, roles y permisos; OpenIddict para clientes M2M. Va después de la plataforma porque sustituye su usuario fijo.
+// Users, roles and permissions; OpenIddict for M2M clients. Goes after the platform because it replaces its fixed user.
 builder.AddDotFoundrySecurity();
 #if DOTFOUNDRY_HUB
-// Dynasoft Hub (24/11/2026): solo con DotFoundry__Identity__Mode=Hub; si no, todo sigue siendo local.
+// Dynasoft Hub: only with DotFoundry__Identity__Mode=Hub; otherwise everything stays local.
 DotFoundry.Hub.HubServiceCollectionExtensions.AddDotFoundryHub(builder);
 #endif
 builder.Services.AddDotFoundryUi();
-// Informes (13/11/2026): PDF con PDFsharp-MigraDoc y Excel con ClosedXML.
+// Reports: PDF with PDFsharp-MigraDoc and Excel with ClosedXML.
 builder.Services.AddDotFoundryReporting();
 
 var app = builder.Build();
-// Política de contenido y demás cabeceras de seguridad (03/12/2026); la primera, para escribirse la última.
+// Content security policy and other security headers; registered first so they are written last.
 app.UseDotFoundrySecurityHeaders();
 app.UseForwardedHeaders();
 app.UseDotFoundryPublicAddress();
@@ -36,17 +36,17 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseHttpsRedirection();
-// Idioma y región de la petición (punto 17): cookie del usuario, navegador o DotFoundry:Culture.
+// Request language and region: user cookie, browser or DotFoundry:Culture.
 app.UseDotFoundryLocalization();
-// Tenant y entorno en la dirección: el prefijo se reconoce antes de enrutar; las direcciones sin él redirigen más abajo.
+// Tenant and environment in the URL: the prefix is recognized before routing; URLs without it are redirected below.
 app.UseDotFoundryEnvironmentAddress();
 app.UseDotFoundryEmbedding();
 app.UseRouting();
 app.UseDotFoundrySecurity();
-// Límites de peticiones: páginas públicas por dirección IP y API por cliente; después de la seguridad, que da el cliente.
+// Rate limits: public pages per IP address and API per client; after security, which identifies the client.
 app.UseRateLimiter();
-// Después de la seguridad: OpenIddict responde antes sus propias direcciones (/.well-known/…), que la ruta comodín de
-// las páginas también casaría.
+// After security: OpenIddict answers its own endpoints (/.well-known/…) first, which the pages' catch-all route
+// would also match.
 app.UseDotFoundryLegacyAddresses();
 app.UseAntiforgery();
 app.MapStaticAssets();
@@ -59,7 +59,7 @@ DotFoundry.UI.Branding.Favicon.MapDotFoundryFavicon(app);
 DotFoundry.Hub.HubServiceCollectionExtensions.MapDotFoundryHub(app);
 #endif
 app.MapDotFoundryApi().RequireAuthorization(SecurityDefaults.ApiPolicy);
-// Panel de trabajos: solo administradores (la cookie manda a iniciar sesión) y de solo lectura fuera de desarrollo.
+// Jobs dashboard: administrators only (the cookie redirects to sign-in), read-only outside development.
 app.MapHangfireDashboard("/jobs", JobsDashboard.Options(readOnly: !app.Environment.IsDevelopment(), SecurityDefaults.StaffRoles))
     .RequireAuthorization(SecurityDefaults.AdministratorPolicy);
 app.MapRazorComponents<DotFoundry.Host.Web.App>()

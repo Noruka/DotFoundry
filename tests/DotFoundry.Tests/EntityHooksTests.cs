@@ -35,7 +35,7 @@ public class EntityHooksTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 10, 8, 0, 0, TimeSpan.Zero));
         await using var context = pg.CreateContext(Model, time: clock);
         await pg.Synchronizer(context).SynchronizeAsync();
-        // La otra prueba de la clase comparte la base y también inserta: se parte de la tabla vacía, en cualquier orden.
+        // The other test in the class shares the database and also inserts: start from an empty table, in any order.
         await context.Set<Customer>().ExecuteDeleteAsync();
 
         var customer = new Customer();
@@ -56,14 +56,14 @@ public class EntityHooksTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal(clock.GetUtcNow(), customer.SystemModifiedAt);
         Assert.NotEqual(customer.SystemCreatedAt, customer.SystemModifiedAt);
 
-        // OnInsert: TestField(No) rechaza una fila sin número y nada llega a la base de datos.
-        context.Add(new Customer { Name = "Sin número" });
+        // OnInsert: TestField(No) rejects a row without a number and nothing reaches the database.
+        context.Add(new Customer { Name = "No number" });
         var error = await Assert.ThrowsAsync<FieldValidationException>(() => context.SaveChangesAsync());
         Assert.Equal(nameof(Customer.No), error.FieldName);
         context.ChangeTracker.Clear();
         Assert.Equal(1, await context.Set<Customer>().CountAsync());
 
-        // La consulta genérica que usará la UI devuelve lo mismo que la tipada.
+        // The generic query the UI uses returns the same as the typed one.
         Assert.Equal("Ana García", ((Customer)await context.Query(Model.Table(typeof(Customer))).SingleAsync()).Name);
     }
 

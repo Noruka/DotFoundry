@@ -4,8 +4,8 @@ using DotFoundry.Extensions;
 namespace DotFoundry.Runtime;
 
 /// <summary>
-/// Usuario fijo para pruebas y herramientas sin autenticación (por ejemplo las pruebas de xunit). El host web registra
-/// en su lugar <c>PrincipalCurrentUser</c> (DotFoundry.Security), que lee la identidad de la cookie o del token.
+/// Fixed user for tests and tools without authentication (for example xUnit tests). The web host registers
+/// <c>PrincipalCurrentUser</c> (DotFoundry.Security) instead, which reads the identity from the cookie or the token.
 /// </summary>
 public sealed class DevelopmentUser : ICurrentUser
 {

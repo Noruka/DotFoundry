@@ -11,7 +11,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Acciones de página: cómo se descubren y validan en los metadatos y cómo las ejecuta el runtime.</summary>
+/// <summary>
+/// Page actions: how they are discovered and validated in the metadata and how the runtime runs them.
+/// </summary>
 public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -55,7 +57,8 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     [Fact]
     public void ExtendsPage_adds_actions_from_another_class_and_extension()
     {
-        // Una clase de otra extensión añade una acción a CustomerList (la muestra Fabrikam lo hace con su propia lista).
+        // A class from another extension adds an action to CustomerList (the Fabrikam sample does it with its own
+        // list).
         var assembly = DynamicAssembly.Compile("t.pageext", """
             [ExtendsPage(typeof(Acme.Customers.CustomerList))]
             public class CustomerListMore { [PageAction("More", Icon = "plus")] public void More(System.Linq.IQueryable<Acme.Customers.Customer> selected) { } }
@@ -131,7 +134,7 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Empty(outcome.Opens);
         Assert.True(((Customer)(await service.FindAsync(Table, a.Entity.SystemId))!.Entity).Blocked);
         Assert.True(((Customer)(await service.FindAsync(Table, b.Entity.SystemId))!.Entity).Blocked);
-        Assert.False(((Customer)(await service.FindAsync(Table, c.Entity.SystemId))!.Entity).Blocked, "la fila no seleccionada no cambia");
+        Assert.False(((Customer)(await service.FindAsync(Table, c.Entity.SystemId))!.Entity).Blocked, "the unselected row does not change");
     }
 
     [Fact]

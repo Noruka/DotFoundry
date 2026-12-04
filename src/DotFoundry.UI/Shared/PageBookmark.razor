@@ -2,9 +2,9 @@
 @inject DotFoundry.Extensions.ICurrentUser Me
 
 @*
-    Marcar una página como favorita (13/11/2026), junto a su título: la estrella la añade o la quita del grupo «Favorites»
-    del buscador (Ctrl+K). Abrir la página la apunta en «Recent». Solo en las páginas que salen en el buscador (con
-    categoría de uso); un usuario sin identidad (el del sistema) no guarda nada.
+    Bookmark a page as a favorite, next to its title: the star adds it to or removes it from the "Favorites" group of
+    the search (Ctrl+K). Opening the page records it in "Recent". Only on pages that appear in the search (with a usage
+    category); a user without an identity (the system user) stores nothing.
 *@
 @if (Page.Searchable && Me.UserId != Guid.Empty)
 {
@@ -36,7 +36,7 @@
         }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
         {
-            // Sin poder apuntarla, la página se usa igual: favoritos y recientes son una ayuda.
+            // If it cannot be recorded, the page still works: favorites and recents are a convenience.
         }
     }
 

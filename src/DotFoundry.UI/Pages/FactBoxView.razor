@@ -2,8 +2,8 @@
 @inject DotFoundry.Runtime.Pages.PageRecordsRunner Records
 
 @*
-    Un FactBox (CardPart): los campos de solo lectura de un registro, en una lista de Blueprint con el caption arriba y el
-    valor debajo, una ficha resumida en el panel derecho. Sin registro, un aviso.
+    A FactBox (CardPart): a record's read-only fields in a Blueprint list with the caption above and the value below,
+    a summary card in the right pane. Without a record, a notice.
 *@
 @if (_shown is null)
 {
@@ -31,7 +31,7 @@ else
 @code {
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
     [Parameter] public TableEntity? Entity { get; set; }
-    /// <summary>Texto cuando no hay registro (en una lista sin fila seleccionada, por ejemplo).</summary>
+    /// <summary>Text shown when there is no record (e.g. in a list with no selected row).</summary>
     [Parameter] public string? Empty { get; set; }
 
     private TableEntity? _shown;
@@ -46,7 +46,7 @@ else
             _shown = Entity;
             return;
         }
-        // Las variables del FactBox se calculan sobre una copia: la fila es de la página anfitriona, que tiene las suyas.
+        // The FactBox's variables are computed on a copy: the row belongs to the host page, which has its own.
         var copy = Entity.Clone();
         try
         {
@@ -54,7 +54,7 @@ else
         }
         catch (PlatformException)
         {
-            // Sin variables: el FactBox pinta los campos de la tabla igualmente.
+            // Without variables the FactBox still renders the table's fields.
         }
         _shown = copy;
     }

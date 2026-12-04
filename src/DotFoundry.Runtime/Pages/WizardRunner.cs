@@ -15,9 +15,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Pages;
 
 /// <summary>
-/// Ejecuta un asistente (<see cref="WizardPage{TState}"/>, 03/12/2026): crea su estado (una fila de una tabla virtual que
-/// no se guarda en ningún sitio), corre <c>OnOpenAsync</c> y <c>OnNextAsync</c> en transacciones que se revierten y
-/// <c>FinishAsync</c> en la suya, que se confirma. La misma lógica la usan la UI (<c>WizardView</c>) y el kit de pruebas.
+/// Runs a wizard (<see cref="WizardPage{TState}"/>): creates its state (a row of a virtual table that is never stored),
+/// runs <c>OnOpenAsync</c> and <c>OnNextAsync</c> in transactions that roll back and <c>FinishAsync</c> in its own, which
+/// commits. The UI (<c>WizardView</c>) and the test kit share this logic.
 /// </summary>
 public sealed class WizardRunner(IDbContextFactory<PlatformDbContext> factory, ICurrentUser user, IServiceProvider? services = null,
     Environments.EnvironmentAccessor? session = null, IPermissions? permissions = null, ILogger<WizardRunner>? logger = null)
@@ -26,8 +26,8 @@ public sealed class WizardRunner(IDbContextFactory<PlatformDbContext> factory, I
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
     /// <summary>
-    /// Un estado nuevo: los valores de C# de la clase, los de <paramref name="defaults"/> (lo que pidió <c>OpenNew</c>) y lo
-    /// que ponga <c>OnOpenAsync</c>. Sin permiso para ejecutar la página, error.
+    /// A new state: the class's C# defaults, the values in <paramref name="defaults"/> (what <c>OpenNew</c> requested) and
+    /// whatever <c>OnOpenAsync</c> sets. Throws without permission to run the page.
     /// </summary>
     public async Task<TableEntity> OpenAsync(PageMetadata page, IReadOnlyList<ListFilter>? defaults = null, CancellationToken cancellationToken = default)
     {
@@ -38,13 +38,13 @@ public sealed class WizardRunner(IDbContextFactory<PlatformDbContext> factory, I
         return state;
     }
 
-    /// <summary>Los pasos que se muestran con el estado actual (los de <c>When</c> que no se cumplen, fuera).</summary>
+    /// <summary>The steps shown for the current state (those whose <c>When</c> is not met are left out).</summary>
     public static IReadOnlyList<WizardStepLayout> Steps(PageMetadata page, TableEntity state)
         => [.. Layout(page).Steps.Where(s => s.IsShown(state))];
 
     /// <summary>
-    /// «Next» en <paramref name="step"/>: su <c>Validate</c> y luego <c>OnNextAsync</c> (que se revierte). Lo que impide avanzar
-    /// sale como <see cref="PlatformException"/> con el mensaje.
+    /// "Next" on <paramref name="step"/>: its <c>Validate</c>, then <c>OnNextAsync</c> (rolled back). Whatever prevents moving
+    /// on surfaces as a <see cref="PlatformException"/> with the message.
     /// </summary>
     public async Task NextAsync(PageMetadata page, WizardStepLayout step, TableEntity state, CancellationToken cancellationToken = default)
     {
@@ -54,8 +54,8 @@ public sealed class WizardRunner(IDbContextFactory<PlatformDbContext> factory, I
     }
 
     /// <summary>
-    /// «Finish»: comprueba el último paso y corre <c>FinishAsync</c> en su transacción. Devuelve lo que pidió (mensajes y a
-    /// dónde ir); si lanza, no queda nada escrito y el error sale como <see cref="PlatformException"/>.
+    /// "Finish": checks the last step and runs <c>FinishAsync</c> in its transaction. Returns what it requested (messages and
+    /// where to go); if it throws, nothing is written and the error surfaces as a <see cref="PlatformException"/>.
     /// </summary>
     public async Task<ActionOutcome> FinishAsync(PageMetadata page, TableEntity state, CancellationToken cancellationToken = default)
     {
@@ -106,7 +106,7 @@ public sealed class WizardRunner(IDbContextFactory<PlatformDbContext> factory, I
             {
                 frame?.Dispose();
             }
-            // Sin CompleteAsync (abrir y «Next»), el ámbito se revierte al cerrarse: solo «Finish» escribe.
+            // Without CompleteAsync (open and "Next") the scope rolls back when disposed: only "Finish" writes.
             if (commit) await scope.CompleteAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is not PlatformException and not OperationCanceledException && UserErrors.Translate(ex, _logger, $"{page.Caption} · {hook}") is { } translated)

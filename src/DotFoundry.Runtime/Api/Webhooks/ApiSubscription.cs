@@ -5,14 +5,14 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Api.Webhooks;
 
-/// <summary>Estado de una suscripción: activa, o desactivada porque su receptor lleva demasiado tiempo fallando.</summary>
+/// <summary>A subscription's state: active, or disabled because its receiver has been failing for too long.</summary>
 public enum ApiSubscriptionStatus
 {
     [Style(FieldStyle.Favorable)] Active,
     [Style(FieldStyle.Unfavorable)] Disabled,
 }
 
-/// <summary>Qué le pasó a una fila: el <c>changeType</c> del aviso.</summary>
+/// <summary>What happened to a row: the notification's <c>changeType</c>.</summary>
 public enum ApiChangeType
 {
     Created,
@@ -21,10 +21,9 @@ public enum ApiChangeType
 }
 
 /// <summary>
-/// Una suscripción de un cliente de la API a los cambios de un conjunto de una página API
-/// (13/11/2026). Se crea, renueva y borra por <c>/{tenant}/{entorno}/api/v1.0/subscriptions</c>
-/// (<see cref="SubscriptionService"/>), nunca a mano: sus filas solo se leen y se borran desde la página. Del entorno, no de
-/// una empresa: la empresa va en el recurso.
+/// An API client's subscription to changes of an API page's entity set. Created, renewed and deleted through
+/// <c>/{tenant}/{environment}/api/v1.0/subscriptions</c> (<see cref="SubscriptionService"/>), never by hand: its rows are
+/// only read and deleted from the page. Belongs to the environment, not a company: the company is in the resource.
 /// </summary>
 [Table("api_subscription", DataPerCompany = false), Caption("API Subscription")]
 public class ApiSubscription : TableEntity
@@ -32,24 +31,24 @@ public class ApiSubscription : TableEntity
     [Key, MaxLength(36), Field("subscription_id"), Caption("Subscription Id")]
     public string SubscriptionId { get; set; } = string.Empty;
 
-    /// <summary>El <c>client_id</c> del cliente M2M que la creó: solo él la ve y la cambia por la API.</summary>
+    /// <summary>The <c>client_id</c> of the M2M client that created it: only that client sees and changes it through the API.</summary>
     [MaxLength(100), Field("client_id"), Caption("Client Id")]
     public string ClientId { get; set; } = string.Empty;
 
     [MaxLength(2048), Field("notification_url"), Caption("Notification URL")]
     public string NotificationUrl { get; set; } = string.Empty;
 
-    /// <summary>El conjunto suscrito, como lo escribió el cliente: <c>northwind/crm/v1.0/companies(…)/accounts</c>.</summary>
+    /// <summary>The subscribed entity set, as the client wrote it: <c>northwind/crm/v1.0/companies(…)/accounts</c>.</summary>
     [MaxLength(500), Field("resource"), Caption("Resource")]
     public string Resource { get; set; } = string.Empty;
 
-    /// <summary>Lo que el cliente quiere recibir en cada aviso para reconocer que viene de aquí.</summary>
+    /// <summary>What the client wants to receive in each notification to recognize it comes from here.</summary>
     [MaxLength(2048), Field("client_state"), Caption("Client State")]
     public string? ClientState { get; set; }
 
     /// <summary>
-    /// La clave con la que se firma cada aviso (03/12/2026, auditoría S-08): HMAC-SHA256 en <c>X-DotFoundry-Signature</c>.
-    /// Se da una sola vez, al crear la suscripción, y se guarda cifrada.
+    /// The key used to sign each notification: HMAC-SHA256 in <c>X-DotFoundry-Signature</c>. It is returned only once, when
+    /// the subscription is created, and stored encrypted.
     /// </summary>
     [Secret, MaxLength(64), Field("signing_secret"), Caption("Signing Secret")]
     public string SigningSecret { get; set; } = string.Empty;
@@ -57,11 +56,11 @@ public class ApiSubscription : TableEntity
     [Field("expiration_date_time"), Caption("Expiration Date-Time")]
     public DateTimeOffset ExpirationDateTime { get; set; }
 
-    /// <summary>La tabla de la página API (<c>esquema.tabla</c>), la que vigila <see cref="ApiChangeRecorder"/>.</summary>
+    /// <summary>The API page's table (<c>schema.table</c>), the one <see cref="ApiChangeRecorder"/> watches.</summary>
     [MaxLength(250), Field("table_name"), Caption("Table")]
     public string TableName { get; set; } = string.Empty;
 
-    /// <summary>La empresa del recurso (su nombre, como en las filas) y su <c>SystemId</c> (el <c>id</c> de la API).</summary>
+    /// <summary>The resource's company (its name, as in the rows) and its <c>SystemId</c> (the API <c>id</c>).</summary>
     [MaxLength(30), Field("company"), Caption("Company")]
     public string Company { get; set; } = string.Empty;
 
@@ -71,14 +70,14 @@ public class ApiSubscription : TableEntity
     [Field("status"), Caption("Status")]
     public ApiSubscriptionStatus Status { get; set; }
 
-    /// <summary>El último cambio (<see cref="ApiChange.EntryNo"/>) que ya se avisó: el siguiente aviso lleva los posteriores.</summary>
+    /// <summary>The last change (<see cref="ApiChange.EntryNo"/>) already notified: the next notification carries later ones.</summary>
     [Field("last_entry_no"), Caption("Last Entry No.")]
     public int LastEntryNo { get; set; }
 
     [Field("last_notified_at"), Caption("Last Notified At")]
     public DateTimeOffset? LastNotifiedAt { get; set; }
 
-    /// <summary>Desde cuándo falla el receptor sin interrupción; pasadas 36 horas la suscripción se desactiva.</summary>
+    /// <summary>Since when the receiver has been failing without interruption; after 36 hours the subscription is disabled.</summary>
     [Field("failing_since"), Caption("Failing Since")]
     public DateTimeOffset? FailingSince { get; set; }
 
@@ -91,7 +90,7 @@ public class ApiSubscription : TableEntity
     [MaxLength(500), Field("last_error"), Caption("Last Error")]
     public string? LastError { get; set; }
 
-    // Solo SubscriptionService crea suscripciones (después de comprobar la URL y su respuesta): no es un campo de la tabla.
+    // Only SubscriptionService creates subscriptions (after checking the URL and its response): this is not a table field.
     internal bool CreatedByApi;
 
     public override void OnInsert()
@@ -102,8 +101,8 @@ public class ApiSubscription : TableEntity
 }
 
 /// <summary>
-/// Un cambio de una fila de una tabla con suscripciones, apuntado en la misma transacción que lo produjo
-/// (<see cref="ApiChangeRecorder"/>) y borrado cuando ya se avisó a todas. Es la bandeja de salida de los webhooks.
+/// A change to a row of a table with subscriptions, recorded in the same transaction that produced it
+/// (<see cref="ApiChangeRecorder"/>) and deleted once all subscriptions were notified. It is the webhooks' outbox.
 /// </summary>
 [Table("api_change", DataPerCompany = false), Caption("API Change"), NoChangeLog]
 public class ApiChange : TableEntity
@@ -117,7 +116,7 @@ public class ApiChange : TableEntity
     [Field("row_id"), Caption("Row Id")]
     public Guid RowId { get; set; }
 
-    /// <summary>La empresa de la fila; vacía en una tabla que no es por empresa.</summary>
+    /// <summary>The row's company; empty for a table that is not per company.</summary>
     [MaxLength(30), Field("company"), Caption("Company")]
     public string? Company { get; set; }
 
@@ -175,8 +174,8 @@ public class ApiSubscriptionCard : CardPage<ApiSubscription>
 }
 
 /// <summary>
-/// Las suscripciones se leen de PostgreSQL y se borran desde la página, pero no se crean ni se cambian a mano: eso lo hace el
-/// cliente por la API, que comprueba su URL.
+/// Subscriptions are read from PostgreSQL and deleted from the page, but never created or changed by hand: the client does
+/// that through the API, which checks its URL.
 /// </summary>
 public sealed class ApiSubscriptionSource : TableSource<ApiSubscription>
 {

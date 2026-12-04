@@ -1,4 +1,4 @@
-#pragma warning disable EF1001 // CreateQuery de EntityQueryProvider (ver PendingChangesQueryProvider).
+#pragma warning disable EF1001 // EntityQueryProvider.CreateQuery (see PendingChangesQueryProvider).
 using Microsoft.EntityFrameworkCore;
 using DotFoundry.Data.Querying;
 using DotFoundry.Metadata;
@@ -8,10 +8,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// El <see cref="IDataContext"/> que ve el código de una extensión (acciones, suscriptores, jobs, ganchos de tabla): el
-/// <see cref="PlatformDbContext"/> de su unidad de trabajo. Sus consultas ven lo pendiente: antes de ejecutar una, lo
-/// añadido, cambiado o borrado y aún sin escribir se guarda dentro de la misma transacción (<see cref="PendingChangesQueryProvider"/>;
-/// 15/10/2026).
+/// The <see cref="IDataContext"/> extension code sees (actions, subscribers, jobs, table hooks): the
+/// <see cref="PlatformDbContext"/> of its unit of work. Its queries see pending changes: before running one, rows
+/// added, modified or deleted but not yet written are saved inside the same transaction (<see cref="PendingChangesQueryProvider"/>).
 /// </summary>
 public sealed class DataContext(PlatformDbContext context) : IDataContext
 {
@@ -21,14 +20,14 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
 
     public IQueryable<TEntity> Query<TEntity>() where TEntity : TableEntity
     {
-        // El código de una extensión lee con los permisos de quien actúa más sus indirectos (03/12/2026).
+        // Extension code reads with the acting user's permissions plus its indirect permissions.
         if (CodeFrame.Current is { } frame && frame.Db == context) frame.Require(typeof(TEntity), Security.TablePermission.Read);
         _provider ??= new PendingChangesQueryProvider(context);
-        // La fila de una consulta (03/12/2026): una sola sentencia SQL sobre sus tablas, sin rastrear.
+        // A query row: a single SQL statement over its tables, untracked.
         if (context.Metadata.FindTable(typeof(TEntity)) is { IsQuery: true } queryTable)
             return _provider.CreateQuery<TEntity>(QueryExpressions.Build(context, queryTable, null).Expression);
         var query = _provider.CreateQuery<TEntity>(context.Set<TEntity>().AsQueryable().Expression);
-        // Una tabla bloqueada con LockTable: toda lectura bloquea mientras dure la transacción (03/12/2026).
+        // A table locked with LockTable: every read locks for the rest of the transaction.
         return IsLocked(typeof(TEntity)) ? query.ForUpdate() : query;
     }
 
@@ -40,7 +39,7 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         if (CodeFrame.Current is { } frame && frame.Db == context) frame.Require(typeof(TRow), Security.TablePermission.Read);
         var set = new Queries.QueryFilters<TRow>();
         filters(set);
-        // Los de un campo de filtro, antes de agrupar; los de una columna, después (como el filtro de la lista).
+        // Filter field filters apply before grouping; column filters after (same as the list filter).
         var columns = new List<ListFilter>();
         var flow = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (property, text) in set.Values)
@@ -56,7 +55,7 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         return _provider.CreateQuery<TRow>(rows.Expression);
     }
 
-    /// <summary>La fila de una consulta no se añade, borra ni guarda (<c>DF0277</c>).</summary>
+    /// <summary>A query row cannot be added, deleted or saved (<c>DF0277</c>).</summary>
     private void RejectQueryRow(TableEntity entity)
     {
         if (entity is Queries.QueryRow || context.Metadata.FindTable(entity.GetType()) is { IsQuery: true })
@@ -107,14 +106,14 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         if (entities.Count == 0) return;
         var table = TableOf<TEntity>();
         var wanted = fields.Length == 0 ? [.. table.Fields.Where(f => f.IsCalculated)] : fields.Select(f => CalculatedField(table, f)).Distinct().ToList();
-        // Lo que quien actúa no puede leer se queda sin calcular, como en la lista.
+        // What the acting user cannot read is left uncalculated, same as in the list.
         if (CodeFrame.Current is { } frame && frame.Db == context)
             wanted = [.. wanted.Where(f => f.CalculationSources().All(source => frame.Granted(source.ClrType).HasFlag(Security.TablePermission.Read)))];
 
         var inQuery = wanted.Where(f => f.IsSqlCalculated).ToList();
         if (inQuery.Count > 0)
         {
-            // Las filas nuevas sin escribir se escriben antes, como en cualquier consulta del código.
+            // Unwritten new rows are written first, as in any query from code.
             if (context.SavingDepth == 0 && context.ChangeTracker.HasChanges())
                 await context.SaveChangesAsync();
             var ids = entities.Select(e => (object)e.SystemId).Distinct().ToArray();
@@ -159,11 +158,11 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
     public void Add<TEntity>(TEntity entity) where TEntity : TableEntity
     {
         RejectQueryRow(entity);
-        // SystemId es clave alternativa en el modelo de EF (las extensiones de tabla cuelgan de ella): dos filas nuevas con
-        // Guid.Empty chocarían en el rastreo antes de llegar al interceptor, así que se fija ya (15/10/2026).
+        // SystemId is an alternate key in the EF model (table extensions hang off it): two new rows with
+        // Guid.Empty would collide in the change tracker before reaching the interceptor, so it is set now.
         if (entity.SystemId == Guid.Empty) entity.SystemId = Guid.CreateVersion7();
-        // Con una serie, el número se toma al añadir, no al guardar (dos filas nuevas con la clave
-        // vacía chocarían en el rastreo).
+        // With a number series, the number is taken on add, not on save (two new rows with an empty key
+        // would collide in the change tracker).
         if (context.Numbering is { } numbering && context.Metadata.FindTable(entity.GetType()) is { } table && table.BusinessKey.Any(f => f.NumberSeries is not null))
             numbering.Assign(context, entity, table);
         context.Add(entity);
@@ -194,8 +193,8 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         var fields = table.BusinessKey.ToList();
         if (key.Length != fields.Count)
             throw new ArgumentException($"The key of {table.Caption} has {fields.Count} field(s) ({string.Join(", ", fields.Select(f => f.Caption))}) and {key.Length} value(s) were given.", nameof(key));
-        // Primero lo que ya rastrea la unidad de trabajo (también lo añadido y aún sin escribir: un gancho que corre durante
-        // el guardado no ve en la base las filas de ese mismo guardado, pero sí aquí).
+        // First whatever the unit of work already tracks (including added, unwritten rows: a hook running during the
+        // save does not see that save's rows in the database, but it does here).
         var values = fields.Select((field, i) => Normalize(key[i], field.ClrType, field.Enum)).ToArray();
         var local = context.ChangeTracker.Entries<TEntity>()
             .Where(e => e.State != EntityState.Deleted)
@@ -209,8 +208,8 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         var row = await query.FirstOrDefaultAsync();
         if (local is not null)
         {
-            // Con la tabla bloqueada, la copia rastreada se relee con la fila ya bloqueada (si no tiene cambios: los pendientes
-            // ya se escribieron al consultar), así no se trabaja sobre un valor que otra sesión cambió antes del bloqueo.
+            // With the table locked, the tracked copy is re-read with the row now locked (if it has no changes: pending ones
+            // were already written by the query), so nobody works on a value another session changed before the lock.
             if (row is not null && context.Entry(local).State == EntityState.Unchanged) await context.Entry(local).ReloadAsync();
             return local;
         }
@@ -237,8 +236,8 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
 
     public async Task<TEntity?> OriginalAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : TableEntity
     {
-        // Durante un guardado (y en sus eventos «después», cuando EF ya dio por buenos los cambios) vale la foto que tomó el
-        // interceptor al empezar; si no, lo que EF sabe de la fila rastreada, y de una fila suelta, lo que hay en la base.
+        // During a save (and in its "after" events, when EF has already accepted the changes) the snapshot the interceptor
+        // took at the start applies; otherwise what EF knows about the tracked row, and for a detached row, the database value.
         if (context.Originals.TryGetValue(entity, out var snapshot))
             return (TEntity)snapshot.ToObject();
         var entry = context.Entry(entity);
@@ -255,7 +254,7 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         }
     }
 
-    /// <summary>El valor de la clave convertido al tipo del campo (un texto para un enumerado, un int para un long…).</summary>
+    /// <summary>The key value converted to the field type (a string for an enum, an int for a long…).</summary>
     private static object? Normalize(object? value, Type type, DotFoundry.Metadata.EnumMetadata? values)
     {
         if (value is null) return null;

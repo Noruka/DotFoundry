@@ -13,12 +13,12 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Extensions.Gallery;
 
 /// <summary>
-/// La versión de DotFoundry.Sdk que ofrece esta plataforma: una extensión de una galería se puede instalar si el rango de su
-/// dependencia de DotFoundry.Sdk la admite. Por defecto, la del ensamblado del SDK cargado.
+/// The DotFoundry.Sdk version this platform offers: a gallery extension can be installed if the range of its
+/// DotFoundry.Sdk dependency accepts it. Defaults to the version of the loaded SDK assembly.
 /// </summary>
 public sealed record PlatformSdkVersion(NuGetVersion Version)
 {
-    /// <summary>El id del paquete del SDK: lo que hace de un paquete NuGet una extensión.</summary>
+    /// <summary>The SDK package id: what makes a NuGet package an extension.</summary>
     public const string PackageId = "DotFoundry.Sdk";
 
     public static PlatformSdkVersion Current { get; } = new(Read(typeof(TableEntity).Assembly));
@@ -32,21 +32,21 @@ public sealed record PlatformSdkVersion(NuGetVersion Version)
     }
 }
 
-/// <summary>Una versión de un paquete de la galería ya interpretada: si es una extensión y qué SDK pide.</summary>
+/// <summary>An interpreted gallery package version: whether it is an extension and which SDK it requires.</summary>
 public sealed record GalleryVersionInfo(NuGetVersion Version, DateTimeOffset? Published, bool IsExtension, VersionRange? SdkRange, bool FrameworkFits)
 {
-    /// <summary>Si esta plataforma la puede instalar: depende de DotFoundry.Sdk en un rango que admite la versión de la plataforma.</summary>
+    /// <summary>Whether this platform can install it: it depends on DotFoundry.Sdk with a range that accepts the platform version.</summary>
     public bool CompatibleWith(PlatformSdkVersion sdk) => IsExtension && FrameworkFits && (SdkRange is null || SdkRange.Satisfies(sdk.Version));
 
-    /// <summary>El rango del SDK como lo escribiría un proyecto (<c>&gt;= 0.1.0</c>).</summary>
+    /// <summary>The SDK range as a project would write it (<c>&gt;= 0.1.0</c>).</summary>
     public string? SdkText => SdkRange?.PrettyPrint() is { Length: > 0 } pretty ? pretty.Trim('(', ')') : SdkRange?.ToNormalizedString();
 }
 
-/// <summary>Un paquete de extensión de una galería, con sus versiones de la más nueva a la más antigua.</summary>
+/// <summary>An extension package from a gallery, with its versions from newest to oldest.</summary>
 public sealed record GalleryPackageInfo(string Feed, string Id, string? Title, string? Description, string? Authors, long? Downloads, string? ProjectUrl,
     IReadOnlyList<GalleryVersionInfo> Versions)
 {
-    /// <summary>La versión que se instalaría: la compatible más nueva, estable salvo que la galería admita preliminares (o no haya otra).</summary>
+    /// <summary>The version that would be installed: the newest compatible one, stable unless the gallery allows prereleases (or there is no other).</summary>
     public GalleryVersionInfo? Best(PlatformSdkVersion sdk, bool prerelease)
     {
         var compatible = Versions.Where(v => v.CompatibleWith(sdk)).ToList();
@@ -54,12 +54,13 @@ public sealed record GalleryPackageInfo(string Feed, string Id, string? Title, s
     }
 }
 
-/// <summary>Lo leído de una galería: sus extensiones o el error con el que falló.</summary>
+/// <summary>What was read from a gallery: its extensions or the error it failed with.</summary>
 public sealed record GalleryFeedContent(string Feed, IReadOnlyList<GalleryPackageInfo> Packages, string? Error, DateTimeOffset ReadAt);
 
 /// <summary>
-/// Memoria de lo leído de las galerías (singleton): leer una galería son una búsqueda y una petición por paquete, así que se
-/// guarda <see cref="PackageFeedOptions.CacheLifetime"/>. No depende del entorno: lo instalado se cruza al pintar.
+/// Cache of what was read from the galleries (singleton): reading a gallery takes one search plus one request per package,
+/// so it is kept for <see cref="PackageFeedOptions.CacheLifetime"/>. Environment-independent: installed state is merged
+/// at render time.
 /// </summary>
 public sealed class GalleryCache
 {
@@ -75,14 +76,14 @@ public sealed class GalleryCache
     public void Clear() => _feeds.Clear();
 }
 
-/// <summary>Una actualización encontrada para una extensión instalada.</summary>
+/// <summary>An update found for an installed extension.</summary>
 public sealed record ExtensionUpdate(string ExtensionId, string InstalledVersion, string AvailableVersion, string Feed);
 
 /// <summary>
-/// La galería de extensiones de un entorno (03/12/2026): lista las extensiones de las galerías que ve el entorno (paquetes
-/// NuGet que dependen de DotFoundry.Sdk), sus versiones y si esta plataforma las admite; instala una versión (la descarga y
-/// la deja en el mismo ciclo que un paquete subido a mano: validación en segundo plano y, si vale, instalación) y busca
-/// actualizaciones de lo instalado.
+/// An environment's extension gallery: lists the extensions in the galleries the environment can see (NuGet packages that
+/// depend on DotFoundry.Sdk), their versions and whether this platform supports them; installs a version (downloads it
+/// and puts it through the same cycle as a manually uploaded package: background validation and, if valid, install)
+/// and checks for updates of what is installed.
 /// </summary>
 public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedClient client, GalleryCache cache, ExtensionPackageService packages,
     IDbContextFactory<PlatformDbContext> factory, EnvironmentAccessor session, PackageFeedOptions options, PlatformSdkVersion sdk, TimeProvider time,
@@ -92,12 +93,12 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
 
     public PlatformSdkVersion Sdk => sdk;
 
-    /// <summary>Las galerías activas que ve el entorno de la sesión.</summary>
+    /// <summary>The active galleries visible to the session's environment.</summary>
     public Task<IReadOnlyList<PackageFeed>> FeedsAsync(CancellationToken cancellationToken = default) => feeds.ForEnvironmentAsync(session.Current, cancellationToken);
 
     /// <summary>
-    /// Lo que ofrece cada galería del entorno. Una galería que falla no impide ver las demás: su contenido trae el error.
-    /// Con <paramref name="refresh"/> se vuelve a leer todo.
+    /// What each of the environment's galleries offers. A failing gallery does not hide the others: its content carries the
+    /// error. With <paramref name="refresh"/> everything is read again.
     /// </summary>
     public async Task<IReadOnlyList<GalleryFeedContent>> BrowseAsync(bool refresh = false, CancellationToken cancellationToken = default)
     {
@@ -107,7 +108,7 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
         return result;
     }
 
-    /// <summary>Las extensiones de una galería (de la memoria, si es reciente).</summary>
+    /// <summary>A gallery's extensions (from the cache, if recent).</summary>
     public async Task<GalleryFeedContent> ReadFeedAsync(PackageFeed feed, bool refresh, CancellationToken cancellationToken)
     {
         if (!refresh && cache.Find(feed.Name, time.GetUtcNow(), options.CacheLifetime) is { } cached)
@@ -129,7 +130,7 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
                 async (item, token) =>
                 {
                     var versions = Interpret(await client.VersionsAsync(connection, item.Id, token));
-                    // Solo son extensiones los paquetes que dependen de DotFoundry.Sdk.
+                    // Only packages that depend on DotFoundry.Sdk are extensions.
                     if (versions.Any(v => v.IsExtension))
                         infos.Add(new GalleryPackageInfo(feed.Name, item.Id, item.Title, item.Description, item.Authors, item.TotalDownloads, item.ProjectUrl, versions));
                 });
@@ -145,8 +146,8 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
     }
 
     /// <summary>
-    /// Un paquete de una galería con todas sus versiones, esté o no en lo que devuelve la búsqueda (un paquete sin la etiqueta
-    /// en nuget.org, por ejemplo): se lee directamente por su id. Null si la galería no lo tiene.
+    /// A gallery package with all its versions, whether or not the search returns it (e.g. a package without the tag on
+    /// nuget.org): it is read directly by id. Null if the gallery does not have it.
     /// </summary>
     public async Task<GalleryPackageInfo?> FindAsync(string feedName, string packageId, CancellationToken cancellationToken = default)
     {
@@ -158,12 +159,13 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
     }
 
     /// <summary>
-    /// Descarga la versión (o la compatible más nueva) y la deja como un paquete subido con origen en la galería: se valida en
-    /// segundo plano y, si es válida, se instala sola. Rechaza lo que no es una extensión o pide otro SDK (DF0374).
+    /// Downloads the version (or the newest compatible one) and stores it as an uploaded package sourced from the gallery: it
+    /// is validated in the background and, if valid, installs itself. Rejects anything that is not an extension or requires
+    /// another SDK (DF0374).
     /// </summary>
     public async Task<ExtensionPackage> InstallAsync(string feedName, string packageId, string? version = null, CancellationToken cancellationToken = default)
     {
-        // Antes de descargar nada: solo el superadministrador trae código nuevo al entorno (03/12/2026, S-01).
+        // Before downloading anything: only the super administrator brings new code into the environment.
         await packages.RequireAdministratorAsync(cancellationToken);
         var feed = await feeds.RequireAsync(session.Current, feedName, cancellationToken);
         var package = await FindAsync(feedName, packageId, cancellationToken)
@@ -190,7 +192,7 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
                 throw new InvalidOperationException(T("{0} {1} is already installed.", package.Id, versionText));
             if (same.Any(p => p.Status is PackageStatus.Uploaded or PackageStatus.Validating))
                 throw new InvalidOperationException(T("{0} {1} is already being validated.", package.Id, versionText));
-            // Un intento anterior de la misma versión (inválido, fallido o desinstalado) se sustituye por la descarga nueva.
+            // A previous attempt at the same version (invalid, failed or uninstalled) is replaced by the new download.
             foreach (var old in same)
                 await packages.DeleteAsync(old.SystemId, cancellationToken);
         }
@@ -201,8 +203,8 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
     }
 
     /// <summary>
-    /// Busca en las galerías del entorno una versión compatible más nueva de cada extensión instalada como paquete (en la
-    /// galería de la que vino o, si se subió a mano, en cualquiera que la tenga) y lo anota en su fila. Devuelve lo encontrado.
+    /// Searches the environment's galleries for a newer compatible version of each extension installed as a package (in the
+    /// gallery it came from or, if uploaded manually, in any gallery that has it) and records it on its row. Returns what was found.
     /// </summary>
     public async Task<IReadOnlyList<ExtensionUpdate>> CheckUpdatesAsync(CancellationToken cancellationToken = default)
     {
@@ -248,10 +250,10 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
         return updates;
     }
 
-    /// <summary>Instala la actualización anotada en un paquete instalado.</summary>
+    /// <summary>Installs the update recorded on an installed package.</summary>
     public async Task<ExtensionPackage> UpdateAsync(Guid packageId, CancellationToken cancellationToken = default)
     {
-        // Antes de descargar nada: solo el superadministrador trae código nuevo al entorno (03/12/2026, S-01).
+        // Before downloading anything: only the super administrator brings new code into the environment.
         await packages.RequireAdministratorAsync(cancellationToken);
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var row = await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.SystemId == packageId)
@@ -261,7 +263,7 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
         return await InstallAsync(row.AvailableFrom, row.ExtensionId, row.AvailableVersion, cancellationToken);
     }
 
-    /// <summary>Las versiones instaladas en el entorno por id de extensión (en minúsculas).</summary>
+    /// <summary>The versions installed in the environment by extension id (lower case).</summary>
     public async Task<IReadOnlyDictionary<string, string>> InstalledVersionsAsync(CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
@@ -279,7 +281,7 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
         return T("{0} {1} needs {2} {3} and this platform has {4}.", package.Id, version.Version.ToNormalizedString(), PlatformSdkVersion.PackageId, version.SdkText ?? "", sdk.Version.ToNormalizedString());
     }
 
-    /// <summary>Interpreta las versiones publicadas: grupo de dependencias más cercano a net10.0 y, en él, la dependencia del SDK.</summary>
+    /// <summary>Interprets the published versions: the dependency group closest to net10.0 and, within it, the SDK dependency.</summary>
     public static IReadOnlyList<GalleryVersionInfo> Interpret(IReadOnlyList<FeedPackageVersion> versions)
     {
         var reducer = new FrameworkReducer();
@@ -302,7 +304,7 @@ public sealed class ExtensionGalleryService(PackageFeedService feeds, NuGetFeedC
     }
 }
 
-/// <summary>El job diario que busca actualizaciones de las extensiones instaladas en cada entorno.</summary>
+/// <summary>The daily job that checks for updates of the extensions installed in each environment.</summary>
 public sealed class GalleryUpdateJob(EnvironmentRegistry registry, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory scopes, ILogger<GalleryUpdateJob> logger)
 {
     public const string RecurringJobId = "dotfoundry:extension-updates";

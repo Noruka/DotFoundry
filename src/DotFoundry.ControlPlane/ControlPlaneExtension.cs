@@ -1,7 +1,7 @@
 using DotFoundry.Extensions;
 
-// El plano de control es una extensión de sistema aparte: sus tablas pasan por el mismo compilador de metadatos y el mismo
-// sincronizador que las demás, pero solo se cargan en la base de datos de control, nunca en la de un entorno de cliente.
+// The control plane is a separate system extension: its tables go through the same metadata compiler and schema
+// synchronizer as any other, but they are only loaded into the control database, never into a customer environment.
 [assembly: Extension(DotFoundry.ControlPlane.ControlPlaneExtension.Id, Name = "DotFoundry Control Plane", Schema = "dotfoundry_control")]
 
 namespace DotFoundry.ControlPlane;

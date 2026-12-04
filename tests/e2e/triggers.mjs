@@ -1,10 +1,10 @@
-// Diálogos a mitad de código y triggers de página (03/12/2026) sobre el CRM de ejemplo (node install-samples.mjs antes):
-// una oportunidad nueva nace con el comercial y el cierre a un mes (OnNewRecord); el «…» del título propone uno en un menú
-// (AssistEdit + StrMenu); salir sin importe pregunta y «No» se queda en la ficha (OnQueryClosePage); «Move to stage» elige la
-// etapa en un menú; la vista compacta es estado de la página (esconde «Open Activities» y cambia la acción); «My
-// Opportunities» abre filtrada por quien la abre (filtro oculto) y por abiertas (filtro que se ve); «Mark as won» sin importe
-// pregunta: «No» no cierra y «Yes» sí. Capturas triggers-*.png. Crea una oportunidad (título «Trigger walk…») y la borra al
-// terminar. Falla si la consola o la red dan errores.
+// Mid-code dialogs and page triggers on the sample CRM (run install-samples.mjs first): a new opportunity starts with
+// the current user as owner and closes in a month (OnNewRecord); the title's "…" suggests one from a menu (AssistEdit +
+// StrMenu); leaving with no amount asks and "No" stays on the card (OnQueryClosePage); "Move to stage" picks the stage
+// from a menu; the compact view is page state (hides "Open Activities" and swaps the action); "My Opportunities" opens
+// filtered by the current user (hidden filter) and by open (visible filter); "Mark as won" with no amount asks: "No"
+// does not close it and "Yes" does. Screenshots triggers-*.png. Creates an opportunity (title "Trigger walk…") and
+// deletes it at the end. Fails on console or network errors.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -31,7 +31,7 @@ const card = () => page.locator('[data-card]').first();
 const question = () => page.locator('[data-question]');
 const asked = () => page.locator('[role="dialog"], [role="alertdialog"]').filter({ has: question() });
 const action = (name) => page.locator(`[data-page-action="${name}"]`).first();
-// Las acciones sin Promoted van en el menú «Actions» de la barra.
+// Actions without Promoted go in the bar's "Actions" menu.
 const run = async (name) => { await page.locator('[data-page-action-menu="Process"]').first().click(); await action(name).click(); };
 const row = () => psql(`select no, owner, expected_close - current_date, stage, closed, title from northwind_crm.opportunity where title like 'Trigger walk%' or (account_no = 'NW-1010' and owner not in ('Ana', 'Luis'))`).split('|');
 let no = '';
@@ -61,7 +61,7 @@ await step('the … button proposes a title in a menu', async () => {
   await shot('triggers-assist-edit');
   await page.locator('[data-question-ok]').click();
   await question().waitFor({ state: 'detached' });
-  // El valor queda pendiente como si se hubiera escrito: se guarda al salir del campo o de la ficha.
+  // The value stays pending as if typed: it is saved when leaving the field or the card.
   await until(async () => (await card().locator('#field-Title').inputValue()).startsWith('Renewal'));
 });
 

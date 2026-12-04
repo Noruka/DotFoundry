@@ -44,7 +44,7 @@ public class VehicleCard : CardPage<Vehicle>
     }
 }
 
-/// <summary>Acciones añadidas a una página desde otra clase: aquí a la propia lista.</summary>
+/// <summary>Actions added to a page from another class, here to the list itself.</summary>
 [ExtendsPage(typeof(VehicleList))]
 public class VehicleListActions
 {

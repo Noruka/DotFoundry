@@ -6,13 +6,13 @@ using DotFoundry.Pages;
 
 namespace DotFoundry.Data.Querying;
 
-/// <summary>Un grupo de un gráfico: el valor del campo por el que se agrupa, cuántas filas tiene y la suma pedida.</summary>
+/// <summary>A chart group: the value of the grouping field, its row count and the requested sum.</summary>
 public sealed record GroupResult(object? Key, int Count, decimal Sum);
 
-/// <summary>Un grupo de un gráfico con series: el valor del grupo (o el índice del periodo), el de la serie (null sin series), el recuento y la suma.</summary>
+/// <summary>A chart group with series: the group value (or the period index), the series value (null without series), the count and the sum.</summary>
 public sealed record TwoWayResult(object? First, object? Second, int Count, decimal Sum);
 
-/// <summary>La clave de un grupo por dos valores (EF Core agrupa por un objeto con propiedades, como un tipo anónimo).</summary>
+/// <summary>A two-value group key (EF Core groups by an object with properties, like an anonymous type).</summary>
 public sealed class GroupKey<TFirst, TSecond>
 {
     public TFirst First { get; set; } = default!;
@@ -20,13 +20,13 @@ public sealed class GroupKey<TFirst, TSecond>
 }
 
 /// <summary>
-/// Agregados genéricos sobre una tabla conocida por sus metadatos, para los widgets de inicio: sumar un campo y agrupar
-/// por otro contando o sumando. Como <see cref="TableQuery"/>, construye las expresiones en tiempo de ejecución para que
-/// EF Core las traduzca a SQL; nada se trae a memoria.
+/// Generic aggregates over a table known by its metadata, for Role Center widgets: sum a field and group
+/// by another, counting or summing. Like <see cref="TableQuery"/>, it builds the expressions at run time so
+/// EF Core translates them to SQL; nothing is loaded into memory.
 /// </summary>
 public static class TableAggregates
 {
-    /// <summary>Suma de un campo numérico sobre las filas de <paramref name="source"/> (ya filtradas), o 0 si no hay ninguna.</summary>
+    /// <summary>Sum of a numeric field over the rows of <paramref name="source"/> (already filtered), or 0 if there are none.</summary>
     public static async Task<decimal> SumAsync(IQueryable source, TableMetadata table, FieldMetadata field, CancellationToken cancellationToken = default)
     {
         var parameter = Expression.Parameter(table.ClrType, "e");
@@ -37,7 +37,7 @@ public static class TableAggregates
         return await values.SumAsync(cancellationToken);
     }
 
-    /// <summary>Las filas de <paramref name="source"/> agrupadas por <paramref name="groupBy"/>, con el recuento y la suma de <paramref name="value"/> (0 si no se suma nada).</summary>
+    /// <summary>The rows of <paramref name="source"/> grouped by <paramref name="groupBy"/>, with the count and the sum of <paramref name="value"/> (0 if nothing is summed).</summary>
     public static async Task<IReadOnlyList<GroupResult>> GroupAsync(IQueryable source, TableMetadata table, FieldMetadata groupBy, FieldMetadata? value, CancellationToken cancellationToken = default)
     {
         var entity = table.ClrType;
@@ -75,9 +75,9 @@ public static class TableAggregates
     }
 
     /// <summary>
-    /// El total de un campo numérico sobre las filas de <paramref name="source"/> (ya filtradas), para la barra de totales de
-    /// una lista: suma, media, mínimo o máximo. El campo se lee con <see cref="TableQuery.ValueOf"/>, así que vale también un
-    /// FlowField o un campo de una extensión de tabla (con <paramref name="sources"/>). Sin filas, la suma es 0 y el resto null.
+    /// The total of a numeric field over the rows of <paramref name="source"/> (already filtered), for a list's totals
+    /// bar: sum, average, minimum or maximum. The field is read with <see cref="TableQuery.ValueOf"/>, so a FlowField or a
+    /// table extension field also works (with <paramref name="sources"/>). With no rows, the sum is 0 and the rest null.
     /// </summary>
     public static async Task<decimal?> TotalAsync(IQueryable source, TableMetadata table, FieldMetadata field, DotFoundry.Pages.TotalKind kind,
         Func<TableMetadata, IQueryable>? sources, FlowScope? scope = null, CancellationToken cancellationToken = default)
@@ -91,7 +91,7 @@ public static class TableAggregates
         var values = (IQueryable<decimal?>)source.Provider.CreateQuery(Expression.Call(select, source.Expression, Expression.Quote(selector)));
         if (source.Provider is not IAsyncQueryProvider)
         {
-            // Una tabla virtual: las filas ya están en memoria.
+            // A virtual table: the rows are already in memory.
             return kind switch
             {
                 DotFoundry.Pages.TotalKind.Sum => values.Sum() ?? 0m,
@@ -109,7 +109,7 @@ public static class TableAggregates
         };
     }
 
-    /// <summary>Las filas cuya fecha <paramref name="date"/> cae en el tramo <c>[Start, End)</c> del periodo.</summary>
+    /// <summary>The rows whose date <paramref name="date"/> falls in the period's <c>[Start, End)</c> range.</summary>
     public static IQueryable Within(IQueryable source, TableMetadata table, FieldMetadata date, WidgetPeriod period, Func<TableMetadata, IQueryable>? sources)
     {
         if (period.IsAll)
@@ -123,11 +123,11 @@ public static class TableAggregates
     }
 
     /// <summary>
-    /// Las filas agrupadas por el periodo de <paramref name="date"/> en el que caen (<paramref name="periods"/>, consecutivos
-    /// y en orden) y, si se pide, por <paramref name="series"/>: recuento y suma de <paramref name="value"/> en cada uno. El
-    /// periodo de cada fila es un <c>CASE</c> sobre las fronteras ya calculadas en la zona del usuario, así que el corte es
-    /// exacto sin funciones de fecha de PostgreSQL. Solo salen los grupos con filas; <see cref="TwoWayResult.First"/> es el
-    /// índice del periodo.
+    /// The rows grouped by the period of <paramref name="date"/> they fall in (<paramref name="periods"/>, consecutive
+    /// and ordered) and, if requested, by <paramref name="series"/>: count and sum of <paramref name="value"/> in each. Each
+    /// row's period is a <c>CASE</c> over the boundaries already computed in the user's zone, so the split is
+    /// exact without PostgreSQL date functions. Only groups with rows are returned; <see cref="TwoWayResult.First"/> is the
+    /// period index.
     /// </summary>
     public static Task<IReadOnlyList<TwoWayResult>> PeriodsAsync(IQueryable source, TableMetadata table, FieldMetadata date, IReadOnlyList<WidgetPeriod> periods,
         FieldMetadata? series, FieldMetadata? value, Func<TableMetadata, IQueryable>? sources, CancellationToken cancellationToken = default)
@@ -146,7 +146,7 @@ public static class TableAggregates
         }, series is null ? null : e => TableQuery.ValueOf(table, series, e, sources), value, sources, cancellationToken);
     }
 
-    /// <summary>Las filas agrupadas por <paramref name="groupBy"/> y, si se pide, por <paramref name="series"/>, con recuento y suma.</summary>
+    /// <summary>The rows grouped by <paramref name="groupBy"/> and, if requested, by <paramref name="series"/>, with count and sum.</summary>
     public static Task<IReadOnlyList<TwoWayResult>> GroupAsync(IQueryable source, TableMetadata table, FieldMetadata groupBy, FieldMetadata? series, FieldMetadata? value,
         Func<TableMetadata, IQueryable>? sources, CancellationToken cancellationToken = default)
         => GroupTwoWaysAsync(source, table, e => TableQuery.ValueOf(table, groupBy, e, sources), series is null ? null : e => TableQuery.ValueOf(table, series, e, sources), value, sources, cancellationToken);
@@ -158,7 +158,7 @@ public static class TableAggregates
         var parameter = Expression.Parameter(entity, "e");
         var firstValue = first(parameter);
         var secondValue = second?.Invoke(parameter) ?? Expression.Constant(0);
-        // EF Core agrupa por un objeto con propiedades (como un tipo anónimo); el segundo valor es 0 si no hay serie.
+        // EF Core groups by an object with properties (like an anonymous type); the second value is 0 without series.
         var keyType = typeof(GroupKey<,>).MakeGenericType(firstValue.Type, secondValue.Type);
         var keyBody = Expression.MemberInit(Expression.New(keyType),
             Expression.Bind(keyType.GetProperty("First")!, firstValue),
@@ -192,7 +192,7 @@ public static class TableAggregates
         return source.Provider is IAsyncQueryProvider ? await results.ToListAsync(cancellationToken) : [.. results];
     }
 
-    /// <summary>La frontera del periodo como constante del tipo de la fecha: <c>DateOnly</c>, <c>DateTime</c> UTC o <c>DateTimeOffset</c>.</summary>
+    /// <summary>The period boundary as a constant of the date's type: <c>DateOnly</c>, UTC <c>DateTime</c> or <c>DateTimeOffset</c>.</summary>
     private static Expression Boundary(Type type, WidgetPeriod period, bool start)
     {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
@@ -216,7 +216,7 @@ public static class TableAggregates
         return source.Provider.CreateQuery(Expression.Call(where, source.Expression, Expression.Quote(predicate)));
     }
 
-    /// <summary>El campo como <c>decimal</c>, sea cual sea su tipo numérico; un valor nulo cuenta como 0.</summary>
+    /// <summary>The field as <c>decimal</c>, whatever its numeric type; a null value counts as 0.</summary>
     private static Expression AsDecimal(Expression property)
     {
         Expression value = property;
@@ -225,7 +225,7 @@ public static class TableAggregates
         return value.Type == typeof(decimal) ? value : Expression.Convert(value, typeof(decimal));
     }
 
-    /// <summary>Si el campo se puede sumar.</summary>
+    /// <summary>Whether the field can be summed.</summary>
     public static bool IsSummable(FieldMetadata field)
     {
         var type = Nullable.GetUnderlyingType(field.ClrType) ?? field.ClrType;

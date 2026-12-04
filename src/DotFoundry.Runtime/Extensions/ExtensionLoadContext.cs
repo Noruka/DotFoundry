@@ -5,28 +5,28 @@ using DotFoundry.Extensions;
 namespace DotFoundry.Runtime.Extensions;
 
 /// <summary>
-/// Contexto de carga de una extensión instalada en caliente. Los ensamblados de la plataforma que el host ya tiene
-/// (<c>DotFoundry.Sdk</c>, la BCL, EF Core…) se comparten, para que <c>TableEntity</c> sea el mismo tipo en los dos
-/// lados; lo demás se carga del paquete. Es recolectable, aunque en el MVP una extensión desinstalada se descarga del modelo
-/// y no de la memoria hasta el siguiente arranque (EF Core conserva referencias a sus tipos).
+/// Load context for an extension installed at runtime. Platform assemblies the host already has (<c>DotFoundry.Sdk</c>,
+/// the BCL, EF Core…) are shared, so <c>TableEntity</c> is the same type on both sides; everything else is loaded from the
+/// package. It is collectible, but an uninstalled extension is only removed from the model, not from memory, until the
+/// next restart (EF Core keeps references to its types).
 /// <para>
-/// Un ensamblado de extensión (con <c>[assembly: Extension]</c>) nunca se comparte por nombre con el contexto por defecto:
-/// el host referencia las muestras y otras extensiones compiladas con él aunque no las cargue, así que su ensamblado puede
-/// estar ahí sin formar parte del modelo. <paramref name="installedNow"/> son los ensamblados de las extensiones del modelo:
-/// una extensión que depende de otra (una relación con una de sus tablas) resuelve ahí ese ensamblado, el mismo que ya está
-/// en el modelo, salvo el de <paramref name="extensionId"/>, que es la versión que el paquete sustituye.
+/// An extension assembly (with <c>[assembly: Extension]</c>) is never shared by name with the default context: the host
+/// references the samples and other extensions compiled with it even when it does not load them, so their assembly can
+/// be present without being part of the model. <paramref name="installedNow"/> are the assemblies of the model's
+/// extensions: an extension that depends on another (a relation to one of its tables) resolves that assembly there, the
+/// same one already in the model, except for <paramref name="extensionId"/>, which is the version the package replaces.
 /// </para>
 /// </summary>
 public sealed class ExtensionLoadContext(string name, string extensionId, IReadOnlyDictionary<string, byte[]> assemblies, Func<IReadOnlyList<Assembly>>? installedNow)
     : AssemblyLoadContext(name, isCollectible: true)
 {
-    /// <summary>Con los ensamblados instalados de este momento (validar un paquete).</summary>
+    /// <summary>With the assemblies installed at this moment (validating a package).</summary>
     public ExtensionLoadContext(string name, string extensionId, IReadOnlyDictionary<string, byte[]> assemblies, IReadOnlyList<Assembly>? installed = null)
         : this(name, extensionId, assemblies, installed is null ? null : () => installed) { }
 
     /// <summary>
-    /// Los instalados se leen al resolver, no al crear el contexto (03/12/2026): al arrancar, los paquetes se cargan por
-    /// fecha de instalación, y una dependencia reinstalada después que quien la usa aún no estaba cargada al crear su contexto.
+    /// The installed assemblies are read on resolve, not when the context is created: at startup packages load in install
+    /// date order, and a dependency reinstalled after its dependent was not loaded yet when the dependent's context was created.
     /// </summary>
     private IReadOnlyList<Assembly>? installed => installedNow?.Invoke();
 
@@ -34,15 +34,15 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
     {
         var simple = assemblyName.Name ?? string.Empty;
         if (IsShared(simple))
-            return null; // lo resuelve el contexto por defecto: el mismo ensamblado que usa el host
+            return null; // resolved by the default context: the same assembly the host uses
         if (installed?.FirstOrDefault(a => SameName(a, simple) && !string.Equals(ExtensionIdOf(a), extensionId, StringComparison.OrdinalIgnoreCase)) is { } other)
             return other;
         return assemblies.TryGetValue(simple, out var bytes) ? LoadFromStream(new MemoryStream(bytes)) : null;
     }
 
     /// <summary>
-    /// Carga los ensamblados del paquete y devuelve el que lleva <c>[assembly: Extension]</c>. Antes de cargar nada pasa
-    /// <see cref="AssemblyInspector"/> (03/12/2026): un paquete que usa una API prohibida no llega a cargarse (<c>DF0121</c>).
+    /// Loads the package's assemblies and returns the one carrying <c>[assembly: Extension]</c>. Before loading anything it
+    /// runs <see cref="AssemblyInspector"/>: a package that uses a forbidden API is never loaded (<c>DF0121</c>).
     /// </summary>
     public Assembly LoadExtension()
     {
@@ -55,7 +55,7 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
             if (IsShared(simple))
                 continue;
             var assembly = LoadFromAssemblyName(new AssemblyName(simple));
-            // Un ensamblado de otra extensión ya instalada que el paquete también lleva dentro: se usa el instalado.
+            // An assembly of another installed extension that the package also bundles: the installed one is used.
             if (assembly.GetCustomAttribute<ExtensionAttribute>() is not { } attribute
                 || (GetLoadContext(assembly) != this && !string.Equals(attribute.Id, extensionId, StringComparison.OrdinalIgnoreCase)))
                 continue;
@@ -66,7 +66,7 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
         return extension ?? throw new PackageFormatException("No assembly in the package declares [assembly: Extension(...)].");
     }
 
-    /// <summary>Un ensamblado de la plataforma que el host ya cargó; los de extensión no cuentan.</summary>
+    /// <summary>A platform assembly the host already loaded; extension assemblies do not count.</summary>
     internal static bool IsShared(string simple) =>
         Default.Assemblies.Any(a => SameName(a, simple) && ExtensionIdOf(a) is null);
 

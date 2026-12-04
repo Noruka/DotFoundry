@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Apunta en <see cref="PlatformDbContext.WroteInTransaction"/> si la transacción en curso ya escribió (03/12/2026): un comando
-/// que empieza (tras los comentarios) por <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c>, <c>MERGE</c> o <c>TRUNCATE</c>. Al
-/// empezar, confirmar o revertir la transacción vuelve a false. Sin estado propio: una instancia sirve a todos los contextos.
+/// Records in <see cref="PlatformDbContext.WroteInTransaction"/> whether the current transaction has already written: a
+/// command that starts (after comments) with <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c>, <c>MERGE</c> or <c>TRUNCATE</c>.
+/// Starting, committing or rolling back the transaction resets it to false. Stateless: one instance serves all contexts.
 /// </summary>
 public sealed class WriteTrackingInterceptor : DbCommandInterceptor, IDbTransactionInterceptor
 {
@@ -15,11 +15,11 @@ public sealed class WriteTrackingInterceptor : DbCommandInterceptor, IDbTransact
 
     private static readonly string[] Writes = ["INSERT", "UPDATE", "DELETE", "MERGE", "TRUNCATE"];
 
-    /// <summary>Si el texto del comando escribe: la primera palabra después de los comentarios <c>--</c> y los espacios.</summary>
+    /// <summary>Whether the command text writes: the first word after <c>--</c> comments and whitespace.</summary>
     public static bool IsWrite(string? sql)
     {
         if (string.IsNullOrEmpty(sql)) return false;
-        // EF Core guarda varias sentencias en un comando; basta con que alguna escriba.
+        // EF Core batches several statements in one command; it is enough that one of them writes.
         foreach (var statement in sql.Split(';'))
         {
             var text = statement.AsSpan().TrimStart();

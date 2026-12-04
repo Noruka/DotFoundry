@@ -5,16 +5,16 @@ using DotFoundry.Tables;
 namespace DotFoundry.Pages;
 
 /// <summary>
-/// Base opcional de una clase con <see cref="ExtendsPageAttribute"/> que, además de acciones, añade campos, columnas,
-/// grupos, filtros o subpáginas a la página de otra extensión
-/// (después, antes o al final de un elemento). Los campos pueden ser de la tabla de la página o de cualquiera de
-/// sus extensiones de tabla (<see cref="ExtendsTableAttribute"/>). <typeparamref name="TEntity"/> es la tabla de la página.
+/// Optional base for a class with <see cref="ExtendsPageAttribute"/> that, besides actions, adds fields, columns, groups,
+/// filters or parts to another extension's page (after, before or at the end of an element). The fields can belong to
+/// the page's table or to any of its table extensions (<see cref="ExtendsTableAttribute"/>). <typeparamref name="TEntity"/>
+/// is the page's table.
 /// </summary>
 public abstract class PageExtension<TEntity> where TEntity : TableEntity
 {
     protected abstract void Build(PageExtensionBuilder<TEntity> page);
 
-    /// <summary>Ejecuta <c>Build</c> y devuelve lo declarado; lo llama el compilador de metadatos.</summary>
+    /// <summary>Runs <c>Build</c> and returns the declaration; called by the metadata compiler.</summary>
     public PageExtensionLayout BuildLayout()
     {
         var builder = new PageExtensionBuilder<TEntity>();
@@ -23,7 +23,7 @@ public abstract class PageExtension<TEntity> where TEntity : TableEntity
     }
 }
 
-/// <summary>Lo que una extensión de página añade a la página. Se funde con la disposición de la página al compilar.</summary>
+/// <summary>What a page extension adds to the page. Merged with the page layout at compile time.</summary>
 public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
 {
     private readonly List<PlacedFieldBuilder> _columns = [];
@@ -38,28 +38,27 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
     internal PageExtensionBuilder() { }
 
     /// <summary>
-    /// Elementos detrás del elemento <paramref name="anchor"/> (un grupo, una subpágina, la tabla, una fila, una pestaña o un
-    /// campo), en su mismo contenedor: <c>page.AddAfter("General", c =&gt; c.Group("Fleet", g =&gt; …))</c>. Junto a un campo
-    /// solo van campos. El ancla puede ser de la página o de otra extensión de la que dependa esta.
+    /// Elements after the element <paramref name="anchor"/> (a group, a part, the table, a row, a tab or a field), in the
+    /// same container: <c>page.AddAfter("General", c =&gt; c.Group("Fleet", g =&gt; …))</c>. Next to a field only fields
+    /// can go. The anchor can belong to the page or to another extension this one depends on.
     /// </summary>
     public PageExtensionBuilder<TEntity> AddAfter(string anchor, Action<ElementsBuilder<TEntity>> elements) => Place(anchor, ElementPosition.After, elements);
 
-    /// <summary>Elementos delante del elemento <paramref name="anchor"/>, en su mismo contenedor.</summary>
+    /// <summary>Elements before the element <paramref name="anchor"/>, in the same container.</summary>
     public PageExtensionBuilder<TEntity> AddBefore(string anchor, Action<ElementsBuilder<TEntity>> elements) => Place(anchor, ElementPosition.Before, elements);
 
     /// <summary>
-    /// Elementos al principio del contenedor <paramref name="container"/>: una zona (<see cref="PageZones.Content"/>,
-    /// <see cref="PageZones.Start"/>, <see cref="PageZones.End"/>), una fila, una pestaña o un grupo (dentro de un grupo,
-    /// campos).
+    /// Elements at the start of the container <paramref name="container"/>: a zone (<see cref="PageZones.Content"/>,
+    /// <see cref="PageZones.Start"/>, <see cref="PageZones.End"/>), a row, a tab or a group (inside a group, fields).
     /// </summary>
     public PageExtensionBuilder<TEntity> AddFirst(string container, Action<ElementsBuilder<TEntity>> elements) => Place(container, ElementPosition.First, elements);
 
-    /// <summary>Elementos al final del contenedor <paramref name="container"/> (una zona, una fila, una pestaña o un grupo).</summary>
+    /// <summary>Elements at the end of the container <paramref name="container"/> (a zone, a row, a tab or a group).</summary>
     public PageExtensionBuilder<TEntity> AddLast(string container, Action<ElementsBuilder<TEntity>> elements) => Place(container, ElementPosition.Last, elements);
 
     /// <summary>
-    /// Cambia un elemento que ya está en la página, de la página o de otra extensión: <c>page.Modify("Statistics", m =&gt;
-    /// m.Visible(false))</c>. No lo quita ni lo mueve; oculto sigue sirviendo de ancla.
+    /// Changes an element already on the page, from the page or from another extension: <c>page.Modify("Statistics", m =&gt;
+    /// m.Visible(false))</c>. It neither removes nor moves it; a hidden element is still an anchor.
     /// </summary>
     public PageExtensionBuilder<TEntity> Modify(string name, Action<ElementModifier> change)
     {
@@ -78,8 +77,8 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
     }
 
     /// <summary>
-    /// Una columna más en una lista. <typeparamref name="TSource"/> es la tabla de la página o una de sus extensiones de
-    /// tabla. Sin <c>After</c>/<c>Before</c> va al final (<c>addlast</c>).
+    /// One more column on a list. <typeparamref name="TSource"/> is the page's table or one of its table extensions.
+    /// Without <c>After</c>/<c>Before</c> it goes at the end.
     /// </summary>
     public PlacedFieldBuilder AddColumn<TSource>(Expression<Func<TSource, object?>> selector) where TSource : TableEntity
     {
@@ -89,9 +88,9 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
     }
 
     /// <summary>
-    /// Un campo más en una ficha o un FactBox. Con <see cref="PlacedFieldBuilder.After{TAnchor}"/> o <c>Before</c> se coloca
-    /// junto a un campo que ya está en la página; con <see cref="PlacedFieldBuilder.InGroup"/>, al final de ese grupo; sin
-    /// nada, al final del último grupo.
+    /// One more field on a card or a FactBox. With <see cref="PlacedFieldBuilder.After{TAnchor}"/> or <c>Before</c> it is
+    /// placed next to a field already on the page; with <see cref="PlacedFieldBuilder.InGroup"/>, at the end of that
+    /// group; otherwise, at the end of the last group.
     /// </summary>
     public PlacedFieldBuilder AddField<TSource>(Expression<Func<TSource, object?>> selector) where TSource : TableEntity
     {
@@ -100,7 +99,7 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
         return field;
     }
 
-    /// <summary>Un grupo nuevo al final de la ficha (como <c>addlast(Content) { group(...) }</c>).</summary>
+    /// <summary>A new group at the end of the card.</summary>
     public PageExtensionBuilder<TEntity> AddGroup(string caption, Action<PlacedGroupBuilder> fields)
     {
         var group = new PlacedGroupBuilder();
@@ -109,7 +108,7 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
         return this;
     }
 
-    /// <summary>Un campo más en el panel de filtros de una lista.</summary>
+    /// <summary>One more field in a list's filter pane.</summary>
     public FieldBuilder AddFilterField<TSource>(Expression<Func<TSource, object?>> selector) where TSource : TableEntity
     {
         var field = new FieldBuilder(ExpressionHelper.Property(selector));
@@ -117,8 +116,7 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
         return field;
     }
 
-    /// <summary>Una subpágina más en el contenido de una ficha.</summary>
-    /// <summary>Añade una vista a la lista extendida (sus filtros pueden usar campos de las extensiones de tabla).</summary>
+    /// <summary>Adds a view to the extended list (its filters can use fields of the table extensions).</summary>
     public PageExtensionBuilder<TEntity> AddView(string caption, Action<ViewBuilder<TEntity>> filters)
     {
         var view = new ViewBuilder<TEntity>();
@@ -127,6 +125,7 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
         return this;
     }
 
+    /// <summary>One more part in a card's content.</summary>
     public PartBuilder<TEntity> AddPart<TPart>() where TPart : PageDefinition
     {
         var part = new PartBuilder<TEntity>(typeof(TPart), PartArea.Content);
@@ -134,7 +133,7 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
         return part;
     }
 
-    /// <summary>Un FactBox más en el panel lateral derecho.</summary>
+    /// <summary>One more FactBox in the right side pane.</summary>
     public PartBuilder<TEntity> AddFactBox<TPart>() where TPart : PageDefinition
     {
         var part = new PartBuilder<TEntity>(typeof(TPart), PartArea.FactBox);
@@ -155,7 +154,7 @@ public sealed class PageExtensionBuilder<TEntity> where TEntity : TableEntity
     };
 }
 
-/// <summary>Los campos de un grupo añadido por una extensión de página; pueden ser de la tabla o de sus extensiones.</summary>
+/// <summary>The fields of a group added by a page extension; they can belong to the table or to its extensions.</summary>
 public sealed class PlacedGroupBuilder
 {
     private readonly List<FieldBuilder> _fields = [];
@@ -172,7 +171,7 @@ public sealed class PlacedGroupBuilder
     internal IReadOnlyList<PageFieldLayout> ToLayouts() => _fields.Select(f => f.ToLayout()).ToList();
 }
 
-/// <summary>Un campo o columna añadido con su posición: después o antes de otro campo de la página, o al final de un grupo.</summary>
+/// <summary>A field or column added with its position: after or before another field of the page, or at the end of a group.</summary>
 public sealed class PlacedFieldBuilder
 {
     private readonly FieldBuilder _field;
@@ -182,13 +181,13 @@ public sealed class PlacedFieldBuilder
 
     internal PlacedFieldBuilder(PropertyInfo property) => _field = new FieldBuilder(property);
 
-    /// <summary>Detrás de ese campo de la página (<c>addafter</c>); el campo puede ser de la tabla o de otra extensión.</summary>
+    /// <summary>After that field of the page; the field can belong to the table or to another extension.</summary>
     public PlacedFieldBuilder After<TAnchor>(Expression<Func<TAnchor, object?>> anchor) where TAnchor : TableEntity { _after = ExpressionHelper.Property(anchor); return this; }
 
-    /// <summary>Delante de ese campo de la página (<c>addbefore</c>).</summary>
+    /// <summary>Before that field of the page.</summary>
     public PlacedFieldBuilder Before<TAnchor>(Expression<Func<TAnchor, object?>> anchor) where TAnchor : TableEntity { _before = ExpressionHelper.Property(anchor); return this; }
 
-    /// <summary>Al final del grupo con ese título (<c>addlast(General)</c>); solo en fichas.</summary>
+    /// <summary>At the end of the group with that title; cards only.</summary>
     public PlacedFieldBuilder InGroup(string caption) { _group = caption; return this; }
 
     public PlacedFieldBuilder Caption(string key) { _field.Caption(key); return this; }
@@ -196,7 +195,6 @@ public sealed class PlacedFieldBuilder
     public PlacedFieldBuilder Format(string format) { _field.Format(format); return this; }
     public PlacedFieldBuilder Width(int pixels) { _field.Width(pixels); return this; }
     public PlacedFieldBuilder ReadOnly(bool readOnly = true) { _field.ReadOnly(readOnly); return this; }
-    // Las mismas opciones que un campo declarado en la propia página (15/10/2026: antes solo las cinco de arriba).
     public PlacedFieldBuilder Help(string text) { _field.Help(text); return this; }
     public PlacedFieldBuilder Placeholder(string text) { _field.Placeholder(text); return this; }
     public PlacedFieldBuilder Range(double min, double max, double step = 1) { _field.Range(min, max, step); return this; }
@@ -209,10 +207,10 @@ public sealed class PlacedFieldBuilder
     internal PlacedFieldLayout ToLayout() => new(_field.ToLayout(), _after, _before, _group);
 }
 
-/// <summary>Un campo añadido por una extensión de página y dónde va.</summary>
+/// <summary>A field added by a page extension and where it goes.</summary>
 public sealed record PlacedFieldLayout(PageFieldLayout Field, PropertyInfo? After, PropertyInfo? Before, string? Group);
 
-/// <summary>Resultado de <c>Build</c> de una extensión de página; el compilador lo funde con la página.</summary>
+/// <summary>Result of a page extension's <c>Build</c>; the compiler merges it with the page.</summary>
 public sealed record PageExtensionLayout(
     IReadOnlyList<PlacedFieldLayout> Columns,
     IReadOnlyList<PlacedFieldLayout> Fields,
@@ -220,12 +218,12 @@ public sealed record PageExtensionLayout(
     IReadOnlyList<PageFieldLayout> FilterFields,
     IReadOnlyList<PagePartLayout> Parts)
 {
-    /// <summary>Vistas que añade a la lista.</summary>
+    /// <summary>Views it adds to the list.</summary>
     public IReadOnlyList<ListViewLayout> Views { get; init; } = [];
 
-    /// <summary>Elementos colocados con anclas (<c>AddAfter</c>, <c>AddBefore</c>, <c>AddFirst</c>, <c>AddLast</c>), en orden.</summary>
+    /// <summary>Elements placed with anchors (<c>AddAfter</c>, <c>AddBefore</c>, <c>AddFirst</c>, <c>AddLast</c>), in order.</summary>
     public IReadOnlyList<PlacedElements> Placed { get; init; } = [];
 
-    /// <summary>Cambios sobre elementos ya colocados (<c>Modify</c>), en orden; se aplican después de colocar.</summary>
+    /// <summary>Changes to elements already placed (<c>Modify</c>), in order; applied after placing.</summary>
     public IReadOnlyList<ElementModification> Modifications { get; init; } = [];
 }

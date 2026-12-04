@@ -1,4 +1,4 @@
 using DotFoundry.Extensions;
 
-// La declaración de la extensión: id (= id del paquete NuGet) y su esquema en PostgreSQL.
+// The extension declaration: id (= NuGet package id) and its PostgreSQL schema.
 [assembly: Extension("acme.customers", Name = "Acme Customers")]

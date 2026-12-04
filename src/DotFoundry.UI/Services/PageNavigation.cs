@@ -11,10 +11,10 @@ using DotFoundry.Tables;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Abrir páginas navegando (Shiruka, 10/10/2026): la ficha de una fila, una lista filtrada o una ficha nueva son
-/// direcciones (<see cref="PageRoutes"/>), así que el botón atrás del navegador vuelve a la página anterior y un enlace
-/// se puede compartir. «Back» en una ficha vuelve por el historial cuando se llegó desde otra página de la app, y a la
-/// lista de la ficha cuando se abrió por enlace directo (no hay a dónde volver). Uno por circuito.
+/// Opens pages by navigating: a row's card, a filtered list or a new card are addresses (<see cref="PageRoutes"/>), so
+/// the browser's back button returns to the previous page and a link can be shared. "Back" on a card goes back
+/// through history when the user came from another app page, and to the card's list when it was opened from a direct
+/// link (there is nowhere to go back to). One per circuit.
 /// </summary>
 public sealed class PageNavigation : IDisposable
 {
@@ -23,9 +23,9 @@ public sealed class PageNavigation : IDisposable
     private readonly IMetadataModelProvider _models;
     private int _depth;
     /// <summary>
-    /// Las direcciones a las que se está cambiando con <see cref="Replace"/> (no añaden una entrada al historial), una vez por
-    /// reemplazo. Una lista y no un indicador: dos reemplazos seguidos (insertar y escribir otro campo enseguida) se cruzan con
-    /// sus avisos, y el segundo tiene que seguir contando como reemplazo cuando el primero ya ha llegado.
+    /// The addresses being switched to with <see cref="Replace"/> (they add no history entry), once per replacement. A
+    /// list rather than a flag: two quick replacements (insert, then type another field right away) interleave with
+    /// their notifications, and the second must still count as a replacement once the first has arrived.
     /// </summary>
     private readonly List<string> _replacing = [];
 
@@ -45,8 +45,9 @@ public sealed class PageNavigation : IDisposable
     }
 
     /// <summary>
-    /// Cambia la dirección sin añadir una entrada al historial (una fila recién insertada pasa a su dirección, una dirección
-    /// antigua se corrige). No cuenta como navegación: «Back» tiene que seguir sabiendo si hay a dónde volver en la app.
+    /// Changes the address without adding a history entry (a just-inserted row moves to its address, a legacy address
+    /// is corrected). Does not count as navigation: "Back" must still know whether there is somewhere in the app to
+    /// return to.
     /// </summary>
     public void Replace(string uri)
     {
@@ -54,16 +55,18 @@ public sealed class PageNavigation : IDisposable
         _navigation.NavigateTo(uri, replace: true);
     }
 
-    /// <summary>La navegación a esa dirección solo corrige la de la página (<see cref="Replace"/>): no se sale de ella.</summary>
+    /// <summary>
+    /// Navigating to that address only corrects the page's own address (<see cref="Replace"/>): the page is not left.
+    /// </summary>
     public bool IsReplacing(string target) => _replacing.Contains(_navigation.ToAbsoluteUri(target).ToString());
 
     /// <summary>
-    /// La navegación en curso abre una página hija desde la actual (una ficha desde su lista, una línea, lo que pide una
-    /// acción): la página no se está cerrando, así que su <c>IOnQueryClosePage</c> no se llama (03/12/2026).
+    /// The navigation in progress opens a child page from the current one (a card from its list, a line, what an
+    /// action requests): the page is not closing, so its <c>IOnQueryClosePage</c> is not called.
     /// </summary>
     public bool OpeningChild { get; private set; }
 
-    /// <summary>La navegación hija no siguió (alguien la impidió).</summary>
+    /// <summary>The child navigation did not proceed (something prevented it).</summary>
     public void ChildCancelled() => OpeningChild = false;
 
     private void Child(string uri)
@@ -72,7 +75,9 @@ public sealed class PageNavigation : IDisposable
         _navigation.NavigateTo(uri);
     }
 
-    /// <summary>Cuántas navegaciones dentro de la app lleva este circuito (0: la página se abrió por enlace directo).</summary>
+    /// <summary>
+    /// How many in-app navigations this circuit has made (0: the page was opened from a direct link).
+    /// </summary>
     public int Depth => _depth;
 
     public void OpenList(PageMetadata list, IReadOnlyList<ListFilter>? filters = null) => Child(PageRoutes.For(_models.Current, list, filters));
@@ -81,10 +86,12 @@ public sealed class PageNavigation : IDisposable
 
     public void OpenRecord(PageMetadata card, Guid systemId) => Child(PageRoutes.For(_models.Current, card, systemId));
 
-    /// <summary>Una ficha por el valor de su clave (su clave de un campo o su SystemId): lo que abre una lista con <c>OpensCard</c>.</summary>
+    /// <summary>
+    /// A card by its key value (single-field key or SystemId): what a list with <c>OpensCard</c> opens.
+    /// </summary>
     public void OpenKey(PageMetadata card, object key) => Child(PageRoutes.ForKey(_models.Current, card, key));
 
-    /// <summary>Una ficha nueva; los filtros de igualdad (el enlace de una subpágina) rellenan el registro nuevo.</summary>
+    /// <summary>A new card; the equality filters (a subpage's link) fill the new record.</summary>
     public void OpenNew(PageMetadata card, IReadOnlyList<ListFilter>? defaults = null) => Child(PageRoutes.For(_models.Current, card, defaults));
 
     public void Open(PageMetadata page, Guid? systemId = null)
@@ -97,12 +104,14 @@ public sealed class PageNavigation : IDisposable
             OpenList(page);
     }
 
-    /// <summary>Atrás: por el historial del navegador si se llegó desde la app; si no, a <paramref name="fallback"/>.</summary>
+    /// <summary>
+    /// Back: through browser history if the user came from within the app; otherwise to <paramref name="fallback"/>.
+    /// </summary>
     public async Task BackAsync(string fallback)
     {
         if (_depth > 0)
         {
-            _depth -= 2; // la vuelta atrás también dispara LocationChanged
+            _depth -= 2; // going back also raises LocationChanged
             await _js.InvokeVoidAsync("history.back");
         }
         else
@@ -113,10 +122,9 @@ public sealed class PageNavigation : IDisposable
 }
 
 /// <summary>
-/// El estado del grid de cada lista (filtros de columna, orden, página) mientras dura la sesión del navegador, para que al
-/// volver de una ficha la lista esté como se dejó. La selección no se conserva. Los filtros van
-/// en su propio estado: en una lista paginada es el mismo objeto que el del grid; con desplazamiento infinito, uno aparte
-/// (ver <c>ListView</c>).
+/// Each list's grid state (column filters, sort, page) for the browser session, so returning from a card finds the
+/// list as it was left. The selection is not kept. Filters go in their own state: in a paged list it is the grid's
+/// own object; with infinite scroll, a separate one (see <c>ListView</c>).
 /// </summary>
 public sealed class ListStates
 {
@@ -133,7 +141,7 @@ public sealed class ListStates
         _searches.Remove(page);
     }
 
-    // El texto de la lupa (03/12/2026): se recuerda con el resto, así al volver de una ficha la lista sigue buscada.
+    // The search text is remembered with the rest, so returning from a card keeps the list searched.
     private readonly Dictionary<string, string> _searches = new(StringComparer.Ordinal);
 
     public string? SearchOf(string page) => _searches.GetValueOrDefault(page);

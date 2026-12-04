@@ -22,10 +22,11 @@
 @inject DialogService QuestionDialogs
 
 @*
-    Shell de los entornos (el centro de administración tiene el suyo, AdminCenterLayout): una App Bar fija con la marca, el buscador de páginas (Command,
-    Ctrl+K), el cambio de tema y el menú de usuario. Sin menú lateral (Shiruka, 10/10/2026): las páginas
-    instaladas se encuentran escribiendo su nombre. Cada página tiene su dirección (PageRoutes): abrir una fila navega a su ficha y el botón atrás vuelve. Los colores vienen del tema (wwwroot/css/theme.css) a través de las
-    variables de Blazor Blueprint; aquí solo hay componentes Bb* y utilidades de Tailwind compiladas en tools/tailwind.
+    Environment shell (the admin center has its own, AdminCenterLayout): a fixed App Bar with the brand, the page
+    search (Command, Ctrl+K), the theme toggle and the user menu. There is no side menu: installed pages are found by
+    typing their name. Every page has its own address (PageRoutes): opening a row navigates to its card and the back
+    button returns. Colors come from the theme (wwwroot/css/theme.css) through the Blazor Blueprint variables; only Bb*
+    components and Tailwind utilities compiled in tools/tailwind are used here.
 *@
 <div class="flex min-h-screen flex-col bg-background text-foreground">
     <BbAppBar Sticky="true" Class="border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
@@ -48,7 +49,7 @@
                 <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
                           Class="w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground">
                     <LucideIcon Name="search" Size="16" />
-                    @* leading-normal: BbTypographySmall trae leading-none y, con truncate (overflow oculto), recortaba los descendentes de «pages». *@
+                    @* leading-normal: BbTypographySmall sets leading-none, which with truncate (overflow hidden) clips the descenders of "pages". *@
                     <BbTypographySmall Class="flex-1 truncate text-start font-normal leading-normal">@T("Search pages…")</BbTypographySmall>
                     <BbKbd Size="KbdSize.Small" Class="hidden sm:inline-flex">Ctrl K</BbKbd>
                 </BbButton>
@@ -57,7 +58,7 @@
         <Actions>
             @if (!Session.Current.IsControlPlane)
             {
-                @* Selector de empresa (26/11/2026, Shiruka): solo las empresas del entorno; el entorno se cambia en el menú de usuario. *@
+                @* Company picker: only the environment's companies; the environment is switched from the user menu. *@
                 <BbDropdownMenu>
                     <BbDropdownMenuTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" AriaLabel="@T("Company")" Class="gap-2 font-normal" data-session-switcher>
@@ -100,7 +101,7 @@
                         </BbItemContent>
                     </BbDropdownMenuLabel>
                     <BbDropdownMenuSeparator />
-                    @* Entornos (26/11/2026, Shiruka): los que el usuario puede abrir, en el menú de usuario y no en el selector de empresa. *@
+                    @* Environments the user can open, in the user menu rather than in the company picker. *@
                     <BbDropdownMenuLabel Class="text-xs font-normal text-muted-foreground">@T("Environments")</BbDropdownMenuLabel>
                     <BbDropdownMenuGroup data-environment-switcher>
                         @foreach (var environment in _environments)
@@ -176,7 +177,7 @@
         }
         @if (_modelReplaced)
         {
-            @* Se instaló, actualizó o desinstaló una extensión con la página abierta (03/12/2026): lo pintado puede no coincidir. *@
+            @* An extension was installed, updated or uninstalled while the page was open: what is rendered may be stale. *@
             <BbAlert Variant="AlertVariant.Info" Class="mb-6" data-model-replaced>
                 <ChildContent>
                     <BbAlertTitle>@T("The extensions of this environment changed")</BbAlertTitle>
@@ -212,12 +213,14 @@
     private PageInspector? _inspector;
     private IReadOnlyList<Company> _companies = [];
 
-    /// <summary>Los entornos a los que pertenece quien actúa, para el menú de usuario.</summary>
+    /// <summary>The environments the current user belongs to, for the user menu.</summary>
     private IReadOnlyList<EnvironmentRuntime> _environments = [];
 
     private DateTimeOffset? _graceUntil;
 
-    /// <summary>Si quien actúa entra en el centro de administración (personal de la plataforma o propietario de una organización).</summary>
+    /// <summary>
+    /// Whether the current user can enter the admin center (platform staff or an organization owner).
+    /// </summary>
     private bool _center;
 
     private IReadOnlyList<string> _roles = [];
@@ -240,7 +243,9 @@
         _surface?.Dispose();
     }
 
-    /// <summary>Las preguntas del código (Dialog.ConfirmAsync) se enseñan en este circuito mientras el layout está montado.</summary>
+    /// <summary>
+    /// Questions from code (Dialog.ConfirmAsync) are shown in this circuit while the layout is mounted.
+    /// </summary>
     private DotFoundry.UI.Services.BlazorDialogSurface? _surface;
     private IDisposable? _questions;
 
@@ -252,34 +257,41 @@
         _watched.ModelReplaced += OnModelReplaced;
         _center = CenterAccess.Scope(User).IsAllowed;
         _environments = [.. Registry.Environments.Where(e => Membership.IsMember(User.Principal, e))];
-        // Los roles de la plataforma (en la sesión) y los que tiene en este entorno o en su organización (26/11/2026).
+        // Platform roles (in the session) plus the roles held in this environment or its organization.
         IReadOnlyList<string> scoped = Session.Current.IsControlPlane ? [] : Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<DotFoundry.Security.Services.RoleAssignments>(Services)?.RolesIn(User.UserId, Session.Current.CustomerCode, Session.Current.Name) ?? [];
         _roles = [.. User.Roles.Concat(scoped).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-        // Periodo de gracia sin licencia base (24/11/2026): se trabaja con normalidad, con este aviso hasta que se renueve.
+        // Grace period without a base license: work continues normally, with this notice until it is renewed.
         if (Licensing.Enabled && !Session.Current.IsControlPlane)
             _graceUntil = Licensing.License(Session.Current.Name).GraceUntil;
         if (!Session.Current.IsControlPlane)
             _companies = await Companies.ListAsync();
     }
 
-    /// <summary>Cambiar de empresa o de entorno reescribe las cookies de sesión y recarga en la misma página (recarga completa).</summary>
+    /// <summary>
+    /// Switching company or environment rewrites the session cookies and fully reloads the same page.
+    /// </summary>
     private void SelectCompany(string company) => Navigation.NavigateTo(SessionEndpoints.SelectUrl(null, company, ReturnUrl()), forceLoad: true);
 
-    /// <summary>Otro entorno es otra dirección: su inicio, con recarga completa (el circuito es de un entorno).</summary>
+    /// <summary>
+    /// Another environment is another address: its home page, with a full reload (a circuit belongs to one
+    /// environment).
+    /// </summary>
     private void SelectEnvironment(EnvironmentRuntime environment)
         => Navigation.NavigateTo(EnvironmentAddress.Home(environment), forceLoad: true);
 
     private string ReturnUrl() => new Uri(Navigation.Uri).PathAndQuery;
 
     /// <summary>
-    /// La dirección de una página de la plataforma (las empresas, los entornos, «My settings») si quien actúa puede abrirla;
-    /// el resto de pantallas de sistema se buscan con Ctrl+K como cualquier página.
+    /// The address of a platform page (companies, environments, "My settings") if the current user can open it;
+    /// other system screens are found with Ctrl+K like any page.
     /// </summary>
     private string? PageLink(Type pageType)
         => Models.Current.Pages.FirstOrDefault(p => p.ClrType == pageType) is { } page && Tables.CanOpen(page) ? PageRoutes.For(Models.Current, page) : null;
 
-    /// <summary>Salir: un ticket de un solo uso y recarga completa al endpoint que quita la cookie (un circuito no puede).</summary>
-    /// <summary>«Cambiar de cuenta» con un proveedor externo (26/11/2026): el selector de cuentas del proveedor y vuelta aquí.</summary>
+    /// <summary>
+    /// Sign out: a one-time ticket and a full reload to the endpoint that clears the cookie (a circuit cannot).
+    /// </summary>
+    /// <summary>"Switch account" with an external provider: the provider's account picker, then back here.</summary>
     private void SwitchAccount()
         => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?prompt={SecurityEndpoints.SelectAccountPrompt}&returnUrl={Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery)}", forceLoad: true);
 

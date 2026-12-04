@@ -14,19 +14,19 @@ using DotFoundry.Tables;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Una página abierta en una prueba: se ponen valores en sus campos, se leen, se ejecutan
-/// sus acciones y se abren sus subpáginas, sin navegador. Una ficha usa la misma <see cref="CardSession"/> que la
-/// interfaz (validación al salir del campo, guardado diferido, <c>DelayedInsert</c>, Visible y Editable); una lista lee
-/// sus filas con sus filtros, su <c>SourceTableView</c> y sus variables por fila.
+/// A page opened in a test: set values in its fields, read them, run its actions and open its subpages, without a
+/// browser. A card uses the same <see cref="CardSession"/> as the UI (validation on leaving the field, deferred save,
+/// <c>DelayedInsert</c>, Visible and Editable); a list reads its rows with its filters, its <c>SourceTableView</c> and its
+/// per-row variables.
 /// </summary>
 /// <remarks>
-/// Lo que el usuario no podría hacer falla con un <see cref="DotFoundryTestException"/> (DF0303–DF0309): un campo que no está
-/// o no se edita, una acción oculta o sin permiso. Lo que rechazaría la propia extensión (su <c>OnValidate</c>, una acción
-/// que lanza) llega como en la interfaz: <see cref="PlatformException"/> o <see cref="FieldValidationException"/>.
+/// Whatever the user could not do fails with a <see cref="DotFoundryTestException"/> (DF0303–DF0309): a field that is
+/// missing or not editable, a hidden or unauthorized action. Whatever the extension itself rejects (its <c>OnValidate</c>,
+/// an action that throws) arrives as in the UI: <see cref="PlatformException"/> or <see cref="FieldValidationException"/>.
 /// </remarks>
 public sealed class TestPage<TPage> where TPage : PageDefinition
 {
-    /// <summary>Filas que lee una lista: las de la primera página de la interfaz, como mucho (nunca la tabla entera).</summary>
+    /// <summary>Rows a list reads: at most the UI's first page (never the whole table).</summary>
     public const int MaxRows = 1000;
 
     private readonly TestSession _session;
@@ -45,12 +45,12 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
             _card = new CardSession(page, session.Tables, session.Services.GetRequiredService<PageRecordsRunner>(), session.Services.GetRequiredService<PageTriggerRunner>());
     }
 
-    /// <summary>La página en el modelo: su tabla, su disposición y sus acciones.</summary>
+    /// <summary>The page in the model: its table, layout and actions.</summary>
     public PageMetadata Metadata { get; }
 
     public bool IsCard => _card is not null;
 
-    // ---- Ficha ----
+    // ---- Card ----
 
     internal async Task LoadCardAsync(Guid systemId, CancellationToken cancellationToken)
     {
@@ -63,38 +63,38 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     {
         if (!Card.CanSave)
             throw Denied($"insert into {Metadata.Table.Caption}");
-        // Con IOnNewRecord de la página (03/12/2026), como en la interfaz.
+        // Runs the page's IOnNewRecord, as in the UI.
         await Card.NewAsync(defaults, cancellationToken);
     }
 
     private CardSession Card => _card ?? throw new DotFoundryTestException(DotFoundryTestErrors.PageUnknown, $"'{Metadata.Caption}' is a list: use Rows, Select and InvokeAsync.");
 
-    /// <summary>La fila de la ficha tal como está ahora (con lo validado aún sin escribir).</summary>
+    /// <summary>The card's row as it is now (including validated values not yet written).</summary>
     public TableEntity Record => Card.Entity!;
 
-    /// <summary>La fila de la ficha con su tipo.</summary>
+    /// <summary>The card's row with its type.</summary>
     public TEntity RecordAs<TEntity>() where TEntity : TableEntity => (TEntity)Record;
 
-    /// <summary>La fila aún no se ha insertado.</summary>
+    /// <summary>The row has not been inserted yet.</summary>
     public bool IsNew => Card.IsNew;
 
-    /// <summary>Hay cambios aceptados sin escribir (el «Unsaved changes» de la ficha).</summary>
+    /// <summary>There are accepted changes not yet written (the card's "Unsaved changes").</summary>
     public bool IsDirty => Card.Dirty;
 
-    /// <summary>El error de la ficha (no se pudo guardar), como el aviso rojo de la interfaz.</summary>
+    /// <summary>The card's error (it could not be saved), like the UI's red notification.</summary>
     public string? Error => Card.Error;
 
-    /// <summary>Errores por campo (clave del campo → mensaje).</summary>
+    /// <summary>Errors per field (field key → message).</summary>
     public IReadOnlyDictionary<string, string> FieldErrors => Card.FieldErrors;
 
-    /// <summary>La ficha entera es de solo lectura para la fila (<c>card.Editable(…)</c> de la página).</summary>
+    /// <summary>The whole card is read-only for the row (the page's <c>card.Editable(…)</c>).</summary>
     public bool IsReadOnly => Card.LockedByPage;
 
     /// <summary>
-    /// Escribe un valor en un campo como el usuario: el campo tiene que estar visible y ser editable; pasa por su
-    /// validación (<c>OnValidate</c>, propiedades del campo, suscriptores <c>OnAfterValidate</c>) y queda pendiente, y una fila
-    /// nueva se inserta en cuanto su clave está completa (salvo con <c>DelayedInsert</c>). Si la validación lo rechaza, la
-    /// excepción sigue y el error queda en <see cref="FieldErrors"/>.
+    /// Writes a value to a field as the user would: the field must be visible and editable; it goes through validation
+    /// (<c>OnValidate</c>, field properties, <c>OnAfterValidate</c> subscribers) and stays pending, and a new row is
+    /// inserted as soon as its key is complete (except with <c>DelayedInsert</c>). If validation rejects it, the
+    /// exception propagates and the error stays in <see cref="FieldErrors"/>.
     /// </summary>
     public Task SetAsync<TEntity, TValue>(Expression<Func<TEntity, TValue>> field, TValue value, CancellationToken cancellationToken = default) where TEntity : TableEntity
         => SetAsync(PropertyOf(field).Name, value, cancellationToken);
@@ -123,7 +123,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         ThrowIfNotSaved();
     }
 
-    /// <summary>El valor del campo tal como lo muestra la página (también calculados y variables de la página).</summary>
+    /// <summary>The field's value as the page shows it (including FlowFields and page variables).</summary>
     public TValue? Get<TEntity, TValue>(Expression<Func<TEntity, TValue>> field) where TEntity : TableEntity
         => (TValue?)Get(PropertyOf(field).Name);
 
@@ -133,7 +133,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         return metadata.GetValue(Record);
     }
 
-    /// <summary>Cómo se ve el campo para la fila: si se muestra y si se puede editar.</summary>
+    /// <summary>How the field looks for the row: whether it is shown and whether it can be edited.</summary>
     public TestField Field<TEntity, TValue>(Expression<Func<TEntity, TValue>> field) where TEntity : TableEntity => Field(PropertyOf(field).Name);
 
     public TestField Field(string field)
@@ -143,8 +143,8 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     }
 
     /// <summary>
-    /// El botón «…» del campo (<c>AssistEdit</c>, 03/12/2026): ejecuta el método de la página con la fila y valida el valor que
-    /// deje, como en la interfaz. Lanza si el método falla o el campo no tiene AssistEdit.
+    /// The field's "…" button (<c>AssistEdit</c>): runs the page's method with the row and validates the value it
+    /// leaves, as in the UI. Throws if the method fails or the field has no AssistEdit.
     /// </summary>
     public async Task AssistEditAsync(string field, CancellationToken cancellationToken = default)
     {
@@ -166,8 +166,8 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         => AssistEditAsync(PropertyOf(field).Name, cancellationToken);
 
     /// <summary>
-    /// Sale de la página como con «Back» (03/12/2026): escribe lo pendiente y llama a <c>IOnQueryClosePage</c>; false si la
-    /// página pide quedarse.
+    /// Leaves the page as with "Back": writes pending changes and calls <c>IOnQueryClosePage</c>; false if the page asks
+    /// to stay.
     /// </summary>
     public async Task<bool> LeaveAsync(CancellationToken cancellationToken = default)
     {
@@ -177,7 +177,10 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
             return await _session.Services.GetRequiredService<PageTriggerRunner>().QueryCloseAsync(Metadata, record, cancellationToken);
     }
 
-    /// <summary>Escribe lo pendiente, como al salir de la ficha; si no se puede, lanza con el motivo y lo pendiente sigue.</summary>
+    /// <summary>
+    /// Writes pending changes, as when leaving the card; if it cannot, throws with the reason and the changes stay
+    /// pending.
+    /// </summary>
     public async Task CloseAsync(CancellationToken cancellationToken = default)
     {
         if (IsNew && Card.Dirty && !Card.KeyComplete)
@@ -186,7 +189,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
             throw new PlatformException(Card.Error ?? $"The {Metadata.Table.Caption.ToLowerInvariant()} could not be saved.");
     }
 
-    /// <summary>Recarga la fila (escribiendo antes lo pendiente, como el botón Recargar).</summary>
+    /// <summary>Reloads the row (writing pending changes first, like the Reload button).</summary>
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
         if (IsCard)
@@ -198,7 +201,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
             await RefreshAsync(cancellationToken);
     }
 
-    /// <summary>Borra la fila de la ficha (Delete), como tras confirmar en la interfaz.</summary>
+    /// <summary>Deletes the card's row (Delete), as after confirming in the UI.</summary>
     public async Task DeleteAsync(CancellationToken cancellationToken = default)
     {
         if (!Card.CanDelete)
@@ -208,8 +211,8 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     }
 
     /// <summary>
-    /// Una subpágina de la ficha (<c>Part&lt;T&gt;()</c>), filtrada por su enlace con esta fila. Como en la interfaz, la
-    /// cabecera se escribe antes (una nueva se inserta).
+    /// A subpage of the card (<c>Part&lt;T&gt;()</c>), filtered by its link to this row. As in the UI, the header is
+    /// written first (a new one is inserted).
     /// </summary>
     public async Task<TestPage<TPart>> PartAsync<TPart>(CancellationToken cancellationToken = default) where TPart : PageDefinition
     {
@@ -231,12 +234,14 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
             throw new PlatformException(error);
     }
 
-    // ---- Lista ----
+    // ---- List ----
 
     internal void SetFilters(IReadOnlyList<ListFilter> filters) => _filters = filters;
     internal void SetFixed(IReadOnlyList<ListFilter> filters) => _fixed = filters;
 
-    /// <summary>Los filtros con los que se lee la lista: <c>SourceTableView</c>, el enlace de la subpágina y los de la prueba.</summary>
+    /// <summary>
+    /// The filters the list is read with: <c>SourceTableView</c>, the subpage link and the test's filters.
+    /// </summary>
     public IReadOnlyList<ListFilter> Filters =>
     [
         .. Metadata.Layout.TableView.Select(f => ListFilter.Of(Metadata.Table.Field(f.Property).Key, (string)f.Value!)),
@@ -244,20 +249,20 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         .. _filters,
     ];
 
-    /// <summary>Las filas de la lista (como mucho <see cref="MaxRows"/>), con sus variables por fila calculadas.</summary>
+    /// <summary>The list rows (at most <see cref="MaxRows"/>), with their per-row variables computed.</summary>
     public IReadOnlyList<TableEntity> Rows => IsCard ? throw new DotFoundryTestException(DotFoundryTestErrors.PageUnknown, $"'{Metadata.Caption}' is a card: use Record.") : _rows;
 
-    /// <summary>Las filas con su tipo.</summary>
+    /// <summary>The rows with their type.</summary>
     public IReadOnlyList<TEntity> RowsAs<TEntity>() where TEntity : TableEntity => [.. Rows.Cast<TEntity>()];
 
-    /// <summary>Cambia los filtros de la prueba (como el panel de filtros) y vuelve a leer.</summary>
+    /// <summary>Changes the test's filters (like the filter pane) and reads again.</summary>
     public Task FilterAsync(params string[] filters)
     {
         _filters = [.. filters.Select(f => TestSession.ParseFilter(Metadata.Table, f))];
         return RefreshAsync();
     }
 
-    /// <summary>Vuelve a leer las filas; la selección se conserva para las filas que siguen.</summary>
+    /// <summary>Reads the rows again; the selection is kept for rows that remain.</summary>
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         using var me = FilterExpression.ForUser(_session.User.UserCode);
@@ -268,7 +273,9 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         _selected.IntersectWith(_rows.Select(r => r.SystemId));
     }
 
-    /// <summary>Marca las filas que cumplen la condición (las casillas de la lista), además de las ya marcadas.</summary>
+    /// <summary>
+    /// Selects the rows that match the condition (the list's checkboxes), in addition to those already selected.
+    /// </summary>
     public TestPage<TPage> Select<TEntity>(Func<TEntity, bool> predicate) where TEntity : TableEntity
     {
         var rows = Rows.OfType<TEntity>().Where(predicate).ToList();
@@ -279,7 +286,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         return this;
     }
 
-    /// <summary>«Seleccionar todo»: todas las filas que cumplen los filtros, también las que no se leyeron.</summary>
+    /// <summary>"Select all": all rows that match the filters, including those not read.</summary>
     public TestPage<TPage> SelectAll()
     {
         _allMatching = true;
@@ -293,13 +300,13 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         return this;
     }
 
-    // ---- Acciones ----
+    // ---- Actions ----
 
     /// <summary>
-    /// Ejecuta una acción como el botón de la barra: tiene que estar visible y habilitada y la sesión tiene que poder
-    /// ejecutarla. En una ficha, antes se escribe lo pendiente y después se vuelve a leer la fila; en una lista, actúa sobre
-    /// la selección y después se relee. Si la acción pide opciones (su diálogo), <paramref name="options"/> las rellena;
-    /// sin ellas falla con DF0308.
+    /// Runs an action like its toolbar button: it must be visible and enabled and the session must be allowed to run it.
+    /// On a card, pending changes are written first and the row is read again afterwards; on a list, it acts on the
+    /// selection and then reads again. If the action asks for options (its dialog), <paramref name="options"/> fills
+    /// them; without them it fails with DF0308.
     /// </summary>
     public async Task<TestActionResult> InvokeAsync(string action, Action<TableEntity>? options = null, ActionFile? file = null, CancellationToken cancellationToken = default)
     {
@@ -333,8 +340,8 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     }
 
     /// <summary>
-    /// Cómo vería la barra la acción ahora (sin ejecutarla): si la sesión puede ejecutarla, si se muestra y si está
-    /// habilitada para la fila o la selección actual. Falla con DF0306 si la página no tiene esa acción.
+    /// How the toolbar would show the action now (without running it): whether the session can run it, whether it is
+    /// shown and whether it is enabled for the current row or selection. Fails with DF0306 if the page has no such action.
     /// </summary>
     public async Task<TestAction> ActionAsync(string action, CancellationToken cancellationToken = default)
     {
@@ -357,7 +364,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         return _selected.Count == 0 ? ActionTarget.None : ActionTarget.Rows(Metadata.Table, _selected);
     }
 
-    // ---- Ayudas ----
+    // ---- Helpers ----
 
     private (PageFieldLayout Layout, FieldMetadata Field) Find(string name, bool requireShown = true)
     {
@@ -367,7 +374,9 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         return (layout, field);
     }
 
-    /// <summary>El campo de la página por su clave o su propiedad, y si se ve para la fila (su grupo y su Visible).</summary>
+    /// <summary>
+    /// The page field by key or property, and whether it is shown for the row (its group and its Visible).
+    /// </summary>
     private (PageFieldLayout Layout, FieldMetadata Field, bool Shown) Locate(string name)
     {
         var items = IsCard
@@ -392,13 +401,13 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     private DotFoundryTestException Denied(string what) => new(DotFoundryTestErrors.ActionDenied, $"User {_session.User.UserCode} has no permission to {what}.");
 }
 
-/// <summary>Cómo ve el usuario un campo de la ficha para la fila actual.</summary>
-/// <summary>Una acción de la página tal como la pintaría la barra para la fila o la selección actual.</summary>
+/// <summary>A page action as the toolbar would render it for the current row or selection.</summary>
 public sealed record TestAction(PageActionMetadata Metadata, bool IsAllowed, bool IsVisible, bool IsEnabled)
 {
     public string Caption => Metadata.Caption;
 }
 
+/// <summary>How the user sees a card field for the current row.</summary>
 public sealed record TestField(FieldMetadata Metadata, bool IsVisible, bool IsEditable)
 {
     public string Caption => Metadata.Caption;

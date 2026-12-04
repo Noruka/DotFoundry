@@ -5,11 +5,10 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Storage;
 
 /// <summary>
-/// Un archivo del almacenamiento del entorno (15/10/2026): un adjunto de un registro (<see cref="RecordId"/>)
-/// o el archivo de un campo <see cref="MediaAttribute"/> (<see cref="FieldName"/>). Los bytes
-/// están en el almacenamiento (<see cref="IBlobStore"/>) bajo el prefijo del entorno, con la clave
-/// <c>env/{base de datos}/files/{id}</c>; la fila es la fuente de verdad y un objeto sin fila lo borra la limpieza. Por
-/// empresa, en el esquema de la plataforma.
+/// A file in the environment's storage: a record attachment (<see cref="RecordId"/>) or the file of a
+/// <see cref="MediaAttribute"/> field (<see cref="FieldName"/>). The bytes live in storage (<see cref="IBlobStore"/>)
+/// under the environment prefix, with the key <c>env/{database}/files/{id}</c>; the row is the source of truth and the
+/// cleanup deletes objects without a row. Per company, in the platform schema.
 /// </summary>
 [Table("stored_file"), Caption("Stored File"), NoChangeLog]
 public class StoredFile : TableEntity
@@ -29,21 +28,21 @@ public class StoredFile : TableEntity
     [Field("size"), Caption("Size")]
     public long Size { get; set; }
 
-    /// <summary>Huella SHA-256 del contenido, en hexadecimal.</summary>
+    /// <summary>SHA-256 hash of the content, in hexadecimal.</summary>
     [MaxLength(64)]
     [Field("sha256"), Caption("SHA-256")]
     public string Sha256 { get; set; } = string.Empty;
 
-    /// <summary>La tabla del registro o del campo, como <c>esquema.tabla</c>: descargar exige poder leerla.</summary>
+    /// <summary>The table of the record or field, as <c>schema.table</c>: downloading requires read access to it.</summary>
     [MaxLength(130)]
     [Field("table_name"), Caption("Table")]
     public string? TableName { get; set; }
 
-    /// <summary>En un adjunto, la <c>SystemId</c> del registro; borrar el registro borra el adjunto.</summary>
+    /// <summary>For an attachment, the record's <c>SystemId</c>; deleting the record deletes the attachment.</summary>
     [Field("record_id"), Caption("Record ID")]
     public Guid? RecordId { get; set; }
 
-    /// <summary>En el archivo de un campo <c>[Media]</c>, la clave del campo (<c>Propiedad</c> o <c>Extensión.Propiedad</c>).</summary>
+    /// <summary>For a <c>[Media]</c> field file, the field key (<c>Property</c> or <c>Extension.Property</c>).</summary>
     [MaxLength(130)]
     [Field("field_name"), Caption("Field")]
     public string? FieldName { get; set; }

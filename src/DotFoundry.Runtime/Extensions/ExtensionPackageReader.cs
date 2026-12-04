@@ -3,16 +3,16 @@ using System.Xml.Linq;
 
 namespace DotFoundry.Runtime.Extensions;
 
-/// <summary>Lo que dice el <c>.nuspec</c> del paquete.</summary>
+/// <summary>What the package's <c>.nuspec</c> says.</summary>
 public sealed record PackageManifest(string Id, string Version, string? Description);
 
-/// <summary>El contenido útil de un paquete: su manifiesto y los ensamblados de su carpeta <c>lib/</c>, por nombre simple.</summary>
+/// <summary>The useful content of a package: its manifest and the assemblies in its <c>lib/</c> folder, by simple name.</summary>
 public sealed record PackageContents(PackageManifest Manifest, IReadOnlyDictionary<string, byte[]> Assemblies);
 
-/// <summary>Un paquete que no es un <c>.nupkg</c> de extensión (sin nuspec, sin ensamblados, mal formado).</summary>
+/// <summary>A package that is not an extension <c>.nupkg</c> (no nuspec, no assemblies, malformed).</summary>
 public sealed class PackageFormatException(string message) : Exception(message);
 
-/// <summary>Lee un <c>.nupkg</c> (un zip con un <c>.nuspec</c> y <c>lib/&lt;tfm&gt;/*.dll</c>) sin depender de NuGet.</summary>
+/// <summary>Reads a <c>.nupkg</c> (a zip with a <c>.nuspec</c> and <c>lib/&lt;tfm&gt;/*.dll</c>) without depending on NuGet.</summary>
 public static class ExtensionPackageReader
 {
     public const string TargetFramework = "net10.0";

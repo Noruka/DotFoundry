@@ -1,9 +1,9 @@
-// Diarios (03/12/2026) sobre el diario de horas de Projects 1.2 (node install-samples.mjs antes): sin lote en la dirección
-// abre el último del usuario o el primero (DEFAULT, que el diario crea si no hay ninguno); siempre en edición, «New» añade
-// la línea al final con la fecha de hoy y el lote, y se inserta al salir de ella; el total de horas suma el lote; «Post»
-// escribe antes la línea en curso, crea un parte de horas por línea y vacía el lote; elegir otro lote cambia la dirección y
-// se recuerda. Capturas worksheet-*.png. Crea el lote WALK y partes «Journal walk…» y los borra. Falla si la consola o la
-// red dan errores.
+// Worksheets on the Projects 1.2 time journal (run install-samples.mjs first): with no batch in the URL it opens the
+// user's last batch or the first one (DEFAULT, created by the journal if none exists); always in edit mode, "New" adds a
+// line at the end with today's date and the batch, inserted when leaving it; the total hours sum the batch; "Post"
+// first writes the current line, creates one timesheet entry per line and empties the batch; picking another batch
+// changes the URL and is remembered. Screenshots worksheet-*.png. Creates batch WALK and "Journal walk…" entries and
+// deletes them. Fails on console or network errors.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -51,7 +51,7 @@ const chooseProject = async (scope, code) => {
 const newLine = async (hours, text) => {
   await grid.getByRole('button', { name: 'New', exact: true }).click();
   const line = rows().last();
-  // La primera celda (la fecha, ya con la de hoy) se abre sola: se deja como está.
+  // The first cell (the date, already today) opens by itself: leave it as is.
   await line.locator('#field-Date').waitFor();
   await page.keyboard.press('Escape');
   await openCell(line, 'Project');
@@ -67,7 +67,7 @@ await step('without a batch the journal opens DEFAULT, always editing', async ()
   await page.goto(base + '/time-journal');
   await until(() => page.url().includes('BatchName=DEFAULT'));
   await grid.waitFor();
-  await page.waitForTimeout(1500);   // el circuito de la dirección con lote termina de montarse
+  await page.waitForTimeout(1500);   // the circuit for the batch URL finishes mounting
   expect(await grid.locator('[data-toggle="edit"]').count() === 0, 'a worksheet has no Edit list toggle');
   expect((await grid.locator('[data-batch]').getAttribute('data-batch')) === 'DEFAULT', 'the batch selector does not show DEFAULT');
 });

@@ -8,7 +8,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Claves secundarias (<c>[Index]</c>, <c>[Unique]</c>, <c>DF0110</c>): índices de PostgreSQL y unicidad por empresa.</summary>
+/// <summary>
+/// Secondary keys (<c>[Index]</c>, <c>[Unique]</c>, <c>DF0110</c>): PostgreSQL indexes and per-company uniqueness.
+/// </summary>
 public class IndexTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Documents = """
@@ -80,13 +82,13 @@ public class IndexTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 
         var service = new TableService(new Factory(pg, model, "Main"), TimeProvider.System);
         await service.SaveAsync(table, Row(table, "D1", "E1"), null);
-        // Vacío no cuenta: dos filas sin identificador externo conviven.
+        // Empty does not count: two rows without an external identifier coexist.
         await service.SaveAsync(table, Row(table, "D2", ""), null);
         await service.SaveAsync(table, Row(table, "D3", ""), null);
         var error = await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(table, Row(table, "D4", "E1"), null));
         Assert.Equal("ExternalId", error.FieldName);
         Assert.Contains("'E1'", error.Message);
-        // En otra empresa el mismo valor es libre.
+        // In another company the same value is free.
         await new TableService(new Factory(pg, model, "Other"), TimeProvider.System).SaveAsync(table, Row(table, "D1", "E1"), null);
     }
 

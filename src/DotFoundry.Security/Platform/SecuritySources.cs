@@ -14,9 +14,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Security.Platform;
 
 /// <summary>
-/// Dónde y para quién trabajan las pantallas de seguridad (26/11/2026): en un entorno, para el personal de la plataforma y
-/// los propietarios de su organización, con los roles y conjuntos compartidos más los de esa organización; en el centro de
-/// administración, con lo que administra quien entra (<see cref="AdminCenterScope"/>).
+/// Where and for whom the security screens work: in an environment, for platform staff and the owners of its
+/// organization, with the shared roles and sets plus that organization's; in the admin center, with whatever the
+/// acting user administers (<see cref="AdminCenterScope"/>).
 /// </summary>
 public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, EnvironmentAccessor session, PlatformIdentityOptions? identity = null)
 {
@@ -24,28 +24,33 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
 
     public AdminCenterScope Scope => _scope ??= access.Scope(user);
 
-    /// <summary>Si la sesión está en el centro de administración.</summary>
+    /// <summary>Whether the session is in the admin center.</summary>
     public bool InCenter => session.Current.IsControlPlane;
 
-    /// <summary>Si las personas y sus organizaciones vienen del proveedor de identidad (el Hub, u Oidc con organizaciones), que manda sobre ellas.</summary>
+    /// <summary>
+    /// Whether people and their organizations come from the identity provider (the Hub, or Oidc with organizations),
+    /// which owns them.
+    /// </summary>
     public bool ExternalPeople => identity?.ExternalOrganizations == true;
 
-    /// <summary>Si se inicia sesión en un proveedor externo: no hay contraseñas locales.</summary>
+    /// <summary>Whether sign-in goes through an external provider: there are no local passwords.</summary>
     public bool ExternalSignIn => identity?.ExternalSignIn == true;
 
-    /// <summary>La organización del entorno de la sesión; null en el centro.</summary>
+    /// <summary>The organization of the session's environment; null in the admin center.</summary>
     public string? Organization => InCenter ? null : session.Current.CustomerCode;
 
     public EnvironmentRuntime Environment => session.Current;
 
-    /// <summary>Si quien actúa puede usar las pantallas de seguridad aquí.</summary>
+    /// <summary>Whether the acting user can use the security screens here.</summary>
     public bool CanManage => InCenter ? Scope.IsAllowed : PlatformErrors.ManagesEnvironment(access, user, session.Current);
 
-    /// <summary>Si se ve aquí un rol o un conjunto de esa organización (null, compartido: siempre).</summary>
+    /// <summary>Whether a role or set of that organization is visible here (null, shared: always).</summary>
     public bool Sees(string? owner)
         => owner is null || (InCenter ? Scope.Covers(owner) : string.Equals(owner, Organization, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Lanza si quien actúa no puede cambiar algo de esa organización (lo compartido, solo el personal de la plataforma).</summary>
+    /// <summary>
+    /// Throws if the acting user cannot change something of that organization (shared items: platform staff only).
+    /// </summary>
     public void RequireEdit(string? owner)
     {
         if (owner is null) Scope.RequireStaff();
@@ -53,8 +58,8 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
     }
 
     /// <summary>
-    /// La organización de algo nuevo: la pedida, o la del entorno (o la única del propietario) si quien lo crea no es personal
-    /// de la plataforma; null (compartido) solo para el personal.
+    /// The organization of a new item: the requested one, or the environment's (or the owner's only one) if the creator
+    /// is not platform staff; null (shared) only for staff.
     /// </summary>
     public string? OwnerForNew(string? requested)
     {
@@ -71,8 +76,8 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
     }
 
     /// <summary>
-    /// Lanza si las personas y sus organizaciones las gestiona el proveedor de identidad (el Hub, u Oidc con organizaciones):
-    /// se cambian allí (DF0354).
+    /// Throws if people and their organizations are managed by the identity provider (the Hub, or Oidc with
+    /// organizations): they are changed there (DF0354).
     /// </summary>
     public void RequireLocal()
     {
@@ -81,7 +86,7 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
                 identity!.ProviderName, AdminCenterErrors.ManagedByProvider));
     }
 
-    /// <summary>Lanza si se pone una contraseña con inicio de sesión externo, que no usa contraseñas locales (DF0364).</summary>
+    /// <summary>Throws when a password is set with external sign-in, which uses no local passwords (DF0364).</summary>
     public void RequireNoPassword(string? password)
     {
         if (ExternalSignIn && !string.IsNullOrEmpty(password))
@@ -89,22 +94,22 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
     }
 }
 
-/// <summary>Lo común de los orígenes de seguridad: el personal de la plataforma y los propietarios de la organización.</summary>
+/// <summary>Shared logic of the security sources: platform staff and the organization's owners.</summary>
 public abstract class AdministratorSource<TEntity>(SecurityHere here) : TableSource<TEntity> where TEntity : TableEntity
 {
     protected SecurityHere Here => here;
 
     public override bool CanAccess(ICurrentUser user) => here.CanManage;
 
-    /// <summary>Una lista de nombres para una columna de texto.</summary>
+    /// <summary>A list of names for a text column.</summary>
     protected static string Join(IEnumerable<string> values) => string.Join(", ", values);
 }
 
 /// <summary>
-/// Los usuarios de un entorno (26/11/2026): los miembros de su organización, con su perfil aquí y los roles que tienen en el
-/// entorno. Añadir uno lo hace miembro (y crea el usuario si no existe); quitarlo lo saca de la organización, no de la
-/// plataforma. Con organizaciones externas (el Hub, u Oidc con claim), la lista es la del proveedor y solo cambian perfil,
-/// idioma y región; con inicio de sesión externo no hay contraseñas (DF0364).
+/// The users of an environment: the members of its organization, with their profile here and the roles they have in
+/// the environment. Adding one makes them a member (and creates the user if it does not exist); removing one takes them
+/// out of the organization, not the platform. With external organizations (the Hub, or Oidc with a claim) the list is
+/// the provider's and only profile, language and region change; with external sign-in there are no passwords (DF0364).
 /// </summary>
 public sealed class PlatformUserSource(UserService users, SecurityDbContext db, RoleCenterService roleCenters, ICurrentUser me, SecurityHere here,
     OrganizationMembers members, RoleAssignments assignments) : AdministratorSource<PlatformUser>(here)
@@ -145,7 +150,7 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
     {
         var previous = (await ReadAsync(TableSourceQuery.All, cancellationToken)).FirstOrDefault(u => u.SystemId == row.SystemId)
             ?? throw new PlatformException(T("The user no longer exists."));
-        // El nombre, el código, la contraseña y el bloqueo son de la persona en toda la plataforma.
+        // Name, code, password and blocked state belong to the person across the whole platform.
         if (row.DisplayName != previous.DisplayName || (row.UserCode ?? "") != (previous.UserCode ?? "") || !string.IsNullOrEmpty(row.Password) || row.Locked != previous.Locked)
         {
             Here.RequireNoPassword(row.Password);
@@ -176,8 +181,8 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
     }
 
     /// <summary>
-    /// Si quien actúa puede cambiar los datos de la persona en toda la plataforma: el personal, salvo un técnico con otro
-    /// miembro del personal; un propietario, solo si la persona no es de ninguna organización que no administre.
+    /// Whether the acting user can change the person's platform-wide data: staff, except a technician acting on another
+    /// staff member; an owner, only if the person belongs to no organization the owner does not administer.
     /// </summary>
     private async Task RequirePersonAsync(Guid userId)
     {
@@ -189,7 +194,10 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
             throw new PermissionDeniedException(T("This person also belongs to organizations you do not manage: only platform staff can change their name, code, password or lock. ({0})", AdminCenterErrors.NotYourOrganization));
     }
 
-    /// <summary>Lo que no guarda <see cref="UserService.UpdateAsync"/>: bloqueo, idioma, región y perfil, si cambiaron.</summary>
+    /// <summary>
+    /// What <see cref="UserService.UpdateAsync"/> does not save: blocked state, language, region and profile, if
+    /// changed.
+    /// </summary>
     private async Task ApplyAsync(PlatformUser row, PlatformUser? previous, CancellationToken cancellationToken)
     {
         if (previous is not null && row.Locked != previous.Locked)
@@ -209,8 +217,8 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
 }
 
 /// <summary>
-/// Los roles de un usuario en el entorno (26/11/2026): los asignados solo aquí y los de toda su organización. Los de la
-/// plataforma (Administrator, Technician) no salen ni se asignan aquí: son del centro de administración.
+/// A user's roles in the environment: those assigned only here and those of their whole organization. Platform roles
+/// (Administrator, Technician) are not shown or assigned here: they belong to the admin center.
 /// </summary>
 public sealed class PlatformUserRoleSource(RoleAssignments assignments, OrganizationMembers members, RoleService roles, SecurityHere here) : AdministratorSource<PlatformUserRole>(here)
 {
@@ -250,7 +258,9 @@ public sealed class PlatformUserRoleSource(RoleAssignments assignments, Organiza
             : Task.CompletedTask;
 }
 
-/// <summary>Los roles: los compartidos y los de la organización (26/11/2026); lo compartido solo lo cambia el personal de la plataforma.</summary>
+/// <summary>
+/// The roles: shared ones and the organization's; shared items can only be changed by platform staff.
+/// </summary>
 public sealed class PlatformRoleSource(RoleService roles, PermissionSetService sets, SecurityHere here) : AdministratorSource<PlatformRole>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
@@ -287,7 +297,10 @@ public sealed class PlatformRoleSource(RoleService roles, PermissionSetService s
         => (await ReadAsync(TableSourceQuery.All, cancellationToken)).First(r => r.Name == name);
 }
 
-/// <summary>Los conjuntos de cada rol; añadir o quitar uno guarda el rol. Un rol de una organización solo lleva conjuntos compartidos o suyos.</summary>
+/// <summary>
+/// The sets of each role; adding or removing one saves the role. An organization's role only takes shared sets or its
+/// own.
+/// </summary>
 public sealed class PlatformRolePermissionSetSource(RoleService roles, PermissionSetService sets, SecurityHere here) : AdministratorSource<PlatformRolePermissionSet>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Delete;
@@ -329,7 +342,7 @@ internal static class PlatformRoleSets
     public static async Task<RoleSummary> FindAsync(RoleService roles, string name, CancellationToken cancellationToken)
         => (await roles.ListAsync(cancellationToken)).FirstOrDefault(r => r.Name == name) ?? throw new PlatformException(T("The role no longer exists."));
 
-    /// <summary>Los ids de los conjuntos por su código; uno que no existe es un error del campo.</summary>
+    /// <summary>The set ids by code; a code that does not exist is a field error.</summary>
     public static async Task<IReadOnlyCollection<Guid>> IdsAsync(PermissionSetService sets, IEnumerable<string> codes, CancellationToken cancellationToken)
     {
         var all = (await sets.ListAsync(cancellationToken)).ToDictionary(s => s.Code, s => s.Id, StringComparer.Ordinal);
@@ -338,7 +351,7 @@ internal static class PlatformRoleSets
     }
 }
 
-/// <summary>Los conjuntos de permisos compartidos y los de la organización (los de sistema, de solo lectura).</summary>
+/// <summary>The shared permission sets and the organization's (system sets are read-only).</summary>
 public sealed class PlatformPermissionSetSource(PermissionSetService sets, SecurityHere here) : AdministratorSource<PlatformPermissionSet>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
@@ -371,7 +384,7 @@ public sealed class PlatformPermissionSetSource(PermissionSetService sets, Secur
     }
 }
 
-/// <summary>Las líneas de los conjuntos; cada cambio vuelve a guardar todas las líneas del conjunto.</summary>
+/// <summary>The permission set lines; every change saves all of the set's lines again.</summary>
 public sealed class PlatformPermissionEntrySource(PermissionSetService sets, SecurityHere here) : AdministratorSource<PlatformPermissionEntry>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
@@ -413,7 +426,7 @@ public sealed class PlatformPermissionEntrySource(PermissionSetService sets, Sec
         var entries = PermissionEntries.Inputs(set.Entries.Where(e => !Same(e, row))).ToList();
         entries.Add(new PermissionEntryInput(row.ObjectType, row.ObjectName, row.Read, row.Insert, row.Modify, row.Delete, row.Execute) { Indirect = row.Indirect });
         await sets.SaveAsync(set.Id, set.Code, set.Name, entries, cancellationToken);
-        // Lo que guarda el servicio: en una tabla no hay «ejecutar» y en una página solo hay «ejecutar».
+        // What the service stores: a table has no "execute" and a page has only "execute".
         var table = row.ObjectType == PermissionObjectType.Table;
         row.Read &= table; row.Insert &= table; row.Modify &= table; row.Delete &= table; row.Execute &= !table;
         if (!table) row.Indirect = TablePermission.None;
@@ -433,7 +446,9 @@ internal static class PermissionEntries
         => [.. entries.Select(e => new PermissionEntryInput(e.ObjectType, e.ObjectName, e.Read, e.Insert, e.Modify, e.Delete, e.Execute) { Indirect = e.Indirect })];
 }
 
-/// <summary>Las tablas y páginas del modelo del entorno, con el nombre que usan los permisos, y el comodín <c>*</c>.</summary>
+/// <summary>
+/// The tables and pages of the environment's model, with the name permissions use, plus the <c>*</c> wildcard.
+/// </summary>
 public sealed class PlatformObjectSource(IMetadataModelProvider models, SecurityHere here) : AdministratorSource<PlatformObject>(here)
 {
     public override Task<IReadOnlyList<PlatformObject>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
@@ -451,9 +466,9 @@ public sealed class PlatformObjectSource(IMetadataModelProvider models, Security
 }
 
 /// <summary>
-/// Los clientes de la API en el centro de administración (26/11/2026): los de sus organizaciones para un propietario, todos
-/// para el personal de la plataforma. Un cliente de una organización solo entra en los entornos de esa organización.
-/// Crear uno devuelve su secreto en la fila (solo esa vez).
+/// The API clients in the admin center: those of their organizations for an owner, all of them for platform staff. An
+/// organization's client only gets into that organization's environments. Creating one returns its secret in the row
+/// (only that once).
 /// </summary>
 public sealed class PlatformApiClientSource(ApiClientService clients, RoleService roles, SecurityHere here, EnvironmentRegistry registry) : AdministratorSource<PlatformApiClient>(here)
 {
@@ -484,7 +499,7 @@ public sealed class PlatformApiClientSource(ApiClientService clients, RoleServic
         await clients.UpdateAsync(row.SystemId, row.DisplayName, await ApiClientRoles.IdsAsync(roles, PlatformUserSource.Split(current.Roles), cancellationToken),
             Environments(row.Environments, organization), cancellationToken, organization, setOrganization: true);
         var saved = await ReloadAsync(row.SystemId, cancellationToken);
-        // El secreto recién creado sigue a la vista mientras la ficha siga abierta.
+        // The newly created secret stays visible while the card stays open.
         saved.Secret = row.Secret;
         return saved;
     }
@@ -498,7 +513,9 @@ public sealed class PlatformApiClientSource(ApiClientService clients, RoleServic
     private async Task<PlatformApiClient> ReloadAsync(Guid id, CancellationToken cancellationToken)
         => (await ReadAsync(TableSourceQuery.All, cancellationToken)).FirstOrDefault(c => c.SystemId == id) ?? throw new PlatformException(T("The client no longer exists."));
 
-    /// <summary>Los entornos de la lista (<c>organización/entorno</c>); con organización, solo los suyos (DF0357).</summary>
+    /// <summary>
+    /// The environments in the list (<c>organization/environment</c>); with an organization, only its own (DF0357).
+    /// </summary>
     private IReadOnlyCollection<string> Environments(string? text, string? organization)
     {
         var list = (text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -516,7 +533,9 @@ public sealed class PlatformApiClientSource(ApiClientService clients, RoleServic
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
 }
 
-/// <summary>Los roles de cada cliente de la API: compartidos o de su organización; los de la plataforma, solo los asigna su personal.</summary>
+/// <summary>
+/// The roles of each API client: shared or its organization's; platform roles can only be assigned by platform staff.
+/// </summary>
 public sealed class PlatformApiClientRoleSource(ApiClientService clients, RoleService roles, SecurityHere here) : AdministratorSource<PlatformApiClientRole>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Delete;
@@ -557,7 +576,7 @@ public sealed class PlatformApiClientRoleSource(ApiClientService clients, RoleSe
 
 internal static class ApiClientRoles
 {
-    /// <summary>Los ids de los roles por su nombre; uno que no existe es un error del campo.</summary>
+    /// <summary>The role ids by name; a name that does not exist is a field error.</summary>
     public static async Task<IReadOnlyCollection<Guid>> IdsAsync(RoleService roles, IEnumerable<string> names, CancellationToken cancellationToken)
     {
         var all = (await roles.AllAsync(cancellationToken)).ToDictionary(r => r.Name!, r => r.Id, StringComparer.Ordinal);
@@ -567,10 +586,10 @@ internal static class ApiClientRoles
 }
 
 /// <summary>
-/// Los miembros de las organizaciones en el centro de administración (26/11/2026). Un propietario gestiona los de las suyas;
-/// el personal de la plataforma, todos. Añadir a alguien por su correo crea el usuario si no existe; hacerlo propietario
-/// le da SUPER en los entornos de la organización (se le puede quitar dentro de cada uno). Siempre queda un propietario. En
-/// modo Hub la lista es la del Hub y no se cambia aquí (DF0354).
+/// The members of the organizations in the admin center. An owner manages those of their organizations; platform
+/// staff, all of them. Adding someone by email creates the user if it does not exist; making them an owner gives them
+/// SUPER in the organization's environments (it can be removed inside each one). There is always an owner left. In Hub
+/// mode the list is the Hub's and cannot be changed here (DF0354).
 /// </summary>
 public sealed class OrganizationMemberSource(OrganizationMembers members, UserService users, RoleAssignments assignments, ControlPlaneService control, SecurityHere here)
     : TableSource<OrganizationMember>
@@ -631,7 +650,7 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
         await assignments.ForgetMemberAsync(row.UserId, row.CustomerCode, cancellationToken);
     }
 
-    /// <summary>Lanza si el usuario es el último propietario de la organización (DF0353).</summary>
+    /// <summary>Throws if the user is the organization's last owner (DF0353).</summary>
     internal static void RequireAnotherOwner(OrganizationMembers members, string customerCode, Guid userId)
     {
         var owners = members.Of(customerCode).Where(m => m.Role == OrganizationRole.Owner).ToList();
@@ -639,7 +658,7 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
             throw new PlatformException(T("Organization '{0}' would be left without an owner: make someone else owner first. ({1})", customerCode, AdminCenterErrors.LastOwner));
     }
 
-    /// <summary>El SUPER por defecto del propietario en los entornos de la organización.</summary>
+    /// <summary>The owner's default SUPER in the organization's environments.</summary>
     private async Task GrantAsync(Guid userId, string organization, CancellationToken cancellationToken)
     {
         var environments = (await control.ListEnvironmentsAsync(cancellationToken)).Where(e => string.Equals(e.Environment.CustomerCode, organization, StringComparison.OrdinalIgnoreCase))
@@ -652,8 +671,8 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
 }
 
 /// <summary>
-/// Los usuarios de toda la plataforma en el centro de administración (26/11/2026), solo para su personal: un técnico no
-/// cambia ni borra superadministradores ni técnicos (DF0352). Con el Hub, las personas se crean al iniciar sesión.
+/// All platform users in the admin center, for platform staff only: a technician cannot change or delete super
+/// administrators or technicians (DF0352). With the Hub, people are created when they sign in.
 /// </summary>
 public sealed class CenterUserSource(UserService users, OrganizationMembers members, ICurrentUser me, SecurityHere here) : TableSource<CenterUser>
 {
@@ -705,14 +724,16 @@ public sealed class CenterUserSource(UserService users, OrganizationMembers memb
         await members.ForgetUserAsync(row.SystemId, cancellationToken);
     }
 
-    /// <summary>Quita el enlace del usuario con su identidad externa (acción «Unlink sign-in», solo el personal de la plataforma).</summary>
+    /// <summary>
+    /// Removes the link between the user and their external identity ("Unlink sign-in" action, platform staff only).
+    /// </summary>
     public async Task UnlinkAsync(Guid id, CancellationToken cancellationToken)
     {
         await RequireManageableAsync(id, cancellationToken);
         await users.UnlinkExternalAsync(id);
     }
 
-    /// <summary>La fila del usuario, si quien actúa puede cambiarlo: un técnico no toca al personal de la plataforma.</summary>
+    /// <summary>The user's row, if the acting user can change it: a technician cannot touch platform staff.</summary>
     private async Task<CenterUser> RequireManageableAsync(Guid id, CancellationToken cancellationToken)
     {
         here.Scope.RequireStaff();
@@ -726,7 +747,9 @@ public sealed class CenterUserSource(UserService users, OrganizationMembers memb
         => (await ReadAsync(TableSourceQuery.All, cancellationToken)).FirstOrDefault(u => u.SystemId == id) ?? throw new PlatformException(T("The user no longer exists."));
 }
 
-/// <summary>Los roles de la plataforma de cada usuario; Administrator y Technician solo los da y los quita el superadministrador.</summary>
+/// <summary>
+/// Each user's platform roles; only the super administrator grants and removes Administrator and Technician.
+/// </summary>
 public sealed class CenterUserRoleSource(UserService users, SecurityHere here) : TableSource<CenterUserRole>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Delete;
@@ -770,21 +793,21 @@ public sealed class CenterUserRoleSource(UserService users, SecurityHere here) :
         => (await users.ListAsync(cancellationToken)).FirstOrDefault(u => u.Id == id) ?? throw new PlatformException(T("The user no longer exists."));
 }
 
-/// <summary>Los idiomas de la interfaz: los que trae traducidos la plataforma.</summary>
+/// <summary>The UI languages: the ones the platform ships translated.</summary>
 public sealed class PlatformLanguageSource : TableSource<PlatformLanguage>
 {
     public override Task<IReadOnlyList<PlatformLanguage>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<PlatformLanguage>>([.. UserCultures.Languages.Select(l => new PlatformLanguage { Code = l, Name = UserCultures.LanguageName(l) })]);
 }
 
-/// <summary>Las regiones que se ofrecen, cada una con el nombre en su idioma.</summary>
+/// <summary>The regions offered, each with its name in its own language.</summary>
 public sealed class PlatformRegionSource : TableSource<PlatformRegion>
 {
     public override Task<IReadOnlyList<PlatformRegion>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<PlatformRegion>>([.. UserCultures.Regions.Select(r => new PlatformRegion { Code = r, Name = UserCultures.RegionName(r) })]);
 }
 
-/// <summary>La configuración de quien la abre: una sola fila, la suya. Cualquiera con sesión.</summary>
+/// <summary>The settings of whoever opens it: a single row, their own. Anyone signed in.</summary>
 public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFoundry.Runtime.UserTimeZone zone, AccountSecurity accounts,
     Microsoft.Extensions.Configuration.IConfiguration configuration) : TableSource<UserSettings>
 {
@@ -793,7 +816,7 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
     public override async Task<IReadOnlyList<UserSettings>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
     {
         var user = await users.FindAsync(me.UserId);
-        // La clave solo se enseña mientras se configura: activada, ya no hace falta y no se vuelve a mostrar.
+        // The key is only shown during setup: once enabled it is no longer needed and is not shown again.
         var pending = user is { TwoFactorEnabled: false } ? await accounts.AuthenticatorAsync(user, UserSettingsCard.Issuer(configuration)) : null;
         return [new UserSettings
         {
@@ -810,12 +833,13 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
             throw new PlatformException(T("Only a signed-in user has settings."));
         await users.SetCultureAsync(me.UserId, string.IsNullOrWhiteSpace(row.Language) ? null : row.Language, string.IsNullOrWhiteSpace(row.Region) ? null : row.Region);
         await users.SetTimeZoneAsync(me.UserId, row.TimeZone);
-        // La zona vale ya en esta sesión; el idioma y la región, con «Apply» (recarga con la cookie de cultura).
+        // The time zone applies to this session right away; language and region with "Apply" (reload with the culture
+        // cookie).
         zone.Preferred = string.IsNullOrWhiteSpace(row.TimeZone) ? null : row.TimeZone.Trim();
         return (await ReadAsync(TableSourceQuery.All, cancellationToken))[0];
     }
 
-    /// <summary>Una fecha y un importe con la región (o la del idioma, o la actual).</summary>
+    /// <summary>A date and an amount in the region (or the language's, or the current one).</summary>
     internal static string Example(string? language, string? region)
     {
         var culture = UserCultures.Region(region) is { } r ? CultureInfo.GetCultureInfo(r)

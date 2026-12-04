@@ -3,8 +3,8 @@ using DotFoundry.Metadata;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// El <see cref="MetadataModel"/> vigente del tenant. Al instalar una extensión se compila uno nuevo y
-/// <see cref="Replace"/> intercambia la referencia de forma atómica; los <c>DbContext</c> que ya existen siguen con el suyo.
+/// The tenant's current <see cref="MetadataModel"/>. Installing an extension compiles a new one and
+/// <see cref="Replace"/> swaps the reference atomically; existing <c>DbContext</c> instances keep theirs.
 /// </summary>
 public interface IMetadataModelProvider
 {

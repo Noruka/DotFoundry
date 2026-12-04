@@ -1,9 +1,8 @@
-// Recorrido de los controles de Blueprint que una página declara sin escribir UI (10/10/2026): la ficha del cliente en
-// FastTabs (grupos plegables con resumen de los campos promovidos, «Show more», descripciones y ayudas), los editores
-// nuevos (grupo de botones, radio, máscara, hora, etiquetas, estrellas, deslizador, contador, selector múltiple, casilla,
-// color, texto enriquecido, imagen), las insignias con estilo y los enlaces en la lista, el código de barras, el QR y la
-// barra de progreso del FactBox, la misma ficha en pestañas (con editor Markdown) y el tooltip de una acción.
-// Crea y borra su propio cliente.
+// Blueprint controls a page declares without writing UI: the customer card in FastTabs (collapsible groups with a
+// summary of promoted fields, "Show more", descriptions and help texts), the editors (button group, radio, mask, time,
+// tags, stars, slider, stepper, multi-select, checkbox, color, rich text, image), styled badges and links in the list,
+// the FactBox barcode, QR code and progress bar, the same card in tabs (with a Markdown editor) and an action tooltip.
+// Creates and deletes its own customer.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
@@ -23,7 +22,7 @@ const layers = () => page.locator('[data-card]');
 const fillField = async (scope, id, text) => { const f = scope.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 const list = base + '/customers';
 const no = 'K' + String(Date.now() % 100000).padStart(5, '0');
-// Un PNG de 1×1 para el campo de imagen.
+// A 1×1 PNG for the image field.
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
@@ -35,23 +34,23 @@ await step('new customer card opens as FastTabs with the declared groups', async
   await layer.getByRole('heading', { name: 'New customer' }).waitFor();
   await layer.locator('[data-layout="fasttabs"]').waitFor();
   for (const g of ['General', 'Commercial', 'Credit', 'Notes', 'Statistics']) await layer.locator(`[data-group="${g}"]`).waitFor();
-  // Notes y Statistics se declaran Collapsed(): llegan plegados; los demás, abiertos.
+  // Notes and Statistics are declared Collapsed(), so they arrive collapsed; the rest are open.
   const state = async (g) => layer.locator(`[data-group="${g}"] button[aria-expanded]`).first().getAttribute('aria-expanded');
   expect(await state('General') === 'true' && await state('Notes') === 'false' && await state('Statistics') === 'false', 'collapsed state wrong');
-  await layer.getByText('Identification and how to reach the customer.').waitFor();   // Description del grupo
-  await layer.getByText('Nine digits; the spaces are added for you.').waitFor();       // Help de un campo
+  await layer.getByText('Identification and how to reach the customer.').waitFor();   // group Description
+  await layer.getByText('Nine digits; the spaces are added for you.').waitFor();       // field Help
 });
 await step('toggle group, radio, masked phone, url, time, email', async () => {
   const layer = layers().first();
   await fillField(layer, 'No', no);
-  await page.getByText('Row created.').waitFor();   // guardado automático al completar la clave (Shiruka, 10/10/2026)
+  await page.getByText('Row created.').waitFor();   // autosave once the key is complete
   await fillField(layer, 'Name', 'Componentes S.L.');
   await layer.locator('#field-Status').getByRole('radio', { name: 'On hold' }).click();
   await layer.locator('#field-Priority').getByRole('radio', { name: 'High' }).click();
-  await fillField(layer, 'Email', 'hola@componentes.example');
+  await fillField(layer, 'Email', 'hello@components.example');
   await fillField(layer, 'Phone', '612345678');
   expect(await layer.locator('#field-Phone').inputValue() === '612 345 678', 'mask not applied: ' + await layer.locator('#field-Phone').inputValue());
-  await fillField(layer, 'Website', 'https://componentes.example');
+  await fillField(layer, 'Website', 'https://components.example');
   await layer.locator('#field-OpeningTime').fill('09');
   await layer.locator('#field-OpeningTime-minute').fill('30');
   await layer.locator('#field-OpeningTime-minute').press('Tab');
@@ -70,7 +69,7 @@ await step('multi select, tags, rating, slider, stepper, color', async () => {
   const commercial = layer.locator('[data-group="Commercial"]');
   await commercial.locator('#field-Channels').getByRole('combobox').click();
   await page.getByRole('option', { name: 'Phone' }).click();
-  // La lista del selector se cierra con su botón.
+  // The picker list closes with its button.
   await page.getByRole('button', { name: 'Close', exact: true }).last().click();
   await commercial.locator('#field-Channels').getByText('Phone').waitFor();
   const tags = commercial.locator('#field-Tags input');
@@ -79,15 +78,15 @@ await step('multi select, tags, rating, slider, stepper, color', async () => {
   const rating = commercial.locator('#field-Rating [role="radiogroup"]');
   await rating.focus(); await rating.press('4');
   const slider = commercial.locator('#field-DiscountPct [role="slider"]');
-  await slider.focus(); await slider.press('PageUp');   // 10% del rango 0..50 = 5
+  await slider.focus(); await slider.press('PageUp');   // 10% of the 0..50 range = 5
   await commercial.locator('#field-DiscountPct').getByText(/^5[.,]0$/).waitFor();
   const stepper = commercial.locator('#field-MonthlyOrders');
   await stepper.focus();
-  for (let i = 0; i < 3; i++) { await stepper.press('ArrowUp'); await page.waitForTimeout(250); }   // cada paso viaja al servidor
+  for (let i = 0; i < 3; i++) { await stepper.press('ArrowUp'); await page.waitForTimeout(250); }   // each step round-trips to the server
   await stepper.press('Tab');
   expect(await stepper.inputValue() === '3', 'stepper value: ' + await stepper.inputValue());
   await commercial.locator('#field-Color button').waitFor();
-  await commercial.getByRole('progressbar').waitFor();   // Satisfaction: de solo lectura, 50 por defecto
+  await commercial.getByRole('progressbar').waitFor();   // Satisfaction: read-only, 50 by default
   await page.waitForTimeout(300);
   await shot('components-card-light');
 });
@@ -98,13 +97,13 @@ await step('rich text and image in the collapsed Notes group', async () => {
   const editor = notes.locator('#field-Notes [contenteditable="true"]');
   await editor.waitFor();
   await editor.click(); await editor.type('Prefers **morning** deliveries.');
-  await page.waitForTimeout(400);   // el editor avisa del cambio con 150 ms de retardo; un repintado antes lo perdería
+  await page.waitForTimeout(400);   // the editor reports the change after 150 ms; an earlier re-render would lose it
   await notes.locator('#field-Logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
   await notes.locator('[data-control="file"] img').waitFor();
 });
 await step('saved: the list shows the badge, stars and e-mail link', async () => {
   const layer = layers().first();
-  // Lo escrito queda en el registro y Back lo escribe.
+  // The typed value stays on the record and Back writes it.
   await layer.locator('[data-save-state="pending"]').waitFor();
   await layer.getByRole('heading', { name: no }).waitFor();
   await layer.getByRole('button', { name: 'Back', exact: true }).click();
@@ -112,13 +111,13 @@ await step('saved: the list shows the badge, stars and e-mail link', async () =>
   const row = page.locator('tbody tr').filter({ hasText: no });
   await row.locator('[data-style="Attention"]').filter({ hasText: 'On hold' }).waitFor();
   await row.locator('a[href^="mailto:"]').waitFor();
-  await row.locator('[role="radiogroup"]').waitFor();   // estrellas de solo lectura
+  await row.locator('[role="radiogroup"]').waitFor();   // read-only stars
   await page.waitForTimeout(300);
   await shot('components-list-light');
 });
 await step('reopen: every value came back through its control', async () => {
-  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
-  // La clave abre la ficha como página completa (no como capa): no lleva [data-card], así que se busca en la página.
+  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).getByRole('button').click();   // the key opens the card
+  // The key opens the card as a full page (not a layer): it has no [data-card], so search the page.
   const layer = page;
   await layer.getByRole('heading', { name: no }).waitFor();
   expect(await layer.locator('#field-Status').getByRole('radio', { name: 'On hold' }).getAttribute('aria-checked') === 'true', 'status lost');
@@ -131,7 +130,7 @@ await step('reopen: every value came back through its control', async () => {
   await layer.locator('#field-DiscountPct').getByText(/^5[.,]0$/).waitFor();
   await layer.locator('[data-group="General"] [data-action="show-more"]').click();
   expect(await layer.locator('#field-Newsletter').getAttribute('aria-checked') === 'true', 'newsletter lost');
-  // El plegado de los grupos se recuerda por página en la sesión: Notes puede estar ya abierto desde el paso anterior.
+  // Group collapse state is remembered per page in the session: Notes may already be open from the previous step.
   const notesHead = layer.locator('[data-group="Notes"] button[aria-expanded]').first();
   if (await notesHead.getAttribute('aria-expanded') !== 'true') await notesHead.click();
   await layer.locator('[data-group="Notes"] [data-control="file"] img').waitFor();
@@ -168,9 +167,9 @@ await step('the same card in tabs, with a markdown editor', async () => {
   await tabs.locator('[data-layout="tabs"]').waitFor();
   if (!/\/customer-tabs\//.test(page.url())) throw new Error('unexpected address ' + page.url());
   await tabs.getByRole('tab', { name: 'Commercial' }).click();
-  await tabs.locator('#field-DiscountPct').waitFor();   // Stepper en esta ficha
+  await tabs.locator('#field-DiscountPct').waitFor();   // Stepper on this card
   await tabs.getByRole('tab', { name: 'Notes' }).click();
-  await tabs.locator('textarea#field-Notes').waitFor();  // editor Markdown
+  await tabs.locator('textarea#field-Notes').waitFor();  // Markdown editor
   await tabs.getByText('Markdown here, rich text on the main card').waitFor();
   await page.waitForTimeout(300);
   await shot('components-tabs-light');
@@ -180,7 +179,7 @@ await step('the same card in tabs, with a markdown editor', async () => {
 await step('dark mode', async () => {
   await page.evaluate(() => localStorage.setItem('bb-theme', JSON.stringify({ isDarkMode: true })));
   await page.goto(list);
-  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
+  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).getByRole('button').click();   // the key opens the card
   await layers().first().locator('[data-layout="fasttabs"]').waitFor();
   await page.waitForTimeout(600);
   await shot('components-card-dark');
@@ -188,7 +187,7 @@ await step('dark mode', async () => {
 await step('clean up', async () => {
   await page.evaluate(() => localStorage.removeItem('bb-theme'));
   await page.goto(list);
-  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
+  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).getByRole('button').click();   // the key opens the card
   const layer = layers().first();
   await layer.getByRole('heading', { name: no }).waitFor();
   await layer.getByRole('button', { name: 'Delete', exact: true }).first().click();

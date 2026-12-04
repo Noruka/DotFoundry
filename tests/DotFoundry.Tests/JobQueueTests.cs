@@ -15,10 +15,10 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Cola de trabajos configurable (03/12/2026, plan «cola de trabajos»): cálculo de la próxima ejecución (días, ventana que
-/// cruza la medianoche, minutos, cron, cambios de hora de Madrid, inicio y caducidad), errores del compilador, siembra por
-/// empresa, el despachador (categorías exclusivas, dos a la vez), reintentos, entradas de un solo uso, el vigilante de las
-/// colgadas, la desinstalación, los eventos, <see cref="IJobQueue"/> desde un job y la retención del registro.
+/// Configurable job queue: next-run calculation (days, a window that crosses midnight, minutes, cron, Madrid DST
+/// changes, start and expiry), compiler errors, per-company seeding, the dispatcher (exclusive categories, two at once),
+/// retries, one-time entries, the watchdog for stuck entries, uninstall, events, <see cref="IJobQueue"/> from a job and
+/// log retention.
 /// </summary>
 public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -110,7 +110,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 
     private static void FailTimes(int times) => Package.GetType("TJobs.Recorder")!.GetField("FailuresLeft")!.SetValue(null, times);
 
-    // --- Próxima ejecución ----------------------------------------------------------------------------------------------
+    // --- Next run -------------------------------------------------------------------------------------------------------
 
     private static readonly TimeZoneInfo Madrid = TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid");
 
@@ -119,10 +119,10 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     [Fact]
     public void Next_run_with_days_takes_the_starting_time_of_the_next_marked_day()
     {
-        // Lunes 7/12/2026 a las 10:00 UTC; solo los miércoles a las 08:00.
+        // Monday 2026-12-07 at 10:00 UTC; Wednesdays only at 08:00.
         var entry = new JobQueueEntry { Recurring = true, RunOn = JobQueueDays.Wednesday, StartingTime = new TimeOnly(8, 0) };
         Assert.Equal(Utc(2026, 12, 9, 8), NextRunCalculator.Next(entry, Utc(2026, 12, 7, 10), TimeZoneInfo.Utc));
-        // El mismo miércoles antes de la hora: ese día; justo a la hora, el siguiente miércoles.
+        // The same Wednesday before the time: that day; exactly at the time, the next Wednesday.
         Assert.Equal(Utc(2026, 12, 9, 8), NextRunCalculator.Next(entry, Utc(2026, 12, 9, 7), TimeZoneInfo.Utc));
         Assert.Equal(Utc(2026, 12, 16, 8), NextRunCalculator.Next(entry, Utc(2026, 12, 9, 8), TimeZoneInfo.Utc));
     }
@@ -130,35 +130,35 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     [Fact]
     public void Next_run_with_minutes_stays_inside_a_window_that_crosses_midnight()
     {
-        // De 22:00 a 02:00, cada 60 minutos, solo la noche del viernes al sábado.
+        // From 22:00 to 02:00, every 60 minutes, only on the Friday-to-Saturday night.
         var entry = new JobQueueEntry
         {
             Recurring = true, RunOn = JobQueueDays.Friday, StartingTime = new TimeOnly(22, 0), EndingTime = new TimeOnly(2, 0), MinutesBetweenRuns = 60,
         };
-        // Viernes 11/12/2026 23:00 → 00:00 del sábado (dentro de la ventana del viernes).
+        // Friday 2026-12-11 23:00 → Saturday 00:00 (inside Friday's window).
         Assert.Equal(Utc(2026, 12, 12, 0), NextRunCalculator.Next(entry, Utc(2026, 12, 11, 23), TimeZoneInfo.Utc));
-        // Sábado 01:30 → 02:30 queda fuera: el viernes siguiente a las 22:00.
+        // Saturday 01:30 → 02:30 falls outside: the next Friday at 22:00.
         Assert.Equal(Utc(2026, 12, 18, 22), NextRunCalculator.Next(entry, Utc(2026, 12, 12, 1, 30), TimeZoneInfo.Utc));
-        // Sábado 00:30 → 01:30, todavía dentro.
+        // Saturday 00:30 → 01:30, still inside.
         Assert.Equal(Utc(2026, 12, 12, 1, 30), NextRunCalculator.Next(entry, Utc(2026, 12, 12, 0, 30), TimeZoneInfo.Utc));
     }
 
     [Fact]
     public void Next_run_follows_cron_and_wall_time_across_daylight_saving_changes()
     {
-        // Todos los días a las 02:30 de Madrid. El 29/3/2026 esa hora no existe (de 02:00 se pasa a 03:00).
+        // Every day at 02:30 Madrid time. On 2026-03-29 that time does not exist (02:00 jumps to 03:00).
         var daily = new JobQueueEntry { Recurring = true, RunOn = JobQueueDays.All, StartingTime = new TimeOnly(2, 30) };
         Assert.Equal(Utc(2026, 3, 29, 1), NextRunCalculator.Next(daily, Utc(2026, 3, 28, 12), Madrid));   // 03:00 CEST
         Assert.Equal(Utc(2026, 3, 30, 0, 30), NextRunCalculator.Next(daily, Utc(2026, 3, 29, 12), Madrid)); // 02:30 CEST
-        // El 25/10/2026 las 02:30 pasan dos veces: la primera (CEST, +2).
+        // On 2026-10-25, 02:30 happens twice: the first one wins (CEST, +2).
         Assert.Equal(Utc(2026, 10, 25, 0, 30), NextRunCalculator.Next(daily, Utc(2026, 10, 24, 12), Madrid));
 
-        // Cron de cinco campos en la zona: las 09:00 de Madrid son las 08:00 UTC en invierno y las 07:00 en verano.
+        // Five-field cron in the time zone: 09:00 in Madrid is 08:00 UTC in winter and 07:00 in summer.
         var cron = new JobQueueEntry { Recurring = true, Cron = "0 9 * * 1-5" };
-        Assert.Equal(Utc(2026, 12, 7, 8), NextRunCalculator.Next(cron, Utc(2026, 12, 5, 12), Madrid));   // sábado → lunes
+        Assert.Equal(Utc(2026, 12, 7, 8), NextRunCalculator.Next(cron, Utc(2026, 12, 5, 12), Madrid));   // Saturday → Monday
         Assert.Equal(Utc(2026, 7, 6, 7), NextRunCalculator.Next(cron, Utc(2026, 7, 4, 12), Madrid));
         Assert.Null(NextRunCalculator.Parse("0 9 * *"));
-        Assert.Null(NextRunCalculator.Parse("0 0 9 * * *"));   // con segundos no
+        Assert.Null(NextRunCalculator.Parse("0 0 9 * * *"));   // not with seconds
         Assert.Null(NextRunCalculator.Parse("not cron at all"));
     }
 
@@ -167,7 +167,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     {
         var once = new JobQueueEntry { EarliestStartAt = Utc(2026, 12, 10, 9) };
         Assert.Equal(Utc(2026, 12, 10, 9), NextRunCalculator.Next(once, Utc(2026, 12, 7, 10), TimeZoneInfo.Utc));
-        Assert.Equal(Utc(2026, 12, 11, 9), NextRunCalculator.Next(once, Utc(2026, 12, 11, 9), TimeZoneInfo.Utc));   // ya pasó: enseguida
+        Assert.Equal(Utc(2026, 12, 11, 9), NextRunCalculator.Next(once, Utc(2026, 12, 11, 9), TimeZoneInfo.Utc));   // already past: right away
 
         var hourly = new JobQueueEntry { Recurring = true, RunOn = JobQueueDays.All, MinutesBetweenRuns = 60, ExpiresAt = Utc(2026, 12, 7, 12) };
         Assert.Equal(Utc(2026, 12, 7, 11), NextRunCalculator.Next(hourly, Utc(2026, 12, 7, 10), TimeZoneInfo.Utc));
@@ -213,7 +213,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal("POSTING", model.Jobs.Single(j => j.Id == "t.jobs:posting").Category);
     }
 
-    // --- Integración ----------------------------------------------------------------------------------------------------
+    // --- Integration ----------------------------------------------------------------------------------------------------
 
     private sealed record Setup(ServiceProvider Provider, EnvironmentRuntime Environment, FakeTimeProvider Clock) : IAsyncDisposable
     {
@@ -230,7 +230,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
             return context;
         }
 
-        /// <summary>Lo que haría la página o el código: algo con la cola en una unidad de trabajo que se confirma.</summary>
+        /// <summary>What the page or code would do: something with the queue in a unit of work that commits.</summary>
         public async Task<T> QueueAsync<T>(Func<JobQueueService, Task<T>> action, string? company = PostgresFixture.Company)
         {
             await using var session = Session(company);
@@ -267,8 +267,8 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var registry = await PlatformServices.StartAsync(provider);
         var setup = new Setup(provider, registry.Default, clock);
         await using var context = await setup.ContextAsync();
-        // Cada prueba empieza con la cola vacía (también sin lo sembrado al arrancar, que correría al adelantar el reloj); el
-        // registro se borra con SQL (la app no deja tocarlo).
+        // Each test starts with an empty queue (also without what was seeded at startup, which would run when the clock
+        // moves forward); the log is deleted with SQL (the app does not allow touching it).
         await context.Set<JobQueueEntry>().ExecuteDeleteAsync();
         await context.Database.ExecuteSqlRawAsync("delete from dotfoundry.job_queue_log_entry");
         Lines.Clear();
@@ -276,7 +276,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         return setup;
     }
 
-    // Los tipos del paquete dinámico no se pueden nombrar en C#: se crean las entradas por el método genérico con reflexión.
+    // The dynamic package's types cannot be named in C#: entries are created through the generic method via reflection.
     private static Task<Guid> CreateAsync(Setup setup, Type job, JobQueueEntryOptions options)
         => setup.QueueAsync(q => (Task<Guid>)typeof(JobQueueService).GetMethod(nameof(JobQueueService.CreateAsync))!.MakeGenericMethod(job).Invoke(q, [options, CancellationToken.None])!);
 
@@ -295,10 +295,10 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
             Assert.Equal(new DateTimeOffset(2026, 12, 8, 3, 0, 0, TimeSpan.Zero), nightly.NextRunAt);
             Assert.Null(Assert.Single(seeded, e => e.Job == "t.jobs:global").Company);
 
-            // Lo que el administrador cambia no lo pisa una nueva sincronización.
+            // What the administrator changes is not overwritten by a new synchronization.
             await context.Set<JobQueueEntry>().Where(e => e.Id == nightly.Id).ExecuteUpdateAsync(u => u.SetProperty(e => e.Cron, "0 4 * * *"));
         }
-        // Una empresa nueva recibe la suya.
+        // A new company gets its own.
         await using (var context = await setup.ContextAsync())
         {
             if (await context.Set<Company>().FindAsync("Second") is null)
@@ -330,14 +330,14 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var entry = (await setup.EntryAsync(id))!;
         Assert.Equal((JobQueueStatus.Ready, 1, "Not yet."), (entry.Status, entry.AttemptCount, entry.LastError));
         Assert.Equal(setup.Clock.GetUtcNow().AddSeconds(30), entry.NextRunAt);
-        Assert.Empty(await setup.DispatchAsync());   // todavía no le toca
+        Assert.Empty(await setup.DispatchAsync());   // not due yet
 
         setup.Clock.Advance(TimeSpan.FromSeconds(31));
         Assert.Single(await setup.DispatchAsync());
         setup.Clock.Advance(TimeSpan.FromSeconds(31));
         Assert.Single(await setup.DispatchAsync());
 
-        // De un solo uso y con éxito: la entrada desaparece y queda el registro de los tres intentos.
+        // One-time and successful: the entry disappears and the log of the three attempts remains.
         Assert.Null(await setup.EntryAsync(id));
         var log = await setup.LogAsync(id);
         Assert.Equal([(1, JobQueueLogStatus.Error), (2, JobQueueLogStatus.Error), (3, JobQueueLogStatus.Success)], log.Select(l => (l.Attempt, l.Status)));
@@ -356,7 +356,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         await using var setup = await StartAsync();
         FailTimes(10);
         var id = await CreateAsync(setup, JobType("FlakyJob"), new JobQueueEntryOptions { Recurring = true, MinutesBetweenRuns = 10, RerunDelaySeconds = 0 });
-        Assert.Empty(await setup.DispatchAsync());   // recurrente cada 10 minutos: la primera, dentro de 10
+        Assert.Empty(await setup.DispatchAsync());   // recurring every 10 minutes: the first run is in 10
         setup.Clock.Advance(TimeSpan.FromMinutes(10));
         for (var i = 0; i < 3; i++)
             Assert.Single(await setup.DispatchAsync());
@@ -366,7 +366,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         setup.Clock.Advance(TimeSpan.FromHours(1));
         Assert.Empty(await setup.DispatchAsync());
 
-        // «Set Status to Ready» pone los intentos a cero; con éxito, una recurrente vuelve a programarse.
+        // "Set Status to Ready" resets the attempts; on success, a recurring entry is scheduled again.
         FailTimes(0);
         await setup.QueueAsync(async q => { await q.RunNowAsync(id); return 0; });
         Assert.Single(await setup.DispatchAsync());
@@ -384,14 +384,14 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         setup.Clock.Advance(TimeSpan.FromSeconds(1));
         var second = await CreateAsync(setup, JobType("PostingJob"), new JobQueueEntryOptions { Description = "P2" });
         await using (var context = await setup.ContextAsync())
-            Assert.NotNull(await context.Set<JobQueueCategory>().FindAsync("POSTING"));   // la categoría se crea sola
+            Assert.NotNull(await context.Set<JobQueueCategory>().FindAsync("POSTING"));   // the category is created automatically
 
-        // Una pasada toma solo la primera de la categoría; la otra, en la siguiente.
+        // A pass takes only the first entry of the category; the other one, on the next pass.
         Assert.Equal([first], await setup.DispatchAsync());
         Assert.Equal([second], await setup.DispatchAsync());
         Assert.Equal(["posting P1", "posting P2"], Lines.Where(l => l.StartsWith("posting ")));
 
-        // Diez entradas sin categoría y dos despachadores a la vez: cada una se ejecuta una sola vez.
+        // Ten entries without a category and two dispatchers at once: each runs exactly once.
         Lines.Clear();
         var ids = new List<Guid>();
         for (var i = 0; i < 10; i++)
@@ -415,7 +415,7 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var badCron = await Assert.ThrowsAsync<PlatformException>(() => CreateAsync(setup, JobType("FlakyJob"), new JobQueueEntryOptions { Recurring = true, Cron = "every day" }));
         Assert.Contains(JobQueueErrors.EntryNotRunnable, badCron.Message);
 
-        // En espera no se comprueba; al ponerla preparada, sí. Con el valor, corre con él.
+        // On hold it is not checked; when set to ready, it is. With the value, it runs with it.
         var held = await CreateAsync(setup, JobType("NeedsCodeJob"), new JobQueueEntryOptions { OnHold = true });
         Assert.Equal(JobQueueStatus.OnHold, (await setup.EntryAsync(held))!.Status);
         await Assert.ThrowsAsync<PlatformException>(() => setup.QueueAsync(async q => { await q.SetReadyAsync(held); return 0; }));
@@ -454,16 +454,16 @@ public class JobQueueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var now = setup.Clock.GetUtcNow();
         await using (var context = await setup.ContextAsync())
         {
-            // Como si un proceso la hubiese tomado y se hubiese caído a mitad.
+            // As if a process had taken it and crashed halfway.
             await context.Set<JobQueueEntry>().Where(e => e.Id == id)
                 .ExecuteUpdateAsync(u => u.SetProperty(e => e.Status, JobQueueStatus.InProcess).SetProperty(e => e.StartedAt, now).SetProperty(e => e.AttemptCount, 1));
             context.Add(new JobQueueLogEntry { EntryId = id, Job = "t.jobs:posting", Status = JobQueueLogStatus.InProcess, StartedAt = now, Attempt = 1, UserName = "SYSTEM" });
             await context.SaveChangesAsync();
         }
-        setup.Clock.Advance(TimeSpan.FromMinutes(3));   // dentro del margen (1 + 5 minutos)
+        setup.Clock.Advance(TimeSpan.FromMinutes(3));   // within the margin (1 + 5 minutes)
         await setup.DispatchAsync();
         Assert.Equal(JobQueueStatus.InProcess, (await setup.EntryAsync(id))!.Status);
-        // Mientras está en marcha, ni en espera ni ejecutar ahora.
+        // While in progress, it can neither be put on hold nor run now.
         await Assert.ThrowsAsync<PlatformException>(() => setup.QueueAsync(async q => { await q.SetOnHoldAsync(id); return 0; }));
 
         setup.Clock.Advance(TimeSpan.FromMinutes(4));

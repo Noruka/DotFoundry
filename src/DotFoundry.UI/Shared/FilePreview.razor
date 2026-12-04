@@ -3,11 +3,10 @@
 @inject FileStorage Files
 
 @*
-    Visor de un archivo del almacenamiento (13/11/2026): un PDF en el visor del propio navegador, dentro
-    de un iframe (la única excepción aprobada a «solo Blueprint», Shiruka 18/10/2026), y una imagen con BbImage; lo demás
-    ofrece descargarlo. Se sirve desde /files/{id}?inline=1, con los permisos de la descarga, y solo PDF e imágenes de mapa
-    de bits se muestran en línea (SVG y HTML se descargan siempre). Lo usan el control Preview de un campo [Media], el
-    FactBox «Preview» de una lista y el visor de adjuntos.
+    Viewer for a stored file: a PDF in the browser's own viewer inside an iframe (the only approved exception to
+    "Blueprint only"), and an image with BbImage; anything else offers a download. Served from /files/{id}?inline=1,
+    with the download's permissions, and only PDFs and bitmap images are shown inline (SVG and HTML are always
+    downloaded). Used by the Preview control of a [Media] field, a list's "Preview" FactBox and the attachments viewer.
 *@
 @if (_file is null)
 {
@@ -53,7 +52,7 @@ else
         @switch (Kind)
         {
             case "pdf":
-                @* La excepción aprobada: el visor de PDF del navegador solo existe dentro de un iframe. *@
+                @* The approved exception: the browser's PDF viewer only exists inside an iframe. *@
                 <iframe src="@Files.PreviewUrl(_file.Id)" title="@_file.FileName" class="@($"w-full rounded-md border bg-muted {HeightClass}")" loading="lazy" referrerpolicy="same-origin"></iframe>
                 break;
             case "image":
@@ -76,11 +75,13 @@ else
     private Guid _loadedFor;
     private bool _missing;
 
-    /// <summary>El archivo que se muestra.</summary>
+    /// <summary>The file shown.</summary>
     [Parameter, EditorRequired] public Guid FileId { get; set; }
-    /// <summary>Su información, si quien lo usa ya la tiene (los adjuntos); si no, se lee.</summary>
+    /// <summary>Its info, if the caller already has it (attachments); otherwise it is read.</summary>
     [Parameter] public StoredFileInfo? File { get; set; }
-    /// <summary>Clase de alto del visor (Tailwind), según dónde va: «h-96» en un FactBox, «h-[75vh]» en el visor grande.</summary>
+    /// <summary>
+    /// Viewer height class (Tailwind), by placement: "h-96" in a FactBox, "h-[75vh]" in the large viewer.
+    /// </summary>
     [Parameter] public string HeightClass { get; set; } = "h-96";
     [Parameter] public bool ShowHeader { get; set; } = true;
 

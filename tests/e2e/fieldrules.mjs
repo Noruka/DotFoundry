@@ -1,7 +1,7 @@
-// Propiedades de campo de la tabla (12/11/2026): en la ficha del cliente, el nombre lleva la longitud de su [MaxLength]
-// en el control (no deja escribir de más); si un texto largo llega igualmente al servidor, el error de la regla sale junto al
-// campo y no se guarda; el límite de crédito se redondea a los decimales de [DecimalPlaces(2, 2)] al escribirse.
-// Crea y borra su propio cliente; capturas fieldrules-*.png en claro y oscuro.
+// Table field properties: on the customer card, the name input carries its [MaxLength] (no typing beyond it); if a long
+// text still reaches the server, the rule's error shows next to the field and nothing is saved; the credit limit is
+// rounded to the [DecimalPlaces(2, 2)] decimals when written.
+// Creates and deletes its own customer; screenshots fieldrules-*.png in light and dark.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -47,7 +47,7 @@ for (const dark of [false, true]) {
 
   await step('a text longer than its MaxLength is rejected next to the field', async () => {
     const name = card().locator('#field-Name');
-    // Como si el navegador no limitara (un cliente antiguo, un pegado por script): la regla la aplica el servidor.
+    // As if the browser did not enforce the limit (an old client, a scripted paste): the server applies the rule.
     await name.evaluate(e => e.removeAttribute('maxlength'));
     await name.fill(tooLong);
     await name.press('Tab');
@@ -60,7 +60,7 @@ for (const dark of [false, true]) {
 
   if (!dark) {
     await step('decimals are rounded to the DecimalPlaces of the table when written', async () => {
-      // El campo de importe necesita pulsaciones reales (su JS limpia lo tecleado), como en smoke.mjs.
+      // The amount field needs real key presses (its JS sanitizes input), as in smoke.mjs.
       const credit = card().locator('#field-CreditLimit');
       await credit.click(); await page.waitForTimeout(200); await credit.press('Control+A');
       await credit.pressSequentially('1234.567', { delay: 40 }); await page.waitForTimeout(800);

@@ -1,8 +1,8 @@
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Lo que se sabe de la extensión que se va a crear: lo que vino por la línea de órdenes (null si no vino) y, después
-/// del asistente, todo completo.
+/// What is known about the extension to create: the command-line values (null when not given) and, after the wizard,
+/// every value.
 /// </summary>
 public sealed class NewExtensionOptions
 {
@@ -18,14 +18,14 @@ public sealed class NewExtensionOptions
     public bool? Sample { get; set; }
     public bool? Tests { get; set; }
 
-    /// <summary>Sin preguntas: lo que falta toma su valor por defecto (el nombre es obligatorio).</summary>
+    /// <summary>Non-interactive: missing values take their defaults (the name is required).</summary>
     public bool Yes { get; set; }
 
-    /// <summary>Carpeta de la plantilla; por defecto la que va con la herramienta.</summary>
+    /// <summary>Template folder; defaults to the one shipped with the tool.</summary>
     public string? Template { get; set; }
 
     /// <summary>
-    /// Lee los argumentos de <c>new</c>: <c>[nombre] [-n|--name] [--id] [--display-name] [--publisher] [--version]
+    /// Parses the <c>new</c> arguments: <c>[name] [-n|--name] [--id] [--display-name] [--publisher] [--version]
     /// [--description] [-o|--output] [--source] [--dotfoundry-version] [--sample [true|false]] [--no-sample]
     /// [--tests [true|false]] [--no-tests] [-y|--yes] [--template]</c>.
     /// </summary>

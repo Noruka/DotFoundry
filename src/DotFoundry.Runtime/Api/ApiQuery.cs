@@ -7,13 +7,13 @@ using DotFoundry.Metadata;
 
 namespace DotFoundry.Runtime.Api;
 
-/// <summary>Una petición de OData que no se puede atender tal como viene (opción mal escrita, propiedad que no existe...): 400.</summary>
+/// <summary>An OData request that cannot be served as is (malformed option, unknown property...): 400.</summary>
 public sealed class ApiRequestException(string message, string code = "BadRequest") : Exception(message)
 {
     public string Code { get; } = code;
 }
 
-/// <summary>Lo que pide una consulta de OData sobre un conjunto, ya traducido a la consulta de la plataforma.</summary>
+/// <summary>What an OData query on an entity set asks for, translated to the platform's query.</summary>
 public sealed record ApiQueryOptions(
     ListQuery Query,
     IReadOnlyList<ApiFieldMetadata> Select,
@@ -23,11 +23,11 @@ public sealed record ApiQueryOptions(
     bool Keyset = false);
 
 /// <summary>
-/// Traduce <c>$filter</c>, <c>$orderby</c>, <c>$select</c>, <c>$expand</c>, <c>$top</c>, <c>$skip</c> y <c>$count</c> de
-/// OData v4 (analizados por <c>Microsoft.OData.Core</c> contra el modelo EDM) a un <see cref="ListQuery"/>: el filtro es
-/// una <see cref="ListQuery.Condition"/> cuyos campos se leen con <see cref="TableQuery.ValueOf"/> y cuyas comparaciones son
-/// las de la lista (<see cref="TableQuery.Condition"/>), así que los calculados, los de extensión y el texto sin
-/// distinguir mayúsculas se comportan como en la UI.
+/// Translates OData v4 <c>$filter</c>, <c>$orderby</c>, <c>$select</c>, <c>$expand</c>, <c>$top</c>, <c>$skip</c> and
+/// <c>$count</c> (parsed by <c>Microsoft.OData.Core</c> against the EDM model) into a <see cref="ListQuery"/>: the filter
+/// is a <see cref="ListQuery.Condition"/> whose fields are read with <see cref="TableQuery.ValueOf"/> and whose comparisons
+/// are the list's (<see cref="TableQuery.Condition"/>), so calculated fields, extension fields and case-insensitive text
+/// behave as in the UI.
 /// </summary>
 public static class ApiQuery
 {
@@ -82,9 +82,9 @@ public static class ApiQuery
             if (top < 0 || skip < 0)
                 throw new ApiRequestException("$top and $skip must not be negative.");
             var take = (int)Math.Min(top ?? entity.Api.PageSize, entity.Api.PageSize);
-            // Sin $orderby, las filas van por SystemId y la página siguiente se pide por la última que se vio ($skiptoken):
-            // quien sincroniza mientras otro inserta no se salta ni repite filas, y las páginas profundas no recorren las
-            // anteriores (hallazgo 13 del informe de solidez, 03/12/2026). Con $orderby, $skip como siempre.
+            // Without $orderby, rows are ordered by SystemId and the next page is requested after the last one seen ($skiptoken):
+            // a client syncing while someone else inserts neither skips nor repeats rows, and deep pages do not scan the previous
+            // ones. With $orderby, $skip works as usual.
             var keyset = sort.Count == 0 && skip is null;
             if (options.TryGetValue("$skiptoken", out var token))
             {
@@ -110,8 +110,8 @@ public static class ApiQuery
     }
 
     /// <summary>
-    /// La propiedad de la entidad a la que se refiere un nodo (quitando conversiones), o null. Una clave de un campo JSON
-    /// (<c>attributes/segment</c>, propiedad abierta de un valor <c>Edm.Untyped</c>) es esa ruta, de texto.
+    /// The entity property a node refers to (ignoring conversions), or null. A JSON field key (<c>attributes/segment</c>, an
+    /// open property of an <c>Edm.Untyped</c> value) is that path, as text.
     /// </summary>
     private static ApiFieldMetadata? Property(SingleValueNode node, ApiEntity entity)
     {
@@ -138,7 +138,7 @@ public static class ApiQuery
             ? TableQuery.Target(entity.Page.Table, $"{field.Field.Key}/{string.Join("/", keys)}", parameter, sources).Value
             : TableQuery.ValueOf(entity.Page.Table, field.Field, parameter, sources);
 
-    /// <summary>El tipo por el que se compara: el texto de una clave JSON o el del campo.</summary>
+    /// <summary>The type used for comparison: text for a JSON key, otherwise the field's type.</summary>
     private static Type TypeOf(ApiFieldMetadata field) => field.JsonKeys is null ? FieldControls.Underlying(field.Field.ClrType) : typeof(string);
 
     private static Expression Node(SingleValueNode node, ApiEntity entity, ParameterExpression parameter, Func<TableMetadata, IQueryable>? sources, DateTimeOffset now)
@@ -243,18 +243,18 @@ public static class ApiQuery
         return node is ConstantNode constant ? constant.Value : null;
     }
 
-    /// <summary>Un literal de OData convertido al tipo .NET del campo.</summary>
+    /// <summary>An OData literal converted to the field's .NET type.</summary>
     public static object? Literal(object? value, Type type) => Literal(value, type, null);
 
-    /// <summary>Los valores del enumerado del campo en el entorno, o null si no es enumerado o se filtra por una clave JSON.</summary>
+    /// <summary>The field's enum values in the environment, or null if it is not an enum or the filter is on a JSON key.</summary>
     private static EnumMetadata? EnumOf(ApiFieldMetadata field) => field.JsonKeys is null ? field.Field.Enum : null;
 
-    /// <summary>Como <see cref="Literal(object?, Type)"/>; un <see cref="Tables.ExtensibleEnum{T}"/> se lee por su nombre con los valores del entorno.</summary>
+    /// <summary>Like <see cref="Literal(object?, Type)"/>; a <see cref="Tables.ExtensibleEnum{T}"/> is read by name with the environment's values.</summary>
     public static object? Literal(object? value, Type type, EnumMetadata? values)
     {
         try
         {
-            // ODL 8 todavía entrega Date y TimeOfDay (en ODL 9 serán DateOnly y TimeOnly, que también se aceptan).
+            // ODL 8 still delivers Date and TimeOfDay (ODL 9 will use DateOnly and TimeOnly, which are also accepted).
 #pragma warning disable CS0618
             return value switch
             {

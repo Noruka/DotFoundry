@@ -4,8 +4,8 @@
 @inject WidgetNavigation Navigation
 
 @*
-    Lista resumida: las primeras filas con sus columnas (la primera como título, las demás como descripción); pulsar
-    una abre su ficha como capa, y «View all» la lista completa.
+    Summary list: the first rows with their columns (the first as title, the rest as description); clicking one opens
+    its card as an overlay, and "View all" opens the full list.
 *@
 <div class="flex h-full flex-col gap-1">
     @if (_error is not null)
@@ -73,7 +73,7 @@
         }
     }
 
-    /// <summary>Los valores de las columnas declaradas o, si no hay ninguna, la clave de la fila.</summary>
+    /// <summary>The values of the declared columns or, if there are none, the row's key.</summary>
     private List<string> Cells(TableEntity row)
     {
         var columns = Widget.Layout.Columns;

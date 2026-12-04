@@ -8,24 +8,26 @@ using DotFoundry.Security;
 
 namespace DotFoundry.Testing;
 
-/// <summary>Quién actúa en una sesión de prueba: su usuario y sus permisos efectivos.</summary>
+/// <summary>Who acts in a test session: their user and effective permissions.</summary>
 internal sealed record TestIdentity(ICurrentUser User, IPermissions Permissions)
 {
-    /// <summary>Lo que corre la propia plataforma (instalar, crear empresas, jobs): sin límites.</summary>
+    /// <summary>What the platform itself runs (install, create companies, jobs): no limits.</summary>
     public static readonly TestIdentity Platform = new(new DotFoundry.Runtime.DevelopmentUser(), AllowAllPermissions.Instance);
 
     public static TestIdentity For(string userCode, IPermissions? permissions) => new(new TestUser(userCode), permissions ?? AllowAllPermissions.Instance);
 }
 
-/// <summary>Lo que lee el contenedor de un ámbito para resolver <see cref="ICurrentUser"/> e <see cref="IPermissions"/>.</summary>
+/// <summary>
+/// What a scope's container reads to resolve <see cref="ICurrentUser"/> and <see cref="IPermissions"/>.
+/// </summary>
 internal sealed class TestIdentityHolder
 {
     public TestIdentity Identity { get; set; } = TestIdentity.Platform;
 }
 
 /// <summary>
-/// Un usuario de prueba con sesión: su código (<c>%me</c>, campos <c>[UserCode]</c>) y un id estable derivado de él, así
-/// que el mismo código es el mismo usuario en todas las sesiones de la prueba.
+/// A signed-in test user: their code (<c>%me</c>, <c>[UserCode]</c> fields) and a stable id derived from it, so the
+/// same code is the same user in every session of the test.
 /// </summary>
 public sealed class TestUser : ICurrentUser
 {
@@ -43,12 +45,12 @@ public sealed class TestUser : ICurrentUser
     public string? UserCode { get; }
 }
 
-/// <summary>Un job que el código encoló o programó con <see cref="IJobScheduler"/> durante la prueba.</summary>
+/// <summary>A job the code enqueued or scheduled with <see cref="IJobScheduler"/> during the test.</summary>
 public sealed record ScheduledJob(Type JobType, IReadOnlyDictionary<string, string> Parameters, string? Company, TimeSpan? Delay);
 
 /// <summary>
-/// El <see cref="IJobScheduler"/> del entorno de prueba: anota lo que se encola en vez de mandarlo a Hangfire, para que
-/// la prueba lo compruebe y, si quiere, lo ejecute con <see cref="TestSession.RunJobAsync{TJob}"/>.
+/// The test environment's <see cref="IJobScheduler"/>: records what is enqueued instead of sending it to Hangfire, so
+/// the test can check it and, if it wants, run it with <see cref="TestSession.RunJobAsync{TJob}"/>.
 /// </summary>
 public sealed class TestJobScheduler
 {

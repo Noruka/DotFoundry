@@ -6,15 +6,15 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Permisos efectivos por combinación de roles, calculados una vez a partir de los conjuntos de permisos y guardados
-/// hasta que un administrador cambie algo (<see cref="Invalidate"/>): así una lista no consulta la base de datos de
-/// seguridad en cada petición. Singleton.
+/// Effective permissions per role combination, computed once from the permission sets and kept until an administrator
+/// changes something (<see cref="Invalidate"/>), so a list does not query the security database on every request.
+/// Singleton.
 /// </summary>
 public sealed class PermissionCache(IServiceScopeFactory scopes)
 {
     private readonly ConcurrentDictionary<string, EffectivePermissions> _byRoles = new(StringComparer.Ordinal);
 
-    /// <summary>Los permisos de quien tiene estos roles (unión de sus conjuntos).</summary>
+    /// <summary>The permissions of whoever has these roles (union of their sets).</summary>
     public EffectivePermissions For(IReadOnlyCollection<string> roles)
     {
         if (roles.Count == 0)
@@ -24,8 +24,8 @@ public sealed class PermissionCache(IServiceScopeFactory scopes)
     }
 
     /// <summary>
-    /// Los permisos de una persona con sesión: los de sus roles más el conjunto LOGIN, que todo usuario tiene sin
-    /// asignarlo (<see cref="SecurityDefaults.LoginPermissionSet"/>).
+    /// The permissions of a signed-in person: those of their roles plus the LOGIN set, which every user has without
+    /// assignment (<see cref="SecurityDefaults.LoginPermissionSet"/>).
     /// </summary>
     public EffectivePermissions ForSignedIn(IReadOnlyCollection<string> roles)
     {
@@ -35,10 +35,12 @@ public sealed class PermissionCache(IServiceScopeFactory scopes)
 
     private int _version;
 
-    /// <summary>Cambia con cada <see cref="Invalidate"/>: quien guardó unos permisos efectivos (un circuito) los vuelve a pedir.</summary>
+    /// <summary>
+    /// Changes on every <see cref="Invalidate"/>: whoever cached effective permissions (a circuit) requests them again.
+    /// </summary>
     public int Version => Volatile.Read(ref _version);
 
-    /// <summary>Olvida lo calculado; se llama al cambiar un conjunto de permisos o la asignación a un rol.</summary>
+    /// <summary>Clears the computed permissions; called when a permission set or a role's assignment changes.</summary>
     public void Invalidate()
     {
         _byRoles.Clear();

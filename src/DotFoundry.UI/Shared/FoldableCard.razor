@@ -1,12 +1,13 @@
 @*
-    Tarjeta plegable: un grupo de la ficha o una subpágina, con su título y un botón para plegarla y desplegarla.
-    Usa BbCollapsible de Blazor Blueprint. El contenido plegado se desmonta (ForceMount=false):
-    una subpágina cerrada no carga sus filas hasta que se abre.
-    El estado lo guarda quien la usa (CardFolds), con Open y OpenChanged.
+    Collapsible card: a card group or a subpage, with its title and a button to collapse and expand it. Uses Blazor
+    Blueprint's BbCollapsible. Collapsed content is unmounted (ForceMount=false): a closed subpage does not load its
+    rows until opened.
+    The caller keeps the state (CardFolds), through Open and OpenChanged.
 *@
 <BbCollapsible Open="Open" OpenChanged="OpenChanged" Class="@Class" AdditionalAttributes="AdditionalAttributes">
     <BbCard Class="@CardClass">
-        @* Toda la cabecera pliega: el botón del icono no tiene manejador propio, su clic sube a la cabecera (un solo cambio). *@
+        @* The whole header toggles: the icon button has no handler of its own, its click bubbles to the header (a
+           single change). *@
         <BbCardHeader Class="flex cursor-pointer select-none flex-row items-start justify-between gap-4 space-y-0" @onclick="ToggleAsync">
             <div class="flex min-w-0 flex-col gap-1.5">
                 <BbCardTitle>@Title</BbCardTitle>
@@ -32,9 +33,12 @@
     [Parameter] public string? Description { get; set; }
     [Parameter] public bool Open { get; set; } = true;
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-    /// <summary>Clases del contenedor exterior (el que ocupa su lugar en la página).</summary>
+    /// <summary>Classes of the outer container (the one taking its place in the page).</summary>
     [Parameter] public string? Class { get; set; }
-    /// <summary>Clases de la tarjeta (un grid de lista pide overflow-hidden; un grupo de campos no, porque recorta el foco).</summary>
+    /// <summary>
+    /// Classes of the card (a list grid needs overflow-hidden; a field group does not, because it clips the focus
+    /// ring).
+    /// </summary>
     [Parameter] public string? CardClass { get; set; }
     [Parameter] public string? ContentClass { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }

@@ -10,10 +10,9 @@
 @inject IKeyboardShortcutService Shortcuts
 
 @*
-    Inspección de página (punto 5.4 del repaso, 13/11/2026; Ctrl+Alt+F1):
-    un panel lateral con la página que se está viendo, de qué tabla y extensión es y quién la extiende, los campos del
-    registro en curso con su valor (los de las extensiones de tabla también) y los filtros aplicados. Solo lo abre quien
-    puede leer los metadatos (el conjunto PAGE INSPECTION o SUPER); solo componentes de Blueprint.
+    Page inspection (Ctrl+Alt+F1): a side panel with the current page, its table and extension and who extends it, the
+    fields of the current record with their values (including table extension fields) and the applied filters. Only
+    users who can read the metadata (the PAGE INSPECTION or SUPER permission set) can open it.
 *@
 <BbSheet @bind-Open="_open">
     <BbSheetContent Class="flex flex-col gap-4 overflow-y-auto" data-page-inspector>
@@ -60,7 +59,7 @@
                 else
                 {
                     <BbItemGroup Class="gap-0">
-                        @* Los campos del desarrollador primero y los de sistema (empresa, SystemId, auditoría) al final. *@
+                        @* Developer fields first, system fields (company, SystemId, audit) last. *@
                         @foreach (var field in page.Table.AllFields.Where(f => !f.IsVariable).OrderBy(f => f.IsSystem))
                         {
                             <BbItem @key="field.Key" Size="ItemSize.Sm" Class="px-0 py-1.5">
@@ -90,10 +89,10 @@
     private IReadOnlyList<ListFilter> _filters = [];
     private IDisposable? _shortcut;
 
-    /// <summary>Solo con permiso de leer los metadatos de las páginas (PAGE INSPECTION o SUPER).</summary>
+    /// <summary>Only with permission to read page metadata (PAGE INSPECTION or SUPER).</summary>
     public bool Allowed => Models.Current.Tables.FirstOrDefault(t => t.ClrType == typeof(PageInformation)) is { } table && Tables.Can(table, TablePermission.Read);
 
-    /// <summary>Abre el panel con lo que se ve ahora: la página, el registro en curso y sus filtros.</summary>
+    /// <summary>Opens the panel with what is shown now: the page, the current record and its filters.</summary>
     public void Show()
     {
         if (!Allowed) return;
@@ -117,7 +116,7 @@
         }
         catch (ObjectDisposedException)
         {
-            // El circuito se cerró mientras arrancaba: no hay nada que registrar.
+            // The circuit closed while starting: nothing to register.
         }
     }
 
@@ -128,7 +127,7 @@
         </BbItemContent>
     </BbItem>;
 
-    /// <summary>El valor como lo pinta la lista; un valor que no se puede pintar no rompe el panel.</summary>
+    /// <summary>The value as the list renders it; a value that cannot be rendered does not break the panel.</summary>
     private string Value(FieldMetadata field)
     {
         try
@@ -142,14 +141,14 @@
         }
     }
 
-    /// <summary>La extensión que añade el campo, si no es la de la tabla.</summary>
+    /// <summary>The extension that adds the field, if it is not the table's own.</summary>
     private static string? FromExtension(PageMetadata page, FieldMetadata field)
         => page.Table.Extensions.FirstOrDefault(e => e.Fields.Contains(field))?.Extension.Name;
 
     private string Extender(Type type)
         => $"{Models.Current.Extensions.FirstOrDefault(e => e.Assembly == type.Assembly)?.Name ?? type.Assembly.GetName().Name} ({type.Name})";
 
-    /// <summary>La lista de campos de la tabla de la página, si se puede abrir.</summary>
+    /// <summary>The fields of the page's table, if it can be opened.</summary>
     private string? FieldsLink(PageMetadata page)
     {
         var model = Models.Current;

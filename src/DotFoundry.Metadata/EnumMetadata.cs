@@ -9,10 +9,10 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Los valores de un tipo enumerado en un entorno, sea un <c>enum</c> de C# (conjunto cerrado, también <c>[Flags]</c>) o un
-/// <see cref="ExtensibleEnum{T}"/> con los valores que le añaden las extensiones instaladas (Shiruka, 13/11/2026). Es lo
-/// único que consultan filtros, API, interfaz, kanban y calendario para nombrar, listar y leer valores: nunca el tipo de C#
-/// directamente, que no sabe qué ha añadido cada entorno.
+/// The values of an enum type in an environment, either a C# <c>enum</c> (closed set, including <c>[Flags]</c>) or an
+/// <see cref="ExtensibleEnum{T}"/> with the values installed extensions add. It is the only thing
+/// filters, API, UI, kanban and calendar use to name, list and parse values: never the C# type
+/// directly, which does not know what each environment has added.
 /// </summary>
 public sealed class EnumMetadata
 {
@@ -29,35 +29,35 @@ public sealed class EnumMetadata
 
     public Type ClrType { get; }
 
-    /// <summary>Un <see cref="ExtensibleEnum{T}"/>; si no, un <c>enum</c> de C#.</summary>
+    /// <summary>An <see cref="ExtensibleEnum{T}"/>; otherwise a C# <c>enum</c>.</summary>
     public bool IsExtensible => !ClrType.IsEnum;
 
-    /// <summary>Un <c>enum</c> de C# con <c>[Flags]</c>: el valor combina bits.</summary>
+    /// <summary>A C# <c>enum</c> with <c>[Flags]</c>: the value combines bits.</summary>
     public bool IsFlags => ClrType.IsEnum && ClrType.IsDefined(typeof(FlagsAttribute), false);
 
-    /// <summary>Todos los valores con nombre, por ordinal (también los obsoletos).</summary>
+    /// <summary>All named values, by ordinal (including obsolete ones).</summary>
     public IReadOnlyList<EnumValueMetadata> Values { get; }
 
-    /// <summary>Los que se ofrecen al elegir: sin los obsoletos (<see cref="ObsoletedAttribute"/>).</summary>
+    /// <summary>The values offered for selection: without the obsolete ones (<see cref="ObsoletedAttribute"/>).</summary>
     public IEnumerable<EnumValueMetadata> Selectable => Values.Where(v => v.Obsolete is null);
 
-    /// <summary>Las interfaces que implementa cada valor (<see cref="ImplementsAttribute"/>); vacío en un <c>enum</c> de C#.</summary>
+    /// <summary>The interfaces each value implements (<see cref="ImplementsAttribute"/>); empty for a C# <c>enum</c>.</summary>
     public IReadOnlyList<EnumInterfaceMetadata> Interfaces { get; }
 
-    /// <summary>El ordinal de un valor del tipo (el entero de un <c>enum</c>, el <see cref="IExtensibleEnum.Ordinal"/>).</summary>
+    /// <summary>The ordinal of a value of the type (the integer of an <c>enum</c>, the <see cref="IExtensibleEnum.Ordinal"/>).</summary>
     public static long OrdinalOf(object value) => value is IExtensibleEnum extensible
         ? extensible.Ordinal
         : Convert.ToInt64(value, CultureInfo.InvariantCulture);
 
-    /// <summary>El valor con nombre que corresponde a ese valor del tipo, o null (un ordinal desconocido, una combinación de bits).</summary>
+    /// <summary>The named value for that value of the type, or null (an unknown ordinal, a bit combination).</summary>
     public EnumValueMetadata? Find(object? value) => value is null ? null : _byOrdinal.GetValueOrDefault(OrdinalOf(value));
 
-    /// <summary>El valor con nombre de ese ordinal, o null.</summary>
+    /// <summary>The named value with that ordinal, or null.</summary>
     public EnumValueMetadata? FindOrdinal(long ordinal) => _byOrdinal.GetValueOrDefault(ordinal);
 
     /// <summary>
-    /// El valor del tipo para ese ordinal: el declarado si existe; si no, en un <c>enum</c> de C# el entero convertido y en un
-    /// extensible un valor desconocido (<see cref="IExtensibleEnum.IsUnknown"/>), siempre la misma instancia por ordinal.
+    /// The value of the type for that ordinal: the declared one if it exists; otherwise, for a C# <c>enum</c> the converted
+    /// integer, and for an extensible one an unknown value (<see cref="IExtensibleEnum.IsUnknown"/>), always the same instance per ordinal.
     /// </summary>
     public object FromOrdinal(long ordinal)
     {
@@ -67,8 +67,8 @@ public sealed class EnumMetadata
     }
 
     /// <summary>
-    /// Un valor por lo que escribe una persona o una dirección: el nombre, el caption del código, el del idioma del usuario
-    /// o el ordinal, sin distinguir mayúsculas. Un ordinal sin nombre da el valor desconocido; un texto que no es nada, null.
+    /// A value from what a person or a URL writes: the name, the code caption, the caption in the user's language
+    /// or the ordinal, case-insensitive. An unnamed ordinal gives the unknown value; text that matches nothing, null.
     /// </summary>
     public object? Parse(string? text)
     {
@@ -83,24 +83,24 @@ public sealed class EnumMetadata
         return null;
     }
 
-    /// <summary>El nombre de un valor: el declarado, o el ordinal si no tiene (un valor desconocido, unos bits sin nombre).</summary>
+    /// <summary>The name of a value: the declared one, or the ordinal if it has none (an unknown value, unnamed bits).</summary>
     public string NameOf(object value) => Find(value)?.Name ?? OrdinalOf(value).ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>El caption de un valor en el idioma del usuario, o el ordinal si no tiene nombre.</summary>
+    /// <summary>The caption of a value in the user's language, or the ordinal if it has no name.</summary>
     public string CaptionOf(object value) => Find(value)?.Caption ?? OrdinalOf(value).ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>El estilo de un valor (<see cref="StyleAttribute"/>).</summary>
+    /// <summary>The style of a value (<see cref="StyleAttribute"/>).</summary>
     public FieldStyle StyleOf(object value) => Find(value)?.Style ?? FieldStyle.Standard;
 
-    /// <summary>Si algún valor declara un estilo distinto del estándar (entonces se pinta como insignia de color).</summary>
+    /// <summary>Whether any value declares a non-standard style (then it renders as a colored badge).</summary>
     public bool HasStyles => Values.Any(v => v.Style != FieldStyle.Standard);
 
-    // Los enum de C# no cambian entre entornos: uno por tipo, mientras el tipo esté cargado.
+    // C# enums do not change between environments: one per type, while the type is loaded.
     private static readonly ConditionalWeakTable<Type, EnumMetadata> Closed = new();
 
     /// <summary>
-    /// Los valores de un tipo sin modelo: un <c>enum</c> de C# entero, o un extensible con solo los valores de su clase. La
-    /// plataforma usa los del modelo (<see cref="FieldMetadata.Enum"/>, <see cref="MetadataModel.Enum"/>), que llevan los añadidos.
+    /// The values of a type without a model: a whole C# <c>enum</c>, or an extensible one with only its own class's values. The
+    /// platform uses the model's values (<see cref="FieldMetadata.Enum"/>, <see cref="MetadataModel.Enum"/>), which include additions.
     /// </summary>
     public static EnumMetadata Of(Type type)
     {
@@ -110,7 +110,7 @@ public sealed class EnumMetadata
         return FromExtensible(type, [(type, null)], out _, out _);
     }
 
-    /// <summary>Si el tipo (o su anulable) es un enumerado: un <c>enum</c> de C# o un <see cref="ExtensibleEnum{T}"/>.</summary>
+    /// <summary>Whether the type (or its nullable) is an enum: a C# <c>enum</c> or an <see cref="ExtensibleEnum{T}"/>.</summary>
     public static bool IsEnum(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
@@ -131,9 +131,9 @@ public sealed class EnumMetadata
     }
 
     /// <summary>
-    /// Un extensible con los valores de las clases dadas (la suya y las <see cref="ExtendsEnumAttribute"/> de las extensiones
-    /// instaladas). Los campos que no se pueden leer o no son valores van a <paramref name="problems"/>; los ordinales y nombres
-    /// repetidos, a <paramref name="duplicates"/>: el compilador los convierte en errores.
+    /// An extensible enum with the values of the given classes (its own and the <see cref="ExtendsEnumAttribute"/> ones of the
+    /// installed extensions). Fields that cannot be read or are not values go to <paramref name="problems"/>; repeated ordinals
+    /// and names to <paramref name="duplicates"/>: the compiler turns them into errors.
     /// </summary>
     internal static EnumMetadata FromExtensible(Type type, IEnumerable<(Type Declarer, ExtensionMetadata? Extension)> declarers,
         out List<(FieldInfo Field, string Problem)> problems, out List<(EnumValueMetadata Value, EnumValueMetadata Other)> duplicates)
@@ -185,7 +185,7 @@ public sealed class EnumMetadata
     }
 }
 
-/// <summary>Un valor con nombre de un enumerado.</summary>
+/// <summary>A named enum value.</summary>
 public sealed record EnumValueMetadata(
     object Value,
     long Ordinal,
@@ -198,9 +198,9 @@ public sealed record EnumValueMetadata(
     IReadOnlyDictionary<Type, Type> Implementations,
     FieldInfo? Field)
 {
-    /// <summary>El caption en el idioma del usuario, traducido con el catálogo de quien declara el valor.</summary>
+    /// <summary>The caption in the user's language, translated with the catalog of the value's declarer.</summary>
     public string Caption => Translations.Of(Assembly, SourceCaption);
 }
 
-/// <summary>Una interfaz que implementan los valores de un enumerado extensible (<see cref="ImplementsAttribute"/>).</summary>
+/// <summary>An interface the values of an extensible enum implement (<see cref="ImplementsAttribute"/>).</summary>
 public sealed record EnumInterfaceMetadata(Type Interface, Type? Default, Type? UnknownValue);

@@ -5,14 +5,14 @@ using DotFoundry.Runtime.Extensions;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Comprobaciones de una extensión sin base de datos: que su modelo compila sin errores DF y que su <c>.nupkg</c> pasa la
-/// validación de la página <i>Extensions</i>. Fallan con DF0301 y el informe completo.
+/// Checks on an extension without a database: its model compiles without DF errors and its <c>.nupkg</c> passes the
+/// validation of the <i>Extensions</i> page. They fail with DF0301 and the full report.
 /// </summary>
 public static class DotFoundryAssert
 {
     /// <summary>
-    /// El modelo de la extensión (con sus dependencias, si las tiene) compila como lo compila la plataforma; devuelve el
-    /// modelo para seguir comprobando lo que declara.
+    /// The extension's model (with its dependencies, if any) compiles as the platform compiles it; returns the model to
+    /// keep checking what it declares.
     /// </summary>
     public static MetadataModel CompilesWithoutErrors(Assembly extension, params Assembly[] dependencies)
     {
@@ -28,8 +28,8 @@ public static class DotFoundryAssert
     }
 
     /// <summary>
-    /// El paquete valida como al subirlo (formato, id, ensamblados, modelo junto a la plataforma y lo instalado). Las
-    /// extensiones de las que depende se pasan en <paramref name="installed"/>.
+    /// The package validates as it would on upload (format, id, assemblies, model together with the platform and what is
+    /// installed). Pass the extensions it depends on in <paramref name="installed"/>.
     /// </summary>
     public static ExtensionValidation PackageIsValid(string packagePath, params Assembly[] installed)
         => PackageIsValid(File.ReadAllBytes(packagePath), installed);
@@ -43,16 +43,18 @@ public static class DotFoundryAssert
     }
 }
 
-/// <summary>Encuentra los paquetes que deja el build de una extensión (<c>GeneratePackageOnBuild</c> o <c>dotnet pack</c>).</summary>
+/// <summary>
+/// Finds the packages an extension's build produces (<c>GeneratePackageOnBuild</c> or <c>dotnet pack</c>).
+/// </summary>
 public static class DotFoundryPackages
 {
     /// <summary>
-    /// El <c>.nupkg</c> de la extensión <paramref name="id"/> (el id del paquete, en minúsculas) más reciente en una carpeta
-    /// <c>bin/&lt;configuración&gt;</c> del repositorio: busca hacia arriba desde la carpeta de las pruebas.
+    /// The most recent <c>.nupkg</c> of extension <paramref name="id"/> (the package id, lowercase) in a
+    /// <c>bin/&lt;configuration&gt;</c> folder of the repository: searches upwards from the test folder.
     /// </summary>
     public static string Built(string id)
     {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Debug";   // bin/<configuración>/net10.0
+        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Debug";   // bin/<configuration>/net10.0
         var pattern = $"{id.ToLowerInvariant()}.*.nupkg";
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

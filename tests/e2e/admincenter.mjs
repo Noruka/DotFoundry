@@ -1,7 +1,7 @@
-// Recorrido del centro de administración (26/11/2026): /admin con su barra lateral, las direcciones antiguas del entorno
-// que llevan a él, organizaciones con sus miembros y un propietario que solo ve lo suyo, no ve los usuarios de la
-// plataforma y recibe el rol Superuser en los entornos de su organización. Parte del host de desarrollo con el entorno
-// «default/production» (no necesita las muestras). Capturas en claro.
+// Admin center: /admin with its sidebar, the old environment addresses that lead to it, organizations with their
+// members, and an owner who sees only their own, cannot see platform users and gets the Superuser role in their
+// organization's environments. Starts from the development host with the "default/production" environment (does not
+// need the samples). Screenshots in light mode.
 import { chromium } from 'playwright';
 import { signIn, signOut } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
@@ -60,7 +60,7 @@ await step('an organization card lists its members', async () => {
 await step('add an owner to organization default', async () => {
   await page.goto(base + '/admin/members/new');
   await page.waitForTimeout(500);
-  // Papel y contraseña antes de la clave: la persona se crea al completar organización y correo.
+  // Role and password before the key: the person is created once organization and email are complete.
   await page.getByRole('combobox', { name: 'Role', exact: true }).click();
   await page.getByRole('option', { name: 'Owner' }).click();
   await fillField('Password', owner.password);

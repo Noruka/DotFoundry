@@ -1,10 +1,11 @@
-// Recorrido de las galerías de extensiones (03/12/2026): una galería NuGet privada con token en /admin/package-feeds,
-// «Test connection», la galería de extensiones del entorno con sus versiones, instalar desde ella (validación e instalación
-// solas), publicar una versión nueva, «Check for updates» y «Update».
-// Antes: `FEED_PASSWORD=secreto node fake-feed.mjs <carpeta> 8098` con acme.customers.1.0.0.nupkg en la carpeta, y
-// NEXT=<acme.customers.1.1.0.nupkg> con la versión que el recorrido publica (se copia a FEED=<carpeta>; se hace cambiando
-// <Version> en el proyecto de la muestra, no con -p:Version, que también subiría la dependencia de DotFoundry.Sdk). Parte de un
-// entorno sin acme.customers ni la galería «e2e-feed», y de una carpeta con solo la 1.0.0. Capturas en claro.
+// Extension galleries: a private NuGet feed with a token at /admin/package-feeds, "Test connection", the environment's
+// extension gallery with its versions, installing from it (validation and installation happen automatically),
+// publishing a new version, "Check for updates" and "Update".
+// First: `FEED_PASSWORD=feed-secret node fake-feed.mjs <folder> 8098` with acme.customers.1.0.0.nupkg in the folder, and
+// NEXT=<acme.customers.1.1.0.nupkg> with the version the script publishes (copied to FEED=<folder>; build it by changing
+// <Version> in the sample project, not with -p:Version, which would also bump the DotFoundry.Sdk dependency). Starts
+// from an environment without acme.customers or the "e2e-feed" gallery, and a folder with only 1.0.0. Screenshots in
+// light mode.
 import { copyFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { chromium } from 'playwright';
@@ -49,13 +50,13 @@ await step('add a private feed with a token', async () => {
 await step('a wrong token is explained, the right one is accepted', async () => {
   await action('Test').click();
   await page.getByText(/rejected the credentials.*DF0372/).waitFor();
-  await fillField('Password', 'secreto');
+  await fillField('Password', 'feed-secret');
   await page.waitForTimeout(800);
   await action('Test').click();
   await page.getByText('e2e-feed answers and accepts the credentials.').waitFor();
   await page.goto(base + '/admin/package-feeds');
   await row('e2e-feed').waitFor();
-  if (await page.getByText('secreto').count()) throw new Error('the token is shown');
+  if (await page.getByText('feed-secret').count()) throw new Error('the token is shown');
   await shot('gallery-feeds');
 });
 

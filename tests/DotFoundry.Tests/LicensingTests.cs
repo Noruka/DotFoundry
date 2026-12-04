@@ -11,7 +11,7 @@ using DotFoundry.Security.Services;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Licencias de las extensiones (24/11/2026): estados, periodo de gracia y su efecto en los permisos. Sin base de datos.</summary>
+/// <summary>Extension licenses: states, grace period and their effect on permissions. No database.</summary>
 public class LicensingTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 10, 0, 0, TimeSpan.Zero);
@@ -33,7 +33,7 @@ public class LicensingTests
         Assert.Equal(LicenseStatus.Unlicensed, Snapshot(Now.AddDays(-16), Product(LicenseStatus.Active)).StatusOf("helpdesk", Now));
         Assert.Equal(LicenseStatus.Unlicensed, Snapshot(Now, Product(LicenseStatus.Active)).StatusOf("other", Now));
         Assert.Equal(LicenseStatus.Unlicensed, EnvironmentLicenseSnapshot.Empty("production").StatusOf("helpdesk", Now));
-        // Lo que no se puede usar no caduca por pasar días sin comunicar: sigue como lo dijo el licenciador.
+        // What cannot be used does not expire by going days without contact: it stays as the licensor said.
         Assert.Equal(LicenseStatus.Blocked, Snapshot(Now.AddDays(-30), Product(LicenseStatus.Blocked)).StatusOf("helpdesk", Now));
     }
 
@@ -55,12 +55,12 @@ public class LicensingTests
     {
         Assert.Equal(Now.AddDays(30), LicenseHeartbeat.GraceUntil(null, LicenseStatus.Expired, Now, 30));
         Assert.Equal(Now.AddDays(30), LicenseHeartbeat.GraceUntil(null, LicenseStatus.Blocked, Now, 30));
-        // Ya abierto, no se alarga.
+        // Once opened, it is not extended.
         Assert.Equal(Now.AddDays(2), LicenseHeartbeat.GraceUntil(Now.AddDays(2), LicenseStatus.Expired, Now, 30));
-        // Renovada, se cierra.
+        // Once renewed, it closes.
         Assert.Null(LicenseHeartbeat.GraceUntil(Now.AddDays(2), LicenseStatus.Active, Now, 30));
         Assert.Null(LicenseHeartbeat.GraceUntil(Now.AddDays(2), LicenseStatus.Trial, Now, 30));
-        // Pendiente o sin licencia base en la respuesta: no cambia nada.
+        // Pending or no base license in the response: nothing changes.
         Assert.Null(LicenseHeartbeat.GraceUntil(null, LicenseStatus.Pending, Now, 30));
         Assert.Null(LicenseHeartbeat.GraceUntil(null, null, Now, 30));
         Assert.Equal(Now, LicenseHeartbeat.GraceUntil(Now, LicenseStatus.Pending, Now, 30));
@@ -106,7 +106,7 @@ public class LicensingTests
         Assert.False(noSeat.Can(typeof(Customer), TablePermission.Read));
         Assert.False(noSeat.CanRun(typeof(CustomerList)));
 
-        // Sin licenciamiento, lo que digan los roles.
+        // Without licensing, the roles decide.
         var off = PrincipalPermissions.For(EffectivePermissions.Super, Models, user, new Fixed(LicenseStatus.Expired, seat: false, enabled: false));
         Assert.True(off.Can(typeof(Customer), TablePermission.Delete));
     }

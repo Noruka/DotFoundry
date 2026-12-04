@@ -10,15 +10,16 @@
 @inject DotFoundry.Extensions.ICurrentUser Me
 
 @*
-    Buscador de páginas (Ctrl+K). Lista las páginas del MetadataModel vigente que tienen categoría de uso
-    ([Page(UsageCategory.Lists)]), agrupadas por categoría; las páginas sin
-    categoría (una ficha) no salen aquí y se abren desde otras páginas, y tampoco las que el usuario no puede ejecutar
-    según sus conjuntos de permisos ni las de una tabla virtual a cuyo origen no tiene acceso (TableService.CanOpen). Los informes
-    con categoría (13/11/2026) salen en su grupo junto a las páginas, con el icono de impresora, si se pueden ejecutar. Las pantallas
-    de la plataforma (extensiones, empresas, usuarios…) son páginas como las demás, en «Administration» (15/10/2026). Una extensión instalada en caliente aparece sin reiniciar. Cuando llegue i18n se busca por el caption traducido.
-    Arriba van los favoritos y las últimas páginas abiertas del usuario (13/11/2026), leídos al abrir el buscador; su valor
-    lleva delante «fav:» o «recent:» porque el Command exige valores únicos y la misma página sale también en su categoría.
-    El diálogo es el Command Dialog de Blazor Blueprint; su fondo y su sombra vienen del tema (--popover, --background).
+    Page search (Ctrl+K). Lists the pages of the current MetadataModel that have a usage category
+    ([Page(UsageCategory.Lists)]), grouped by category. Pages without a category (a card) are opened from other pages
+    and are not listed, nor are pages the user cannot run under their permission sets or pages of a virtual table whose
+    source the user cannot access (TableService.CanOpen). Reports with a category appear in their group next to the
+    pages, with the printer icon, if they can be run. Platform screens (extensions, companies, users…) are ordinary
+    pages under "Administration". An extension installed at runtime shows up without a restart.
+    The user's favorites and recently opened pages go first, read when the search opens; their value is prefixed with
+    "fav:" or "recent:" because Command requires unique values and the same page also appears in its category.
+    The dialog is the Blazor Blueprint Command Dialog; its background and shadow come from the theme (--popover,
+    --background).
 *@
 <BbCommandDialog Open="_open" OpenChanged="OpenChangedAsync" OnValueChange="Go" Class="max-w-xl">
     <BbCommandInput Placeholder="@T("Type a page name or a command…")" />
@@ -113,7 +114,7 @@
         _open = open;
     }
 
-    /// <summary>Los favoritos y recientes del usuario que siguen en el modelo y puede abrir.</summary>
+    /// <summary>The user's favorites and recent pages that are still in the model and that the user can open.</summary>
     private async Task LoadBookmarksAsync()
     {
         if (Me.UserId == Guid.Empty) return;
@@ -126,11 +127,11 @@
         }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
         {
-            _favorites = _recent = []; // el buscador sigue sirviendo sin ellos
+            _favorites = _recent = []; // the search still works without them
         }
     }
 
-    /// <summary>Una entrada del buscador: una página o un informe.</summary>
+    /// <summary>A search entry: a page or a report.</summary>
     private sealed record Entry(string Value, string Caption, string Extension, string Icon, string Search);
 
     private IEnumerable<PageMetadata> SearchablePages => Models.Current.Pages.Where(p => p.Searchable && Tables.CanOpen(p));
@@ -156,7 +157,7 @@
                 $"{report.Caption} {report.SourceCaption} {report.Extension.Name} {T("Report")} report");
     }
 
-    /// <summary>Encabezado de un grupo del buscador: la categoría de uso en el idioma del usuario.</summary>
+    /// <summary>Heading of a search group: the usage category in the user's language.</summary>
     private static string CategoryCaption(UsageCategory category) => category switch
     {
         UsageCategory.Lists => T("Lists"),
@@ -184,7 +185,7 @@
         }
         catch (ObjectDisposedException)
         {
-            // El circuito se cerró mientras arrancaba (el navegador navegó a otra página): no hay nada que registrar.
+            // The circuit closed while starting (the browser navigated away): nothing to register.
         }
     }
 

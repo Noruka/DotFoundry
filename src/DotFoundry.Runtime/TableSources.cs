@@ -11,20 +11,20 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime;
 
-/// <summary>Lo que el servicio de tablas necesita saber del origen de una tabla sin crearlo cada vez: qué hace y si quien actúa tiene acceso.</summary>
+/// <summary>What the table service needs to know about a table's source without creating it each time: what it does and whether the caller has access.</summary>
 public sealed record TableSourceInfo(TableOperations Operations, TableOperations Implemented, bool Access);
 
 /// <summary>
-/// Los orígenes de tabla (<see cref="TableSource{TEntity}"/>, 15/10/2026) del ámbito de quien actúa. Un origen de la
-/// plataforma se registra en los servicios del host con <see cref="TableSourceServiceCollectionExtensions.AddTableSource{TEntity, TSource}"/>;
-/// el de una extensión, en su <c>IExtensionStartup</c> (<c>services.AddScoped&lt;TableSource&lt;T&gt;, Origen&gt;()</c>), y se usa
-/// dentro de una ejecución de extensión con su propia unidad de trabajo, como un suscriptor. Scoped.
+/// The table sources (<see cref="TableSource{TEntity}"/>) of the caller's scope. A platform source is registered in the
+/// host services with <see cref="TableSourceServiceCollectionExtensions.AddTableSource{TEntity, TSource}"/>; an
+/// extension's, in its <c>IExtensionStartup</c> (<c>services.AddScoped&lt;TableSource&lt;T&gt;, Source&gt;()</c>), and it
+/// is used inside an extension execution with its own unit of work, like a subscriber. Scoped.
 /// </summary>
 public sealed class TableSources(IServiceProvider services, IDbContextFactory<PlatformDbContext> factory, ICurrentUser user, Environments.EnvironmentAccessor? session = null)
 {
     private readonly Dictionary<Type, TableSourceInfo?> _known = [];
 
-    /// <summary>Qué hace el origen de la tabla y si quien actúa tiene acceso, o null si la tabla no tiene origen.</summary>
+    /// <summary>What the table's source does and whether the caller has access, or null if the table has no source.</summary>
     public TableSourceInfo? Find(TableMetadata table)
     {
         if (_known.TryGetValue(table.ClrType, out var known))
@@ -49,7 +49,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
         return _known[table.ClrType] = info;
     }
 
-    /// <summary>Las filas del origen para esos filtros (el origen puede usar los de igualdad para leer menos).</summary>
+    /// <summary>The source's rows for those filters (the source can use the equality ones to read less).</summary>
     public Task<IReadOnlyList<TableEntity>> ReadAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, CancellationToken cancellationToken)
         => UseAsync(table, async source =>
         {
@@ -60,13 +60,13 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
         }, cancellationToken);
 
     /// <summary>
-    /// La SystemId de una fila virtual: sale de su clave (la misma clave, la misma SystemId), porque el origen no la guarda y
-    /// la UI identifica las filas por ella (la dirección de la ficha, la selección, la línea recién insertada). Una tabla
-    /// virtual sin <c>[Key]</c> usa la SystemId que le da su origen.
+    /// The SystemId of a virtual row: derived from its key (same key, same SystemId), because the source does not store it
+    /// and the UI identifies rows by it (the card address, the selection, the just-inserted line). A virtual table without
+    /// <c>[Key]</c> uses the SystemId its source provides.
     /// </summary>
     public static Guid VirtualId(TableMetadata table, TableEntity row)
     {
-        // Sin [Key] la clave es la propia SystemId: la pone el origen (el id del usuario, del cliente de la API).
+        // Without [Key] the key is the SystemId itself, set by the source (the user id, the API client id).
         if (table.BusinessKey.All(f => f.Property.Name == nameof(TableEntity.SystemId)))
             return row.SystemId;
         var key = string.Join('\u001f', table.BusinessKey.Select(f => Convert.ToString(f.GetValue(row), System.Globalization.CultureInfo.InvariantCulture)));
@@ -74,7 +74,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
         return new Guid(hash.AsSpan(0, 16));
     }
 
-    /// <summary>Inserta, modifica o borra la fila por el origen; devuelve la fila guardada (la misma al borrar).</summary>
+    /// <summary>Inserts, modifies or deletes the row through the source; returns the saved row (the same one on delete).</summary>
     public Task<TableEntity> WriteAsync(TableMetadata table, TableOperations operation, TableEntity row, CancellationToken cancellationToken)
         => UseAsync(table, async source =>
         {
@@ -96,8 +96,8 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
     }
 
     /// <summary>
-    /// Un origen cada vez en el ámbito: los de la plataforma comparten servicios con un DbContext por circuito (Identity,
-    /// OpenIddict), y el grid pide filas y total a la vez.
+    /// A new source each time within the scope: platform sources share services that hold one DbContext per circuit
+    /// (Identity, OpenIddict), and the grid requests rows and the total at the same time.
     /// </summary>
     private readonly SemaphoreSlim _one = new(1, 1);
 
@@ -122,7 +122,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
     {
         if (Platform(table) is { } platform)
             return await use(platform);
-        // Un origen de extensión: dentro de una ejecución de extensión, con su unidad de trabajo (lo que haga con IDataContext se confirma junto).
+        // An extension source: inside an extension execution with its unit of work (what it does with IDataContext commits together).
         await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);
         TResult result;
         await using (var execution = ExtensionExecution.Begin(scope.Context, services, Extensions))
@@ -145,7 +145,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
     private static InvalidOperationException Missing(TableMetadata table)
         => new($"The virtual table {table.ClrType.Name} has no TableSource<{table.ClrType.Name}>; register one with AddTableSource (platform) or in an IExtensionStartup (extension).");
 
-    /// <summary>Los filtros de igualdad de una petición, por propiedad (los que un origen puede usar para leer menos).</summary>
+    /// <summary>The equality filters of a request, by property (those a source can use to read less).</summary>
     public static IReadOnlyDictionary<string, object?> Equalities(TableMetadata table, IEnumerable<ListFilter> filters)
     {
         var result = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -161,7 +161,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
         return result;
     }
 
-    /// <summary>Las filas como consulta en memoria con el tipo de la tabla, para filtrarlas, ordenarlas y paginarlas con <see cref="TableQuery"/>.</summary>
+    /// <summary>The rows as an in-memory query typed as the table, to filter, sort and page them with <see cref="TableQuery"/>.</summary>
     public static IQueryable AsQueryable(TableMetadata table, IReadOnlyList<TableEntity> rows)
         => (IQueryable)TypedMethod.MakeGenericMethod(table.ClrType).Invoke(null, [rows])!;
 
@@ -172,7 +172,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
 
 public static class TableSourceServiceCollectionExtensions
 {
-    /// <summary>Registra el origen de una tabla de la plataforma (virtual, o normal con escrituras propias), en el ámbito de quien actúa.</summary>
+    /// <summary>Registers the source of a platform table (virtual, or normal with its own writes) in the caller's scope.</summary>
     public static IServiceCollection AddTableSource<TEntity, TSource>(this IServiceCollection services)
         where TEntity : TableEntity where TSource : TableSource<TEntity>
         => services.AddScoped<TableSource<TEntity>, TSource>();

@@ -3,10 +3,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.Http;
 
 /// <summary>
-/// Un servicio externo al que la extensión llama por HTTPS (03/12/2026, punto 3.4 del repaso): <c>[assembly:
-/// OutboundHost("api.ejemplo.com")]</c>, o <c>"*.ejemplo.com"</c> para sus subdominios. Se puede repetir. La página
-/// <i>Extensions</i> enseña los hosts de cada paquete antes de instalarlo, como los permisos de una app. Un nombre que no es
-/// un host (con esquema, ruta o puerto) es el error <c>DF0127</c>.
+/// An external service the extension calls over HTTPS: <c>[assembly: OutboundHost("api.example.com")]</c>, or
+/// <c>"*.example.com"</c> for its subdomains. Can be repeated. The <i>Extensions</i> page shows each package's hosts
+/// before installing it, like an app's permissions. A name that is not a host (with scheme, path or port) is error <c>DF0127</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 public sealed class OutboundHostAttribute(string host) : Attribute
@@ -15,18 +14,18 @@ public sealed class OutboundHostAttribute(string host) : Attribute
 }
 
 /// <summary>
-/// El cliente HTTP de una extensión (03/12/2026). Una extensión no crea su propio <see cref="HttpClient"/> (la validación lo
-/// rechaza, <c>DF0121</c>): pide este servicio por inyección y llama con lo que devuelve <see cref="CreateClient"/>. La
-/// plataforma solo deja salir por HTTPS a los hosts que declaran las extensiones instaladas con
-/// <see cref="OutboundHostAttribute"/>, rechaza las direcciones privadas, de <i>loopback</i> y de metadatos de la nube
-/// (también si el nombre resuelve a una), no sigue redirecciones, limita el tiempo y el tamaño de la respuesta y deja cada
-/// llamada en el registro. Una llamada rechazada lanza <see cref="OutboundRequestDeniedException"/> (<c>DF0126</c>).
+/// An extension's HTTP client. An extension does not create its own <see cref="HttpClient"/> (validation rejects it,
+/// <c>DF0121</c>): it gets this service through injection and calls with what <see cref="CreateClient"/> returns. The
+/// platform only allows HTTPS calls to the hosts that installed extensions declare with <see cref="OutboundHostAttribute"/>,
+/// rejects private, <i>loopback</i> and cloud metadata addresses (also when the name resolves to one), does not follow
+/// redirects, limits time and response size, and logs each call. A rejected call throws
+/// <see cref="OutboundRequestDeniedException"/> (<c>DF0126</c>).
 /// </summary>
 public interface IOutboundHttp
 {
-    /// <summary>Un cliente listo para usar; se desecha al terminar (las conexiones se reutilizan igual).</summary>
+    /// <summary>A ready-to-use client; dispose it when done (connections are reused anyway).</summary>
     HttpClient CreateClient();
 }
 
-/// <summary>La plataforma no deja hacer la llamada: host no declarado, sin HTTPS o dirección bloqueada (<c>DF0126</c>).</summary>
+/// <summary>The platform does not allow the call: undeclared host, no HTTPS, or blocked address (<c>DF0126</c>).</summary>
 public sealed class OutboundRequestDeniedException(string message) : PlatformException(message);

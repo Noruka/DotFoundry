@@ -4,7 +4,7 @@ using DotFoundry.Tables;
 
 namespace Acme.Customers;
 
-/// <summary>La fila de «ventas por cliente y año»: una columna por propiedad, sin tabla en PostgreSQL.</summary>
+/// <summary>The "sales by customer and year" row: one column per property, no PostgreSQL table.</summary>
 [Caption("Customer Sales")]
 public class CustomerSalesRow : QueryRow
 {
@@ -14,11 +14,13 @@ public class CustomerSalesRow : QueryRow
     [Caption("Amount"), DecimalPlaces(2, 2)] public decimal Amount { get; set; }
     [Caption("Invoices")] public int Invoices { get; set; }
 
-    /// <summary>Campo de filtro: limita las facturas antes de sumar (la venta de este año de cada cliente).</summary>
+    /// <summary>Filter field: limits the invoices before summing (each customer's sales this year).</summary>
     [Caption("Posting Date Filter")] public DateOnly? PostingDateFilter { get; set; }
 }
 
-/// <summary>Ventas por cliente y año: clientes no bloqueados con sus facturas, agrupados, en una sola consulta SQL.</summary>
+/// <summary>
+/// Sales by customer and year: non-blocked customers with their invoices, grouped, in a single SQL query.
+/// </summary>
 [Query("customer_sales")]
 public class CustomerSales : QueryDefinition<CustomerSalesRow>
 {
@@ -38,7 +40,7 @@ public class CustomerSales : QueryDefinition<CustomerSalesRow>
     }
 }
 
-/// <summary>La lista de la consulta: de solo lectura, con totales y drill-down a las facturas del cliente.</summary>
+/// <summary>The query's list: read-only, with totals and drill-down to the customer's invoices.</summary>
 [Page(UsageCategory.ReportsAndAnalysis), Caption("Customer Sales")]
 public class CustomerSalesList : ListPage<CustomerSalesRow>
 {
@@ -53,7 +55,7 @@ public class CustomerSalesList : ListPage<CustomerSalesRow>
     }
 }
 
-/// <summary>Gráfico del inicio sobre la consulta: lo vendido por año.</summary>
+/// <summary>Home page chart over the query: sales per year.</summary>
 [Caption("Sales by year")]
 public class SalesByYearChart : ChartWidget<CustomerSalesRow>
 {
@@ -66,7 +68,7 @@ public class SalesByYearChart : ChartWidget<CustomerSalesRow>
         .OpensPage<CustomerSalesList>();
 }
 
-/// <summary>La consulta por la API, solo lectura: <c>GET …/api/acme/sales/v1.0/customerSales</c>.</summary>
+/// <summary>The query through the API, read-only: <c>GET …/api/acme/sales/v1.0/customerSales</c>.</summary>
 [Page, ApiPage(Publisher = "acme", Group = "sales", EntityName = "customerSale", EntitySetName = "customerSales"), Caption("Customer Sales API")]
 public class CustomerSalesApi : ApiPage<CustomerSalesRow>
 {

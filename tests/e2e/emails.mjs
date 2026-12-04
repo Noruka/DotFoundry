@@ -1,9 +1,10 @@
-// Correo saliente (03/12/2026): con las muestras instaladas (install-samples.mjs), arranca un servidor SMTP falso en este
-// proceso y da de alta (por psql) un buzón por defecto que apunta a él. «Send test email» manda ya un correo al
-// administrador y apunta el resultado; «Send welcome email» de la cuenta NW-1010 del CRM lo encola y la bandeja lo envía en
-// segundo plano (se ve como Sent; la cuenta recibe una dirección mientras dura); con el servidor rechazando destinatarios, el siguiente queda Failed con DF0247 en la vista
-// *Failed* (`?Status=Failed`) y «Retry» en su ficha lo envía. Deja el buzón deshabilitado y sin ser el por defecto al terminar (se puede
-// volver a pasar). Capturas emails-*.png.
+// Outgoing email: with the samples installed (install-samples.mjs), starts a fake SMTP server in this process and
+// registers (via psql) a default email account pointing at it. "Send test email" sends an email to the administrator
+// right away and records the result; "Send welcome email" on CRM account NW-1010 queues one and the outbox sends it in
+// the background (shown as Sent; the account gets an email address for the duration); with the server rejecting
+// recipients, the next one ends Failed with DF0247 in the *Failed* view (`?Status=Failed`) and "Retry" on its card
+// sends it. Leaves the account disabled and not the default at the end (the script can be rerun).
+// Screenshots emails-*.png.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import net from 'node:net';
@@ -14,7 +15,7 @@ const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return; await new Promise(r => setTimeout(r, 250)); } throw new Error('timed out'); };
 
-// Servidor SMTP mínimo: sin TLS ni autenticación; rcptReply simula un rechazo.
+// Minimal SMTP server: no TLS or authentication; rcptReply simulates a rejection.
 const received = [];
 let rcptReply = '250 OK';
 const server = net.createServer(socket => {
@@ -113,7 +114,7 @@ await step('a rejected recipient fails at once and shows in the Failed view', as
   await page.getByRole('button', { name: 'Send welcome email' }).click();
   await page.getByText(/Welcome email \d+ queued/).waitFor();
   await until(() => status(rejected) === Failed);
-  // Lo mismo que la vista «Failed»: su filtro en la dirección.
+  // Same as the "Failed" view: its filter in the URL.
   await page.goto(base + '/email-outbox?Status=Failed');
   await page.getByText('DF0247').first().waitFor();
   await shot('emails-failed');

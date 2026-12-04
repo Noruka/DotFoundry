@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// DF0290 (punto 5.1 del repaso, 13/11/2026): una dependencia de <c>[assembly: Extension(Dependencies = …)]</c> se escribe
-/// <c>"id"</c> o <c>"id&gt;=X.Y[.Z[.W]]"</c>, no se repite y no es la propia extensión. La misma regla la aplica
-/// <c>MetadataCompiler</c> (<c>ExtensionDependency.TryParse</c>).
+/// DF0290: a dependency in <c>[assembly: Extension(Dependencies = …)]</c> is written <c>"id"</c> or
+/// <c>"id&gt;=X.Y[.Z[.W]]"</c>, is not repeated and is not the extension itself. <c>MetadataCompiler</c> applies the
+/// same rule (<c>ExtensionDependency.TryParse</c>).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ExtensionDependenciesAnalyzer : DiagnosticAnalyzer
@@ -35,7 +35,7 @@ public sealed class ExtensionDependenciesAnalyzer : DiagnosticAnalyzer
 
     private static void Analyze(SemanticModelAnalysisContext context)
     {
-        // Los atributos de ensamblado escritos en este fichero: así el aviso sale mientras se edita, sin esperar al final.
+        // Only the assembly attributes written in this file, so the warning shows up while editing instead of at the end.
         foreach (var attribute in context.SemanticModel.Compilation.Assembly.GetAttributes())
         {
             if (attribute.AttributeClass?.ToDisplayString() != ExtensionAttributeName

@@ -8,11 +8,11 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Los campos calculados en las consultas del código (03/12/2026, punto 2.1 del repaso): al compilar una consulta, cambia cada
-/// <c>x.Campo</c> de un FlowField o de un computed <c>Sql</c> por su subconsulta o su expresión (<see cref="FlowFields.Build"/>),
-/// así <c>data.Query&lt;Customer&gt;().Where(c =&gt; c.Balance &gt; 0).OrderBy(c =&gt; c.Margin)</c> se traduce a SQL. Un computed de
-/// memoria no existe en la base de datos: usarlo en una consulta lanza con <c>DF0154</c>. Una sola instancia para todos los
-/// contextos, porque EF Core guarda un proveedor de servicios interno por cada juego de interceptores de consulta.
+/// Calculated fields in queries from code: when a query is compiled, replaces each
+/// <c>x.Field</c> of a FlowField or a <c>Sql</c> computed field with its subquery or expression (<see cref="FlowFields.Build"/>),
+/// so <c>data.Query&lt;Customer&gt;().Where(c =&gt; c.Balance &gt; 0).OrderBy(c =&gt; c.Margin)</c> translates to SQL. An in-memory
+/// computed field does not exist in the database: using it in a query throws with <c>DF0154</c>. A single instance for all
+/// contexts, because EF Core keeps an internal service provider per set of query interceptors.
 /// </summary>
 public sealed class CalculatedFieldsQueries : IQueryExpressionInterceptor
 {

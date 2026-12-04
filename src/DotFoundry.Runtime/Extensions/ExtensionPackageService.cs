@@ -6,19 +6,19 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Extensions;
 
 /// <summary>
-/// Lo que hace la pantalla de extensiones: subir un <c>.nupkg</c> (se guarda y se encola su validación), listar los
-/// paquetes, volver a validar, instalar, desinstalar y borrar.
+/// What the extensions page does: upload a <c>.nupkg</c> (stored, with its validation enqueued), list packages,
+/// revalidate, install, uninstall and delete.
 /// </summary>
 /// <remarks>
-/// Una extensión es código que corre con los derechos del proceso, así que todo lo que lleva código nuevo al entorno o lo
-/// cambia (subir, validar, instalar, desinstalar, borrar) es solo del superadministrador de la instancia (03/12/2026,
-/// auditoría S-01 y S-14: ni técnicos ni propietarios de organización); los propietarios ven la lista. Los procesos del
-/// sistema (la validación en segundo plano, la instalación automática de la galería) actúan como superadministrador.
+/// An extension is code that runs with the process's rights, so everything that brings new code into the environment or
+/// changes it (upload, validate, install, uninstall, delete) is restricted to the instance's super administrator (not
+/// technicians or organization owners); owners can see the list. System processes (background validation, automatic
+/// install from a gallery) act as super administrator.
 /// </remarks>
 public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext> factory, IBackgroundJobClient jobs, ExtensionCatalog catalog, DotFoundry.Extensions.ITenantContext tenant, TimeProvider time,
     IServiceProvider? services = null, Environments.IAdminCenterAccess? access = null, DotFoundry.Extensions.ICurrentUser? user = null)
 {
-    /// <summary>Lanza <see cref="DotFoundry.Security.PermissionDeniedException"/> (<c>DF0120</c>) si quien actúa no es superadministrador.</summary>
+    /// <summary>Throws <see cref="DotFoundry.Security.PermissionDeniedException"/> (<c>DF0120</c>) if the acting user is not a super administrator.</summary>
     public async Task RequireAdministratorAsync(CancellationToken cancellationToken = default)
     {
         if (access is null || user is null) return;
@@ -27,7 +27,7 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
                 + $" ({ExtensionSecurityErrors.AdministratorsOnly})");
     }
 
-    /// <summary>Tamaño máximo de un paquete.</summary>
+    /// <summary>Maximum package size.</summary>
     public const long MaxPackageSize = 32 * 1024 * 1024;
 
     public async Task<IReadOnlyList<ExtensionPackage>> ListAsync(CancellationToken cancellationToken = default)
@@ -45,9 +45,9 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
     }
 
     /// <summary>
-    /// Guarda el paquete con lo que dice su nuspec y encola la validación. Un archivo que no es un paquete se rechaza aquí.
-    /// <paramref name="source"/> es la galería de la que se descargó y <paramref name="autoInstall"/> lo instala en cuanto
-    /// la validación lo da por válido (03/12/2026).
+    /// Stores the package with what its nuspec says and enqueues validation. A file that is not a package is rejected here.
+    /// <paramref name="source"/> is the gallery it was downloaded from and <paramref name="autoInstall"/> installs it as soon
+    /// as validation accepts it.
     /// </summary>
     public async Task<ExtensionPackage> UploadAsync(string fileName, Stream content, CancellationToken cancellationToken = default, string? source = null, bool autoInstall = false)
     {
@@ -90,13 +90,13 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
                 throw new InvalidOperationException(T("An installed package is not validated again; upload a new version."));
             package.Status = PackageStatus.Uploaded;
             package.Report = null;
-            // Volver a validar a mano no instala: la instalación automática es solo la de la descarga de la galería.
+            // A manual revalidation does not install: automatic install only applies to gallery downloads.
             package.AutoInstall = false;
         }, cancellationToken);
         jobs.Enqueue<ExtensionValidationJob>(job => job.ValidateAsync(tenant.TenantId, packageId, CancellationToken.None));
     }
 
-    /// <summary>Instala un paquete validado y, con licenciamiento, pide la comprobación de licencias del entorno.</summary>
+    /// <summary>Installs a validated package and, with licensing, requests the environment's license check.</summary>
     public async Task InstallAsync(Guid packageId, CancellationToken cancellationToken = default)
     {
         await RequireAdministratorAsync(cancellationToken);
@@ -104,7 +104,7 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
         if (services is not null) Licensing.LicenseHeartbeat.Enqueue(services, tenant.TenantId);
     }
 
-    /// <summary>Desinstala; con <paramref name="withDependents"/>, también las extensiones que dependen de esta. Devuelve los ids desinstalados.</summary>
+    /// <summary>Uninstalls; with <paramref name="withDependents"/>, also the extensions that depend on it. Returns the uninstalled ids.</summary>
     public async Task<IReadOnlyList<string>> UninstallAsync(Guid packageId, bool withDependents = false, CancellationToken cancellationToken = default)
     {
         await RequireAdministratorAsync(cancellationToken);

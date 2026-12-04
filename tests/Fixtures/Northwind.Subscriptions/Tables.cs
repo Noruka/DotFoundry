@@ -48,9 +48,9 @@ public enum InvoiceStatus
 }
 
 /// <summary>
-/// Un plan del catálogo. Es común a todas las empresas del entorno (<c>DataPerCompany = false</c>): el catálogo lo
-/// define el proveedor una vez y cada empresa (cada filial que factura) vende los mismos planes. Lo siembra la
-/// instalación por entorno, no la de por empresa.
+/// A catalog plan, shared by all companies in the environment (<c>DataPerCompany = false</c>): the provider defines the
+/// catalog once and every company (each billing subsidiary) sells the same plans. Seeded by the per-environment
+/// installation, not the per-company one.
 /// </summary>
 [Table("plan", DataPerCompany = false), Caption("Plan")]
 public class Plan : TableEntity
@@ -108,7 +108,7 @@ public class Plan : TableEntity
     }
 }
 
-/// <summary>La suscripción de una cuenta del CRM a un plan. Precio y MRR los calcula el motor de facturación.</summary>
+/// <summary>A CRM account's subscription to a plan. The billing engine calculates price and MRR.</summary>
 [Table("subscription"), Caption("Subscription")]
 public class Subscription : TableEntity
 {
@@ -150,11 +150,11 @@ public class Subscription : TableEntity
     [Field("cancelled_on"), Caption("Cancelled On")]
     public DateOnly? CancelledOn { get; set; }
 
-    /// <summary>Precio de un periodo de facturación (sin consumo), que fija el motor al cambiar plan, puestos o descuento.</summary>
+    /// <summary>Price of a billing period (excluding usage), set by the engine when plan, seats or discount change.</summary>
     [Field("period_price"), Caption("Period Price")]
     public decimal PeriodPrice { get; set; }
 
-    /// <summary>Ingreso mensual recurrente (MRR) que aporta la suscripción si está activa.</summary>
+    /// <summary>Monthly recurring revenue (MRR) the subscription contributes while active.</summary>
     [Field("mrr"), Caption("MRR")]
     public decimal Mrr { get; set; }
 
@@ -209,7 +209,7 @@ public class Subscription : TableEntity
     }
 }
 
-/// <summary>Consumo medido de una suscripción (llamadas a la API, almacenamiento…), que la facturación cobra por encima de lo incluido.</summary>
+/// <summary>Metered usage of a subscription (API calls, storage...), billed above the included amount.</summary>
 [Table("usage_record"), Caption("Usage Record")]
 public class UsageRecord : TableEntity
 {
@@ -240,7 +240,7 @@ public class UsageRecord : TableEntity
     }
 }
 
-/// <summary>Una factura de la suscripción para un periodo. La crea el job de facturación.</summary>
+/// <summary>A subscription invoice for one period, created by the billing job.</summary>
 [Table("subscription_invoice"), Caption("Subscription Invoice")]
 public class SubscriptionInvoice : TableEntity
 {

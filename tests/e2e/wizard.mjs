@@ -1,7 +1,7 @@
-// Asistentes (03/12/2026) sobre el CRM de ejemplo (node install-samples.mjs antes): «Set up CRM» abre con los valores de
-// la configuración (OnOpenAsync), avanza con Next, el paso del correo solo aparece al marcar «Send email from the CRM»
-// (When), Back vuelve, salir con cambios pregunta y «Save setup» escribe la configuración y abre su página. Capturas
-// wizard-*.png. Deja la configuración como estaba. Falla si la consola o la red dan errores.
+// Wizards on the sample CRM (run install-samples.mjs first): "Set up CRM" opens with the setup's values (OnOpenAsync),
+// advances with Next, the email step only appears when "Send email from the CRM" is checked (When), Back goes back,
+// leaving with changes asks, and "Save setup" writes the setup and opens its page. Screenshots wizard-*.png. Leaves the
+// setup as it was. Fails on console or network errors.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';

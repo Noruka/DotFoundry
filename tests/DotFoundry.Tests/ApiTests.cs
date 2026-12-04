@@ -14,7 +14,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Páginas API (punto 4 del plan SaaS): lo que el compilador acepta y rechaza (<c>DF0086</c>).</summary>
+/// <summary>API pages: what the compiler accepts and rejects (<c>DF0086</c>).</summary>
 public class ApiPageCompilerTests
 {
     private const string Tables = """
@@ -46,7 +46,7 @@ public class ApiPageCompilerTests
             """));
         var api = model.Pages.Single(p => p.Api is not null).Api!;
         Assert.Equal("acme/sales/v1.0", api.Route);
-        // id (SystemId) delante y la hora del último cambio detrás, siempre.
+        // id (SystemId) always first and the last-modified time always last.
         Assert.Equal(["id", "number", "description", "price", "lastModifiedDateTime"], api.Fields.Select(f => f.Name));
         Assert.False(api.Fields[0].Writable);   // id = SystemId
         Assert.True(api.Fields[1].Writable);
@@ -132,7 +132,9 @@ public class ApiPageCompilerTests
     }
 }
 
-/// <summary>El servicio OData sobre las páginas API de <c>Northwind.Crm</c>: consultas, escritura, acciones, errores y permisos.</summary>
+/// <summary>
+/// The OData service over the <c>Northwind.Crm</c> API pages: queries, writes, actions, errors and permissions.
+/// </summary>
 public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Route = "northwind/crm/v1.0";
@@ -209,7 +211,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             return new Response(http.Response.StatusCode, Encoding.UTF8.GetString(output.ToArray()), http.Response.Headers);
         }
 
-        // Consultas declarativas (03/12/2026): GET con $filter, $orderby y $count; escribir responde 405.
+        // Declarative queries: GET with $filter, $orderby and $count; writes return 405.
         var rows = await Sales("GET", $"{company}/customerSales?$orderby=amount desc&$count=true");
         Assert.Equal(200, rows.Status);
         Assert.True(rows.Json.GetProperty("@odata.count").GetInt32() >= 0);
@@ -246,8 +248,8 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var (provider, company) = await StartAsync();
         await using var _ = provider;
 
-        // Sin depender del orden: otras pruebas de la clase crean cuentas (employees gt 0 las deja fuera) y markWon pasa
-        // CT-2000 a cliente, así que se filtra por lo que ninguna cambia (03/12/2026).
+        // Order-independent: other tests in the class create accounts (employees gt 0 excludes them) and markWon turns
+        // CT-2000 into a customer, so filter on something none of them changes.
         var filtered = await SendAsync(provider, "GET", $"{company}/accounts?$filter=type ne 'Partner' and contains(displayName,'o') and employees gt 0 and employees lt 2000 and country ne 'ES'&$orderby=number desc&$select=number,displayName&$count=true");
         Assert.Equal(200, filtered.Status);
         Assert.Equal(2, filtered.Json.GetProperty("@odata.count").GetInt32());
@@ -260,7 +262,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(4, paged.Json.GetProperty("value").GetArrayLength());
         Assert.False(paged.Json.TryGetProperty("@odata.nextLink", out var _));
 
-        // Sin $orderby se pagina por SystemId: la página siguiente empieza detrás de la última fila vista ($skiptoken).
+        // Without $orderby, paging is by SystemId: the next page starts after the last row seen ($skiptoken).
         var all = (await SendAsync(provider, "GET", $"{company}/accounts?$select=number")).Json.GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToList();
         Assert.Equal(all.Order(), all);
         var after = await SendAsync(provider, "GET", $"{company}/accounts?$select=number&$skiptoken={all[1]}");
@@ -289,7 +291,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var (provider, company) = await StartAsync();
         await using var _ = provider;
 
-        // Sin número: lo pone la serie, como en la ficha.
+        // No number: the series assigns it, as on the card.
         var created = await SendAsync(provider, "POST", $"{company}/accounts", new { displayName = "Tailspin Toys", type = "Customer", employees = 12, city = "Oslo" });
         Assert.Equal(201, created.Status);
         var id = created.Json.GetProperty("id").GetString();
@@ -316,7 +318,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var wrongValue = await SendAsync(provider, "PATCH", $"{company}/accounts({id})", new { type = "Friend" }, "*");
         Assert.Equal(400, wrongValue.Status);
         Assert.Contains("Prospect", wrongValue.Json.GetProperty("error").GetProperty("message").GetString());
-        // Cambiar la clave renombra la fila (03/12/2026); se deja como estaba para las demás pruebas.
+        // Changing the key renames the row; restore it for the other tests.
         var key = await SendAsync(provider, "PATCH", $"{company}/accounts({id})", new { number = "X-1", city = "Bergen" }, "*");
         Assert.Equal(200, key.Status);
         Assert.Equal("X-1", key.Json.GetProperty("number").GetString());
@@ -325,7 +327,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(200, back.Status);
         Assert.Equal(number, back.Json.GetProperty("number").GetString());
 
-        // Una fila de la parte se crea por la navegación: hereda el enlace con la cuenta.
+        // A row of the part is created through the navigation: it inherits the link to the account.
         var contact = await SendAsync(provider, "POST", $"{company}/accounts({id})/contacts", new { displayName = "Ingrid Lund", decisionMaker = true });
         Assert.Equal(201, contact.Status);
         Assert.Equal(number, contact.Json.GetProperty("accountNumber").GetString());
@@ -334,7 +336,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
 
         Assert.Equal(204, (await SendAsync(provider, "DELETE", $"{company}/accounts({id})", ifMatch: "*")).Status);
         Assert.Equal(404, (await SendAsync(provider, "GET", $"{company}/accounts({id})")).Status);
-        // El enlace del contacto se vacía (OnDelete = SetNull): sigue existiendo, sin cuenta.
+        // The contact's link is cleared (OnDelete = SetNull): it still exists, without an account.
         var orphan = await SendAsync(provider, "GET", $"{company}/contacts({contact.Json.GetProperty("id").GetString()})");
         Assert.Equal(JsonValueKind.Null, orphan.Json.GetProperty("accountNumber").ValueKind);
     }
@@ -368,7 +370,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         await using var _ = provider;
         var before = (await SendAsync(provider, "GET", $"{company}/accounts?$count=true&$top=0")).Json.GetProperty("@odata.count").GetInt32();
 
-        // El número de la cuenta lo da la serie al insertarla: los contactos lo heredan por el enlace.
+        // The series assigns the account number on insert: the contacts inherit it through the link.
         var created = await SendAsync(provider, "POST", $"{company}/accounts", new
         {
             displayName = "Wingtip Toys",
@@ -383,7 +385,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var stored = await SendAsync(provider, "GET", $"{company}/accounts({created.Json.GetProperty("id").GetString()})/contacts");
         Assert.Equal(2, stored.Json.GetProperty("value").GetArrayLength());
 
-        // Una línea que no vale deshace todo: ni la cuenta ni el primer contacto quedan.
+        // An invalid line rolls everything back: neither the account nor the first contact remain.
         var failed = await SendAsync(provider, "POST", $"{company}/accounts", new
         {
             displayName = "Fourth Coffee",
@@ -447,7 +449,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var metadata = await SendAsync(provider, "GET", "$metadata");
         Assert.Contains("<Parameter Name=\"closedOn\" Type=\"Edm.Date\"", metadata.Text);
 
-        // Oportunidades propias: las de partida las leen otras pruebas de la clase, que comparten la base (03/12/2026).
+        // Own opportunities: the seeded ones are read by other tests in the class, which share the database.
         var deal = (await SendAsync(provider, "POST", $"{company}/opportunities", new { title = "Lost deal", accountNumber = "FB-3000", amount = 1000 })).Json;
         var id = deal.GetProperty("id").GetString();
         Assert.Equal(400, (await SendAsync(provider, "POST", $"{company}/opportunities({id})/DotFoundry.markLost", new { reason = "x" })).Status);
@@ -458,7 +460,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var after = await SendAsync(provider, "GET", $"{company}/opportunities({id})");
         Assert.Equal("Lost", after.Json.GetProperty("stage").GetString());
         Assert.True(after.Json.GetProperty("closed").GetBoolean());
-        // Sin parámetros, los de por defecto; una acción sin opciones no admite propiedades.
+        // Without parameters, the defaults apply; an action without options accepts no properties.
         var other = (await SendAsync(provider, "POST", $"{company}/opportunities", new { title = "Other deal", accountNumber = "FB-3000", amount = 1000 })).Json.GetProperty("id").GetString();
         Assert.Equal(204, (await SendAsync(provider, "POST", $"{company}/opportunities({other})/DotFoundry.markLost")).Status);
         Assert.Equal(400, (await SendAsync(provider, "POST", $"{company}/opportunities({other})/DotFoundry.markWon", new { force = true })).Status);
@@ -474,7 +476,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var accounts = await SendAsync(provider, "GET", $"{company}/accounts");
         Assert.Equal(403, accounts.Status);
         Assert.Equal("Forbidden", accounts.Json.GetProperty("error").GetProperty("code").GetString());
-        // Puede ejecutar la página de contactos pero no leer la tabla: también 403.
+        // Can run the contacts page but cannot read the table: also 403.
         Assert.Equal(403, (await SendAsync(provider, "GET", $"{company}/contacts")).Status);
     }
 
@@ -525,24 +527,24 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal("Main", ticket.Company);
         Assert.Equal("erp-connector", ticket.ClientId);
         Assert.Equal(["CRM-READ"], ticket.Roles);
-        // Cambiado o sin token: no vale.
+        // Changed or without a token: rejected.
         Assert.Null(links.Read(token[..^4] + "AAAA"));
         Assert.Null(links.Read(null));
 
-        // El diagrama incrustado lleva filtros y no un registro.
+        // The embedded diagram carries filters, not a record.
         var hierarchy = await SendAsync(provider, "POST", $"{company}/accounts({id})/DotFoundry.hierarchyLink");
         var filtered = links.Read(Uri.UnescapeDataString(hierarchy.Json.GetProperty("value").GetString()!.Split("?t=")[1]));
         Assert.Null(filtered!.Record);
         Assert.Equal("No", filtered.Filters.Single().Key);
 
-        // Solo un cliente de la API pide enlaces, por poco tiempo y a páginas incrustables.
+        // Only an API client requests links, short-lived and only to embeddable pages.
         Assert.Throws<DotFoundry.Tables.PlatformException>(() => new DotFoundry.UI.Services.EmbedLinks(scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), session, new DotFoundry.Runtime.DevelopmentUser(),
             scope.ServiceProvider.GetRequiredService<IMetadataModelProvider>(), new HttpContextAccessor()).Create<AccountCard>(new Account()));
         Assert.Throws<DotFoundry.Tables.PlatformException>(() => links.Create<AccountCard>(new Account(), TimeSpan.FromHours(2)));
         Assert.Throws<DotFoundry.Tables.PlatformException>(() => links.Create<AccountList>(new Account()));
     }
 
-    /// <summary>Un cliente de la API, como lo deja su token.</summary>
+    /// <summary>An API client, as its token leaves it.</summary>
     private sealed class ApiClient : DotFoundry.Extensions.ICurrentUser
     {
         public Guid UserId => Guid.Empty;
@@ -553,7 +555,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         public string? UserCode => null;
     }
 
-    /// <summary>Solo puede ejecutar las páginas dadas y no tiene ningún permiso de tabla.</summary>
+    /// <summary>Can only run the given pages and has no table permissions.</summary>
     private sealed class OnlyPermissions(params Type[] pages) : IPermissions
     {
         public bool Can(Type entityType, TablePermission permission) => false;

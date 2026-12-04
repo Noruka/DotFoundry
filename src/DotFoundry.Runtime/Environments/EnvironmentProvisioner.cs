@@ -9,23 +9,23 @@ using DotFoundry.Data;
 namespace DotFoundry.Runtime.Environments;
 
 /// <summary>
-/// Crea, copia y borra las bases de datos de los entornos (crear uno, copiar producción a un
-/// sandbox). Las filas de <c>dotfoundry_control.environment</c> las deja la pantalla con el
-/// estado pedido (Creating, Copying, Deleting) y estos métodos, que corren en un job de Hangfire (cola
-/// <see cref="EnvironmentJobs.Queue"/>) o al arrancar, hacen el trabajo y dejan Active o Failed con el detalle.
+/// Creates, copies and deletes environment databases (create one, copy production to a sandbox). The screen leaves the
+/// <c>dotfoundry_control.environment</c> rows in the requested state (Creating, Copying, Deleting) and these methods, which
+/// run in a Hangfire job (queue <see cref="EnvironmentJobs.Queue"/>) or at startup, do the work and leave Active or Failed
+/// with the details.
 /// </summary>
 public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry, PlatformOptions options, IServiceScopeFactory scopes, TimeProvider time, ILogger<EnvironmentProvisioner> logger,
     EnvironmentSnapshots snapshots, Storage.IBlobStore? blobs = null)
 {
-    /// <summary>Nombre de entorno válido: minúsculas, dígitos y guiones, de 2 a 40 caracteres (sin espacios).</summary>
+    /// <summary>Valid environment name: lowercase letters, digits and hyphens, 2 to 40 characters (no spaces).</summary>
     public static bool IsValidName(string? name) => name is not null && NamePattern().IsMatch(name);
 
     [GeneratedRegex("^[a-z][a-z0-9-]{1,39}$")]
     private static partial Regex NamePattern();
 
     /// <summary>
-    /// Código de cliente válido (el tenant de la dirección): minúsculas, dígitos y guiones, de 2 a 40 caracteres, empezando por
-    /// letra o dígito, para que quepa un GUID como código (<c>77f3b87b-3ce3-472c-b539-8f7f349b4feb</c>).
+    /// Valid customer code (the tenant in the address): lowercase letters, digits and hyphens, 2 to 40 characters, starting
+    /// with a letter or digit, so a GUID fits as a code (<c>77f3b87b-3ce3-472c-b539-8f7f349b4feb</c>).
     /// </summary>
     public static bool IsValidCustomerCode(string? code) => code is not null && CustomerCodePattern().IsMatch(code);
 
@@ -33,8 +33,8 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
     private static partial Regex CustomerCodePattern();
 
     /// <summary>
-    /// Forma canónica de un código de cliente: sin espacios y en minúsculas; un GUID escrito de cualquier forma
-    /// (mayúsculas, llaves, sin guiones) queda como <c>77f3b87b-3ce3-472c-b539-8f7f349b4feb</c>.
+    /// Canonical form of a customer code: no spaces and lowercase; a GUID written in any form (uppercase, braces, no hyphens)
+    /// becomes <c>77f3b87b-3ce3-472c-b539-8f7f349b4feb</c>.
     /// </summary>
     public static string NormalizeCustomerCode(string code)
     {
@@ -43,9 +43,9 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
     }
 
     /// <summary>
-    /// Nombre de la base de datos de un entorno: prefijo, cliente y entorno, solo con caracteres seguros. PostgreSQL corta los
-    /// identificadores a 63 caracteres, y dos entornos cortados podrían coincidir: si no cabe, se acorta y se le añade una
-    /// huella del nombre completo.
+    /// Name of an environment's database: prefix, customer and environment, with safe characters only. PostgreSQL truncates
+    /// identifiers to 63 characters, and two truncated environments could collide: if it does not fit, it is shortened and a
+    /// hash of the full name is appended.
     /// </summary>
     public string DatabaseNameFor(string customerCode, string environmentName)
     {
@@ -57,9 +57,9 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
     }
 
     /// <summary>
-    /// Con el plano de control sin entornos, crea en línea (sin Hangfire) el cliente y el entorno de producción por defecto
-    /// con su primera empresa, para que la plataforma sea usable sin pasar por el centro de administración. Si hay entornos
-    /// registrados pero ninguno cargó (fallaron), no crea otro.
+    /// With no environments on the control plane, creates inline (without Hangfire) the default customer and production
+    /// environment with its first company, so the platform is usable without going through the admin center. If environments
+    /// are registered but none loaded (they failed), it does not create another.
     /// </summary>
     public async Task EnsureDefaultEnvironmentAsync(CancellationToken cancellationToken = default)
     {
@@ -75,7 +75,7 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         await CreateAsync(options.DefaultEnvironmentName, options.DefaultCompanyName, cancellationToken);
     }
 
-    /// <summary>Crea la base de datos del entorno, sincroniza su esquema, crea su primera empresa y lo deja Active.</summary>
+    /// <summary>Creates the environment's database, synchronizes its schema, creates its first company and marks it Active.</summary>
     public async Task CreateAsync(string environmentName, string firstCompany, CancellationToken cancellationToken = default)
     {
         var environment = await LoadAsync(environmentName, cancellationToken);
@@ -102,9 +102,9 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
     }
 
     /// <summary>
-    /// Copia un entorno a otro nuevo (producción a sandbox para probar): <c>create database … template …</c>, que exige que
-    /// nadie esté conectado al origen, así que primero se cierran sus conexiones; las sesiones abiertas del origen se
-    /// reconectan solas. Los paquetes instalados y las empresas viajan con los datos.
+    /// Copies an environment to a new one (production to a sandbox for testing): <c>create database … template …</c>, which
+    /// requires nobody to be connected to the source, so its connections are closed first; open sessions on the source
+    /// reconnect automatically. Installed packages and companies travel with the data.
     /// </summary>
     public async Task CopyAsync(string sourceName, string targetName, CancellationToken cancellationToken = default)
     {
@@ -125,8 +125,8 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                     await ExecuteAsync(admin, $"create database {Quote(target.DatabaseName)} template {Quote(source.DatabaseName)}", cancellationToken);
                 }
             }
-            // Los archivos viajan con los datos: se copia el prefijo del entorno (en S3, en el propio servicio) antes de dejarlo
-            // Active, así nadie ve el entorno nuevo con filas de archivos cuyo contenido aún no está. Un reintento empieza de cero.
+            // Files travel with the data: the environment prefix is copied (in S3, server side) before marking it Active, so nobody
+            // sees the new environment with file rows whose content is not there yet. A retry starts from scratch.
             var files = 0;
             if (blobs is not null)
             {
@@ -148,8 +148,8 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
     }
 
     /// <summary>
-    /// Quita el entorno de las sesiones, lleva su base de datos y sus archivos a la papelera (<see cref="EnvironmentSnapshots"/>,
-    /// 03/12/2026: se eliminan pasados los días de retención) y borra su fila.
+    /// Removes the environment from sessions, moves its database and files to the trash (<see cref="EnvironmentSnapshots"/>;
+    /// they are dropped after the retention days) and deletes its row.
     /// </summary>
     public async Task DeleteAsync(string environmentName, CancellationToken cancellationToken = default)
     {
@@ -174,7 +174,7 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         }
     }
 
-    /// <summary>Crea la empresa si no existe (la primera del entorno, o la de un entorno copiado que ya la trae).</summary>
+    /// <summary>Creates the company if it does not exist (the environment's first, or one a copied environment already has).</summary>
     public async Task EnsureCompanyAsync(EnvironmentRuntime runtime, string companyName, CancellationToken cancellationToken = default)
     {
         await using var scope = runtime.CreateScope(scopes);
@@ -185,7 +185,7 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
             context.Add(new Company { Name = companyName, DisplayName = companyName });
             created = true;
         }, cancellationToken);
-        // La instalación por empresa de las extensiones del entorno para la empresa recién creada.
+        // Per-company installation of the environment's extensions for the newly created company.
         if (created)
             await scope.ServiceProvider.GetRequiredService<Extensibility.ExtensionLifecycleRunner>().CompanyCreatedAsync(runtime, companyName, cancellationToken);
     }
@@ -237,11 +237,11 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    /// <summary>Identificador entrecomillado para <c>create database</c>, que no admite parámetros.</summary>
+    /// <summary>Quoted identifier for <c>create database</c>, which does not accept parameters.</summary>
     private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 }
 
-/// <summary>Jobs de Hangfire del aprovisionamiento, en su propia cola para no esperar detrás de las validaciones de paquetes.</summary>
+/// <summary>Provisioning Hangfire jobs, on their own queue so they do not wait behind package validations.</summary>
 public sealed class EnvironmentJobs(EnvironmentProvisioner provisioner)
 {
     public const string Queue = "environments";

@@ -12,10 +12,11 @@
 @inject PagePanes Panes
 
 @*
-    Página de Gantt (punto 5, 15/10/2026): las filas con fechas como barras del Gantt de Blueprint, en árbol si hay campo
-    Parent y con flechas si hay tabla de dependencias. Mover o estirar una barra, o arrastrar su avance, valida y guarda las
-    fechas (y el avance) como la ficha; si falla, la barra vuelve y el error se muestra. Con Editable(links: true) se crean
-    dependencias arrastrando de una barra a otra y se borran seleccionando la flecha. Clic selecciona (FactBoxes, acciones).
+    Gantt page: rows with dates as bars in the Blueprint Gantt, as a tree if there is a Parent field and with arrows if
+    there is a dependency table. Moving or resizing a bar, or dragging its progress, validates and saves the dates (and
+    progress) as the card would; on failure the bar snaps back and the error is shown. With Editable(links: true),
+    dependencies are created by dragging from one bar to another and deleted by selecting the arrow. Click selects
+    (FactBoxes, actions).
 *@
 <div class="flex flex-col gap-5" data-gantt="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
@@ -186,7 +187,9 @@
         }
     }
 
-    /// <summary>El Gantt no cambia sus datos: se guarda la fila y se vuelven a leer las tareas; con error, se cancela.</summary>
+    /// <summary>
+    /// The Gantt does not change its data: the row is saved and the tasks are read again; on error, it is cancelled.
+    /// </summary>
     private async Task OnTaskChangeAsync(GanttChangeContext<GanttTask> change)
     {
         _error = null;

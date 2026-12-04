@@ -4,15 +4,15 @@ using System.Xml.Linq;
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Crea la extensión con la plantilla <c>dotfoundry-extension</c> que va junto a la herramienta. La plantilla se registra en
-/// un almacén de plantillas propio y temporal (<c>--debug:custom-hive</c> de <c>dotnet new</c>), así no se toca la lista
-/// de plantillas de la persona ni choca con un <c>DotFoundry.Templates</c> de otra versión que ya tenga instalado.
+/// Creates the extension from the <c>dotfoundry-extension</c> template shipped with the tool. The template is installed in
+/// a private, temporary template store (<c>dotnet new --debug:custom-hive</c>), so the user's template list is untouched
+/// and there is no clash with an installed <c>DotFoundry.Templates</c> of another version.
 /// </summary>
 public static class TemplateRunner
 {
     public const string ShortName = "dotfoundry-extension";
 
-    /// <summary>La carpeta de la plantilla que se copia con la herramienta.</summary>
+    /// <summary>The template folder copied with the tool.</summary>
     public static string BundledTemplate => Path.Combine(AppContext.BaseDirectory, "templates", "DotFoundry.Extension");
 
     public static async Task CreateAsync(NewExtensionOptions options, CancellationToken cancellationToken = default)
@@ -50,8 +50,8 @@ public static class TemplateRunner
     }
 
     /// <summary>
-    /// Un <c>nuget.config</c> en la carpeta de la extensión que añade el origen de los paquetes de DotFoundry (una carpeta
-    /// con los <c>.nupkg</c> o un feed) a los de siempre, como el <c>dotnet nuget add source</c> de la guía.
+    /// Writes a <c>nuget.config</c> in the extension folder that adds the DotFoundry package source (a folder with the
+    /// <c>.nupkg</c> files or a feed) to the usual ones, like the guide's <c>dotnet nuget add source</c>.
     /// </summary>
     public static void WriteNuGetConfig(string folder, string source)
     {
@@ -66,7 +66,7 @@ public static class TemplateRunner
 
     private static async Task DotnetAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
-        // Como herramienta de dotnet, DOTNET_HOST_PATH es el dotnet que la está ejecutando.
+        // When running as a dotnet tool, DOTNET_HOST_PATH is the dotnet executable running it.
         var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host && File.Exists(host) ? host : "dotnet";
         var start = new ProcessStartInfo(dotnet)
         {

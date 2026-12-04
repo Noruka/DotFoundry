@@ -7,19 +7,19 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Los campos calculados (<see cref="FlowFieldAttribute"/>) como expresiones de LINQ: una subconsulta sobre la tabla origen,
-/// correlacionada con la fila, que EF Core traduce a un subselect. La lista y la ficha las proyectan en la misma consulta que
-/// trae las filas (una consulta, sin una por fila) y <see cref="TableQuery"/> las usa para ordenar y filtrar por ellas.
-/// La tabla origen se obtiene de <c>sources</c>: el <c>IQueryable</c> raíz de esa tabla en el mismo contexto.
+/// Calculated fields (<see cref="FlowFieldAttribute"/>) as LINQ expressions: a subquery on the source table,
+/// correlated with the row, that EF Core translates to a subselect. The list and the card project them in the same query
+/// that loads the rows (one query, not one per row) and <see cref="TableQuery"/> uses them to sort and filter.
+/// The source table comes from <c>sources</c>: the root <c>IQueryable</c> of that table in the same context.
 /// </summary>
 public static class FlowFields
 {
     /// <summary>
-    /// Los filtros del drill-down de un campo calculado (03/12/2026): los de su cálculo, sobre la tabla origen, para abrir la
-    /// lista con lo que se ha sumado o contado. <c>Field</c> lleva el valor de ese campo en la fila; <c>Const</c>, la constante;
-    /// <c>Filter</c>, su texto con la sintaxis de filtros; un campo FlowFilter, lo que tenga en <paramref name="scope"/>
-    /// («Filter totals by»), o nada si está vacío (igual que el total). Null si el campo no es de los que suman, cuentan o leen
-    /// otra tabla (un computed no tiene drill-down).
+    /// The drill-down filters of a calculated field: those of its calculation, on the source table, to open the
+    /// list with what was summed or counted. <c>Field</c> takes that field's value in the row; <c>Const</c>, the constant;
+    /// <c>Filter</c>, its filter-syntax text; a FlowFilter field, whatever it has in <paramref name="scope"/>
+    /// ("Filter totals by"), or nothing if empty (same as the total). Null if the field does not sum, count or read
+    /// another table (a computed field has no drill-down).
     /// </summary>
     public static IReadOnlyList<ListFilter>? DrillDownFilters(FieldMetadata field, TableEntity row, FlowScope? scope = null)
     {
@@ -38,7 +38,7 @@ public static class FlowFields
             }
             else
             {
-                // Sin valor, «vacío»: un filtro de igualdad con null no filtraría y la lista enseñaría de más.
+                // No value means "empty": an equality filter with null would not filter and the list would show too much.
                 var value = filter.Field is { } with ? with.GetValue(row) : filter.Constant;
                 filters.Add(value is null ? new ListFilter(key, ListOperator.IsEmpty) : new ListFilter(key, ListOperator.Equals, value));
             }
@@ -47,8 +47,8 @@ public static class FlowFields
     }
 
     /// <summary>
-    /// La expresión del valor del campo calculado para la fila <paramref name="entity"/> (del tipo de la tabla).
-    /// <paramref name="scope"/> da la hora de las fechas relativas y el valor de los campos FlowFilter; sin él, ahora y sin filtros.
+    /// The expression of the calculated field's value for the row <paramref name="entity"/> (of the table type).
+    /// <paramref name="scope"/> provides the time for relative dates and the FlowFilter field values; without it, now and no filters.
     /// </summary>
     public static Expression Build(FieldMetadata field, Expression entity, Func<TableMetadata, IQueryable> sources, FlowScope? scope = null)
     {
@@ -62,7 +62,7 @@ public static class FlowFields
         Expression? predicate = null;
         foreach (var filter in flow.Filters)
         {
-            // El campo origen puede ser a su vez calculado: su subconsulta va dentro de esta.
+            // The source field can itself be calculated: its subquery goes inside this one.
             var left = filter.SourceField.IsCalculated
                 ? TableQuery.ValueOf(flow.Source, filter.SourceField, row, sources, scope)
                 : Expression.Property(row, filter.SourceField.Property);
@@ -71,7 +71,7 @@ public static class FlowFields
                 condition = TableQuery.Condition(left, filter.SourceField.ClrType, ListFilter.Of(filter.SourceField.Key, text), now, values: filter.SourceField.Enum);
             else if (filter.Field is { IsFlowFilter: true } flowFilter)
             {
-                // Un campo FlowFilter vacío no filtra («Filter totals by» sin poner).
+                // An empty FlowFilter field does not filter ("Filter totals by" not set).
                 if (scope?.FilterOf(flowFilter) is not { } value)
                     continue;
                 condition = TableQuery.Condition(left, filter.SourceField.ClrType, ListFilter.Of(flowFilter.Key, value), now, values: filter.SourceField.Enum);
@@ -101,7 +101,7 @@ public static class FlowFields
             {
                 var selector = Expression.Lambda(TableQuery.ValueOf(flow.Source, flow.SourceField!, row, sources, scope), row);
                 var sum = Expression.Call(Aggregate(nameof(Queryable.Sum), flow.SourceField!.ClrType).MakeGenericMethod(sourceType), source, Expression.Quote(selector));
-                // La suma de una columna anulable es anulable; sin filas vale 0.
+                // The sum of a nullable column is nullable; with no rows it is 0.
                 return sum.Type != field.ClrType ? Expression.Coalesce(sum, Expression.Default(field.ClrType)) : sum;
             }
             case FlowMethod.Average:
@@ -118,7 +118,7 @@ public static class FlowFields
             }
             case FlowMethod.Lookup:
             {
-                // La primera fila por clave primaria, como el Lookup de un FlowField.
+                // The first row by primary key, like a FlowField Lookup.
                 var first = true;
                 foreach (var key in flow.Source.PrimaryKey)
                 {
@@ -137,13 +137,13 @@ public static class FlowFields
     }
 
     /// <summary>
-    /// Un computed <c>Sql</c> (03/12/2026): el cuerpo de su expresión sobre la fila <paramref name="entity"/>, con cada FlowField
-    /// o computed que use cambiado por su propia expresión, para que todo quede en la misma consulta.
+    /// A <c>Sql</c> computed field: the body of its expression over the row <paramref name="entity"/>, with each FlowField
+    /// or computed field it uses replaced by its own expression, so everything stays in the same query.
     /// </summary>
     private static Expression Computed(FieldMetadata field, LambdaExpression sql, Expression entity, Func<TableMetadata, IQueryable> sources, FlowScope? scope)
         => new RowFields(field.Owner, sql.Parameters[0], entity, sources, scope).Visit(sql.Body);
 
-    /// <summary>Cambia <c>x.Campo</c> de la expresión por el valor del campo en la fila de la consulta.</summary>
+    /// <summary>Replaces <c>x.Field</c> in the expression with the field's value in the query row.</summary>
     private sealed class RowFields(TableMetadata table, ParameterExpression row, Expression entity, Func<TableMetadata, IQueryable> sources, FlowScope? scope) : ExpressionVisitor
     {
         protected override Expression VisitMember(MemberExpression node)
@@ -158,8 +158,8 @@ public static class FlowFields
     }
 
     /// <summary>
-    /// El valor de un campo de la fila con el que se compara la tabla origen. Un calculado de una extensión de tabla se
-    /// calcula sobre la fila extendida, así que el campo puede ser de esa fila o de su compañera (proyectada por SystemId).
+    /// The value of a row field the source table is compared with. A calculated field of a table extension is
+    /// calculated over the extended row, so the field can belong to that row or to its companion (projected by SystemId).
     /// </summary>
     private static Expression Value(FieldMetadata field, Expression entity, Func<TableMetadata, IQueryable> sources, FlowScope? scope)
     {
@@ -171,19 +171,19 @@ public static class FlowFields
     }
 
     /// <summary>
-    /// Trae las filas con sus campos calculados y sus filas de extensión de tabla en una sola consulta: proyecta la fila,
-    /// cada subconsulta y cada compañera, y al volver deja cada valor en su propiedad (que EF Core ignora, así que no se
-    /// guarda) y cada compañera junto a su fila (<see cref="TableEntity.AttachExtension"/>).
+    /// Loads rows with their calculated fields and table extension rows in a single query: projects the row,
+    /// each subquery and each companion, and on return puts each value in its property (which EF Core ignores, so it is not
+    /// saved) and each companion next to its row (<see cref="TableEntity.AttachExtension"/>).
     /// </summary>
     public static async Task<IReadOnlyList<TableEntity>> LoadAsync(IQueryable source, TableMetadata table, Func<TableMetadata, IQueryable> sources, CancellationToken cancellationToken = default)
         => await LoadAsync(source, table, sources, include: null, includeExtension: null, scope: null, cancellationToken);
 
     /// <summary>
-    /// Como <see cref="LoadAsync(IQueryable, TableMetadata, Func{TableMetadata, IQueryable}, CancellationToken)"/>, pero
-    /// calcula solo los campos que <paramref name="include"/> admite y carga solo las extensiones de tabla que
-    /// <paramref name="includeExtension"/> admite (los demás se quedan con su valor por defecto): es como el servicio de
-    /// tabla deja fuera lo que quien actúa no puede leer. <paramref name="scope"/> resuelve los filtros de los campos
-    /// calculados (fechas relativas y campos FlowFilter, <see cref="FlowScope.From"/>).
+    /// Like <see cref="LoadAsync(IQueryable, TableMetadata, Func{TableMetadata, IQueryable}, CancellationToken)"/>, but
+    /// calculates only the fields <paramref name="include"/> accepts and loads only the table extensions
+    /// <paramref name="includeExtension"/> accepts (the rest keep their default value): this is how the table
+    /// service leaves out what the acting user cannot read. <paramref name="scope"/> resolves the filters of calculated
+    /// fields (relative dates and FlowFilter fields, <see cref="FlowScope.From"/>).
     /// </summary>
     public static async Task<IReadOnlyList<TableEntity>> LoadAsync(IQueryable source, TableMetadata table, Func<TableMetadata, IQueryable> sources,
         Func<FieldMetadata, bool>? include, Func<TableMetadata, bool>? includeExtension = null, FlowScope? scope = null, CancellationToken cancellationToken = default)
@@ -220,11 +220,11 @@ public static class FlowFields
         return rows.Select(r => r.Entity).ToList();
     }
 
-    /// <summary>La fila compañera de la extensión de tabla para la fila <paramref name="entity"/>: <c>ext.Where(x => x.SystemId == e.SystemId).FirstOrDefault()</c>, o null.</summary>
+    /// <summary>The table extension companion row for the row <paramref name="entity"/>: <c>ext.Where(x => x.SystemId == e.SystemId).FirstOrDefault()</c>, or null.</summary>
     public static Expression ExtensionRow(TableMetadata extension, Expression entity, Func<TableMetadata, IQueryable> sources)
         => Expression.Call(FirstOrDefault.MakeGenericMethod(extension.ClrType), ExtensionRows(extension, entity, sources));
 
-    /// <summary>La consulta de la fila compañera (cero o una fila), para proyectar un valor suyo con <c>Select(...).FirstOrDefault()</c>.</summary>
+    /// <summary>The companion row query (zero or one row), to project one of its values with <c>Select(...).FirstOrDefault()</c>.</summary>
     public static Expression ExtensionRows(TableMetadata extension, Expression entity, Func<TableMetadata, IQueryable> sources)
     {
         var row = Expression.Parameter(extension.ClrType, "x");
@@ -234,7 +234,7 @@ public static class FlowFields
         return Expression.Call(Where.MakeGenericMethod(extension.ClrType), sources(extension).Expression, Expression.Quote(predicate));
     }
 
-    /// <summary>Una fila, los valores de sus campos calculados y sus filas de extensión, en el orden en que se pidieron.</summary>
+    /// <summary>A row, its calculated field values and its extension rows, in the order requested.</summary>
     public sealed class FlowRow
     {
         public TableEntity Entity { get; set; } = null!;
@@ -242,7 +242,7 @@ public static class FlowFields
         public TableEntity?[] Extensions { get; set; } = [];
     }
 
-    /// <summary>Iguala la anulabilidad de los dos lados de una comparación (<c>int</c> con <c>int?</c>).</summary>
+    /// <summary>Aligns the nullability of both sides of a comparison (<c>int</c> with <c>int?</c>).</summary>
     private static (Expression Left, Expression Right) Align(Expression left, Expression right)
     {
         if (left.Type == right.Type) return (left, right);
@@ -254,7 +254,7 @@ public static class FlowFields
     private static Expression AsNullable(Expression value) =>
         value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null ? Expression.Convert(value, typeof(Nullable<>).MakeGenericType(value.Type)) : value;
 
-    /// <summary>La sobrecarga de <c>Sum</c> o <c>Average</c> cuyo selector devuelve <paramref name="type"/>.</summary>
+    /// <summary>The <c>Sum</c> or <c>Average</c> overload whose selector returns <paramref name="type"/>.</summary>
     private static MethodInfo Aggregate(string name, Type type) => typeof(Queryable).GetMethods()
         .Single(m => m.Name == name && m.GetParameters().Length == 2
             && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments() is [_, var result] && result == type);

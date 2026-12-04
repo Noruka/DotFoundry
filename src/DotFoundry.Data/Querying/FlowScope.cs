@@ -4,19 +4,19 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Lo que necesitan los campos calculados para resolverse en una consulta: la hora, para las fechas relativas de sus
-/// filtros (<c>[FlowFilter(..., Filter = "&lt;t")]</c>), y el valor de los campos FlowFilter de la tabla
-/// (<c>[FlowFilterField]</c>, «Filter totals by» del panel de filtros), por su <see cref="FieldMetadata.Key"/>.
+/// What calculated fields need to resolve in a query: the time, for the relative dates in their
+/// filters (<c>[FlowFilter(..., Filter = "&lt;t")]</c>), and the value of the table's FlowFilter fields
+/// (<c>[FlowFilterField]</c>, "Filter totals by" in the filter pane), by their <see cref="FieldMetadata.Key"/>.
 /// </summary>
 public sealed record FlowScope(DateTimeOffset Now, IReadOnlyDictionary<string, string>? Filters = null)
 {
-    /// <summary>El filtro puesto en un campo FlowFilter, o null si no tiene.</summary>
+    /// <summary>The filter set on a FlowFilter field, or null if it has none.</summary>
     public string? FilterOf(FieldMetadata field)
         => Filters is not null && Filters.TryGetValue(field.Key, out var text) && !string.IsNullOrWhiteSpace(text) ? text : null;
 
     /// <summary>
-    /// El ámbito de una consulta: los filtros de la lista sobre campos FlowFilter pasan a ser sus valores (un filtro con la
-    /// sintaxis de filtros, o igualdad si la lista lo trae como valor simple).
+    /// The scope of a query: list filters on FlowFilter fields become their values (a filter in filter
+    /// syntax, or equality if the list passes it as a simple value).
     /// </summary>
     public static FlowScope From(TableMetadata table, IEnumerable<ListFilter> filters, DateTimeOffset now)
     {
@@ -31,7 +31,7 @@ public sealed record FlowScope(DateTimeOffset Now, IReadOnlyDictionary<string, s
         return new FlowScope(now, values);
     }
 
-    /// <summary>El texto con la sintaxis de filtros de un filtro simple (lo que deja el editor de la cabecera de una columna).</summary>
+    /// <summary>A simple filter as filter-syntax text (what a column header editor leaves).</summary>
     private static string? Text(ListFilter filter)
     {
         static string V(object? value) => value switch
@@ -62,7 +62,7 @@ public sealed record FlowScope(DateTimeOffset Now, IReadOnlyDictionary<string, s
         };
     }
 
-    /// <summary>Un valor con caracteres de la sintaxis entre comillas simples.</summary>
+    /// <summary>A value with filter-syntax characters, in single quotes.</summary>
     private static string Quote(string value)
         => value.IndexOfAny(['|', '&', '(', ')', '.', '<', '>', '=', '*', '?', '@', '\'']) >= 0 ? "'" + value.Replace("'", "''") + "'" : value;
 }

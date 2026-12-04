@@ -1,6 +1,6 @@
-// Calendario, kanban y Gantt (punto 5) sobre las extensiones de ejemplo: arrastrar guarda pasando por las mismas
-// validaciones que la ficha y un rechazo deja las cosas como estaban con el error a la vista. Necesita las muestras (host
-// de desarrollo). Siembra sus citas por psql y deja tareas y citas como estaban.
+// Calendar, kanban and Gantt on the sample extensions: dragging saves through the same validations as the card, and a
+// rejection leaves things as they were with the error visible. Needs the samples (development host). Seeds its
+// bookings with psql and leaves tasks and bookings as they were.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -17,7 +17,7 @@ page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png`, fullPage: true });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
-// Arrastre con el ratón en pasos, como una persona: Sortable.js, el Scheduler y el Gantt escuchan los eventos de puntero.
+// Drag with the mouse in steps, like a person: Sortable.js, the Scheduler and the Gantt listen to pointer events.
 const drag = async (from, to) => {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -44,7 +44,7 @@ await step('the task board drops a card into another column and saves state and 
   const progress = page.locator('[data-kanban-column="InProgress"]');
   const card = page.locator('[data-kanban-column="ToDo"] [data-planning-item]').filter({ hasText: 'Migrate content' });
   await card.waitFor();
-  await page.waitForTimeout(1000);   // Sortable.js se engancha tras el primer pintado
+  await page.waitForTimeout(1000);   // Sortable.js attaches after the first render
   const target = progress.locator('[data-planning-item]').first();
   const box = await target.boundingBox();
   await drag(await center(card), { x: box.x + box.width / 2, y: box.y + 8 });
@@ -83,7 +83,7 @@ await step('the Gantt chart moves a bar and saves the new dates', async () => {
 
 restoreTasks();
 
-// Dos citas propias hoy en la sala A (abierta todos los días de 8 a 20): una a las 12:00 y otra a las 15:00.
+// Two own bookings today in room A (open daily 8 to 20): one at 12:00 and another at 15:00.
 const today = new Date().toISOString().slice(0, 10);
 psql("delete from northwind_bookings.booking where customer_name like 'Planning e2e%'");
 psql(`insert into northwind_bookings.booking (company_name, system_id, resource_code, service_code, date, start_time, end_time, status, customer_name, attendees, price, paid) values
@@ -94,12 +94,12 @@ const booking = (name) => psql(`select start_time || '-' || end_time from northw
 await step('the calendar moves an appointment one hour later', async () => {
   await page.goto(env + '/booking-calendar');
   await page.getByRole('button', { name: 'Day', exact: true }).click();
-  await page.waitForTimeout(1000);   // el módulo de arrastre del Scheduler se engancha tras pintar
+  await page.waitForTimeout(1000);   // the Scheduler's drag module attaches after rendering
   const chip = page.locator('[data-planning-item]').filter({ hasText: 'Planning e2e noon' });
   await chip.waitFor();
   await chip.evaluate(e => e.scrollIntoView({ block: 'center' }));
   const from = await center(chip);
-  const slot = 40;   // 15 minutos por hueco en la muestra
+  const slot = 40;   // 15 minutes per slot in the sample
   await drag(from, { x: from.x, y: from.y + slot * 4 });
   await until(async () => booking('Planning e2e noon') === '13:00:00-14:00:00', 'noon booking at 13:00');
   await shot('planning-calendar');
@@ -107,13 +107,13 @@ await step('the calendar moves an appointment one hour later', async () => {
 
 await step('an overlapping move is refused and the appointment stays', async () => {
   const chip = page.locator('[data-planning-item]').filter({ hasText: 'Planning e2e noon' });
-  // En el centro de la rejilla, para que el destino (hora y media más abajo) quede a la vista.
+  // From the middle of the grid, so the target (an hour and a half lower) stays in view.
   await chip.evaluate(e => e.scrollIntoView({ block: 'center' }));
   const from = await center(chip);
-  await drag(from, { x: from.x, y: from.y + 40 * 6 });   // 14:30-15:30, encima de la de las 15:00
+  await drag(from, { x: from.x, y: from.y + 40 * 6 });   // 14:30-15:30, overlapping the 15:00 one
   await page.locator('[data-planning-error]').getByText(/already booked/).waitFor();
   if (booking('Planning e2e noon') !== '13:00:00-14:00:00') throw new Error('moved anyway: ' + booking('Planning e2e noon'));
-  // El Scheduler deja abierto su editor con el cambio rechazado; Cancel lo descarta y la cita vuelve a su sitio.
+  // The Scheduler leaves its editor open with the rejected change; Cancel discards it and the booking returns.
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.waitForTimeout(500);

@@ -1,11 +1,11 @@
-// Inicio de sesión compartido por los recorridos: la plataforma exige sesión desde que tiene autenticación.
-// Usuario del host de desarrollo (appsettings.Development.json); se cambia con DOTFOUNDRY_E2E_EMAIL / DOTFOUNDRY_E2E_PASSWORD.
+// Sign-in shared by the walkthroughs. Uses the development host's user (appsettings.Development.json); override it with
+// DOTFOUNDRY_E2E_EMAIL / DOTFOUNDRY_E2E_PASSWORD.
 export const admin = { email: process.env.DOTFOUNDRY_E2E_EMAIL ?? 'admin@dotfoundry.local', password: process.env.DOTFOUNDRY_E2E_PASSWORD ?? 'Admin12345678' };
 
 export async function signIn(page, base, user = admin) {
   await page.goto(base + '/account/login');
-  // La pantalla es interactiva: lo tecleado antes de que el circuito conecte se pierde, así que se espera un poco y,
-  // si el servidor no recibió el valor (rechaza la entrada), se repite.
+  // The screen is interactive: input typed before the circuit connects is lost, so wait a little and retry if the
+  // server did not receive the value (it rejects the sign-in).
   for (let attempt = 1; attempt <= 3; attempt++) {
     await page.getByLabel('Email').waitFor();
     await page.waitForTimeout(700);
@@ -15,7 +15,7 @@ export async function signIn(page, base, user = admin) {
     await page.getByRole('button', { name: 'Sign in' }).click();
     const account = page.getByRole('button', { name: 'Account' });
     const rejected = page.getByText('The email or the password is not right.');
-    // Una contraseña puesta por un administrador se cambia al entrar (03/12/2026): se pone otra y el usuario la recuerda.
+    // A password set by an administrator must be changed on sign-in: set another one and remember it for the user.
     const change = page.getByText('Choose your own password');
     await Promise.race([account.waitFor({ timeout: 15000 }), rejected.waitFor({ timeout: 15000 }), change.waitFor({ timeout: 15000 })]);
     if (await change.count()) {

@@ -87,11 +87,15 @@ public static class PageRoutes
     /// <summary>A card by SystemId (when the row is not loaded); PageHost redirects it to its readable key.</summary>
     public static string For(MetadataModel model, PageMetadata page, Guid systemId) => $"{Slug(model, page)}/{systemId}";
 
-    /// <summary>The card of the row with that key: a single-field key value, or a SystemId (PageHost redirects it).</summary>
+    /// <summary>
+    /// The card of the row with that key: a single-field key value, or a SystemId (PageHost redirects it).
+    /// </summary>
     public static string ForKey(MetadataModel model, PageMetadata page, object key)
         => key is Guid id ? For(model, page, id) : $"{Slug(model, page)}/{Uri.EscapeDataString(KeyText(key))}";
 
-    /// <summary>A row's key segments: the primary key fields without the company, or SystemId if the table has no own key.</summary>
+    /// <summary>
+    /// A row's key segments: the primary key fields without the company, or SystemId if the table has no own key.
+    /// </summary>
     public static IReadOnlyList<string> KeySegments(TableMetadata table, TableEntity entity)
     {
         var key = table.BusinessKey.ToList();
@@ -107,7 +111,9 @@ public static class PageRoutes
         _ => value.ToString() ?? string.Empty,
     };
 
-    /// <summary>A new card's values (<c>ActionContext.OpenNew</c>) as equality filters, which the new card inherits.</summary>
+    /// <summary>
+    /// A new card's values (<c>ActionContext.OpenNew</c>) as equality filters, which the new card inherits.
+    /// </summary>
     public static IReadOnlyList<ListFilter> Defaults(TableMetadata table, IReadOnlyDictionary<string, object?> values)
         => [.. values.Where(v => v.Value is not null && table.FindField(v.Key) is not null).Select(v => new ListFilter(table.Field(v.Key).Key, ListOperator.Equals, v.Value))];
 
@@ -133,7 +139,10 @@ public static class PageRoutes
         return Slugify(page.SourceCaption);
     }
 
-    /// <summary>Lowercase, no accents, only letters and digits separated by hyphens ("Customers (scroll)" → "customers-scroll").</summary>
+    /// <summary>
+    /// Lowercase, no accents, only letters and digits separated by hyphens ("Customers (scroll)" →
+    /// "customers-scroll").
+    /// </summary>
     public static string Slugify(string text)
     {
         var builder = new StringBuilder(text.Length);
@@ -201,7 +210,9 @@ public static class PageRoutes
         return null;
     }
 
-    /// <summary>Equality filters for a row's key, to find it by its address; null if the key does not fit the table.</summary>
+    /// <summary>
+    /// Equality filters for a row's key, to find it by its address; null if the key does not fit the table.
+    /// </summary>
     public static IReadOnlyList<ListFilter>? KeyFilters(TableMetadata table, IReadOnlyList<string> key)
     {
         var fields = table.BusinessKey.ToList();
@@ -219,7 +230,9 @@ public static class PageRoutes
 
     // ---- Filters in the query ----
 
-    /// <summary>One query parameter per field, using the filter syntax when the filter can be expressed in it.</summary>
+    /// <summary>
+    /// One query parameter per field, using the filter syntax when the filter can be expressed in it.
+    /// </summary>
     public static Dictionary<string, string?> FilterQuery(TableMetadata table, IReadOnlyList<ListFilter> filters)
     {
         // Culture-neutral: dates, numbers and enum captions do not depend on the writer's language or region.
@@ -324,7 +337,9 @@ public static class PageRoutes
 
     // ---- List and card ----
 
-    /// <summary>The list a card opens from: the one declaring it as its card or, failing that, the first on its table.</summary>
+    /// <summary>
+    /// The list a card opens from: the one declaring it as its card or, failing that, the first on its table.
+    /// </summary>
     public static PageMetadata? ListFor(MetadataModel model, PageMetadata card)
         => model.Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Layout.CardPageType == card.ClrType)
            ?? model.Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Table == card.Table);

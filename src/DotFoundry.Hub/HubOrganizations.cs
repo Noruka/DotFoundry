@@ -5,14 +5,14 @@ using Microsoft.Extensions.Logging;
 namespace DotFoundry.Hub;
 
 /// <summary>
-/// Las organizaciones de una persona según el Hub (26/11/2026, capacidad C2 de la guía): <c>GET api/v1/organizations/context</c>
-/// con su token devuelve cada pertenencia activa con su papel, así el papel ya no depende de que el token traiga
-/// <c>org_role</c>. Se guarda en memoria un rato (<see cref="HubSettings.OrganizationCache"/>). Si el Hub no responde
-/// devuelve null y quien llama sigue con lo que dice el token.
+/// A person's organizations according to the Hub: <c>GET api/v1/organizations/context</c>
+/// with their token returns each active membership with its role, so the role does not depend on the token carrying
+/// <c>org_role</c>. Cached in memory for a while (<see cref="HubSettings.OrganizationCache"/>). If the Hub does not answer
+/// it returns null and the caller falls back to what the token says.
 /// </summary>
 public sealed class HubOrganizations(IHubClient client, IMemoryCache cache, HubSettings settings, ILogger<HubOrganizations> logger)
 {
-    /// <summary>Las pertenencias de la persona del token, o null si no se pudieron leer.</summary>
+    /// <summary>The memberships of the token's person, or null if they could not be read.</summary>
     public async Task<IReadOnlyList<HubOrganizationMembership>?> OfAsync(string? userAccessToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(userAccessToken)) return null;
@@ -32,7 +32,7 @@ public sealed class HubOrganizations(IHubClient client, IMemoryCache cache, HubS
         }
     }
 
-    /// <summary>Las pertenencias como <c>id|papel</c>, el formato de <c>AppUser.ExternalOrganizations</c>.</summary>
+    /// <summary>The memberships as <c>id|role</c>, the <c>AppUser.ExternalOrganizations</c> format.</summary>
     public static List<string> Entries(IEnumerable<HubOrganizationMembership> memberships)
         => [.. memberships.Select(m => $"{m.OrganizationId:D}|{(string.IsNullOrWhiteSpace(m.Role) ? "member" : m.Role.Trim().ToLowerInvariant())}").Distinct(StringComparer.OrdinalIgnoreCase)];
 }

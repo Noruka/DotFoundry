@@ -7,11 +7,11 @@ using DotFoundry.Runtime.Licensing;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Quién administra qué en el centro de administración (26/11/2026), con la seguridad registrada: el rol
-/// <see cref="SecurityDefaults.AdministratorRole"/> es superadministrador y <see cref="SecurityDefaults.TechnicianRole"/> es
-/// técnico, los dos en toda la plataforma; un propietario lo es de las organizaciones en las que es <c>Owner</c>
-/// (<see cref="OrganizationMembers"/>) y, con el Hub, de las que el Hub le da como <c>owner</c> o <c>admin</c> (Shiruka: un
-/// admin del Hub cuenta como propietario). Un proceso del sistema lo puede todo; un cliente de la API y un visitante, nada.
+/// Who administers what in the admin center, with security registered: the <see cref="SecurityDefaults.AdministratorRole"/>
+/// role is super administrator and <see cref="SecurityDefaults.TechnicianRole"/> is technician, both across the whole
+/// platform; an owner owns the organizations where they are <c>Owner</c> (<see cref="OrganizationMembers"/>) and, with
+/// the Hub, those the Hub gives them as <c>owner</c> or <c>admin</c> (a Hub admin counts as an owner). A system process
+/// can do everything; an API client or a visitor, nothing.
 /// </summary>
 public sealed class PlatformAdminCenterAccess(OrganizationMembers members, LicensingState licensing) : IAdminCenterAccess
 {
@@ -37,25 +37,25 @@ public sealed class PlatformAdminCenterAccess(OrganizationMembers members, Licen
         return AdminCenterScope.Owner(owned);
     }
 
-    /// <summary>Si un rol de organización del Hub es de propietario: <c>owner</c> y <c>admin</c>.</summary>
+    /// <summary>Whether a Hub organization role is an owner role: <c>owner</c> and <c>admin</c>.</summary>
     public static bool IsOwnerRole(string? role) => role is not null && (role.Equals("owner", StringComparison.OrdinalIgnoreCase) || role.Equals("admin", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>El papel en la plataforma de un rol de organización del Hub.</summary>
+    /// <summary>The platform role for a Hub organization role.</summary>
     public static OrganizationRole RoleOf(string? hubRole) => IsOwnerRole(hubRole) ? OrganizationRole.Owner : OrganizationRole.Member;
 
-    /// <summary>Si la identidad es personal de la plataforma (superadministrador o técnico).</summary>
+    /// <summary>Whether the identity is platform staff (super administrator or technician).</summary>
     public static bool IsStaff(ClaimsPrincipal principal) => SecurityDefaults.StaffRoles.Any(principal.IsInRole);
 
-    /// <summary>El id del usuario de la identidad, o null.</summary>
+    /// <summary>The identity's user id, or null.</summary>
     public static Guid? UserIdOf(ClaimsPrincipal principal)
         => Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue("sub"), out var id) ? id : null;
 }
 
 /// <summary>
-/// Pertenencia en modo Local (26/11/2026): una persona entra en un entorno si es miembro de su organización
-/// (<see cref="OrganizationMembers"/>); el personal de la plataforma entra en todos. Un cliente de la API de una organización
-/// solo en los de esa organización; uno de la plataforma, en los de su lista de entornos (la comprueba la API). Una
-/// organización bloqueada no deja entrar a nadie más que al personal de la plataforma.
+/// Membership in Local mode: a person gets into an environment if they are a member of its organization
+/// (<see cref="OrganizationMembers"/>); platform staff get into all of them. An organization's API client only gets into
+/// that organization's environments; a platform client, into those in its environment list (checked by the API). A
+/// blocked organization lets nobody in except platform staff.
 /// </summary>
 public sealed class OrganizationEnvironmentMembership(OrganizationMembers members, LicensingState state) : IEnvironmentMembership
 {
@@ -67,13 +67,13 @@ public sealed class OrganizationEnvironmentMembership(OrganizationMembers member
             return false;
         if (principal.HasClaim(c => c.Type == SecurityDefaults.ClientIdClaim))
             return ClientFits(principal, environment);
-        // Un enlace incrustado lleva la identidad de su cliente: la comprueba la API que lo firmó.
+        // An embed link carries its client's identity: the API that signed it checks it.
         if (EmbeddedPrincipal.IsEmbedded(principal))
             return true;
         return PlatformAdminCenterAccess.UserIdOf(principal) is { } userId && members.IsMember(userId, environment.CustomerCode);
     }
 
-    /// <summary>Un cliente de una organización solo entra en los entornos de esa organización.</summary>
+    /// <summary>An organization's client only gets into that organization's environments.</summary>
     public static bool ClientFits(ClaimsPrincipal principal, EnvironmentRuntime environment)
         => principal.FindFirst(DotFoundry.Runtime.Api.ApiService.OrganizationClaim)?.Value is not { Length: > 0 } organization
             || string.Equals(organization, environment.CustomerCode, StringComparison.OrdinalIgnoreCase);

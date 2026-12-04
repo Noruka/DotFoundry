@@ -1,37 +1,37 @@
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Añade campos a una tabla de otra extensión (o de la misma). La clase
-/// hereda de <see cref="TableExtension{TTable}"/> y declara sus propiedades con <see cref="FieldAttribute"/> igual que una
-/// tabla. Físicamente es una tabla compañera en el esquema de la extensión que la declara, con el mismo nombre que la
-/// tabla extendida y una fila por fila de esta (misma <c>SystemId</c>, borrado en cascada). En el código se accede con
-/// <c>row.Extension&lt;TExtension&gt;()</c>; en las páginas se coloca con <see cref="Pages.ExtendsPageAttribute"/>.
+/// Adds fields to a table of another extension (or the same one). The class inherits from
+/// <see cref="TableExtension{TTable}"/> and declares its properties with <see cref="FieldAttribute"/> like a table.
+/// Physically it is a companion table in the declaring extension's schema, with the same name as the extended table and
+/// one row per row of it (same <c>SystemId</c>, cascade delete). In code it is accessed with
+/// <c>row.Extension&lt;TExtension&gt;()</c>; on pages it is placed with <see cref="Pages.ExtendsPageAttribute"/>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ExtendsTableAttribute(Type tableType) : Attribute
 {
-    /// <summary>La tabla que se extiende.</summary>
+    /// <summary>The table being extended.</summary>
     public Type TableType { get; } = tableType;
 
-    /// <summary>Nombre físico de la tabla compañera; por defecto el de la tabla extendida.</summary>
+    /// <summary>Physical name of the companion table; defaults to the extended table's name.</summary>
     public string? Name { get; init; }
 }
 
 /// <summary>
-/// Base de los campos añadidos a una tabla (<see cref="ExtendsTableAttribute"/>). Es una <see cref="TableEntity"/>: tiene sus
-/// campos de sistema, sus ganchos (<c>OnInsert</c>, <c>OnValidate</c>…) y se consulta con LINQ como cualquier tabla; su
-/// <c>SystemId</c> es el de la fila extendida.
+/// Base of the fields added to a table (<see cref="ExtendsTableAttribute"/>). It is a <see cref="TableEntity"/>: it has
+/// its own system fields and triggers (<c>OnInsert</c>, <c>OnValidate</c>…) and is queried with LINQ like any table;
+/// its <c>SystemId</c> is the extended row's.
 /// </summary>
 public abstract class TableExtension : TableEntity
 {
     /// <summary>
-    /// Si la fila compañera existe ya en la base de datos (la cargó el framework) o es nueva (la creó
-    /// <see cref="TableEntity.Extension{TExtension}"/>). Lo mantiene el framework; decide entre insertar y actualizar.
+    /// Whether the companion row already exists in the database (loaded by the framework) or is new (created by
+    /// <see cref="TableEntity.Extension{TExtension}"/>). Maintained by the framework; decides between insert and update.
     /// </summary>
     public bool IsPersisted { get; set; }
 }
 
-/// <summary>Campos añadidos a la tabla <typeparamref name="TTable"/>.</summary>
+/// <summary>Fields added to the <typeparamref name="TTable"/> table.</summary>
 public abstract class TableExtension<TTable> : TableExtension where TTable : TableEntity
 {
 }

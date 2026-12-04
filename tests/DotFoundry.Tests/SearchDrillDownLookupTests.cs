@@ -10,10 +10,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Buscador de las listas, drill-down de los campos calculados y lookup con la lista completa (03/12/2026, puntos 4.1–4.3
-/// del repaso) sobre Acme y Fabrikam: la búsqueda en texto, números, fechas, enumerados y campos de extensión, junto a los
-/// filtros y en «borrar todas las que coinciden»; los filtros del drill-down; las listas por defecto y declaradas; y los
-/// errores del compilador <c>DF0140</c>–<c>DF0142</c>.
+/// List search, FlowField drill-down and lookup with the full list, over Acme and Fabrikam: searching text, numbers,
+/// dates, enums and extension fields, combined with filters and in "delete all matching"; drill-down filters; default
+/// and declared lists; and compiler errors <c>DF0140</c>–<c>DF0142</c>.
 /// </summary>
 public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixture<FleetTestEnvironment>
 {
@@ -44,18 +43,18 @@ public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixtur
         var customers = session.Table<Customer>();
         await SeedAsync(tables, customers);
 
-        // Texto: «contiene», sin distinguir mayúsculas, en cualquiera de los campos (con O).
+        // Text: "contains", case-insensitive, in any of the fields (OR).
         Assert.Equal(["SR01", "SR03"], await SearchAsync(tables, customers, "ALPHA"));
-        // Número y fecha: igualdad, solo si el texto es de ese tipo.
+        // Number and date: equality, only if the text is of that type.
         Assert.Equal(["SR01"], await SearchAsync(tables, customers, "4321"));
         Assert.Equal(["SR01"], await SearchAsync(tables, customers, "2024-03-15"));
-        // Enumerado: por su caption.
+        // Enum: by its caption.
         Assert.Equal(["SR02"], await SearchAsync(tables, customers, "hold"));
-        // El campo que añade Fabrikam.
+        // The field Fabrikam adds.
         Assert.Equal(["SR01"], await SearchAsync(tables, customers, "zelda"));
-        // Con los filtros, Y.
+        // With the filters, AND.
         Assert.Equal(["SR03"], await SearchAsync(tables, customers, "alpha", new ListFilter("Blocked", ListOperator.IsTrue)));
-        // Nada que coincida, nada; un calculado de la lista no se busca (Balance se ignora).
+        // Nothing matching, nothing; a list FlowField is not searched (Balance is ignored).
         Assert.Empty(await SearchAsync(tables, customers, "no such thing"));
         Assert.Equal(3, await tables.CountAsync(customers, [new ListFilter("No", ListOperator.StartsWith, "SR"), ListFilter.Search(Fields, " ")]));
     }
@@ -88,14 +87,14 @@ public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixtur
         await tables.SaveAsync(invoices, new SalesInvoice { No = "DD-2", CustomerNo = "DD01", Amount = 50, Open = false }, null);
         var customer = new Customer { No = "DD01" };
 
-        // Field = No: el número del cliente; Const = true: solo las abiertas.
+        // Field = No: the customer number; Const = true: open ones only.
         var balance = FlowFields.DrillDownFilters(customers.Field("Balance"), customer)!;
         Assert.Equal([new ListFilter("CustomerNo", ListOperator.Equals, "DD01")], balance);
         var open = FlowFields.DrillDownFilters(customers.Field("OpenAmount"), customer)!;
         Assert.Contains(new ListFilter("Open", ListOperator.Equals, true), open);
         var rows = await tables.ListAsync(invoices, new ListQuery { Filters = open });
         Assert.Equal(["DD-1"], rows.Items.Cast<SalesInvoice>().Select(i => i.No));
-        // Un campo guardado no tiene drill-down.
+        // A stored field has no drill-down.
         Assert.Null(FlowFields.DrillDownFilters(customers.Field("Name"), customer));
     }
 
@@ -108,20 +107,20 @@ public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixtur
         parent.Field("No").SetValue(row, "P1");
         var total = parent.Field("Total");
 
-        // Sin «Filter totals by», el FlowFilter no filtra (como el total).
+        // Without "Filter totals by", the FlowFilter does not filter (like the total).
         Assert.Equal([new ListFilter("ParentNo", ListOperator.Equals, "P1"), ListFilter.Of("Amount", "<>0")], FlowFields.DrillDownFilters(total, row)!);
         var scope = FlowScope.From(parent, [ListFilter.Of("DateFilter", "2026-01-01..2026-01-31")], DateTimeOffset.UtcNow);
         Assert.Contains(ListFilter.Of("Date", "2026-01-01..2026-01-31"), FlowFields.DrillDownFilters(total, row, scope)!);
-        // Sin valor en la fila, «vacío» (una igualdad con null no filtraría).
+        // No value in the row: "empty" (an equality with null would not filter).
         parent.Field("No").SetValue(row, null);
         Assert.Contains(new ListFilter("ParentNo", ListOperator.IsEmpty), FlowFields.DrillDownFilters(total, row)!);
 
-        // Las listas: la declarada, o la primera de la tabla.
+        // The lists: the declared one, or the table's first.
         var lines = model.Tables.Single(t => t.ClrType.Name == "Line");
         Assert.Equal("LineList", model.DrillDownPageFor(lines)!.ClrType.Name);
         Assert.Equal("LineLookup", model.LookupPageFor(lines)!.ClrType.Name);
         Assert.Equal("ParentList", model.LookupPageFor(parent)!.ClrType.Name);
-        // SearchIn y Searchable(false) llegan a la disposición.
+        // SearchIn and Searchable(false) reach the layout.
         Assert.Equal(["Name"], model.Pages.Single(p => p.ClrType.Name == "ParentList").Layout.SearchIn!.Select(p => p.Name));
         Assert.False(model.Pages.Single(p => p.ClrType.Name == "LineLookup").Layout.Searchable);
     }

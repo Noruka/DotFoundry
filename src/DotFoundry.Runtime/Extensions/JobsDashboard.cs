@@ -4,15 +4,14 @@ using Hangfire.Dashboard;
 namespace DotFoundry.Runtime.Extensions;
 
 /// <summary>
-/// Opciones del panel de Hangfire (<c>/jobs</c>). Por defecto Hangfire solo admite peticiones locales, y detrás del
-/// proxy de Coolify (con las cabeceras X-Forwarded-*) ninguna petición es local: el panel devolvía 401 sin cuerpo y la
-/// pestaña quedaba en blanco (Shiruka, 10/10/2026). Ahora el panel exige el rol que se le pasa (el administrador de
-/// la plataforma, con la cookie de sesión) y fuera de desarrollo es de solo lectura: se ven colas y trabajos, no se
-/// reencolan ni se borran.
+/// Options for the Hangfire dashboard (<c>/jobs</c>). By default Hangfire only accepts local requests, and behind a
+/// reverse proxy (with X-Forwarded-* headers) no request is local, so the dashboard returned an empty 401 and the tab
+/// stayed blank. The dashboard requires the given role (platform staff, with the session cookie) and outside development
+/// it is read-only: queues and jobs are visible but cannot be requeued or deleted.
 /// </summary>
 public static class JobsDashboard
 {
-    /// <summary>Las opciones del panel: lo abre quien tenga alguno de los roles (el personal de la plataforma, 26/11/2026).</summary>
+    /// <summary>The dashboard options: anyone with one of the roles (platform staff) can open it.</summary>
     public static DashboardOptions Options(bool readOnly, params string[] requiredRoles) => new()
     {
         DashboardTitle = "DotFoundry · Background jobs",

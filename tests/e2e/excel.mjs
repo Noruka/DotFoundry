@@ -1,16 +1,16 @@
-// Recorrido de Excel desde las listas (20/11/2026): la lista de clientes filtrada por la dirección (?No=XL*) se exporta
-// con su vista (solo las filas del filtro, cabecera con los captions y la hoja oculta _dotfoundry), un libro con un nombre
-// demasiado largo no importa nada y ofrece el mismo libro con la columna «Error», «Only check, do not import» no escribe y el libro
-// corregido añade una fila y cambia otra. Los libros se leen y se cambian con Python y openpyxl (en el contenedor de
-// desarrollo). Siembra con psql sus clientes XL1…XL3 (empresa Main) y los borra al terminar con el XL4 que importa.
-// Falla con cualquier error de consola o respuesta 4xx/5xx.
+// Excel from lists: the customer list filtered in the URL (?No=XL*) exports with its view (only the filtered rows,
+// a header with the captions and the hidden _dotfoundry sheet); a workbook with a name that is too long imports nothing
+// and offers the same workbook with an "Error" column; "Only check, do not import" writes nothing; the corrected
+// workbook adds one row and changes another. Workbooks are read and edited with Python and openpyxl (in the dev
+// container). Seeds customers XL1…XL3 (company Main) with psql and deletes them, plus the imported XL4, at the end.
+// Fails on any console error or 4xx/5xx response.
 import { chromium } from 'playwright';
 import { execSync, execFileSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -v ON_ERROR_STOP=1 -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
-// openpyxl: lee o cambia un libro. `edits` son [cabecera, fila, valor] (la fila 2 es la primera de datos).
+// openpyxl: reads or edits a workbook. `edits` are [header, row, value] (row 2 is the first data row).
 const python = (code, ...args) => execFileSync('python3', ['-I', '-c', code, ...args]).toString().trim();
 const readBook = (path) => JSON.parse(python(`
 import json, sys, openpyxl
@@ -49,7 +49,7 @@ const menu = async (item) => {
   await page.locator(`[data-action="${item}"]`).click();
 };
 const dialog = () => page.getByRole('dialog');
-// Importa un libro con las opciones por defecto («Add and update»); `validateOnly` marca la casilla del diálogo.
+// Imports a workbook with the default options ("Add and update"); `validateOnly` checks the dialog's checkbox.
 const importBook = async (path, validateOnly = false) => {
   await menu('excel-import');
   await dialog().locator('[data-action-file="excel-import"] input[type=file]').setInputFiles(path);
@@ -84,7 +84,7 @@ await step('a workbook with an error imports nothing and offers the file with th
   await importBook(wrong);
   await page.getByText('Nothing was imported').waitFor();
   await page.getByText(/Row 4: Name/).waitFor();
-  await page.waitForTimeout(500);   // la animación del diálogo
+  await page.waitForTimeout(500);   // the dialog animation
   await shot('excel-import-errors');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download the file with errors' }).click()]);
   const errorsFile = `${out}/excel-customers-errors.xlsx`;

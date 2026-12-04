@@ -95,7 +95,7 @@ public class SubscriptionList : ListPage<Subscription>
         foreach (var subscription in selected) subscription.AutoRenew = false;
     }
 
-    /// <summary>Lanza la facturación ahora en un job (el mismo que corre cada noche), en la empresa de la sesión.</summary>
+    /// <summary>Runs billing now as a job (the same one that runs nightly) in the session's company.</summary>
     [PageAction("Run billing now", Icon = "play", Area = ActionArea.Process, Confirm = "Bill every subscription due today?", Permission = "northwind_subscriptions.subscription_invoice:Insert")]
     public async Task RunBilling(ActionContext<Subscription> context, DotFoundry.Jobs.IJobScheduler jobs)
     {
@@ -237,7 +237,7 @@ public class SubscriptionInvoiceList : ListPage<SubscriptionInvoice>
             invoice.Status = InvoiceStatus.Paid;
             subscriptions.Add(invoice.SubscriptionNo);
         }
-        // Una suscripción «Past due» sin más facturas pendientes vuelve a estar al día.
+        // A "Past due" subscription with no other unpaid invoices is current again.
         foreach (var subscription in context.Data.Query<Subscription>().Where(s => subscriptions.Contains(s.No) && s.Status == SubscriptionStatus.PastDue).ToList())
             if (!context.Data.Query<SubscriptionInvoice>().Any(i => i.SubscriptionNo == subscription.No && i.Status == InvoiceStatus.Issued))
                 subscription.Status = SubscriptionStatus.Active;
@@ -281,7 +281,7 @@ public class SubscriptionInvoiceCard : CardPage<SubscriptionInvoice>
     }
 }
 
-// ---- La cuenta del CRM con sus suscripciones (extensión de página) ----
+// ---- The CRM account with its subscriptions (page extension) ----
 
 [ExtendsPage(typeof(AccountCard))]
 public class AccountCardSubscriptions : PageExtension<Account>
@@ -315,7 +315,7 @@ public class AccountSubscriptionsPart : ListPartPage<Subscription>
     }
 }
 
-// ---- Permisos ----
+// ---- Permissions ----
 
 [PermissionSet("NW-BILLING", "Northwind Subscriptions: billing")]
 public sealed class BillingPermissions : PermissionSetDefinition
@@ -331,7 +331,7 @@ public sealed class PlanReadPermissions : PermissionSetDefinition
     protected override void Build(PermissionSetBuilder permissions) => permissions.Table<Plan>(TablePermission.Read).Page<PlanList>().Page<PlanCard>();
 }
 
-// ---- Role Center de facturación ----
+// ---- Billing Role Center ----
 
 [Caption("MRR")]
 public class MrrCue : CueWidget<Subscription>

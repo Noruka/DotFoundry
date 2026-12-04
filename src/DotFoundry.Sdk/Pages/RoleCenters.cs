@@ -1,16 +1,15 @@
 namespace DotFoundry.Pages;
 
 /// <summary>
-/// Página de inicio de un perfil: una rejilla de widgets (indicadores, listas,
-/// gráficos y enlaces) que la extensión declara con una disposición por defecto y que cada usuario puede cambiar a su
-/// gusto. Se identifica por su nombre completo de tipo; no hay ids numéricos. Un <see cref="ProfileAttribute"/> sobre la
-/// clase crea su perfil al arrancar.
+/// Home page of a profile: a grid of widgets (cues, lists, charts and links) that the extension declares with a default
+/// layout and that each user can rearrange. It is identified by its full type name; there are no numeric ids. A
+/// <see cref="ProfileAttribute"/> on the class creates its profile at startup.
 /// </summary>
 public abstract class RoleCenter
 {
     protected abstract void Build(RoleCenterBuilder roleCenter);
 
-    /// <summary>Ejecuta <c>Build</c> y devuelve la disposición por defecto; la llama el compilador de metadatos.</summary>
+    /// <summary>Runs <c>Build</c> and returns the default layout; called by the metadata compiler.</summary>
     public RoleCenterLayout BuildLayout()
     {
         var builder = new RoleCenterBuilder();
@@ -20,20 +19,20 @@ public abstract class RoleCenter
 }
 
 /// <summary>
-/// Perfil: un código, un nombre y el Role Center que abre. Cada usuario tiene un perfil asignado
-/// (si no, el perfil por defecto). Las filas se crean en <c>dotfoundry.profile</c> la primera vez que se ve la extensión; después
-/// el administrador las edita desde la lista de perfiles y no se sobrescriben.
+/// Profile: a code, a name and the Role Center it opens. Each user has an assigned profile (otherwise, the default
+/// profile). The rows are created in <c>dotfoundry.profile</c> the first time the extension is seen; after that the
+/// administrator edits them from the profiles list and they are not overwritten.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ProfileAttribute(string code) : Attribute
 {
-    /// <summary>Código del perfil (<c>SALES MANAGER</c>), único en el tenant.</summary>
+    /// <summary>Profile code (<c>SALES MANAGER</c>), unique in the tenant.</summary>
     public string Code { get; } = code;
 
-    /// <summary>Nombre visible; por defecto el caption del Role Center.</summary>
+    /// <summary>Display name; by default the Role Center's caption.</summary>
     public string? Caption { get; init; }
 
-    /// <summary>Perfil de los usuarios sin perfil asignado. Si varios lo piden, gana el primero en crearse.</summary>
+    /// <summary>Profile of users without an assigned profile. If several ask for it, the first one created wins.</summary>
     public bool IsDefault { get; init; }
 }
 
@@ -43,7 +42,7 @@ public sealed class RoleCenterBuilder
 
     internal RoleCenterBuilder() { }
 
-    /// <summary>Añade un widget. Sin <see cref="WidgetPlacementBuilder.At"/> se coloca a continuación del anterior, de izquierda a derecha.</summary>
+    /// <summary>Adds a widget. Without <see cref="WidgetPlacementBuilder.At"/> it is placed after the previous one, left to right.</summary>
     public WidgetPlacementBuilder Widget<TWidget>() where TWidget : Widget
     {
         var placement = new WidgetPlacementBuilder(typeof(TWidget));
@@ -54,7 +53,7 @@ public sealed class RoleCenterBuilder
     internal RoleCenterLayout ToLayout() => new(_widgets.Select(w => w.ToPlacement()).ToList());
 }
 
-/// <summary>Posición y tamaño de un widget en la rejilla de 12 columnas; cada método devuelve el mismo objeto para encadenar.</summary>
+/// <summary>Position and size of a widget in the 12-column grid; each method returns the same object for chaining.</summary>
 public sealed class WidgetPlacementBuilder
 {
     internal WidgetPlacementBuilder(Type widgetType) => WidgetType = widgetType;
@@ -65,7 +64,7 @@ public sealed class WidgetPlacementBuilder
     internal int? ColumnSpan { get; private set; }
     internal int? RowSpan { get; private set; }
 
-    /// <summary>Columna (1 a 12) y fila (desde 1) donde empieza; sin ella se coloca a continuación del widget anterior.</summary>
+    /// <summary>Column (1 to 12) and row (from 1) where it starts; without it, it is placed after the previous widget.</summary>
     public WidgetPlacementBuilder At(int column, int row)
     {
         Column = Math.Clamp(column, 1, RoleCenterDefaults.Columns);
@@ -73,7 +72,7 @@ public sealed class WidgetPlacementBuilder
         return this;
     }
 
-    /// <summary>Ancho en columnas (1 a 12) y alto en filas; sin él, el tamaño por defecto de su tipo de widget.</summary>
+    /// <summary>Width in columns (1 to 12) and height in rows; without it, the default size of its widget type.</summary>
     public WidgetPlacementBuilder Size(int columns, int rows)
     {
         ColumnSpan = Math.Clamp(columns, 1, RoleCenterDefaults.Columns);
@@ -84,20 +83,20 @@ public sealed class WidgetPlacementBuilder
     internal WidgetPlacement ToPlacement() => new(WidgetType, Column, Row, ColumnSpan, RowSpan);
 }
 
-/// <summary>Un widget en la disposición por defecto; lo que falte lo completa el compilador de metadatos con los tamaños del widget.</summary>
+/// <summary>A widget in the default layout; the metadata compiler fills in anything missing with the widget's sizes.</summary>
 public sealed record WidgetPlacement(Type WidgetType, int? Column, int? Row, int? ColumnSpan, int? RowSpan);
 
-/// <summary>Resultado inmutable de <c>Build</c>: los widgets del Role Center en el orden declarado.</summary>
+/// <summary>Immutable result of <c>Build</c>: the Role Center's widgets in declaration order.</summary>
 public sealed record RoleCenterLayout(IReadOnlyList<WidgetPlacement> Widgets);
 
 public static class RoleCenterDefaults
 {
-    /// <summary>Columnas de la rejilla (en pantallas medianas y pequeñas la UI las reduce).</summary>
+    /// <summary>Grid columns (the UI reduces them on medium and small screens).</summary>
     public const int Columns = 12;
 
-    /// <summary>Alto de una fila de la rejilla en píxeles.</summary>
+    /// <summary>Height of a grid row in pixels.</summary>
     public const int RowHeight = 40;
 
-    /// <summary>Separación entre widgets en píxeles.</summary>
+    /// <summary>Gap between widgets in pixels.</summary>
     public const int Gap = 12;
 }

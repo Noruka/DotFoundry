@@ -8,9 +8,10 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Platform;
 
 /// <summary>
-/// Extensiones del entorno como página de la plataforma (15/10/2026):
-/// la lista de paquetes subidos o descargados de una galería (03/12/2026: «Extension gallery», «Check for updates», «Update»), con «Upload» (pide el .nupkg), «Install», «Uninstall», «Validate» y el informe de
-/// validación. Se relee sola mientras un paquete se valida. Solo para administradores (<see cref="ExtensionPackageSource"/>).
+/// The environment's extensions as a platform page: the list of packages uploaded or downloaded from a gallery ("Extension
+/// gallery", "Check for updates", "Update"), with "Upload" (asks for the .nupkg), "Install", "Uninstall", "Validate" and
+/// the validation report. Reloads itself while a package is being validated. Administrators only
+/// (<see cref="ExtensionPackageSource"/>).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Extensions")]
 public class ExtensionPackageList : ListPage<ExtensionPackage>
@@ -71,7 +72,7 @@ public class ExtensionPackageList : ListPage<ExtensionPackage>
     [PageAction("Validation report", Icon = "file-text", Area = ActionArea.Reports, Enabled = nameof(HasReport))]
     public void Report(ExtensionPackage package, ActionContext<ExtensionPackage> context) => ExtensionPackageActions.ShowReport(package, context);
 
-    /// <summary>Las validaciones son operaciones de la plataforma: se ven en el centro de administración (26/11/2026).</summary>
+    /// <summary>Validations are platform operations: they are shown in the admin center.</summary>
     [PageAction("Operations", Icon = "clock", Area = ActionArea.Navigation, Tooltip = "Validations and other platform operations, in the admin center.")]
     public void Jobs(ActionContext<ExtensionPackage> context) => context.Hyperlink("/admin/operations");
 
@@ -137,7 +138,7 @@ public class ExtensionPackageCard : CardPage<ExtensionPackage>
     public bool CanUpdate(ExtensionPackage package) => ExtensionPackageActions.CanUpdate(package);
 }
 
-/// <summary>Lo que hacen las acciones de la lista y de la ficha de extensiones.</summary>
+/// <summary>What the extension list and card actions do.</summary>
 internal static class ExtensionPackageActions
 {
     public static bool Pending(ExtensionPackage package) => package.Status is PackageStatus.Uploaded or PackageStatus.Validating;
@@ -178,9 +179,9 @@ internal static class ExtensionPackageActions
 }
 
 /// <summary>
-/// El origen de los paquetes: no se insertan a mano (se suben con «Upload») ni se editan; borrar pasa por
-/// <see cref="ExtensionPackageService.DeleteAsync"/> (un paquete instalado no se borra). Para el personal de la plataforma y los propietarios de la organización del
-/// entorno (Shiruka, 26/11/2026: las extensiones siguen por entorno).
+/// The package source: packages are not inserted manually (they are uploaded with "Upload") or edited; deleting goes
+/// through <see cref="ExtensionPackageService.DeleteAsync"/> (an installed package cannot be deleted). For platform staff
+/// and the owners of the environment's organization (extensions are per environment).
 /// </summary>
 public sealed class ExtensionPackageSource(ExtensionPackageService packages, IAdminCenterAccess access, EnvironmentAccessor session) : TableSource<ExtensionPackage>
 {

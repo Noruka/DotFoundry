@@ -12,17 +12,17 @@ const shot = (n) => page.screenshot({ path: `${(process.env.OUT ?? 'out')}/${n}.
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
-// El inicio es el Role Center del perfil (Sales Manager, el de la muestra).
-// Sin perfil elegido, el inicio es el del administrador (información técnica del entorno), aunque Acme esté instalado.
+// Home is the profile's Role Center. With no profile chosen, home is the administrator's (environment technical info),
+// even with Acme installed.
 await step('home', async () => { await page.goto(base + '/'); await page.getByRole('heading', { name: 'Platform Administrator', level: 1 }).waitFor(); });
 await step('open list', async () => { await page.goto(base + '/customers'); await page.getByRole('heading', { name: 'Customers' }).waitFor(); await page.waitForTimeout(1500); await shot('01-list-empty'); });
 await step('new card', async () => {
   await page.getByRole('button', { name: 'New' }).click();
   await page.getByRole('heading', { name: 'New customer' }).waitFor(); await page.waitForTimeout(400);
-  // Guardado automático (Shiruka, 10/10 y 17/10/2026): la fila nueva se inserta al salir del campo clave y la dirección
-  // pasa a la de la fila; los cambios siguientes quedan en el registro hasta salir de la página.
+  // Autosave: the new row is inserted when leaving the key field and the URL switches to the row's; later changes stay
+  // on the record until the page is left.
   await fillField('No', 'C001');
   await page.getByText('Row created.').waitFor();
   await page.waitForURL(/\/customers\/C001$/);
@@ -33,7 +33,7 @@ await step('new card', async () => {
   await shot('03-card-saved');
 });
 await step('select an enum option', async () => {
-  // El desplegable (Kind) devuelve texto y la ficha lo convierte al enum; antes rompía el circuito (Shiruka, 10/10/2026).
+  // The dropdown (Kind) returns text and the card converts it to the enum.
   const layer = page.locator('[data-card]');
   await layer.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Person' }).click();
@@ -43,14 +43,14 @@ await step('select an enum option', async () => {
   await layer.locator('[data-save-state="pending"]').waitFor();
 });
 await step('validation error', async () => {
-  const field = page.getByLabel('Credit Limit', { exact: true });   // «Filter Credit Limit» de la lista de debajo también casa
+  const field = page.getByLabel('Credit Limit', { exact: true });   // the list's "Filter Credit Limit" below also matches
   const typeCredit = async (text) => { await field.click(); await page.waitForTimeout(200); await field.press('Control+A'); await field.pressSequentially(text, { delay: 40 }); await page.waitForTimeout(800); await field.press('Tab'); await page.waitForTimeout(400); };
   await typeCredit('-5');
   await page.getByText('The credit limit cannot be negative.').waitFor();
   await shot('04-card-validation');
   await typeCredit('2500');
   await page.getByText('The credit limit cannot be negative.').waitFor({ state: 'detached' });
-  // Salir de la página escribe lo pendiente: nombre, correo, tipo y límite de crédito.
+  // Leaving the page writes pending changes: name, email, kind and credit limit.
   await page.locator('[data-card]').getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
   await page.locator('tbody tr').filter({ hasText: 'Ana García' }).getByText('ana@example.com').waitFor();
@@ -97,8 +97,8 @@ await step('filter contains', async () => {
   await shot('08-list-filtered');
 });
 await step('open row', async () => {
-  // Pulsar la fila solo la selecciona (Shiruka, 11/10/2026): la ficha se abre desde el enlace de la clave y navega a su
-  // dirección legible; Back vuelve a la lista.
+  // Clicking the row only selects it: the card opens from the key link and navigates to its readable address; Back
+  // returns to the list.
   await page.locator('tbody tr').filter({ hasText: 'Contoso' }).getByText('C003', { exact: true }).click();
   await page.waitForURL(/\/customers\/C003$/);
   const layer = page.locator('[data-card]');
@@ -122,7 +122,7 @@ await step('command palette', async () => {
   await page.keyboard.press('Control+K');
   await page.getByPlaceholder('Type a page name or a command…').fill('cust');
   await page.getByRole('option', { name: /^Customers/ }).first().waitFor();
-  // Las fichas no tienen categoría de uso y no salen en el buscador.
+  // Cards have no usage category and do not show in search.
   if (await page.getByRole('option', { name: /Customer Card/ }).count()) throw new Error('card page listed in the palette');
   await shot('11-palette');
   await page.keyboard.press('Escape');

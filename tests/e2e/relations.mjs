@@ -1,7 +1,7 @@
-// Recorrido de relaciones y campos calculados: una factura elige su cliente en el desplegable con búsqueda (TableRelation),
-// el nombre del cliente llega como campo calculado (Lookup), la lista de clientes muestra saldo y número de facturas
-// (Sum, Count) y la clave foránea impide borrar un cliente con facturas. Parte de un tenant con dos clientes de prueba
-// (ver el insert de abajo) y deja la factura creada. Capturas en claro y oscuro.
+// Relations and FlowFields: an invoice picks its customer in the searchable dropdown (TableRelation), the customer
+// name arrives as a FlowField (Lookup), the customer list shows balance and invoice count (Sum, Count), and the foreign
+// key prevents deleting a customer with invoices. Starts from a tenant with two test customers (see the insert below)
+// and leaves the created invoice. Screenshots in light and dark.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
@@ -13,7 +13,7 @@ const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
 let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
@@ -22,10 +22,10 @@ const fillField = async (id, text) => { const f = page.locator('#field-' + id); 
 const layers = () => page.locator('[data-card]');
 const invoices = base + '/sales-invoices';
 const customers = base + '/customers';
-// Datos de partida (psql -d dotfoundry_env_default_production, la base de datos del entorno por defecto; empresa Main):
+// Seed data (psql -d dotfoundry_env_default_production, the default environment's database; company Main):
 //   insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by)
-//   values ('Main', 'R100', 'Relación Uno S.L.', 1000, false, 0, gen_random_uuid(), now(), gen_random_uuid(), now(), gen_random_uuid()),
-//          ('Main', 'R101', 'Relación Dos S.A.', 1000, false, 0, gen_random_uuid(), now(), gen_random_uuid(), now(), gen_random_uuid());
+//   values ('Main', 'R100', 'Relation One Ltd', 1000, false, 0, gen_random_uuid(), now(), gen_random_uuid(), now(), gen_random_uuid()),
+//          ('Main', 'R101', 'Relation Two Inc', 1000, false, 0, gen_random_uuid(), now(), gen_random_uuid(), now(), gen_random_uuid());
 
 await step('new invoice: the customer is chosen in a searchable lookup', async () => {
   await page.goto(invoices);
@@ -40,35 +40,35 @@ await step('new invoice: the customer is chosen in a searchable lookup', async (
   await search.waitFor();
   await page.getByRole('option', { name: /R100/ }).waitFor();
   await search.fill('dos');
-  // La búsqueda va al servidor tras una pausa de 500 ms.
+  // The search hits the server after a 500 ms pause.
   await page.getByRole('option', { name: /R100/ }).waitFor({ state: 'detached' });
-  await page.getByRole('option', { name: /R101 · Relación Dos/ }).waitFor();
+  await page.getByRole('option', { name: /R101 · Relation Two/ }).waitFor();
   if (await page.getByRole('option').count() !== 1) throw new Error('options after search: ' + await page.getByRole('option').count());
   await shot('relations-lookup-light');
   await page.getByRole('option', { name: /R101/ }).click();
   await lookup.getByText(/R101/).waitFor();
 });
 await step('calculated customer name is read-only and filled after save', async () => {
-  // Un calculado de solo lectura no tiene editor: es texto o, con su lista, un enlace de drill-down (03/12/2026).
+  // A read-only FlowField has no editor: it is text or, when it has a list, a drill-down link.
   const name = layers().first().locator('#field-CustomerName');
   if ((await name.getAttribute('data-readonly')) !== 'true') throw new Error('CustomerName is editable');
-  // La clave se completó antes de elegir el cliente: el primer intento de insertar falló por la relación y, al elegirlo, se insertó.
+  // The key was complete before the customer was picked: the first insert failed on the relation and succeeded once picked.
   await page.getByText('Row created.').waitFor();
   await layers().first().locator('#field-Amount').fill('250');
   await layers().first().locator('#field-Amount').press('Tab');
   await layers().first().locator('[data-save-state="pending"]').waitFor();
-  // Recargar escribe antes lo pendiente (como al salir) y vuelve a leer la fila con sus calculados.
+  // Reloading writes pending changes first (as leaving does) and rereads the row with its FlowFields.
   await layers().first().getByRole('button', { name: 'Reload' }).click();
   await layers().first().locator('[data-save-state="saved"]').waitFor();
   await page.waitForTimeout(500);
   const value = await layers().first().locator('#field-CustomerName').innerText();
-  if (!value.includes('Relación Dos')) throw new Error('CustomerName = ' + JSON.stringify(value));
+  if (!value.includes('Relation Two')) throw new Error('CustomerName = ' + JSON.stringify(value));
   await shot('relations-invoice-light');
   await page.goBack();
   await layers().first().waitFor({ state: 'detached' });
 });
 await step('invoice list shows the lookup column', async () => {
-  await page.locator('tbody tr').filter({ hasText: 'INV-R1' }).getByText('Relación Dos S.A.').waitFor();
+  await page.locator('tbody tr').filter({ hasText: 'INV-R1' }).getByText('Relation Two Inc').waitFor();
 });
 await step('customer list shows balance and invoice count computed in the same query', async () => {
   await page.goto(customers);
@@ -84,7 +84,7 @@ await step('customer list shows balance and invoice count computed in the same q
 });
 await step('sorting by a calculated column goes to SQL', async () => {
   const header = page.getByRole('columnheader', { name: /Balance/ }).getByText('Balance', { exact: true });
-  // Con todas las columnas de Acme la cabecera es estrecha y el asa de redimensionar tapa el final del texto: se pulsa al principio.
+  // With all of Acme's columns the header is narrow and the resize handle covers the end of the text: click its start.
   await header.click({ position: { x: 2, y: 4 } }); await page.waitForTimeout(600);
   await header.click({ position: { x: 2, y: 4 } }); await page.waitForTimeout(800);
   const first = (await page.locator('tbody tr').first().innerText()).split('\t').map(c => c.trim()).filter(Boolean)[0];
@@ -93,11 +93,11 @@ await step('sorting by a calculated column goes to SQL', async () => {
 await step('card shows the statistics group read-only', async () => {
   await page.locator('tbody tr').filter({ hasText: 'R101' }).locator('td').nth(1).click();
   await layers().first().getByRole('heading', { name: 'R101' }).waitFor();
-  // El grupo Statistics es un FastTab que llega plegado (Collapsed()): se abre para ver sus campos.
+  // The Statistics group is a FastTab that starts collapsed (Collapsed()): expand it to see its fields.
   await layers().first().locator('[data-group="Statistics"] button[aria-expanded]').first().click();
   const balance = layers().first().locator('#field-Balance');
   await balance.waitFor();
-  // Balance y Open Amount son calculados de solo lectura: se pintan sin editor, como enlace a las facturas (drill-down).
+  // Balance and Open Amount are read-only FlowFields: rendered without an editor, as a drill-down link to the invoices.
   if (!(await balance.getAttribute('data-readonly'))) throw new Error('Balance is editable');
   if ((await layers().first().locator('#field-OpenAmount').getAttribute('data-readonly')) !== 'true') throw new Error('Open Amount is editable');
   const value = await balance.innerText();
@@ -106,7 +106,7 @@ await step('card shows the statistics group read-only', async () => {
   await shot('relations-card-light');
 });
 await step('a customer with invoices cannot be deleted (foreign key)', async () => {
-  // La barra de la ficha: el ListPart de contactos tiene su propio «Delete».
+  // The card bar: the contacts ListPart has its own "Delete".
   await layers().first().getByRole('group', { name: 'Customer Card actions' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await page.locator('[role="dialog"], [role="alertdialog"]').filter({ hasText: 'This row will be deleted.' }).last().getByRole('button', { name: 'Delete' }).click();
   await page.getByText(/cannot be deleted because Sales Invoice rows still refer to it/).waitFor();

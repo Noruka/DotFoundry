@@ -8,7 +8,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>El valor anterior de una fila en ganchos y suscriptores (<c>IDataContext.OriginalAsync</c>; punto 13).</summary>
+/// <summary>The previous value of a row in hooks and subscribers (<c>IDataContext.OriginalAsync</c>).</summary>
 public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Source = """
@@ -38,7 +38,7 @@ public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixt
 
         public class PriceEvents
         {
-            // Después de escribir la base ya tiene el valor nuevo: el anterior sale de la foto del guardado.
+            // After writing, the database already has the new value: the previous one comes from the save snapshot.
             [DotFoundry.Events.EventSubscriber(typeof(Item), DotFoundry.Events.TableEvent.OnAfterModify)]
             public async System.Threading.Tasks.Task Log(Item item, IDataContext data, System.Threading.CancellationToken cancellationToken)
             {
@@ -68,13 +68,13 @@ public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         item.Field("ItemColor.Color").SetValue(row, "red");
         var saved = await tables.SaveAsync(item, row, null);
 
-        // La ficha guarda una fila suelta: el valor anterior sale de la base, también el de la compañera.
+        // The card saves a detached row: the previous value comes from the database, the companion's too.
         item.Field("Price").SetValue(saved.Entity, 12m);
         item.Field("ItemColor.Color").SetValue(saved.Entity, "blue");
         saved = await tables.SaveAsync(item, saved.Entity, saved.Version);
         Assert.Equal("10", item.Field("SeenBefore").GetValue(saved.Entity));
 
-        // Una fila leída y cambiada en una acción: el valor anterior es lo que se leyó.
+        // A row read and changed in an action: the previous value is what was read.
         var factory = session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
         await using (var scope = await UnitOfWorkScope.BeginAsync(factory))
         {
@@ -102,7 +102,7 @@ public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         context.Data.Add(note);
         Assert.Null(await context.Data.OriginalAsync(note));
         await context.SaveChangesAsync();
-        // Suelta y ya guardada: la de la base.
+        // Detached and already saved: the database's value.
         context.ChangeTracker.Clear();
         Assert.NotNull(await context.Data.OriginalAsync(note));
     }
@@ -110,7 +110,7 @@ public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixt
 
 internal static class DataContextQueryExtensions
 {
-    /// <summary>La consulta de <see cref="DataContext"/> sobre una tabla conocida solo por sus metadatos.</summary>
+    /// <summary>The <see cref="DataContext"/> query over a table known only by its metadata.</summary>
     public static IQueryable<TableEntity> QueryOf(this DataContext data, DotFoundry.Metadata.TableMetadata table)
         => (IQueryable<TableEntity>)typeof(DataContext).GetMethod(nameof(DataContext.Query), Type.EmptyTypes)!.MakeGenericMethod(table.ClrType).Invoke(data, null)!;
 }

@@ -5,7 +5,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Crm;
 
-// ---- Contactos ----
+// ---- Contacts ----
 
 [Page(UsageCategory.Lists), Caption("Contacts")]
 public class ContactList : ListPage<Contact>
@@ -24,7 +24,7 @@ public class ContactList : ListPage<Contact>
         list.OrderBy(c => c.Name);
     }
 
-    /// <summary>Baja de comunicaciones comerciales (RGPD) de los contactos seleccionados.</summary>
+    /// <summary>Opts the selected contacts out of marketing communications (GDPR).</summary>
     [PageAction("Opt out", Icon = "mail-x", Confirm = "Stop marketing e-mails to {count} contact(s)?", Group = "Privacy")]
     public void OptOut(IQueryable<Contact> selected)
     {
@@ -69,15 +69,15 @@ public class AccountContactsPart : ListPartPage<Contact>
     }
 }
 
-// ---- Oportunidades ----
+// ---- Opportunities ----
 
-/// <summary>Un evento de integración que publica el CRM al ganar una oportunidad; Suscripciones lo escucha para abrir una prueba.</summary>
+/// <summary>Integration event the CRM publishes when an opportunity is won; Subscriptions subscribes to it to start a trial.</summary>
 public sealed record OpportunityWon(string OpportunityNo, string AccountNo, decimal Amount) : IIntegrationEvent;
 
 [Page(UsageCategory.Lists), Caption("Opportunities")]
 public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunity>
 {
-    /// <summary>Días que faltan para el cierre previsto (negativos si ya pasó), calculados por fila al cargar la lista.</summary>
+    /// <summary>Days left to the expected close (negative when past), computed per row as the list loads.</summary>
     [PageVariable, Caption("Days to Close")]
     public int? DaysToClose { get; set; }
 
@@ -100,15 +100,15 @@ public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunit
         list.Variable(() => DaysToClose).Width(120);
         list.Column(o => o.Owner);
         list.FilterField(o => o.Closed);
-        // En «Edit list» una oportunidad cerrada no se cambia (el servidor también lo comprueba).
+        // In "Edit list" a closed opportunity cannot be changed (the server checks it too).
         list.Editable(o => !o.Closed);
         list.View("Open", v => v.Where(o => o.Closed, "No"));
         list.View("Overdue", v => v.Where(o => o.Closed, "No").Where(o => o.ExpectedClose, "..t-1D"));
         list.View("Closing this month", v => v.Where(o => o.Closed, "No").Where(o => o.ExpectedClose, "-CM..CM"));
         list.CardPage<OpportunityCard>();
         list.OrderBy(o => o.ExpectedClose);
-        // Debajo de la tabla (25/11/2026), lo de la oportunidad seleccionada en una fila: sus actividades y un resumen, lado a
-        // lado; en el panel izquierdo, las estadísticas de su cuenta.
+        // Below the table, a row for the selected opportunity: its activities and a summary side by side; the left pane
+        // shows its account statistics.
         list.Content(c => c.Row("Selected", r =>
         {
             r.Part<OpportunityActivitiesPart>().Caption("Activities").Span(8).Link<Activity>(a => a.OpportunityNo, o => o.No);
@@ -148,8 +148,8 @@ public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunit
 }
 
 /// <summary>
-/// El embudo de ventas como tablero (punto 5): una columna por etapa; soltar una tarjeta en otra etapa la valida como la
-/// ficha (la probabilidad y el ponderado la siguen). Negociación admite como mucho 8 oportunidades a la vez.
+/// The sales pipeline as a board: one column per stage; dropping a card on another stage validates it as the card page
+/// does (probability and weighted amount follow). Negotiation holds at most 8 opportunities at a time.
 /// </summary>
 [Page(UsageCategory.Tasks), Caption("Sales Pipeline")]
 public class OpportunityPipeline : KanbanPage<Opportunity>
@@ -167,8 +167,8 @@ public class OpportunityPipeline : KanbanPage<Opportunity>
 }
 
 /// <summary>
-/// Las oportunidades de quien la abre (03/12/2026, <see cref="IOnOpenPage"/>): el filtro del comercial está oculto y no se
-/// quita; el de «abiertas» se ve en la columna y se puede quitar.
+/// The opportunities of the user who opens the page (<see cref="IOnOpenPage"/>): the owner filter is hidden and cannot be
+/// removed; the "open" filter shows on its column and can be removed.
 /// </summary>
 [Page(UsageCategory.Lists), Caption("My Opportunities")]
 public class MyOpportunityList : ListPage<Opportunity>, IOnOpenPage
@@ -195,15 +195,15 @@ public class MyOpportunityList : ListPage<Opportunity>, IOnOpenPage
 }
 
 /// <summary>
-/// La ficha de una oportunidad, con los triggers de página (03/12/2026): una nueva nace del comercial que la crea y con el
-/// cierre previsto a un mes (<see cref="IOnNewRecord{TEntity}"/>); al salir sin importe pregunta
-/// (<see cref="IOnQueryClosePage{TEntity}"/>); el título se propone con «…» (<c>AssistEdit</c>); la vista compacta es estado
-/// de la página (<see cref="PageStateAttribute"/>) que esconde las actividades pendientes.
+/// Opportunity card with page triggers: a new one belongs to the user who creates it and closes in a month
+/// (<see cref="IOnNewRecord{TEntity}"/>); leaving with no amount asks first (<see cref="IOnQueryClosePage{TEntity}"/>);
+/// the title is suggested with "…" (<c>AssistEdit</c>); the compact view is page state
+/// (<see cref="PageStateAttribute"/>) that hides the open activities.
 /// </summary>
 [Page, Caption("Opportunity Card")]
 public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunity>, IOnNewRecord<Opportunity>, IOnQueryClosePage<Opportunity>
 {
-    /// <summary>La vista compacta: se conserva mientras la ficha está abierta.</summary>
+    /// <summary>Compact view; kept while the card is open.</summary>
     [PageState]
     public bool Compact { get; set; }
 
@@ -220,7 +220,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
     public async Task<bool> OnQueryClosePageAsync(Opportunity? opportunity, PageContext context)
         => opportunity is not { Closed: false, Amount: 0 } || await context.ConfirmAsync(T("This opportunity has no amount. Leave it like this?"), false);
 
-    /// <summary>El «…» del título: tres propuestas a partir de la cuenta.</summary>
+    /// <summary>The title's "…" button: three suggestions based on the account.</summary>
     public async Task SuggestTitle(Opportunity opportunity, PageContext context)
     {
         var account = (await context.Data.FindAsync<Account>(opportunity.AccountNo))?.Name ?? opportunity.AccountNo;
@@ -235,7 +235,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
     [PageAction("Full view", Icon = "maximize-2", Visible = nameof(IsCompact))]
     public void FullView() => Compact = false;
 
-    /// <summary>Mover a otra etapa eligiéndola en un menú a mitad de la acción.</summary>
+    /// <summary>Moves to another stage picked from a menu in the middle of the action.</summary>
     [PageAction("Move to stage", Icon = "list-ordered", Permission = "Modify", Enabled = nameof(IsOpen))]
     public async Task MoveToStage(Opportunity opportunity, ActionContext<Opportunity> context)
     {
@@ -246,19 +246,19 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
     [PageVariable, Caption("Open Activities")]
     public int OpenActivities { get; set; }
 
-    /// <summary>Lee otra tabla por fila (la ficha solo tiene una): las actividades pendientes de la oportunidad.</summary>
+    /// <summary>Reads another table per row (the card has only one): the opportunity's open activities.</summary>
     public Task OnAfterGetRecordAsync(Opportunity opportunity, RecordContext context)
     {
         OpenActivities = context.Data.Query<Activity>().Count(a => a.OpportunityNo == opportunity.No && !a.Done);
         return Task.CompletedTask;
     }
 
-    /// <summary>Solo una oportunidad abierta se puede ganar.</summary>
+    /// <summary>Only an open opportunity can be won.</summary>
     public bool IsOpen(Opportunity opportunity) => !opportunity.Closed;
 
     protected override void Build(CardBuilder<Opportunity> card)
     {
-        // Una oportunidad cerrada es de solo lectura (el Editable de la página); el servidor rechaza el cambio.
+        // The server rejects changes to a closed opportunity as well.
         card.Editable(o => !o.Closed, "This opportunity is closed and can no longer be changed.");
         card.Group("General", g =>
         {
@@ -286,7 +286,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
     [PageAction("Mark as won", Icon = "trophy", Promoted = true, Permission = "Modify", Enabled = nameof(IsOpen))]
     public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> context, IEventPublisher events)
     {
-        // Una pregunta a mitad de la acción, antes de escribir nada (después ya no se puede).
+        // Ask before writing anything: a confirmation is no longer possible after the first write.
         if (opportunity.Amount == 0 && !await context.ConfirmAsync(T("The opportunity has no amount. Mark it as won anyway?"), false))
             return;
         await OpportunityClosing.WinAsync([opportunity], context, events);
@@ -310,10 +310,10 @@ public class AccountOpportunitiesPart : ListPartPage<Opportunity>
     }
 }
 
-/// <summary>Cierre de oportunidades compartido por la lista y la ficha: cierra, avisa y publica <see cref="OpportunityWon"/>.</summary>
+/// <summary>Opportunity closing shared by the list and the card: closes, reports and publishes <see cref="OpportunityWon"/>.</summary>
 internal static class OpportunityClosing
 {
-    /// <summary>Cierra como perdidas las que siguen abiertas, con la fecha de cierre de las opciones.</summary>
+    /// <summary>Closes the still-open ones as lost, with the closing date from the options.</summary>
     public static void Lose(IReadOnlyList<Opportunity> opportunities, LoseOptions options)
     {
         foreach (var opportunity in opportunities.Where(o => !o.Closed))
@@ -336,7 +336,7 @@ internal static class OpportunityClosing
     }
 }
 
-// ---- Actividades: se crean en línea, como las líneas de un documento ----
+// ---- Activities: created inline, like document lines ----
 
 [Page(UsageCategory.Tasks, DelayedInsert = true), Caption("Activities")]
 public class ActivityList : ListPage<Activity>

@@ -10,21 +10,21 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Extensions.Gallery;
 
-/// <summary>Lo que se escribe de una galería; <see cref="Password"/> null deja la guardada y vacía la quita.</summary>
+/// <summary>What is written for a gallery; a null <see cref="Password"/> keeps the stored one and an empty one removes it.</summary>
 public sealed record PackageFeedInput(string Name, string Url, string? CustomerCode, bool Enabled, string? UserName, string? Password, string? SearchQuery, bool IncludePrerelease);
 
 /// <summary>
-/// Las galerías de paquetes del plano de control (03/12/2026): alta, cambio, borrado y lectura con la contraseña descifrada
-/// para quien va a llamar a la galería. La contraseña o el token se cifran con Data Protection (las claves de
-/// <c>DOTFOUNDRY_KEYS_PATH</c>) y no salen de aquí más que hacia <see cref="NuGetFeedClient"/>.
+/// The control plane's package galleries: create, update, delete and read with the password decrypted for whoever is about
+/// to call the gallery. The password or token is encrypted with Data Protection (the keys in <c>DOTFOUNDRY_KEYS_PATH</c>)
+/// and only leaves this class toward <see cref="NuGetFeedClient"/>.
 /// </summary>
 public sealed partial class PackageFeedService(EnvironmentRegistry registry, EntityHooksInterceptor interceptor, IDataProtectionProvider protection, PackageFeedOptions options,
     NuGetFeedClient client, GalleryCache cache)
 {
-    /// <summary>El nombre y la dirección de la galería pública de NuGet y la búsqueda con la que se listan extensiones en ella.</summary>
+    /// <summary>The name and address of the public NuGet gallery and the search used to list extensions on it.</summary>
     public const string NuGetOrgName = "nuget.org";
     public const string NuGetOrgUrl = "https://api.nuget.org/v3/index.json";
-    /// <summary>La etiqueta que lleva un paquete de extensión publicado (la pone la plantilla): en una galería pública se busca por ella.</summary>
+    /// <summary>The tag a published extension package carries (set by the template): public galleries are searched by it.</summary>
     public const string ExtensionTag = "dotfoundry-extension";
 
     private readonly IDataProtector _protector = protection.CreateProtector("DotFoundry.PackageFeeds.v1");
@@ -37,19 +37,19 @@ public sealed partial class PackageFeedService(EnvironmentRegistry registry, Ent
         return await context.Set<PackageFeed>().AsNoTracking().OrderBy(f => f.Name).ToListAsync(cancellationToken);
     }
 
-    /// <summary>Las galerías activas que ve un entorno: las de todos y las de su organización.</summary>
+    /// <summary>The active galleries an environment sees: the shared ones and those of its organization.</summary>
     public async Task<IReadOnlyList<PackageFeed>> ForEnvironmentAsync(EnvironmentRuntime environment, CancellationToken cancellationToken = default)
         => [.. (await ListAsync(cancellationToken)).Where(f => f.Enabled && Visible(f, environment))];
 
     public static bool Visible(PackageFeed feed, EnvironmentRuntime environment)
         => string.IsNullOrEmpty(feed.CustomerCode) || !environment.IsControlPlane && string.Equals(feed.CustomerCode, environment.CustomerCode, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>La galería activa con ese nombre si el entorno la ve; si no, <see cref="PackageFeedErrors.FeedNotAvailable"/>.</summary>
+    /// <summary>The active gallery with that name if the environment sees it; otherwise <see cref="PackageFeedErrors.FeedNotAvailable"/>.</summary>
     public async Task<PackageFeed> RequireAsync(EnvironmentRuntime environment, string name, CancellationToken cancellationToken = default)
         => (await ForEnvironmentAsync(environment, cancellationToken)).FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))
             ?? throw new PackageFeedException(PackageFeedErrors.FeedNotAvailable, T("The package feed '{0}' does not exist, is disabled or does not belong to this organization.", name));
 
-    /// <summary>Cómo llamar a la galería, con la contraseña descifrada.</summary>
+    /// <summary>How to call the gallery, with the password decrypted.</summary>
     public FeedConnection Connection(PackageFeed feed)
     {
         if (string.IsNullOrEmpty(feed.ProtectedSecret))
@@ -65,7 +65,7 @@ public sealed partial class PackageFeedService(EnvironmentRegistry registry, Ent
         }
     }
 
-    /// <summary>Crea la galería o guarda sus cambios. Valida nombre, dirección y organización.</summary>
+    /// <summary>Creates the gallery or saves its changes. Validates name, address and organization.</summary>
     public async Task<PackageFeed> SaveAsync(PackageFeedInput input, bool insert, CancellationToken cancellationToken = default)
     {
         var name = input.Name.Trim();
@@ -92,7 +92,7 @@ public sealed partial class PackageFeedService(EnvironmentRegistry registry, Ent
             else if (insert)
                 throw Invalid(nameof(PackageFeed.Name), T("A package feed named '{0}' already exists.", name));
             previousUrl = feed.Url;
-            // Con otra dirección, la contraseña guardada no se manda a un servidor distinto: hay que escribirla otra vez.
+            // With a different address the stored password is not sent to another server: it must be entered again.
             if (feed.Url.Length > 0 && !string.Equals(feed.Url, url, StringComparison.OrdinalIgnoreCase) && input.Password is null
                 && (!Uri.TryCreate(feed.Url, UriKind.Absolute, out var old) || !NuGetFeedClient.SameServer(url, old)))
                 feed.ProtectedSecret = null;
@@ -124,8 +124,8 @@ public sealed partial class PackageFeedService(EnvironmentRegistry registry, Ent
     }
 
     /// <summary>
-    /// Llama a la galería (índice y, si la tiene, una búsqueda de un resultado) para comprobar dirección y credenciales.
-    /// Devuelve los servicios que ofrece; si algo falla lanza <see cref="PackageFeedException"/> con el motivo.
+    /// Calls the gallery (the index and, if available, a one-result search) to check address and credentials.
+    /// Returns the services it offers; on failure throws <see cref="PackageFeedException"/> with the reason.
     /// </summary>
     public async Task<NuGetFeedClient.FeedEndpoints> TestAsync(string name, CancellationToken cancellationToken = default)
     {

@@ -6,9 +6,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Api;
 
 /// <summary>
-/// Valores de los campos en el JSON de OData v4: fechas <c>yyyy-MM-dd</c>, horas <c>HH:mm:ss</c>, instantes ISO 8601 en
-/// UTC, enumerados por el nombre del miembro (los <c>[Flags]</c>, separados por comas), binarios en base64 y números como
-/// números.
+/// Field values in OData v4 JSON: dates as <c>yyyy-MM-dd</c>, times as <c>HH:mm:ss</c>, instants as ISO 8601 in UTC,
+/// enums by member name (<c>[Flags]</c> comma-separated), binaries in base64 and numbers as numbers.
 /// </summary>
 public static class ApiJson
 {
@@ -41,7 +40,7 @@ public static class ApiJson
         }
     }
 
-    /// <summary>El valor del JSON convertido al tipo del campo; <see cref="FieldValidationException"/> si no encaja.</summary>
+    /// <summary>The JSON value converted to the field's type; <see cref="FieldValidationException"/> if it does not fit.</summary>
     public static object? Read(JsonElement element, ApiFieldMetadata property)
     {
         var field = property.Field;
@@ -76,7 +75,7 @@ public static class ApiJson
             }
             if (field.Enum is { IsExtensible: true } values)
             {
-                // Por nombre, como un enum de OData; un ordinal sin nombre no se acepta al escribir.
+                // By name, like an OData enum; an unnamed ordinal is rejected on write.
                 var text = element.GetString() ?? throw new FormatException();
                 return values.Values.FirstOrDefault(v => v.Name == text && v.Obsolete is null)?.Value ?? throw new FormatException();
             }

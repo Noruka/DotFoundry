@@ -12,8 +12,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Gráficos e indicadores por periodo (13/11/2026): agrupar por día, semana, mes, trimestre o año con los cortes en la
-/// zona del usuario, series, indicador acotado al periodo con comparación y tasa, y el widget de valor calculado en C#.
+/// Period charts and KPIs: group by day, week, month, quarter or year with boundaries in the user's time zone, series,
+/// a period-bound KPI with comparison and rate, and the value widget calculated in C#.
 /// </summary>
 public class WidgetPeriodsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -71,7 +71,7 @@ public class WidgetPeriodsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         Assert.Equal(new DateOnly(2026, 11, 9), DatePeriods.Current(Now, madrid, DatePeriod.Week).StartDate);
         Assert.Equal(new DateOnly(2026, 10, 1), DatePeriods.Current(Now, madrid, DatePeriod.Quarter).StartDate);
 
-        // A las 23:30 UTC del día 30 ya es 1 de diciembre en Madrid.
+        // At 23:30 UTC on the 30th it is already December 1 in Madrid.
         Assert.Equal(new DateOnly(2026, 12, 1), DatePeriods.Current(new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero), madrid, DatePeriod.Month).StartDate);
 
         Assert.Equal(new DateOnly(2026, 10, 1), DatePeriods.Compared(month, Comparison.PreviousPeriod, madrid).StartDate);
@@ -134,23 +134,23 @@ public class WidgetPeriodsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         var data = new WidgetDataService(factory, service, clock);
         WidgetMetadata Widget(string name) => model.Widgets.Single(w => w.ClrType.Name == name);
 
-        // Por mes, los tres últimos, con una serie por resultado: septiembre, octubre (solo pendiente) y noviembre.
+        // By month, the last three, with one series per result: September, October (pending only) and November.
         var monthly = await data.ChartDataAsync(Widget("Monthly"));
         Assert.Equal([new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 1)], monthly.Categories.Select(c => c.Period!.StartDate));
         var approved = monthly.Series.ToList().FindIndex(s => s.Key?.ToString() == "Approved");
         Assert.Equal([1m, 0m, 2m], monthly.Values[approved]);
         Assert.Equal(3, monthly.Series.Count);
 
-        // Por semana de una fecha, sumando: la semana pasada (2–8 nov) y esta (9–15 nov), con 0 si no hay filas.
+        // By week of a date, summing: last week (Nov 2–8) and this one (Nov 9–15), with 0 when there are no rows.
         var weekly = await data.ChartDataAsync(Widget("Weekly"));
         Assert.Equal([20m, 12m], weekly.Values.Single());
 
-        // Sin periodo, con series: grupos por resultado y una serie por nombre.
+        // No period, with series: groups by result and one series per name.
         var byResult = await data.ChartDataAsync(Widget("ByResult"));
         Assert.Equal("Approved", byResult.Categories[0].Key?.ToString());
         Assert.Equal(2, byResult.Series.Count);
 
-        // Indicador de este mes frente al anterior, y tasa de aprobación del mes.
+        // This month's KPI against the previous one, and this month's approval rate.
         var cue = await data.CueValueAsync(Widget("ThisMonth"));
         Assert.Equal(3m, cue.Value);
         Assert.Equal(1m, cue.Previous);
@@ -159,7 +159,7 @@ public class WidgetPeriodsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         var rate = await data.CueValueAsync(Widget("Rate"));
         Assert.Equal(2m / 3m, rate.Value);
 
-        // Widget de valor: lo calcula la extensión con el periodo que le pasa el framework.
+        // Value widget: the extension calculates it with the period the framework passes.
         var value = await data.ValueAsync(Widget("AmountThisMonth"));
         Assert.Equal(32m, value.Value);
         Assert.Equal(1m, value.Previous);

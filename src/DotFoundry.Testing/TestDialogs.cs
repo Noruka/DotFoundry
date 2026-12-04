@@ -3,16 +3,17 @@ using DotFoundry.Runtime.Dialogs;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Las respuestas a las preguntas del código en una prueba (03/12/2026, <c>Dialog.ConfirmAsync</c>, <c>StrMenuAsync</c>):
-/// <see cref="TestSession.Answer"/> las pone en cola y cada pregunta toma la siguiente. Sin respuestas en cola la sesión
-/// no tiene usuario delante (como la API) y preguntar lanza <c>DF0204</c>. Las preguntas hechas quedan en <see cref="Asked"/>.
+/// The answers to the code's questions in a test (<c>Dialog.ConfirmAsync</c>, <c>StrMenuAsync</c>):
+/// <see cref="TestSession.Answer"/> queues them and each question takes the next one. With no queued answers the
+/// session has no user in front of it (like the API) and asking throws <c>DF0204</c>. Questions asked are kept in
+/// <see cref="Asked"/>.
 /// </summary>
 public sealed class TestDialogs : IDialogSurface
 {
     private readonly Queue<object?> _answers = new();
     private readonly List<string> _asked = [];
 
-    /// <summary>Las preguntas que hizo el código, en orden (el texto de la pregunta o la instrucción del menú).</summary>
+    /// <summary>The questions the code asked, in order (the question text or the menu instruction).</summary>
     public IReadOnlyList<string> Asked => _asked;
 
     internal void Enqueue(IEnumerable<object?> answers)

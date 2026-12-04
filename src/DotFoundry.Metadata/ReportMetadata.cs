@@ -6,8 +6,8 @@ using DotFoundry.Reports;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Un informe instalado (13/11/2026), ya validado contra las tablas del modelo: su dataset como árbol de niveles y sus
-/// diseños PDF y Excel tal como los declaró.
+/// An installed report, validated against the model's tables: its dataset as a tree of data items and its PDF and Excel
+/// layouts as declared.
 /// </summary>
 public sealed class ReportMetadata
 {
@@ -28,13 +28,13 @@ public sealed class ReportMetadata
 
     public Type ClrType { get; }
 
-    /// <summary>La identidad del informe (<see cref="ReportAttribute.Name"/>), también su dirección.</summary>
+    /// <summary>The report's identity (<see cref="ReportAttribute.Name"/>), also its address.</summary>
     public string Name { get; }
 
-    /// <summary>El caption del código, en inglés.</summary>
+    /// <summary>The caption in code, in English.</summary>
     public string SourceCaption { get; }
 
-    /// <summary>El caption en el idioma del usuario.</summary>
+    /// <summary>The caption in the user's language.</summary>
     public string Caption => Translations.Of(ClrType.Assembly, SourceCaption);
 
     public UsageCategory Category { get; }
@@ -43,80 +43,80 @@ public sealed class ReportMetadata
 
     public ExtensionMetadata Extension { get; }
 
-    /// <summary>La tabla virtual de las opciones, o null si el informe no pide opciones.</summary>
+    /// <summary>The virtual options table, or null if the report has no options.</summary>
     public TableMetadata? Options { get; }
 
-    /// <summary>Los niveles de primer orden del dataset.</summary>
+    /// <summary>The top-level data items of the dataset.</summary>
     public IReadOnlyList<ReportItemMetadata> Items { get; }
 
-    /// <summary>Todos los niveles, de arriba abajo y en orden de declaración.</summary>
+    /// <summary>All data items, top-down in declaration order.</summary>
     public IEnumerable<ReportItemMetadata> AllItems => Items.SelectMany(i => i.SelfAndDescendants);
 
     public PdfDocumentLayout Pdf { get; }
 
     public ExcelWorkbookLayout Excel { get; }
 
-    /// <summary>Siempre en segundo plano (<see cref="ReportAttribute.Background"/>).</summary>
+    /// <summary>Always runs in the background (<see cref="ReportAttribute.Background"/>).</summary>
     public bool Background { get; }
 
-    /// <summary>El nivel de la tabla, o null si no está en el dataset.</summary>
+    /// <summary>The data item for the table, or null if it is not in the dataset.</summary>
     public ReportItemMetadata? FindItem(Type entityType) => AllItems.FirstOrDefault(i => i.Table.ClrType == entityType);
 
-    /// <summary>Si hay algo que el usuario rellene o filtre en la petición.</summary>
+    /// <summary>Whether the request has anything for the user to fill in or filter.</summary>
     public bool HasRequest => Options is not null || AllItems.Any(i => i.RequestFilters.Count > 0);
 
     public override string ToString() => Name;
 }
 
-/// <summary>Un nivel del dataset: su tabla, cómo se enlaza con el padre, sus filtros, su orden y sus columnas.</summary>
+/// <summary>A dataset item: its table, how it links to its parent, its filters, its sort order and its columns.</summary>
 public sealed class ReportItemMetadata
 {
     internal ReportItemMetadata(TableMetadata table, string? captionKey, Type reportType, int depth) { Table = table; CaptionKey = captionKey; ReportType = reportType; Depth = depth; }
 
     public TableMetadata Table { get; }
 
-    /// <summary>El caption declarado con <c>Caption(...)</c> (la clave de traducción), o null.</summary>
+    /// <summary>The caption declared with <c>Caption(...)</c> (the translation key), or null.</summary>
     public string? CaptionKey { get; }
 
-    /// <summary>La clase del informe (sus traducciones).</summary>
+    /// <summary>The report class (owner of the translations).</summary>
     public Type ReportType { get; }
 
-    /// <summary>El caption del nivel: el declarado (traducido) o el de su tabla.</summary>
+    /// <summary>The item's caption: the declared one (translated) or its table's.</summary>
     public string Caption => CaptionKey is null ? Table.Caption : Translations.Of(ReportType.Assembly, CaptionKey);
 
-    /// <summary>0 en los de primer orden.</summary>
+    /// <summary>0 for top-level items.</summary>
     public int Depth { get; }
 
     public ReportItemMetadata? Parent { get; internal set; }
 
-    /// <summary>Las igualdades del enlace con el padre: (campo del nivel, campo del padre).</summary>
+    /// <summary>The equalities linking to the parent: (item field, parent field).</summary>
     public IReadOnlyList<(FieldMetadata Field, FieldMetadata ParentField)> Link { get; internal set; } = [];
 
-    /// <summary>Los filtros fijos en LINQ: sobre la fila, o sobre las opciones y la fila.</summary>
+    /// <summary>The fixed LINQ filters: on the row, or on the options and the row.</summary>
     public IReadOnlyList<LambdaExpression> Where { get; internal set; } = [];
 
-    /// <summary>Los campos que el usuario puede filtrar en la petición.</summary>
+    /// <summary>The fields the user can filter in the request.</summary>
     public IReadOnlyList<FieldMetadata> RequestFilters { get; internal set; } = [];
 
-    /// <summary>El orden de las filas (siempre termina en la clave primaria, para que sea estable).</summary>
+    /// <summary>The row order (always ends with the primary key so it is stable).</summary>
     public IReadOnlyList<(FieldMetadata Field, bool Descending)> OrderBy { get; internal set; } = [];
 
     public int? Take { get; internal set; }
 
-    /// <summary>Las columnas del nivel: las declaradas con <c>Columns</c> (o las de la tabla) y después las calculadas.</summary>
+    /// <summary>The item's columns: those declared with <c>Columns</c> (or the table's), then the computed ones.</summary>
     public IReadOnlyList<ReportColumnMetadata> Columns { get; internal set; } = [];
 
-    /// <summary>Las columnas calculadas en C#.</summary>
+    /// <summary>The columns computed in C#.</summary>
     public IReadOnlyList<ReportComputeLayout> Computed { get; internal set; } = [];
 
     public IReadOnlyList<ReportItemMetadata> Children { get; internal set; } = [];
 
-    /// <summary>Una fila del padre sale solo si tiene filas en este nivel.</summary>
+    /// <summary>A parent row is output only if it has rows in this item.</summary>
     public bool RequiredByParent { get; internal set; }
 
     public IEnumerable<ReportItemMetadata> SelfAndDescendants => Children.SelectMany(c => c.SelfAndDescendants).Prepend(this);
 
-    /// <summary>Este nivel y sus padres, del más cercano al de primer orden.</summary>
+    /// <summary>This item and its parents, from the nearest up to the top level.</summary>
     public IEnumerable<ReportItemMetadata> SelfAndAncestors
     {
         get
@@ -126,7 +126,7 @@ public sealed class ReportItemMetadata
         }
     }
 
-    /// <summary>La columna de un campo de la tabla o de una calculada (por nombre), o null.</summary>
+    /// <summary>The column of a table field or of a computed column (by name), or null.</summary>
     public ReportColumnMetadata? FindColumn(ReportColumnRef column)
     {
         if (column.Computed is { } name)
@@ -137,7 +137,7 @@ public sealed class ReportItemMetadata
     public override string ToString() => Table.ClrType.Name;
 }
 
-/// <summary>Una columna de un nivel: un campo de su tabla o una columna calculada.</summary>
+/// <summary>An item column: a field of its table or a computed column.</summary>
 public sealed class ReportColumnMetadata(ReportItemMetadata item, FieldMetadata? field, ReportComputeLayout? computed)
 {
     public ReportItemMetadata Item { get; } = item;
@@ -146,21 +146,21 @@ public sealed class ReportColumnMetadata(ReportItemMetadata item, FieldMetadata?
 
     public ReportComputeLayout? Computed { get; } = computed;
 
-    /// <summary>El nombre que la identifica en el nivel: el del campo (<see cref="FieldMetadata.Key"/>) o el de la calculada.</summary>
+    /// <summary>The name that identifies it in the item: the field's (<see cref="FieldMetadata.Key"/>) or the computed column's.</summary>
     public string Key => Field?.Key ?? Computed!.Name;
 
-    /// <summary>El tipo .NET de sus valores.</summary>
+    /// <summary>The .NET type of its values.</summary>
     public Type ValueType => Field?.ClrType ?? Computed!.ValueType;
 
-    /// <summary>El caption en el idioma del usuario.</summary>
+    /// <summary>The caption in the user's language.</summary>
     public string Caption => Field?.Caption ?? Translations.Of(Item.ReportType.Assembly, Computed!.Name);
 
     public override string ToString() => Key;
 }
 
-/// <summary>Un informe colocado en una página con <see cref="PageReportAttribute"/>.</summary>
+/// <summary>A report placed on a page with <see cref="PageReportAttribute"/>.</summary>
 public sealed record PageReportMetadata(ReportMetadata Report, ActionArea Area, bool Promoted, string Icon, string? CaptionKey, Type PageType)
 {
-    /// <summary>El texto del botón: el declarado (traducido) o el caption del informe.</summary>
+    /// <summary>The button text: the declared one (translated) or the report's caption.</summary>
     public string Caption => CaptionKey is null ? Report.Caption : Translations.Of(PageType.Assembly, CaptionKey);
 }

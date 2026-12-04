@@ -1,7 +1,8 @@
-// Recorrido de multiempresa y centro de administración: crear una empresa y ver que cada empresa tiene sus propios
-// clientes, crear una organización en el centro de administración (/admin, 26/11/2026) y su entorno sandbox, abrirlo, copiar producción a un sandbox y borrar los
-// sandbox, y copiar una empresa (20/11/2026). Empresas, clientes de la plataforma y entornos son páginas normales (15/10/2026): lista, ficha con guardado
-// automático y acciones. Capturas en claro y oscuro. Parte de un host arrancado con el entorno «production» por defecto.
+// Multi-company and admin center: create a company and check each company has its own customers, create an
+// organization in the admin center (/admin) and its sandbox environment, open it, copy production to a sandbox and
+// delete the sandboxes, and copy a company. Companies, platform customers and environments are regular pages: list,
+// card with autosave, and actions. Screenshots in light and dark. Starts from a host running with the default
+// "production" environment.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
@@ -18,7 +19,7 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 const switcher = () => page.locator('[data-session-switcher]');
-// Los entornos están en el menú de usuario (26/11/2026): el selector de la cabecera solo tiene empresas.
+// Environments are in the user menu; the header picker lists only companies.
 const openAccount = async () => {
   await page.getByRole('button', { name: 'Account' }).click();
   await page.locator('[data-environment-switcher]').waitFor();
@@ -33,17 +34,16 @@ const currentEnvironment = async () => {
 const stamp = Date.now().toString(36).slice(-4);
 const mainName = 'Main Only ' + stamp, secondName = 'Second Only ' + stamp, acmeName = 'Acme Corp ' + stamp, companyName = 'Second ' + stamp;
 const list = base + '/customers';
-// El código del cliente nuevo es un GUID (17/10/2026); se escribe en mayúsculas
-// y la plataforma lo guarda en minúsculas.
+// The new customer's code is a GUID typed in uppercase; the platform stores it in lowercase.
 const tenantId = crypto.randomUUID();
 const action = (name) => page.locator(`[data-page-action="${name}"]`).first();
 const row = (text) => page.locator('tbody tr').filter({ hasText: text }).first();
-// Marca la fila (la selección es de las casillas) para que las acciones de la barra corran sobre ella.
+// Checks the row (selection is by checkbox) so the bar's actions run on it.
 const select = async (text) => {
   const box = row(text).getByRole('checkbox');
   if ((await box.getAttribute('aria-checked')) !== 'true' && (await box.getAttribute('data-state')) !== 'checked') await box.click();
 };
-// Elige un valor en un desplegable con búsqueda (una relación).
+// Picks a value in a searchable dropdown (a relation).
 const lookup = async (name, text) => {
   await page.getByRole('combobox', { name, exact: true }).click();
   await page.getByPlaceholder('Search…').fill(text);
@@ -59,7 +59,7 @@ const waitState = async (name, state) => {
   throw new Error(`${name} never reached ${state}`);
 };
 
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs), que además es quien puede abrir /admin.
+// The platform requires a session: sign in as the development administrator (signin.mjs), who can also open /admin.
 await signIn(page, base);
 
 await step('home shows the default environment and company', async () => {
@@ -83,7 +83,7 @@ await step('a customer row in company Main', async () => {
   await fillField('No', 'M' + stamp);
   await page.getByText('Row created.').waitFor();
   await fillField('Name', mainName);
-  await page.locator('[data-save-state="pending"]').waitFor();   // se escribe al salir
+  await page.locator('[data-save-state="pending"]').waitFor();   // written on leave
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByText(mainName).waitFor();
 });
@@ -96,7 +96,7 @@ await step('create company Second from the Companies page', async () => {
   await fillField('Name', companyName);
   await page.getByText('Row created.').waitFor();
   await fillField('DisplayName', 'Second Company Ltd.');
-  await page.locator('[data-save-state="pending"]').waitFor();   // se escribe al salir
+  await page.locator('[data-save-state="pending"]').waitFor();   // written on leave
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await row(companyName).waitFor();
   await shot('companies-light');
@@ -104,7 +104,7 @@ await step('create company Second from the Companies page', async () => {
 await step('switch to Second: the customer list is empty there', async () => {
   await select(companyName);
   await action('Open').click();
-  // Recarga completa: se espera a que el selector de la cabecera muestre la empresa nueva.
+  // Full reload: wait for the header picker to show the new company.
   await page.locator('[data-session-switcher]', { hasText: companyName }).waitFor();
   await page.goto(list);
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
@@ -116,7 +116,7 @@ await step('switch to Second: the customer list is empty there', async () => {
   await fillField('No', 'S' + stamp);
   await page.getByText('Row created.').waitFor();
   await fillField('Name', secondName);
-  await page.locator('[data-save-state="pending"]').waitFor();   // se escribe al salir
+  await page.locator('[data-save-state="pending"]').waitFor();   // written on leave
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByText(secondName).waitFor();
   await shot('company-second-list');
@@ -128,8 +128,8 @@ await step('switch back to Main from the app bar', async () => {
   await page.getByText(mainName).waitFor();
   if (await page.getByText(secondName).count()) throw new Error('row from Second visible in Main');
 });
-// Copiar empresa (20/11/2026): «Copy» pide el nombre, la empresa nueva sale en «Copying» y pasa sola a «Active» con los
-// clientes de la original; se abre y se borra.
+// Copy company: "Copy" asks for the name; the new company shows as "Copying" and turns "Active" by itself with the
+// original's customers; it is then opened and deleted.
 const copyName = 'Copy ' + stamp;
 await step('copy company Second: the copy has its customers', async () => {
   await page.goto(base + '/companies');
@@ -175,7 +175,7 @@ await step('new organization acme with a GUID code', async () => {
   await fillField('Name', acmeName);
   await fillField('ContactEmail', 'it@acme.example');
   await page.locator('[data-save-state="pending"]').waitFor();
-  // Back escribe lo pendiente (un page.goto recargaría la página y lo perdería).
+  // Back writes pending changes (a page.goto would reload the page and lose them).
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await row(acmeName).waitFor();
   if (!(await row(acmeName).innerText()).includes(tenantId)) throw new Error('row: ' + await row(acmeName).innerText());
@@ -189,7 +189,7 @@ await step('new sandbox environment for acme becomes active', async () => {
   await page.getByRole('combobox', { name: 'Type', exact: true }).click();
   await page.getByRole('option', { name: 'Sandbox' }).click();
   await fillField('FirstCompany', 'CRONUS');
-  // El nombre va el último: al completarlo se crea el entorno.
+  // The name goes last: completing it creates the environment.
   await fillField('Name', 'acme-' + stamp + '-sandbox');
   await page.getByText('Row created.').waitFor();
   await page.goto(base + '/admin/environments');
@@ -229,7 +229,7 @@ await step('open the new acme sandbox: company CRONUS, no customers', async () =
   await page.locator('[data-session-switcher]', { hasText: 'CRONUS' }).waitFor();
   if (!page.url().includes(`/${tenantId}/acme-${stamp}-sandbox/`)) throw new Error('address: ' + page.url());
   await page.goto(list);
-  // Un entorno nuevo no trae las muestras (25/11/2026): sin Acme instalado, la dirección no es de ninguna página.
+  // A new environment has no samples: without Acme installed, the address matches no page.
   await page.getByRole('heading', { name: 'Customers' }).or(page.getByText('Page not found')).first().waitFor();
   await page.waitForTimeout(800);
   if (await page.getByText(mainName).count()) throw new Error('row from production visible in the sandbox');

@@ -14,12 +14,11 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// El inicio de sesión de la web contra cualquier proveedor OpenID Connect (modo <see cref="IdentityMode.Oidc"/>, 26/11/2026):
-/// reconfigura el mismo esquema OIDC de la seguridad (<see cref="SecurityDefaults.OidcScheme"/>) con la autoridad, el
-/// client id y el secreto de <c>DotFoundry:Identity:Oidc</c>, código con PKCE. Al volver, la identidad del proveedor se
-/// convierte en la cookie de Identity del usuario sombra (<see cref="ExternalUsers"/>), así los roles y conjuntos de
-/// permisos siguen siendo locales. Si el proveedor no responde, el host arranca igual y entrar lleva a la pantalla de
-/// inicio de sesión con <c>DF0361</c>.
+/// Web sign-in against any OpenID Connect provider (<see cref="IdentityMode.Oidc"/> mode): reconfigures the security
+/// OIDC scheme (<see cref="SecurityDefaults.OidcScheme"/>) with the authority, client id and secret from
+/// <c>DotFoundry:Identity:Oidc</c>, code with PKCE. On return, the provider's identity becomes the Identity cookie of the
+/// shadow user (<see cref="ExternalUsers"/>), so roles and permission sets stay local. If the provider does not respond,
+/// the host still starts and signing in leads to the sign-in screen with <c>DF0361</c>.
 /// </summary>
 public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEnvironment environment) : IConfigureNamedOptions<OpenIdConnectOptions>
 {
@@ -57,12 +56,12 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
         };
     }
 
-    /// <summary>La pantalla de inicio de sesión con el motivo por el que no se pudo entrar.</summary>
+    /// <summary>The sign-in screen with the reason the sign-in failed.</summary>
     public static string FailedPath(string code) => $"{SecurityEndpoints.LoginPath}?failed={code}";
 
     private static Task OnRedirectAsync(RedirectContext context)
     {
-        // Sin configuración del proveedor (no responde) no hay a dónde ir: se cuenta en la pantalla de inicio de sesión.
+        // Without provider configuration (it does not respond) there is nowhere to go: report it on the sign-in screen.
         if (string.IsNullOrEmpty(context.ProtocolMessage.IssuerAddress))
         {
             context.Response.Redirect(FailedPath(IdentityErrors.ProviderUnavailable));
@@ -74,7 +73,8 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
     private static Task OnSignOutAsync(RedirectContext context)
     {
         var identity = context.HttpContext.RequestServices.GetRequiredService<PlatformIdentityOptions>();
-        // Sin end_session_endpoint (Google) o sin querer salir del proveedor, basta con la sesión de la plataforma.
+        // Without end_session_endpoint (Google), or when not signing out at the provider, the platform session is
+        // enough.
         if (!identity.Oidc.SignOutAtProvider || string.IsNullOrEmpty(context.ProtocolMessage.IssuerAddress))
         {
             context.Response.Redirect(SecurityEndpoints.Local(context.Properties.RedirectUri));
@@ -101,7 +101,8 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
 
     private static Task OnRemoteFailureAsync(RemoteFailureContext context)
     {
-        // El motivo va en el mensaje (DF0362, DF0363); cualquier otro fallo es del proveedor o del canje del código.
+        // The reason is in the message (DF0362, DF0363); any other failure comes from the provider or the code
+        // redemption.
         var code = context.Failure?.Message is { } message && ErrorCode().Match(message) is { Success: true } match
             && IdentityErrors.SignInErrors.Contains(match.Value) ? match.Value : IdentityErrors.ProviderUnavailable;
         context.Response.Redirect(FailedPath(code));
@@ -109,7 +110,7 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
         return Task.CompletedTask;
     }
 
-    /// <summary>La persona según los claims configurados.</summary>
+    /// <summary>The person according to the configured claims.</summary>
     public static ExternalPerson Person(ClaimsPrincipal principal, OidcIdentityOptions options)
     {
         var claims = options.Claims;
@@ -118,16 +119,18 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
             principal.FindFirstValue(claims.Name), byProvider);
     }
 
-    /// <summary>Quién puede entrar según la configuración.</summary>
+    /// <summary>Who can sign in according to the configuration.</summary>
     public static ExternalLinkOptions LinkOptions(OidcIdentityOptions options)
         => new() { CreateUsers = options.NewUsers == OidcNewUsers.Create, AllowedEmailDomains = options.AllowedEmailDomains };
 
-    /// <summary>Las organizaciones del claim configurado; null sin claim (se gestionan en el centro de administración).</summary>
+    /// <summary>
+    /// The organizations from the configured claim; null without a claim (they are managed in the admin center).
+    /// </summary>
     public static List<ExternalMembership>? Memberships(ClaimsPrincipal principal, OidcIdentityOptions options)
         => string.IsNullOrWhiteSpace(options.Claims.Organizations) ? null
             : [.. principal.FindAll(options.Claims.Organizations).Select(c => ExternalUsers.ParseMembership(c.Value)).OfType<ExternalMembership>()];
 
-    /// <summary>Comprueba la configuración del modo Oidc al arrancar (DF0360).</summary>
+    /// <summary>Checks the Oidc mode configuration at startup (DF0360).</summary>
     public static void Validate(OidcIdentityOptions options, bool development)
     {
         var missing = new List<string>();
@@ -144,8 +147,8 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
 }
 
 /// <summary>
-/// La configuración del proveedor sin tumbar peticiones mientras no responde: entonces devuelve una configuración vacía y
-/// lo vuelve a intentar en la siguiente (26/11/2026, como la del Hub).
+/// Provider configuration that does not fail requests while the provider is down: it returns an empty configuration and
+/// retries on the next request.
 /// </summary>
 public sealed class TolerantProviderConfiguration(IConfigurationManager<OpenIdConnectConfiguration> inner) : IConfigurationManager<OpenIdConnectConfiguration>
 {
@@ -165,7 +168,9 @@ public sealed class TolerantProviderConfiguration(IConfigurationManager<OpenIdCo
     public void RequestRefresh() => inner.RequestRefresh();
 }
 
-/// <summary>Envuelve la configuración que monta ASP.NET Core desde la autoridad en <see cref="TolerantProviderConfiguration"/>.</summary>
+/// <summary>
+/// Wraps the configuration ASP.NET Core builds from the authority in <see cref="TolerantProviderConfiguration"/>.
+/// </summary>
 internal sealed class OidcProviderConfiguration : IPostConfigureOptions<OpenIdConnectOptions>
 {
     public void PostConfigure(string? name, OpenIdConnectOptions options)

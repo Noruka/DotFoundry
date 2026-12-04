@@ -7,40 +7,39 @@ using DotFoundry.Pages;
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Lo común de todo valor de un enumerado extensible (<see cref="ExtensibleEnum{T}"/>), sin el tipo: lo que la plataforma
-/// necesita para guardarlo, mostrarlo y filtrar por él.
+/// What every value of an extensible enum (<see cref="ExtensibleEnum{T}"/>) has in common, without the type: what the
+/// platform needs to store it, display it and filter by it.
 /// </summary>
 public interface IExtensibleEnum
 {
-    /// <summary>El número que se guarda en la base de datos.</summary>
+    /// <summary>The number stored in the database.</summary>
     int Ordinal { get; }
 
-    /// <summary>El nombre del valor (el del campo que lo declara): el que viaja en filtros, direcciones y la API.</summary>
+    /// <summary>The value's name (that of the field declaring it): the one used in filters, addresses and the API.</summary>
     string Name { get; }
 
-    /// <summary>El caption en el idioma del usuario: su <c>[Caption]</c> o el nombre separado en palabras.</summary>
+    /// <summary>The caption in the user's language: its <c>[Caption]</c> or the name split into words.</summary>
     string Caption { get; }
 
-    /// <summary>El caption del código, en inglés (la clave de las traducciones).</summary>
+    /// <summary>The caption in code, in English (the translation key).</summary>
     string SourceCaption { get; }
 
-    /// <summary>El color con el que se pinta como insignia (<see cref="StyleAttribute"/>).</summary>
+    /// <summary>The color it is rendered with as a badge (<see cref="StyleAttribute"/>).</summary>
     FieldStyle Style { get; }
 
     /// <summary>
-    /// Un ordinal guardado cuyo valor no está en el entorno (la extensión que lo añadía ya no está instalada). Su nombre y su
-    /// caption son el número.
+    /// A stored ordinal whose value is not in the environment (the extension that added it is no longer installed). Its
+    /// name and caption are the number.
     /// </summary>
     bool IsUnknown { get; }
 
-    /// <summary>El campo <c>public static readonly</c> que declara el valor, o null si es desconocido.</summary>
+    /// <summary>The <c>public static readonly</c> field that declares the value, or null if it is unknown.</summary>
     FieldInfo? Field { get; }
 }
 
 /// <summary>
-/// Enumerado que otras extensiones pueden ampliar con sus propios valores
-/// (Shiruka, 13/11/2026). Se declara como una clase sellada con sus valores en campos
-/// <c>public static readonly</c>:
+/// Enum that other extensions can extend with their own values. It is declared as a sealed class with its values in
+/// <c>public static readonly</c> fields:
 /// <code>
 /// public sealed class ShipmentMethod : ExtensibleEnum&lt;ShipmentMethod&gt;
 /// {
@@ -48,10 +47,11 @@ public interface IExtensibleEnum
 ///     [Caption("Courier"), Style(FieldStyle.Favorable)] public static readonly ShipmentMethod Courier = Value(1);
 /// }
 /// </code>
-/// Otra extensión añade valores en una clase estática con <see cref="ExtendsEnumAttribute"/>. En la base de datos se guarda
-/// el ordinal (<c>integer</c>); un campo de este tipo es obligatorio salvo que se declare anulable (<c>ShipmentMethod?</c>).
-/// Cada valor es una única instancia, así que <c>==</c> compara valores. Los valores que tiene un entorno (los del tipo
-/// más los de sus extensiones instaladas) los da <see cref="IEnumValues"/>; el comportamiento por valor, <see cref="IEnumImplementations"/>.
+/// Another extension adds values in a static class with <see cref="ExtendsEnumAttribute"/>. The database stores the
+/// ordinal (<c>integer</c>); a field of this type is mandatory unless declared nullable (<c>ShipmentMethod?</c>).
+/// Each value is a single instance, so <c>==</c> compares values. The values an environment has (the type's plus those
+/// of its installed extensions) come from <see cref="IEnumValues"/>; per-value behavior, from
+/// <see cref="IEnumImplementations"/>.
 /// </summary>
 public abstract class ExtensibleEnum<T> : IExtensibleEnum, IEquatable<T>, IComparable<T>, IComparable
     where T : ExtensibleEnum<T>
@@ -67,8 +67,8 @@ public abstract class ExtensibleEnum<T> : IExtensibleEnum, IEquatable<T>, ICompa
     public bool IsUnknown { get; private set; }
 
     /// <summary>
-    /// Declara un valor con ese ordinal; el nombre es el del campo que lo recibe. Solo cuenta en un campo
-    /// <c>public static readonly</c> de la propia clase o de una clase <see cref="ExtendsEnumAttribute"/>.
+    /// Declares a value with that ordinal; the name is that of the field receiving it. Only counts in a
+    /// <c>public static readonly</c> field of the class itself or of an <see cref="ExtendsEnumAttribute"/> class.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static T Value(int ordinal, [CallerMemberName] string name = "")
@@ -117,13 +117,13 @@ public abstract class ExtensibleEnum<T> : IExtensibleEnum, IEquatable<T>, ICompa
     int IComparable.CompareTo(object? obj) => obj is T other ? CompareTo(other) : 1;
 }
 
-/// <summary>Utilidades de la plataforma sobre los enumerados extensibles, sin conocer el tipo en tiempo de compilación.</summary>
+/// <summary>Platform utilities for extensible enums, without knowing the type at compile time.</summary>
 public static class ExtensibleEnums
 {
-    /// <summary>Si el tipo es un enumerado extensible (deriva de <see cref="ExtensibleEnum{T}"/>).</summary>
+    /// <summary>Whether the type is an extensible enum (derives from <see cref="ExtensibleEnum{T}"/>).</summary>
     public static bool IsExtensible(Type type) => ExtensibleBase(type) is not null;
 
-    /// <summary>La clase <c>ExtensibleEnum&lt;T&gt;</c> de la que deriva, o null.</summary>
+    /// <summary>The <c>ExtensibleEnum&lt;T&gt;</c> class it derives from, or null.</summary>
     public static Type? ExtensibleBase(Type type)
     {
         for (var current = type.BaseType; current is not null; current = current.BaseType)
@@ -133,8 +133,8 @@ public static class ExtensibleEnums
     }
 
     /// <summary>
-    /// El valor desconocido de ese ordinal: el que tiene una fila cuya extensión ya no está instalada. Lo crea la plataforma;
-    /// una extensión no lo necesita.
+    /// The unknown value for that ordinal: the one a row has when its extension is no longer installed. Created by the
+    /// platform; an extension does not need it.
     /// </summary>
     public static IExtensibleEnum Unknown(Type enumType, int ordinal)
     {
@@ -143,7 +143,7 @@ public static class ExtensibleEnums
         return (IExtensibleEnum)create.Invoke(null, [ordinal, ordinal.ToString(System.Globalization.CultureInfo.InvariantCulture), null, true])!;
     }
 
-    /// <summary>Los campos <c>public static readonly</c> del tipo que declaran valores (sin los de otras clases).</summary>
+    /// <summary>The type's <c>public static readonly</c> fields that declare values (excluding other classes').</summary>
     public static IEnumerable<FieldInfo> DeclaredFields(Type declaringType, Type enumType)
         => declaringType.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(f => f.FieldType == enumType && f.IsInitOnly);
@@ -168,7 +168,7 @@ public static class ExtensibleEnums
         catch (ReflectionTypeLoadException e) { return e.Types.OfType<Type>(); }
     }
 
-    /// <summary>El nombre separado en palabras («GovernmentBody» → «Government Body»), el caption por defecto.</summary>
+    /// <summary>The name split into words ("GovernmentBody" → "Government Body"), the default caption.</summary>
     public static string Words(string name)
     {
         var words = new StringBuilder(name.Length + 4);
@@ -183,8 +183,8 @@ public static class ExtensibleEnums
 }
 
 /// <summary>
-/// Clase estática que añade valores a un enumerado extensible de otra extensión.
-/// Cada valor es un campo <c>public static readonly</c> del tipo extendido:
+/// Static class that adds values to an extensible enum of another extension. Each value is a
+/// <c>public static readonly</c> field of the extended type:
 /// <code>
 /// [ExtendsEnum(typeof(ShipmentMethod))]
 /// public static class FabrikamShipment
@@ -192,7 +192,7 @@ public static class ExtensibleEnums
 ///     [Caption("Drone")] public static readonly ShipmentMethod Drone = ShipmentMethod.Value(50000);
 /// }
 /// </code>
-/// El ordinal no puede repetir el de otro valor del enumerado ni el de otra extensión instalada (DF0171).
+/// The ordinal cannot repeat that of another value of the enum or of another installed extension (DF0171).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ExtendsEnumAttribute(Type enumType) : Attribute
@@ -201,9 +201,9 @@ public sealed class ExtendsEnumAttribute(Type enumType) : Attribute
 }
 
 /// <summary>
-/// Interfaz que implementa cada valor del enumerado extensible.
-/// <see cref="Default"/> es la implementación de los valores que no indican la suya; <see cref="UnknownValue"/>, la de un
-/// ordinal guardado cuya extensión ya no está instalada (sin ella, pedirla da error).
+/// Interface that each value of the extensible enum implements. <see cref="Default"/> is the implementation for values
+/// that do not specify their own; <see cref="UnknownValue"/>, the one for a stored ordinal whose extension is no longer
+/// installed (without it, requesting it throws).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class ImplementsAttribute(Type interfaceType) : Attribute
@@ -216,8 +216,8 @@ public sealed class ImplementsAttribute(Type interfaceType) : Attribute
 }
 
 /// <summary>
-/// La clase que implementa, para este valor, una interfaz que el enumerado declara con <see cref="ImplementsAttribute"/>. Si
-/// el enumerado declara varias, se repite una por interfaz (o una clase que implemente varias).
+/// The class that implements, for this value, an interface the enum declares with <see cref="ImplementsAttribute"/>. If
+/// the enum declares several, repeat it once per interface (or use a class that implements several).
 /// </summary>
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
 public sealed class ImplementationAttribute(Type implementationType) : Attribute
@@ -226,27 +226,28 @@ public sealed class ImplementationAttribute(Type implementationType) : Attribute
 }
 
 /// <summary>
-/// Los valores de los enumerados extensibles en el entorno en curso: los del tipo más los que añaden sus extensiones
-/// instaladas. Se pide por constructor o como parámetro de una acción.
+/// The extensible enum values in the current environment: the type's plus those added by its installed extensions.
+/// Resolved through the constructor or as an action parameter.
 /// </summary>
 public interface IEnumValues
 {
-    /// <summary>Todos los valores, por ordinal.</summary>
+    /// <summary>All values, by ordinal.</summary>
     IReadOnlyList<T> All<T>() where T : ExtensibleEnum<T>;
 
-    /// <summary>Un valor por su nombre, su caption o su ordinal, sin distinguir mayúsculas.</summary>
+    /// <summary>A value by its name, caption or ordinal, case-insensitive.</summary>
     bool TryParse<T>(string text, out T value) where T : ExtensibleEnum<T>;
 
-    /// <summary>El valor de ese ordinal; si no está en el entorno, uno desconocido (<see cref="IExtensibleEnum.IsUnknown"/>).</summary>
+    /// <summary>The value for that ordinal; if it is not in the environment, an unknown one (<see cref="IExtensibleEnum.IsUnknown"/>).</summary>
     T FromOrdinal<T>(int ordinal) where T : ExtensibleEnum<T>;
 }
 
-/// <summary>Las implementaciones por valor de los enumerados extensibles (<see cref="ImplementsAttribute"/>).</summary>
+/// <summary>The per-value implementations of extensible enums (<see cref="ImplementsAttribute"/>).</summary>
 public interface IEnumImplementations
 {
     /// <summary>
-    /// La implementación de la interfaz para ese valor: la suya, la <see cref="ImplementsAttribute.Default"/> o, si el valor
-    /// es desconocido, la <see cref="ImplementsAttribute.UnknownValue"/>. Se crea resolviendo su constructor por inyección.
+    /// The interface implementation for that value: its own, the <see cref="ImplementsAttribute.Default"/> or, if the
+    /// value is unknown, the <see cref="ImplementsAttribute.UnknownValue"/>. Created by resolving its constructor through
+    /// dependency injection.
     /// </summary>
     TInterface Get<TInterface>(IExtensibleEnum value) where TInterface : class;
 }

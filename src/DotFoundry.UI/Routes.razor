@@ -9,14 +9,16 @@
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 @*
-    Raíz interactiva de la aplicación. Antes de pintar nada fija la sesión del circuito (DotFoundry.Runtime.Environments.EnvironmentAccessor):
-    el entorno de la dirección (/{tenant}/{entorno}/…, EnvironmentAddress) o, en una página de la plataforma, el de la cookie,
-    y la empresa de su cookie; sin cookie, el entorno por defecto y su primera empresa.
-    Cambiar de entorno es navegar a su dirección; de empresa, /session/select (SessionEndpoints) o ?company=.
+    Interactive root of the app. Before rendering anything it sets the circuit's session
+    (DotFoundry.Runtime.Environments.EnvironmentAccessor): the environment from the address
+    (/{tenant}/{environment}/…, EnvironmentAddress) or, on a platform page, from the cookie, and the company from its
+    cookie; without a cookie, the default environment and its first company.
+    Switching environment means navigating to its address; switching company, /session/select (SessionEndpoints) or
+    ?company=.
 
-    Enrutador con autorización: cada página exige sesión ([Authorize] en _Imports.razor) salvo las de cuenta, que
-    llevan [AllowAnonymous]. Sin sesión se va a /account/login con la ruta de vuelta; sin permiso (una pantalla de
-    administración) se muestra el aviso de acceso denegado dentro del shell.
+    Router with authorization: every page requires a session ([Authorize] in _Imports.razor) except the account
+    pages, which carry [AllowAnonymous]. Without a session it goes to /account/login with the return route; without
+    permission (an administration screen) the access denied notice is shown inside the shell.
 *@
 @if (_ready)
 {
@@ -24,7 +26,8 @@
         <Found Context="routeData">
             @if (_reload && EnvironmentAddress.IsEnvironmentPage(routeData.PageType))
             {
-                @* Una página de entorno abierta desde una de la plataforma (sin prefijo): recarga y el servidor la lleva a su dirección. *@
+                @* An environment page opened from a platform page (no prefix): reload so the server sends it to its
+                   address. *@
                 <ReloadAtAddress />
             }
             else
@@ -50,23 +53,29 @@
 }
 
 @code {
-    /// <summary>Entorno pedido por la cookie de la sesión; null o desconocido abre el entorno por defecto.</summary>
+    /// <summary>Environment requested by the session cookie; null or unknown opens the default environment.</summary>
     [Parameter] public string? Environment { get; set; }
 
-    /// <summary>La dirección IP del navegador (para los límites de las páginas públicas): el circuito no tiene HttpContext.</summary>
+    /// <summary>The browser's IP address (for public page limits): the circuit has no HttpContext.</summary>
     [Parameter] public string? VisitorAddress { get; set; }
 
-    /// <summary>Si el entorno viene de la dirección (<c>/{tenant}/{entorno}/…</c>) y no de la cookie.</summary>
+    /// <summary>
+    /// Whether the environment comes from the address (<c>/{tenant}/{environment}/…</c>) rather than the cookie.
+    /// </summary>
     [Parameter] public bool FromAddress { get; set; }
 
-    /// <summary>Empresa pedida por la cookie; null o inexistente en el entorno abre la primera.</summary>
+    /// <summary>Company requested by the cookie; null or missing in the environment opens the first one.</summary>
     [Parameter] public string? Company { get; set; }
 
     private bool _ready;
 
-    /// <summary>El shell: el del centro de administración en el plano de control (<c>/admin</c>), el de los entornos en el resto.</summary>
+    /// <summary>
+    /// The shell: the admin center's on the control plane (<c>/admin</c>), the environments' one elsewhere.
+    /// </summary>
     private Type ShellLayout => Session.Current.IsControlPlane ? typeof(AdminCenterLayout) : typeof(MainLayout);
-    /// <summary>Circuito de una página de la plataforma (sin prefijo) con entornos de cliente: las de entorno se recargan.</summary>
+    /// <summary>
+    /// Circuit of a platform page (no prefix) with customer environments: environment pages are reloaded.
+    /// </summary>
     private bool _reload;
 
     protected override async Task OnInitializedAsync()
@@ -82,8 +91,8 @@
     }
 
     /// <summary>
-    /// La zona horaria de la sesión (13/11/2026): la que el usuario eligió en My settings y la de su navegador; si no hay
-    /// ninguna, UserTimeZone usa la del entorno. Nada de esto impide abrir la aplicación.
+    /// The session's time zone: the one the user chose in My settings and the browser's; if there is none,
+    /// UserTimeZone uses the environment's. None of this prevents opening the app.
     /// </summary>
     private async Task ResolveTimeZoneAsync()
     {

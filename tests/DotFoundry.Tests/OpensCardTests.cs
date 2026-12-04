@@ -5,7 +5,7 @@ using DotFoundry.UI;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Una lista que abre la ficha de otra tabla (<c>list.OpensCard&lt;T&gt;(campo)</c>, <c>DF0111</c>; punto 15).</summary>
+/// <summary>A list that opens another table's card (<c>list.OpensCard&lt;T&gt;(field)</c>, <c>DF0111</c>).</summary>
 public class OpensCardTests
 {
     private const string Tables = """
@@ -33,7 +33,7 @@ public class OpensCardTests
         var card = model.Pages.Single(p => p.Name.EndsWith("DocumentCard"));
         Assert.Equal(card.ClrType, steps.Layout.OpensCard);
         Assert.Null(steps.Layout.CardPageType);
-        // La ficha sigue siendo la de su lista: la dirección de la fila abierta es la de la lista de documentos.
+        // The card is still its own list's: the address of the opened row is the documents list's.
         Assert.Equal("document-list/7", PageRoutes.ForKey(model, card, 7));
         Assert.Equal("document-list", PageRoutes.Slug(model, card));
         Assert.Same(model.Pages.Single(p => p.Name.EndsWith("DocumentList")), PageRoutes.ListFor(model, card));

@@ -7,9 +7,9 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime.Email;
 
 /// <summary>
-/// La limpieza de la bandeja de salida (03/12/2026): cada noche, en todos los entornos, borra los correos enviados y cancelados
-/// de hace más de <see cref="EmailSetup.RetentionDays"/> días (90 sin configuración; 0, ninguno). Sus adjuntos se borran con
-/// ellos y sus archivos los recoge la limpieza diaria del almacenamiento. Los fallidos se quedan.
+/// Outbox cleanup: every night, in all environments, deletes sent and canceled emails older than
+/// <see cref="EmailSetup.RetentionDays"/> days (90 without setup; 0 deletes none). Their attachments are deleted with them
+/// and the files are collected by the daily storage cleanup. Failed emails are kept.
 /// </summary>
 public sealed class EmailRetention(EnvironmentRegistry registry, IServiceScopeFactory scopes, TimeProvider time, ILogger<EmailRetention> logger)
 {
@@ -35,7 +35,7 @@ public sealed class EmailRetention(EnvironmentRegistry registry, IServiceScopeFa
         }
     }
 
-    /// <summary>Borra lo enviado o cancelado antes de <paramref name="retentionDays"/> días (sin indicarlo, los de la configuración).</summary>
+    /// <summary>Deletes sent or canceled emails older than <paramref name="retentionDays"/> days (if omitted, the configured days).</summary>
     public async Task<int> CleanAsync(IDbContextFactory<PlatformDbContext> factory, int? retentionDays, CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
@@ -43,7 +43,7 @@ public sealed class EmailRetention(EnvironmentRegistry registry, IServiceScopeFa
         var days = retentionDays ?? (await context.Set<EmailSetup>().AsNoTracking().FirstOrDefaultAsync(cancellationToken))?.RetentionDays ?? EmailDefaults.RetentionDays;
         if (days <= 0) return 0;
         var cutoff = time.GetUtcNow().AddDays(-days);
-        // Los adjuntos se van por la clave foránea con borrado en cascada.
+        // Attachments go through the foreign key's cascade delete.
         return await context.Set<EmailOutboxEntry>()
             .Where(e => e.Status == EmailStatus.Sent && e.SentAt < cutoff || e.Status == EmailStatus.Cancelled && e.QueuedAt < cutoff)
             .ExecuteDeleteAsync(cancellationToken);

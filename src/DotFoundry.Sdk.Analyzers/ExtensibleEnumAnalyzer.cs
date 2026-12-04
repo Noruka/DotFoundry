@@ -6,10 +6,10 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// Enumerados extensibles (punto 2.2 del repaso, 20/11/2026), lo que se sabe sin cargar el modelo. DF0170: un
-/// <c>ExtensibleEnum&lt;T&gt;</c> es una clase sellada que se pasa a sí misma como <c>T</c> y sus valores son campos
-/// <c>public static readonly</c>. DF0173: una clase con <c>[ExtendsEnum]</c> es estática y amplía un <c>ExtensibleEnum</c>.
-/// Los choques de ordinal y nombre (DF0171, DF0172) dependen de lo instalado y solo los ve <c>MetadataCompiler</c>.
+/// Extensible enums, the checks possible without loading the model. DF0170: an <c>ExtensibleEnum&lt;T&gt;</c> is a sealed
+/// class that passes itself as <c>T</c> and its values are <c>public static readonly</c> fields. DF0173: a class with
+/// <c>[ExtendsEnum]</c> is static and extends an <c>ExtensibleEnum</c>. Ordinal and name clashes (DF0171, DF0172) depend
+/// on what is installed and only <c>MetadataCompiler</c> sees them.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ExtensibleEnumAnalyzer : DiagnosticAnalyzer
@@ -61,7 +61,7 @@ public sealed class ExtensibleEnumAnalyzer : DiagnosticAnalyzer
             CheckValues(context, type, target);
     }
 
-    /// <summary>Los campos del tipo del enumerado declarados en <paramref name="declarer"/>: <c>public static readonly</c>.</summary>
+    /// <summary>The fields of the enum type declared in <paramref name="declarer"/>: <c>public static readonly</c>.</summary>
     private static void CheckValues(SymbolAnalysisContext context, INamedTypeSymbol declarer, INamedTypeSymbol enumType)
     {
         foreach (var field in declarer.GetMembers().OfType<IFieldSymbol>())

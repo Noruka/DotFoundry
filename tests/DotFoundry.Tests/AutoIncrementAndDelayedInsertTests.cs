@@ -11,8 +11,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Campos autoincrementales (<c>[AutoIncrement]</c>: solo la clave y de tipo int, <c>DF0070</c>) y listas con inserción en
-/// línea (<c>[Page(DelayedInsert = true)]</c>, <c>DF0071</c>), Shiruka, 11/10/2026.
+/// Auto-increment fields (<c>[AutoIncrement]</c>: key only and of type int, <c>DF0070</c>) and lists with inline
+/// insertion (<c>[Page(DelayedInsert = true)]</c>, <c>DF0071</c>).
 /// </summary>
 public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -28,11 +28,11 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         Assert.True(entryNo.IsKey);
         Assert.False(table.Field(nameof(CustomerComment.CustomerNo)).AutoIncrement);
         Assert.Empty(table.KeyToFill);
-        Assert.True(table.IsKeyComplete(new CustomerComment()), "con la clave autoincremental, una fila nueva ya puede insertarse");
+        Assert.True(table.IsKeyComplete(new CustomerComment()), "with an auto-increment key, a new row can be inserted right away");
 
         Assert.True(model.FindPage(typeof(CustomerCommentList).FullName!)!.DelayedInsert);
         Assert.True(model.FindPage(typeof(CustomerCommentsPart).FullName!)!.DelayedInsert);
-        Assert.False(model.FindPage(typeof(CustomerList).FullName!)!.DelayedInsert, "por defecto no se inserta en línea");
+        Assert.False(model.FindPage(typeof(CustomerList).FullName!)!.DelayedInsert, "inline insertion is off by default");
         Assert.False(model.FindPage(typeof(CustomerContactsPart).FullName!)!.DelayedInsert);
     }
 
@@ -53,7 +53,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         Assert.False(line.IsKeyComplete(entity));
         line.Field("DocumentNo").SetValue(entity, "D1");
         Assert.True(line.IsKeyComplete(entity));
-        // Sin [Key] la clave es SystemId, que pone el framework.
+        // Without [Key], the key is SystemId, which the framework sets.
         Assert.Empty(model.Tables.Single(t => t.Name == "note").KeyToFill);
     }
 
@@ -117,7 +117,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     [Fact]
     public void DelayedInsert_on_a_card_defers_the_insert()
     {
-        // En una ficha, el registro nuevo se inserta al salir de él (la ficha lo decide); el compilador solo lo anota.
+        // On a card, the new record is inserted when leaving it (the card decides); the compiler only records it.
         var assembly = DynamicAssembly.Compile("t.di3", Lines + """
             [Page(DelayedInsert = true)] public class HeaderCard : CardPage<Header> { protected override void Build(CardBuilder<Header> card) => card.Group("General", g => g.Field(h => h.No)); }
             """);
@@ -128,7 +128,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     [Fact]
     public void DelayedInsert_list_must_let_the_user_fill_the_key_WK0071()
     {
-        // Falta la columna LineNo y DocumentNo es de solo lectura: ninguna línea nueva podría insertarse.
+        // The LineNo column is missing and DocumentNo is read-only: no new line could be inserted.
         var missing = DynamicAssembly.Compile("t.di2", Lines + """
             [Page(DelayedInsert = true)] public class LineList : ListPage<Line>
             {
@@ -141,7 +141,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         Assert.Contains(errors, e => e.Message.Contains("'Line.DocumentNo'"));
         Assert.Contains(errors, e => e.Message.Contains("'Line.LineNo'"));
 
-        // Con las dos columnas editables compila.
+        // With both columns editable it compiles.
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.di3", Lines + """
             [Page(DelayedInsert = true)] public class LineList : ListPage<Line>
             {
@@ -154,7 +154,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     [Fact]
     public void DelayedInsert_part_gets_its_key_from_the_link()
     {
-        // Las líneas de un documento: DocumentNo llega del enlace y LineNo es autoincremental, así que basta la descripción.
+        // Document lines: DocumentNo comes from the link and LineNo auto-increments, so the description is enough.
         const string part = """
             [Table("header")] public class Header : TableEntity { [Key, MaxLength(20), Field("no")] public string No { get; set; } = ""; }
             [Table("line")] public class Line : TableEntity
@@ -216,7 +216,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         }
         Assert.Equal([1, 2, 3], numbers);
 
-        // El número también se puede dar a mano (BY DEFAULT), como al importar datos.
+        // The number can also be given by hand (BY DEFAULT), as when importing data.
         var manual = (TableEntity)Activator.CreateInstance(table.ClrType)!;
         table.Field("EntryNo").SetValue(manual, 100);
         table.Field("Text").SetValue(manual, "manual");
@@ -261,7 +261,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         var next = await new TableService(new Factory(pg, v2), TimeProvider.System).SaveAsync(table2, (TableEntity)Activator.CreateInstance(table2.ClrType)!, version: null);
         Assert.Equal(8, (int)table2.Field("EntryNo").GetValue(next.Entity)!);
 
-        // Y deja de serlo sin perder datos: la columna vuelve a ser un entero normal.
+        // And it can stop being one without losing data: the column becomes a plain integer again.
         var v3 = MetadataCompiler.Compile(DynamicAssembly.Compile("acme.ai2", plain));
         await using (var context = pg.CreateContext(v3))
         {
@@ -296,10 +296,10 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         var a = await Insert("Main", "AI-C1");
         var b = await Insert("Other", "AI-C1");
         var c = await Insert("Main", "AI-C1");
-        // Un solo contador para la tabla: los números no se repiten entre empresas.
+        // One counter for the table: numbers do not repeat across companies.
         Assert.True(a > 0);
         Assert.True(b > a && c > b);
-        // Y OnInsert sigue validando la fila: sin comentario no se inserta.
+        // And OnInsert still validates the row: without a comment it is not inserted.
         var service = new TableService(new Factory(pg, model, "Main"), TimeProvider.System);
         await Assert.ThrowsAnyAsync<PlatformException>(() => service.SaveAsync(comments, new CustomerComment { CustomerNo = "AI-C1" }, null));
     }

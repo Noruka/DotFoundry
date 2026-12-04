@@ -5,13 +5,13 @@ using DotFoundry.Runtime.Licensing;
 namespace DotFoundry.Hub;
 
 /// <summary>
-/// El licenciador de DotFoundry con el Hub (24/11/2026): cada entorno es una instalación que envía el evento
-/// <see cref="EventType"/> (<c>{producto base}.environment</c>, con el prefijo del producto como pide la guía del Hub) con
-/// sus extensiones, y el Hub responde con los productos y su estado firmados.
+/// The DotFoundry licensor backed by the Hub: each environment is an installation that sends the
+/// <see cref="EventType"/> event (<c>{base product}.environment</c>, prefixed with the product as the Hub guide requires) with
+/// its extensions, and the Hub answers with the products and their signed status.
 /// </summary>
 public sealed class HubLicenseChecker(IHubLicensing licensing, HubSettings settings, LicensingOptions options, TimeProvider time) : ILicenseChecker
 {
-    /// <summary>El tipo del evento del latido.</summary>
+    /// <summary>The heartbeat event type.</summary>
     public string EventType => settings.EventTypeFor(string.IsNullOrWhiteSpace(options.BaseProduct) ? HubSettings.DefaultProduct : options.BaseProduct);
 
     public async Task<LicenseCheckResult> CheckAsync(LicenseCheckRequest request, CancellationToken cancellationToken)
@@ -22,7 +22,7 @@ public sealed class HubLicenseChecker(IHubLicensing licensing, HubSettings setti
         return Map(result.Value);
     }
 
-    /// <summary>Lo que se envía al comprobar la licencia.</summary>
+    /// <summary>What is sent when checking the license.</summary>
     public static object Properties(LicenseCheckRequest request) => new
     {
         environment = request.EnvironmentName,

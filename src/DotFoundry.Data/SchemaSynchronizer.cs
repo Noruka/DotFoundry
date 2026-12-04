@@ -11,15 +11,15 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Compara el modelo de EF Core con el esquema real de PostgreSQL y aplica los añadidos y ampliaciones (esquemas, tablas,
-/// columnas, columnas más anchas, claves foráneas de las relaciones). No hay archivos de migración: el id de cada tabla y campo es su nombre físico, así que
-/// renombrar una clase o una propiedad no cambia nada en la base de datos. Los cambios destructivos (borrar una columna,
-/// cambiar un tipo, acortar una longitud, hacer obligatoria una columna) se rechazan salvo con <c>force</c>: el camino
-/// correcto es <see cref="DotFoundry.Tables.ObsoletedAttribute"/> y un paso de actualización.
+/// Compares the EF Core model with the actual PostgreSQL schema and applies additions and widenings (schemas, tables,
+/// columns, wider columns, relation foreign keys). There are no migration files: each table and field id is its physical name, so
+/// renaming a class or a property changes nothing in the database. Destructive changes (dropping a column,
+/// changing a type, shortening a length, making a column required) are rejected unless <c>force</c> is set: the right
+/// path is <see cref="DotFoundry.Tables.ObsoletedAttribute"/> plus an upgrade step.
 /// </summary>
 public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<SchemaSynchronizer> logger)
 {
-    /// <summary>Aplica el plan (<see cref="PlanAsync"/>); con cambios destructivos y sin <paramref name="force"/>, no aplica nada y lanza.</summary>
+    /// <summary>Applies the plan (<see cref="PlanAsync"/>); with destructive changes and without <paramref name="force"/>, applies nothing and throws.</summary>
     public async Task<SchemaSyncReport> SynchronizeAsync(bool force = false, CancellationToken cancellationToken = default)
     {
         var plan = await PlanAsync(force, cancellationToken);
@@ -36,26 +36,26 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     }
 
     /// <summary>
-    /// Compara el modelo del contexto con la base de datos y devuelve lo que haría <see cref="SynchronizeAsync"/> sin ejecutar
-    /// nada (punto 5.2 del repaso: la validación de un paquete lo enseña en su informe
-    /// antes de instalar). Los cambios destructivos van aparte, en <see cref="SchemaPlan.Destructive"/>.
+    /// Compares the context model with the database and returns what <see cref="SynchronizeAsync"/> would do, without
+    /// running anything (package validation shows it in its report
+    /// before installing). Destructive changes are kept apart, in <see cref="SchemaPlan.Destructive"/>.
     /// </summary>
     public async Task<SchemaPlan> PlanAsync(bool force = false, CancellationToken cancellationToken = default)
     {
-        // El modelo de diseño conserva el orden de las columnas (HasColumnOrder); el optimizado de ejecución no.
+        // The design-time model keeps column order (HasColumnOrder); the optimized runtime model does not.
         var model = context.GetService<IDesignTimeModel>().Model;
         var relational = model.GetRelationalModel();
         var removedTables = context.Metadata.RemovedTables;
         var schemas = relational.Tables.Select(t => t.Schema ?? "public").Concat(removedTables.Select(t => t.Schema)).Distinct().ToArray();
         var current = await ReadCurrentAsync(schemas, cancellationToken);
-        // Columnas declaradas [Obsoleted(Removed)]: el único borrado de columna que se aplica sin force.
+        // Columns declared [Obsoleted(Removed)]: the only column drop applied without force.
         var removedColumns = context.Metadata.Tables.ToDictionary(t => (t.Schema, t.Name), t => t.RemovedFields);
 
         var operations = new List<MigrationOperation>();
-        // Las claves foráneas van al final, cuando ya existen todas las tablas y columnas de este mismo lote.
+        // Foreign keys go last, once every table and column of this batch exists.
         var foreignKeys = new List<MigrationOperation>();
-        // Lo que toca tablas que ya tienen datos sin bloquear sus escrituras (hallazgo 17 del informe de solidez, 03/12/2026):
-        // índices con CONCURRENTLY y la validación de las claves foráneas añadidas NOT VALID, fuera de la transacción y al final.
+        // Changes to tables that already have data, without blocking their writes: indexes with CONCURRENTLY and
+        // validation of foreign keys added NOT VALID, outside the transaction and at the end.
         var online = new List<MigrationOperation>();
         var destructive = new List<SchemaChange>();
 
@@ -87,7 +87,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
                     if (change.IsDestructive && !force) destructive.Add(change);
                     else operations.Add(change.Operation!);
                 }
-                // Un campo que pasa a ser autoincremental (o deja de serlo) cambia solo la generación del valor, sin tocar datos.
+                // A field that becomes autoincrement (or stops being one) only changes value generation, without touching data.
                 if (IsIdentity(column) != existing.IsIdentity)
                     operations.Add(IsIdentity(column) ? AddIdentity(table, column) : DropIdentity(table, column));
             }
@@ -103,12 +103,12 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
 
             foreach (var index in table.Indexes.Where(i => !current.Indexes.Contains((schema, i.Name))))
                 online.AddRange(CreateIndexConcurrently(table, index));
-            // Una clave secundaria que ya no se declara se quita (un índice no guarda datos), antes de crear las nuevas.
+            // A secondary key no longer declared is dropped (an index holds no data), before creating the new ones.
             foreach (var orphan in current.TableIndexes.Where(i => i.Schema == schema && i.Table == table.Name && IsDeclaredIndex(i.Name) && table.Indexes.All(x => x.Name != i.Name)))
                 operations.Insert(0, new DropIndexOperation { Schema = schema, Table = table.Name, Name = orphan.Name });
 
-            // Claves alternativas (una relación que apunta a SystemId) y claves foráneas que faltan; las que sobran se quitan,
-            // porque quitar una restricción no pierde datos.
+            // Missing alternate keys (a relation pointing to SystemId) and foreign keys; extra ones are dropped,
+            // because dropping a constraint loses no data.
             foreach (var unique in table.UniqueConstraints.Where(u => u != table.PrimaryKey && !current.Constraints.Contains((schema, u.Name))))
                 operations.Add(new AddUniqueConstraintOperation { Schema = schema, Table = table.Name, Name = unique.Name, Columns = unique.Columns.Select(c => c.Name).ToArray() });
             foreach (var fk in table.ForeignKeyConstraints.Where(fk => !current.Constraints.Contains((schema, fk.Name))))
@@ -116,8 +116,8 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
                 foreignKeys.Add(AddForeignKey(table, fk, notValid: true));
                 online.Add(ValidateForeignKey(table, fk));
             }
-            // Una relación SetNull entre tablas por empresa creada antes de que se limitara a su campo, o una clave foránea sin
-            // ON UPDATE CASCADE (anterior a renombrar registros, 03/12/2026): se rehace.
+            // A SetNull relation between per-company tables created before it was limited to its field, or a foreign key
+            // without ON UPDATE CASCADE (predates record renaming): it is recreated.
             foreach (var fk in table.ForeignKeyConstraints.Where(fk => current.Constraints.Contains((schema, fk.Name))
                 && ((SetsNullWithCompany(fk) && current.WholeSetNull.Contains((schema, fk.Name))) || current.WithoutUpdateCascade.Contains((schema, fk.Name)))))
             {
@@ -129,13 +129,13 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
                 operations.Add(new DropForeignKeyOperation { Schema = schema, Table = table.Name, Name = orphan.Name });
         }
 
-        // Tablas declaradas [Obsoleted(Removed)] que aún existen: se borran (la declaración se conserva una versión para eso).
+        // Tables declared [Obsoleted(Removed)] that still exist are dropped (the declaration is kept for one version for this).
         foreach (var (schema, name) in removedTables.Where(t => current.Tables.ContainsKey((t.Schema, t.Name))))
             operations.Add(new DropTableOperation { Schema = schema, Name = name });
 
         operations.AddRange(foreignKeys);
-        // Un cambio que espera un bloqueo más de 15 segundos (una consulta larga sobre la tabla) falla en vez de dejar
-        // en cola todas las escrituras de detrás; se reintenta más tarde.
+        // A change waiting more than 15 seconds for a lock (a long query on the table) fails instead of queueing
+        // every write behind it; it is retried later.
         var generator = context.GetService<IMigrationsSqlGenerator>();
         if (online.Count > 0 || operations.Count > 0 && generator.Generate(operations, model).Count > 0)
         {
@@ -148,7 +148,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         return new SchemaPlan([.. operations.Where(o => o is not SqlOperation { Sql: var sql } || !sql.Contains("lock_timeout", StringComparison.Ordinal)).Select(Describe)], [.. commands.Select(c => c.CommandText)], destructive, commands);
     }
 
-    /// <summary>Una línea legible por operación, para el informe de validación.</summary>
+    /// <summary>One readable line per operation, for the validation report.</summary>
     private static SchemaPlanItem Describe(MigrationOperation operation)
     {
         static string Name(string? schema, string? name) => $"{schema ?? "public"}.{name}";
@@ -178,7 +178,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     private static CreateTableOperation CreateTable(ITable table)
     {
         var operation = new CreateTableOperation { Schema = table.Schema, Name = table.Name };
-        // En el orden declarado (HasColumnOrder), no en el del modelo relacional.
+        // In declaration order (HasColumnOrder), not the relational model's order.
         foreach (var column in table.Columns.OrderBy(c => c.Order ?? int.MaxValue))
             operation.Columns.Add(AddColumn(table, column));
         if (table.PrimaryKey is { } key)
@@ -195,14 +195,14 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     }
 
     /// <summary>
-    /// Una relación <c>SetNull</c> entre dos tablas por empresa: la clave foránea lleva <c>company_name</c> delante y al
-    /// borrar solo se vacía el campo de la relación (<c>ON DELETE SET NULL (campo)</c>, PostgreSQL 15+); vaciar también la
-    /// empresa violaría su <c>NOT NULL</c>.
+    /// A <c>SetNull</c> relation between two per-company tables: the foreign key is prefixed with <c>company_name</c> and on
+    /// delete only the relation field is cleared (<c>ON DELETE SET NULL (field)</c>, PostgreSQL 15+); clearing the
+    /// company too would violate its <c>NOT NULL</c>.
     /// </summary>
     private static bool SetsNullWithCompany(IForeignKeyConstraint fk)
         => fk.OnDeleteAction == ReferentialAction.SetNull && fk.Columns.Count > 1 && fk.Columns.Any(c => c.Name == DotFoundry.Metadata.MetadataCompiler.CompanyFieldName);
 
-    /// <summary>Cuánto espera un cambio de esquema por un bloqueo antes de fallar.</summary>
+    /// <summary>How long a schema change waits for a lock before failing.</summary>
     public const string LockTimeout = "15s";
 
     private static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
@@ -210,8 +210,8 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     private static string Columns(IEnumerable<IColumn> columns) => string.Join(", ", columns.Select(c => Quote(c.Name)));
 
     /// <summary>
-    /// Una clave foránea. En una tabla que ya existe va <c>NOT VALID</c> (no recorre las filas con la tabla bloqueada) y
-    /// <see cref="ValidateForeignKey"/> la comprueba después sin impedir escrituras.
+    /// A foreign key. On an existing table it is added <c>NOT VALID</c> (it does not scan rows with the table locked) and
+    /// <see cref="ValidateForeignKey"/> checks it afterwards without blocking writes.
     /// </summary>
     private static MigrationOperation AddForeignKey(ITable table, IForeignKeyConstraint fk, bool notValid = false)
     {
@@ -240,8 +240,8 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     };
 
     /// <summary>
-    /// Un índice nuevo en una tabla que ya existe, sin bloquear sus escrituras. Uno a medias de un intento anterior
-    /// (inválido, que <see cref="ReadCurrentAsync"/> no cuenta) se quita antes.
+    /// A new index on an existing table, without blocking its writes. A half-built one from an earlier attempt
+    /// (invalid, which <see cref="ReadCurrentAsync"/> does not count) is dropped first.
     /// </summary>
     private static IEnumerable<SqlOperation> CreateIndexConcurrently(ITable table, ITableIndex index)
     {
@@ -262,13 +262,13 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         PrincipalSchema = fk.PrincipalTable.Schema, PrincipalTable = fk.PrincipalTable.Name,
         PrincipalColumns = fk.PrincipalColumns.Select(c => c.Name).ToArray(),
         OnDelete = fk.OnDeleteAction,
-        // Renombrar una fila (cambiar su clave) arrastra a las que la referencian (03/12/2026).
+        // Renaming a row (changing its key) carries along the rows that reference it.
         OnUpdate = ReferentialAction.Cascade,
     };
 
     private static AddColumnOperation AddColumn(ITable table, IColumn column)
     {
-        // Con conversor (un ExtensibleEnum se guarda como su ordinal) cuenta el tipo de la columna, no el de la propiedad.
+        // With a converter (an ExtensibleEnum is stored as its ordinal) the column type counts, not the property type.
         var mapping = column.PropertyMappings.First();
         var clrType = mapping.TypeMapping.Converter?.ProviderClrType ?? mapping.Property.ClrType;
         var operation = new AddColumnOperation
@@ -277,30 +277,30 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
             ClrType = clrType, ColumnType = column.StoreType, IsNullable = column.IsNullable,
             DefaultValueSql = column.DefaultValueSql, DefaultValue = column.DefaultValue,
         };
-        // Un campo autoincremental es una columna identidad: PostgreSQL le da el siguiente número si el INSERT no lo trae.
+        // An autoincrement field is an identity column: PostgreSQL supplies the next number if the INSERT does not.
         if (IsIdentity(column))
         {
             operation.AddAnnotation(IdentityAnnotation, NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
             return operation;
         }
-        // Una columna obligatoria lleva en la base de datos el valor por defecto de su tipo .NET (0, false, '' …): una
-        // columna nueva se rellena en las filas que ya existen y un INSERT externo que no
-        // la nombra sigue funcionando. Un valor por defecto de C# distinto se aplica al crear la fila desde el runtime.
+        // A required column gets the default value of its .NET type in the database (0, false, '' …): a new
+        // column is filled in existing rows, and an external INSERT that does not
+        // name it keeps working. A different C# default value is applied when the runtime creates the row.
         if (!column.IsNullable && column.DefaultValue is null && column.DefaultValueSql is null)
             operation.DefaultValue = ClrDefault(Nullable.GetUnderlyingType(clrType) ?? clrType);
         return operation;
     }
 
-    /// <summary>La anotación con la que el generador de SQL de Npgsql escribe <c>GENERATED BY DEFAULT AS IDENTITY</c>.</summary>
+    /// <summary>The annotation Npgsql's SQL generator uses to write <c>GENERATED BY DEFAULT AS IDENTITY</c>.</summary>
     private const string IdentityAnnotation = "Npgsql:ValueGenerationStrategy";
 
-    /// <summary>¿La columna es la de un campo autoincremental (<c>PlatformDbContext</c> la declara identidad)?</summary>
+    /// <summary>Whether the column belongs to an autoincrement field (<c>PlatformDbContext</c> declares it identity).</summary>
     private static bool IsIdentity(IColumn column)
         => column.PropertyMappings.Any(m => m.Property.GetValueGenerationStrategy() == NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
 
     /// <summary>
-    /// Convierte en identidad una columna que ya existe: quita su valor por defecto (el 0 de las columnas obligatorias),
-    /// añade la identidad y adelanta el contador al mayor valor que ya hay, para que la siguiente fila no choque con la clave.
+    /// Turns an existing column into an identity: drops its default value (the 0 of required columns),
+    /// adds the identity and advances the counter to the highest existing value, so the next row does not collide on the key.
     /// </summary>
     private static SqlOperation AddIdentity(ITable table, IColumn column)
     {
@@ -316,7 +316,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         };
     }
 
-    /// <summary>Deja de ser autoincremental: la columna conserva sus valores y vuelve a llevar el 0 por defecto de las obligatorias.</summary>
+    /// <summary>No longer autoincrement: the column keeps its values and gets the required columns' default 0 back.</summary>
     private static SqlOperation DropIdentity(ITable table, IColumn column) => new()
     {
         Sql = $"""
@@ -337,10 +337,10 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         Columns = index.Columns.Select(c => c.Name).ToArray(), Filter = index.Filter,
     };
 
-    /// <summary>¿Es el nombre de una clave secundaria declarada con <c>[Index]</c>/<c>[Unique]</c> (las que el sincronizador gestiona)?</summary>
+    /// <summary>Whether it is the name of a secondary key declared with <c>[Index]</c>/<c>[Unique]</c> (those the synchronizer manages).</summary>
     private static bool IsDeclaredIndex(string name) => name.StartsWith("ix_", StringComparison.Ordinal) || name.StartsWith("ux_", StringComparison.Ordinal);
 
-    /// <summary>Qué hacer con una columna que ya existe: nada, ampliarla, o un cambio destructivo que hay que rechazar.</summary>
+    /// <summary>What to do with an existing column: nothing, widen it, or a destructive change that must be rejected.</summary>
     private static SchemaChange? Compare(ITable table, IColumn column, ExistingColumn existing)
     {
         var target = column.StoreType;
@@ -364,7 +364,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         return new SchemaChange(name, typeChanged ? $"Widen {existing.DataType} to {target}." : "Allow NULL.", false, alter);
     }
 
-    /// <summary>Solo se amplía sin perder datos un varchar a otro más largo o a text, y un entero a otro más grande.</summary>
+    /// <summary>Only a varchar to a longer one or to text, and an integer to a larger one, widen without losing data.</summary>
     private static bool IsWidening(string from, string to)
     {
         static int? Length(string type) => type.StartsWith("character varying(", StringComparison.OrdinalIgnoreCase)
@@ -388,13 +388,13 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         HashSet<(string Schema, string Name)> Constraints,
         List<(string Schema, string Table, string Name)> ForeignKeys)
     {
-        /// <summary>Los índices de cada tabla, para quitar las claves secundarias que ya no se declaran.</summary>
+        /// <summary>Each table's indexes, to drop secondary keys that are no longer declared.</summary>
         public List<(string Schema, string Table, string Name)> TableIndexes { get; } = [];
 
-        /// <summary>Claves foráneas compuestas con <c>ON DELETE SET NULL</c> sin lista de columnas (las vacían todas).</summary>
+        /// <summary>Composite foreign keys with <c>ON DELETE SET NULL</c> without a column list (they clear all columns).</summary>
         public HashSet<(string Schema, string Name)> WholeSetNull { get; } = [];
 
-        /// <summary>Claves foráneas sin <c>ON UPDATE CASCADE</c>: renombrar la fila a la que apuntan no las arrastraría.</summary>
+        /// <summary>Foreign keys without <c>ON UPDATE CASCADE</c>: renaming the row they point to would not carry them along.</summary>
         public HashSet<(string Schema, string Name)> WithoutUpdateCascade { get; } = [];
     }
 
@@ -480,12 +480,12 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     }
 }
 
-/// <summary>Lo que la sincronización aplicó.</summary>
+/// <summary>What the synchronization applied.</summary>
 public sealed record SchemaSyncReport(IReadOnlyList<string> Statements);
 
 /// <summary>
-/// Lo que haría la sincronización (<see cref="SchemaSynchronizer.PlanAsync"/>): una línea legible por cambio, las sentencias
-/// SQL y los cambios destructivos que se rechazarían.
+/// What the synchronization would do (<see cref="SchemaSynchronizer.PlanAsync"/>): one readable line per change, the SQL
+/// statements and the destructive changes that would be rejected.
 /// </summary>
 public sealed record SchemaPlan(IReadOnlyList<SchemaPlanItem> Changes, IReadOnlyList<string> Statements, IReadOnlyList<SchemaChange> Destructive, IReadOnlyList<MigrationCommand> Commands)
 {
@@ -494,13 +494,13 @@ public sealed record SchemaPlan(IReadOnlyList<SchemaPlanItem> Changes, IReadOnly
 
 public enum SchemaPlanAction { Add, Change, Remove }
 
-/// <summary>Un cambio del plan: <c>+</c> añade, <c>~</c> cambia, <c>-</c> quita; <see cref="LosesData"/> si borra datos.</summary>
+/// <summary>A plan change: <c>+</c> adds, <c>~</c> changes, <c>-</c> removes; <see cref="LosesData"/> if it deletes data.</summary>
 public sealed record SchemaPlanItem(SchemaPlanAction Action, string Description, bool LosesData = false)
 {
     public override string ToString() => $"{Action switch { SchemaPlanAction.Add => "+", SchemaPlanAction.Remove => "-", _ => "~" }} {Description}";
 }
 
-/// <summary>Un cambio detectado entre el modelo y la base de datos.</summary>
+/// <summary>A change detected between the model and the database.</summary>
 public sealed record SchemaChange(string Object, string Description, bool IsDestructive, MigrationOperation? Operation)
 {
     public override string ToString() => $"{Object}: {Description}";

@@ -7,15 +7,15 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime.ChangeLog;
 
 /// <summary>
-/// La retención del registro de cambios (20/11/2026): cada noche, en todos los entornos, borra las entradas más antiguas que
-/// los días de <see cref="ChangeLogSetup.RetentionDays"/> (365 si no hay configuración; 0, ninguna). Borra por lotes con SQL
-/// directo, así no bloquea la tabla ni pasa por los ganchos que impiden borrar entradas a mano.
+/// Change log retention: every night, in all environments, deletes entries older than
+/// <see cref="ChangeLogSetup.RetentionDays"/> days (365 without setup; 0 deletes none). Deletes in batches with plain SQL,
+/// so it neither locks the table nor goes through the hooks that prevent deleting entries by hand.
 /// </summary>
 public sealed class ChangeLogRetention(EnvironmentRegistry registry, IServiceScopeFactory scopes, TimeProvider time, ILogger<ChangeLogRetention> logger)
 {
     public const string RecurringJobId = "dotfoundry:change-log-retention";
 
-    /// <summary>Filas por sentencia.</summary>
+    /// <summary>Rows per statement.</summary>
     public const int BatchSize = 10_000;
 
     [Hangfire.AutomaticRetry(Attempts = 0)]
@@ -36,7 +36,7 @@ public sealed class ChangeLogRetention(EnvironmentRegistry registry, IServiceSco
         }
     }
 
-    /// <summary>Una pasada sobre un entorno; devuelve las entradas borradas.</summary>
+    /// <summary>One pass over an environment; returns the deleted entries.</summary>
     public async Task<int> CleanAsync(EnvironmentRuntime runtime, CancellationToken cancellationToken = default)
     {
         await using var scope = runtime.CreateScope(scopes);
@@ -45,8 +45,8 @@ public sealed class ChangeLogRetention(EnvironmentRegistry registry, IServiceSco
     }
 
     /// <summary>
-    /// Borra lo anterior a <paramref name="retentionDays"/> días (sin indicarlo, los de la configuración) en la base de
-    /// <paramref name="factory"/>. Devuelve las entradas borradas.
+    /// Deletes entries older than <paramref name="retentionDays"/> days (if omitted, the configured days) in the
+    /// <paramref name="factory"/> database. Returns the deleted entries.
     /// </summary>
     public async Task<int> CleanAsync(IDbContextFactory<PlatformDbContext> factory, int? retentionDays, CancellationToken cancellationToken = default)
     {

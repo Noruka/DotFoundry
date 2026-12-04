@@ -1,34 +1,33 @@
-// Recorrido del inicio (Role Center): indicadores con cifra, un indicador abre la lista
-// filtrada como capa, un tramo del gráfico abre la lista filtrada por ese grupo, una fila de la lista resumida abre su
-// ficha, el modo edición quita y añade widgets y guarda la disposición por usuario (que sobrevive a recargar), se vuelve
-// a la disposición por defecto y se cambia de perfil. Capturas en claro y oscuro. Requiere clientes en Customers con
-// al menos uno bloqueado (smoke.mjs deja algunos; el insert de scroll.mjs también vale) y Acme instalado
-// (install-samples.mjs). El perfil por defecto es el del administrador (información técnica del entorno): el recorrido
-// elige «Sales Manager» al empezar y vuelve al perfil por defecto al terminar.
+// Home (Role Center): cues with figures, a cue opens the filtered list as a layer, a chart segment opens the list
+// filtered by that group, a summary list row opens its card, edit mode removes and adds widgets and saves the layout
+// per user (surviving reload), the default layout is restored and the profile is switched. Screenshots in light and
+// dark. Requires customers with at least one blocked (smoke.mjs leaves some; the scroll.mjs insert also works) and Acme
+// installed (install-samples.mjs). The default profile is the administrator's (environment technical info): the script
+// picks "Sales Manager" at the start and returns to the default profile at the end.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
-// Ventana alta y capturas sin fullPage: una captura de página entera cambia el tamaño de la ventana y los gráficos se
-// redibujan a medias en la imagen.
+// Tall window and no fullPage screenshots: a full-page screenshot resizes the window and the charts are captured
+// half redrawn.
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 1200 } });
 page.setDefaultTimeout(10000);
 const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
 let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
-// Un indicador navega a la lista (con los filtros en la dirección) y una fila del widget a su ficha (Shiruka, 10/10/2026).
+// A cue navigates to the list (filters in the URL) and a widget row to its card.
 const layers = () => page.locator('[data-list], [data-card]');
 const dataRows = () => layers().first().locator('tbody tr').filter({ has: page.getByRole('checkbox') });
 const widget = (name) => page.locator(`[data-widget="${name}"]`);
 const home = async () => { await page.goto(base + '/'); await page.locator('[data-role-center]').waitFor(); await page.waitForTimeout(2500); };
-// Atrás del navegador vuelve al Role Center, que recarga sus widgets: se espera a que se vuelvan a pintar antes de pulsar otro.
+// Browser back returns to the Role Center, which reloads its widgets: wait for them to re-render before clicking another.
 const closeLayer = async () => { await page.waitForTimeout(600); await page.goBack(); await page.locator('[data-role-center]').waitFor(); await page.waitForTimeout(1500); };
 
 const chooseProfile = async (name) => {
@@ -63,7 +62,7 @@ await step('a chart slice opens the list filtered by its group', async () => {
   const chart = widget('Acme.Customers.CustomersByKindChart').locator('[data-slot="pie-chart"]');
   await chart.waitFor();
   const box = await chart.boundingBox();
-  // El anillo, encima del centro: el primer tramo (el grupo mayor).
+  // The donut, above the center: the first segment (the largest group).
   await page.mouse.click(box.x + box.width / 2 + 10, box.y + box.height * 0.15);
   await layers().first().getByText('Filtered').waitFor();
   await page.waitForTimeout(1000);

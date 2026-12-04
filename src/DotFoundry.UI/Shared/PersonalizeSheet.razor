@@ -7,11 +7,11 @@
 @inject ToastService Toasts
 
 @*
-    Personalizar una página (13/11/2026): en una lista, mostrar, ocultar y ordenar
-    columnas; en una ficha, ordenar y ocultar grupos, sus campos y las subpáginas; en las dos, los FactBoxes. Se arrastra
-    con BbSortable y se oculta con un BbSwitch; lo bloqueado (la clave, los obligatorios, Locked()) no se oculta. Se guarda
-    para el usuario o, si quien actúa puede, para un perfil (la base de sus usuarios). «Restore default» borra lo de ese
-    ámbito. El ancho de las columnas se cambia arrastrando el borde de la cabecera en la propia lista.
+    Personalize a page: on a list, show, hide and reorder columns; on a card, reorder and hide groups, their fields and
+    subpages; on both, the FactBoxes. Items are dragged with BbSortable and hidden with a BbSwitch; locked items (the
+    key, required fields, Locked()) cannot be hidden. Saved for the user or, if the current user may, for a profile
+    (the baseline for its users). "Restore default" deletes what that scope saved. Column widths are changed by
+    dragging the header edge in the list itself.
 *@
 <BbSheet Open="Open" OpenChanged="OpenChanged">
     <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md" data-personalize="@Page.Name">
@@ -62,7 +62,7 @@
 </BbSheet>
 
 @code {
-    /// <summary>Un elemento en el editor: su clave, su texto, si se ve y si se puede ocultar.</summary>
+    /// <summary>An item in the editor: its key, its text, whether it is visible and whether it can be hidden.</summary>
     public sealed class Entry
     {
         public required string Key { get; init; }
@@ -76,7 +76,7 @@
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-    /// <summary>Tras guardar o restaurar: la página vuelve a leer su personalización.</summary>
+    /// <summary>After saving or restoring: the page reads its personalization again.</summary>
     [Parameter] public EventCallback Saved { get; set; }
 
     private const string UserOwner = "user";
@@ -132,7 +132,9 @@
         await LoadAsync();
     }
 
-    /// <summary>Lo que se edita: para el usuario, lo vigente (perfil y suyo); para un perfil, lo de ese perfil.</summary>
+    /// <summary>
+    /// What is edited: for the user, the effective layout (profile plus own); for a profile, that profile's.
+    /// </summary>
     private async Task LoadAsync()
     {
         var (scope, owner) = Target();
@@ -145,7 +147,7 @@
             : [];
         _groups = [];
         _fields.Clear();
-        // Los grupos de una ficha y, desde el 25/11/2026, los de una lista (los de la fila seleccionada).
+        // A card's groups and also a list's (those of the selected row).
         if (Page.Kind is PageKind.Card or PageKind.List)
         {
             foreach (var group in PersonalizedLayout.Groups(Page, current))
@@ -161,7 +163,7 @@
 
     private List<Entry> Parts(PartArea area, IReadOnlyList<PersonalizedItem> saved, MetadataModel model)
     {
-        // Los dos paneles laterales se personalizan juntos, en la lista de FactBoxes (cada uno guarda el orden de los suyos).
+        // Both side panes are personalized together, in the FactBox list (each keeps the order of its own).
         var allowed = area == PartArea.FactBox
             ? [.. PageParts.Allowed(Page, PartArea.Start, model, Permissions), .. PageParts.Allowed(Page, PartArea.FactBox, model, Permissions)]
             : PageParts.Allowed(Page, area, model, Permissions);
@@ -173,7 +175,7 @@
             entries.Add(new Entry { Key = FactBoxKeys.Preview, Caption = T("Preview"), Visible = saved.FirstOrDefault(s => s.Key == FactBoxKeys.Preview) is not { Hidden: true } });
         if (area == PartArea.FactBox && Page.Layout.ChangeLog)
             entries.Add(new Entry { Key = FactBoxKeys.ChangeLog, Caption = T("Change Log"), Visible = saved.FirstOrDefault(s => s.Key == FactBoxKeys.ChangeLog) is not { Hidden: true } });
-        // El orden guardado manda también para los FactBoxes del sistema.
+        // The saved order also applies to the system FactBoxes.
         var order = saved.Select((s, i) => (s.Key, i)).ToDictionary(x => x.Key, x => x.i);
         return order.Count == 0 ? entries : [.. entries.OrderBy(e => order.TryGetValue(e.Key, out var i) ? i : int.MaxValue)];
     }

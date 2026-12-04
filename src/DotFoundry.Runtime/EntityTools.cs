@@ -4,29 +4,29 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime;
 
-/// <summary>Herramientas de sistema sobre entidades: <c>Validate</c> (y <c>TestField</c> en <see cref="TableEntity"/>).</summary>
+/// <summary>System tools over entities: <c>Validate</c> (and <c>TestField</c> on <see cref="TableEntity"/>).</summary>
 public static class EntityTools
 {
     private static readonly ConcurrentDictionary<Type, bool> ValidatesWithDataCache = new();
 
-    /// <summary>Entidad nueva para la ficha, con los valores por defecto que da C# (inicializadores o constructor).</summary>
+    /// <summary>A new entity for the card, with the defaults C# gives (initializers or constructor).</summary>
     public static TableEntity New(TableMetadata table) => (TableEntity)Activator.CreateInstance(table.ClrType)!;
 
     /// <summary>
-    /// Asigna el valor y ejecuta <see cref="TableEntity.OnValidate"/> de ese campo. Si el gancho lo
-    /// rechaza, el valor anterior se restaura y la excepción llega a la UI para mostrarse junto al campo. Sin acceso a datos:
-    /// si la tabla sobrescribe <see cref="TableEntity.OnValidateAsync"/> y consulta, usa <see cref="ValidateAsync"/>.
+    /// Assigns the value and runs that field's <see cref="TableEntity.OnValidate"/>. If the hook rejects it, the previous value
+    /// is restored and the exception reaches the UI to be shown next to the field. No data access: if the table overrides
+    /// <see cref="TableEntity.OnValidateAsync"/> and queries, use <see cref="ValidateAsync"/>.
     /// </summary>
     public static void Validate(TableEntity entity, FieldMetadata field, object? value)
         => ValidateAsync(entity, field, value, null).GetAwaiter().GetResult();
 
     /// <summary>
-    /// <see cref="Validate"/> con el <see cref="IDataContext"/> que recibe <see cref="TableEntity.OnValidateAsync"/>; null, un
-    /// contexto que falla si el gancho intenta consultar.
+    /// <see cref="Validate"/> with the <see cref="IDataContext"/> that <see cref="TableEntity.OnValidateAsync"/> receives; null
+    /// gives a context that fails if the hook tries to query.
     /// </summary>
     public static async Task ValidateAsync(TableEntity entity, FieldMetadata field, object? value, IDataContext? data, CancellationToken cancellationToken = default)
     {
-        // Un campo añadido por una extensión de tabla vive en la fila compañera: la validación la hace ella.
+        // A field added by a table extension lives in the companion row: that row validates it.
         var owner = Owner(entity, field);
         var previous = field.Property.GetValue(owner);
         field.Property.SetValue(owner, value);
@@ -41,15 +41,15 @@ public static class EntityTools
         }
     }
 
-    /// <summary>La fila que valida el campo: la propia o, si lo añade una extensión de tabla, su fila compañera.</summary>
+    /// <summary>The row that validates the field: the row itself or, if a table extension adds it, its companion row.</summary>
     public static TableEntity Owner(TableEntity entity, FieldMetadata field)
         => field.IsExtensionField ? entity.Extension(field.Owner.ClrType) : entity;
 
-    /// <summary>¿Sobrescribe la tabla <see cref="TableEntity.OnValidateAsync"/>? Entonces validar necesita una unidad de trabajo.</summary>
+    /// <summary>Whether the table overrides <see cref="TableEntity.OnValidateAsync"/>; if so, validating needs a unit of work.</summary>
     public static bool ValidatesWithData(Type entityType) => ValidatesWithDataCache.GetOrAdd(entityType, type =>
         type.GetMethod(nameof(TableEntity.OnValidateAsync), [typeof(string), typeof(IDataContext), typeof(CancellationToken)])!.DeclaringType != typeof(TableEntity));
 
-    /// <summary>El acceso a datos de una validación sin unidad de trabajo: cualquier uso es un error claro.</summary>
+    /// <summary>Data access for a validation without a unit of work: any use is a clear error.</summary>
     private sealed class NoData : IDataContext
     {
         public static readonly NoData Instance = new();

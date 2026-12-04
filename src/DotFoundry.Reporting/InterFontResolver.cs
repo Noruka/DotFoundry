@@ -3,9 +3,9 @@ using PdfSharp.Fonts;
 namespace DotFoundry.Reporting;
 
 /// <summary>
-/// Las fuentes de los PDF: Inter 4.1 (SIL Open Font License 1.1), incrustada en el ensamblado, para cualquier familia que
-/// pida el documento (13/11/2026). La imagen de Docker no trae fuentes y PDFsharp no las busca en el sistema fuera de
-/// Windows, así que sin esto no se podría pintar ningún texto.
+/// PDF fonts: Inter 4.1 (SIL Open Font License 1.1), embedded in the assembly, for any family the document requests. The
+/// Docker image has no fonts and PDFsharp does not look for system fonts outside Windows, so without this no text could
+/// be rendered.
 /// </summary>
 public sealed class InterFontResolver : IFontResolver
 {
@@ -13,7 +13,7 @@ public sealed class InterFontResolver : IFontResolver
 
     private static readonly object Gate = new();
 
-    /// <summary>Lo instala como resolutor global de PDFsharp, una sola vez por proceso.</summary>
+    /// <summary>Installs it as PDFsharp's global resolver, once per process.</summary>
     public static void Install()
     {
         lock (Gate)

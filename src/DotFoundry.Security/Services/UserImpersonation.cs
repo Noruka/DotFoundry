@@ -8,11 +8,10 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Identifica un ámbito sin sesión (un trabajo en segundo plano) como un usuario de la plataforma: el mismo
-/// <see cref="ClaimsPrincipal"/> que tendría su cookie (roles, nombre, código de usuario), así que
-/// <see cref="PrincipalCurrentUser"/> y <see cref="PrincipalPermissions"/> lo tratan como a él. Un usuario borrado o
-/// bloqueado no se suplanta. Un cliente M2M (03/12/2026, auditoría S-02: un job que encola la API) recibe la identidad de su
-/// token, leída de nuevo; un cliente borrado tampoco.
+/// Identifies a scope without a session (a background job) as a platform user: the same <see cref="ClaimsPrincipal"/>
+/// their cookie would have (roles, name, user code), so <see cref="PrincipalCurrentUser"/> and
+/// <see cref="PrincipalPermissions"/> treat it as that user. A deleted or blocked user is not impersonated. An M2M client
+/// (a job queued through the API) gets its token's identity, read fresh; a deleted client is not impersonated either.
 /// </summary>
 public sealed class UserImpersonation(UserManager<AppUser> users, IUserClaimsPrincipalFactory<AppUser> principals, ScopeIdentity identity, IServiceProvider services) : IUserImpersonation
 {

@@ -4,7 +4,7 @@
     <RootNamespace>DotFoundry.Sdk.Analyzers</RootNamespace>
     <ImplicitUsings>disable</ImplicitUsings>
     <IsRoslynComponent>true</IsRoslynComponent>
-    <Description>Corrección con un clic (y «Corregir todo») para DF0001 y DF0002: añade [Table] o [Field] con el nombre en snake_case.</Description>
+    <Description>One-click fix (and "Fix all") for DF0001 and DF0002: adds [Table] or [Field] with the snake_case name.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />

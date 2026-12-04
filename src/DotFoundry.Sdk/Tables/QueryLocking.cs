@@ -3,10 +3,14 @@ using System.Reflection;
 
 namespace DotFoundry.Tables;
 
-/// <summary>What a locking read (<see cref="QueryLocking.ForUpdate{T}"/>) does when another session holds the row.</summary>
+/// <summary>
+/// What a locking read (<see cref="QueryLocking.ForUpdate{T}"/>) does when another session holds the row.
+/// </summary>
 public enum LockWait
 {
-    /// <summary>Waits for the lock, at most the environment's lock timeout (<c>DotFoundry:Data:LockTimeout</c>, 10 s).</summary>
+    /// <summary>
+    /// Waits for the lock, at most the environment's lock timeout (<c>DotFoundry:Data:LockTimeout</c>, 10 s).
+    /// </summary>
     Wait,
     /// <summary>Does not wait: fails immediately (<c>NOWAIT</c>).</summary>
     NoWait,

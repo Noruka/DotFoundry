@@ -13,13 +13,13 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Lo que una acción o un asistente pidió al terminar (03/12/2026, sacado de <c>PageActions</c> para que lo use también
-/// <c>WizardView</c>): sus mensajes, sus diálogos de texto, las páginas que abre, la descarga y la dirección.
+/// What an action or a wizard requested when it finished (shared by <c>PageActions</c> and <c>WizardView</c>): its
+/// messages, text dialogs, pages to open, download and address.
 /// </summary>
 public sealed class ActionOutcomes(IMetadataModelProvider models, PageNavigation pages, DialogService dialogs, ToastService toasts,
     NavigationManager navigation, IJSRuntime js, ActionDownloads downloads, ICurrentUser user)
 {
-    /// <summary>Entrega <paramref name="outcome"/>; <paramref name="caption"/> titula los avisos.</summary>
+    /// <summary>Delivers <paramref name="outcome"/>; <paramref name="caption"/> titles the notices.</summary>
     public async Task DeliverAsync(ActionOutcome outcome, string caption)
     {
         foreach (var message in outcome.Messages)
@@ -41,13 +41,14 @@ public sealed class ActionOutcomes(IMetadataModelProvider models, PageNavigation
             else
                 pages.Open(page, open.SystemId);
         }
-        // Un archivo (Download): el navegador lo descarga sin salir de la página (la respuesta es un adjunto).
+        // A file (Download): the browser downloads it without leaving the page (the response is an attachment).
         if (outcome.Download is { } download)
             navigation.NavigateTo(downloads.Issue(download, user.UserId), forceLoad: true);
-        // Una dirección (Hyperlink): la de otro sitio en otra pestaña; la de este (el panel de Hangfire, otro entorno), entera.
+        // An address (Hyperlink): another site's opens in a new tab; this site's (the Hangfire dashboard, another
+        // environment) as a full load.
         if (outcome.Link is { } link)
         {
-            // En Linux «/ruta» también es una Uri absoluta (file:///ruta): solo cuenta como otro sitio una dirección http(s).
+            // On Linux "/path" is also an absolute Uri (file:///path): only an http(s) address counts as another site.
             if (Uri.TryCreate(link, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https" && absolute.Host != new Uri(navigation.BaseUri).Host)
                 await js.InvokeVoidAsync("open", link, "_blank", "noopener");
             else

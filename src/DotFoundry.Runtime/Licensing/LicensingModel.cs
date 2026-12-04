@@ -5,33 +5,33 @@ using DotFoundry.Licensing;
 namespace DotFoundry.Runtime.Licensing;
 
 /// <summary>
-/// Licenciamiento de la plataforma (sección <c>DotFoundry:Licensing</c>, 24/11/2026). Solo tiene efecto si hay un licenciador
-/// registrado (<see cref="ILicenseChecker"/>, el del Dynasoft Hub en <c>DotFoundry.Hub</c>); sin él, todo es libre.
+/// Platform licensing (section <c>DotFoundry:Licensing</c>). It only takes effect when a license checker is registered
+/// (<see cref="ILicenseChecker"/>, the Dynasoft Hub one in <c>DotFoundry.Hub</c>); without one, everything is free.
 /// </summary>
 public sealed class LicensingOptions
 {
     public const string Section = "DotFoundry:Licensing";
 
     /// <summary>
-    /// El producto base de la plataforma: sin él vigente, el entorno se
-    /// mantiene <see cref="GraceDays"/> días y después se borra (Shiruka, 24/11/2026). Vacío: no hay licencia base.
+    /// The platform's base product: without it in effect, the environment is kept for <see cref="GraceDays"/> days and then
+    /// deleted. Empty: there is no base license.
     /// </summary>
     public string? BaseProduct { get; set; }
 
-    /// <summary>Días que se mantiene un entorno sin licencia base antes de borrarlo.</summary>
+    /// <summary>Days an environment without a base license is kept before it is deleted.</summary>
     public int GraceDays { get; set; } = 30;
 
     /// <summary>
-    /// La funcionalidad del plan que dice que un producto se licencia por asiento: con ella, cada persona necesita su
-    /// asiento del producto; sin ella, basta con la licencia del entorno.
+    /// The plan feature stating that a product is licensed per seat: with it, each person needs their own seat for the
+    /// product; without it, the environment's license is enough.
     /// </summary>
     public string SeatsFeature { get; set; } = "seats-required";
 
-    /// <summary>Hora UTC de la comprobación diaria de todos los entornos.</summary>
+    /// <summary>UTC hour of the daily check of all environments.</summary>
     public int CheckHourUtc { get; set; } = 4;
 }
 
-/// <summary>Un producto en la respuesta del licenciador: su estado en el entorno y lo que el plan contrata.</summary>
+/// <summary>A product in the license checker's response: its status in the environment and what the plan includes.</summary>
 public sealed record LicensedProduct(
     string Product,
     LicenseStatus Status,
@@ -41,11 +41,11 @@ public sealed record LicensedProduct(
     IReadOnlyList<string> Features,
     IReadOnlyDictionary<string, string> Limits)
 {
-    /// <summary>Días sin comunicar por defecto.</summary>
+    /// <summary>Default days allowed without contacting the license checker.</summary>
     public const int DefaultOfflineDays = 15;
 }
 
-/// <summary>Lo que se envía al licenciador de un entorno.</summary>
+/// <summary>What is sent to the license checker for an environment.</summary>
 public sealed record LicenseCheckRequest(
     string EnvironmentName,
     string CustomerCode,
@@ -54,54 +54,54 @@ public sealed record LicenseCheckRequest(
     IReadOnlyList<LicenseCheckApp> Apps,
     int Companies);
 
-/// <summary>Una extensión instalada en el entorno.</summary>
+/// <summary>An extension installed in the environment.</summary>
 public sealed record LicenseCheckApp(string AppId, string Name, string Publisher, string Version, string? Product);
 
-/// <summary>La respuesta del licenciador: los productos del entorno y el justificante firmado.</summary>
+/// <summary>The license checker's response: the environment's products and the signed receipt.</summary>
 public sealed record LicenseCheckResult(Guid? OrganizationId, DateTimeOffset CheckedAt, IReadOnlyList<LicensedProduct> Products, string? Token);
 
-/// <summary>El licenciador no respondió o rechazó la comprobación; el entorno sigue con la última respuesta válida.</summary>
+/// <summary>The license checker did not respond or rejected the check; the environment keeps the last valid response.</summary>
 public sealed class LicenseCheckException(string message, bool transient) : Exception(message)
 {
-    /// <summary>Un fallo pasajero (sin conexión, demasiadas peticiones): se reintenta en la siguiente pasada.</summary>
+    /// <summary>A transient failure (no connection, too many requests): retried on the next pass.</summary>
     public bool Transient { get; } = transient;
 }
 
 /// <summary>
-/// El licenciador que emite y comprueba las licencias de los entornos (24/11/2026). El framework no conoce ninguno: el del
-/// Dynasoft Hub lo registra <c>DotFoundry.Hub</c> solo con <c>DotFoundry:Identity:Mode = Hub</c>.
+/// The license checker that issues and checks environment licenses. The framework knows none: <c>DotFoundry.Hub</c>
+/// registers the Dynasoft Hub one, only with <c>DotFoundry:Identity:Mode = Hub</c>.
 /// </summary>
 public interface ILicenseChecker
 {
     Task<LicenseCheckResult> CheckAsync(LicenseCheckRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Si quien actúa tiene asiento de un producto en una organización; sin licenciador, todos lo tienen.</summary>
+/// <summary>Whether the acting user holds a seat for a product in an organization; without a license checker, everyone does.</summary>
 public interface ISeatLicenses
 {
     bool HasSeat(string product, Guid? organizationId);
 }
 
-/// <summary>Sin licenciamiento por asiento: todo el mundo tiene asiento.</summary>
+/// <summary>No per-seat licensing: everyone has a seat.</summary>
 public sealed class AllSeats : ISeatLicenses
 {
     public bool HasSeat(string product, Guid? organizationId) => true;
 }
 
-/// <summary>La última comprobación de un entorno, ya leída.</summary>
+/// <summary>An environment's last check, already parsed.</summary>
 public sealed record EnvironmentLicenseSnapshot(string EnvironmentName, DateTimeOffset? CheckedAt, Guid? OrganizationId, IReadOnlyList<LicensedProduct> Products, string? LastError)
 {
     public static EnvironmentLicenseSnapshot Empty(string environment) => new(environment, null, null, [], null);
 
-    /// <summary>Hasta cuándo dura el periodo de gracia sin licencia base; null si no está abierto.</summary>
+    /// <summary>When the grace period without a base license ends; null if it is not open.</summary>
     public DateTimeOffset? GraceUntil { get; init; }
 
     public LicensedProduct? Find(string product)
         => Products.FirstOrDefault(p => string.Equals(p.Product, product, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// El estado de un producto ahora: el que dio el licenciador, vencido si pasó su <c>ValidUntil</c> y sin licencia si
-    /// pasaron sus días sin comunicar desde la última comprobación correcta.
+    /// A product's status now: the one the license checker gave, expired if its <c>ValidUntil</c> has passed, and
+    /// unlicensed if its offline days have passed since the last successful check.
     /// </summary>
     public LicenseStatus StatusOf(string product, DateTimeOffset now)
     {
@@ -116,7 +116,7 @@ public sealed record EnvironmentLicenseSnapshot(string EnvironmentName, DateTime
     }
 }
 
-/// <summary>Los productos en JSON, como se guardan en <c>dotfoundry_control.environment_license</c>.</summary>
+/// <summary>The products as JSON, as stored in <c>dotfoundry_control.environment_license</c>.</summary>
 public static class LicensedProducts
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };

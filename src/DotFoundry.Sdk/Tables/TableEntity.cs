@@ -4,19 +4,19 @@ using DotFoundry.Globalization;
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Base de toda tabla. Aporta los campos de sistema (como <c>SystemId</c> y <c>SystemCreatedAt</c>) y
-/// los ganchos que el runtime llama al guardar. Todo lo demás es EF Core normal: una extensión consulta con LINQ. No hay
-/// <c>Init</c>: los valores por defecto de una fila nueva los dan los inicializadores de propiedad o el constructor de C#.
-/// Los campos de sistema los rellena el framework; el código de negocio no los escribe.
+/// Base of every table. Provides the system fields (such as <c>SystemId</c> and <c>SystemCreatedAt</c>) and the
+/// triggers the runtime calls when saving. Everything else is plain EF Core: an extension queries with LINQ. There is no
+/// <c>Init</c>: the default values of a new row come from C# property initializers or the constructor.
+/// The framework fills in the system fields; business code does not write them.
 /// </summary>
 public abstract class TableEntity
 {
-    /// <summary>Identificador único de la fila, independiente de la clave primaria. Lo asigna el framework al insertar.</summary>
+    /// <summary>Unique row identifier, independent of the primary key. Assigned by the framework on insert.</summary>
     public Guid SystemId { get; set; }
 
     public DateTimeOffset SystemCreatedAt { get; set; }
 
-    /// <summary>Usuario que creó la fila, o <see cref="Guid.Empty"/> si actuó un proceso.</summary>
+    /// <summary>User who created the row, or <see cref="Guid.Empty"/> if a process did.</summary>
     public Guid SystemCreatedBy { get; set; }
 
     public DateTimeOffset SystemModifiedAt { get; set; }
@@ -24,8 +24,8 @@ public abstract class TableEntity
     public Guid SystemModifiedBy { get; set; }
 
     /// <summary>
-    /// Empresa a la que pertenece la fila, en las tablas por empresa (<see cref="TableAttribute.DataPerCompany"/>). La rellena
-    /// el framework al insertar con la empresa actual de la sesión; en las tablas comunes al entorno no existe como columna.
+    /// Company the row belongs to, on per-company tables (<see cref="TableAttribute.DataPerCompany"/>). The framework
+    /// fills it in on insert with the session's current company; on environment-wide tables it is not a column.
     /// </summary>
     public string CompanyName { get; set; } = string.Empty;
 
@@ -33,24 +33,24 @@ public abstract class TableEntity
     private Dictionary<string, object?>? _pageVariables;
 
     /// <summary>
-    /// El valor que tenía la variable de página <paramref name="name"/> (<see cref="Pages.PageVariableAttribute"/>) tras
-    /// calcular esta fila (<see cref="Pages.IAfterGetRecord{TEntity}"/>); null si la página no la ha calculado. Lo usa el motor de UI.
+    /// The value page variable <paramref name="name"/> (<see cref="Pages.PageVariableAttribute"/>) had after this row
+    /// was computed (<see cref="Pages.IAfterGetRecord{TEntity}"/>); null if the page has not computed it. Used by the UI engine.
     /// </summary>
     public object? PageVariable(string name) => _pageVariables is not null && _pageVariables.TryGetValue(name, out var value) ? value : null;
 
-    /// <summary>Guarda el valor de una variable de página para esta fila; lo llama el runtime al cargar la página.</summary>
+    /// <summary>Stores a page variable value for this row; called by the runtime when the page loads.</summary>
     public void SetPageVariable(string name, object? value) => (_pageVariables ??= new(StringComparer.Ordinal))[name] = value;
 
     /// <summary>
-    /// Los campos que otra extensión añadió a esta tabla con <see cref="ExtendsTableAttribute"/>:
-    /// <c>customer.Extension&lt;CustomerLoyalty&gt;().Points</c>. El framework los
-    /// carga junto a la fila (lista, ficha, <c>Record</c> de una acción) y los guarda con ella; si aún no se han cargado,
-    /// devuelve una instancia nueva con los valores por defecto, que se guardará al guardar la fila.
+    /// The fields another extension added to this table with <see cref="ExtendsTableAttribute"/>:
+    /// <c>customer.Extension&lt;CustomerLoyalty&gt;().Points</c>. The framework loads them with the row (list, card,
+    /// an action's <c>Record</c>) and saves them with it; if they are not loaded yet, returns a new instance with the
+    /// default values, which is saved when the row is saved.
     /// </summary>
     public TExtension Extension<TExtension>() where TExtension : TableExtension, new()
         => (TExtension)Extension(typeof(TExtension));
 
-    /// <summary>Como <see cref="Extension{TExtension}"/>, con el tipo en tiempo de ejecución (lo usa el motor de UI).</summary>
+    /// <summary>Like <see cref="Extension{TExtension}"/>, with the type at run time (used by the UI engine).</summary>
     public TableExtension Extension(Type extensionType)
     {
         _extensions ??= [];
@@ -64,7 +64,9 @@ public abstract class TableEntity
         return extension;
     }
 
-    /// <summary>Deja una fila de extensión leída de la base de datos junto a esta fila. Lo llama el framework al cargar.</summary>
+    /// <summary>
+    /// Attaches an extension row read from the database to this row. Called by the framework on load.
+    /// </summary>
     public void AttachExtension(TableExtension extension)
     {
         _extensions ??= [];
@@ -72,8 +74,8 @@ public abstract class TableEntity
     }
 
     /// <summary>
-    /// Copia independiente de la fila con sus filas de extensión, para editarla aparte (el borrador de una celda en una
-    /// lista) y volcarla o descartarla después. Copia los valores de las propiedades, no los objetos a los que apuntan.
+    /// Independent copy of the row with its extension rows, to edit separately (the draft of a list cell) and apply or
+    /// discard later. Copies property values, not the objects they point to.
     /// </summary>
     public TableEntity Clone()
     {
@@ -83,39 +85,39 @@ public abstract class TableEntity
         return copy;
     }
 
-    /// <summary>Las filas de extensión que acompañan a esta fila (cargadas o creadas al pedirlas).</summary>
+    /// <summary>The extension rows attached to this row (loaded, or created when requested).</summary>
     [NotMapped]
     public IReadOnlyCollection<TableExtension> AttachedExtensions => _extensions?.Values ?? (IReadOnlyCollection<TableExtension>)[];
 
-    /// <summary>Se ejecuta antes de insertar la fila. Lanza <see cref="PlatformException"/> para impedirlo.</summary>
+    /// <summary>Runs before the row is inserted. Throw <see cref="PlatformException"/> to prevent it.</summary>
     public virtual void OnInsert() { }
 
-    /// <summary>Se ejecuta antes de guardar una fila modificada.</summary>
+    /// <summary>Runs before a modified row is saved.</summary>
     public virtual void OnModify() { }
 
-    /// <summary>Se ejecuta antes de borrar la fila.</summary>
+    /// <summary>Runs before the row is deleted.</summary>
     public virtual void OnDelete() { }
 
     /// <summary>
-    /// Se ejecuta antes de renombrar la fila (cambiar su clave; 03/12/2026), con la clave nueva ya puesta; la anterior se lee con
-    /// <see cref="IDataContext.OriginalAsync{TEntity}"/>. Lanza <see cref="PlatformException"/> para impedirlo. Renombrar no pasa
-    /// por <see cref="OnModify"/>.
+    /// Runs before the row is renamed (its key changes), with the new key already set; read the old one with
+    /// <see cref="IDataContext.OriginalAsync{TEntity}"/>. Throw <see cref="PlatformException"/> to prevent it. Renaming
+    /// does not go through <see cref="OnModify"/>.
     /// </summary>
     public virtual void OnRename() { }
 
     /// <summary>
-    /// Se ejecuta cuando el usuario cambia un campo en la ficha, con el nombre de la propiedad. Lanza
-    /// <see cref="FieldValidationException"/> para rechazar el valor; la UI lo muestra junto al campo.
+    /// Runs when the user changes a field on the card, with the property name. Throw
+    /// <see cref="FieldValidationException"/> to reject the value; the UI shows it next to the field.
     /// </summary>
     public virtual void OnValidate(string fieldName) { }
 
-    // Los ganchos con acceso a datos (15/10/2026) pueden leer y escribir otras tablas.
-    // Reciben el IDataContext de la misma transacción que guarda la fila. Por defecto llaman al gancho
-    // sin datos, así que una tabla sobrescribe uno u otro, no los dos.
+    // The data-access triggers can read and write other tables. They receive the IDataContext of the same transaction
+    // that saves the row. By default they call the trigger without data access, so a table overrides one or the other,
+    // not both.
 
     /// <summary>
-    /// <see cref="OnInsert"/> con acceso a otras tablas: <c>var plan = await data.GetAsync&lt;Plan&gt;(PlanCode);</c>. Corre
-    /// dentro del guardado, en su transacción; las consultas ven la base y lo que este guardado aún no ha escrito no.
+    /// <see cref="OnInsert"/> with access to other tables: <c>var plan = await data.GetAsync&lt;Plan&gt;(PlanCode);</c>.
+    /// Runs inside the save, in its transaction; queries see the database, not what this save has not written yet.
     /// </summary>
     public virtual Task OnInsertAsync(IDataContext data, CancellationToken cancellationToken)
     {
@@ -123,21 +125,25 @@ public abstract class TableEntity
         return Task.CompletedTask;
     }
 
-    /// <summary><see cref="OnModify"/> con acceso a otras tablas.</summary>
+    /// <summary><see cref="OnModify"/> with access to other tables.</summary>
     public virtual Task OnModifyAsync(IDataContext data, CancellationToken cancellationToken)
     {
         OnModify();
         return Task.CompletedTask;
     }
 
-    /// <summary><see cref="OnDelete"/> con acceso a otras tablas (p. ej., impedir el borrado si hay filas que dependen de esta).</summary>
+    /// <summary>
+    /// <see cref="OnDelete"/> with access to other tables (e.g. to block the delete if rows depend on this one).
+    /// </summary>
     public virtual Task OnDeleteAsync(IDataContext data, CancellationToken cancellationToken)
     {
         OnDelete();
         return Task.CompletedTask;
     }
 
-    /// <summary><see cref="OnRename"/> con acceso a otras tablas (<c>var anterior = await data.OriginalAsync(this);</c>).</summary>
+    /// <summary>
+    /// <see cref="OnRename"/> with access to other tables (<c>var previous = await data.OriginalAsync(this);</c>).
+    /// </summary>
     public virtual Task OnRenameAsync(IDataContext data, CancellationToken cancellationToken)
     {
         OnRename();
@@ -145,9 +151,9 @@ public abstract class TableEntity
     }
 
     /// <summary>
-    /// <see cref="OnValidate"/> con acceso a otras tablas: copiar el precio del plan al elegirlo, comprobar que el recurso
-    /// está libre. La ficha lo llama en una transacción corta; lo que el gancho cambie en otras tablas se guarda con ella,
-    /// la fila validada no (se guarda al salir del campo, como siempre).
+    /// <see cref="OnValidate"/> with access to other tables: copy the plan's price when it is chosen, check that the
+    /// resource is free. The card calls it in a short transaction; what the trigger changes in other tables is saved
+    /// with it, the validated row is not (it is saved when the user leaves the field, as usual).
     /// </summary>
     public virtual Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
     {
@@ -155,7 +161,7 @@ public abstract class TableEntity
         return Task.CompletedTask;
     }
 
-    /// <summary>Falla si el campo está vacío.</summary>
+    /// <summary>Fails if the field is empty.</summary>
     protected static void TestField<T>(T value, string fieldName)
     {
         var empty = value is null

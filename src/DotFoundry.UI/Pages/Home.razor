@@ -11,10 +11,9 @@
 @inject NavigationManager Navigation
 
 @*
-    Inicio: el Role Center del perfil del usuario (Shiruka, 10/10/2026). El perfil sale de
-    dotfoundry.user_profile o, si el usuario no tiene, del perfil por defecto; el Role Center lo pinta RoleCenterView con la
-    disposición de widgets del usuario o la que declara la extensión. Sin ningún Role Center instalado se ofrece instalar
-    una extensión. La identidad llega por ICurrentUser, que la autenticación sustituirá por la del usuario real.
+    Home: the Role Center of the user's profile. The profile comes from dotfoundry.user_profile or, if the user has
+    none, the default profile; RoleCenterView renders the Role Center with the user's widget layout or the one the
+    extension declares. With no Role Center installed, it offers to install an extension.
 *@
 <PageTitle>@(_resolved?.RoleCenter?.Caption ?? Branding.Value.AppName)</PageTitle>
 
@@ -56,7 +55,7 @@ else
 }
 
 @code {
-    /// <summary>La lista de extensiones, para instalar una que declare un Role Center.</summary>
+    /// <summary>The extensions list, to install one that declares a Role Center.</summary>
     private string ExtensionsLink => Models.Current.Pages.FirstOrDefault(p => p.ClrType == typeof(DotFoundry.Runtime.Platform.ExtensionPackageList)) is { } page
         ? PageRoutes.For(Models.Current, page) : PageRoutes.Home;
 
@@ -65,9 +64,9 @@ else
 
     protected override Task OnInitializedAsync()
     {
-        // El inicio no es una página de los metadatos: la inspección no muestra nada.
+        // Home is not a metadata page: page inspection shows nothing.
         Inspection.Show(null);
-        // El inicio del centro de administración es la lista de entornos (sin prefijo /admin, con recarga para tomar su base).
+        // The admin center's home is the environments list (no /admin prefix; full reload to pick up its base).
         if (Session.Current.IsControlPlane)
         {
             Navigation.NavigateTo(DotFoundry.UI.EnvironmentAddress.Admin("environments"), forceLoad: !Navigation.Uri.Contains(DotFoundry.UI.EnvironmentAddress.AdminPrefix + "/", StringComparison.OrdinalIgnoreCase));

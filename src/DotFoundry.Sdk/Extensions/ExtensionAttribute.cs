@@ -1,33 +1,34 @@
 namespace DotFoundry.Extensions;
 
 /// <summary>
-/// Declara el ensamblado como extensión de la plataforma: su identidad, nombre y dependencias. El <paramref name="id"/>
-/// coincide con el id del paquete NuGet. Cada extensión tiene su propio esquema en PostgreSQL, por defecto el id con los
-/// puntos cambiados por guiones bajos (<c>acme.customers</c> → <c>acme_customers</c>).
+/// Declares the assembly as a platform extension: its identity, name and dependencies. The <paramref name="id"/> matches
+/// the NuGet package id. Each extension has its own PostgreSQL schema, by default the id with dots replaced by
+/// underscores (<c>acme.customers</c> → <c>acme_customers</c>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = false)]
 public sealed class ExtensionAttribute(string id) : Attribute
 {
     public string Id { get; } = id;
 
-    /// <summary>Nombre visible de la extensión; por defecto el id.</summary>
+    /// <summary>Display name of the extension; defaults to the id.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Esquema de PostgreSQL de sus tablas; por defecto el id en snake_case.</summary>
+    /// <summary>PostgreSQL schema of its tables; defaults to the id in snake_case.</summary>
     public string? Schema { get; init; }
 
     /// <summary>
-    /// Las extensiones de las que depende (además de la plataforma): su id y, si hace falta, la versión mínima con
-    /// <c>"acme.customers&gt;=1.2"</c> (<see cref="ExtensionDependency"/>). Se comprueba al compilar el modelo (<c>DF0290</c>–<c>DF0292</c>),
-    /// al validar e instalar un paquete y al arrancar.
+    /// The extensions it depends on (besides the platform): their id and, if needed, the minimum version with
+    /// <c>"acme.customers&gt;=1.2"</c> (<see cref="ExtensionDependency"/>). Checked when compiling the model
+    /// (<c>DF0290</c>–<c>DF0292</c>), when validating and installing a package, and at startup.
     /// </summary>
     public string[] Dependencies { get; init; } = [];
 
     /// <summary>
-    /// La clave del producto con el que se vende la extensión (<c>"helpdesk"</c>): la extensión pregunta al gestor
-    /// de licencias por su propio producto. Texto libre: la plataforma no sabe quién lo licencia.
-    /// Sin licenciamiento activo (lo normal en una instalación propia) se ignora; con él, el estado del producto en el
-    /// entorno decide si la extensión se puede usar (<see cref="Licensing.IEntitlements"/>). Null: la extensión es libre.
+    /// The product key the extension is sold under (<c>"helpdesk"</c>): the extension asks the license manager about its
+    /// own product. Free text: the platform does not know who licenses it.
+    /// Without active licensing (the usual case for a self-hosted install) it is ignored; with it, the product's state in
+    /// the environment decides whether the extension can be used (<see cref="Licensing.IEntitlements"/>). Null: the
+    /// extension is free.
     /// </summary>
     public string? LicenseProduct { get; init; }
 }

@@ -11,12 +11,12 @@ using DotFoundry.UI.Services;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Subpáginas (FactBox y ListPart), sus enlaces y la sintaxis del panel de filtros.</summary>
+/// <summary>Subpages (FactBox and ListPart), their links and the filter pane syntax.</summary>
 public class PagePartsTests
 {
     private static readonly MetadataModel Sample = MetadataCompiler.Compile(typeof(Customer).Assembly);
 
-    // Las páginas dinámicas usan expresiones; el ensamblado debe estar cargado antes de compilarlas con Roslyn.
+    // Dynamic pages use expressions; the assembly must be loaded before compiling them with Roslyn.
     private static readonly System.Reflection.Assembly Expressions = typeof(System.Linq.Expressions.Expression).Assembly;
 
     [Fact]
@@ -27,13 +27,14 @@ public class PagePartsTests
         Assert.Equal([typeof(CustomerContactsPart), typeof(CustomerCommentsPart)], PageParts.Allowed(card, PartArea.Content, Sample, all).Select(p => p.Page.ClrType));
         Assert.True(PageParts.Any(card, PartArea.FactBox, Sample, all));
 
-        // Sin leer los contactos, ni el ListPart de contactos de la ficha (los comentarios sí) ni el FactBox de contactos de la lista.
+        // Without reading contacts: neither the card's contacts ListPart (comments yes) nor the list's contacts
+        // FactBox.
         var noContacts = new DenyTables(typeof(CustomerContact));
         Assert.Equal([typeof(CustomerCommentsPart)], PageParts.Allowed(card, PartArea.Content, Sample, noContacts).Select(p => p.Page.ClrType));
         var list = Sample.FindPage(typeof(CustomerList).FullName!)!;
         Assert.Equal([typeof(CustomerDetailsFactBox)], PageParts.Allowed(list, PartArea.FactBox, Sample, noContacts).Select(p => p.Page.ClrType));
 
-        // Sin ejecutar la página del FactBox, tampoco.
+        // Without running the FactBox page, neither.
         var noFactBox = new DenyPages(typeof(CustomerDetailsFactBox));
         Assert.Equal([typeof(CustomerContactsPart)], PageParts.Allowed(list, PartArea.FactBox, Sample, noFactBox).Select(p => p.Page.ClrType));
         Assert.False(PageParts.Any(card, PartArea.FactBox, Sample, noFactBox));
@@ -77,7 +78,7 @@ public class PagePartsTests
 
         var part = Sample.FindPage(typeof(CustomerContactsPart).FullName!)!;
         Assert.Equal(PageKind.ListPart, part.Kind);
-        Assert.False(part.Searchable, "una subpágina no sale en Ctrl+K");
+        Assert.False(part.Searchable, "a subpage is not listed in Ctrl+K");
         Assert.Equal(typeof(CustomerContactCard), part.Layout.CardPageType);
 
         var factBox = Sample.FindPage(typeof(CustomerDetailsFactBox).FullName!)!;
@@ -186,11 +187,12 @@ public class PagePartsTests
         Assert.Null(ListFilterSyntax.Parse(table.Field(nameof(Customer.CreditLimit)), "(1|2", out error));
         Assert.Contains("not closed", error);
 
-        // Lo que no cabe en un filtro de columna viaja con la sintaxis de filtros entera: comodines en medio, Y, fechas relativas.
+        // What does not fit a column filter travels as full filter syntax: wildcards in the middle, AND, relative
+        // dates.
         Assert.Equal(ListFilter.Of("Name", "a*b"), ListFilterSyntax.Parse(table.Field(nameof(Customer.Name)), "a*b", out error));
         Assert.Equal(ListFilter.Of("CreditLimit", "1000..5000&<>2500"), ListFilterSyntax.Parse(table.Field(nameof(Customer.CreditLimit)), "1000..5000&<>2500", out error));
         Assert.Equal(ListFilter.Of("CustomerSince", "-CM..t"), ListFilterSyntax.Parse(table.Field(nameof(Customer.CustomerSince)), "-CM..t", out error));
-        // Y el texto también se compara y va por rangos.
+        // And text is compared and goes by ranges too.
         Assert.Equal(new ListFilter("Name", ListOperator.GreaterThan, "a"), ListFilterSyntax.Parse(table.Field(nameof(Customer.Name)), ">a", out error));
         Assert.Null(error);
     }

@@ -6,9 +6,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Las preguntas del código en el circuito (03/12/2026): las enseña con <see cref="QuestionDialog"/> por
-/// <see cref="DialogService"/>, en el hilo del renderizador. La engancha el layout al montarse; al cerrarse el circuito
-/// (pestaña cerrada) las preguntas pendientes se cancelan, y quien preguntaba se revierte.
+/// Code-initiated questions in the circuit: shown with <see cref="QuestionDialog"/> through
+/// <see cref="DialogService"/>, on the renderer thread. The layout hooks it up when mounted; when the circuit closes
+/// (tab closed) pending questions are cancelled, and the code that asked is rolled back.
 /// </summary>
 public sealed class BlazorDialogSurface(DialogService dialogs, Func<Func<Task>, Task> invoke) : IDialogSurface, IDisposable
 {

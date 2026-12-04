@@ -1,8 +1,8 @@
-// Recorrido de las páginas compuestas (25/11/2026): la lista de oportunidades del CRM con una fila debajo de la tabla
-// (actividades de la oportunidad seleccionada y un resumen lado a lado) y las estadísticas de su cuenta en el panel
-// izquierdo; la ficha de cuenta con el grupo Support detrás de General y los tickets delante de los contactos (anclas del
-// helpdesk) y el FactBox del contacto elegido en la subpágina de contactos (FromPart). Necesita las muestras instaladas
-// (install-samples.mjs) con sus datos de ejemplo: la oportunidad NW-1010-001 con su actividad y el contacto Maria Garcia.
+// Composite pages: the CRM opportunity list with a row below the table (the selected opportunity's activities and a
+// summary side by side) and its account statistics in the left pane; the account card with the Support group after
+// General and tickets before contacts (helpdesk anchors), and the FactBox of the contact selected in the contacts part
+// (FromPart). Needs the samples installed (install-samples.mjs) with their demo data: opportunity NW-1010-001 with its
+// activity and contact Maria Garcia.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
@@ -24,7 +24,6 @@ await step('list: the row below the table asks for a selected row', async () => 
   await page.getByRole('heading', { name: 'Opportunities' }).waitFor();
   const row = page.locator('[data-row="Selected"]');
   await row.waitFor();
-  // La fila va después de la tabla.
   const [grid, below] = await Promise.all([page.locator('tbody').first().boundingBox(), row.boundingBox()]);
   if (!grid || !below || below.y < grid.y) throw new Error('the row is not below the table');
   await row.locator('[data-part="Northwind.Crm.OpportunityActivitiesPart"]').getByText('Select a row').waitFor();
@@ -37,7 +36,7 @@ await step('list: the start panel and the row follow the selected opportunity', 
   await row.locator('[data-part="Northwind.Crm.OpportunityActivitiesPart"]').getByText('Kick-off with the CIO').waitFor();
   await row.getByText('Summary').waitFor();
   await start.locator('[data-factbox="Northwind.Crm.AccountStatisticsFactBox"]').getByText('Select a row').waitFor({ state: 'detached' });
-  // La actividad y el resumen van lado a lado en pantallas grandes.
+  // On large screens the activity and the summary sit side by side.
   const [part, group] = await Promise.all([
     row.locator('[data-part="Northwind.Crm.OpportunityActivitiesPart"]').boundingBox(),
     row.getByText('Summary').boundingBox(),

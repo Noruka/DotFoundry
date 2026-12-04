@@ -5,18 +5,18 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Email;
 
-// Las tablas del correo saliente (03/12/2026, plan «buzones de correo»): los buzones, la bandeja de salida con sus adjuntos y
-// la configuración. Todas son del entorno (DataPerCompany = false): un administrador ve todos los correos y la bandeja apunta
-// la empresa desde la que se encoló cada uno. Ver docs/correo.md.
+// Outgoing email tables: email accounts, the outbox with its attachments, and the setup. All belong to the environment
+// (DataPerCompany = false): an administrator sees every email and the outbox records the company each one was queued from.
+// See docs/correo.md.
 
-/// <summary>Cómo envía un buzón.</summary>
+/// <summary>How an email account sends.</summary>
 public enum EmailConnector
 {
     [Caption("SMTP")] Smtp,
     [Caption("Microsoft Graph")] MicrosoftGraph,
 }
 
-/// <summary>El cifrado de la conexión SMTP. El certificado del servidor se valida siempre.</summary>
+/// <summary>SMTP connection encryption. The server certificate is always validated.</summary>
 public enum SmtpSecurity
 {
     [Caption("None")] None,
@@ -24,7 +24,7 @@ public enum SmtpSecurity
     [Caption("SSL/TLS on connect")] SslOnConnect,
 }
 
-/// <summary>El estado de un correo de la bandeja.</summary>
+/// <summary>The status of an outbox email.</summary>
 public enum EmailStatus
 {
     [Style(FieldStyle.StandardAccent)] Queued,
@@ -41,9 +41,10 @@ public enum EmailBodyFormat
 }
 
 /// <summary>
-/// Un buzón de envío del entorno: SMTP (servidor, puerto, cifrado, usuario y contraseña) o Microsoft Graph (una aplicación de
-/// Entra ID con el permiso <c>Mail.Send</c>). Las credenciales van cifradas (<c>[Secret]</c>). Uno es el de por defecto: el
-/// que usa una extensión que no elige buzón. Deshabilitado, sus correos esperan en la bandeja sin gastar intentos.
+/// An environment email account: SMTP (server, port, encryption, user name and password) or Microsoft Graph (an Entra ID
+/// application with the <c>Mail.Send</c> permission). Credentials are encrypted (<c>[Secret]</c>). One is the default: the
+/// one used by an extension that does not choose an account. When disabled, its emails wait in the outbox without spending
+/// attempts.
 /// </summary>
 [Table("email_account", DataPerCompany = false), Caption("Email Account")]
 public class EmailAccount : TableEntity
@@ -59,7 +60,7 @@ public class EmailAccount : TableEntity
     [Field("connector"), Caption("Connector")]
     public EmailConnector Connector { get; set; }
 
-    /// <summary>El remitente; en Microsoft Graph, además, el buzón desde el que se envía.</summary>
+    /// <summary>The sender; with Microsoft Graph, also the mailbox it sends from.</summary>
     [MaxLength(250)]
     [Field("from_address"), Caption("From Address")]
     public string FromAddress { get; set; } = string.Empty;
@@ -108,7 +109,7 @@ public class EmailAccount : TableEntity
     [Field("save_to_sent_items"), Caption("Save to Sent Items")]
     public bool SaveToSentItems { get; set; } = true;
 
-    /// <summary>Correos por minuto como mucho, para no pasar los límites del proveedor; 0, sin límite.</summary>
+    /// <summary>Maximum emails per minute, to stay within the provider's limits; 0 means no limit.</summary>
     [MinValue(0)]
     [Field("max_per_minute"), Caption("Max. Emails per Minute")]
     public int MaxPerMinute { get; set; }
@@ -128,8 +129,8 @@ public class EmailAccount : TableEntity
 }
 
 /// <summary>
-/// Un correo de la bandeja de salida: encolado, en envío, enviado, fallido o cancelado. Lo escribe <c>IEmail</c> en la
-/// transacción de quien lo pide y lo mueve el envío en segundo plano; desde la interfaz solo se reintenta o se cancela.
+/// An outbox email: queued, sending, sent, failed or canceled. <c>IEmail</c> writes it in the requester's transaction and
+/// the background sender moves it along; from the UI it can only be retried or canceled.
 /// </summary>
 [Table("email_outbox", DataPerCompany = false), Caption("Email Outbox Entry"), NoChangeLog]
 [Index(nameof(Status), nameof(NextAttemptAt))]
@@ -179,7 +180,7 @@ public class EmailOutboxEntry : TableEntity
     [Field("next_attempt_at"), Caption("Next Attempt At")]
     public DateTimeOffset? NextAttemptAt { get; set; }
 
-    /// <summary>Cuándo pasó a <see cref="EmailStatus.Sending"/>: uno que lleva demasiado (el proceso cayó) vuelve a la cola.</summary>
+    /// <summary>When it moved to <see cref="EmailStatus.Sending"/>: one stuck there too long (the process crashed) goes back to the queue.</summary>
     [Field("sending_since"), Caption("Sending Since")]
     public DateTimeOffset? SendingSince { get; set; }
 
@@ -197,12 +198,12 @@ public class EmailOutboxEntry : TableEntity
     [Field("queued_by"), Caption("Queued By")]
     public string? QueuedBy { get; set; }
 
-    /// <summary>La empresa desde la que se encoló; los eventos de después del envío corren en ella.</summary>
+    /// <summary>The company it was queued from; post-send events run in it.</summary>
     [MaxLength(30)]
     [Field("company"), Caption("Company")]
     public string? Company { get; set; }
 
-    /// <summary>La tabla del registro del que trata el correo (<c>esquema.tabla</c>).</summary>
+    /// <summary>The table of the record the email is about (<c>schema.table</c>).</summary>
     [MaxLength(130)]
     [Field("source_table"), Caption("Source Table")]
     public string? SourceTable { get; set; }
@@ -210,12 +211,12 @@ public class EmailOutboxEntry : TableEntity
     [Field("source_record"), Caption("Source Record ID")]
     public Guid? SourceRecord { get; set; }
 
-    /// <summary>La clave del registro en texto (<c>No.=C0001</c>), para verla sin abrirlo.</summary>
+    /// <summary>The record's key as text (<c>No.=C0001</c>), to see it without opening it.</summary>
     [MaxLength(250)]
     [Field("source_key"), Caption("Source Record")]
     public string? SourceKey { get; set; }
 
-    /// <summary>El id que devolvió el servidor al aceptar el correo, para soporte.</summary>
+    /// <summary>The id the server returned when accepting the email, for support.</summary>
     [MaxLength(250)]
     [Field("message_id"), Caption("Message ID")]
     public string? MessageId { get; set; }
@@ -224,7 +225,7 @@ public class EmailOutboxEntry : TableEntity
     public int AttachmentCount { get; set; }
 }
 
-/// <summary>Un adjunto de un correo de la bandeja: un archivo del almacenamiento del entorno. Se borra con su correo.</summary>
+/// <summary>An attachment of an outbox email: a file in the environment's storage. Deleted with its email.</summary>
 [Table("email_attachment", DataPerCompany = false), Caption("Email Attachment"), NoChangeLog]
 public class EmailOutboxAttachment : TableEntity
 {
@@ -257,16 +258,16 @@ public class EmailOutboxAttachment : TableEntity
     public long Size { get; set; }
 }
 
-/// <summary>La configuración del correo del entorno: cuántos intentos y cuántos días se guardan los enviados.</summary>
+/// <summary>The environment's email setup: how many attempts, and how many days sent emails are kept.</summary>
 [Table("email_setup", DataPerCompany = false), Caption("Email Setup")]
 public class EmailSetup : SetupTable
 {
-    /// <summary>Días que se guardan los enviados y cancelados; 0, para siempre. Los fallidos se quedan hasta que alguien los borra o reintenta.</summary>
+    /// <summary>Days sent and canceled emails are kept; 0 means forever. Failed ones stay until someone deletes or retries them.</summary>
     [MinValue(0)]
     [Field("retention_days"), Caption("Keep Sent Emails (Days)")]
     public int RetentionDays { get; set; } = EmailDefaults.RetentionDays;
 
-    /// <summary>Intentos antes de dar un correo por fallido, contando el primero.</summary>
+    /// <summary>Attempts before an email is marked as failed, counting the first one.</summary>
     [MinValue(1), MaxValue(20)]
     [Field("max_attempts"), Caption("Max. Attempts")]
     public int MaxAttempts { get; set; } = EmailDefaults.MaxAttempts;

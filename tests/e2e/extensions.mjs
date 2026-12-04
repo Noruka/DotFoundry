@@ -13,18 +13,18 @@ page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png`, fullPage: true });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
 const action = (name) => page.locator(`[data-page-action="${name}"]`).first();
 const fabrikam = () => page.locator('tbody tr').filter({ hasText: 'fabrikam.vehicles' }).first();
 const dialog = () => page.locator('[role="dialog"], [role="alertdialog"]');
 await step('open extensions from palette', async () => {
   await page.goto(base + '/');
-  await page.locator('[data-role-center]').waitFor(); // el inicio es el Role Center
+  await page.locator('[data-role-center]').waitFor(); // home is the Role Center
   await page.waitForTimeout(600);
   await page.keyboard.press('Control+K');
   await page.getByPlaceholder('Type a page name or a command…').fill('exten');
-  // Una página más, en «Administration»: ya no hay grupo «System» aparte (15/10/2026).
+  // A regular page under "Administration"; there is no separate "System" group.
   if (await page.getByRole('group', { name: 'System' }).count()) throw new Error('the palette still has a System group');
   await page.getByRole('option', { name: /Extensions/ }).first().click().catch(async () => page.keyboard.press('Enter'));
   await page.waitForURL(/\/extensions$/);
@@ -45,14 +45,14 @@ await step('upload package', async () => {
   await shot('31-uploaded');
 });
 await step('validated by hangfire', async () => {
-  // La lista se relee sola mientras el paquete se valida (RefreshWhile).
+  // The list refreshes itself while the package is validated (RefreshWhile).
   await fabrikam().getByText('Valid', { exact: true }).waitFor({ timeout: 30000 });
   await fabrikam().getByRole('checkbox').click();
   await page.locator('[data-page-action-menu="Reports"]').click();
   await page.getByRole('menuitem', { name: 'Validation report' }).click();
-  await dialog().getByText('Metadata compiled: 2 table(s), 2 page(s)').waitFor();   // vehicle y la tabla compañera de customer
+  await dialog().getByText('Metadata compiled: 2 table(s), 2 page(s)').waitFor();   // vehicle and the customer companion table
   await shot('32-validated-report');
-  await dialog().getByRole('button', { name: 'Close' }).last().click(); // la X del diálogo también se llama «Close»
+  await dialog().getByRole('button', { name: 'Close' }).last().click(); // the dialog's X is also named "Close"
 });
 await step('install', async () => {
   await action('Install').click();
@@ -71,7 +71,7 @@ await step('new pages in palette', async () => {
 await step('create a vehicle in the hot-loaded table', async () => {
   await page.getByRole('button', { name: 'New' }).click();
   await page.getByRole('heading', { name: 'New vehicle' }).waitFor(); await page.waitForTimeout(400);
-  // Guardado: la fila se inserta al salir de la clave (Plate) y lo demás se escribe al salir de la página.
+  // The row is inserted when leaving the key (Plate); the rest is written when leaving the page.
   for (const [id, v] of [['Plate', '1234ABC'], ['Model', 'Transit']]) { const f = page.locator('#field-' + id); await f.fill(v); await f.press('Tab'); }
   await page.getByText('Row created.').waitFor();
   const seats = page.locator('[data-card]').getByLabel('Seats', { exact: true });
@@ -86,7 +86,7 @@ await step('create a vehicle in the hot-loaded table', async () => {
 });
 await step('uninstall and reinstall keep data', async () => {
   await page.goto(base + '/extensions');
-  // La lista recuerda la selección del circuito: se marca solo si no lo está.
+  // The list remembers the circuit's selection: check the row only if it is not checked.
   const box = fabrikam().getByRole('checkbox');
   if ((await box.getAttribute('aria-checked')) !== 'true' && !(await box.isChecked().catch(() => false))) await box.click();
   await action('Uninstall').click();

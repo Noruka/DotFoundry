@@ -4,13 +4,13 @@ using DotFoundry.Extensions;
 namespace Fabrikam.Vehicles;
 
 /// <summary>
-/// La instalación y la actualización de la extensión. La
-/// plataforma las ejecuta al instalar el paquete en un entorno (una vez, y una vez por empresa, también para las empresas
-/// que se creen después) y al instalar una versión mayor que la registrada. Cada método corre en su propia transacción.
+/// The extension's installation and upgrade. The platform runs them when the package is installed in an environment
+/// (once, and once per company, including companies created later) and when a version higher than the registered one
+/// is installed. Each method runs in its own transaction.
 /// </summary>
 public sealed class FabrikamLifecycle : ExtensionLifecycle
 {
-    /// <summary>Datos de partida por empresa: un vehículo de demostración si la empresa no tiene ninguno.</summary>
+    /// <summary>Per-company seed data: a demo vehicle if the company has none.</summary>
     public override async Task OnInstallPerCompanyAsync(LifecycleContext context)
     {
         if (context.Data.Query<Vehicle>().Any()) return;
@@ -18,7 +18,7 @@ public sealed class FabrikamLifecycle : ExtensionLifecycle
         await context.Data.SaveChangesAsync(context.CancellationToken);
     }
 
-    /// <summary>Una migración de datos con etiqueta, para que no se repita aunque la actualización se reintente.</summary>
+    /// <summary>A tagged data migration, so it does not repeat even if the upgrade is retried.</summary>
     public override async Task OnUpgradePerCompanyAsync(UpgradeContext context)
     {
         const string tag = "FLEET-DEFAULT-DISCOUNT-2026-10";

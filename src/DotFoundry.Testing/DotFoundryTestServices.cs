@@ -15,19 +15,19 @@ using DotFoundry.Security;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Los servicios de la plataforma tal como los registra <c>AddDotFoundryPlatform</c>, sin Hangfire ni web: el plano de control
-/// es la base de la prueba y los entornos se crean como bases con su nombre como prefijo. Quién actúa (usuario y permisos)
-/// lo fija cada ámbito de sesión de prueba; sin fijar, el usuario de desarrollo con todos los permisos. Lo usan
-/// <see cref="DotFoundryTestEnvironment"/> y las pruebas de la propia plataforma.
+/// The platform services as <c>AddDotFoundryPlatform</c> registers them, without Hangfire or web: the control plane is
+/// the test database and environments are created as databases prefixed with its name. Each test session scope sets
+/// who acts (user and permissions); if unset, the development user with all permissions. Used by
+/// <see cref="DotFoundryTestEnvironment"/> and the platform's own tests.
 /// </summary>
 public static class DotFoundryTestServices
 {
-    /// <param name="services">El contenedor que se rellena.</param>
-    /// <param name="options">Las opciones de la plataforma (extensiones, prefijo de las bases de los entornos).</param>
-    /// <param name="controlConnectionString">La base del plano de control.</param>
-    /// <param name="clock">El reloj de la plataforma y de las extensiones.</param>
-    /// <param name="storagePath">La carpeta de los archivos (disco local).</param>
-    /// <param name="jobs">Dónde anotar los jobs encolados; null, el cliente de Hangfire que no encola nada.</param>
+    /// <param name="services">The container to fill.</param>
+    /// <param name="options">The platform options (extensions, environment database prefix).</param>
+    /// <param name="controlConnectionString">The control plane database.</param>
+    /// <param name="clock">The clock of the platform and the extensions.</param>
+    /// <param name="storagePath">The file storage folder (local disk).</param>
+    /// <param name="jobs">Where to record enqueued jobs; null uses the Hangfire client that enqueues nothing.</param>
     public static IServiceCollection AddDotFoundryTestPlatform(this IServiceCollection services, PlatformOptions options, string controlConnectionString,
         TimeProvider clock, string storagePath, TestJobScheduler? jobs = null)
     {
@@ -45,7 +45,8 @@ public static class DotFoundryTestServices
         services.AddScoped<IMetadataModelProvider>(provider => provider.GetRequiredService<EnvironmentAccessor>().Current.Models);
         services.AddScoped(provider => provider.GetRequiredService<EnvironmentAccessor>().Current.Catalog);
         services.AddScoped<IDbContextFactory<PlatformDbContext>, EnvironmentDbContextFactory>();
-        // Quién actúa y con qué permisos: lo fija cada sesión de prueba; los ámbitos de la plataforma (jobs, instalación) lo pueden todo.
+        // Who acts and with which permissions: each test session sets it; platform scopes (jobs, install) can do
+        // everything.
         services.AddScoped<TestIdentityHolder>();
         services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<TestIdentityHolder>().Identity.User);
         services.AddScoped<IPermissions>(provider => provider.GetRequiredService<TestIdentityHolder>().Identity.Permissions);
@@ -58,7 +59,7 @@ public static class DotFoundryTestServices
         services.AddScoped<ExtensionPackageService>();
         services.AddScoped<EnvironmentJobs>();
         services.AddScoped<ControlPlaneService>();
-        // Centro de administración (26/11/2026): miembros de las organizaciones y su estado de licencias (sin licenciador).
+        // Admin center: organization members and their licensing state (no licensing server).
         services.AddSingleton<OrganizationMembers>();
         services.AddSingleton<DotFoundry.Runtime.Licensing.LicensingState>();
         services.AddSingleton(new DotFoundry.Runtime.Licensing.LicensingOptions());
@@ -79,7 +80,7 @@ public static class DotFoundryTestServices
         services.AddScoped<ExtensionJobRunner>();
         services.AddScoped<DotFoundry.Runtime.Actions.PageActionRunner>();
         services.AddScoped<DotFoundry.Runtime.Pages.PageRecordsRunner>();
-        // Preguntas al usuario y triggers de página (03/12/2026): sin superficie hasta que la prueba da respuestas (TestSession.Answer).
+        // User dialogs and page triggers: no UI surface until the test provides answers (TestSession.Answer).
         services.AddScoped<DotFoundry.Runtime.Dialogs.DialogPresenter>();
         services.AddScoped<DotFoundry.Runtime.Pages.PageStateStore>();
         services.AddScoped<DotFoundry.Runtime.Pages.PageTriggerRunner>();
@@ -88,18 +89,18 @@ public static class DotFoundryTestServices
         services.AddScoped<DotFoundry.Runtime.Extensibility.ComputedFieldsRunner>();
         services.AddScoped<DotFoundry.Runtime.Api.ApiService>();
         services.AddScoped<DotFoundry.Runtime.Planning.PlanningService>();
-        // Excel en las listas: sin motor (lo añade AddDotFoundryReporting), las listas no lo ofrecen.
+        // Excel in lists: without an engine (AddDotFoundryReporting adds it), lists do not offer it.
         services.AddSingleton(new DotFoundry.Runtime.Excel.ExcelLimits());
         services.AddScoped<DotFoundry.Runtime.Excel.ExcelListService>();
         services.AddScoped<DotFoundry.Files.IExcelExport, DotFoundry.Runtime.Excel.ExcelExport>();
         services.AddScoped<DotFoundry.Runtime.Actions.IPageActionAuthorizer>(provider => new DotFoundry.Security.Services.PermissionActionAuthorizer(provider.GetRequiredService<IPermissions>()));
-        // Una entrada de la cola corre como quien la puso preparada; en las pruebas no hay usuarios que suplantar.
+        // A job queue entry runs as whoever set it to ready; in tests there are no users to impersonate.
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<DotFoundry.Runtime.Security.IUserImpersonation, DotFoundry.Runtime.Security.NoUserImpersonation>(services);
         DotFoundry.Runtime.JobQueue.JobQueueServiceCollectionExtensions.AddDotFoundryJobQueue(services, new DotFoundry.Runtime.JobQueue.JobQueueOptions(), dispatch: false);
         services.AddSingleton<ExtensionLifecycleRunner>();
         services.AddSingleton<IPermissionSetSync, NoPermissionSetSync>();
         services.AddSingleton<Hangfire.IBackgroundJobClient, NoBackgroundJobs>();
-        // Archivos en una carpeta temporal propia de la base de datos de la prueba (disco local, como en desarrollo).
+        // Files in a temporary folder of the test database (local disk, as in development).
         var storage = new DotFoundry.Runtime.Storage.StorageOptions { LocalPath = storagePath };
         services.AddSingleton(storage);
         services.AddSingleton<DotFoundry.Runtime.Storage.IBlobStore>(new DotFoundry.Runtime.Storage.LocalDiskBlobStore(storage.LocalPath));
@@ -108,22 +109,25 @@ public static class DotFoundryTestServices
             provider.GetService<IPermissions>(), provider.GetService<DotFoundry.Extensions.ICurrentUser>()));
         services.AddScoped<DotFoundry.Files.IFileStorage>(provider => provider.GetRequiredService<DotFoundry.Runtime.Storage.FileStorage>());
         services.AddSingleton<DotFoundry.Runtime.Storage.StorageCleanup>();
-        // Registro de cambios sin el servicio de fondo: lo escribe IChangeLog.FlushAsync (la prueba decide cuándo).
+        // Change log without the background service: IChangeLog.FlushAsync writes it (the test decides when).
         DotFoundry.Runtime.ChangeLog.ChangeLogServiceCollectionExtensions.AddDotFoundryChangeLog(services, runWriter: false);
-        // Webhooks de la API sin el servicio de fondo (una prueba llama a WebhookDispatcher.RunOnceAsync); receptores de prueba
-        // en http y con nombres inventados, que nunca se resuelven (cada prueba sustituye el manejador HTTP).
+        // API webhooks without the background service (a test calls WebhookDispatcher.RunOnceAsync); test receivers use
+        // http and made-up host names that never resolve (each test replaces the HTTP handler).
         services.AddDotFoundryWebhooks(new DotFoundry.Runtime.Api.Webhooks.WebhookOptions { AllowHttp = true }, dispatch: false);
         DotFoundry.Runtime.Http.OutboundHttpServiceCollectionExtensions.AddDotFoundryOutboundHttp(services, new DotFoundry.Runtime.Http.OutboundOptions());
-        // Correo sin el servicio de fondo: una prueba llama a EmailDispatcher.RunOnceAsync (o RunAsync de su entorno).
+        // Email without the background service: a test calls EmailDispatcher.RunOnceAsync (or its environment's
+        // RunAsync).
         DotFoundry.Runtime.Email.EmailServiceCollectionExtensions.AddDotFoundryEmail(services, new DotFoundry.Runtime.Email.EmailOptions(), dispatch: false);
         return services;
     }
 
-    /// <summary>Fija quién actúa en un ámbito: su usuario y sus permisos (los de la plataforma, sin llamar, son todos).</summary>
+    /// <summary>
+    /// Sets who acts in a scope: their user and permissions (if not given, all of them, as for the platform).
+    /// </summary>
     public static void UseIdentity(IServiceProvider scope, ICurrentUser user, IPermissions? permissions = null)
         => scope.GetRequiredService<TestIdentityHolder>().Identity = new TestIdentity(user, permissions ?? AllowAllPermissions.Instance);
 
-    /// <summary>Un cliente de Hangfire que no encola nada: en las pruebas, los jobs se ejecutan a mano.</summary>
+    /// <summary>A Hangfire client that enqueues nothing: in tests, jobs are run by hand.</summary>
     private sealed class NoBackgroundJobs : Hangfire.IBackgroundJobClient
     {
         public string Create(Hangfire.Common.Job job, Hangfire.States.IState state) => Guid.NewGuid().ToString("N");

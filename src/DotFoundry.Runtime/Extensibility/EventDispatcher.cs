@@ -12,10 +12,10 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// Publica los eventos a los suscriptores de las extensiones (<see cref="EventSubscriberAttribute"/>): los de tabla los
-/// dispara el interceptor de guardado antes y después de escribir, los de integración el código de negocio con
-/// <see cref="IEventPublisher"/>, y <see cref="TableEvent.OnAfterValidate"/> la ficha al validar un campo. Todos corren
-/// dentro de la unidad de trabajo del publicador, en orden de dependencias de las extensiones; una excepción revierte todo.
+/// Publishes events to extension subscribers (<see cref="EventSubscriberAttribute"/>): table events are raised by the save
+/// interceptor before and after writing, integration events by business code through <see cref="IEventPublisher"/>, and
+/// <see cref="TableEvent.OnAfterValidate"/> by the card when a field is validated. All run inside the publisher's unit of
+/// work, in extension dependency order; an exception rolls everything back.
 /// </summary>
 public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor session) : IEntityEventDispatcher, IEventPublisher
 {
@@ -25,7 +25,7 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     public async Task AfterSaveAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, CancellationToken cancellationToken)
     {
         await DispatchAsync(context, changes, before: false, cancellationToken);
-        // Los webhooks de la API: el cambio queda apuntado en la misma transacción, después de los suscriptores.
+        // API webhooks: the change is recorded in the same transaction, after the subscribers.
         if (host.GetService<Api.Webhooks.ApiChangeRecorder>() is { } recorder)
             await recorder.RecordAsync(context, changes, cancellationToken);
     }
@@ -62,22 +62,23 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
         foreach (var subscriber in execution.Db.Metadata.SubscribersOf(integrationEvent.GetType()))
         {
             await InvokeAsync(subscriber, execution, null, integrationEvent, null, cancellationToken);
-            // El primero que lo da por resuelto corta la cadena (03/12/2026): ningún suscriptor pisa al anterior.
+            // The first subscriber that marks it handled stops the chain: no subscriber overrides the previous one.
             if (integrationEvent is HandledEvent { Handled: true }) break;
         }
     }
 
     /// <summary>
-    /// Validar un campo desde la ficha, la lista, la API o el código (<see cref="IDataContext.ValidateAsync"/>): asigna el
-    /// valor y ejecuta los suscriptores de <see cref="TableEvent.OnBeforeValidate"/>, <see cref="TableEntity.OnValidateAsync"/>
-    /// de la tabla y los de <see cref="TableEvent.OnAfterValidate"/> (la fila aún no se guarda); si cualquiera lanza, el campo
-    /// recupera su valor. Si la tabla consulta al validar o hay suscriptores, todo corre en una unidad de trabajo corta con su
-    /// <see cref="IDataContext"/>; lo que cambien en otras tablas se confirma con ella. Si no, la validación no toca la base.
+    /// Validates a field from the card, the list, the API or code (<see cref="IDataContext.ValidateAsync"/>): assigns the
+    /// value and runs the <see cref="TableEvent.OnBeforeValidate"/> subscribers, the table's
+    /// <see cref="TableEntity.OnValidateAsync"/> and the <see cref="TableEvent.OnAfterValidate"/> subscribers (the row is not
+    /// saved yet); if any of them throws, the field gets its previous value back. If the table queries while validating or
+    /// there are subscribers, everything runs in a short unit of work with its <see cref="IDataContext"/>; changes to other
+    /// tables are committed with it. Otherwise validation does not touch the database.
     /// </summary>
     public async Task ValidateAsync(TableEntity entity, FieldMetadata field, object? value, CancellationToken cancellationToken = default)
     {
         value = await PrepareAsync(host, field, value, cancellationToken);
-        // Una relación condicional o con Filter se comprueba al validar, antes de asignar (03/12/2026); la simple, su clave foránea al guardar.
+        // A conditional relation or one with Filter is checked on validate, before assigning; a simple one by its foreign key on save.
         if (ChecksRelation(field))
         {
             if (TableService.CurrentTransaction is { } transaction)
@@ -95,7 +96,7 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
             await EntityTools.ValidateAsync(entity, field, value, null, cancellationToken);
             return;
         }
-        // Dentro de una transacción de TableService (la inserción profunda de la API), la validación ve lo que ya se escribió en ella.
+        // Inside a TableService transaction (the API's deep insert), validation sees what has already been written in it.
         if (TableService.CurrentTransaction is { } shared)
         {
             await using var joined = ExecutionFor(shared);
@@ -110,8 +111,8 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     }
 
     /// <summary>
-    /// Lo que se comprueba antes de asignar: un campo de usuario guarda el código de un usuario que existe, en mayúsculas, y
-    /// las propiedades del campo en la tabla (longitud, NotBlank, mínimo y máximo, decimales; 12/11/2026).
+    /// Checks run before assigning: a user field stores the code of an existing user, in upper case, and the field's
+    /// properties on the table (length, NotBlank, minimum and maximum, decimals).
     /// </summary>
     internal static async Task<object?> PrepareAsync(IServiceProvider services, FieldMetadata field, object? value, CancellationToken cancellationToken)
     {
@@ -121,17 +122,17 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
         return FieldRules.Apply(field, value);
     }
 
-    /// <summary>Si el framework comprueba la relación del campo (condicional o con <c>Filter</c>).</summary>
+    /// <summary>Whether the framework checks the field's relation (conditional or with <c>Filter</c>).</summary>
     internal static bool ChecksRelation(FieldMetadata field) => field.Relations.Any(r => r.IsConditional || r.Filters.Count > 0);
 
-    /// <summary>Falla junto al campo si el valor no vale para la relación que tiene la fila.</summary>
+    /// <summary>Fails on the field if the value is not valid for the row's relation.</summary>
     internal static async Task CheckRelationAsync(PlatformDbContext context, TableEntity entity, FieldMetadata field, object? value, CancellationToken cancellationToken)
     {
         if (await RelationChecks.ProblemAsync(context, field, EntityTools.Owner(entity, field), value, cancellationToken) is { } problem)
             throw new FieldValidationException(field.Key, problem);
     }
 
-    /// <summary>Los eventos <see cref="TableEvent.OnBeforeRename"/> y <see cref="TableEvent.OnAfterRename"/> de una fila que se renombra.</summary>
+    /// <summary>The <see cref="TableEvent.OnBeforeRename"/> and <see cref="TableEvent.OnAfterRename"/> events of a row being renamed.</summary>
     public async Task RenameAsync(PlatformDbContext context, TableEntity entity, bool before, CancellationToken cancellationToken)
     {
         var subscribers = context.Metadata.SubscribersOf(entity.GetType(), before ? TableEvent.OnBeforeRename : TableEvent.OnAfterRename).ToList();
@@ -141,7 +142,7 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
             await InvokeAsync(subscriber, execution.Execution, entity, null, null, cancellationToken);
     }
 
-    /// <summary>Los suscriptores de antes y después de validar ese campo de esa fila.</summary>
+    /// <summary>The before- and after-validate subscribers for that field of that row.</summary>
     internal static (List<SubscriberMetadata> Before, List<SubscriberMetadata> After) ValidateSubscribers(MetadataModel model, TableEntity entity, FieldMetadata field)
     {
         bool Matches(SubscriberMetadata s) => s.Field is null || s.Field == field.Property.Name || s.Field == field.Key;
@@ -150,13 +151,13 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     }
 
     /// <summary>
-    /// Asigna el valor y corre, en orden, <see cref="TableEvent.OnBeforeValidate"/>, <see cref="TableEntity.OnValidateAsync"/>
-    /// y <see cref="TableEvent.OnAfterValidate"/>; si algo lanza, restaura el valor anterior. Mientras, no se puede confirmar.
+    /// Assigns the value and runs, in order, <see cref="TableEvent.OnBeforeValidate"/>, <see cref="TableEntity.OnValidateAsync"/>
+    /// and <see cref="TableEvent.OnAfterValidate"/>; if anything throws, restores the previous value. Committing is blocked meanwhile.
     /// </summary>
     internal static async Task RunValidationAsync(ExtensionExecution execution, TableEntity entity, FieldMetadata field, object? value,
         IReadOnlyList<SubscriberMetadata> before, IReadOnlyList<SubscriberMetadata> after, CancellationToken cancellationToken)
     {
-        // Un campo añadido por una extensión de tabla vive en la fila compañera: la validación la hace ella.
+        // A field added by a table extension lives in the companion row, which performs the validation.
         var owner = EntityTools.Owner(entity, field);
         var previous = field.Property.GetValue(owner);
         field.Property.SetValue(owner, value);
@@ -180,8 +181,8 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
         }
     }
 
-    /// <summary>La ejecución en curso si ya hay una sobre este contexto (una acción que guarda); si no, una nueva sobre el mismo contexto.</summary>
-    // Sin async, para que la ejecución abierta aquí sea la actual en quien llama (y en los suscriptores que llama).
+    /// <summary>The current execution if one already exists on this context (a saving action); otherwise a new one on it.</summary>
+    // Not async, so the execution opened here is the current one in the caller (and in the subscribers it calls).
     private OwnedExecution ExecutionFor(PlatformDbContext context)
     {
         if (ExtensionExecution.Current is { } current && current.Db == context)
@@ -196,8 +197,8 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     }
 
     /// <summary>
-    /// Llama al suscriptor con cada parámetro resuelto: la fila, el evento, el campo, los datos, el usuario, el token, un
-    /// servicio y, en una acción, su selección y su <c>ActionContext</c>.
+    /// Calls the subscriber with each parameter resolved: the row, the event, the field, the data context, the user, the
+    /// token, a service and, in an action, its selection and its <c>ActionContext</c>.
     /// </summary>
     public static async Task InvokeAsync(SubscriberMetadata subscriber, ExtensionExecution execution, TableEntity? record, object? integrationEvent, string? fieldName, CancellationToken cancellationToken, object? selection = null, object? actionContext = null)
     {
@@ -219,7 +220,7 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
             };
         }
         var instance = subscriber.Method.IsStatic ? null : execution.CreateInstance(subscriber.TargetType);
-        // El suscriptor corre con los permisos de quien actúa más los indirectos que declara (03/12/2026).
+        // The subscriber runs with the acting user's permissions plus the indirect ones it declares.
         var frame = execution.EnterCode(subscriber.Method, subscriber.TargetType);
         try
         {

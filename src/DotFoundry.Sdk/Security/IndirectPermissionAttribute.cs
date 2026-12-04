@@ -3,20 +3,20 @@ using DotFoundry.Tables;
 namespace DotFoundry.Security;
 
 /// <summary>
-/// Declara que el código marcado necesita tocar una tabla que el usuario quizá no puede tocar directamente (03/12/2026).
-/// Va en una acción de página, un suscriptor, un job, un paso de instalación o su clase (vale para todos sus métodos), y en
-/// una tabla (vale para sus ganchos <c>OnInsert</c>, <c>OnModify</c>, <c>OnDelete</c> y <c>OnValidate</c>). Mientras corre ese
-/// código, quien actúa tiene sus permisos directos más los <b>indirectos</b> que le dan sus conjuntos de permisos
-/// (<see cref="PermissionSetBuilder.Indirect{TEntity}"/>) sobre las tablas declaradas aquí. Hacen falta las dos cosas: la
-/// declaración sola no da nada y el permiso indirecto solo, tampoco. Se puede repetir. <c>DF0124</c> si el tipo no es una
-/// tabla instalada.
+/// Declares that the marked code needs to touch a table the user may not be able to touch directly. It goes on a page
+/// action, a subscriber, a job, an install step or their class (applies to all its methods), and on a table (applies to
+/// its <c>OnInsert</c>, <c>OnModify</c>, <c>OnDelete</c> and <c>OnValidate</c> hooks). While that code runs, the acting
+/// user has their direct permissions plus the <b>indirect</b> ones their permission sets grant
+/// (<see cref="PermissionSetBuilder.Indirect{TEntity}"/>) on the tables declared here. Both are needed: the declaration
+/// alone grants nothing, and neither does the indirect permission alone. Can be repeated. <c>DF0124</c> if the type is
+/// not an installed table.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class IndirectPermissionAttribute(Type table, TablePermission permission) : Attribute
 {
-    /// <summary>La clase de la tabla.</summary>
+    /// <summary>The table class.</summary>
     public Type Table { get; } = table;
 
-    /// <summary>Lo que el código hace en ella.</summary>
+    /// <summary>What the code does on it.</summary>
     public TablePermission Permission { get; } = permission;
 }

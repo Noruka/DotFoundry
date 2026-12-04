@@ -13,10 +13,10 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Idiomas (punto 17): catálogos incrustados, captions de los metadatos, direcciones neutras y cultura del usuario.</summary>
+/// <summary>Languages: embedded catalogs, metadata captions, language-neutral addresses and user culture.</summary>
 public class TranslationsTests
 {
-    /// <summary>Idioma y región durante la prueba, como los fija la cookie de cultura en un circuito.</summary>
+    /// <summary>Language and region during the test, as the culture cookie sets them in a circuit.</summary>
     private static IDisposable Culture(string region, string language)
     {
         var (culture, ui) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
@@ -37,14 +37,14 @@ public class TranslationsTests
         {
             Assert.Equal("Hola Ana, debe 1.234,50.", T("Hello {0}, you owe {1:N2}.", "Ana", 1234.5m));
             Assert.Equal("Solo en las pruebas", T("Only in the tests"));
-            // Sin traducción (o vacía), el inglés del código.
+            // Without a translation (or an empty one), the English from code.
             Assert.Equal("Untranslated on purpose", T("Untranslated on purpose"));
             Assert.Equal("Never seen {0}", T("Never seen {0}"));
             Assert.Equal("Never seen 7", T("Never seen {0}", 7));
         }
         using (Culture("en-US", "en"))
             Assert.Equal("Hello Ana, you owe 1,234.50.", T("Hello {0}, you owe {1:N2}.", "Ana", 1234.5m));
-        // La cultura invariable de un proceso en segundo plano es inglés.
+        // A background process's invariant culture is English.
         using (Culture("en-US", ""))
             Assert.Equal("Only in the tests", T("Only in the tests"));
     }
@@ -89,7 +89,7 @@ public class TranslationsTests
             Assert.NotEqual("Customers", page.Caption);
             Assert.Equal("Credit Limit", field.SourceCaption);
             Assert.NotEqual("Credit Limit", field.Caption);
-            // La dirección sigue siendo la del caption del código, la misma para todos los idiomas.
+            // The address is still the code caption's, the same for every language.
             Assert.Equal("customers", PageRoutes.Slug(model, page));
         }
         using (Culture("en-US", "en"))
@@ -99,7 +99,9 @@ public class TranslationsTests
         }
     }
 
-    /// <summary>Lo que hace <c>dotfoundry-translations --check</c>, sobre las muestras: ningún caption suyo sin traducir al español.</summary>
+    /// <summary>
+    /// What <c>dotfoundry-translations --check</c> does, on the samples: no caption left without a Spanish translation.
+    /// </summary>
     [Fact]
     public void The_samples_translate_every_caption_to_Spanish()
     {
@@ -157,7 +159,7 @@ public class TranslationsTests
         {
             Assert.NotEqual(new DefaultBbLocalizer()["Combobox.EmptyMessage"], localizer["Combobox.EmptyMessage"]);
             Assert.Contains("3", localizer["FileUpload.MaxFiles", 3]);
-            // Una clave que no existe se devuelve tal cual, como la de Blueprint.
+            // A key that does not exist is returned as is, like Blueprint's.
             Assert.Equal("Nope.Missing", localizer["Nope.Missing"]);
         }
     }
@@ -175,7 +177,7 @@ public class TranslationsTests
         UserCultures.Apply(http, new AppUser { Language = null, Region = "en-GB" });
         Assert.Contains(Uri.EscapeDataString("c=en-GB|uic=en"), http.Response.Headers.SetCookie.ToString());
 
-        // Sin preferencias se borra la cookie: manda el navegador.
+        // Without preferences the cookie is deleted: the browser decides.
         http = new DefaultHttpContext();
         UserCultures.Apply(http, new AppUser());
         Assert.Contains("expires=Thu, 01 Jan 1970", http.Response.Headers.SetCookie.ToString());
@@ -189,12 +191,12 @@ public class TranslationsTests
     [Theory]
     [InlineData("es-ES,es;q=0.9,en;q=0.8", "es-ES", "es")]
     [InlineData("es-MX", "es-MX", "es")]
-    // Una región que no se ofrece usa la del idioma.
+    // A region that is not offered uses the language's default.
     [InlineData("es-PE", "es-ES", "es")]
     [InlineData("es", "es-ES", "es")]
     [InlineData("en-GB,en;q=0.9", "en-GB", "en")]
     [InlineData("en", "en-US", "en")]
-    // Un idioma sin traducción se salta, aunque su región sí se ofrezca, y se busca el siguiente por calidad.
+    // A language without a translation is skipped, even if its region is offered, and the next one by quality is used.
     [InlineData("fr-FR,fr;q=0.9,de;q=0.8,it;q=0.7,es;q=0.6", "es-ES", "es")]
     [InlineData("en;q=0.5,es-AR;q=0.8", "es-AR", "es")]
     [InlineData("es;q=0,en-IE", "en-IE", "en")]

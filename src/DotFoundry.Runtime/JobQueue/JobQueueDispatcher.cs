@@ -12,19 +12,19 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.JobQueue;
 
 /// <summary>
-/// El despachador de la cola de trabajos (03/12/2026): cada <see cref="JobQueueOptions.Interval"/>, y enseguida cuando se
-/// confirma una entrada preparada (<see cref="Wake"/>), recorre los entornos, pasa a error las entradas que se quedaron en
-/// proceso (el servidor se reinició: más allá de su tiempo máximo y un margen), toma con <c>FOR UPDATE SKIP LOCKED</c> las
-/// preparadas cuya hora llegó (una por categoría, y ninguna de una categoría que ya tiene otra en marcha), las pasa a
-/// <see cref="JobQueueStatus.InProcess"/> y encola su ejecución en Hangfire (<see cref="ExtensionJobRunner.RunEntryAsync"/>).
-/// Con varias instancias del host no se ejecuta nada dos veces. La tabla manda; Hangfire solo ejecuta.
+/// The job queue dispatcher: every <see cref="JobQueueOptions.Interval"/>, and right away when a ready entry is committed
+/// (<see cref="Wake"/>), it walks the environments, moves to error the entries stuck in process (the server restarted:
+/// beyond their timeout plus a margin), claims with <c>FOR UPDATE SKIP LOCKED</c> the ready entries that are due (one per
+/// category, and none from a category that already has one running), sets them to <see cref="JobQueueStatus.InProcess"/>
+/// and enqueues their run on Hangfire (<see cref="ExtensionJobRunner.RunEntryAsync"/>). With several host instances
+/// nothing runs twice. The table is the source of truth; Hangfire only executes.
 /// </summary>
 public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceScopeFactory scopes, JobQueueOptions options, TimeProvider time,
     IServiceProvider services, ILogger<JobQueueDispatcher> logger) : BackgroundService
 {
     private readonly SemaphoreSlim _wake = new(0, 1);
 
-    /// <summary>Despierta al despachador (se confirmó una entrada preparada): no espera a la siguiente pasada.</summary>
+    /// <summary>Wakes the dispatcher (a ready entry was committed) so it does not wait for the next pass.</summary>
     public void Wake()
     {
         try { if (_wake.CurrentCount == 0) _wake.Release(); }
@@ -54,7 +54,7 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
         }
     }
 
-    /// <summary>Una pasada por todos los entornos; encola en Hangfire lo que toma.</summary>
+    /// <summary>One pass over all environments; enqueues on Hangfire what it claims.</summary>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
     {
         var total = 0;
@@ -73,8 +73,8 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
     }
 
     /// <summary>
-    /// Una pasada por la cola de un entorno: recupera las caídas y toma lo que toca. Con <paramref name="inline"/> (pruebas)
-    /// ejecuta aquí mismo cada entrada tomada, una tras otra, en vez de encolarla en Hangfire.
+    /// One pass over an environment's queue: recovers crashed entries and claims what is due. With <paramref name="inline"/>
+    /// (tests) it runs each claimed entry right here, one after another, instead of enqueuing it on Hangfire.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> RunAsync(EnvironmentRuntime environment, bool inline = false, CancellationToken cancellationToken = default)
     {
@@ -86,7 +86,7 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
             if (context.Metadata.FindTable(typeof(JobQueueEntry)) is null) return [];
             var now = time.GetUtcNow();
             await RecoverAsync(context, environment, now, cancellationToken);
-            // Nada que toque (lo normal): ni transacción.
+            // Nothing due (the common case): skip the transaction.
             if (!await context.Set<JobQueueEntry>().AnyAsync(e => e.Status == JobQueueStatus.Ready && e.NextRunAt <= now, cancellationToken))
                 return [];
             claimed = await ClaimAsync(context, now, cancellationToken);
@@ -108,7 +108,7 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
         return claimed;
     }
 
-    /// <summary>Pasa a «In Process» lo que toca, una por categoría y ninguna de una categoría ocupada.</summary>
+    /// <summary>Moves what is due to "In Process", one per category and none from a busy category.</summary>
     private async Task<List<Guid>> ClaimAsync(PlatformDbContext context, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -124,7 +124,7 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
         foreach (var entry in candidates)
         {
             if (entry.Category is { Length: > 0 } category && !busy.Add(category))
-                continue; // Otra de su categoría está en marcha (o se acaba de tomar): espera a la siguiente pasada.
+                continue; // Another entry of its category is running (or was just claimed): wait for the next pass.
             entry.Status = JobQueueStatus.InProcess;
             entry.StartedAt = now;
             entry.AttemptCount++;
@@ -136,8 +136,8 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
     }
 
     /// <summary>
-    /// Las entradas en proceso más allá de su tiempo máximo (o de un día sin él) y un margen: el proceso que las ejecutaba se
-    /// detuvo. Pasan a error, o a la cola si les quedan intentos, y su línea del registro se cierra con el motivo.
+    /// Entries in process beyond their timeout (or one day without one) plus a margin: the process running them stopped.
+    /// They move to error, or back to the queue if attempts remain, and their log line is closed with the reason.
     /// </summary>
     private async Task RecoverAsync(PlatformDbContext context, EnvironmentRuntime environment, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -158,7 +158,7 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
     }
 }
 
-/// <summary>Borra el registro de ejecuciones más antiguo que <see cref="JobQueueOptions.LogRetentionDays"/> en cada entorno (job diario).</summary>
+/// <summary>Deletes run log entries older than <see cref="JobQueueOptions.LogRetentionDays"/> in each environment (daily job).</summary>
 public sealed class JobQueueLogRetention(EnvironmentRegistry registry, IServiceScopeFactory scopes, JobQueueOptions options, TimeProvider time, ILogger<JobQueueLogRetention> logger)
 {
     public const string RecurringJobId = "dotfoundry:job-queue-log-retention";
@@ -189,12 +189,12 @@ public sealed class JobQueueLogRetention(EnvironmentRegistry registry, IServiceS
     }
 }
 
-/// <summary>Los servicios de la cola de trabajos (03/12/2026).</summary>
+/// <summary>Job queue services.</summary>
 public static class JobQueueServiceCollectionExtensions
 {
     /// <summary>
-    /// El despachador y la retención del registro. Con <paramref name="dispatch"/> el despachador corre como servicio de fondo
-    /// (el host); sin él (pruebas), se llama a mano con <see cref="JobQueueDispatcher.RunAsync"/>.
+    /// The dispatcher and the log retention. With <paramref name="dispatch"/> the dispatcher runs as a background service
+    /// (the host); without it (tests), call <see cref="JobQueueDispatcher.RunAsync"/> manually.
     /// </summary>
     public static IServiceCollection AddDotFoundryJobQueue(this IServiceCollection services, JobQueueOptions options, bool dispatch)
     {

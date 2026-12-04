@@ -1,9 +1,10 @@
 <Project>
   <!--
-    Traducciones (punto 17): los ficheros Translations/{nombre}.{idioma}.json del proyecto van incrustados en el ensamblado
-    con el nombre lógico Translations/{fichero} (WithCulture=false: sin él, MSBuild ve el idioma en el nombre y lo manda a un ensamblado satélite), que es donde los busca DotFoundry.Globalization.Translations. Viaja en el
-    paquete DotFoundry.Sdk (build y buildTransitive), así que una extensión no tiene que declarar nada; en este
-    repositorio lo importa Directory.Build.targets. DotFoundryEmbedTranslations=false lo desactiva.
+    Translations: the project's Translations/{name}.{language}.json files are embedded in the assembly with the
+    logical name Translations/{file}, which is where DotFoundry.Globalization.Translations looks for them.
+    WithCulture=false is required: without it MSBuild sees the language in the file name and moves the file to a
+    satellite assembly. Ships in the DotFoundry.Sdk package (build and buildTransitive), so an extension declares
+    nothing; in this repository Directory.Build.targets imports it. DotFoundryEmbedTranslations=false turns it off.
   -->
   <ItemGroup Condition="'$(DotFoundryEmbedTranslations)' != 'false'">
     <None Remove="Translations\**\*.json" />

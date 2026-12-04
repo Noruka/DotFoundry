@@ -9,7 +9,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Acciones que piden datos (punto 5): las opciones son una fila de una tabla virtual que el usuario rellena (<c>DF0112</c>).</summary>
+/// <summary>
+/// Actions that ask for input: the options are a row of a virtual table the user fills in (<c>DF0112</c>).
+/// </summary>
 public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Source = """
@@ -85,7 +87,7 @@ public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         table.Field("No").SetValue(row, "T1");
         var saved = (await tables.SaveAsync(table, row, null)).Entity;
 
-        // Sin opciones, las de por defecto: el motivo vacío lo rechaza la propia acción.
+        // Without options, the defaults apply: the action itself rejects the empty reason.
         await Assert.ThrowsAsync<PlatformException>(() => runner.RunAsync(page, action, ActionTarget.Rows(table, [saved.SystemId])));
 
         var options = PageActionRunner.NewOptions(action.Options!);
@@ -96,7 +98,7 @@ public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         var stored = (await tables.FindAsync(table, saved.SystemId))!.Entity;
         Assert.Equal("Duplicate", table.Field("Reason").GetValue(stored));
         Assert.Equal(3, table.Field("Priority").GetValue(stored));
-        // Unas opciones de otro tipo no valen.
+        // Options of another type are not accepted.
         await Assert.ThrowsAsync<ArgumentException>(() => runner.RunAsync(page, action, ActionTarget.Rows(table, [saved.SystemId]), options: stored));
     }
 

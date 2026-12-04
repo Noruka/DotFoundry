@@ -1,13 +1,14 @@
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// El registro de la ficha que contiene una subpágina (las líneas de un documento), que la ficha pasa en cascada a sus
-/// <c>ListView</c> incrustadas. La cabecera guarda sus cambios (y se inserta si es nueva) en
-/// cuanto la subpágina la necesita: antes de añadir o editar una línea, de ejecutar una acción de la subpágina o de abrir
-/// la ficha de una línea (Shiruka, 17/10/2026).
+/// The record of the card containing a subpage (a document's lines), which the card cascades to its embedded
+/// <c>ListView</c>s. The header saves its changes (and is inserted if new) as soon as the subpage needs it: before
+/// adding or editing a line, running a subpage action or opening a line's card.
 /// </summary>
 public sealed class RecordHost(Func<Task<bool>> ensureSaved)
 {
-    /// <summary>Guarda lo pendiente de la cabecera; false si no se pudo (la ficha ya enseña el motivo) y la subpágina no sigue.</summary>
+    /// <summary>
+    /// Saves the header's pending changes; false if that failed (the card already shows why) and the subpage stops.
+    /// </summary>
     public Task<bool> EnsureSavedAsync() => ensureSaved();
 }

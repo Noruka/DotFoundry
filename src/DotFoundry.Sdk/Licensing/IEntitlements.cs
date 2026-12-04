@@ -4,35 +4,34 @@ using DotFoundry.Tables;
 namespace DotFoundry.Licensing;
 
 /// <summary>
-/// Estado de la licencia de una extensión en el entorno de la sesión
-/// (24/11/2026).
+/// License status of an extension in the session's environment.
 /// </summary>
 public enum LicenseStatus
 {
-    /// <summary>La extensión no declara producto o no hay licenciamiento: se usa libremente.</summary>
+    /// <summary>The extension declares no product or licensing is off: free to use.</summary>
     [Style(FieldStyle.Standard)] NotRequired,
-    /// <summary>Contratada y pagada.</summary>
+    /// <summary>Subscribed and paid.</summary>
     [Style(FieldStyle.Favorable)] Active,
-    /// <summary>En periodo de prueba, hasta <see cref="ExtensionLicense.ValidUntil"/>.</summary>
+    /// <summary>In a trial period, until <see cref="ExtensionLicense.ValidUntil"/>.</summary>
     [Style(FieldStyle.Ambiguous)] Trial,
-    /// <summary>Gratis, por ejemplo en un sandbox, hasta <see cref="ExtensionLicense.ValidUntil"/>.</summary>
+    /// <summary>Free of charge, for example in a sandbox, until <see cref="ExtensionLicense.ValidUntil"/>.</summary>
     [Style(FieldStyle.Favorable)] Free,
-    /// <summary>Aún sin decidir: no hay suscripción o espera a que la active alguien.</summary>
+    /// <summary>Not decided yet: there is no subscription or it is waiting for someone to activate it.</summary>
     [Style(FieldStyle.Ambiguous)] Pending,
-    /// <summary>La prueba o el periodo gratuito vencieron.</summary>
+    /// <summary>The trial or free period has ended.</summary>
     [Style(FieldStyle.Unfavorable)] Expired,
-    /// <summary>La suscripción se desactivó.</summary>
+    /// <summary>The subscription was deactivated.</summary>
     [Style(FieldStyle.Unfavorable)] Blocked,
     /// <summary>
-    /// Ninguna comprobación válida: el producto no viene en la respuesta, o pasaron los días que se permiten sin comunicar
-    /// con el licenciador.
+    /// No valid check: the product is missing from the response, or the allowed number of days without contacting the
+    /// license server has passed.
     /// </summary>
     [Style(FieldStyle.Unfavorable)] Unlicensed,
 }
 
 /// <summary>
-/// La licencia de una extensión en el entorno de la sesión. Una extensión sin licencia se puede leer pero no cambiar
-/// (<see cref="IsUsable"/>); sin asiento, la persona no la ve (<see cref="HasSeat"/>).
+/// An extension's license in the session's environment. An unlicensed extension can be read but not changed
+/// (<see cref="IsUsable"/>); without a seat, the person does not see it (<see cref="HasSeat"/>).
 /// </summary>
 public sealed record ExtensionLicense(
     string ExtensionId,
@@ -45,23 +44,23 @@ public sealed record ExtensionLicense(
     bool HasSeat = true)
 {
     /// <summary>
-    /// Sin licencia porque pasaron más días de los permitidos sin comunicar con el licenciador, no porque falte el producto.
+    /// Unlicensed because more days than allowed passed without contacting the license server, not because the product is missing.
     /// </summary>
     public bool Offline { get; init; }
 
-    /// <summary>Una extensión libre.</summary>
+    /// <summary>A free extension.</summary>
     public static ExtensionLicense Free(string extensionId) => new(extensionId, null, LicenseStatus.NotRequired, null, [], [], new Dictionary<string, string>());
 
-    /// <summary>Se puede trabajar con ella: libre, activa, en prueba o gratuita.</summary>
+    /// <summary>It can be worked with: not required, active, trial or free.</summary>
     public bool IsUsable => Status is LicenseStatus.NotRequired or LicenseStatus.Active or LicenseStatus.Trial or LicenseStatus.Free;
 
-    /// <summary>Un módulo contratado (solo con la licencia usable).</summary>
+    /// <summary>A subscribed module (only with a usable license).</summary>
     public bool HasModule(string module) => IsUsable && Modules.Contains(module, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Una funcionalidad contratada (solo con la licencia usable).</summary>
+    /// <summary>A subscribed feature (only with a usable license).</summary>
     public bool HasFeature(string feature) => IsUsable && Features.Contains(feature, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Un límite numérico del plan (documentos al mes, empresas...); null si no lo hay o la licencia no se puede usar.</summary>
+    /// <summary>A numeric plan limit (documents per month, companies...); null if there is none or the license is not usable.</summary>
     public decimal? GetLimit(string limit) => IsUsable
         && Limits.FirstOrDefault(l => string.Equals(l.Key, limit, StringComparison.OrdinalIgnoreCase)).Value is { } text
         && decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value)
@@ -70,16 +69,16 @@ public sealed record ExtensionLicense(
 }
 
 /// <summary>
-/// Lo que una extensión puede preguntar de su licencia (24/11/2026). La plataforma ya aplica el estado sola a las
-/// páginas, tablas, informes y acciones de la extensión; esto sirve para lo que dependa de un módulo, una funcionalidad o
-/// un límite del plan. Sin licenciamiento activo, todo es <see cref="LicenseStatus.NotRequired"/> y no hay límites.
+/// What an extension can ask about its license. The platform already enforces the status on the extension's pages,
+/// tables, reports and actions; this is for whatever depends on a module, a feature or a plan limit. Without active
+/// licensing, everything is <see cref="LicenseStatus.NotRequired"/> and there are no limits.
 /// </summary>
 public interface IEntitlements
 {
-    /// <summary>Si el licenciamiento está activo en esta instalación.</summary>
+    /// <summary>Whether licensing is enabled in this installation.</summary>
     bool IsEnabled { get; }
 
-    /// <summary>La licencia de una extensión (por su id) en el entorno de la sesión, con el asiento de quien actúa.</summary>
+    /// <summary>An extension's license (by id) in the session's environment, with the caller's seat.</summary>
     ExtensionLicense Of(string extensionId);
 
     bool HasModule(string extensionId, string module) => Of(extensionId).HasModule(module);
@@ -90,18 +89,18 @@ public interface IEntitlements
 }
 
 /// <summary>
-/// Eventos de uso para medir consumos (documentos enviados, páginas impresas...), 24/11/2026. Con un licenciador que
-/// factura por consumo se envían en segundo plano y sobreviven a un reinicio; sin él solo dejan traza. La plataforma
-/// añade el entorno, su tipo y la empresa.
+/// Usage events for metering consumption (documents sent, pages printed...). With a license server that bills by usage
+/// they are sent in the background and survive a restart; without one they are only logged. The platform adds the
+/// environment, its type and the company.
 /// </summary>
 public interface IUsageEvents
 {
     /// <param name="type">
-    /// Tipo del evento: minúsculas, dígitos, <c>.</c>, <c>_</c> y <c>-</c>, empezando por el producto de la extensión y un punto
-    /// (<c>helpdesk.ticket.escalated</c>); si no, <c>DF0337</c>. Es el tipo que declara el consumo del producto.
+    /// Event type: lowercase letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, starting with the extension's product and a
+    /// dot (<c>helpdesk.ticket.escalated</c>); otherwise <c>DF0337</c>. It is the type the product's metering declares.
     /// </param>
-    /// <param name="properties">Datos del evento (hechos, no cantidades); cuentan como consumo los que declare el producto.</param>
-    /// <param name="id">Id estable para no contar dos veces el mismo evento al reintentar; sin él, cada envío cuenta.</param>
-    /// <param name="cancellationToken">Cancela el envío.</param>
+    /// <param name="properties">Event data (facts, not quantities); those the product declares count as consumption.</param>
+    /// <param name="id">Stable id so the same event is not counted twice on retry; without it, every send counts.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
     Task SendAsync(string type, IReadOnlyDictionary<string, object?> properties, string? id = null, CancellationToken cancellationToken = default);
 }

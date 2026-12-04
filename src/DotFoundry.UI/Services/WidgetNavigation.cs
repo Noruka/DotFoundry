@@ -10,14 +10,16 @@ using DotFoundry.Tables;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// A dónde lleva un widget del inicio: un indicador o un tramo de gráfico navegan a la lista de su tabla filtrada
-/// (con los filtros en la dirección); una fila de una lista resumida abre su ficha; una
-/// dirección se navega. Por circuito, como la navegación que usa. Una página que quien actúa no puede ejecutar
-/// no es destino: el widget no se abre (y una fila sin ficha permitida abre la lista, si se puede).
+/// Where a home widget leads: a cue or a chart segment navigates to its table's list filtered (with the filters in the
+/// address); a row of a summary list opens its card; an address is navigated to. Per circuit, like the navigation it
+/// uses. A page the current user cannot run is not a target: the widget does not open (and a row without an allowed
+/// card opens the list, if possible).
 /// </summary>
 public sealed class WidgetNavigation(PageNavigation pages, NavigationManager navigation, IMetadataModelProvider models, IPermissions permissions)
 {
-    /// <summary>La lista que abre el widget: la declarada con <c>OpensPage</c> o, si no, la primera lista de su tabla.</summary>
+    /// <summary>
+    /// The list the widget opens: the one declared with <c>OpensPage</c> or, failing that, the table's first list.
+    /// </summary>
     public PageMetadata? TargetPage(WidgetMetadata widget)
     {
         var model = models.Current;
@@ -28,13 +30,17 @@ public sealed class WidgetNavigation(PageNavigation pages, NavigationManager nav
 
     private PageMetadata? Runnable(PageMetadata? page) => page is not null && permissions.CanRun(page.ClrType) ? page : null;
 
-    /// <summary>Si pulsar el widget lleva a algún sitio.</summary>
+    /// <summary>Whether clicking the widget leads anywhere.</summary>
     public bool CanOpen(WidgetMetadata widget) => widget.Layout.OpensHref is not null || TargetPage(widget) is not null;
 
-    /// <summary>Abre el destino del widget con sus filtros fijos y, si se pulsó un grupo del gráfico, el de ese grupo.</summary>
+    /// <summary>
+    /// Opens the widget's target with its fixed filters and, if a chart group was clicked, that group's.
+    /// </summary>
     public void Open(WidgetMetadata widget, ListFilter? extra = null) => Open(widget, extra is null ? [] : [extra]);
 
-    /// <summary>Abre el destino del widget con sus filtros fijos y los del tramo pulsado (grupo, periodo o serie).</summary>
+    /// <summary>
+    /// Opens the widget's target with its fixed filters and those of the clicked segment (group, period or series).
+    /// </summary>
     public void Open(WidgetMetadata widget, IReadOnlyList<ListFilter> extra)
     {
         if (widget.Layout.OpensHref is { } href)
@@ -49,7 +55,7 @@ public sealed class WidgetNavigation(PageNavigation pages, NavigationManager nav
         pages.OpenList(page, filters.Count == 0 ? null : filters);
     }
 
-    /// <summary>Abre la ficha de una fila de una lista resumida; si su tabla no tiene ficha, el destino del widget.</summary>
+    /// <summary>Opens the card for a summary list row; if its table has no card, the widget's target.</summary>
     public void OpenRecord(WidgetMetadata widget, TableEntity row)
     {
         var model = models.Current;
@@ -62,6 +68,6 @@ public sealed class WidgetNavigation(PageNavigation pages, NavigationManager nav
             Open(widget);
     }
 
-    /// <summary>Una dirección fuera de la app de Blazor (el panel de trabajos, otro sitio) se carga entera.</summary>
+    /// <summary>An address outside the Blazor app (the jobs dashboard, another site) is loaded in full.</summary>
     public static bool IsExternal(string href) => href.StartsWith("http", StringComparison.OrdinalIgnoreCase) || href.StartsWith("/jobs", StringComparison.Ordinal);
 }

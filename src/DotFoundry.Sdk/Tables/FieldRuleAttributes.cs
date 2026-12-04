@@ -1,30 +1,28 @@
 namespace DotFoundry.Tables;
 
-// Propiedades de campo (NotBlank, MinValue, MaxValue, DecimalPlaces, BlankZero; 12/11/2026).
-// Junto con [MaxLength] (de DataAnnotations) son reglas de la tabla: se comprueban al validar el campo en la ficha, la
-// lista editable y la API, y al guardar desde cualquier camino, también el código de una extensión. Ver docs/datos.md,
-// «Propiedades de campo».
+// Field properties (NotBlank, MinValue, MaxValue, DecimalPlaces, BlankZero). Together with [MaxLength] (from
+// DataAnnotations) they are table rules: they are checked when validating the field on the card, the editable list and
+// the API, and when saving through any path, including an extension's code. See docs/datos.md, "Propiedades de campo".
 
 /// <summary>
-/// El texto no puede quedar vacío (ni solo espacios). Solo en campos de texto (Shiruka,
-/// 12/11/2026): en un número el 0 es su valor por defecto, no un vacío. En otro tipo es el error <c>DF0133</c>.
+/// The text cannot be left empty (or whitespace only). Text fields only: in a number, 0 is its default value, not an
+/// empty one. On another type it is error <c>DF0133</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class NotBlankAttribute : Attribute;
 
 /// <summary>
-/// Un secreto (03/12/2026, auditoría S-07): una contraseña, un token o una clave de un servicio externo. En la base de datos
-/// va cifrado con las claves de Data Protection de la instancia; el registro de cambios lo anota como <c>***</c>, la API y
-/// Excel no lo leen ni lo escriben y la interfaz lo edita como contraseña sin enseñarlo. Solo en un campo de texto
-/// guardado; en otro, el error <c>DF0133</c>.
+/// A secret: a password, a token or an external service key. In the database it is encrypted with the instance's Data
+/// Protection keys; the change log records it as <c>***</c>, the API and Excel neither read nor write it, and the UI
+/// edits it as a password without showing it. Only on a stored text field; otherwise, error <c>DF0133</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class SecretAttribute : Attribute;
 
 /// <summary>
-/// El valor mínimo del campo. En números y fechas. Un <c>decimal</c> exacto o una fecha van como
-/// texto en formato invariante (<c>"0.01"</c>, <c>"2020-01-01"</c>): C# no admite esos tipos en un atributo. Un valor que
-/// no encaja con el tipo del campo es el error <c>DF0131</c>.
+/// The field's minimum value. For numbers and dates. An exact <c>decimal</c> or a date is given as text in invariant
+/// format (<c>"0.01"</c>, <c>"2020-01-01"</c>) because C# does not allow those types in an attribute. A value that does
+/// not fit the field's type is error <c>DF0131</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class MinValueAttribute : Attribute
@@ -33,11 +31,11 @@ public sealed class MinValueAttribute : Attribute
     public MinValueAttribute(double value) => Value = value;
     public MinValueAttribute(string value) => Value = value;
 
-    /// <summary>El valor tal como se declaró: <c>long</c>, <c>double</c> o texto invariante.</summary>
+    /// <summary>The value as declared: <c>long</c>, <c>double</c> or invariant text.</summary>
     public object Value { get; }
 }
 
-/// <summary>El valor máximo del campo. Mismas reglas que <see cref="MinValueAttribute"/>.</summary>
+/// <summary>The field's maximum value. Same rules as <see cref="MinValueAttribute"/>.</summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class MaxValueAttribute : Attribute
 {
@@ -45,14 +43,14 @@ public sealed class MaxValueAttribute : Attribute
     public MaxValueAttribute(double value) => Value = value;
     public MaxValueAttribute(string value) => Value = value;
 
-    /// <summary>El valor tal como se declaró: <c>long</c>, <c>double</c> o texto invariante.</summary>
+    /// <summary>The value as declared: <c>long</c>, <c>double</c> or invariant text.</summary>
     public object Value { get; }
 }
 
 /// <summary>
-/// Decimales de un <c>decimal</c> o <c>double</c>: al validar o guardar el valor
-/// se redondea a <paramref name="max"/> decimales (sin aviso; Shiruka, 12/11/2026) y la UI lo muestra con al menos
-/// <paramref name="min"/>. En otro tipo, con <c>min</c> mayor que <c>max</c> o con más de 18, es el error <c>DF0132</c>.
+/// Decimal places of a <c>decimal</c> or <c>double</c>: on validation or save the value is rounded to
+/// <paramref name="max"/> places (silently) and the UI shows it with at least <paramref name="min"/>. On another type,
+/// with <c>min</c> greater than <c>max</c> or with more than 18, it is error <c>DF0132</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class DecimalPlacesAttribute(int min, int max) : Attribute
@@ -62,8 +60,8 @@ public sealed class DecimalPlacesAttribute(int min, int max) : Attribute
 }
 
 /// <summary>
-/// La UI muestra vacío un 0 (lista, ficha de solo lectura, FactBox, cabecera de FastTab). El
-/// valor sigue siendo 0 en la tabla y en la API. Solo en campos numéricos; en otro tipo es el error <c>DF0133</c>.
+/// The UI shows a 0 as empty (list, read-only card, FactBox, FastTab header). The value is still 0 in the table and the
+/// API. Numeric fields only; on another type it is error <c>DF0133</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class BlankZeroAttribute : Attribute;

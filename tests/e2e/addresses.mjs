@@ -1,8 +1,8 @@
-// Tenant y entorno en la dirección y páginas públicas (punto 2): las páginas de un entorno viven bajo /{tenant}/{entorno}/,
-// una dirección sin prefijo redirige al entorno recordado, las de la plataforma no llevan prefijo y ?company= abre una
-// empresa. Las páginas públicas de las muestras (formulario «Open a ticket» de Helpdesk, catálogo «Our services» de
-// Bookings) se abren sin sesión con el rol Anonymous una vez que el administrador le da sus conjuntos. Necesita las
-// extensiones de ejemplo (host de desarrollo); deja el rol Anonymous sin conjuntos y borra el ticket que crea.
+// Tenant and environment in the URL, and public pages: an environment's pages live under /{tenant}/{environment}/, an
+// unprefixed address redirects to the remembered environment, platform pages have no prefix, and ?company= opens a
+// company. The samples' public pages (Helpdesk's "Open a ticket" form, Bookings' "Our services" catalog) open without a
+// session under the Anonymous role once the administrator grants it their permission sets. Needs the sample extensions
+// (development host); leaves the Anonymous role with no permission sets and deletes the ticket it creates.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -26,7 +26,7 @@ let failed = 0;
 let visitor;
 const shot = (p, n) => p.screenshot({ path: `${out}/${n}.png`, fullPage: true });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot(page, 'fail-' + name.replace(/\W+/g, '_')); if (visitor) await shot(visitor, 'fail-visitor-' + name.replace(/\W+/g, '_')); } };
-// Deja los conjuntos públicos de las muestras dados (on) o quitados (off) al rol Anonymous, desde su ficha.
+// Grants (on) or removes (off) the samples' public permission sets on the Anonymous role, from its card.
 const PUBLIC_SETS = ['NW-HELPDESK-PUBLIC', 'NW-BOOKINGS-PUBLIC'];
 const anonymousSets = (on) => setRoleSets(page, env, 'Anonymous', PUBLIC_SETS, on);
 
@@ -38,7 +38,7 @@ await step('the start page and an old address go to the remembered environment',
   await page.goto(base + '/customers?Blocked=No');
   await page.waitForURL(env + '/customers?Blocked=No');
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
-  // Los enlaces de la app son relativos a <base>: la ficha nueva queda dentro del entorno.
+  // App links are relative to <base>, so the new card stays inside the environment.
   const baseHref = await page.evaluate(() => document.baseURI);
   if (baseHref !== env + '/') throw new Error('base is ' + baseHref);
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -70,12 +70,12 @@ watch(visitor);
 await step('a visitor without a session sends the public ticket form', async () => {
   await visitor.goto(env + '/public/open-a-ticket');
   await visitor.locator('[data-public-page]').getByText('Open a ticket').first().waitFor();
-  await visitor.waitForTimeout(400);   // como en las fichas: los editores se enlazan tras el primer pintado
-  // Sin cabecera de la app: ni buscador ni selector de entorno.
+  await visitor.waitForTimeout(400);   // as on cards, editors bind after the first render
+  // No app header: no search and no environment picker.
   if (await visitor.getByText('Search pages…').count()) throw new Error('the app shell is shown to visitors');
   await visitor.locator('#field-Subject').fill('Public form e2e');
   await visitor.locator('#field-Subject').press('Tab');
-  // La cuenta es texto: el visitante no puede leer las cuentas; la clave foránea la comprueba al enviar.
+  // The account is plain text: the visitor cannot read accounts; the foreign key checks it on submit.
   await visitor.locator('#field-AccountNo').fill('NOPE');
   await visitor.locator('#field-AccountNo').press('Tab');
   await visitor.locator('[data-public-submit]').click();
@@ -111,7 +111,7 @@ await step('without the sets the public pages are not available', async () => {
 });
 
 psql("delete from northwind_helpdesk.ticket where subject = 'Public form e2e'");
-// El login de la página protegida responde 302: no es un error.
+// The protected page's login responds with 302, which is not an error.
 const relevant = errors.filter(e => !/http 302/.test(e));
 console.log(relevant.length ? 'ERRORS:\n' + relevant.join('\n') : 'no console/http errors');
 console.log(failed ? `addresses: ${failed} failed` : 'addresses: all good');

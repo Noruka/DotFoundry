@@ -46,8 +46,8 @@ public enum SupportTeam
 }
 
 /// <summary>
-/// Los campos que el helpdesk añade a la cuenta del CRM sin tocarlo (una extensión de tabla): viven en la tabla
-/// compañera <c>northwind_helpdesk.account</c> y se guardan con la cuenta.
+/// Fields the helpdesk adds to the CRM account without modifying the CRM (a table extension): they live in the companion
+/// table <c>northwind_helpdesk.account</c> and are saved with the account.
 /// </summary>
 [ExtendsTable(typeof(Account))]
 public class AccountSupport : TableExtension<Account>
@@ -62,7 +62,7 @@ public class AccountSupport : TableExtension<Account>
     [Field("support_until"), Caption("Support Until")]
     public DateOnly? SupportUntil { get; set; }
 
-    // Relación y campos calculados en la extensión de tabla: la cuenta del CRM no sabe nada de agentes ni de tickets.
+    // Relation and FlowFields in the table extension: the CRM account knows nothing about agents or tickets.
     [MaxLength(20)]
     [Field("support_agent"), Caption("Support Agent")]
     [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
@@ -86,7 +86,7 @@ public class AccountSupport : TableExtension<Account>
     }
 }
 
-/// <summary>Acuerdo de nivel de servicio: horas de primera respuesta y de resolución por nivel de soporte y prioridad.</summary>
+/// <summary>Service level agreement: first-response and resolution hours per support tier and priority.</summary>
 [Table("sla_policy"), Caption("SLA Policy")]
 public class SlaPolicy : TableEntity
 {
@@ -128,7 +128,7 @@ public class Agent : TableEntity
     [Field("email"), Caption("E-Mail")]
     public string? Email { get; set; }
 
-    /// <summary>El usuario de la plataforma que trabaja como este agente: lo que usan «Assign to me» y la vista «My tickets».</summary>
+    /// <summary>The platform user that works as this agent; used by "Assign to me" and the "My tickets" view.</summary>
     [UserCode, MaxLength(50)]
     [Field("user_code"), Caption("User")]
     public string? UserCode { get; set; }
@@ -139,7 +139,7 @@ public class Agent : TableEntity
     [Field("active"), Caption("Active")]
     public bool Active { get; set; } = true;
 
-    /// <summary>Foto del agente: un archivo del almacenamiento del entorno ([Media]), no bytes en la fila.</summary>
+    /// <summary>Agent photo: a file in the environment's storage ([Media]), not bytes in the row.</summary>
     [Media]
     [Field("photo"), Caption("Photo")]
     public Guid? Photo { get; set; }
@@ -158,8 +158,8 @@ public class Agent : TableEntity
 }
 
 /// <summary>
-/// Un ticket de soporte, numerado por PostgreSQL. El vencimiento sale de la política de SLA de la cuenta (un suscriptor de
-/// <c>OnBeforeInsert</c> que lee otras tablas); el job del SLA marca los vencidos.
+/// A support ticket, numbered by PostgreSQL. The due date comes from the account's SLA policy (an <c>OnBeforeInsert</c>
+/// subscriber that reads other tables); the SLA job flags overdue tickets.
 /// </summary>
 [Table("ticket"), Caption("Ticket")]
 public class Ticket : TableEntity
@@ -187,16 +187,16 @@ public class Ticket : TableEntity
     [Field("status"), Caption("Status")]
     public TicketStatus Status { get; set; } = TicketStatus.New;
 
-    /// <summary>Estados de un ticket terminado; abierto es cualquier otro.</summary>
+    /// <summary>Statuses of a finished ticket; any other status is open.</summary>
     public static readonly TicketStatus[] Done = [TicketStatus.Resolved, TicketStatus.Closed];
 
-    /// <summary>«Abierto» con la sintaxis de filtros, para campos calculados, widgets y vistas.</summary>
+    /// <summary>"Open" in filter syntax, for FlowFields, widgets and views.</summary>
     public const string OpenFilter = "<>Resolved&<>Closed";
 
-    /// <summary>Si no está resuelto ni cerrado. Sin columna: en una consulta se filtra por el estado (<c>!Ticket.Done.Contains(t.Status)</c>).</summary>
+    /// <summary>Whether it is neither resolved nor closed. No column: in a query, filter by status (<c>!Ticket.Done.Contains(t.Status)</c>).</summary>
     public bool IsOpen => !Done.Contains(Status);
 
-    /// <summary>La copia booleana de antes (15/10/2026): la columna se borra con <c>[Obsoleted(Removed)]</c>.</summary>
+    /// <summary>Former boolean copy of the status; <c>[Obsoleted(Removed)]</c> drops the column.</summary>
     [Field("is_open"), Obsoleted(ObsoleteState.Removed, "Use Status: the open tickets are filtered with Ticket.OpenFilter.")]
     public bool IsOpenColumn { get; set; }
 
@@ -248,7 +248,7 @@ public class Ticket : TableEntity
     [FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
     public string? AgentName { get; set; }
 
-    /// <summary>El usuario del agente asignado: con él se filtra «%me» (mis tickets).</summary>
+    /// <summary>The assigned agent's user; the "%me" filter (my tickets) uses it.</summary>
     [UserCode, MaxLength(50)]
     [Field("agent_user"), Caption("Agent User")]
     [FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.UserCode))]
@@ -260,7 +260,7 @@ public class Ticket : TableEntity
     [FlowFilter(nameof(TicketMessage.TicketNo), Field = nameof(No))]
     public int MessageCount { get; set; }
 
-    /// <summary>Cambia de estado y deja coherente la fecha de resolución.</summary>
+    /// <summary>Changes the status and keeps the resolution date consistent.</summary>
     public void SetStatus(TicketStatus status, DateTimeOffset now)
     {
         Status = status;
@@ -289,7 +289,7 @@ public class Ticket : TableEntity
     }
 }
 
-/// <summary>Un mensaje de la conversación de un ticket (respuesta al cliente o nota interna). Se escriben en línea.</summary>
+/// <summary>A message in a ticket conversation (customer reply or internal note). Written inline.</summary>
 [Table("ticket_message"), Caption("Ticket Message")]
 public class TicketMessage : TableEntity
 {

@@ -17,7 +17,7 @@ using DotFoundry.UI.Services;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Páginas públicas (<c>[Page(Access = PageAccess.Public)]</c>, punto 2) y <c>SourceTableView</c>.</summary>
+/// <summary>Public pages (<c>[Page(Access = PageAccess.Public)]</c>) and <c>SourceTableView</c>.</summary>
 public class PublicPageCompilerTests
 {
     private const string Thing = """
@@ -82,11 +82,12 @@ public class PublicPageRuntimeTests(PostgresFixture pg) : IClassFixture<Postgres
     public async Task A_visitor_with_insert_only_can_send_the_public_form_and_read_the_public_list()
     {
         pg.SkipIfUnavailable();
-        // Lo que tendría el rol Anonymous con NW-HELPDESK-PUBLIC y NW-BOOKINGS-PUBLIC: insertar tickets, leer servicios.
+        // What the Anonymous role would have with NW-HELPDESK-PUBLIC and NW-BOOKINGS-PUBLIC: insert tickets, read
+        // services.
         var provider = PlatformServices.Build(pg, new FakeTimeProvider(DateTimeOffset.UtcNow), services =>
             services.AddScoped<IPermissions>(sp => PrincipalPermissions.For(EffectivePermissions.From([
                 new PermissionSetEntry { ObjectType = PermissionObjectType.Table, ObjectName = "northwind_helpdesk.ticket", Insert = true },
-                // Lo indirecto de NW-HELPDESK-PUBLIC: solo para el suscriptor que calcula el SLA.
+                // NW-HELPDESK-PUBLIC's indirect permission: only for the subscriber that calculates the SLA.
                 new PermissionSetEntry { ObjectType = PermissionObjectType.Table, ObjectName = "northwind_crm.account", Indirect = TablePermission.Read },
                 new PermissionSetEntry { ObjectType = PermissionObjectType.Table, ObjectName = "northwind_helpdesk.sla_policy", Indirect = TablePermission.Read },
                 new PermissionSetEntry { ObjectType = PermissionObjectType.Page, ObjectName = typeof(PublicTicketForm).FullName!, Execute = true },
@@ -107,9 +108,9 @@ public class PublicPageRuntimeTests(PostgresFixture pg) : IClassFixture<Postgres
         ticket.AccountNo = "NW-1000";
         var saved = await tables.SaveAsync(form, ticket, null);
         Assert.True(((Ticket)saved.Entity).No > 0);
-        // El SLA lo pone el suscriptor de la extensión, aunque el visitante no pueda leer cuentas ni políticas.
+        // The extension's subscriber sets the SLA, even though the visitor cannot read accounts or policies.
         Assert.NotNull(((Ticket)saved.Entity).DueAt);
-        // Insertar no es leer: la lista de tickets sigue cerrada para el visitante.
+        // Inserting is not reading: the ticket list stays closed to the visitor.
         await Assert.ThrowsAsync<PermissionDeniedException>(() => tables.ListAsync(form.Table, new ListQuery()));
 
         var services = PublicPages.Find(model, "our-services")!;

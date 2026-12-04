@@ -1,5 +1,5 @@
 @*
-    Pinta un widget según su tipo. Version cambia con «Refresh» y vuelve a crear el widget, que recarga sus datos.
+    Renders a widget by its type. Version changes on "Refresh" and recreates the widget, which reloads its data.
 *@
 @switch (Widget.Kind)
 {
@@ -23,7 +23,7 @@
     [Parameter] public int RowSpan { get; set; } = 3;
     [Parameter] public int Version { get; set; }
 
-    /// <summary>Icono del widget: el declarado o uno por tipo.</summary>
+    /// <summary>The widget icon: the declared one or one per type.</summary>
     public static string IconFor(WidgetMetadata widget) => widget.Layout.Icon ?? widget.Kind switch
     {
         WidgetKind.Cue => "gauge",
@@ -33,6 +33,6 @@
         _ => "link",
     };
 
-    /// <summary>Alto en píxeles del contenido de un widget de esas filas (sin cabecera ni relleno).</summary>
+    /// <summary>Height in pixels of the content of a widget spanning those rows (without header or padding).</summary>
     public static int ContentHeight(int rowSpan) => Math.Max(80, rowSpan * RoleCenterDefaults.RowHeight + (rowSpan - 1) * RoleCenterDefaults.Gap - 76);
 }

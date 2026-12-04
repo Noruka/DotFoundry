@@ -8,17 +8,17 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Las relaciones que comprueba el framework (03/12/2026): las condicionales (<c>When</c>), que no tienen clave foránea, y
-/// el <c>Filter</c> de cualquier relación. Elige la relación que vale para una fila, da la consulta de las filas que se pueden
-/// elegir y comprueba el valor al validar y al guardar; al borrar, impide dejar huérfana una fila que una relación
-/// condicional referencia.
+/// The relations the framework checks: conditional ones (<c>When</c>), which have no foreign key, and
+/// the <c>Filter</c> of any relation. Picks the relation that applies to a row, provides the query of selectable rows
+/// and checks the value on validate and on save; on delete, prevents orphaning a row that a conditional relation
+/// references.
 /// </summary>
 public static class RelationChecks
 {
     /// <summary>
-    /// La relación del campo que vale para esa fila: la simple, la primera condicional cuyo <c>When</c> se cumple, la de «si no»
-    /// o null (sin relación: el campo admite cualquier valor). <paramref name="row"/> es la fila que guarda el campo (la
-    /// compañera, si el campo es de una extensión de tabla).
+    /// The field relation that applies to that row: the simple one, the first conditional one whose <c>When</c> holds, the
+    /// "otherwise" one, or null (no relation: the field accepts any value). <paramref name="row"/> is the row holding the field
+    /// (the companion, if the field belongs to a table extension).
     /// </summary>
     public static TableRelationMetadata? RelationFor(FieldMetadata field, TableEntity? row)
     {
@@ -27,7 +27,7 @@ public static class RelationChecks
         return field.Relations.FirstOrDefault(r => Applies(r, field.Owner, row));
     }
 
-    /// <summary>Si el <c>When</c> de la relación se cumple para la fila (con la misma sintaxis de filtros que las listas).</summary>
+    /// <summary>Whether the relation's <c>When</c> holds for the row (with the same filter syntax as lists).</summary>
     public static bool Applies(TableRelationMetadata relation, TableMetadata table, TableEntity row)
     {
         if (relation.When.Count == 0) return true;
@@ -38,8 +38,8 @@ public static class RelationChecks
     }
 
     /// <summary>
-    /// Las filas de la tabla relacionada que se pueden elegir para esa fila: las del <c>Filter</c> de la relación, con los
-    /// <c>FIELD(...)</c> tomados de <paramref name="row"/>. Son los filtros que el desplegable añade a su búsqueda.
+    /// The rows of the related table that can be picked for that row: those in the relation's <c>Filter</c>, with the
+    /// <c>FIELD(...)</c> values taken from <paramref name="row"/>. These are the filters the dropdown adds to its search.
     /// </summary>
     public static IReadOnlyList<ListFilter> TargetFilters(TableRelationMetadata relation, TableEntity? row)
     {
@@ -51,20 +51,20 @@ public static class RelationChecks
                 : new ListFilter(c.Field.Property.Name, ListOperator.IsEmpty))];
     }
 
-    /// <summary>El texto de los filtros de la relación, para los mensajes («Account No.=C0001, Blocked=No»).</summary>
+    /// <summary>The relation filters as text, for messages ("Account No.=C0001, Blocked=No").</summary>
     public static string Describe(TableRelationMetadata relation, TableEntity? row)
         => string.Join(", ", relation.Filters.Select(c => $"{c.Field.Caption}={(c.From is null ? c.Filter : row is null ? $"FIELD({c.From.Property.Name})" : c.From.GetValue(row))}"));
 
     /// <summary>
-    /// Por qué el valor no vale para la relación activa de la fila, o null si vale (o no hay relación que comprobar). Busca en
-    /// la base con <paramref name="context"/> (sin rastrear, en la empresa de la fila si las dos tablas son por empresa).
+    /// Why the value is not valid for the row's active relation, or null if it is (or there is no relation to check). Looks
+    /// up the database with <paramref name="context"/> (untracked, in the row's company if both tables are per-company).
     /// </summary>
     public static async Task<string?> ProblemAsync(PlatformDbContext context, FieldMetadata field, TableEntity row, object? value, CancellationToken cancellationToken = default)
     {
         if (value is null or "") return null;
         var relation = RelationFor(field, row);
         if (relation is null || relation.Table.IsVirtual) return null;
-        // Una relación simple sin filtro la comprueba su clave foránea.
+        // A simple relation without a filter is checked by its foreign key.
         if (relation.HasForeignKey && relation.Filters.Count == 0) return null;
         var key = new ListFilter(relation.Field.Property.Name, ListOperator.Equals, value);
         if (await ExistsAsync(context, relation.Table, [key, .. TargetFilters(relation, row)], CompanyOf(field.Owner, relation.Table, row), cancellationToken))
@@ -74,7 +74,7 @@ public static class RelationChecks
         return T("'{0}' does not exist in {1}.", value, relation.Table.Caption);
     }
 
-    /// <summary>La empresa en la que se busca: la de la fila si las dos tablas son por empresa; si no, ninguna.</summary>
+    /// <summary>The company to search in: the row's if both tables are per-company; otherwise none.</summary>
     private static string? CompanyOf(TableMetadata source, TableMetadata target, TableEntity row)
         => source.DataPerCompany && target.DataPerCompany && row.CompanyName.Length > 0 ? row.CompanyName : null;
 
@@ -86,8 +86,8 @@ public static class RelationChecks
     }
 
     /// <summary>
-    /// Antes de escribir: los campos con relaciones comprobadas por el framework de las filas nuevas o cambiadas (solo si cambia
-    /// el campo o algo de lo que depende su relación), y las filas borradas que una relación condicional aún referencia.
+    /// Before writing: the fields of new or modified rows with framework-checked relations (only if the field or something
+    /// its relation depends on changes), and the deleted rows a conditional relation still references.
     /// </summary>
     internal static async Task BeforeSaveAsync(PlatformDbContext context, CancellationToken cancellationToken)
     {
@@ -111,14 +111,14 @@ public static class RelationChecks
         }
     }
 
-    /// <summary>Si cambia el campo, un campo de su <c>When</c> o uno de los <c>FIELD(...)</c> de sus filtros.</summary>
+    /// <summary>Whether the field, a field in its <c>When</c>, or one of the <c>FIELD(...)</c> in its filters changes.</summary>
     private static bool Changed(EntityEntry<TableEntity> entry, FieldMetadata field)
     {
         var watched = field.Relations.SelectMany(r => r.When.Select(c => c.Field).Concat(r.Filters.Where(c => c.From is not null).Select(c => c.From!))).Prepend(field).Distinct();
         return watched.Any(f => !Equals(entry.Property(f.Property.Name).OriginalValue, entry.Property(f.Property.Name).CurrentValue));
     }
 
-    /// <summary>Una fila que se borra y que alguna relación condicional referencia: se impide, como hace <c>Restrict</c>.</summary>
+    /// <summary>A row being deleted that some conditional relation references: blocked, as <c>Restrict</c> does.</summary>
     private static async Task CheckDeleteAsync(PlatformDbContext context, TableMetadata table, EntityEntry<TableEntity> entry, CancellationToken cancellationToken)
     {
         foreach (var reference in table.ConditionalReferences)
@@ -131,15 +131,15 @@ public static class RelationChecks
     }
 
     /// <summary>
-    /// Las filas de <see cref="RelationReference.Source"/> que apuntan a la fila con ese valor por la relación condicional: su
-    /// campo vale <paramref name="value"/> y su <c>When</c> se cumple (en la empresa de la fila, entre tablas por empresa).
-    /// Null si la relación no es la que vale para ninguna (hay una relación anterior sin <c>When</c>).
+    /// The rows of <see cref="RelationReference.Source"/> pointing to the row with that value through the conditional
+    /// relation: their field equals <paramref name="value"/> and their <c>When</c> holds (in the row's company, between per-company tables).
+    /// Null if the relation applies to none of them (an earlier relation has no <c>When</c>).
     /// </summary>
     public static IQueryable<TableEntity>? Referencing(PlatformDbContext context, RelationReference reference, object value, TableEntity target)
     {
         var relations = reference.Field.Relations;
         var index = relations.ToList().IndexOf(reference.Relation);
-        // Solo vale para una fila si ninguna relación anterior se cumple: las anteriores excluyen sus When.
+        // It only applies to a row if no earlier relation holds: the earlier ones exclude their When.
         var filters = new List<ListFilter> { new(reference.Field.Property.Name, ListOperator.Equals, value) };
         filters.AddRange(reference.Relation.When.Select(c => ListFilter.Of(c.Field.Property.Name, c.Filter!)));
         if (reference.Source.DataPerCompany && reference.Relation.Table.DataPerCompany && target.CompanyName.Length > 0)
@@ -149,14 +149,14 @@ public static class RelationChecks
         {
             var earlier = relations[i];
             if (earlier.When.Count == 0) return null;
-            // «No se cumple el When anterior»: alguna de sus condiciones falla (el Where de las listas no tiene NOT de un grupo).
+            // "The earlier When does not hold": one of its conditions fails (the list Where has no NOT for a group).
             query = (IQueryable<TableEntity>)query.Provider.CreateQuery(System.Linq.Expressions.Expression.Call(typeof(Queryable), nameof(Queryable.Where), [reference.Source.ClrType],
                 query.Expression, System.Linq.Expressions.Expression.Quote(Not(reference.Source, earlier))));
         }
         return query;
     }
 
-    /// <summary><c>x => !(c1 &amp;&amp; c2 …)</c> con las condiciones del <c>When</c> de la relación, sobre el tipo de la tabla.</summary>
+    /// <summary><c>x => !(c1 &amp;&amp; c2 …)</c> with the conditions of the relation's <c>When</c>, over the table type.</summary>
     private static System.Linq.Expressions.LambdaExpression Not(TableMetadata table, TableRelationMetadata relation)
     {
         var parameter = System.Linq.Expressions.Expression.Parameter(table.ClrType, "x");

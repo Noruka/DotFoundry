@@ -13,11 +13,11 @@
 @inject TimeProvider Time
 
 @*
-    La petición de un informe (13/11/2026): sus opciones (un editor por campo de su
-    tabla virtual, como las de una acción), los filtros que admite cada nivel del dataset (sintaxis de filtros) y los botones
-    para verlo, descargarlo en PDF o Excel o mandarlo a la bandeja en segundo plano. La vista previa del PDF va en un iframe,
-    la excepción aceptada a «solo Blueprint» (Shiruka, 19/10/2026). Se abre por su dirección (reports/{nombre}), desde Ctrl+K
-    o desde el área de informes de una página, con la fila de la ficha (?record=) o la selección de la lista (?records=).
+    A report request: its options (one editor per field of its virtual table, like an action's), the filters each
+    dataset level accepts (filter syntax), and buttons to view it, download it as PDF or Excel, or send it to the inbox
+    in the background. The PDF preview is an iframe, the accepted exception to "Blueprint only". It opens by its
+    address (reports/{name}), from Ctrl+K or from a page's reports area, with the card's row (?record=) or the list's
+    selection (?records=).
 *@
 <PageTitle>@(_report?.Caption ?? T("Report"))</PageTitle>
 
@@ -156,7 +156,7 @@ else
                 <BbCardContent>
                     @if (_preview is not null)
                     {
-                        @* La única excepción a «solo Blueprint» en informes: el visor de PDF del navegador. *@
+                        @* The only exception to "Blueprint only" in reports: the browser's PDF viewer. *@
                         <iframe src="@_preview" title="@_report.Caption" class="h-[75vh] w-full rounded-md border border-border" data-report-preview></iframe>
                     }
                     else
@@ -213,7 +213,7 @@ else
             _error = null;
         }
         _records = Record is { } one ? [one] : Launches.Find(RecordsToken);
-        // Los filtros de la dirección (?Account.No=A001): los mismos nombres que en la petición, tabla y campo.
+        // Address filters (?Account.No=A001): the same names as in the request, table and field.
         if (_report is not null)
             foreach (var (key, value) in Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query))
                 if (key.Split('.', 2) is [var tableName, var fieldKey] && _report.AllItems.FirstOrDefault(i => i.Table.ClrType.Name == tableName) is { } item
@@ -232,7 +232,9 @@ else
 
     private string FilterText(ReportItemMetadata item, FieldMetadata field) => _filters.GetValueOrDefault((item.Table.ClrType, field.Key)) ?? string.Empty;
 
-    /// <summary>Guarda el filtro escrito y lo comprueba con el mismo analizador que las listas: un error se marca en su campo.</summary>
+    /// <summary>
+    /// Stores the typed filter and checks it with the same parser as lists: an error is flagged on its field.
+    /// </summary>
     private void SetFilter(ReportItemMetadata item, FieldMetadata field, string? text)
     {
         var key = (item.Table.ClrType, field.Key);

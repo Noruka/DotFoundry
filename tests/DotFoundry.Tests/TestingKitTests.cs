@@ -7,7 +7,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Acme y Fabrikam (que la extiende) instalados como en el host, con un servicio de Fabrikam sustituido por la prueba.</summary>
+/// <summary>
+/// Acme and Fabrikam (which extends it) installed as in the host, with a Fabrikam service replaced by the test.
+/// </summary>
 public sealed class FleetTestEnvironment : DotFoundryTestEnvironment
 {
     public static readonly DateTimeOffset Start = new(2026, 11, 13, 9, 0, 0, TimeSpan.Zero);
@@ -26,7 +28,10 @@ public sealed class FleetTestEnvironment : DotFoundryTestEnvironment
     }
 }
 
-/// <summary>Una extensión compilada en la prueba con lo que las muestras no tienen: Visible/Editable por fila, DelayedInsert en la ficha y una acción con opciones.</summary>
+/// <summary>
+/// An extension compiled in the test with what the samples lack: per-row Visible/Editable, DelayedInsert on the card and
+/// an action with options.
+/// </summary>
 public sealed class ThingsTestEnvironment : DotFoundryTestEnvironment
 {
     public const string Source = """
@@ -75,7 +80,10 @@ public sealed class ThingsTestEnvironment : DotFoundryTestEnvironment
     protected override void Configure(DotFoundryTestOptions options) => options.AddExtension(Assembly);
 }
 
-/// <summary>El kit de pruebas para extensiones (DotFoundry.Testing) sobre Acme y Fabrikam: entorno, sesiones, páginas, acciones, permisos y jobs.</summary>
+/// <summary>
+/// The extension test kit (DotFoundry.Testing) over Acme and Fabrikam: environment, sessions, pages, actions,
+/// permissions and jobs.
+/// </summary>
 public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTestEnvironment>
 {
     private static Customer NewCustomer(string no, string name = "Contoso", bool blocked = false) => new() { No = no, Name = name, Blocked = blocked };
@@ -84,7 +92,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
     public async Task The_environment_installs_the_extensions_with_their_lifecycle_and_permission_sets()
     {
         await using var admin = env.Admin;
-        // La instalación por empresa de Fabrikam siembra un vehículo en cada empresa.
+        // Fabrikam's per-company installation seeds a vehicle in each company.
         Assert.Equal("DEMO-001", Assert.Single(await admin.ListAsync<Vehicle>()).Plate);
         await using var second = env.Session(company: "Second");
         Assert.Single(await second.ListAsync<Vehicle>());
@@ -101,7 +109,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
 
         await card.SetAsync((Customer c) => c.Name, "Renamed");
         Assert.True(card.IsDirty);
-        Assert.Equal("Contoso", (await session.FindAsync<Customer>(c => c.No == "K-CARD"))!.Name);   // aún sin escribir
+        Assert.Equal("Contoso", (await session.FindAsync<Customer>(c => c.No == "K-CARD"))!.Name);   // not written yet
 
         var rejected = await Assert.ThrowsAsync<FieldValidationException>(() => card.SetAsync((Customer c) => c.CreditLimit, -5m));
         Assert.Contains("cannot be negative", rejected.Message);
@@ -121,7 +129,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
         await using var session = env.Admin;
         var card = await session.OpenCardAsync<CustomerCard>(await session.InsertAsync(NewCustomer("K-FLEET")));
 
-        // OnAfterValidate de Fabrikam: más del 20 % necesita un responsable de flota.
+        // Fabrikam's OnAfterValidate: more than 20 % requires a fleet manager.
         await Assert.ThrowsAsync<FieldValidationException>(() => card.SetAsync("CustomerFleet.FleetDiscount", 25m));
         await card.SetAsync("FleetManager", "Eva");
         await card.SetAsync("CustomerFleet.FleetDiscount", 25m);
@@ -139,7 +147,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
         await card.SetAsync((Customer c) => c.No, "K-NEW");
         Assert.False(card.IsNew);
         Assert.Equal("Fresh", (await session.FindAsync<Customer>(c => c.No == "K-NEW"))!.Name);
-        // Insertada, cambiar la clave la renombra al escribir (03/12/2026).
+        // Once inserted, changing the key renames the row on write.
         Assert.True(card.Field((Customer c) => c.No).IsEditable);
         await card.SetAsync((Customer c) => c.No, "K-OTHER");
         await card.CloseAsync();
@@ -161,7 +169,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
         Assert.True(card.RecordAs<Customer>().Blocked);
         Assert.False(card.IsDirty);
 
-        // La navegación que pidió la acción se abre como otra página de prueba.
+        // The navigation the action requested opens as another test page.
         var list = await (await card.InvokeAsync(nameof(CustomerCard.OpenList))).OpenAsync<CustomerList>();
         Assert.Contains(list.RowsAs<Customer>(), c => c.No == "K-ACT");
     }
@@ -190,11 +198,11 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
         var list = await session.OpenListAsync<CustomerList>("No=K-L*", "Blocked=Yes");
         Assert.Equal(["K-L1", "K-L2"], list.RowsAs<Customer>().Select(c => c.No).Order());
 
-        // Una acción de selección sin filas seleccionadas está deshabilitada.
+        // A selection action with no selected rows is disabled.
         Assert.Equal(DotFoundryTestErrors.ActionUnavailable, (await Assert.ThrowsAsync<DotFoundryTestException>(() => list.InvokeAsync(nameof(CustomerList.Unblock)))).Code);
 
         await list.Select<Customer>(c => c.No == "K-L1").InvokeAsync(nameof(CustomerList.Unblock));
-        Assert.Equal(["K-L2"], list.RowsAs<Customer>().Select(c => c.No));   // la lista se relee con sus filtros
+        Assert.Equal(["K-L2"], list.RowsAs<Customer>().Select(c => c.No));   // the list is reread with its filters
 
         await list.SelectAll().InvokeAsync(nameof(CustomerList.Unblock));
         Assert.Empty(list.Rows);
@@ -224,7 +232,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
         await using var ana = env.Session("ana", permissionSets: "FLEET");
         Assert.Equal("ANA", ana.User.UserCode);
 
-        // FLEET lee clientes pero no los modifica: Block exige Modify y la ficha no deja escribir.
+        // FLEET reads customers but does not modify them: Block requires Modify and the card does not allow writing.
         var list = await ana.OpenListAsync<CustomerList>("No=K-PERM");
         var denied = await Assert.ThrowsAsync<DotFoundryTestException>(() => list.Select<Customer>(_ => true).InvokeAsync(nameof(CustomerList.Block)));
         Assert.Equal(DotFoundryTestErrors.ActionDenied, denied.Code);
@@ -232,7 +240,7 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
         Assert.Equal(DotFoundryTestErrors.ActionDenied, (await Assert.ThrowsAsync<DotFoundryTestException>(() => card.SetAsync((Customer c) => c.Name, "No"))).Code);
         await Assert.ThrowsAsync<DotFoundry.Security.PermissionDeniedException>(() => ana.InsertAsync(NewCustomer("K-PERM2")));
 
-        // Sus vehículos sí, y el servicio de Fabrikam que la prueba sustituyó llega a la acción.
+        // Its vehicles it can, and the Fabrikam service the test replaced reaches the action.
         var vehicles = await ana.OpenListAsync<VehicleList>();
         Assert.Equal(["Average mileage: 4,242 km."], (await vehicles.InvokeAsync("AverageMileage")).Messages);
         Assert.Throws<ArgumentException>(() => env.Session("eva", permissionSets: "NOPE"));
@@ -252,7 +260,9 @@ public class TestingKitTests(FleetTestEnvironment env) : IClassFixture<FleetTest
     }
 }
 
-/// <summary>Visible/Editable por fila, DelayedInsert en la ficha, acciones con opciones y vaciar el entorno.</summary>
+/// <summary>
+/// Per-row Visible/Editable, DelayedInsert on the card, actions with options and clearing the environment.
+/// </summary>
 public class TestingKitDynamicsTests(ThingsTestEnvironment env) : IClassFixture<ThingsTestEnvironment>
 {
     private static readonly Type ThingCard = ThingsTestEnvironment.Assembly.GetType("ThingCard")!;
@@ -265,7 +275,7 @@ public class TestingKitDynamicsTests(ThingsTestEnvironment env) : IClassFixture<
         return thing;
     }
 
-    // Las páginas de la extensión dinámica no se pueden nombrar en C#: se abren por reflexión con el tipo genérico.
+    // The dynamic extension's pages cannot be named in C#: they are opened through reflection with the generic type.
     private static Task<dynamic> OpenAsync(TestSession session, string page, Func<Type, Task<object>> open)
         => open(ThingsTestEnvironment.Assembly.GetType(page)!).ContinueWith(t => (dynamic)t.Result);
 
@@ -353,7 +363,7 @@ file static class SessionServices
         => Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DotFoundry.Runtime.TableService>(session.Services);
 }
 
-/// <summary>Lo que el kit comprueba sin base de datos: dependencias, modelo, paquete y la falta de PostgreSQL.</summary>
+/// <summary>What the kit checks without a database: dependencies, model, package and missing PostgreSQL.</summary>
 public class TestingKitOfflineTests
 {
     private sealed class OnlyFabrikam : DotFoundryTestEnvironment

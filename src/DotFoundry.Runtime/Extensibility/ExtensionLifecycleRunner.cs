@@ -10,19 +10,19 @@ using DotFoundry.Runtime.Security;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// Ejecuta los pasos de instalación y actualización (<see cref="ExtensionLifecycle"/>) y lo demás que acompaña a un
-/// modelo nuevo en un entorno: registrar los jobs recurrentes y sincronizar los conjuntos de permisos declarados en código.
-/// <see cref="ReconcileAsync"/> corre al arrancar el entorno y cada vez que se instala o desinstala un paquete; compara la
-/// versión de cada extensión con <see cref="InstalledExtension"/> y ejecuta lo que toque, cada paso en su propia
-/// transacción. Un paso que falla deja la instalación a medias con el error en el registro y lanza; al reintentar, los
-/// pasos ya hechos no se repiten (las empresas instaladas se anotan; los upgrades usan etiquetas).
+/// Runs the install and upgrade steps (<see cref="ExtensionLifecycle"/>) and everything else that comes with a new model in
+/// an environment: registering recurring jobs and syncing permission sets declared in code.
+/// <see cref="ReconcileAsync"/> runs at environment startup and whenever a package is installed or uninstalled; it compares
+/// each extension's version with <see cref="InstalledExtension"/> and runs what is due, each step in its own transaction.
+/// A failing step leaves the install half done with the error logged and throws; on retry, completed steps are not
+/// repeated (installed companies are recorded; upgrades use tags).
 /// </summary>
 public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermissionSetSync permissionSets, TimeProvider time, ILogger<ExtensionLifecycleRunner> logger)
 {
     /// <summary>
-    /// Pone al día las extensiones del modelo vigente. Con <paramref name="tolerant"/> (al arrancar un entorno, 03/12/2026) un
-    /// paso que falla no detiene a las demás: se registra, se devuelve en la lista y se reintenta en el siguiente arranque;
-    /// sin él (instalar, desinstalar), el primer fallo lanza <see cref="ExtensionLifecycleException"/>.
+    /// Brings the current model's extensions up to date. With <paramref name="tolerant"/> (at environment startup) a failing
+    /// step does not stop the others: it is logged, returned in the list and retried on the next startup; without it
+    /// (install, uninstall), the first failure throws <see cref="ExtensionLifecycleException"/>.
     /// </summary>
     public async Task<IReadOnlyList<ExtensionLifecycleException>> ReconcileAsync(EnvironmentRuntime runtime, CancellationToken cancellationToken = default, bool tolerant = false)
     {
@@ -51,8 +51,7 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
             }
         }
 
-        // Cola de trabajos (03/12/2026): las entradas de los [Job(Cron)] nuevos (también por empresa nueva) y en espera las
-        // de las extensiones que ya no están.
+        // Job queue: entries for new [Job(Cron)] jobs (also for new companies), and entries of removed extensions put on hold.
         await JobQueue.JobQueueSeeder.SyncAsync(factory, model, companies, time.GetUtcNow(), cancellationToken);
         await permissionSets.SyncAsync(model.PermissionSets, cancellationToken);
         return failures;
@@ -88,13 +87,13 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
             if (extension.Version > from)
             {
                 logger.LogInformation("Upgrading extension {Extension} from {From} to {To} in {Environment}.", extension.Id, from, extension.Version, runtime.Name);
-                // Todo el upgrade en una sola transacción (03/12/2026): el paso del entorno, el de cada empresa y la versión
-                // anotada; si una empresa falla, ninguna queda migrada y el reintento empieza de cero.
+                // The whole upgrade runs in one transaction (the environment step, each company's step and the recorded version);
+                // if one company fails, none is migrated and the retry starts from scratch.
                 await RunUpgradeAsync(runtime, host, factory, lifecycle, extension, from, companies, cancellationToken);
             }
             else
             {
-                // Empresas creadas mientras la extensión no estaba cargada (o un reintento a medias): se instalan ahora.
+                // Companies created while the extension was not loaded (or a half-finished retry) are installed now.
                 var done = row.InstalledCompanies.Split('|', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
                 var missing = companies.Where(c => !done.Contains(c)).ToList();
                 if (missing.Count == 0) return;
@@ -109,14 +108,14 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
                 }
                 finally
                 {
-                    // Las que sí terminaron quedan anotadas aunque otra falle: el reintento solo repite las pendientes.
+                    // Companies that did finish stay recorded even if another fails: the retry only repeats the pending ones.
                     await MarkCompaniesAsync(factory, extension.Id, done, cancellationToken);
                 }
             }
         }
     }
 
-    /// <summary>Una empresa nueva: la instalación por empresa de todas las extensiones del entorno.</summary>
+    /// <summary>A new company: the per-company install of every extension in the environment.</summary>
     public async Task CompanyCreatedAsync(EnvironmentRuntime runtime, string company, CancellationToken cancellationToken = default)
     {
         var model = runtime.Models.Current;
@@ -133,8 +132,8 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
             }
             catch (ExtensionLifecycleException e)
             {
-                // Una extensión que falla en la empresa nueva no impide instalar las demás; queda sin anotar y se reintenta
-                // al arrancar el entorno (03/12/2026).
+                // An extension failing in the new company does not prevent installing the others; it stays unrecorded and is retried
+                // at environment startup.
                 first ??= e;
                 continue;
             }
@@ -147,7 +146,7 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
                 row.InstalledCompanies = string.Join("|", done.Order(StringComparer.Ordinal));
             }, cancellationToken);
         }
-        // Las entradas de la cola de los [Job(Cron)] por empresa, también para la empresa nueva (03/12/2026).
+        // Job queue entries for per-company [Job(Cron)] jobs, also for the new company.
         await JobQueue.JobQueueSeeder.SyncAsync(factory, model, [company], time.GetUtcNow(), cancellationToken);
         if (first is not null)
             throw first;
@@ -161,8 +160,8 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
         }, cancellationToken);
 
     /// <summary>
-    /// Un upgrade completo en una unidad de trabajo: el paso del entorno, el de cada empresa (cambiando la empresa del
-    /// contexto y vaciando lo rastreado entre una y otra) y la versión nueva en <see cref="InstalledExtension"/>.
+    /// A full upgrade in one unit of work: the environment step, each company's step (switching the context's company and
+    /// clearing tracked entities between them) and the new version in <see cref="InstalledExtension"/>.
     /// </summary>
     private async Task RunUpgradeAsync(EnvironmentRuntime runtime, IServiceProvider host, IDbContextFactory<PlatformDbContext> factory, LifecycleMetadata? lifecycle,
         ExtensionMetadata extension, Version from, IReadOnlyList<string> companies, CancellationToken cancellationToken)
@@ -180,7 +179,7 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
                     unit.Context.CurrentCompany = target;
                     await using var execution = ExtensionExecution.Begin(unit.Context, host, runtime.Services);
                     var instance = (ExtensionLifecycle)execution.CreateInstance(lifecycle.ClrType);
-                    // Instalar y actualizar es cosa del sistema: el paso y los suscriptores que dispare lo pueden todo (03/12/2026).
+                    // Install and upgrade are system operations: the step and any subscribers it triggers can do anything.
                     using var system = execution.EnterSystem();
                     var context = new UpgradeContext(execution.Data, target, extension.Version, from, new UpgradeTags(execution.Db, extension.Id, time), cancellationToken);
                     await (target is null ? instance.OnUpgradeAsync(context) : instance.OnUpgradePerCompanyAsync(context));
@@ -202,7 +201,7 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
         }
     }
 
-    /// <summary>Un paso del ciclo de vida en su propia unidad de trabajo, con la empresa (o ninguna) en el contexto.</summary>
+    /// <summary>A lifecycle step in its own unit of work, with the company (or none) on the context.</summary>
     private async Task RunAsync(EnvironmentRuntime runtime, IServiceProvider host, IDbContextFactory<PlatformDbContext> factory, LifecycleMetadata lifecycle, string? company,
         Func<ExtensionLifecycle, ExtensionExecution, Task> step, CancellationToken cancellationToken)
     {
@@ -210,7 +209,7 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
         unit.Context.CurrentCompany = company;
         await using var execution = ExtensionExecution.Begin(unit.Context, host, runtime.Services);
         var instance = (ExtensionLifecycle)execution.CreateInstance(lifecycle.ClrType);
-                    // Instalar y actualizar es cosa del sistema: el paso y los suscriptores que dispare lo pueden todo (03/12/2026).
+                    // Install and upgrade are system operations: the step and any subscribers it triggers can do anything.
                     using var system = execution.EnterSystem();
         try
         {
@@ -225,7 +224,7 @@ public sealed class ExtensionLifecycleRunner(IServiceScopeFactory scopes, IPermi
     }
 }
 
-/// <summary>Un paso de instalación o actualización de una extensión falló; la causa va dentro.</summary>
+/// <summary>An extension install or upgrade step failed; the cause is the inner exception.</summary>
 public sealed class ExtensionLifecycleException(string extensionId, string? company, Exception inner)
     : Exception($"Install/upgrade of extension '{extensionId}' failed{(company is null ? string.Empty : $" in company '{company}'")}: {inner.GetBaseException().Message}", inner)
 {
@@ -233,7 +232,7 @@ public sealed class ExtensionLifecycleException(string extensionId, string? comp
     public string? Company { get; } = company;
 }
 
-/// <summary>Las etiquetas de upgrade de una extensión, en la transacción del paso.</summary>
+/// <summary>An extension's upgrade tags, in the step's transaction.</summary>
 internal sealed class UpgradeTags(PlatformDbContext context, string extensionId, TimeProvider time) : IUpgradeTags
 {
     public Task<bool> HasAsync(string tag, string? company, CancellationToken cancellationToken = default)

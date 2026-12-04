@@ -37,7 +37,7 @@ public enum DependencyKind
     [Caption("Blocks"), Style(FieldStyle.Unfavorable)] Blocks,
 }
 
-/// <summary>Un proyecto. El avance y las horas son calculados sobre sus tareas y partes de horas.</summary>
+/// <summary>A project. Progress and hours are FlowFields over its tasks and timesheets.</summary>
 [Table("project"), Caption("Project")]
 public class Project : TableEntity
 {
@@ -95,7 +95,7 @@ public class Project : TableEntity
     [FlowFilter(nameof(ProjectTask.ProjectCode), Field = nameof(Code))]
     public double? Progress { get; set; }
 
-    /// <summary>«Filter totals by» de la lista de proyectos: las horas se suman solo en ese periodo (<c>-CM..CM</c>, <c>t-1W..t</c>).</summary>
+    /// <summary>"Filter totals by" on the project list: hours are summed only within that period (<c>-CM..CM</c>, <c>t-1W..t</c>).</summary>
     [Field("date_filter"), Caption("Date Filter"), FlowFilterField]
     public DateOnly? DateFilter { get; set; }
 
@@ -134,8 +134,8 @@ public class Project : TableEntity
 }
 
 /// <summary>
-/// Una tarea. Se llama <c>ProjectTask</c> para no chocar con <see cref="System.Threading.Tasks.Task"/>; su tabla es
-/// <c>task</c>. Clave autoincremental única (las dependencias del diagrama apuntan a ella).
+/// A task. Named <c>ProjectTask</c> to avoid clashing with <see cref="System.Threading.Tasks.Task"/>; its table is
+/// <c>task</c>. Single auto-increment key (the diagram's dependencies point to it).
 /// </summary>
 [Table("task"), Caption("Task")]
 public class ProjectTask : TableEntity
@@ -156,13 +156,13 @@ public class ProjectTask : TableEntity
     [Field("state"), Caption("State")]
     public TaskState State { get; set; } = TaskState.ToDo;
 
-    /// <summary>Si está hecha. Sin columna: en una consulta se filtra por el estado (<c>"&lt;&gt;Done"</c> en un calculado o una vista).</summary>
+    /// <summary>Whether it is done. No column: in a query, filter by state (<c>"&lt;&gt;Done"</c> in a FlowField or a view).</summary>
     public bool Completed => State == TaskState.Done;
 
-    /// <summary>Si sigue abierta y su fecha ya pasó (para pintarla en rojo; en una consulta, <c>DueDate "..t-1D"</c>).</summary>
+    /// <summary>Whether it is still open past its due date (shown in red; in a query, <c>DueDate "..t-1D"</c>).</summary>
     public bool IsOverdue(DateOnly today) => !Completed && DueDate < today;
 
-    /// <summary>Las copias booleanas de antes (15/10/2026): sus columnas se borran con <c>[Obsoleted(Removed)]</c>.</summary>
+    /// <summary>Former boolean copies of the state; <c>[Obsoleted(Removed)]</c> drops their columns.</summary>
     [Field("completed"), Obsoleted(ObsoleteState.Removed, "Filter State with <>Done.")]
     public bool CompletedColumn { get; set; }
 
@@ -182,11 +182,11 @@ public class ProjectTask : TableEntity
     [Field("due_date"), Caption("Due Date")]
     public DateOnly? DueDate { get; set; }
 
-    /// <summary>Posición de la tarjeta en su columna del tablero (10, 20…; la renumera el tablero al soltarla).</summary>
+    /// <summary>Position of the card in its board column (10, 20...; the board renumbers it on drop).</summary>
     [Field("board_order"), Caption("Board Order")]
     public int BoardOrder { get; set; }
 
-    /// <summary>Un inicio aproximado a partir de la fecha y la estimación (ocho horas por día laborable), para la versión 1.1.</summary>
+    /// <summary>Approximate start from the due date and the estimate (eight hours per working day), for version 1.1.</summary>
     public DateOnly? PlannedStart() => DueDate?.AddDays(-Math.Max(1, (int)Math.Ceiling(EstimateHours / 8m)) + 1);
 
     [Field("estimate_hours"), Caption("Estimate (h)")]
@@ -219,7 +219,7 @@ public class ProjectTask : TableEntity
     [FlowFilter(nameof(TaskDependency.FromState), Filter = "<>Done")]
     public int BlockedBy { get; set; }
 
-    /// <summary>Cambia de estado y deja coherente el avance.</summary>
+    /// <summary>Changes the state and keeps progress consistent.</summary>
     public void MoveTo(TaskState state)
     {
         State = state;
@@ -253,7 +253,7 @@ public class ProjectTask : TableEntity
     }
 }
 
-/// <summary>Una dependencia entre dos tareas: la tabla de enlaces del diagrama.</summary>
+/// <summary>A dependency between two tasks: the diagram's link table.</summary>
 [Table("task_dependency"), Caption("Task Dependency")]
 public class TaskDependency : TableEntity
 {
@@ -272,7 +272,7 @@ public class TaskDependency : TableEntity
     [Field("kind"), Caption("Kind")]
     public DependencyKind Kind { get; set; } = DependencyKind.FinishToStart;
 
-    /// <summary>El estado de la tarea origen: «Blocked By» de la tarea destino cuenta las dependencias cuyo origen no está hecho.</summary>
+    /// <summary>State of the source task: the target's "Blocked By" counts dependencies whose source is not done.</summary>
     [Field("from_state"), Caption("From State")]
     [FlowField(FlowMethod.Lookup, typeof(ProjectTask), nameof(ProjectTask.State))]
     [FlowFilter(nameof(ProjectTask.No), Field = nameof(FromTaskNo))]
@@ -288,7 +288,7 @@ public class TaskDependency : TableEntity
     }
 }
 
-/// <summary>Un parte de horas. Se escriben en línea, en la lista o en la ficha de la tarea.</summary>
+/// <summary>A timesheet entry. Entered inline, in the list or on the task card.</summary>
 [Table("time_entry"), Caption("Time Entry")]
 public class TimeEntry : TableEntity
 {

@@ -5,7 +5,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsRoslynComponent>true</IsRoslynComponent>
-    <Description>Analizador de Roslyn: marca las tablas sin [Table] y los campos sin [Field] y comprueba que los nombres sean snake_case.</Description>
+    <Description>Roslyn analyzer: flags tables without [Table] and fields without [Field] and checks that names are snake_case.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />

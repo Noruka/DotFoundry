@@ -1,4 +1,4 @@
-#pragma warning disable EF1002, EF1003 // el esquema y los valores salen de los metadatos de la prueba
+#pragma warning disable EF1002, EF1003 // the schema and values come from the test metadata
 using Microsoft.EntityFrameworkCore;
 using DotFoundry.Data;
 using DotFoundry.Data.Querying;
@@ -10,8 +10,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Propiedades de campo de la tabla (12/11/2026): <c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
-/// <c>[DecimalPlaces]</c> y <c>[BlankZero]</c> (<c>DF0130</c>–<c>DF0134</c>), comprobadas al validar y al guardar desde cualquier camino.
+/// Table field properties: <c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
+/// <c>[DecimalPlaces]</c> and <c>[BlankZero]</c> (<c>DF0130</c>–<c>DF0134</c>), checked on validate and on save from
+/// any path.
 /// </summary>
 public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -117,18 +118,18 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             await pg.Synchronizer(context).SynchronizeAsync();
         var service = new TableService(new Factory(pg, model), TimeProvider.System);
 
-        // Como la ficha o la API: el error es del campo y no se escribe nada.
+        // Like the card or the API: the error belongs to the field and nothing is written.
         var error = await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(table, Row(table, "I1", "TOOLONG"), null));
         Assert.Equal("Name", error.FieldName);
         Assert.Empty((await service.ListAsync(table, new ListQuery())).Items);
 
-        // Los decimales se redondean al guardar.
+        // Decimals are rounded on save.
         var row = Row(table, "I1", "Bolt");
         table.Field("Price").SetValue(row, 1.005m);
         var saved = await service.SaveAsync(table, row, null);
         Assert.Equal(1.01m, table.Field("Price").GetValue((await service.FindAsync(table, saved.Entity.SystemId))!.Entity));
 
-        // Desde código (IDataContext / SaveChanges): el interceptor lo comprueba también, en la fila y en su extensión.
+        // From code (IDataContext / SaveChanges): the interceptor checks too, on the row and its extension.
         await using (var context = pg.CreateContext(model))
         {
             var item = Row(table, "I2", "Nut");
@@ -157,7 +158,7 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         await using (var context = pg.CreateContext(model))
         {
             await pg.Synchronizer(context).SynchronizeAsync();
-            // Una fila de antes de [NotBlank]: el nombre en blanco, escrito por SQL.
+            // A row from before [NotBlank]: the name blank, written by SQL.
             await context.Database.ExecuteSqlRawAsync(
                 $"INSERT INTO \"{table.Schema}\".item (company_name, no, name, price, day, discount, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) " +
                 $"VALUES ('{PostgresFixture.Company}', 'OLD', '', 0, 1, 0, gen_random_uuid(), now(), '{Guid.Empty}', now(), '{Guid.Empty}')");
@@ -168,7 +169,7 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         table.Field("City").SetValue(found.Entity, "Oslo");
         var changed = await service.SaveAsync(table, found.Entity, found.Version);
 
-        // Tocar el campo que incumple la regla sí la comprueba.
+        // Touching the field that breaks the rule does check it.
         table.Field("Name").SetValue(changed.Entity, " ");
         Assert.Equal("Name", (await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(table, changed.Entity, changed.Version))).FieldName);
     }
@@ -182,7 +183,7 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         await using (var context = pg.CreateContext(model))
         {
             await pg.Synchronizer(context).SynchronizeAsync();
-            // Una columna más corta que su [MaxLength] (alguien la cambió a mano): FieldRules la deja pasar y PostgreSQL no.
+            // A column shorter than its [MaxLength] (changed by hand): FieldRules lets it through, PostgreSQL does not.
             await context.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table.Schema}\".item ALTER COLUMN city TYPE varchar(3)");
         }
         var service = new TableService(new Factory(pg, model), TimeProvider.System);
@@ -192,7 +193,7 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.IsNotType<FieldValidationException>(error);
         Assert.Equal("A text value is too long for its field in Item.", error.Message);
 
-        // Con un valor que sí supera su [MaxLength], el error va al campo.
+        // With a value that does exceed its [MaxLength], the error goes to the field.
         table.Field("Name").SetValue(row, "TOOLONG");
         Assert.Equal("Name", Assert.IsType<FieldValidationException>(TableService.TooLong(table, row)).FieldName);
     }

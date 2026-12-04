@@ -3,13 +3,13 @@ using System.Security.Claims;
 namespace DotFoundry.Runtime.Security;
 
 /// <summary>
-/// Hace que lo que corre en un ámbito (un trabajo en segundo plano) actúe como un usuario concreto, con sus roles y sus
-/// permisos (13/11/2026: los informes de la bandeja se ejecutan como quien los pidió). Lo implementa DotFoundry.Security; sin
-/// seguridad registrada (pruebas) no cambia nada y se sigue adelante.
+/// Makes what runs in a scope (a background job) act as a specific user, with their roles and permissions (inbox
+/// reports run as the user who requested them). Implemented by DotFoundry.Security; without security registered
+/// (tests) it changes nothing and execution continues.
 /// </summary>
 public interface IUserImpersonation
 {
-    /// <summary>Fija la identidad del ámbito; false si el usuario ya no existe o no puede iniciar sesión.</summary>
+    /// <summary>Sets the scope's identity; false if the user no longer exists or cannot sign in.</summary>
     Task<bool> ImpersonateAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
@@ -19,17 +19,16 @@ public sealed class NoUserImpersonation : IUserImpersonation
 }
 
 /// <summary>
-/// La identidad fijada para un ámbito sin petición ni circuito (un trabajo): la consulta primero el <c>ICurrentUser</c> de
-/// la seguridad. Vacía, cada uno sigue con la suya.
+/// The identity set for a scope with no request or circuit (a job): the security <c>ICurrentUser</c> checks it first.
+/// When empty, each one keeps its own.
 /// </summary>
 public sealed class ScopeIdentity
 {
     public ClaimsPrincipal? Principal { get; set; }
 
     /// <summary>
-    /// El ámbito es un proceso de la plataforma (03/12/2026, auditoría S-03): sin <see cref="Principal"/>, actúa el usuario
-    /// del sistema. Lo marca <c>EnvironmentRuntime.CreateScope</c>; un ámbito sin marca, sin circuito ni petición, es anónimo
-    /// (antes era el sistema, con todos los permisos).
+    /// The scope is a platform process: without a <see cref="Principal"/>, the system user acts. Set by
+    /// <c>EnvironmentRuntime.CreateScope</c>; an unmarked scope with no circuit or request is anonymous.
     /// </summary>
     public bool IsSystem { get; set; }
 }

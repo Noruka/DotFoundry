@@ -4,8 +4,8 @@ using DotFoundry.Tables;
 namespace Acme.Customers;
 
 /// <summary>
-/// Persona de contacto de un cliente: la tabla «hija» con la que se muestran las subpáginas (un ListPart en la ficha del
-/// cliente y en el panel de FactBoxes de la lista). <see cref="CustomerNo"/> es el campo por el que se enlaza con el cliente.
+/// A customer's contact person: the "child" table used to show subpages (a ListPart on the customer card and in the
+/// list's FactBox pane). <see cref="CustomerNo"/> is the field that links to the customer.
 /// </summary>
 [Table("customer_contact"), Caption("Customer Contact")]
 public class CustomerContact : TableEntity

@@ -10,7 +10,7 @@ public class SalesInvoiceList : ListPage<SalesInvoice>
     {
         list.Column(i => i.No).Width(120);
         list.Column(i => i.CustomerNo).Width(140);
-        list.Column(i => i.CustomerName);        // calculado (Lookup): se ordena y se filtra en SQL como cualquier otro
+        list.Column(i => i.CustomerName);        // FlowField (Lookup): sorted and filtered in SQL like any other
         list.Column(i => i.PostingDate);
         list.Column(i => i.Amount).Format("N2");
         list.Column(i => i.Open);
@@ -28,8 +28,8 @@ public class SalesInvoiceCard : CardPage<SalesInvoice>
         card.Group("General", g =>
         {
             g.Field(i => i.No);
-            g.Field(i => i.CustomerNo);          // lookup: Combobox con búsqueda paginada sobre Customer
-            g.Field(i => i.CustomerName);        // calculado: solo lectura
+            g.Field(i => i.CustomerNo);          // lookup: Combobox with paged search over Customer
+            g.Field(i => i.CustomerName);        // FlowField: read-only
             g.Field(i => i.PostingDate);
             g.Field(i => i.Open);
         });

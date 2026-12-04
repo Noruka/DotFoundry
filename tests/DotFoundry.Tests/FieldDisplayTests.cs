@@ -4,7 +4,7 @@ using DotFoundry.UI.Services;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Cómo la UI muestra los valores de los nuevos controles: captions de enumerados, [Flags], estilos, etiquetas e imágenes.</summary>
+/// <summary>How the UI shows the values of the new controls: enum captions, [Flags], styles, tags and images.</summary>
 public class FieldDisplayTests
 {
     [Fact]

@@ -20,10 +20,10 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Correo saliente (03/12/2026, plan «buzones de correo»): direcciones, saneado del HTML, esperas y clasificación de fallos;
-/// <c>[EmailAccountCode]</c> en los metadatos; encolar en la transacción de una acción (y no dejar nada si se revierte); el
-/// envío por SMTP contra un servidor en proceso con adjuntos, reintentos, fallos definitivos, eventos y dos envíos a la vez;
-/// Microsoft Graph con un manejador HTTP falso (mensaje pequeño y adjunto grande por sesión de carga) y la limpieza.
+/// Outgoing email: addresses, HTML sanitization, retry delays and failure classification; <c>[EmailAccountCode]</c> in
+/// the metadata; enqueueing in an action's transaction (and leaving nothing on rollback); sending over SMTP against an
+/// in-process server with attachments, retries, permanent failures, events and two concurrent sends; Microsoft Graph
+/// with a fake HTTP handler (small message, and a large attachment through an upload session) and cleanup.
 /// </summary>
 public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -187,7 +187,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Contains("DF0240", error.Message);
     }
 
-    // --- Integración ----------------------------------------------------------------------------------------------------
+    // --- Integration ----------------------------------------------------------------------------------------------------
 
     private sealed record Setup(ServiceProvider Provider, EnvironmentRuntime Environment, FakeTimeProvider Clock, FakeSmtpServer Smtp) : IAsyncDisposable
     {
@@ -271,7 +271,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         await using var setup = await StartAsync();
         var ticket = await TicketAsync(setup, "T1");
 
-        // Se revierte la acción: no queda correo. Una dirección mala es DF0243 y tampoco deja nada.
+        // The action rolls back: no email remains. A bad address is DF0243 and leaves nothing either.
         var rolledBack = await Assert.ThrowsAsync<PlatformException>(() => RunAsync(setup, "NotifyThenFail", ticket));
         Assert.Contains("Rolled back.", rolledBack.Message);
         var bad = await Assert.ThrowsAsync<EmailException>(() => RunAsync(setup, "NotifyBadly", ticket));
@@ -290,7 +290,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(ticket.SystemId, entry.SourceRecord);
         Assert.Equal("No=T1", entry.SourceKey);
 
-        // La contraseña del buzón está cifrada en la base.
+        // The mailbox password is encrypted in the database.
         await using (var context = await setup.ContextAsync())
         {
             var stored = await context.Database.SqlQueryRaw<string>("select smtp_password as \"Value\" from dotfoundry.email_account where code = 'SMTP'").SingleAsync();
@@ -317,10 +317,10 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         entry = Assert.Single(await OutboxAsync(setup));
         Assert.Equal((EmailStatus.Sent, 1), (entry.Status, entry.Attempts));
         Assert.Equal(message.MessageId, entry.MessageId);
-        // El suscriptor de OnAfterEmailSent corrió en la empresa del correo.
+        // The OnAfterEmailSent subscriber ran in the email's company.
         Assert.Equal("Sent " + entry.EntryNo, setup.Ticket.Field("Notified").GetValue((await FindTicketAsync(setup, "T1"))!));
 
-        // Nada más que enviar: la pasada siguiente no hace nada.
+        // Nothing left to send: the next pass does nothing.
         Assert.Equal(new EmailDispatchResult(0, 0, 0), await setup.DispatchAsync());
     }
 
@@ -344,7 +344,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(setup.Clock.GetUtcNow().AddMinutes(1), entry.NextAttemptAt);
         Assert.Contains("451", entry.LastError);
         Assert.Contains("(DF0247)", entry.LastError);
-        // Antes de su momento no se vuelve a intentar.
+        // No retry before its time.
         Assert.Equal(new EmailDispatchResult(0, 0, 0), await setup.DispatchAsync());
 
         setup.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -353,14 +353,14 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal((EmailStatus.Failed, 2), (entry.Status, entry.Attempts));
         Assert.Equal("Failed", setup.Ticket.Field("Notified").GetValue((await FindTicketAsync(setup, "T2"))!));
 
-        // Un rechazo definitivo: fallido al primer intento.
+        // A permanent rejection: failed on the first attempt.
         setup.Smtp.RcptReply = "550 No such user";
         var other = await TicketAsync(setup, "T3");
         await RunAsync(setup, "Notify", other);
         Assert.Equal(1, (await setup.DispatchAsync()).Failed);
         Assert.Equal((EmailStatus.Failed, 1), (await OutboxAsync(setup)).Select(e => (e.Status, e.Attempts)).Last());
 
-        // «Retry» lo vuelve a la cola con los intentos a cero; con el servidor bien, sale.
+        // "Retry" puts it back in the queue with zero attempts; with the server healthy, it is sent.
         setup.Smtp.RcptReply = "250 OK";
         await using (var session = setup.Session())
         {
@@ -380,7 +380,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         pg.SkipIfUnavailable();
         await using var setup = await StartAsync();
         var ticket = await TicketAsync(setup, "T4");
-        // Un buzón que no existe es DF0242.
+        // A mailbox that does not exist is DF0242.
         await using (var session = setup.Session())
         {
             var tables = session.ServiceProvider.GetRequiredService<TableService>();
@@ -391,13 +391,13 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var missing = await Assert.ThrowsAsync<EmailException>(() => RunAsync(setup, "NotifyWith", ticket));
         Assert.Equal(EmailErrors.AccountNotAvailable, missing.Code);
 
-        // Sin buzón por defecto, encolar sin buzón es DF0241.
+        // Without a default mailbox, enqueueing without a mailbox is DF0241.
         await using (var context = await setup.ContextAsync())
             await context.Set<EmailAccount>().ExecuteUpdateAsync(u => u.SetProperty(a => a.IsDefault, false));
         var none = await Assert.ThrowsAsync<EmailException>(() => RunAsync(setup, "Notify", ticket));
         Assert.Equal(EmailErrors.NoAccount, none.Code);
 
-        // El buzón de la configuración de la extensión ([EmailAccountCode]) se usa aunque no sea el de por defecto.
+        // The mailbox from the extension's setup ([EmailAccountCode]) is used even if it is not the default.
         await using (var context = await setup.ContextAsync(PostgresFixture.Company))
         {
             var mailSetup = EntityTools.New(setup.Model.Tables.Single(t => t.Name == "mail_setup"));
@@ -407,7 +407,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         }
         await RunAsync(setup, "Notify", ticket);
 
-        // Deshabilitado: lo encolado espera sin gastar intentos.
+        // Disabled: queued email waits without using attempts.
         await using (var context = await setup.ContextAsync())
             await context.Set<EmailAccount>().ExecuteUpdateAsync(u => u.SetProperty(a => a.Enabled, false));
         Assert.Equal(new EmailDispatchResult(0, 0, 0), await setup.DispatchAsync());
@@ -415,7 +415,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var disabled = await Assert.ThrowsAsync<EmailException>(() => RunAsync(setup, "Notify", ticket));
         Assert.Equal(EmailErrors.AccountNotAvailable, disabled.Code);
 
-        // Habilitado otra vez, sale; un «Sending» atascado de hace más de 10 minutos vuelve a la cola.
+        // Enabled again, it is sent; a "Sending" stuck for more than 10 minutes goes back to the queue.
         await using (var context = await setup.ContextAsync())
         {
             await context.Set<EmailAccount>().ExecuteUpdateAsync(u => u.SetProperty(a => a.Enabled, true));
@@ -441,7 +441,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(results.Sum(r => r.Sent), setup.Smtp.Messages.Count);
         Assert.Equal(setup.Smtp.Messages.Count, setup.Smtp.Messages.Select(m => m.MessageId).Distinct().Count());
 
-        // Un minuto después sale el resto.
+        // One minute later the rest is sent.
         setup.Clock.Advance(TimeSpan.FromMinutes(1.1));
         await setup.DispatchAsync();
         setup.Clock.Advance(TimeSpan.FromMinutes(1.1));
@@ -449,7 +449,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(6, setup.Smtp.Messages.Count);
         Assert.All(await OutboxAsync(setup), e => Assert.Equal(EmailStatus.Sent, e.Status));
 
-        // La limpieza borra los enviados de hace más de los días de retención, con sus adjuntos.
+        // Cleanup deletes sent email older than the retention days, with its attachments.
         var retention = setup.Provider.GetRequiredService<EmailRetention>();
         await using var scope = setup.Session(null);
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
@@ -460,7 +460,9 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.False(await check.Set<EmailOutboxAttachment>().AnyAsync());
     }
 
-    /// <summary>Microsoft Graph de mentira: el token de Entra ID, <c>sendMail</c>, borradores, adjuntos y sesiones de carga.</summary>
+    /// <summary>
+    /// Fake Microsoft Graph: Entra ID token, <c>sendMail</c>, drafts, attachments and upload sessions.
+    /// </summary>
     private sealed class FakeGraph : HttpMessageHandler
     {
         public ConcurrentQueue<(string Method, string Path, string Body, string? Range)> Calls { get; } = new();
@@ -516,7 +518,8 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal("small.pdf", payload["message"]!["attachments"]![0]!["name"]!.GetValue<string>());
         Assert.False(payload["saveToSentItems"]!.GetValue<bool>());
 
-        // Un adjunto de 5 MB: borrador, el pequeño aparte, el grande por sesión de carga en trozos, y enviar. El token se reutiliza.
+        // A 5 MB attachment: draft, the small one separately, the large one in chunks through an upload session, then
+        // send. The token is reused.
         graph.Calls.Clear();
         var size = 5 * 1024 * 1024;
         Assert.Equal("draft-1", await connector.SendAsync(account, Email(Attachment("small.pdf", 10), Attachment("big.pdf", size)), CancellationToken.None));
@@ -529,7 +532,7 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal("/v1.0/users/sales%40contoso.test/messages/draft-1/send", calls[^1].Path);
         Assert.DoesNotContain(calls, c => c.Path.EndsWith("/token", StringComparison.Ordinal));
 
-        // Credenciales rechazadas: definitivo. Sin tenant: DF0245.
+        // Rejected credentials: permanent. No tenant: DF0245.
         var rejected = new GraphEmailConnector(provider.GetRequiredService<IHttpClientFactory>(), new EmailOptions(), TimeProvider.System);
         graph.TokenStatus = HttpStatusCode.Unauthorized;
         var failure = await Assert.ThrowsAsync<EmailSendException>(() => rejected.SendAsync(account, Email(), CancellationToken.None));

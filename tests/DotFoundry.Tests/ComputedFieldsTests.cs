@@ -10,9 +10,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Campos computed (03/12/2026, punto 2.1 del repaso): <c>Sql</c> en la misma consulta (orden, filtro y consultas del código),
-/// <c>Value</c>/<c>ValueAsync</c>/<c>Batch</c> en memoria después de leer, <c>CalcFieldsAsync</c>, los operadores asíncronos
-/// del SDK y los errores DF0150–DF0156.
+/// Computed fields: <c>Sql</c> in the same query (ordering, filtering and queries from code),
+/// <c>Value</c>/<c>ValueAsync</c>/<c>Batch</c> in memory after reading, <c>CalcFieldsAsync</c>, the SDK's async
+/// operators and errors DF0150–DF0156.
 /// </summary>
 public class ComputedFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
@@ -278,7 +278,7 @@ public class ComputedFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFix
         var warning = Assert.Single(page.Warnings);
         Assert.Contains("Boom.", warning);
         Assert.All(page.Items, r => Assert.Equal(0m, Orders.Field("Share").GetValue(r)));
-        // Lo demás sí se calcula.
+        // Everything else is calculated.
         Assert.Contains(page.Items, r => (int)Orders.Field("LineCount").GetValue(r)! == 2);
     }
 
@@ -296,7 +296,7 @@ public class ComputedFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFix
         Assert.Contains("DF0154", error.Message);
 
         var calc = await (Task<string>)probe.GetMethod("Calc")!.Invoke(null, [db.Data, "A"])!;
-        // La consulta rastrea: la fila A de la segunda lectura es la misma que ya se calculó entera.
+        // The query tracks: row A of the second read is the same instance that was already fully calculated.
         Assert.Equal("0/0 30/2/A:20.00 20:30,5:0,12:0", calc);
     }
 }

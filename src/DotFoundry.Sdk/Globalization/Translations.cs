@@ -7,30 +7,29 @@ using System.Text.Json;
 namespace DotFoundry.Globalization;
 
 /// <summary>
-/// Traducciones (punto 17, 15/10/2026): el texto en inglés del código
-/// (un <c>[Caption]</c>, una ayuda, un mensaje) es la clave, y cada ensamblado trae sus traducciones como recursos
-/// incrustados <c>Translations/{nombre}.{idioma}.json</c>, un objeto plano <c>{ "texto en inglés": "traducción" }</c>.
-/// El idioma es el de la interfaz del usuario (<see cref="CultureInfo.CurrentUICulture"/>, que la plataforma fija por
-/// circuito); lo que no está traducido sale en inglés.
+/// Translations: the English text in code (a <c>[Caption]</c>, a help text, a message) is the key, and each assembly
+/// ships its translations as embedded resources <c>Translations/{name}.{language}.json</c>, a flat object
+/// <c>{ "English text": "translation" }</c>. The language is the user's UI language
+/// (<see cref="CultureInfo.CurrentUICulture"/>, which the platform sets per circuit); untranslated text stays in English.
 /// </summary>
 public static class Translations
 {
-    /// <summary>Los idiomas de la interfaz que trae la plataforma; el inglés es el del código.</summary>
+    /// <summary>The UI languages the platform ships; English is the language of the code.</summary>
     public static readonly IReadOnlyList<string> PlatformLanguages = ["en", "es"];
 
     private static readonly ConditionalWeakTable<Assembly, Catalog> ByAssembly = new();
-    /// <summary>Todo lo cargado, por idioma: lo que un ensamblado no traduce se busca en los demás (una parte de otra extensión, un texto común).</summary>
+    /// <summary>Everything loaded, by language: what an assembly does not translate is looked up in the others (a part from another extension, a common text).</summary>
     private static readonly ConcurrentDictionary<string, ConcurrentDictionary<string, string>> Merged = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Traduce un mensaje del código que llama y le pone los argumentos con el formato regional del usuario:
-    /// <c>throw new PlatformException(T("The account {0} is blocked.", No))</c> con <c>using static DotFoundry.Globalization.Translations;</c>.
+    /// Translates a message of the calling code and formats the arguments with the user's regional settings:
+    /// <c>throw new PlatformException(T("The account {0} is blocked.", No))</c> with <c>using static DotFoundry.Globalization.Translations;</c>.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static string T(string text, params object?[] arguments)
         => Format(Of(Assembly.GetCallingAssembly(), text), arguments);
 
-    /// <summary>El texto en el idioma de la interfaz, buscando primero en el ensamblado indicado y después en todo lo cargado.</summary>
+    /// <summary>The text in the UI language, looking first in the given assembly and then in everything loaded.</summary>
     public static string Of(Assembly? assembly, string? text)
     {
         if (string.IsNullOrEmpty(text)) return text ?? string.Empty;
@@ -40,10 +39,10 @@ public static class Translations
         return Merged.TryGetValue(language, out var all) && all.TryGetValue(text, out var found) ? found : text;
     }
 
-    /// <summary>El texto en el idioma de la interfaz, buscando en todo lo cargado.</summary>
+    /// <summary>The text in the UI language, looking in everything loaded.</summary>
     public static string Of(string? text) => Of(null, text);
 
-    /// <summary>El idioma de la interfaz en dos letras (<c>en</c> para la cultura invariable).</summary>
+    /// <summary>The UI language as two letters (<c>en</c> for the invariant culture).</summary>
     public static string Language
     {
         get
@@ -53,13 +52,13 @@ public static class Translations
         }
     }
 
-    /// <summary>Con argumentos, los pone con el formato regional; sin ellos, el texto tal cual (puede llevar llaves).</summary>
+    /// <summary>With arguments, formats them with the regional settings; without them, returns the text as is (it may contain braces).</summary>
     public static string Format(string text, params object?[] arguments)
         => arguments is { Length: > 0 } ? string.Format(CultureInfo.CurrentCulture, text, arguments) : text;
 
     /// <summary>
-    /// Mientras dure, la cultura invariable y textos en inglés: lo que viaja en una dirección (filtros de la query) se
-    /// escribe y se lee igual para todos los usuarios, sea cual sea su idioma o región.
+    /// For its lifetime, the invariant culture and English texts: what travels in an address (query filters) is written
+    /// and read the same way for every user, whatever their language or region.
     /// </summary>
     public static IDisposable Neutral()
     {
@@ -70,8 +69,8 @@ public static class Translations
     }
 
     /// <summary>
-    /// Mientras dure, textos, fechas y números en <paramref name="culture"/> (03/12/2026): para escribir un correo en el idioma
-    /// de su destinatario (<c>IEmail.CultureOfAsync</c>) y no en el de quien lo encola.
+    /// For its lifetime, texts, dates and numbers in <paramref name="culture"/>: for writing an email in the recipient's
+    /// language (<c>IEmail.CultureOfAsync</c>) rather than the sender's.
     /// </summary>
     public static IDisposable Use(CultureInfo culture)
     {
@@ -88,12 +87,12 @@ public static class Translations
     }
 
     /// <summary>
-    /// Lee (una vez) las traducciones incrustadas de un ensamblado y las suma al conjunto. La plataforma lo llama al cargar
-    /// cada extensión; también se carga solo la primera vez que se busca un texto suyo.
+    /// Reads an assembly's embedded translations (once) and adds them to the set. The platform calls it when loading
+    /// each extension; it also loads on its own the first time one of its texts is looked up.
     /// </summary>
     public static Catalog Load(Assembly assembly) => ByAssembly.GetValue(assembly, Read);
 
-    /// <summary>Las traducciones de un ensamblado, por idioma.</summary>
+    /// <summary>An assembly's translations, by language.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Of(Assembly assembly) => Load(assembly).Languages;
 
     private static Catalog Read(Assembly assembly)
@@ -121,8 +120,8 @@ public static class Translations
     }
 
     /// <summary>
-    /// Un recurso de traducciones: <c>Translations/Nombre.es.json</c> (con <c>LogicalName</c>) o
-    /// <c>Espacio.Translations.Nombre.es.json</c> (el nombre por defecto de MSBuild). El idioma es lo que va antes de <c>.json</c>.
+    /// A translations resource: <c>Translations/Name.es.json</c> (with <c>LogicalName</c>) or
+    /// <c>Namespace.Translations.Name.es.json</c> (MSBuild's default name). The language is what comes before <c>.json</c>.
     /// </summary>
     public static bool IsTranslation(string resource, out string language)
     {
@@ -136,7 +135,7 @@ public static class Translations
         return language.Length == 2;
     }
 
-    /// <summary>Las traducciones de un ensamblado: idioma → (texto en inglés → traducción).</summary>
+    /// <summary>An assembly's translations: language → (English text → translation).</summary>
     public sealed class Catalog(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> languages)
     {
         public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Languages { get; } = languages;

@@ -1,6 +1,6 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-// PostgreSQL 18 (uuidv7 nativo) en contenedor, con los datos persistidos entre arranques.
+// PostgreSQL 18 (native uuidv7) in a container, with data persisted across restarts.
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("18")
     .WithDataVolume("dotfoundry-postgres-data")

@@ -15,19 +15,18 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Api.Webhooks;
 
 /// <summary>
-/// <c>/{tenant}/{entorno}/api/v1.0/subscriptions</c>, la API de suscripciones: un cliente M2M se suscribe
-/// a los cambios de un conjunto de una página API (<c>POST</c>), las lista (<c>GET</c>, solo las suyas), las renueva
-/// (<c>PATCH subscriptions('id')</c>, otros 3 días) y las borra (<c>DELETE</c>). Al crear y al renovar, la plataforma llama a
-/// <c>notificationUrl?validationToken=…</c> y espera que el receptor devuelva el token (el <i>handshake</i>). Las filas
-/// se escriben sin pasar por los permisos de tabla: lo que se comprueba es que el cliente pueda ejecutar la página API y leer
-/// su tabla.
+/// <c>/{tenant}/{environment}/api/v1.0/subscriptions</c>, the subscriptions API: an M2M client subscribes to changes of an
+/// API page's entity set (<c>POST</c>), lists them (<c>GET</c>, only its own), renews them (<c>PATCH subscriptions('id')</c>,
+/// another 3 days) and deletes them (<c>DELETE</c>). On create and renew, the platform calls
+/// <c>notificationUrl?validationToken=…</c> and expects the receiver to return the token (the <i>handshake</i>). Rows are
+/// written without table permissions: what is checked is that the client can run the API page and read its table.
 /// </summary>
 public sealed partial class SubscriptionService(ApiService api, IServiceProvider services, IHttpClientFactory clients, WebhookOptions options,
     ApiChangeRecorder recorder, TimeProvider time)
 {
     public const string Version = "v1.0";
     public const string SetName = "subscriptions";
-    /// <summary>Suscripciones por cliente y entorno como mucho.</summary>
+    /// <summary>Maximum subscriptions per client and environment.</summary>
     public const int MaxPerClient = 200;
 
     [GeneratedRegex(@"^subscriptions(\((?<quote>'?)(?<id>[^)']+)\k<quote>\))?$")]
@@ -75,7 +74,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
 
     private IDbContextFactory<PlatformDbContext> Factory => services.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
 
-    // ---- Lectura ----
+    // ---- Read ----
 
     private async Task ListAsync(Call call)
     {
@@ -109,7 +108,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
     private static ApiService.ApiStatusException NotFound(string id)
         => new(StatusCodes.Status404NotFound, "NotFound", $"The subscription '{id}' does not exist (or has expired).");
 
-    // ---- Alta ----
+    // ---- Create ----
 
     private sealed record Target(string Resource, ApiEntity Entity, Company Company);
 
@@ -151,7 +150,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
         };
         await UnitOfWorkScope.RunAsync(Factory, async context =>
         {
-            // Avisa de lo que pase desde ahora, no de lo que ya estaba apuntado para otras suscripciones.
+            // Notify what happens from now on, not what was already recorded for other subscriptions.
             row.LastEntryNo = await context.Set<ApiChange>().MaxAsync(c => (int?)c.EntryNo, call.Aborted) ?? 0;
             context.Add(row);
         }, call.Aborted);
@@ -161,9 +160,9 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
     }
 
     /// <summary>
-    /// El conjunto suscrito: <c>{publisher}/{group}/{version}/companies({id})/{conjunto}</c>, también con la dirección completa
-    /// del mismo entorno o con <c>/{tenant}/{entorno}/api/</c> delante. Tiene que ser una página API de primer nivel que admita
-    /// webhooks, y el cliente tiene que poder ejecutarla y leer su tabla.
+    /// The subscribed entity set: <c>{publisher}/{group}/{version}/companies({id})/{entitySet}</c>, also accepted as the full
+    /// address in the same environment or prefixed with <c>/{tenant}/{environment}/api/</c>. It must be a top-level API page
+    /// that allows webhooks, and the client must be able to run it and read its table.
     /// </summary>
     private async Task<Target> ResolveAsync(Call call, string resource)
     {
@@ -171,7 +170,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
         if (Uri.TryCreate(path, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https")
             path = absolute.AbsolutePath;
         var prefix = $"/{call.Tenant}/{call.Environment}/api/";
-        // «/api/…» o «api/…» de este entorno, o la dirección completa con el prefijo del entorno.
+        // "/api/…" or "api/…" in this environment, or the full address with the environment prefix.
         if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) path = path[prefix.Length..];
         else if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) path = path[5..];
         else if (path.StartsWith('/')) throw Invalid("it is not an API of this environment");
@@ -196,8 +195,8 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
     }
 
     /// <summary>
-    /// El <i>handshake</i>: <c>POST notificationUrl?validationToken=…</c> sin cuerpo; el receptor tiene que responder 200 con el
-    /// token tal cual en el cuerpo, en <see cref="WebhookOptions.HandshakeTimeout"/>.
+    /// The <i>handshake</i>: <c>POST notificationUrl?validationToken=…</c> without a body; the receiver must respond 200 with
+    /// the token as is in the body, within <see cref="WebhookOptions.HandshakeTimeout"/>.
     /// </summary>
     private async Task HandshakeAsync(string url, CancellationToken cancellationToken)
     {
@@ -224,7 +223,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
             => new("notificationUrl", $"The notification URL did not pass the validation ({why}). It must answer POST ?validationToken=… with 200 and the token as the body.");
     }
 
-    // ---- Renovar y borrar ----
+    // ---- Renew and delete ----
 
     private async Task RenewAsync(Call call, string id)
     {
@@ -247,7 +246,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
             row.NotificationUrl = url;
             row.ClientState = state;
             row.ExpirationDateTime = time.GetUtcNow() + options.Lifetime;
-            // Renovar también reactiva una suscripción desactivada: el receptor acaba de responder.
+            // Renewing also reactivates a disabled subscription: the receiver has just responded.
             row.Status = ApiSubscriptionStatus.Active;
             row.Attempts = 0;
             row.FailingSince = null;
@@ -284,8 +283,8 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
 
     // ---- JSON ----
 
-    // La etag sigue a lo que cambia el cliente (cada renovación mueve la caducidad), no a SystemModifiedAt: cada aviso enviado
-    // escribe la fila (cursor, intentos) y la etag que guardó el cliente dejaría de valer para renovar o borrar.
+    // The etag follows what the client changes (each renewal moves the expiration), not SystemModifiedAt: every notification
+    // sent writes the row (cursor, attempts) and would invalidate the client's etag for renewing or deleting.
     private static string Etag(ApiSubscription row) => $"W/\"{row.ExpirationDateTime.UtcTicks.ToString(CultureInfo.InvariantCulture)}\"";
 
     private static async Task WriteAsync(Call call, ApiSubscription row, int status, string? signingSecret = null)
@@ -298,7 +297,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
         writer.WriteStartObject();
         writer.WriteString("@odata.context", $"{call.Root}/$metadata#{SetName}/$entity");
         WriteProperties(writer, row);
-        // La clave de firma solo sale en la respuesta de la creación: después no se puede leer.
+        // The signing key only appears in the create response: it cannot be read afterwards.
         if (signingSecret is not null) writer.WriteString("signingSecret", signingSecret);
         writer.WriteEndObject();
     }

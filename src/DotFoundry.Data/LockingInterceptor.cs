@@ -8,21 +8,21 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Bloqueos de filas desde el código de las extensiones (03/12/2026, punto 2.6 del repaso):
+/// Row locking from extension code:
 /// <list type="bullet">
-/// <item>Al compilar una consulta, cambia <see cref="QueryLocking.ForUpdate{T}"/> por una etiqueta de EF Core
-/// (<c>TagWith</c>) y rechaza los agregados, que PostgreSQL no bloquea (<c>DF0193</c>).</item>
-/// <item>Al ejecutar un comando con esa etiqueta, añade <c>FOR UPDATE OF</c> la tabla raíz (no las de un <c>LEFT JOIN</c>,
-/// que PostgreSQL no admite), con <c>NOWAIT</c> o <c>SKIP LOCKED</c> si se pidió.</item>
-/// <item>Al abrir una transacción, fija la espera máxima de un bloqueo (<c>SET LOCAL lock_timeout</c>), así una sesión
-/// no espera indefinidamente a otra.</item>
+/// <item>When a query is compiled, replaces <see cref="QueryLocking.ForUpdate{T}"/> with an EF Core tag
+/// (<c>TagWith</c>) and rejects aggregates, which PostgreSQL does not lock (<c>DF0193</c>).</item>
+/// <item>When a command with that tag runs, appends <c>FOR UPDATE OF</c> the root table (not those of a <c>LEFT JOIN</c>,
+/// which PostgreSQL does not allow), with <c>NOWAIT</c> or <c>SKIP LOCKED</c> if requested.</item>
+/// <item>When a transaction opens, sets the maximum lock wait (<c>SET LOCAL lock_timeout</c>), so a session
+/// does not wait indefinitely for another.</item>
 /// </list>
 /// </summary>
 public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterceptor, IDbTransactionInterceptor
 {
     /// <summary>
-    /// La parte que rescribe las consultas: una sola instancia para todos los contextos, porque EF Core guarda un proveedor
-    /// de servicios interno por cada juego de interceptores de consulta.
+    /// The query rewriting part: a single instance for all contexts, because EF Core keeps an internal service
+    /// provider per set of query interceptors.
     /// </summary>
     public static readonly IInterceptor Queries = new QueryRewriter();
 
@@ -31,7 +31,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
         public Expression QueryCompilationStarting(Expression queryExpression, QueryExpressionEventData eventData) => Rewrite(queryExpression);
     }
 
-    /// <summary>Código de error de <see cref="QueryLocking.ForUpdate{T}"/> sobre un agregado.</summary>
+    /// <summary>Error code for <see cref="QueryLocking.ForUpdate{T}"/> on an aggregate.</summary>
     public const string ForUpdateOnAggregate = "DF0193";
 
     private const string Tag = "dotfoundry:for-update:";
@@ -59,7 +59,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
         return rewritten;
     }
 
-    /// <summary>Si la cadena de métodos de una consulta pasa por <see cref="QueryLocking.ForUpdate{T}"/>.</summary>
+    /// <summary>Whether a query's method chain goes through <see cref="QueryLocking.ForUpdate{T}"/>.</summary>
     private static bool Marked(Expression source)
     {
         while (source is MethodCallExpression call && call.Arguments.Count > 0)
@@ -70,7 +70,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
         return false;
     }
 
-    /// <summary>Quita las marcas de bloqueo (la más estricta gana) y apunta si hay un agregado por encima de ellas.</summary>
+    /// <summary>Removes the lock markers (the strictest wins) and records whether there is an aggregate above them.</summary>
     private sealed class ForUpdateRewriter : ExpressionVisitor
     {
         public bool Found { get; private set; }
@@ -84,7 +84,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
                 var source = Visit(node.Arguments[0]);
                 return Expression.Call(TagWithMethod.MakeGenericMethod(node.Method.GetGenericArguments()[0]), source, Expression.Constant(Tag + wait));
             }
-            // Un agregado cuya fuente lleva la marca (no uno dentro de un predicado sobre otra tabla).
+            // An aggregate whose source carries the marker (not one inside a predicate on another table).
             if (Aggregate is null && Aggregates.Contains(node.Method.Name) && node.Arguments.Count > 0
                 && (node.Method.DeclaringType == typeof(Queryable) || node.Method.DeclaringType == typeof(EntityFrameworkQueryableExtensions))
                 && Marked(node.Arguments[0]))
@@ -105,7 +105,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
         return ValueTask.FromResult(result);
     }
 
-    /// <summary>Añade la cláusula de bloqueo al final de un comando marcado.</summary>
+    /// <summary>Appends the lock clause to the end of a marked command.</summary>
     public static void AddLocking(DbCommand command)
     {
         var text = command.CommandText;
@@ -123,7 +123,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
         command.CommandText = text.TrimEnd().TrimEnd(';') + clause;
     }
 
-    /// <summary>El alias de lo primero que sigue al <c>FROM</c> de la consulta principal (una tabla o una subconsulta), o null.</summary>
+    /// <summary>The alias of the first item after the main query's <c>FROM</c> (a table or a subquery), or null.</summary>
     public static string? RootAlias(string sql)
     {
         var depth = 0;
@@ -142,7 +142,7 @@ public sealed class LockingInterceptor(TimeSpan lockTimeout) : IDbCommandInterce
                 while (j < sql.Length && char.IsWhiteSpace(sql[j])) j++;
                 if (j < sql.Length && sql[j] == '(')
                 {
-                    // Una subconsulta: su alias va tras el paréntesis que la cierra.
+                    // A subquery: its alias follows its closing parenthesis.
                     var inner = 0;
                     for (; j < sql.Length; j++)
                     {

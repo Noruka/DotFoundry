@@ -6,70 +6,70 @@ using DotFoundry.Runtime.Api.Webhooks;
 namespace DotFoundry.Runtime.Extensions.Gallery;
 
 /// <summary>
-/// Las galerías de extensiones, sección <c>DotFoundry:PackageFeeds</c> (en un despliegue, <c>DotFoundry__PackageFeeds__*</c>).
-/// Las galerías en sí no se configuran aquí: son filas del plano de control que se administran en <c>/admin/package-feeds</c>.
+/// Extension galleries, section <c>DotFoundry:PackageFeeds</c> (in a deployment, <c>DotFoundry__PackageFeeds__*</c>).
+/// The galleries themselves are not configured here: they are control plane rows managed in <c>/admin/package-feeds</c>.
 /// </summary>
 public sealed class PackageFeedOptions
 {
     public const string Section = "DotFoundry:PackageFeeds";
 
     /// <summary>
-    /// Si se admiten galerías en redes privadas, de <i>loopback</i> o de enlace local (por defecto no: quien administra una
-    /// organización no puede hacer que la plataforma llame a sus servicios internos). Para un servidor de paquetes en la misma
-    /// red que la plataforma, o si la salida a Internet pasa por un proxy interno.
+    /// Whether galleries on private, loopback or link-local networks are allowed (default no: an organization administrator
+    /// must not be able to make the platform call its internal services). Enable it for a package server on the same network
+    /// as the platform, or when Internet egress goes through an internal proxy.
     /// </summary>
     public bool AllowPrivateNetworks { get; set; }
 
-    /// <summary>Si se admiten galerías <c>http://</c> (por defecto solo <c>https://</c>; en desarrollo, ambas).</summary>
+    /// <summary>Whether <c>http://</c> galleries are allowed (default only <c>https://</c>; both in development).</summary>
     public bool AllowHttp { get; set; }
 
-    /// <summary>Cuánto se guarda en memoria lo leído de una galería (lista de paquetes y versiones). «Refresh» lo descarta.</summary>
+    /// <summary>How long what was read from a gallery (package list and versions) stays cached. "Refresh" discards it.</summary>
     public TimeSpan CacheLifetime { get; set; } = TimeSpan.FromMinutes(10);
 
-    /// <summary>Cuántos resultados de la búsqueda de una galería se examinan como mucho para listar extensiones.</summary>
+    /// <summary>The maximum number of a gallery's search results examined to list extensions.</summary>
     public int MaxSearchResults { get; set; } = 300;
 
-    /// <summary>Cuánto espera la plataforma cada respuesta de una galería.</summary>
+    /// <summary>How long the platform waits for each gallery response.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>La hora (UTC) de la comprobación diaria de actualizaciones de las extensiones instaladas desde una galería.</summary>
+    /// <summary>The hour (UTC) of the daily update check for extensions installed from a gallery.</summary>
     public int UpdateCheckHourUtc { get; set; } = 5;
 }
 
-/// <summary>Códigos de error de las galerías de extensiones (03/12/2026). No son del compilador de metadatos.</summary>
+/// <summary>Extension gallery error codes. They do not belong to the metadata compiler.</summary>
 public static class PackageFeedErrors
 {
-    /// <summary>La dirección no es un índice de servicios NuGet v3 (o le faltan los servicios de registro o de descarga).</summary>
+    /// <summary>The address is not a NuGet v3 service index (or lacks the registration or download services).</summary>
     public const string NotNuGetV3 = "DF0370";
 
-    /// <summary>La galería no responde, tarda demasiado o devuelve un error.</summary>
+    /// <summary>The gallery does not respond, times out or returns an error.</summary>
     public const string Unreachable = "DF0371";
 
-    /// <summary>La galería pide credenciales o rechaza las que tiene (401 o 403).</summary>
+    /// <summary>The gallery requires credentials or rejects the ones it has (401 or 403).</summary>
     public const string Unauthorized = "DF0372";
 
-    /// <summary>El paquete o la versión no están en la galería.</summary>
+    /// <summary>The package or version is not in the gallery.</summary>
     public const string PackageNotFound = "DF0373";
 
-    /// <summary>El paquete no depende de DotFoundry.Sdk (no es una extensión) o pide una versión del SDK que esta plataforma no tiene.</summary>
+    /// <summary>The package does not depend on DotFoundry.Sdk (it is not an extension) or requires an SDK version this platform lacks.</summary>
     public const string IncompatibleSdk = "DF0374";
 
-    /// <summary>La galería no existe, está desactivada o no es de la organización del entorno.</summary>
+    /// <summary>The gallery does not exist, is disabled or does not belong to the environment's organization.</summary>
     public const string FeedNotAvailable = "DF0375";
 
-    /// <summary>Los datos de la galería no valen: nombre, dirección (no https, red privada, con credenciales dentro) u organización.</summary>
+    /// <summary>Invalid gallery data: name, address (not https, private network, embedded credentials) or organization.</summary>
     public const string InvalidFeed = "DF0376";
 
-    /// <summary>La contraseña guardada de la galería no se puede descifrar (se perdieron las claves de Data Protection): hay que volver a escribirla.</summary>
+    /// <summary>The gallery's stored password cannot be decrypted (the Data Protection keys were lost): it must be entered again.</summary>
     public const string SecretUnreadable = "DF0377";
 }
 
-/// <summary>Los servicios de las galerías de extensiones.</summary>
+/// <summary>Extension gallery services.</summary>
 public static class ExtensionGalleryServiceCollectionExtensions
 {
     /// <summary>
-    /// Galerías del plano de control, cliente NuGet, la galería de cada entorno y los orígenes de sus páginas. Las contraseñas
-    /// se cifran con Data Protection (el host fija dónde se guardan las claves).
+    /// Control plane galleries, the NuGet client, each environment's gallery and its page sources. Passwords are encrypted
+    /// with Data Protection (the host decides where the keys are stored).
     /// </summary>
     public static IServiceCollection AddDotFoundryExtensionGallery(this IServiceCollection services, PackageFeedOptions options)
     {
@@ -89,10 +89,10 @@ public static class ExtensionGalleryServiceCollectionExtensions
     }
 }
 
-/// <summary>Comprueba a dónde puede llamar la plataforma al leer una galería (la misma defensa que los webhooks).</summary>
+/// <summary>Checks where the platform may call when reading a gallery (the same defense as webhooks).</summary>
 public static class PackageFeedAddresses
 {
-    /// <summary>El problema de la dirección de una galería, en inglés (clave de traducción), o null si vale.</summary>
+    /// <summary>The problem with a gallery address, in English (a translation key), or null if valid.</summary>
     public static string? Problem(string? url, PackageFeedOptions options)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
@@ -107,8 +107,8 @@ public static class PackageFeedAddresses
     }
 
     /// <summary>
-    /// El <see cref="HttpClient"/> de las galerías: descomprime, sigue redirecciones (la descarga de Azure DevOps redirige al
-    /// almacenamiento; .NET no reenvía la autorización) y rechaza la conexión si el nombre resuelve a una dirección privada.
+    /// The galleries' <see cref="HttpClient"/>: decompresses, follows redirects (Azure DevOps downloads redirect to storage;
+    /// .NET does not forward the authorization) and refuses the connection if the name resolves to a private address.
     /// </summary>
     public static IHttpClientBuilder AddPackageFeedHttpClient(this IServiceCollection services, PackageFeedOptions options)
         => services.AddHttpClient(NuGetFeedClient.HttpClientName, client =>

@@ -1,10 +1,10 @@
 @inject NavigationManager Navigation
 
-@* Sin sesión: a iniciar sesión por OpenID Connect (y, si hace falta, a la pantalla de inicio de sesión), con recarga completa para que la cookie, cuando exista, la lea un circuito nuevo. *@
+@* No session: sign in through OpenID Connect (and the sign-in screen if needed) with a full reload, so that a new circuit reads the cookie once it exists. *@
 @code {
     protected override void OnInitialized()
     {
-        // La vuelta es la dirección completa (con el prefijo del entorno), no la relativa a la base.
+        // The return URL is the full address (with the environment prefix), not the one relative to the base.
         var returnUrl = new Uri(Navigation.Uri).PathAndQuery;
         Navigation.NavigateTo($"{DotFoundry.Security.Endpoints.SecurityEndpoints.ChallengePath}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
     }

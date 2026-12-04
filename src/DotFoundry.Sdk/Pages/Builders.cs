@@ -4,7 +4,7 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Pages;
 
-/// <summary>Declara una columna o un campo; cada método devuelve el mismo objeto para encadenar.</summary>
+/// <summary>Declares a column or a field; each method returns the same object for chaining.</summary>
 public sealed class FieldBuilder
 {
     internal FieldBuilder(PropertyInfo property) => Property = property;
@@ -34,50 +34,50 @@ public sealed class FieldBuilder
     internal string? NameValue { get; private set; }
 
     /// <summary>
-    /// Otro nombre para el campo (por defecto, el de su propiedad): el ancla con la que una extensión de página coloca cosas a
-    /// su lado (<c>AddAfter</c>/<c>AddBefore</c>) o lo cambia (<c>Modify</c>).
+    /// Another name for the field (by default, its property's): the anchor a page extension uses to place things next to
+    /// it (<c>AddAfter</c>/<c>AddBefore</c>) or to change it (<c>Modify</c>).
     /// </summary>
     public FieldBuilder Name(string name) { NameValue = name; return this; }
 
-    /// <summary>Caption distinto del del campo en la tabla (clave de recursos).</summary>
+    /// <summary>Caption different from the table field's (a translation key).</summary>
     public FieldBuilder Caption(string key) { CaptionKey = key; return this; }
 
-    /// <summary>Control de Blazor Blueprint con el que se pinta, en vez del que toca por el tipo .NET.</summary>
+    /// <summary>Blazor Blueprint control used to render it, instead of the one implied by the .NET type.</summary>
     public FieldBuilder Control(FieldControl control) { ControlKind = control; return this; }
 
-    /// <summary>Formato .NET para mostrar el valor, por ejemplo <c>N2</c>.</summary>
+    /// <summary>.NET format for displaying the value, for example <c>N2</c>.</summary>
     public FieldBuilder Format(string format) { FormatString = format; return this; }
 
-    /// <summary>Ancho de la columna en píxeles (solo en listas).</summary>
+    /// <summary>Column width in pixels (lists only).</summary>
     public FieldBuilder Width(int pixels) { WidthPx = pixels; return this; }
 
     public FieldBuilder ReadOnly(bool readOnly = true) { IsReadOnly = readOnly; return this; }
 
-    /// <summary>Texto de ayuda que se muestra bajo el control en la ficha.</summary>
+    /// <summary>Help text shown under the control on the card.</summary>
     public FieldBuilder Help(string text) { HelpText = text; return this; }
 
-    /// <summary>Texto que se muestra en el control mientras el campo está vacío.</summary>
+    /// <summary>Text shown in the control while the field is empty.</summary>
     public FieldBuilder Placeholder(string text) { PlaceholderText = text; return this; }
 
     /// <summary>
-    /// Límites de un campo numérico. Los usan <see cref="FieldControl.Stepper"/>, <see cref="FieldControl.Slider"/>,
-    /// <see cref="FieldControl.Rating"/> (máximo de estrellas) y <see cref="FieldControl.Progress"/> (máximo de la barra).
+    /// Bounds of a numeric field. Used by <see cref="FieldControl.Stepper"/>, <see cref="FieldControl.Slider"/>,
+    /// <see cref="FieldControl.Rating"/> (maximum stars) and <see cref="FieldControl.Progress"/> (bar maximum).
     /// </summary>
     public FieldBuilder Range(double min, double max, double step = 1) { RangeValue = new FieldRange(min, max, step); return this; }
 
-    /// <summary>Máscara de <see cref="FieldControl.Masked"/>: <c>9</c> dígito, <c>A</c> letra, <c>*</c> cualquiera; el resto, literal.</summary>
+    /// <summary>Mask for <see cref="FieldControl.Masked"/>: <c>9</c> digit, <c>A</c> letter, <c>*</c> any; everything else is literal.</summary>
     public FieldBuilder Mask(string mask) { MaskPattern = mask; return this; }
 
-    /// <summary>Importancia del campo en la ficha.</summary>
+    /// <summary>Importance of the field on the card.</summary>
     public FieldBuilder Importance(Pages.Importance importance) { ImportanceValue = importance; return this; }
 
-    /// <summary>El campo ocupa todo el ancho del grupo (los editores de texto largo lo hacen solos).</summary>
+    /// <summary>The field takes the full width of the group (long text editors do this on their own).</summary>
     public FieldBuilder FullWidth(bool fullWidth = true) { IsFullWidth = fullWidth; return this; }
 
-    /// <summary>Estilo fijo con el que se pinta el valor como <see cref="FieldControl.Badge"/>.</summary>
+    /// <summary>Fixed style used to render the value as a <see cref="FieldControl.Badge"/>.</summary>
     public FieldBuilder Style(FieldStyle style) { FixedStyle = style; StyleSelector = null; return this; }
 
-    /// <summary>Estilo calculado a partir del registro; el valor se pinta como <see cref="FieldControl.Badge"/>.</summary>
+    /// <summary>Style computed from the record; the value is rendered as a <see cref="FieldControl.Badge"/>.</summary>
     public FieldBuilder Style<TEntity>(Func<TEntity, FieldStyle> selector) where TEntity : TableEntity
     {
         FixedStyle = null;
@@ -86,8 +86,8 @@ public sealed class FieldBuilder
     }
 
     /// <summary>
-    /// El campo se muestra solo en las filas que cumplen la condición :
-    /// <c>.Visible((Opportunity o) =&gt; o.Stage == OpportunityStage.Lost)</c>. En la ficha se reevalúa al guardar cada campo.
+    /// The field is shown only on rows that meet the condition:
+    /// <c>.Visible((Opportunity o) =&gt; o.Stage == OpportunityStage.Lost)</c>. On the card it is re-evaluated after each field is saved.
     /// </summary>
     public FieldBuilder Visible<TEntity>(Func<TEntity, bool> condition) where TEntity : TableEntity
     {
@@ -96,8 +96,8 @@ public sealed class FieldBuilder
     }
 
     /// <summary>
-    /// El campo solo se edita en las filas que cumplen la condición: <c>.Editable((Invoice i) =&gt;
-    /// i.Status == InvoiceStatus.Draft)</c>. Se evalúa sobre la fila guardada, también en el servidor al guardar.
+    /// The field is editable only on rows that meet the condition: <c>.Editable((Invoice i) =&gt;
+    /// i.Status == InvoiceStatus.Draft)</c>. Evaluated on the stored row, and also on the server when saving.
     /// </summary>
     public FieldBuilder Editable<TEntity>(Func<TEntity, bool> condition) where TEntity : TableEntity
     {
@@ -106,8 +106,8 @@ public sealed class FieldBuilder
     }
 
     /// <summary>
-    /// El campo se muestra según un método de la página: <c>.Visible(nameof(ShowDetails))</c> con <c>bool ShowDetails()</c>
-    /// (mira el estado de la página, <see cref="PageStateAttribute"/>) o <c>bool ShowDetails(T fila)</c>.
+    /// The field is shown depending on a page method: <c>.Visible(nameof(ShowDetails))</c> with <c>bool ShowDetails()</c>
+    /// (looks at the page state, <see cref="PageStateAttribute"/>) or <c>bool ShowDetails(T row)</c>.
     /// </summary>
     public FieldBuilder Visible(string method)
     {
@@ -117,8 +117,8 @@ public sealed class FieldBuilder
     }
 
     /// <summary>
-    /// El campo se edita según un método de la página: <c>.Editable(nameof(CanEditPrices))</c> con <c>bool M()</c> o
-    /// <c>bool M(T fila)</c>. Como la condición con lambda, se evalúa sobre la fila guardada y también en el servidor.
+    /// The field is editable depending on a page method: <c>.Editable(nameof(CanEditPrices))</c> with <c>bool M()</c> or
+    /// <c>bool M(T row)</c>. Like the lambda condition, it is evaluated on the stored row and also on the server.
     /// </summary>
     public FieldBuilder Editable(string method)
     {
@@ -128,11 +128,11 @@ public sealed class FieldBuilder
     }
 
     /// <summary>
-    /// Un botón «…» junto al campo que llama a un método de la página (03/12/2026): <c>.AssistEdit(nameof(PickContact))</c>
-    /// con <c>void PickContact(T fila, PageContext context)</c> o <c>Task PickContact(...)</c>. El método rellena la fila
-    /// (por ejemplo, tras preguntar con <see cref="PageContext.StrMenuAsync(IReadOnlyList{string}, int, string?)"/>); lo
-    /// que deje en ella queda pendiente como si lo hubiera escrito el usuario, y lo que escriba en la base de datos se
-    /// confirma. No vale en un campo de solo lectura, una variable ni un campo calculado (<c>DF0201</c>).
+    /// A "…" button next to the field that calls a page method: <c>.AssistEdit(nameof(PickContact))</c> with
+    /// <c>void PickContact(T row, PageContext context)</c> or <c>Task PickContact(...)</c>. The method fills in the row
+    /// (for example, after asking with <see cref="PageContext.StrMenuAsync(IReadOnlyList{string}, int, string?)"/>); what
+    /// it leaves on the row stays pending as if the user had typed it, and what it writes to the database is committed.
+    /// Not allowed on a read-only field, a variable or a computed field (<c>DF0201</c>).
     /// </summary>
     public FieldBuilder AssistEdit(string method)
     {
@@ -141,19 +141,19 @@ public sealed class FieldBuilder
     }
 
     /// <summary>
-    /// Total de la columna en la barra bajo la lista (como los totales de las líneas de un documento): la suma, salvo
-    /// que se pida otro <see cref="TotalKind"/>. Se calcula en SQL sobre todas las filas que cumplen los filtros, no solo las
-    /// cargadas; con filas marcadas se añade el de la selección. Solo en columnas numéricas de una lista (<c>DF0320</c>).
+    /// Column total in the bar under the list (like the line totals of a document): the sum, unless another
+    /// <see cref="TotalKind"/> is requested. Computed in SQL over all rows matching the filters, not only the loaded ones;
+    /// with marked rows, the selection's total is added. Only on numeric list columns (<c>DF0320</c>).
     /// </summary>
     public FieldBuilder Total(TotalKind kind = TotalKind.Sum) { TotalValue = kind; return this; }
 
     /// <summary>
-    /// Disponible pero oculta de entrada (13/11/2026): el usuario la muestra al personalizar la página.
-    /// No vale en la clave ni en un campo obligatorio (DF0321).
+    /// Available but hidden initially: the user shows it when personalizing the page.
+    /// Not allowed on the key or a required field (DF0321).
     /// </summary>
     public FieldBuilder Hidden() { HiddenValue = true; return this; }
 
-    /// <summary>El usuario no la puede ocultar al personalizar la página (la clave y los obligatorios ya lo están).</summary>
+    /// <summary>The user cannot hide it when personalizing the page (the key and required fields already cannot be hidden).</summary>
     public FieldBuilder Locked() { LockedValue = true; return this; }
 
     internal PageFieldLayout ToLayout() => new(Property, CaptionKey, ControlKind, FormatString, WidthPx, IsReadOnly || IsVariable,
@@ -169,9 +169,9 @@ internal static class PageFieldLayoutExtensions
 }
 
 /// <summary>
-/// El constructor de una lista: un <see cref="PageBuilder{TEntity}"/> con la tabla principal (sus columnas, paginación, vistas
-/// y filtros) ya hecha. La tabla va la primera del contenido salvo que se coloque con <c>Content(c =&gt; c.Repeater())</c>; lo
-/// que se añade al contenido (grupos, subpáginas, filas, pestañas) sigue a la fila seleccionada.
+/// The builder of a list: a <see cref="PageBuilder{TEntity}"/> with the main table (its columns, paging, views and
+/// filters) already set up. The table comes first in the content unless placed with <c>Content(c =&gt; c.Repeater())</c>;
+/// what is added to the content (groups, subpages, rows, tabs) follows the selected row.
 /// </summary>
 public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEntity
 {
@@ -193,8 +193,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     internal ListBuilder() { }
 
     /// <summary>
-    /// La lista se vuelve a leer sola cada dos segundos mientras alguna fila mostrada cumpla la condición, para seguir un
-    /// proceso en segundo plano: <c>list.RefreshWhile(p =&gt; p.Status is PackageStatus.Validating)</c>.
+    /// The list re-reads itself every two seconds while any shown row meets the condition, to follow a background process:
+    /// <c>list.RefreshWhile(p =&gt; p.Status is PackageStatus.Validating)</c>.
     /// </summary>
     public ListBuilder<TEntity> RefreshWhile(Func<TEntity, bool> condition)
     {
@@ -203,9 +203,9 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Las filas que muestra la lista, siempre: filtros con la sintaxis de filtros
-    /// que el usuario no ve ni quita, <c>list.SourceTableView(v =&gt; v.Where(s =&gt; s.Online, "Yes"))</c>. Se suman a sus
-    /// propios filtros y a los de las vistas.
+    /// The rows the list always shows: filters in filter syntax that the user neither sees nor removes,
+    /// <c>list.SourceTableView(v =&gt; v.Where(s =&gt; s.Online, "Yes"))</c>. They are added to the user's own filters and
+    /// the views' filters.
     /// </summary>
     public ListBuilder<TEntity> SourceTableView(Action<ViewBuilder<TEntity>> filters)
     {
@@ -216,8 +216,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Columna con una variable de página (<see cref="PageVariableAttribute"/>) calculada por fila en
-    /// <see cref="IAfterGetRecord{TEntity}"/>: <c>list.Variable(() =&gt; DaysToClose)</c>. De solo lectura; no se ordena ni se filtra.
+    /// Column with a page variable (<see cref="PageVariableAttribute"/>) computed per row in
+    /// <see cref="IAfterGetRecord{TEntity}"/>: <c>list.Variable(() =&gt; DaysToClose)</c>. Read-only; not sortable or filterable.
     /// </summary>
     public FieldBuilder Variable<TValue>(Expression<Func<TValue>> variable)
     {
@@ -226,7 +226,7 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
         return column;
     }
 
-    /// <summary>Qué filas se pueden cambiar en «Edit list» (el <c>Editable</c> de la página); el servidor lo comprueba al guardar.</summary>
+    /// <summary>Which rows can be changed in "Edit list" (the page's <c>Editable</c>); the server checks it when saving.</summary>
     public ListBuilder<TEntity> Editable(Func<TEntity, bool> condition)
     {
         _editable = entity => condition((TEntity)entity);
@@ -234,9 +234,9 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Paginación de la lista. Siempre hay una (Shiruka, 10/10/2026): con <see cref="PagingMode.Pages"/> el tamaño inicial es
-    /// 10, 20, 50 o 100 y el usuario puede cambiarlo; con <see cref="PagingMode.InfiniteScroll"/> el lote es siempre de 50 y
-    /// el grid se virtualiza.
+    /// List paging. There is always paging: with <see cref="PagingMode.Pages"/> the initial size is 10, 20, 50 or 100 and
+    /// the user can change it; with <see cref="PagingMode.InfiniteScroll"/> the batch is always 50 and the grid is
+    /// virtualized.
     /// </summary>
     public ListBuilder<TEntity> Paging(PagingMode mode, int pageSize = ListBuilderDefaults.PageSize)
     {
@@ -254,7 +254,7 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
         return column;
     }
 
-    /// <summary>Ficha que se abre al pulsar una fila y al crear un registro.</summary>
+    /// <summary>Card opened when clicking a row and when creating a record.</summary>
     public ListBuilder<TEntity> CardPage<TPage>() where TPage : CardPage<TEntity>
     {
         _cardPage = typeof(TPage);
@@ -262,9 +262,9 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Ficha de otra tabla que se abre al pulsar una fila (19/10/2026): la bandeja de pasos abre el documento. <paramref name="key"/>
-    /// es el campo de esta tabla con la clave de la ficha (su clave primaria de un campo o su <c>SystemId</c>). La lista no
-    /// ofrece «New»: el registro nuevo sería de la otra tabla. No se combina con <see cref="CardPage{TPage}"/> (<c>DF0111</c>).
+    /// Card of another table opened when clicking a row: the step inbox opens the document. <paramref name="key"/> is the
+    /// field of this table holding the card's key (its single-field primary key or its <c>SystemId</c>). The list does not
+    /// offer "New": the new record would belong to the other table. Cannot be combined with <see cref="CardPage{TPage}"/> (<c>DF0111</c>).
     /// </summary>
     public ListBuilder<TEntity> OpensCard<TPage>(Expression<Func<TEntity, object?>> key) where TPage : PageDefinition
     {
@@ -276,9 +276,9 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     private Type? _opensCard;
 
     /// <summary>
-    /// Profundizar (03/12/2026): pulsar una fila abre la lista <typeparamref name="TPage"/> filtrada por los valores de la fila,
-    /// con los pares de <see cref="DrillDownBuilder{TTarget, TEntity}.Link{TValue}"/>. Pensado para las listas de consultas
-    /// (<c>ListPage&lt;FilaDeConsulta&gt;</c>): de las ventas de un cliente a sus facturas. No se combina con una ficha (<c>DF0278</c>).
+    /// Drill-down: clicking a row opens the <typeparamref name="TPage"/> list filtered by the row's values, with the pairs
+    /// from <see cref="DrillDownBuilder{TTarget, TEntity}.Link{TValue}"/>. Meant for query lists
+    /// (<c>ListPage&lt;MyQueryRow&gt;</c>): from a customer's sales to their invoices. Cannot be combined with a card (<c>DF0278</c>).
     /// </summary>
     public DrillDownBuilder<TTarget, TEntity> DrillDown<TPage, TTarget>() where TPage : ListPage<TTarget> where TTarget : TableEntity
     {
@@ -298,8 +298,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Campo que aparece en el panel de filtros de la lista sin ser columna. Todas las columnas se pueden filtrar desde el
-    /// panel sin declararlas aquí.
+    /// A field shown in the list's filter pane without being a column. Every column can be filtered from the pane without
+    /// being declared here.
     /// </summary>
     public FieldBuilder FilterField<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -309,8 +309,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Añade una subpágina (<see cref="FactBoxPage{TEntity}"/> o <see cref="ListPartPage{TEntity}"/>) al panel lateral derecho.
-    /// En una lista sigue a la fila seleccionada; se enlaza con <see cref="PartBuilder{THost}.Link{TPart}"/>.
+    /// Adds a subpage (<see cref="FactBoxPage{TEntity}"/> or <see cref="ListPartPage{TEntity}"/>) to the right side panel.
+    /// On a list it follows the selected row; link it with <see cref="PartBuilder{THost}.Link{TPart}"/>.
     /// </summary>
     public PartBuilder<TEntity> FactBox<TPart>() where TPart : PageDefinition
     {
@@ -320,8 +320,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Subpágina en el contenido, debajo de la tabla (25/11/2026): una <see cref="ListPartPage{TEntity}"/> o una
-    /// <see cref="FactBoxPage{TEntity}"/> enlazada con la fila seleccionada; sin fila, pide que se seleccione una.
+    /// Subpage in the content, below the table: a <see cref="ListPartPage{TEntity}"/> or a <see cref="FactBoxPage{TEntity}"/>
+    /// linked to the selected row; without a row, it asks the user to select one.
     /// </summary>
     public PartBuilder<TEntity> Part<TPart>() where TPart : PageDefinition
     {
@@ -331,8 +331,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Vista de la lista: un nombre y filtros con la sintaxis de filtros, que el
-    /// usuario elige en el panel de filtros: <c>list.View("Overdue", v =&gt; v.Where(t =&gt; t.DueDate, "&lt;t").Where(t =&gt; t.State, "&lt;&gt;Closed"))</c>.
+    /// A list view: a name and filters in filter syntax, which the user picks in the filter pane:
+    /// <c>list.View("Overdue", v =&gt; v.Where(t =&gt; t.DueDate, "&lt;t").Where(t =&gt; t.State, "&lt;&gt;Closed"))</c>.
     /// </summary>
     public ListBuilder<TEntity> View(string caption, Action<ViewBuilder<TEntity>> filters)
     {
@@ -343,27 +343,27 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// FactBox «Attachments» con los adjuntos del registro: subir, descargar y
-    /// borrar archivos. Leerlos exige poder leer la tabla; adjuntar o borrar, poder modificarla. Borrar el registro los borra.
+    /// "Attachments" FactBox with the record's attachments: upload, download and delete files. Reading them requires read
+    /// access to the table; attaching or deleting, modify access. Deleting the record deletes them.
     /// </summary>
     public ListBuilder<TEntity> Attachments() { _attachments = true; return this; }
 
     /// <summary>
-    /// FactBox «Change log» con los últimos cambios del registro (20/11/2026): quién cambió qué campo, cuándo y de qué valor a
-    /// cuál, con enlace a <i>Change Log Entries</i> filtrada por el registro. Solo se pinta a quien puede leer el registro de
-    /// cambios (conjunto <c>CHANGELOG-VIEW</c>). En una tabla virtual o una extensión de tabla es el error <c>DF0280</c>.
+    /// "Change log" FactBox with the record's latest changes: who changed which field, when, and from which value to which,
+    /// with a link to <i>Change Log Entries</i> filtered by the record. Only rendered for users who can read the change log
+    /// (<c>CHANGELOG-VIEW</c> permission set). On a virtual table or a table extension it is error <c>DF0280</c>.
     /// </summary>
     public ListBuilder<TEntity> ChangeLog() { _changeLog = true; return this; }
 
     /// <summary>
-    /// La barra de totales bajo la lista muestra también cuántas filas cumplen los filtros (en una subpágina, que no tiene
-    /// cabecera con el recuento). Los totales de columna se piden con <see cref="FieldBuilder.Total"/>.
+    /// The totals bar under the list also shows how many rows match the filters (in a subpage, which has no header with
+    /// the count). Column totals are requested with <see cref="FieldBuilder.Total"/>.
     /// </summary>
     public ListBuilder<TEntity> ShowCount() { _showCount = true; return this; }
 
     /// <summary>
-    /// Los campos en los que busca la lupa de la barra (03/12/2026), en lugar de las columnas visibles. Pueden no ser
-    /// columnas. Solo campos guardados de texto, número, fecha, sí/no o enumerado (<c>DF0140</c> si no).
+    /// The fields the toolbar search looks in, instead of the visible columns. They need not be columns. Only stored text,
+    /// number, date, boolean or enum fields (<c>DF0140</c> otherwise).
     /// </summary>
     public ListBuilder<TEntity> SearchIn(params Expression<Func<TEntity, object?>>[] fields)
     {
@@ -371,15 +371,15 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
         return this;
     }
 
-    /// <summary>Quita la lupa de la barra (una lista de configuración pequeña, por ejemplo). Por defecto la tiene.</summary>
+    /// <summary>Removes the search box from the toolbar (a small setup list, for example). It is shown by default.</summary>
     public ListBuilder<TEntity> Searchable(bool searchable = true) { _searchable = searchable; return this; }
 
     private System.Reflection.PropertyInfo[]? _searchIn;
     private bool _searchable = true;
 
     /// <summary>
-    /// FactBox «Preview» que sigue a la fila seleccionada (13/11/2026): el visor del archivo de un campo <c>[Media]</c>
-    /// (un PDF o una imagen; el resto ofrece descargarlo). El campo tiene que ser <c>[Media]</c> (DF0322).
+    /// "Preview" FactBox that follows the selected row: the viewer of a <c>[Media]</c> field's file (a PDF or an image;
+    /// anything else offers a download). The field must be <c>[Media]</c> (DF0322).
     /// </summary>
     public ListBuilder<TEntity> Preview<TValue>(Expression<Func<TEntity, TValue>> mediaField)
     {
@@ -387,7 +387,7 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
         return this;
     }
 
-    /// <summary>FactBox «Preview» con el primer adjunto de la fila seleccionada (<see cref="Attachments"/>).</summary>
+    /// <summary>"Preview" FactBox with the first attachment of the selected row (<see cref="Attachments"/>).</summary>
     public ListBuilder<TEntity> Preview()
     {
         _preview = new PreviewLayout(null);
@@ -398,7 +398,7 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
 
     internal virtual PageLayout ToLayout()
     {
-        // La tabla principal va la primera si no se colocó en otro sitio.
+        // The main table goes first unless it was placed elsewhere.
         var content = ContentElements.ToElements();
         if (!PageLayoutTree.Flatten(content).OfType<RepeaterElement>().Any())
             content = [new RepeaterElement(PageZones.Repeater), .. content];
@@ -410,8 +410,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
 }
 
 /// <summary>
-/// El constructor de una ficha: un <see cref="PageBuilder{TEntity}"/> con los grupos y el layout de ficha ya hechos. Grupos,
-/// subpáginas, filas y pestañas se pintan en el orden en que se declaran; los grupos seguidos usan el <see cref="Layout"/>.
+/// The builder of a card: a <see cref="PageBuilder{TEntity}"/> with the groups and card layout already set up. Groups,
+/// subpages, rows and tabs render in the order they are declared; consecutive groups use the <see cref="Layout"/>.
 /// </summary>
 public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEntity
 {
@@ -425,7 +425,7 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
     internal CardBuilder() { }
 
     /// <summary>
-    /// La ficha se vuelve a leer sola cada dos segundos mientras su fila cumpla la condición y no haya cambios sin guardar:
+    /// The card re-reads itself every two seconds while its row meets the condition and there are no unsaved changes:
     /// <c>card.RefreshWhile(e =&gt; e.State is EnvironmentState.Creating)</c>.
     /// </summary>
     public CardBuilder<TEntity> RefreshWhile(Func<TEntity, bool> condition)
@@ -435,8 +435,8 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
     }
 
     /// <summary>
-    /// La ficha solo se edita si la fila cumple la condición; si no, todos los campos
-    /// son de solo lectura y arriba se muestra <paramref name="message"/>. El servidor rechaza el cambio al guardar.
+    /// The card is editable only if the row meets the condition; otherwise every field is read-only and
+    /// <paramref name="message"/> is shown at the top. The server rejects the change on save.
     /// </summary>
     public CardBuilder<TEntity> Editable(Func<TEntity, bool> condition, string? message = null)
     {
@@ -445,12 +445,12 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
         return this;
     }
 
-    /// <summary>Cómo se colocan los grupos: tarjetas apiladas (por defecto), FastTabs plegables o pestañas.</summary>
+    /// <summary>How groups are laid out: stacked cards (the default), collapsible FastTabs or tabs.</summary>
     public CardBuilder<TEntity> Layout(CardLayout layout) { _layout = layout; return this; }
 
     /// <summary>
-    /// Subpágina en el contenido, en el orden en que se declara (las líneas de un documento): una
-    /// <see cref="ListPartPage{TEntity}"/> o una <see cref="FactBoxPage{TEntity}"/> enlazada con el registro de la ficha.
+    /// Subpage in the content, in declaration order (a document's lines): a <see cref="ListPartPage{TEntity}"/> or a
+    /// <see cref="FactBoxPage{TEntity}"/> linked to the card's record.
     /// </summary>
     public PartBuilder<TEntity> Part<TPart>() where TPart : PageDefinition
     {
@@ -459,7 +459,7 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
         return part!;
     }
 
-    /// <summary>Subpágina (<see cref="FactBoxPage{TEntity}"/> o <see cref="ListPartPage{TEntity}"/>) en el panel lateral derecho, plegable.</summary>
+    /// <summary>Subpage (<see cref="FactBoxPage{TEntity}"/> or <see cref="ListPartPage{TEntity}"/>) in the collapsible right side panel.</summary>
     public PartBuilder<TEntity> FactBox<TPart>() where TPart : PageDefinition
     {
         PartBuilder<TEntity>? part = null;
@@ -467,7 +467,7 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
         return part!;
     }
 
-    /// <summary>Grupo de campos (una sección del formulario), detrás de lo ya declarado en el contenido.</summary>
+    /// <summary>Field group (a form section), after what is already declared in the content.</summary>
     public CardBuilder<TEntity> Group(string caption, Action<GroupBuilder<TEntity>> fields)
     {
         Content(c => c.Group(caption, fields));
@@ -475,15 +475,15 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
     }
 
     /// <summary>
-    /// FactBox «Attachments» con los adjuntos del registro: subir, descargar y
-    /// borrar archivos. Leerlos exige poder leer la tabla; adjuntar o borrar, poder modificarla. Borrar el registro los borra.
+    /// "Attachments" FactBox with the record's attachments: upload, download and delete files. Reading them requires read
+    /// access to the table; attaching or deleting, modify access. Deleting the record deletes them.
     /// </summary>
     public CardBuilder<TEntity> Attachments() { _attachments = true; return this; }
 
     /// <summary>
-    /// FactBox «Change log» con los últimos cambios del registro (20/11/2026): quién cambió qué campo, cuándo y de qué valor a
-    /// cuál, con enlace a <i>Change Log Entries</i> filtrada por el registro. Solo se pinta a quien puede leer el registro de
-    /// cambios (conjunto <c>CHANGELOG-VIEW</c>). En una tabla virtual o una extensión de tabla es el error <c>DF0280</c>.
+    /// "Change log" FactBox with the record's latest changes: who changed which field, when, and from which value to which,
+    /// with a link to <i>Change Log Entries</i> filtered by the record. Only rendered for users who can read the change log
+    /// (<c>CHANGELOG-VIEW</c> permission set). On a virtual table or a table extension it is error <c>DF0280</c>.
     /// </summary>
     public CardBuilder<TEntity> ChangeLog() { _changeLog = true; return this; }
 
@@ -505,13 +505,13 @@ public sealed class GroupBuilder<TEntity> : IElementSource where TEntity : Table
 
     internal GroupBuilder(string caption) => _caption = caption;
 
-    /// <summary>Otro nombre para el grupo (por defecto, su caption): el ancla de las extensiones y la clave de la personalización.</summary>
+    /// <summary>Another name for the group (by default, its caption): the anchor for extensions and the personalization key.</summary>
     public GroupBuilder<TEntity> Name(string name) { _name = name; return this; }
 
-    /// <summary>Columnas que ocupa dentro de una fila (<c>c.Row(...)</c>), de 1 a 12.</summary>
+    /// <summary>Columns it spans within a row (<c>c.Row(...)</c>), from 1 to 12.</summary>
     public GroupBuilder<TEntity> Span(int columns) { _span = columns; return this; }
 
-    /// <summary>Un campo de una extensión de tabla (<c>g.Field&lt;CustomerFleet&gt;(f =&gt; f.FleetManager)</c>).</summary>
+    /// <summary>A field from a table extension (<c>g.Field&lt;CustomerFleet&gt;(f =&gt; f.FleetManager)</c>).</summary>
     public FieldBuilder Field<TSource>(Expression<Func<TSource, object?>> selector) where TSource : TableEntity
     {
         var field = new FieldBuilder(ExpressionHelper.Property(selector));
@@ -521,7 +521,7 @@ public sealed class GroupBuilder<TEntity> : IElementSource where TEntity : Table
 
     PageElement IElementSource.ToElement() => new GroupElement(_name ?? _caption, ToLayout(_caption)) { Span = _span, ExplicitName = _name is not null };
 
-    /// <summary>Campo con una variable de página (<see cref="PageVariableAttribute"/>), de solo lectura: <c>g.Variable(() =&gt; DaysToClose)</c>.</summary>
+    /// <summary>Read-only field with a page variable (<see cref="PageVariableAttribute"/>): <c>g.Variable(() =&gt; DaysToClose)</c>.</summary>
     public FieldBuilder Variable<TValue>(Expression<Func<TValue>> variable)
     {
         var field = new FieldBuilder(ExpressionHelper.Variable(variable));
@@ -529,14 +529,14 @@ public sealed class GroupBuilder<TEntity> : IElementSource where TEntity : Table
         return field;
     }
 
-    /// <summary>El grupo se muestra solo si la fila cumple la condición.</summary>
+    /// <summary>The group is shown only if the row meets the condition.</summary>
     public GroupBuilder<TEntity> Visible(Func<TEntity, bool> condition)
     {
         _visible = entity => condition((TEntity)entity);
         return this;
     }
 
-    /// <summary>El grupo se muestra según un método de la página (<c>bool M()</c> o <c>bool M(T fila)</c>).</summary>
+    /// <summary>The group is shown depending on a page method (<c>bool M()</c> or <c>bool M(T row)</c>).</summary>
     public GroupBuilder<TEntity> Visible(string method)
     {
         _visible = PageConditions.For(method, nameof(Visible));
@@ -553,10 +553,10 @@ public sealed class GroupBuilder<TEntity> : IElementSource where TEntity : Table
         return field;
     }
 
-    /// <summary>Texto que se muestra bajo el título del grupo.</summary>
+    /// <summary>Text shown under the group title.</summary>
     public GroupBuilder<TEntity> Description(string text) { _description = text; return this; }
 
-    /// <summary>Columnas del grupo en pantallas anchas: 1 o 2 (por defecto 2).</summary>
+    /// <summary>Group columns on wide screens: 1 or 2 (2 by default).</summary>
     public GroupBuilder<TEntity> Columns(int columns)
     {
         if (columns is < 1 or > 2) throw new ArgumentOutOfRangeException(nameof(columns), "A group has 1 or 2 columns.");
@@ -564,20 +564,20 @@ public sealed class GroupBuilder<TEntity> : IElementSource where TEntity : Table
         return this;
     }
 
-    /// <summary>El grupo se abre plegado cuando la ficha usa <see cref="CardLayout.FastTabs"/>.</summary>
+    /// <summary>The group opens collapsed when the card uses <see cref="CardLayout.FastTabs"/>.</summary>
     public GroupBuilder<TEntity> Collapsed(bool collapsed = true) { _collapsed = collapsed; return this; }
 
     internal PageGroupLayout ToLayout(string caption) => new(caption, _fields.Select(f => f.ToLayout()).ToList(), _description, _columns, _collapsed) { VisibleWhen = _visible, VisibleMethod = _visibleMethod };
 }
 
-/// <summary>Campos de un FactBox: una lista plana de solo lectura, sin grupos.</summary>
+/// <summary>FactBox fields: a flat read-only list, without groups.</summary>
 public sealed class FactBoxBuilder<TEntity> where TEntity : TableEntity
 {
     private readonly List<FieldBuilder> _fields = [];
 
     internal FactBoxBuilder() { }
 
-    /// <summary>Una variable de página (<see cref="PageVariableAttribute"/>) calculada para el registro del FactBox.</summary>
+    /// <summary>A page variable (<see cref="PageVariableAttribute"/>) computed for the FactBox record.</summary>
     public FieldBuilder Variable<TValue>(Expression<Func<TValue>> variable)
     {
         var field = new FieldBuilder(ExpressionHelper.Variable(variable));
@@ -595,7 +595,7 @@ public sealed class FactBoxBuilder<TEntity> where TEntity : TableEntity
     internal PageLayout ToLayout() => new([], [new PageGroupLayout(string.Empty, _fields.Select(f => f.ToLayout().ToReadOnly()).ToList())], null, null, false);
 }
 
-/// <summary>Una subpágina colocada en una página anfitriona de entidad <typeparamref name="THost"/>: su título y los campos que la enlazan.</summary>
+/// <summary>A subpage placed on a host page with entity <typeparamref name="THost"/>: its title and the fields that link it.</summary>
 public sealed class PartBuilder<THost> : IElementSource where THost : TableEntity
 {
     private readonly Type _partPage;
@@ -613,17 +613,17 @@ public sealed class PartBuilder<THost> : IElementSource where THost : TableEntit
         _area = area;
     }
 
-    /// <summary>Título con el que se muestra la subpágina; por defecto, el caption de la página.</summary>
+    /// <summary>Title the subpage is shown with; by default, the page caption.</summary>
     public PartBuilder<THost> Caption(string caption) { _caption = caption; return this; }
 
-    /// <summary>La subpágina se muestra solo si el registro anfitrión cumple la condición.</summary>
+    /// <summary>The subpage is shown only if the host record meets the condition.</summary>
     public PartBuilder<THost> Visible(Func<THost, bool> condition)
     {
         _visible = entity => condition((THost)entity);
         return this;
     }
 
-    /// <summary>La subpágina se muestra según un método de la página anfitriona (<c>bool M()</c> o <c>bool M(THost fila)</c>).</summary>
+    /// <summary>The subpage is shown depending on a host page method (<c>bool M()</c> or <c>bool M(THost row)</c>).</summary>
     public PartBuilder<THost> Visible(string method)
     {
         _visible = PageConditions.For(method, nameof(Visible));
@@ -634,8 +634,8 @@ public sealed class PartBuilder<THost> : IElementSource where THost : TableEntit
     private PageConditionRef? _visibleMethod;
 
     /// <summary>
-    /// Un campo de la entidad de la subpágina que debe coincidir con un campo del registro anfitrión:
-    /// la subpágina se filtra por él y los registros nuevos creados desde ella lo heredan. Se puede llamar varias veces.
+    /// A field of the subpage's entity that must match a field of the host record: the subpage is filtered by it and new
+    /// records created from it inherit it. Can be called several times.
     /// </summary>
     public PartBuilder<THost> Link<TPart>(Expression<Func<TPart, object?>> partField, Expression<Func<THost, object?>> hostField) where TPart : TableEntity
     {
@@ -643,25 +643,25 @@ public sealed class PartBuilder<THost> : IElementSource where THost : TableEntit
         return this;
     }
 
-    /// <summary>Otro nombre (por defecto, el de la clase de la subpágina): el ancla de las extensiones.</summary>
+    /// <summary>Another name (by default, the subpage class name): the anchor for extensions.</summary>
     public PartBuilder<THost> Name(string name) { _name = name; return this; }
 
-    /// <summary>Columnas que ocupa dentro de una fila (<c>c.Row(...)</c>), de 1 a 12.</summary>
+    /// <summary>Columns it spans within a row (<c>c.Row(...)</c>), from 1 to 12.</summary>
     public PartBuilder<THost> Span(int columns) { _span = columns; return this; }
 
     /// <summary>
-    /// La subpágina sigue a la fila seleccionada de otra subpágina de la misma página (un ListPart, por su nombre) en vez de
-    /// al registro de la página: el FactBox del artículo de la línea elegida. Los enlaces se escriben entonces contra la
-    /// tabla de esa subpágina, con <see cref="Link{TPart, TSource}"/>.
+    /// The subpage follows the selected row of another subpage on the same page (a ListPart, by name) instead of the
+    /// page's record: the item FactBox for the chosen line. Links are then written against that subpage's table, with
+    /// <see cref="Link{TPart, TSource}"/>.
     /// </summary>
     public PartBuilder<THost> FromPart(string part) { _fromPart = part; return this; }
 
-    /// <summary>La subpágina sigue a la fila seleccionada de la subpágina <typeparamref name="TSourcePart"/> (por su nombre de clase).</summary>
+    /// <summary>The subpage follows the selected row of the <typeparamref name="TSourcePart"/> subpage (by class name).</summary>
     public PartBuilder<THost> FromPart<TSourcePart>() where TSourcePart : PageDefinition => FromPart(typeof(TSourcePart).Name);
 
     /// <summary>
-    /// Un enlace contra la fila de otra subpágina (<see cref="FromPart"/>): el campo de esta subpágina y el de la tabla de
-    /// aquella, <c>.FromPart&lt;SalesLinesPart&gt;().Link&lt;Item, SalesLine&gt;(i =&gt; i.No, l =&gt; l.ItemNo)</c>.
+    /// A link against another subpage's row (<see cref="FromPart"/>): the field of this subpage and that of the other's
+    /// table, <c>.FromPart&lt;SalesLinesPart&gt;().Link&lt;Item, SalesLine&gt;(i =&gt; i.No, l =&gt; l.ItemNo)</c>.
     /// </summary>
     public PartBuilder<THost> Link<TPart, TSource>(Expression<Func<TPart, object?>> partField, Expression<Func<TSource, object?>> sourceField)
         where TPart : TableEntity where TSource : TableEntity
@@ -684,7 +684,7 @@ internal interface IDrillDownBuilder
     DrillDownLayout ToLayout();
 }
 
-/// <summary>Los pares de campos de un drill-down: el de la lista destino y el de la fila pulsada.</summary>
+/// <summary>The field pairs of a drill-down: the target list's field and the clicked row's field.</summary>
 public sealed class DrillDownBuilder<TTarget, TEntity> : IDrillDownBuilder where TTarget : TableEntity where TEntity : TableEntity
 {
     private readonly Type _page;
@@ -692,7 +692,7 @@ public sealed class DrillDownBuilder<TTarget, TEntity> : IDrillDownBuilder where
 
     internal DrillDownBuilder(Type page) => _page = page;
 
-    /// <summary>La lista destino se filtra por <paramref name="target"/> igual al valor de <paramref name="row"/> en la fila pulsada.</summary>
+    /// <summary>The target list is filtered by <paramref name="target"/> equal to the value of <paramref name="row"/> in the clicked row.</summary>
     public DrillDownBuilder<TTarget, TEntity> Link<TValue>(Expression<Func<TTarget, TValue>> target, Expression<Func<TEntity, TValue>> row)
     {
         _links.Add(new DrillDownLink(ExpressionHelper.Property(target), ExpressionHelper.Property(row)));

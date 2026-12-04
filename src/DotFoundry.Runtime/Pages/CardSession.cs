@@ -9,12 +9,11 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Pages;
 
 /// <summary>
-/// Una ficha abierta, sin interfaz: la fila, su versión, lo que falta por escribir y los errores, con el guardado
-/// automático (Shiruka, 10/10/2026 y 17/10/2026). Un campo aceptado queda en el registro (<see cref="Dirty"/>) y
-/// se escribe al salir, antes de una acción, al recargar o cuando una subpágina lo necesita; una fila nueva se inserta en
-/// cuanto su clave está completa, salvo con <c>[Page(DelayedInsert = true)]</c>. Las reglas Visible y Editable miran la
-/// fila guardada, como el servidor. La usan la ficha de la interfaz (<c>CardView</c>) y el <c>TestPage</c> del kit de
-/// pruebas, para que las dos se comporten igual.
+/// An open card without UI: the row, its version, pending changes and errors, with autosave. An accepted field is
+/// recorded (<see cref="Dirty"/>) and written on leaving, before an action, on reload or when a subpage needs it; a new
+/// row is inserted as soon as its key is complete, unless <c>[Page(DelayedInsert = true)]</c>. The Visible and Editable
+/// rules look at the saved row, as the server does. Used by the UI card (<c>CardView</c>) and the test kit's
+/// <c>TestPage</c>, so both behave the same.
 /// </summary>
 public sealed class CardSession(PageMetadata page, TableService tables, PageRecordsRunner records, PageTriggerRunner? triggers = null)
 {
@@ -23,61 +22,61 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
 
     public PageMetadata Page { get; } = page;
 
-    /// <summary>La fila que se edita (null hasta cargarla).</summary>
+    /// <summary>The row being edited (null until loaded).</summary>
     public TableEntity? Entity { get; private set; }
 
-    /// <summary>La versión (<c>xmin</c>) leída; null mientras la fila no se ha insertado.</summary>
+    /// <summary>The version read (<c>xmin</c>); null while the row has not been inserted.</summary>
     public uint? Version { get; private set; }
 
-    /// <summary>La fila tal como está guardada: las reglas Editable y Visible de la página la miran a ella.</summary>
+    /// <summary>The row as saved: the page's Editable and Visible rules look at it.</summary>
     public TableEntity? Stored { get; private set; }
 
     public bool IsNew => Version is null;
     public bool NotFound { get; set; }
 
-    /// <summary>Hay cambios aceptados que aún no se han escrito en la base.</summary>
+    /// <summary>There are accepted changes not yet written to the database.</summary>
     public bool Dirty { get; private set; }
 
-    /// <summary>Se ha escrito al menos una vez desde que se abrió.</summary>
+    /// <summary>It has been written at least once since it was opened.</summary>
     public bool SavedOnce { get; private set; }
 
     public bool Busy { get; private set; }
 
-    /// <summary>El último guardado chocó con un cambio de otra persona: hay que recargar.</summary>
+    /// <summary>The last save collided with someone else's change: a reload is needed.</summary>
     public bool Conflict { get; private set; }
 
-    /// <summary>El error de la ficha (no se pudo guardar, borrar o calcular las variables).</summary>
+    /// <summary>The card error (could not save, delete or compute the variables).</summary>
     public string? Error { get; set; }
 
-    /// <summary>Errores por campo (clave del campo → mensaje): los valores que su validación no aceptó.</summary>
+    /// <summary>Errors per field (field key → message): the values its validation rejected.</summary>
     public IReadOnlyDictionary<string, string> FieldErrors => _errors;
 
     public bool CanSave => tables.Can(Page.Table, IsNew ? TablePermission.Insert : TablePermission.Modify);
 
-    // La fila de una tabla de configuración no se borra (Shiruka, 15/10/2026: páginas Setup sin New ni Delete).
+    // A setup table row cannot be deleted (Setup pages have no New or Delete).
     public bool CanDelete => !Page.Table.IsSetup && tables.Can(Page.Table, TablePermission.Delete);
 
-    /// <summary>La clave está completa (el autoincremental no cuenta: lo numera PostgreSQL).</summary>
+    /// <summary>The key is complete (auto-increment does not count: PostgreSQL assigns it).</summary>
     public bool KeyComplete => Entity is not null && Page.Table.IsKeyComplete(Entity);
 
-    /// <summary>Los campos de la clave que faltan por rellenar, para los avisos.</summary>
+    /// <summary>The key fields still to fill in, for notifications.</summary>
     public string MissingKey() => string.Join(", ", Page.Table.KeyToFill.Where(k => k.GetValue(Entity!) is null or "").Select(k => k.Caption));
 
-    /// <summary>La ficha entera es de solo lectura para esta fila (el Editable de la página).</summary>
+    /// <summary>The whole card is read-only for this row (the page's Editable).</summary>
     public bool LockedByPage => !IsNew && Stored is not null && Page.Layout.EditableWhen is { } editable && !editable(Stored);
 
-    /// <summary>Si el campo se muestra para la fila (su Visible).</summary>
+    /// <summary>Whether the field is shown for the row (its Visible).</summary>
     public bool Shown(PageFieldLayout item) => Entity is null || item.VisibleWhen is null || item.VisibleWhen(Entity);
 
-    /// <summary>Los grupos que se muestran para la fila (Visible del grupo), con su posición original.</summary>
+    /// <summary>The groups shown for the row (the group's Visible), with their original position.</summary>
     public IEnumerable<(PageGroupLayout Group, int Index)> VisibleGroups()
         => Page.Layout.Groups.Select((g, i) => (g, i)).Where(g => Entity is null || g.g.VisibleWhen is null || g.g.VisibleWhen(Entity));
 
-    /// <summary>Las reglas Editable de la página y del campo sobre la fila guardada (una fila nueva siempre se edita).</summary>
+    /// <summary>The page's and field's Editable rules on the saved row (a new row is always editable).</summary>
     public bool Editable(PageFieldLayout item)
         => IsNew || Stored is null || ((Page.Layout.EditableWhen?.Invoke(Stored) ?? true) && (item.EditableWhen?.Invoke(Stored) ?? true));
 
-    /// <summary>Si quien usa la ficha puede escribir en el campo: lo que la ficha pinta como editor y no de solo lectura.</summary>
+    /// <summary>Whether the card's user can write to the field: what the card renders as an editor, not read-only.</summary>
     public bool CanEdit(PageFieldLayout item)
     {
         var field = Page.Field(item.Property);
@@ -85,15 +84,15 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     }
 
     /// <summary>
-    /// Si se puede cambiar la clave de la fila guardada (renombrar, 03/12/2026): la tabla lo permite y quien usa la ficha puede
-    /// modificarla. La clave se edita como cualquier campo y el cambio se escribe con <see cref="RenameAsync"/>.
+    /// Whether the key of the saved row can be changed (rename): the table allows it and the card's user can modify it.
+    /// The key is edited like any field and the change is written with <see cref="RenameAsync"/>.
     /// </summary>
     public bool CanRename => !IsNew && Page.Table.AllowRename && !Page.Table.IsVirtual && CanSave;
 
-    /// <summary>Si la clave en pantalla ya no es la guardada: hay un renombrado pendiente de confirmar.</summary>
+    /// <summary>Whether the key on screen differs from the saved one: a rename is pending confirmation.</summary>
     public bool KeyChanged => !IsNew && Entity is not null && Stored is not null && Page.Table.BusinessKey.Any(k => !Equals(k.GetValue(Entity), k.GetValue(Stored)));
 
-    /// <summary>Deshace el cambio de clave en pantalla (quien edita no quiso renombrar).</summary>
+    /// <summary>Undoes the key change on screen (the user did not mean to rename).</summary>
     public void CancelRename()
     {
         if (Entity is null || Stored is null) return;
@@ -103,9 +102,9 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     }
 
     /// <summary>
-    /// Renombra la fila a la clave que tiene en pantalla: primero escribe con la clave guardada lo demás pendiente y después
-    /// cambia la clave (<see cref="TableService.RenameAsync"/>), con la fila releída. False, con el error, si no se pudo: la
-    /// clave vuelve a la guardada.
+    /// Renames the row to the key on screen: first writes the other pending changes with the saved key, then changes the key
+    /// (<see cref="TableService.RenameAsync"/>), with the row reread. False, with the error, if it failed: the key reverts
+    /// to the saved one.
     /// </summary>
     public async Task<bool> RenameAsync(CancellationToken cancellationToken = default)
     {
@@ -160,12 +159,12 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         return false;
     }
 
-    /// <summary>Una fila nueva con los valores por defecto de C# y los filtros de igualdad con los que se abrió (el enlace de la subpágina).</summary>
+    /// <summary>A new row with the C# defaults and the equality filters it was opened with (the subpage link).</summary>
     public void New(IReadOnlyList<ListFilter>? defaults = null)
     {
         Reset();
         Entity = EntityTools.New(Page.Table);
-        // La SystemId se fija ya: es parte de la clave de montaje de las subpáginas, que no deben rehacerse al insertar.
+        // Set the SystemId now: it is part of the subpages' mount key, which must not be rebuilt on insert.
         if (!Page.Table.IsVirtual)
             Entity.SystemId = Guid.CreateVersion7();
         PartLinks.ApplyDefaults(Entity, defaults);
@@ -176,8 +175,8 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     }
 
     /// <summary>
-    /// Una fila nueva (<see cref="New"/>) rellenada por <see cref="IOnNewRecord{TEntity}"/> de la página (03/12/2026), con
-    /// el estado de la página. Si el trigger lanza, la fila queda con lo que tenía y el error en <see cref="Error"/>.
+    /// A new row (<see cref="New"/>) filled by the page's <see cref="IOnNewRecord{TEntity}"/>, with the page state. If the
+    /// trigger throws, the row keeps what it had and the error goes to <see cref="Error"/>.
     /// </summary>
     public async Task NewAsync(IReadOnlyList<ListFilter>? defaults = null, CancellationToken cancellationToken = default)
     {
@@ -194,7 +193,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         Extensibility.ComputedFieldsRunner.ApplyValues(Page.Table, Entity!);
     }
 
-    /// <summary>Lee la fila con su versión y calcula las variables de la página.</summary>
+    /// <summary>Reads the row with its version and computes the page variables.</summary>
     public async Task LoadAsync(Guid systemId, CancellationToken cancellationToken = default)
     {
         Reset();
@@ -207,7 +206,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         await ApplyRecordAsync(cancellationToken);
     }
 
-    /// <summary>Vuelve a leer la fila ya insertada (tras una acción o al recargar).</summary>
+    /// <summary>Rereads the already inserted row (after an action or on reload).</summary>
     public Task ReloadAsync(CancellationToken cancellationToken = default)
         => IsNew || Entity is null ? Task.CompletedTask : LoadAsync(Entity.SystemId, cancellationToken);
 
@@ -220,8 +219,8 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     }
 
     /// <summary>
-    /// El resultado de validar un campo (null si se aceptó). Aceptado, el cambio queda pendiente y una fila nueva con la
-    /// clave completa se inserta ya (salvo con DelayedInsert); si no, se calculan las variables con el registro en memoria.
+    /// The result of validating a field (null if accepted). When accepted, the change is pending and a new row with a
+    /// complete key is inserted right away (unless DelayedInsert); otherwise the variables are computed with the in-memory record.
     /// </summary>
     public async Task ValidatedAsync(FieldMetadata field, string? error, CancellationToken cancellationToken = default)
     {
@@ -236,11 +235,11 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         if (_errors.Count == 0 && IsNew && !Page.DelayedInsert && KeyComplete && CanSave)
             await AutosaveAsync(cancellationToken);
         else
-            // Las variables de la página (IAfterGetRecord) siguen al registro en memoria tras validar un campo.
+            // The page variables (IAfterGetRecord) follow the in-memory record after a field is validated.
             await ApplyRecordAsync(cancellationToken);
     }
 
-    /// <summary>Un guardado cada vez: si llega otro cambio mientras se guarda, se guarda otra vez al terminar.</summary>
+    /// <summary>One save at a time: if another change arrives while saving, it saves again when done.</summary>
     private async Task AutosaveAsync(CancellationToken cancellationToken)
     {
         if (_saving is { } saving)
@@ -254,8 +253,8 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     }
 
     /// <summary>
-    /// Termina el guardado en curso y escribe lo pendiente; false si queda algo sin escribir. Una fila nueva solo se
-    /// inserta con la clave completa.
+    /// Finishes the save in progress and writes pending changes; false if something remains unwritten. A new row is only
+    /// inserted with a complete key.
     /// </summary>
     public async Task<bool> FlushAsync(CancellationToken cancellationToken = default)
     {
@@ -267,8 +266,8 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     }
 
     /// <summary>
-    /// Una subpágina necesita la cabecera escrita (añadir, editar o abrir una línea): se escribe lo pendiente y una
-    /// cabecera nueva se inserta aunque no se haya tocado. False, con <see cref="Error"/>, si no se puede.
+    /// A subpage needs the header written (add, edit or open a line): pending changes are written and a new header is
+    /// inserted even if untouched. False, with <see cref="Error"/>, if it cannot be.
     /// </summary>
     public async Task<bool> EnsureSavedAsync(CancellationToken cancellationToken = default)
     {
@@ -283,15 +282,15 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         return saved && !IsNew;
     }
 
-    /// <summary>Antes de una acción sobre la fila se escribe lo pendiente; si no se puede, la acción no corre.</summary>
+    /// <summary>Writes pending changes before an action on the row; if that fails, the action does not run.</summary>
     public Task<bool> SaveBeforeActionAsync(CancellationToken cancellationToken = default)
         => IsNew ? Task.FromResult(true) : FlushAsync(cancellationToken);
 
-    /// <summary>Escribe el registro (Insert o Modify). Los errores quedan en <see cref="Error"/> y <see cref="FieldErrors"/>; true si se escribió.</summary>
+    /// <summary>Writes the record (Insert or Modify). Errors go to <see cref="Error"/> and <see cref="FieldErrors"/>; true if written.</summary>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
         if (Entity is null) return false;
-        // Con la clave cambiada, guardar es renombrar (la ficha lo confirma antes; el kit de pruebas, no).
+        // With a changed key, saving means renaming (the card confirms first; the test kit does not).
         if (KeyChanged) return await RenameAsync(cancellationToken);
         Busy = true;
         Error = null;
@@ -308,7 +307,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         }
         catch (FieldValidationException ex)
         {
-            // El error nombra la propiedad; los editores se identifican por la clave del campo (en una extensión de tabla, «Clase.Propiedad»).
+            // The error names the property; editors are identified by the field key (in a table extension, "Class.Property").
             _errors[Page.Table.FindField(ex.FieldName)?.Key ?? Page.Table.AllFields.FirstOrDefault(f => f.Property.Name == ex.FieldName)?.Key ?? ex.FieldName] = ex.Message;
             Error = ex.Message;
             Dirty = true;
@@ -336,7 +335,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         return false;
     }
 
-    /// <summary>Borra la fila; false, con <see cref="Error"/>, si no se pudo.</summary>
+    /// <summary>Deletes the row; false, with <see cref="Error"/>, if it failed.</summary>
     public async Task<bool> DeleteAsync(CancellationToken cancellationToken = default)
     {
         if (Entity is null) return false;
@@ -358,13 +357,13 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         }
     }
 
-    /// <summary>Calcula las variables de la página para la fila (IAfterGetRecord; en la ficha también tras cada guardado).</summary>
+    /// <summary>Computes the page variables for the row (IAfterGetRecord; on the card also after each save).</summary>
     public async Task ApplyRecordAsync(CancellationToken cancellationToken = default)
     {
         if (Entity is null) return;
-        // Los computed Value siguen a lo que se escribe (03/12/2026); los que leen datos se recalculan al guardar.
+        // Value computed fields follow edits; those that read data are recomputed on save.
         Extensibility.ComputedFieldsRunner.ApplyValues(Page.Table, Entity);
-        // El estado de la página también en la fila guardada, que es la que miran las reglas Editable.
+        // The page state also on the saved row, which is what the Editable rules look at.
         records.StampState(Page, [Entity, Stored]);
         if (!Page.HandlesRecords) return;
         try

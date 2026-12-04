@@ -6,8 +6,8 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.RoleCenters;
 
-// Widgets y Role Center de la extensión de sistema: lo que ve un administrador en un entorno sin extensiones que declaren
-// otro inicio. Solo información técnica del entorno (Shiruka, 25/11/2026): extensiones, empresas y perfiles.
+// Widgets and Role Center of the system extension: what an administrator sees in an environment with no extension that
+// declares another home. Only technical information about the environment: extensions, companies and profiles.
 
 [Caption("Installed extensions")]
 public class InstalledExtensionsCue : CueWidget<ExtensionPackage>
@@ -80,11 +80,11 @@ public class SystemLinks : LinksWidget
         .Page<CompanyList>("Companies", "building", "The companies of this environment")
         .Page<ProfileList>("Profiles", "users", "Who opens which role center")
         .Page<JobQueue.JobQueueEntryList>("Job queue", "clock", "The scheduled jobs of this environment")
-        // Los entornos, las organizaciones y las operaciones de la plataforma están en el centro de administración (26/11/2026).
+        // Environments, organizations and platform operations live in the admin center.
         .Url("/admin/", "Admin center", "shield", "Environments, organizations, members and platform operations");
 }
 
-/// <summary>Inicio del administrador de la plataforma; su perfil es el que queda por defecto si ninguna extensión declara otro.</summary>
+/// <summary>The platform administrator's home; its profile is the default if no extension declares another.</summary>
 [Profile("ADMINISTRATOR", Caption = "Platform Administrator"), Caption("Platform Administrator")]
 public class AdministratorRoleCenter : RoleCenter
 {

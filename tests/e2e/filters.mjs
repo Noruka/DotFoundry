@@ -1,7 +1,7 @@
-// Recorrido de los filtros sobre las extensiones de ejemplo (DotFoundry:SampleExtensions=true):
-// vistas de una lista en el panel de filtros (abren la lista con sus filtros en la dirección), filtros con O, Y, comodines y
-// fechas relativas que viajan enteros en la dirección, «Filter totals by» de un campo FlowFilter que cambia los totales
-// sin quitar filas, y un indicador del Role Center con un filtro relativo («vencidas»). Falla si la consola o la red dan errores.
+// Filters on the sample extensions (installed by install-samples.mjs): list views in the filter pane (they open the
+// list with their filters in the URL), filters with OR, AND, wildcards and relative dates that travel whole in the URL,
+// "Filter totals by" on a FlowFilter field that changes totals without removing rows, and a Role Center cue with a
+// relative filter ("overdue"). Fails on console or network errors.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { showFilter } from './filterbox.mjs';
@@ -20,7 +20,7 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const pane = () => page.locator('[data-filter-pane]');
 const openPane = async () => { if (!await pane().count()) await page.locator('[data-toggle="filters"]').first().click(); await pane().waitFor(); };
-// Sin la fila del aviso «N active filter(s)» que el grid pinta dentro del cuerpo.
+// Excludes the "N active filter(s)" notice row the grid renders inside the body.
 const rows = () => page.locator('tbody tr').filter({ hasNotText: /active filter/ });
 
 await step('views of the task list open the list with their filters in the address', async () => {
@@ -33,7 +33,7 @@ await step('views of the task list open the list with their filters in the addre
   if (!decodeURIComponent(page.url()).includes('State=<>Done')) throw new Error('view filter not in the address: ' + page.url());
   await page.getByRole('button', { name: /Filters \(1\)/ }).waitFor();
   await openPane();
-  // La caja del campo enseña el filtro de la vista.
+  // The field's box shows the view's filter.
   if (await page.locator('#filter-State').inputValue() !== '<>Done') throw new Error('State box: ' + await page.locator('#filter-State').inputValue());
   await page.waitForTimeout(400);
   await shot('filters-view-open');
@@ -57,7 +57,7 @@ await step('expressions with or, and, wildcards and relative dates travel whole 
   const due = page.locator('#filter-DueDate');
   await due.fill('..t+1Y&<>\'\''); await due.press('Enter');
   await page.getByRole('button', { name: /Filters \(2\)/ }).waitFor();
-  // Un texto que no se entiende se explica bajo el campo y no filtra.
+  // Unparseable text is explained under the field and does not filter.
   await due.fill('soon'); await due.press('Enter');
   await page.getByText(/is not a date/).waitFor();
   await due.fill('-CY..CY'); await due.press('Enter');
@@ -70,7 +70,7 @@ await step('enum and relation filters: a multi-select and an autocomplete filter
   await page.goto(base + '/tasks');
   await page.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
   await openPane();
-  // El enumerado: un desplegable con varias opciones que escribe «ToDo|InProgress» en la dirección.
+  // The enum: a multi-option dropdown that writes "ToDo|InProgress" to the URL.
   await showFilter(page, 'State');
   await page.locator('[data-filter-enum="State"]').click();
   await page.getByRole('option', { name: 'To do' }).click();
@@ -79,7 +79,7 @@ await step('enum and relation filters: a multi-select and an autocomplete filter
   await page.getByRole('button', { name: /Filters \(1\)/ }).waitFor();
   await page.getByText('3 rows', { exact: true }).waitFor();
   if (await rows().filter({ hasText: 'Done' }).count()) throw new Error('Done rows still listed');
-  // La tabla relacionada (Timesheet tiene la relación con Project): un autocompletar que busca en el servidor.
+  // The related table (Timesheet relates to Project): an autocomplete that searches on the server.
   await page.goto(base + '/timesheet');
   await page.getByRole('heading', { name: 'Timesheet', exact: true }).waitFor();
   await openPane();

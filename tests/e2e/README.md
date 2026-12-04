@@ -1,45 +1,256 @@
-# Recorrido en el navegador
+# Browser walkthroughs
 
-Scripts de Playwright que entran en el host de desarrollo y pulsan lo que vería una persona: ficha nueva, validación
-de un gancho, lista con orden, filtro, selección y borrado, paleta de páginas (`smoke.mjs`) y la lista con
-desplazamiento infinito sobre 130 filas, filtrado desde el panel (`scroll.mjs`) y el ciclo de una extensión instalable desde la página *Extensions* (se abre desde Ctrl+K, sin grupo «System», y `/system/extensions` redirige): subir el `.nupkg`,
-esperar la validación de Hangfire, instalar, crear una fila en la tabla recién cargada, desinstalar y reinstalar
-conservando los datos (`extensions.mjs`, con `PKG=` apuntando al paquete); el tema en modo claro y oscuro: inicio, paleta Ctrl+K, lista, ficha y extensiones (`theme.mjs`, que además comprueba que el Command tiene fondo opaco); la navegación por URL (`stack.mjs`): la ficha de una fila es una dirección legible (`/customers/C001`), atrás del navegador y «Back» vuelven a la lista, las direcciones antiguas redirigen, una fila nueva se inserta sola al completar la clave y su dirección pasa a la de la fila sin perder el foco, los cambios siguientes quedan pendientes, un error de validación conserva lo escrito, recargar y salir de la página escriben lo pendiente, y «Edit list» edita celda a celda: pulsar una celda la abre con el foco dentro, Enter la acepta, la fila se escribe al salir de ella (no antes) y Escape la descarta; las acciones de página (`actions.mjs`): en la lista, bloquear la selección con confirmación, un error de negocio que revierte y se muestra en la página, una acción de página desde el menú «Reports», una de navegación que apila otra lista, y en la ficha una acción sobre la fila que guarda antes los cambios pendientes (crea y borra sus propias filas AC01…AC03); las relaciones y campos calculados (`relations.mjs`): una factura elige su cliente en el desplegable con búsqueda, el nombre del cliente llega como campo calculado, la lista de clientes muestra saldo y número de facturas, se ordena por el saldo y la clave foránea impide borrar un cliente con facturas; el inicio al estilo Role Center (`rolecenter.mjs`): indicadores con cifra, un indicador y un tramo del gráfico abren la lista filtrada como capa, una fila de la lista resumida abre su ficha, el modo edición quita y añade widgets y guarda la disposición por usuario, se restaura la por defecto y se cambia de perfil; los paneles laterales y subpáginas (`parts.mjs`): panel de filtros con su sintaxis, FactBoxes que siguen a la fila seleccionada y se pliegan, y el ListPart de contactos en la ficha del cliente, desde el que un contacto nuevo hereda el número de cliente (crea y borra sus propios datos); la seguridad (`auth.mjs`): inicio de sesión, las páginas de seguridad (conjunto de permisos con sus líneas, rol, usuario y cliente M2M creados desde sus fichas con las ayudas de `platform.mjs`, el secreto solo se ve al crearlo), cliente M2M con token JWT (un cliente M2M no puede pedir `/connect/authorize`; la web entra con código y PKCE S256), código de usuario propuesto desde el correo y un usuario de solo lectura que ve solo lo que su rol permite; y la multiempresa (`environments.mjs`): crear una empresa y ver que cada una tiene sus propios clientes, cambiar de empresa desde la cabecera (que ya no lista entornos), cambiar de entorno desde el menú de usuario del avatar, y en las páginas *Organizations* y *Environments* del centro de administración (`/admin`) crear una organización con un GUID como código (escrito en mayúsculas, se guarda en minúsculas), un entorno sandbox, copiar producción a otro sandbox, abrirlos (el sandbox del cliente nuevo vive en `/{guid}/{entorno}/`) y borrarlos (crea y borra sus propios datos, con nombres únicos por ejecución). los controles de Blueprint declarativos (`components.mjs`): la ficha del cliente en FastTabs (grupos plegados con resumen de los promovidos, *Show more*, descripciones y ayudas), los editores nuevos (grupo de botones, radio, máscara, hora, etiquetas, estrellas, deslizador, contador, selector múltiple, casilla, color, texto enriquecido, imagen), las insignias con estilo y los enlaces en la lista, el código de barras, el QR y la barra de progreso del FactBox, la ficha en pestañas con Markdown y el tooltip de una acción (crea y borra su propio cliente; capturas components-*.png); la barra de acciones (`actionbar.mjs`): una sola fila con los botones centrados, separadores solo entre secciones visibles en lista, ficha y ListPart, y un lector que no ve New, Delete ni los grupos vacíos (crea y borra sus filas y deja un conjunto, un rol y un usuario de prueba; capturas actionbar-*.png en claro y oscuro); y la extensibilidad entre extensiones (`extensibility.mjs`, con Fabrikam ya instalado por `extensions.mjs`): el vehículo sembrado por la instalación por empresa, la columna y el campo de filtro que Fabrikam añade a la lista de clientes, el grupo y los campos añadidos a la ficha con el `OnValidate` de la extensión de tabla y el suscriptor `OnAfterValidate`, orden por la columna de extensión, un suscriptor que impide borrar un cliente con vehículos, una acción con un servicio inyectado y el conjunto de permisos FLEET declarado en código (crea y borra sus propios datos). Las páginas de diagrama (`diagrams.mjs`): un nodo por cliente con subtítulo, insignia y franja de color por el estado, una flecha etiquetada y coloreada por fila de `customer_link`, colocación en capas con la separación declarada, selección que llega a la barra y al FactBox, arrastrar un nodo guarda su posición y sobrevive a recargar, doble clic navega a la ficha y atrás vuelve, crear un enlace arrastrando desde el asa del nodo y borrarlo seleccionándolo, «Arrange», una acción de página sobre el nodo seleccionado, la apertura desde «Navigate» en la lista de clientes y la redirección de la dirección antigua (crea y borra sus propios clientes NET1…NET8; capturas diagram-*.png). La inserción en línea (`lines.mjs`): «New» en una lista con `DelayedInsert` añade una línea en el grid (sin abrir ficha) con la celda autoincremental sin editor, la línea no se inserta celda a celda sino al salir de ella (otra línea nueva) y PostgreSQL le da el número siguiente, una línea a la que le falta un dato no deja salir y conserva lo escrito, una sin tocar se descarta, la clave de una fila ya guardada no se abre, una fila guardada se escribe al dejar de editarla, en la ficha del cliente un cambio pendiente de la cabecera se escribe al pulsar «New» en la subpágina de comentarios, que crea la línea con el cliente del enlace y la inserta al salir con Back, y la ficha de cuenta del CRM (`DelayedInsert` en una ficha) no se inserta al escribir el nombre sino al añadir su primer contacto, que hereda el número de la serie; una lista sin `DelayedInsert` sigue abriendo la ficha con «New». Las extensiones de ejemplo Northwind (`samples.mjs`, con las muestras instaladas por `install-samples.mjs`): las listas de las cinco apps con sus datos de partida, la ficha de cuenta del CRM con las partes que le añaden Helpdesk y Subscriptions, las fichas de ticket, proyecto, suscripción, recurso y reserva con sus FactBoxes y subpáginas, los dos diagramas, la previsión de ventas desde «Reports», el agente ADMIN vinculado al usuario administrador con «Assign to me» y la vista *My tickets* (`%me`) y el Role Center de cada perfil (fija el usuario del agente ADMIN y le asigna el ticket 2; capturas samples-*.png). Los filtros (`filters.mjs`, también sobre las muestras): las vistas de la lista de tareas abren la lista con sus filtros en la dirección y atrás las quita, expresiones con O, Y, comodines y fechas relativas, un texto que no se entiende explicado bajo el campo, «Filter totals by» de proyectos cambia las horas sin quitar filas y el indicador «Overdue tasks» abre la lista con `DueDate=<t` (no crea datos; capturas filters-*.png). Las páginas dinámicas (`dynamics.mjs`): la variable *Days to Close* de la lista de oportunidades, la ficha de una abierta (variable *Open Activities*, *Closed On* oculto, *Mark as won* habilitado) y la de una cerrada (aviso de solo lectura, campos bloqueados, *Mark as won* apagado); crea y borra con psql su oportunidad NW-1010-DYN. Los archivos (`attachments.mjs`): el FactBox *Attachments* del ticket 1 sube dos archivos, los descarga por `/files/{id}` (sin sesión, a iniciar sesión) y los borra tras confirmar, la lista de tickets enseña los de la fila seleccionada, y la foto `[Media]` de la agente EVA se sube, se ve en la ficha y en la lista y se quita (deja los datos como estaban; capturas attachments-*.png). Las direcciones y páginas públicas (`addresses.mjs`, con las muestras): el inicio y una dirección sin prefijo redirigen a `/default/production/…`, los enlaces de la app son relativos a esa base, las direcciones antiguas de las pantallas de sistema (`/system/users`) redirigen a la página del entorno, `?company=Main` fija la empresa y limpia la dirección; el administrador da al rol Anonymous, desde su ficha, los conjuntos NW-HELPDESK-PUBLIC y NW-BOOKINGS-PUBLIC, un visitante sin sesión envía el formulario «Open a ticket» (una cuenta que no existe se rechaza, la buena crea el ticket) y ve el catálogo «Our services» sin el servicio que no es reservable en línea, el resto de la app le pide iniciar sesión y, quitados los conjuntos, la página deja de estar disponible (borra su ticket y deja el rol sin conjuntos; capturas addresses-*.png). El calendario, el kanban y el Gantt (`planning.mjs`, con las muestras): en el tablero de tareas una tarjeta pasa a «In progress» delante de otra y se guardan estado y orden, una tarea bloqueada no sale de su columna y el error lo explica; en el plan del proyecto una barra movida tres días cambia inicio y fecha; en el calendario de reservas (vista de día) una cita arrastrada una hora más tarde cambia de hora, una encima de otra se rechaza y el editor del Scheduler se cancela, y el doble clic ofrece «Open card» (siembra con psql sus citas «Planning e2e …» y deja tareas y citas como estaban; capturas planning-*.png). Los idiomas (`i18n.mjs`): el administrador elige español y España en la página «My settings» y pulsa «Apply», la app pasa a español (cabecera `lang`, menú, lista de clientes con «Clientes», «Límite de crédito», «Nuevo» y los importes con formato español) sin cambiar la dirección `/customers`, un error de validación de Acme sale en español, un importe con coma decimal se guarda bien y, al volver a «La del navegador», todo vuelve al inglés (deja al administrador sin idioma ni región; capturas i18n-*.png). siembra con psql sus 130 clientes S001…S130 y los borra al terminar. Las API OData (`api.mjs`): crea un cliente M2M con el rol Administrator y otro con un rol de solo lectura (NW-CRM-READ), sin token responde 401, el documento de servicio, `$metadata` y las empresas, una consulta con `$filter`, `$orderby`, `$select`, `$count` y `$expand`, crea una oportunidad, rechaza un `PATCH` con etag viejo (412) y acepta el bueno, ejecuta `DotFoundry.markWon` y la ficha de la app la enseña ganada; el cliente de solo lectura lee pero recibe 403 al escribir; un `$batch` crea en un grupo atómico una cuenta y su contacto con `$1/contacts` y otro grupo con un error no deja nada; con un receptor HTTP local (el host de desarrollo admite redes privadas y avisa cada 5 s) se crea una suscripción a las cuentas tras el *handshake*, un receptor que no lo pasa se rechaza, el otro cliente no la ve, un cambio de la ciudad en la ficha de la app llega al receptor con su `clientState`, la página *API subscriptions* la enseña y el cliente la borra con `If-Match` (deja sus clientes, su rol, la oportunidad y la cuenta del lote; capturas api-*.png). Los trabajos en segundo plano (`jobs.mjs`, después de `environments.mjs`): *Operations* del centro de administración (`/admin/operations`) enseña los trabajos de crear, copiar y borrar entornos con el entorno al que afectan y se abre desde *Environments*, y la cola de trabajos del entorno (`background-jobs` lleva a *Job Queue Entries*) no los enseña ni ofrece el panel de Hangfire (no crea datos; capturas jobs-*.png). La personalización (`personalization.mjs`, con las muestras): en la lista de cuentas del CRM se oculta la columna *City* (la clave no se puede ocultar) y sigue oculta al recargar, en la ficha de cuenta se oculta el grupo *Notes*, «Restore default» lo devuelve, y la estrella deja *Accounts* en «Favorites» y «Recent» de Ctrl+K (deja la página sin personalizar ni favorito; capturas personalization-*.png). Las páginas incrustadas (`embed.mjs`, con las muestras y `http://localhost:8099` permitido en `appsettings.Development.json`): un cliente M2M de solo lectura pide por la API `embedLink` y `hierarchyLink`, una web en el puerto 8099 abre la ficha de la cuenta y la jerarquía en un iframe sin sesión y de solo lectura, el token desaparece de la dirección, un enlace cambiado no abre nada, las cabeceras llevan `frame-ancestors` y `no-referrer` y otro origen (8098) no puede incrustarla (deja su cliente M2M y su rol; capturas embed-*.png). Las propiedades de campo (`fieldrules.mjs`): en la ficha del cliente el nombre y el correo llevan el `maxlength` de su `[MaxLength]`, un nombre de 101 caracteres que llega al servidor se rechaza con el mensaje de la regla bajo el campo y desaparece al corregirlo, y el límite de crédito se guarda redondeado a dos decimales (crea y borra su propio cliente; capturas fieldrules-*.png en claro y oscuro). Los metadatos y la inspección de página (`lifecycle.mjs`): *Table Information* lista las tablas del entorno, *Page Information* las páginas, Ctrl+Alt+F1 en la lista de clientes abre el panel con la página, su tabla y su extensión, y «Inspect page» del menú de usuario en la ficha de C001 enseña sus campos con su valor (necesita el cliente C001; capturas lifecycle-*.png). Los informes (`reports.mjs`, con las muestras): Ctrl+K encuentra *Sales Pipeline* en «Reports and analysis», la petición pinta sus opciones y filtros, *Preview* enseña el PDF en el `iframe`, un filtro mal escrito se marca, *PDF* y *Excel* descargan sus archivos, *Account List* en segundo plano va a la bandeja *Report Inbox* y termina con su archivo, la ficha de una factura de suscripción la imprime con su fila (se salta si no hay facturas: las muestras no traen; sembrar una en `northwind_subscriptions.subscription_invoice`) y dos cuentas seleccionadas abren el pipeline con esas filas (deja sus entradas en la bandeja; capturas reports-*.png). Los enumerados extensibles (`enums.mjs`, con Fabrikam instalado por `extensions.mjs`): la ficha del cliente ofrece en el estado el valor «Fleet review» que añade Fabrikam y lo guarda como su ordinal 50000, la lista lo pinta como insignia con su estilo y lo filtra por su nombre en la dirección (`?Status=FleetReview`) y el selector múltiple del panel de filtros lo ofrece (crea y borra sus clientes EN…/EA…; capturas enums-*.png en claro y oscuro). El registro de cambios (`changelog.mjs`, con las muestras): en la ficha de la cuenta NW-1010 se cambia la ciudad, el FactBox *Change Log* enseña el valor anterior y el nuevo, «Show all changes» abre *Change Log Entries* filtrada por la cuenta, la ficha de una entrada es de solo lectura y «Open record» vuelve a la cuenta, y *Change Log Setup* enseña la retención (devuelve la ciudad con psql; sus entradas quedan; capturas changelog-*.png). Excel desde las listas (`excel.mjs`): la lista de clientes filtrada con `?No=XL*` exporta solo esas filas con la hoja oculta `_dotfoundry`, un libro con un nombre demasiado largo no importa nada y ofrece el libro con la columna *Error*, «Only check, do not import» no escribe y el libro corregido añade XL4 y cambia XL2 (siembra con psql XL1…XL3 y los borra; lee y cambia los libros con Python y openpyxl; capturas excel-*.png). Las páginas compuestas (`elements.mjs`, con las muestras): debajo de la tabla de oportunidades, una fila con las actividades de la oportunidad seleccionada y un resumen lado a lado, las estadísticas de su cuenta en el panel izquierdo (que se pliega), en la ficha de la cuenta NW-1010 el grupo *Support* detrás de *General* y los tickets delante de los contactos (anclas del helpdesk), y el FactBox *Selected contact* que sigue al contacto elegido en su subpágina (no crea datos; capturas elements-*.png). `environments.mjs` además copia la empresa *Second* con «Copy», espera a que pase de *Copying* a *Active*, abre la copia con sus clientes y la borra. El centro de administración (`admincenter.mjs`, no necesita las muestras): `/admin` abre *Environments* con la barra lateral y todas sus secciones, las direcciones antiguas del entorno (`environments`, `platform-customers`) llevan a él, el menú de usuario del entorno lo enlaza, la ficha de la organización *default* enseña sus entornos y miembros, se añade un propietario nuevo desde *Members* (crea su usuario) y, entrando con él, tiene el rol *Superuser* en `default/production`, ve solo su organización, sin «New» ni *Platform users* (deja su usuario; capturas admincenter-*.png). El modo de identidad Oidc (`oidc.mjs`, con el host arrancado en modo Oidc contra el proveedor falso `oidc-provider.mjs`, que el recorrido arranca en el puerto 5599; las variables están en su cabecera): sin sesión la app va directa al proveedor con PKCE S256, el administrador de desarrollo se enlaza por su correo verificado, la ficha de *Platform users* no enseña la contraseña y ofrece «Unlink sign-in», salir pasa por el `end_session` del proveedor, una persona sin usuario no entra (DF0362) y otra identidad con el mismo correo tampoco (DF0363) (deja al administrador enlazado; capturas oidc-*.png). Las consultas declarativas (`queries.mjs`, con Acme instalado por `install-samples.mjs`): la lista *Customer Sales* suma las facturas de cada cliente por año, se filtra por año en la dirección, se ordena por importe, no ofrece New, Edit list ni Delete, una fila lleva a las facturas del cliente (drill-down) y el Role Center del gestor de ventas pinta *Sales by year* sobre la consulta (crea y borra sus clientes QA…/QB… y sus facturas; capturas queries-*.png en claro y oscuro). Las galerías de extensiones (`gallery.mjs`, sin las muestras y con `fake-feed.mjs` sirviendo una carpeta con `acme.customers.1.0.0.nupkg` en el puerto 8098 con `FEED_PASSWORD=secreto`; las variables están en su cabecera): en `/admin/package-feeds` se da de alta una galería privada con un token equivocado, «Test connection» lo explica (DF0372) y con el bueno la acepta sin enseñarlo, *Extension gallery* del entorno lista la extensión y su ficha las versiones, «Install» la descarga y queda instalada sola tras la validación con su origen, y al publicar la 1.1.0 «Check for updates» la encuentra y «Update» la instala sustituyendo a la anterior (deja la galería `e2e-feed` y acme.customers instalada; capturas gallery-*.png). El correo saliente (`emails.mjs`, con el CRM instalado por `install-samples.mjs`; arranca un servidor SMTP falso en el propio proceso): da de alta por psql un buzón por defecto que apunta a él, *Email Accounts* y su ficha lo enseñan (sin el grupo de Graph), «Send test email» manda ya el correo al administrador y apunta el resultado, «Send welcome email» de la cuenta NW-1010 lo encola y la bandeja lo envía en segundo plano (*Sent* en *Email Outbox*), con el servidor rechazando destinatarios el siguiente queda *Failed* con `DF0247` (`?Status=Failed`), «Retry» en su ficha lo envía y el inicio del administrador tiene el indicador *Failed emails* (deja el buzón `E2E-SMTP` deshabilitado y sus correos; capturas emails-*.png). La cola de trabajos (`job-queue.mjs`, con Acme y Fabrikam instalados por `install-samples.mjs`): *Job Queue Entries* enseña la entrada de «Add daily mileage» que sembró la instalación para Main, `background-jobs` lleva a ella, en su ficha se rellena el parámetro `km` en la subpágina de parámetros (*Edit list*), «Run Once Now» la ejecuta en segundo plano y *Job Queue Log Entries* tiene su línea *Success*, «Set On Hold» y «Set Status to Ready» cambian el estado y *Job Queue Categories* se abre (deja la entrada preparada y el parámetro vacío; capturas job-queue-*.png, la lista y la ficha también en oscuro). Los diálogos y triggers de página (`triggers.mjs`, con el CRM instalado por `install-samples.mjs`): una oportunidad nueva nace con el comercial que la crea y el cierre a 30 días (`IOnNewRecord`), el «…» del título propone uno en un menú (`AssistEdit` con `StrMenuAsync`) que queda pendiente como lo escrito, salir con *Back* sin importe pregunta y «No» se queda en la ficha (`IOnQueryClosePage`), «Move to stage» elige la etapa en un menú a mitad de la acción, «Compact view» es estado de la página (esconde *Open Activities* y cambia la acción por «Full view»), *My Opportunities* abre filtrada por quien la abre (filtro oculto) y por abiertas, «Mark as won» sin importe pregunta: «No» no la cierra y «Yes» sí, y una cerrada sale sin preguntar (crea y borra su oportunidad; capturas triggers-*.png). La búsqueda, el drill-down y el lookup (`search.mjs`, con Acme instalado por `install-samples.mjs`): la lupa de *Customers* deja dos filas con «lupa» con su recuento y «Filtered», «4321» encuentra el límite de crédito, la búsqueda sigue al volver de una ficha y Escape la quita, el saldo de un cliente abre sus facturas con el filtro en la dirección y el número de facturas de la ficha también, «Select from full list» de una factura nueva busca y elige un cliente en el diálogo y se guarda al salir, y lo mismo en oscuro (siembra con psql SRCH1…SRCH3 y sus facturas y los borra; capturas search-*.png). Los asistentes (`wizard.mjs`, con el CRM instalado por `install-samples.mjs`): *Set up CRM* abre con los valores de la configuración, avanza con Next, el paso del correo solo aparece al marcar «Send email from the CRM» (`When`), Back vuelve, salir con cambios pregunta y «Save setup» escribe la configuración y abre su página (deja la configuración como estaba; capturas wizard-*.png). Los diarios (`worksheet.mjs`, con Projects 1.2): sin lote en la dirección abre el último del usuario o el primero (DEFAULT, creado si no hay ninguno), «New» añade la línea al final con la fecha de hoy, se inserta al salir de ella, el total suma el lote, «Post» escribe antes la línea en curso, crea un parte de horas por línea y vacía el lote, y elegir otro lote cambia la dirección y se recuerda (crea el lote WALK y sus partes y los borra; capturas worksheet-*.png). Todos entran con el administrador de desarrollo (`signin.mjs`); `platform.mjs` reúne las ayudas para crear conjuntos de permisos, roles, usuarios y clientes M2M desde sus fichas; el inicio (`/`) es el Role Center del perfil. Fallan con cualquier error de consola o respuesta 4xx/5xx.
+Playwright scripts that sign in to the development host and click through what a person would see. They all sign in
+as the development administrator (`signin.mjs`); `platform.mjs` holds the helpers that create permission sets, roles,
+users and M2M clients from their cards; the home page (`/`) is the profile's Role Center. Every script fails on any
+console error or 4xx/5xx response.
+
+## Scripts
+
+- `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette.
+- `scroll.mjs`: infinite scrolling over 130 rows and filtering from the filter pane. Seeds its 130 customers
+  S001…S130 with psql and deletes them at the end.
+- `extensions.mjs` (with `PKG=` pointing at the package): lifecycle of an installable extension from the *Extensions*
+  page (opened from Ctrl+K, no "System" group; `/system/extensions` redirects): upload the `.nupkg`, wait for the
+  Hangfire validation, install, create a row in the newly loaded table, uninstall and reinstall keeping the data.
+- `theme.mjs`: light and dark theme on home, the Ctrl+K palette, list, card and extensions; also checks that the
+  Command has an opaque background.
+- `stack.mjs`: URL navigation. A row's card has a readable address (`/customers/C001`); browser back and "Back" return
+  to the list; old addresses redirect; a new row inserts itself once the key is complete and its address switches to
+  the row's without losing focus; later changes stay pending; a validation error keeps what was typed; reloading and
+  leaving the page write pending changes. "Edit list" edits cell by cell: clicking a cell opens it with focus inside,
+  Enter accepts it, the row is written when leaving it (not before) and Escape discards it.
+- `actions.mjs`: page actions. In the list: block the selection with confirmation, a business error that rolls back
+  and shows on the page, a page action from the "Reports" menu, a navigation action that stacks another list; on the
+  card, a row action that saves pending changes first (creates and deletes its own rows AC01…AC03).
+- `relations.mjs`: relations and FlowFields. An invoice picks its customer from a searchable dropdown, the customer
+  name arrives as a FlowField, the customer list shows balance and invoice count and sorts by balance, and the foreign
+  key prevents deleting a customer with invoices.
+- `rolecenter.mjs`: Role Center home. Cues with figures; a cue and a chart segment open the filtered list as a layer;
+  a row of the summary list opens its card; edit mode removes and adds widgets and saves the layout per user; the
+  default is restored and the profile is switched.
+- `parts.mjs`: side panes and parts. Filter pane with its syntax, FactBoxes that follow the selected row and collapse,
+  and the contacts ListPart on the customer card, from which a new contact inherits the customer number (creates and
+  deletes its own data).
+- `auth.mjs`: security. Sign-in; the security pages (permission set with its lines, role, user and M2M client created
+  from their cards with the `platform.mjs` helpers; the secret is shown only on creation); M2M client with a JWT (an
+  M2M client cannot call `/connect/authorize`; the web app signs in with code and PKCE S256); user code suggested from
+  the email; and a read-only user who sees only what their role allows.
+- `environments.mjs`: multi-company. Create a company and check each one has its own customers; switch company from
+  the header (which no longer lists environments); switch environment from the avatar's user menu; on the admin
+  center's *Organizations* and *Environments* pages (`/admin`) create an organization with a GUID as its code (typed in
+  uppercase, stored in lowercase), a sandbox environment, copy production to another sandbox, open them (the new
+  customer's sandbox lives at `/{guid}/{environment}/`) and delete them (unique names per run). It also copies the
+  *Second* company with "Copy", waits for it to go from *Copying* to *Active*, opens the copy with its customers and
+  deletes it.
+- `components.mjs`: declarative Blueprint controls. The customer card in FastTabs (collapsed groups with a summary of
+  promoted fields, *Show more*, descriptions and help texts), the new editors (button group, radio, mask, time, tags,
+  stars, slider, stepper, multi-select, checkbox, color, rich text, image), styled badges and links in the list, the
+  barcode, QR code and progress bar in the FactBox, the tabbed card with Markdown, and an action tooltip (creates and
+  deletes its own customer).
+- `actionbar.mjs`: a single row with centered buttons, separators only between visible sections in list, card and
+  ListPart, and a reader who sees no New, Delete or empty groups (creates and deletes its rows; leaves a test
+  permission set, role and user; screenshots in light and dark).
+- `extensibility.mjs` (with Fabrikam installed by `extensions.mjs`): the vehicle seeded by the per-company install, the
+  column and filter field Fabrikam adds to the customer list, the group and fields added to the card with the table
+  extension's `OnValidate` and the `OnAfterValidate` subscriber, sorting by the extension column, a subscriber that
+  prevents deleting a customer with vehicles, an action with an injected service and the FLEET permission set declared
+  in code (creates and deletes its own data).
+- `diagrams.mjs`: one node per customer with subtitle, badge and status color band; a labeled, colored arrow per
+  `customer_link` row; layered placement with the declared spacing; selection reaching the action bar and the FactBox;
+  dragging a node saves its position across reloads; double-click navigates to the card and back returns; creating a
+  link by dragging from the node handle and deleting it by selecting it; "Arrange"; a page action on the selected node;
+  opening from "Navigate" in the customer list; redirect of the old address (creates and deletes customers
+  NET1…NET8).
+- `lines.mjs`: inline insert. "New" in a `DelayedInsert` list adds a line in the grid (no card) with no editor on the
+  auto-increment cell; the line is inserted when leaving it (another new line), not cell by cell, and PostgreSQL
+  assigns the next number; a line missing a value cannot be left and keeps what was typed; an untouched line is
+  discarded; the key of a saved row does not open; a saved row is written when editing stops; on the customer card a
+  pending header change is written when pressing "New" in the comments part, which creates the line with the linked
+  customer and inserts it on Back; the CRM account card (`DelayedInsert` on a card) is inserted not when typing the
+  name but when adding its first contact, which inherits the series number; a list without `DelayedInsert` still opens
+  the card on "New".
+- `samples.mjs` (with the samples installed by `install-samples.mjs`): the lists of the five apps with their demo data;
+  the CRM account card with the parts Helpdesk and Subscriptions add; the ticket, project, subscription, resource and
+  booking cards with their FactBoxes and parts; both diagrams; the sales forecast from "Reports"; the ADMIN agent
+  linked to the administrator user with "Assign to me" and the *My tickets* view (`%me`); and each profile's Role
+  Center (sets the ADMIN agent's user and assigns it ticket 2).
+- `filters.mjs` (also on the samples): the task list views open the list with their filters in the URL and back
+  removes them; expressions with OR, AND, wildcards and relative dates; an unparseable text explained under the field;
+  "Filter totals by" on projects changes hours without removing rows; the "Overdue tasks" cue opens the list with
+  `DueDate=<t` (creates no data).
+- `dynamics.mjs`: the *Days to Close* variable on the opportunity list; an open opportunity's card (*Open Activities*
+  variable, *Closed On* hidden, *Mark as won* enabled) and a closed one's (read-only notice, locked fields, *Mark as
+  won* disabled). Creates and deletes its opportunity NW-1010-DYN with psql.
+- `attachments.mjs`: the *Attachments* FactBox of ticket 1 uploads two files, downloads them via `/files/{id}`
+  (without a session it goes to sign-in) and deletes them after confirming; the ticket list shows the selected row's
+  files; the `[Media]` photo of agent EVA is uploaded, shown on the card and in the list, and removed (leaves the data
+  as it was).
+- `addresses.mjs` (with the samples): home and an unprefixed address redirect to `/default/production/…`; app links are
+  relative to that base; old system page addresses (`/system/users`) redirect to the environment page;
+  `?company=Main` sets the company and cleans the URL. The administrator grants the Anonymous role, from its card, the
+  NW-HELPDESK-PUBLIC and NW-BOOKINGS-PUBLIC permission sets; an anonymous visitor submits the "Open a ticket" form (a
+  non-existent account is rejected, a valid one creates the ticket) and sees the "Our services" catalog without the
+  service that is not bookable online; the rest of the app asks for sign-in; once the permission sets are removed the
+  page is no longer available (deletes its ticket and leaves the role with no permission sets).
+- `planning.mjs` (with the samples): calendar, kanban and Gantt. On the task board a card moves to "In progress" ahead
+  of another and state and order are saved; a blocked task cannot leave its column and the error explains why. On the
+  project plan a bar moved three days changes start and due date. On the bookings calendar (day view) a booking dragged
+  one hour later changes time, one dropped on another is rejected and the Scheduler editor is cancelled, and
+  double-click offers "Open card" (seeds its "Planning e2e …" bookings with psql and leaves tasks and bookings as they
+  were).
+- `i18n.mjs`: the administrator picks Spanish and Spain on the "My settings" page and presses "Apply"; the app switches
+  to Spanish (`lang` header, menu, customer list with "Clientes", "Límite de crédito", "Nuevo" and Spanish number
+  formatting) without changing the `/customers` URL; an Acme validation error shows in Spanish; an amount with a
+  decimal comma is saved correctly; switching back to the browser language returns everything to English (leaves the
+  administrator with no language or region).
+- `api.mjs`: OData APIs. Creates an M2M client with the Administrator role and another with a read-only role
+  (NW-CRM-READ); no token returns 401; the service document, `$metadata` and companies; a query with `$filter`,
+  `$orderby`, `$select`, `$count` and `$expand`; creates an opportunity; rejects a `PATCH` with a stale etag (412) and
+  accepts the current one; runs `DotFoundry.markWon` and the app's card shows it won; the read-only client reads but
+  gets 403 on write; a `$batch` creates an account and its contact with `$1/contacts` in an atomic group, and another
+  group with an error leaves nothing. With a local HTTP receiver (the development host allows private networks and
+  warns every 5 s) it creates a subscription to accounts after the handshake; a receiver that fails the handshake is
+  rejected; the other client cannot see it; a city change on the app's card reaches the receiver with its
+  `clientState`; the *API subscriptions* page shows it and the client deletes it with `If-Match` (leaves its clients,
+  role, the opportunity and the batch account).
+- `jobs.mjs` (after `environments.mjs`): the admin center's *Operations* (`/admin/operations`) shows the jobs that
+  create, copy and delete environments with the affected environment and opens from *Environments*; the environment's
+  job queue (`background-jobs` leads to *Job Queue Entries*) does not show them and does not offer the Hangfire
+  dashboard (creates no data).
+- `personalization.mjs` (with the samples): on the CRM account list the *City* column is hidden (the key cannot be
+  hidden) and stays hidden after reload; on the account card the *Notes* group is hidden and "Restore default" brings
+  it back; the star puts *Accounts* in "Favorites" and "Recent" in Ctrl+K (leaves the page unpersonalized and not a
+  favorite).
+- `embed.mjs` (with the samples and `http://localhost:8099` allowed in `appsettings.Development.json`): a read-only M2M
+  client requests `embedLink` and `hierarchyLink` from the API; a web page on port 8099 opens the account card and the
+  hierarchy in an iframe without a session and read-only; the token disappears from the URL; a tampered link opens
+  nothing; the headers carry `frame-ancestors` and `no-referrer`; another origin (8098) cannot embed it (leaves its M2M
+  client and role).
+- `fieldrules.mjs`: on the customer card, name and email carry the `maxlength` from their `[MaxLength]`; a 101-character
+  name that reaches the server is rejected with the rule's message under the field, which disappears when corrected;
+  the credit limit is saved rounded to two decimals (creates and deletes its own customer; screenshots in light and
+  dark).
+- `lifecycle.mjs`: metadata and page inspection. *Table Information* lists the environment's tables, *Page
+  Information* the pages; Ctrl+Alt+F1 on the customer list opens the pane with the page, its table and its extension;
+  "Inspect page" from the user menu on C001's card shows its fields with values (needs customer C001).
+- `reports.mjs` (with the samples): Ctrl+K finds *Sales Pipeline* under "Reports and analysis"; the request page
+  renders its options and filters; *Preview* shows the PDF in the `iframe`; a mistyped filter is flagged; *PDF* and
+  *Excel* download their files; *Account List* in the background goes to the *Report Inbox* and finishes with its file;
+  a subscription invoice's card prints it with its row (skipped when there are no invoices: the samples include none;
+  seed one in `northwind_subscriptions.subscription_invoice`); two selected accounts open the pipeline with those rows
+  (leaves its inbox entries).
+- `enums.mjs` (with Fabrikam installed by `extensions.mjs`): extensible enums. The customer card offers the "Fleet
+  review" status that Fabrikam adds and saves it as ordinal 50000; the list renders it as a badge with its style and
+  filters it by name in the URL (`?Status=FleetReview`); the filter pane's multi-select offers it (creates and deletes
+  its customers EN…/EA…; screenshots in light and dark).
+- `changelog.mjs` (with the samples): on account NW-1010's card the city is changed; the *Change Log* FactBox shows the
+  old and new values; "Show all changes" opens *Change Log Entries* filtered by the account; an entry's card is
+  read-only and "Open record" returns to the account; *Change Log Setup* shows the retention (restores the city with
+  psql; its entries remain).
+- `excel.mjs`: Excel from lists. The customer list filtered with `?No=XL*` exports only those rows with the hidden
+  `_dotfoundry` sheet; a workbook with a name that is too long imports nothing and offers the workbook with an *Error*
+  column; "Only check, do not import" writes nothing; the corrected workbook adds XL4 and changes XL2 (seeds XL1…XL3
+  with psql and deletes them; reads and edits the workbooks with Python and openpyxl).
+- `elements.mjs` (with the samples): composite pages. Below the opportunity table, a row with the selected
+  opportunity's activities and a summary side by side; its account statistics in the left pane (which collapses); on
+  account NW-1010's card the *Support* group after *General* and tickets before contacts (helpdesk anchors); and the
+  *Selected contact* FactBox following the contact selected in its part (creates no data).
+- `admincenter.mjs` (does not need the samples): `/admin` opens *Environments* with the sidebar and all its sections;
+  the environment's old addresses (`environments`, `platform-customers`) lead to it; the environment's user menu links
+  to it; the *default* organization's card shows its environments and members; a new owner is added from *Members*
+  (creating their user) and, signed in as that owner, has the *Superuser* role in `default/production`, sees only their
+  organization, and has no "New" or *Platform users* (leaves the user).
+- `oidc.mjs` (with the host started in Oidc mode against the fake provider `oidc-provider.mjs`, which the script starts
+  on port 5599; the variables are in its header): Oidc identity mode. Without a session the app goes straight to the
+  provider with PKCE S256; the development administrator is linked by verified email; the *Platform users* card shows
+  no password and offers "Unlink sign-in"; sign-out goes through the provider's `end_session`; a person without a user
+  cannot sign in (DF0362), nor can another identity with the same email (DF0363) (leaves the administrator linked).
+- `queries.mjs` (with Acme installed by `install-samples.mjs`): declarative queries. The *Customer Sales* list sums
+  each customer's invoices per year, filters by year in the URL, sorts by amount, offers no New, Edit list or Delete; a
+  row drills down to the customer's invoices; the sales manager's Role Center renders *Sales by year* over the query
+  (creates and deletes its customers QA…/QB… and their invoices; screenshots in light and dark).
+- `gallery.mjs` (without the samples and with `fake-feed.mjs` serving a folder with `acme.customers.1.0.0.nupkg` on
+  port 8098 with `FEED_PASSWORD=feed-secret`; the variables are in its header): extension galleries. On
+  `/admin/package-feeds` a private gallery is registered with a wrong token, "Test connection" explains it (DF0372)
+  and accepts the right one without showing it; the environment's *Extension gallery* lists the extension and its card
+  the versions; "Install" downloads it and it installs itself after validation, with its source; after publishing
+  1.1.0, "Check for updates" finds it and "Update" installs it over the previous one (leaves the `e2e-feed` gallery and
+  acme.customers installed).
+- `emails.mjs` (with the CRM installed by `install-samples.mjs`; starts a fake SMTP server in-process): outgoing email.
+  Registers with psql a default email account pointing at it; *Email Accounts* and its card show it (without the Graph
+  group); "Send test email" sends to the administrator right away and records the result; "Send welcome email" on
+  account NW-1010 queues it and the outbox sends it in the background (*Sent* in *Email Outbox*); with the server
+  rejecting recipients the next one is *Failed* with `DF0247` (`?Status=Failed`); "Retry" on its card sends it; the
+  administrator's home has the *Failed emails* cue (leaves the `E2E-SMTP` account disabled and its emails).
+- `job-queue.mjs` (with Acme and Fabrikam installed by `install-samples.mjs`): *Job Queue Entries* shows the "Add
+  daily mileage" entry the install seeded for Main; `background-jobs` leads to it; on its card the `km` parameter is
+  filled in the parameters part (*Edit list*); "Run Once Now" runs it in the background and *Job Queue Log Entries* has
+  its *Success* line; "Set On Hold" and "Set Status to Ready" change the status; *Job Queue Categories* opens (leaves
+  the entry ready and the parameter empty; list and card screenshots also in dark).
+- `triggers.mjs` (with the CRM installed by `install-samples.mjs`): dialogs and page triggers. A new opportunity gets
+  the user who creates it as owner and closes in 30 days (`IOnNewRecord`); the title's "…" suggests one from a menu
+  (`AssistEdit` with `StrMenuAsync`) that stays pending like typed input; leaving with *Back* with no amount asks and
+  "No" stays on the card (`IOnQueryClosePage`); "Move to stage" picks the stage from a menu mid-action; "Compact view"
+  is page state (hides *Open Activities* and swaps the action for "Full view"); *My Opportunities* opens filtered by
+  the current user (hidden filter) and by open; "Mark as won" with no amount asks: "No" does not close it and "Yes"
+  does; a closed one leaves without asking (creates and deletes its opportunity).
+- `search.mjs` (with Acme installed by `install-samples.mjs`): search, drill-down and lookup. The search box on
+  *Customers* leaves two rows for "magnifier" with their count and "Filtered"; "4321" finds the credit limit; the search
+  persists when returning from a card and Escape clears it; a customer's balance opens their invoices with the filter
+  in the URL, as does the invoice count on the card; "Select from full list" on a new invoice searches and picks a
+  customer in the dialog and saves on leave; the same in dark (seeds SRCH1…SRCH3 and their invoices with psql and
+  deletes them).
+- `wizard.mjs` (with the CRM installed by `install-samples.mjs`): *Set up CRM* opens with the setup's values, advances
+  with Next, the email step only appears when "Send email from the CRM" is checked (`When`), Back goes back, leaving
+  with changes asks, and "Save setup" writes the setup and opens its page (leaves the setup as it was).
+- `worksheet.mjs` (with Projects 1.2): journals. Without a batch in the URL it opens the user's last batch or the first
+  one (DEFAULT, created if none exists); "New" adds a line at the end with today's date, inserted on leave; the total
+  sums the batch; "Post" first writes the current line, creates one timesheet entry per line and empties the batch;
+  picking another batch changes the URL and is remembered (creates the WALK batch and its entries and deletes them).
+
+Most scripts save screenshots named after the script (`<script>-*.png`).
+
+## Running
 
 ```bash
-# 1. Host de desarrollo con PostgreSQL local (base «dotfoundry» para el plano de control; el host crea dotfoundry_env_default_production)
+# 1. Development host with a local PostgreSQL ("dotfoundry" database for the control plane; the host creates
+# dotfoundry_env_default_production)
 cd src/DotFoundry.Host.Web && ASPNETCORE_ENVIRONMENT=Development dotnet run
 
-# 2. En otra terminal. El host no trae extensiones de ejemplo (25/11/2026): install-samples.mjs empaqueta Acme, Fabrikam y las
-# cinco Northwind y las instala desde la página Extensions (se salta las ya instaladas). Casi todos los recorridos las necesitan.
+# 2. In another terminal. The host ships no sample extensions: install-samples.mjs packs Acme, Fabrikam and the five
+# Northwind extensions and installs them from the Extensions page (skipping those already installed). Almost every
+# script needs them.
 cd tests/e2e && npm install && npm run install-samples && OUT=out npm run smoke
-# Los datos de partida por psql van en la base del entorno por defecto, con la empresa: psql -d dotfoundry_env_default_production ... company_name = 'Main'.
-# Para scroll.mjs, antes: 130 filas S001…S130 «Scroll customer N» en acme_customers.customer (company_name 'Main').
+# Demo data seeded with psql goes into the default environment's database, with the company:
+# psql -d dotfoundry_env_default_production ... company_name = 'Main'.
+# For scroll.mjs, first: 130 rows S001…S130 "Scroll customer N" in acme_customers.customer (company_name 'Main').
 dotnet build -c Release tests/Fixtures/Fabrikam.Vehicles && dotnet pack -c Release --no-build tests/Fixtures/Fabrikam.Vehicles -o /tmp/nupkgs && PKG=/tmp/nupkgs/fabrikam.vehicles.1.0.0.nupkg npm run extensions
-# extensions.mjs parte de un tenant sin Fabrikam: antes, `delete from dotfoundry.extension_package` y `drop schema fabrikam_vehicles cascade`.
-npm run theme   # tras smoke.mjs, que deja clientes; capturas theme-*-light.png y theme-*-dark.png
-npm run stack   # tras smoke.mjs; capturas stack-card-light.png y stack-card-dark.png
-npm run actions # acciones de página; capturas actions-*.png
-npm run relations   # con los dos clientes R100 y R101 del insert del script; deja la factura INV-R1 (bórrala antes de repetirlo); capturas relations-*.png
-npm run rolecenter   # con pocos clientes (menos de 10 bloqueados: la lista va paginada de 10); capturas rolecenter-*.png
-npm run parts   # crea y borra sus propios datos; capturas parts-*.png
-npm run components   # crea y borra su propio cliente; capturas components-*.png
-npm run actionbar   # barra de acciones en lista, ficha, ListPart y como lector; capturas actionbar-*.png
-npm run auth    # capturas auth-*.png; deja un conjunto, un rol, un usuario y un cliente de prueba
-npm run environments   # multiempresa y páginas de entornos; capturas admin-*.png, companies-*.png
-npm run admincenter   # centro de administración: superadministrador y propietario; deja un propietario owner-…; capturas admincenter-*.png
-npm run jobs   # tras environments.mjs: trabajos de la plataforma fuera del entorno; capturas jobs-*.png
-npm run extensibility   # tras extensions.mjs (Fabrikam instalado); capturas 7*-*.png
-npm run diagrams   # red de clientes como diagrama; crea y borra sus propios clientes NET1…NET8; capturas diagram-*.png
-npm run planning   # calendario, kanban y Gantt de las muestras; siembra y borra sus citas; capturas planning-*.png
-npm run samples   # extensiones de ejemplo Northwind con sus datos de partida; capturas samples-*.png
-npm run lines   # inserción en línea y autoincrementales; crea y borra sus clientes LN01 y LN02; capturas lines-*.png
-npm run fieldrules   # propiedades de campo de la tabla; crea y borra su cliente; capturas fieldrules-*.png
-npm run reports   # informes de las muestras: Ctrl+K, petición, vista previa, PDF y Excel, bandeja; capturas reports-*.png
-npm run excel     # exportar e importar Excel desde la lista de clientes; necesita python3 con openpyxl; capturas excel-*.png
-npm run enums   # enumerados extensibles (con Fabrikam instalado): «Fleet review» en la ficha, la lista y los filtros; crea y borra sus clientes; capturas enums-*.png
-npm run lifecycle   # páginas de metadatos e inspección de página (Ctrl+Alt+F1); necesita el cliente C001; capturas lifecycle-*.png
-npm run addresses   # tenant y entorno en la dirección y páginas públicas (con las muestras); capturas addresses-*.png
+# extensions.mjs starts from a tenant without Fabrikam: first run
+# `delete from dotfoundry.extension_package` and `drop schema fabrikam_vehicles cascade`.
+npm run theme   # after smoke.mjs, which leaves customers; screenshots theme-*-light.png and theme-*-dark.png
+npm run stack   # after smoke.mjs; screenshots stack-card-light.png and stack-card-dark.png
+npm run actions # page actions; screenshots actions-*.png
+npm run relations   # with the two customers R100 and R101 from the script's insert; leaves invoice INV-R1 (delete it before rerunning)
+npm run rolecenter   # with few customers (fewer than 10 blocked: the list pages by 10)
+npm run parts   # creates and deletes its own data
+npm run components   # creates and deletes its own customer
+npm run actionbar   # action bar in list, card, ListPart and as a reader
+npm run auth    # leaves a test permission set, role, user and client
+npm run environments   # multi-company and environment pages; screenshots admin-*.png, companies-*.png
+npm run admincenter   # admin center: super administrator and owner; leaves an owner-… user
+npm run jobs   # after environments.mjs: platform jobs outside the environment
+npm run extensibility   # after extensions.mjs (Fabrikam installed); screenshots 7*-*.png
+npm run diagrams   # customer network as a diagram; creates and deletes customers NET1…NET8
+npm run planning   # calendar, kanban and Gantt on the samples; seeds and deletes its bookings
+npm run samples   # Northwind sample extensions with their demo data
+npm run lines   # inline insert and auto-increment; creates and deletes customers LN01 and LN02
+npm run fieldrules   # table field properties; creates and deletes its customer
+npm run reports   # sample reports: Ctrl+K, request page, preview, PDF and Excel, inbox
+npm run excel     # Excel export and import from the customer list; needs python3 with openpyxl
+npm run enums   # extensible enums (with Fabrikam installed): "Fleet review" on card, list and filters
+npm run lifecycle   # metadata pages and page inspection (Ctrl+Alt+F1); needs customer C001
+npm run addresses   # tenant and environment in the URL, and public pages (with the samples)
 ```
 
-Las capturas quedan en `OUT` (por defecto `out/`, ignorado por git).
+Screenshots go to `OUT` (default `out/`, ignored by git).

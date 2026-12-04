@@ -4,16 +4,16 @@ using DotFoundry.Security;
 namespace Fabrikam.Vehicles;
 
 /// <summary>
-/// Un conjunto de permisos declarado en código: al instalar la extensión
-/// aparece en <c>/system/permission-sets</c> como conjunto del sistema y el administrador lo asigna a roles.
+/// A permission set declared in code: when the extension is installed it appears in <c>/system/permission-sets</c> as
+/// a system permission set and the administrator assigns it to roles.
 /// </summary>
 [PermissionSet("FLEET", "Fleet management")]
 public sealed class FleetPermissions : PermissionSetDefinition
 {
     protected override void Build(PermissionSetBuilder permissions)
     {
-        permissions.AllTables(TablePermission.All);     // las tablas de esta extensión (vehicle y la compañera de customer)
-        permissions.AllPages();                          // sus páginas
+        permissions.AllTables(TablePermission.All);     // this extension's tables (vehicle and the customer companion table)
+        permissions.AllPages();                          // its pages
         permissions.Table<Customer>(TablePermission.Read).Page<CustomerList>().Page<CustomerCard>();
     }
 }

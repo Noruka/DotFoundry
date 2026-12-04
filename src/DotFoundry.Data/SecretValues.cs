@@ -1,10 +1,10 @@
 namespace DotFoundry.Data;
 
 /// <summary>
-/// El cifrado de los campos <c>[Secret]</c> en la base de datos (03/12/2026, auditoría S-07): la columna guarda
-/// <c>dfs1:</c> seguido del texto protegido con las claves de Data Protection de la instancia (las mismas que las cookies,
-/// en <c>DOTFOUNDRY_KEYS_PATH</c>). El runtime le da las funciones al arrancar (<see cref="Use"/>); un valor sin el prefijo
-/// (uno guardado antes de marcar el campo) se lee tal cual y se cifra al volver a guardarse.
+/// Encryption of <c>[Secret]</c> fields in the database: the column stores
+/// <c>dfs1:</c> followed by the text protected with the instance's Data Protection keys (the same as the cookies,
+/// in <c>DOTFOUNDRY_KEYS_PATH</c>). The runtime supplies the functions at startup (<see cref="Use"/>); a value without the
+/// prefix (one saved before the field was marked) is read as is and encrypted when saved again.
 /// </summary>
 public static class SecretValues
 {
@@ -13,9 +13,9 @@ public static class SecretValues
     private static readonly List<(Func<string, string> Protect, Func<string, string> Unprotect)> Registered = [];
 
     /// <summary>
-    /// Las funciones de cifrado de la instancia (Data Protection, propósito fijo). Vale la última registrada que siga viva:
-    /// al desechar lo devuelto se quita (en las pruebas hay varios hosts en el mismo proceso, y uno ya cerrado tenía su
-    /// Data Protection desechado).
+    /// The instance's encryption functions (Data Protection, fixed purpose). The last registered one still alive wins:
+    /// disposing the returned object removes it (tests run several hosts in the same process, and a closed one has its
+    /// Data Protection disposed).
     /// </summary>
     public static IDisposable Use(Func<string, string> protect, Func<string, string> unprotect)
     {

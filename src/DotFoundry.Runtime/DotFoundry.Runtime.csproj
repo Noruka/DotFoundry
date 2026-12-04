@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <!-- Packaged for the test kit (DotFoundry.Testing): extensions do not reference it. -->
     <PackageId>DotFoundry.Runtime</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
     <RootNamespace>DotFoundry.Runtime</RootNamespace>
-    <Description>El runtime de la plataforma: registro de la plataforma, sesión, herramientas de sistema sobre entidades y Hangfire.</Description>
+    <Description>The platform runtime: platform registration, session, system tools over entities and Hangfire.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

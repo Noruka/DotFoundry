@@ -46,7 +46,7 @@ public class SchemaSynchronizerTests(PostgresFixture pg) : IClassFixture<Postgre
         await using (var v1 = pg.CreateContext(MetadataCompiler.Compile(DynamicAssembly.Compile("acme.online", V1))))
             await pg.Synchronizer(v1).SynchronizeAsync();
 
-        // v2: un índice en la tabla que ya existe y otra tabla con una relación hacia ella.
+        // v2: an index on the existing table and another table with a relation to it.
         const string v2Code = """
             [Table("customer"), Index(nameof(Name))] public class Customer : TableEntity
             {
@@ -81,7 +81,7 @@ public class SchemaSynchronizerTests(PostgresFixture pg) : IClassFixture<Postgre
             await v1.Database.ExecuteSqlRawAsync("insert into acme_two.customer (no, name, credit_limit, company_name, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values ('C1', 'Ana', 10, 'Main', gen_random_uuid(), now(), gen_random_uuid(), now(), gen_random_uuid())");
         }
 
-        // v2: la clase y la propiedad cambian de nombre (mismo nombre físico), name se amplía y aparece un campo obligatorio.
+        // v2: the class and property are renamed (same physical name), name grows and a mandatory field appears.
         const string v2Code = """
             [Table("customer")] public class Client : TableEntity
             {
@@ -110,7 +110,7 @@ public class SchemaSynchronizerTests(PostgresFixture pg) : IClassFixture<Postgre
         await using (var v1 = pg.CreateContext(MetadataCompiler.Compile(DynamicAssembly.Compile("acme.three", V1))))
             await pg.Synchronizer(v1).SynchronizeAsync();
 
-        // Se borra credit_limit, name se acorta y no cambia de tipo.
+        // credit_limit is dropped, name shrinks and does not change type.
         const string v2Code = """
             [Table("customer")] public class Customer : TableEntity
             {

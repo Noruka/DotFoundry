@@ -8,11 +8,11 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Lleva a <c>dotfoundry_security.permission_set</c> los conjuntos de permisos declarados en código (<c>[PermissionSet]</c>):
-/// se crean o actualizan por código, marcados como del
-/// sistema (no se editan ni se borran en pantalla), con una línea por tabla (<c>esquema.tabla</c>) y por página (el
-/// nombre del tipo). El administrador los asigna a roles. Un conjunto creado a mano con el mismo código no se toca: se
-/// avisa en el registro y el de la extensión no se publica hasta que se renombre uno de los dos.
+/// Brings the permission sets declared in code (<c>[PermissionSet]</c>) into <c>dotfoundry_security.permission_set</c>:
+/// they are created or updated by code, marked as system sets (not editable or deletable on screen), with one line per
+/// table (<c>schema.table</c>) and per page (the type name). The administrator assigns them to roles. A set created by
+/// hand with the same code is left untouched: a warning is logged and the extension's set is not published until one of
+/// the two is renamed.
 /// </summary>
 public sealed class PermissionSetSync(IServiceScopeFactory scopes, PermissionCache cache, ILogger<PermissionSetSync> logger) : IPermissionSetSync
 {
@@ -29,7 +29,7 @@ public sealed class PermissionSetSync(IServiceScopeFactory scopes, PermissionCac
             var set = existing.FirstOrDefault(s => s.Code == declared.Code);
             if (set is { IsSystem: false })
             {
-                logger.LogWarning("El conjunto de permisos {Code} ya existe creado a mano; el declarado por la extensión {Extension} no se publica.", declared.Code, declared.Extension.Id);
+                logger.LogWarning("Permission set {Code} already exists and was created by hand; the one declared by extension {Extension} is not published.", declared.Code, declared.Extension.Id);
                 continue;
             }
             var entries = Entries(declared).ToList();
@@ -58,10 +58,10 @@ public sealed class PermissionSetSync(IServiceScopeFactory scopes, PermissionCac
         if (!changed) return;
         await db.SaveChangesAsync(cancellationToken);
         cache.Invalidate();
-        logger.LogInformation("Conjuntos de permisos sincronizados desde el código: {Codes}.", string.Join(", ", codes));
+        logger.LogInformation("Permission sets synchronized from code: {Codes}.", string.Join(", ", codes));
     }
 
-    /// <summary>Las líneas de un conjunto declarado en código, como las guarda la base (también las usa el kit de pruebas).</summary>
+    /// <summary>The lines of a set declared in code, as the database stores them (also used by the test kit).</summary>
     public static IEnumerable<PermissionSetEntry> Entries(PermissionSetMetadata declared)
     {
         var indirect = declared.Indirect.ToDictionary(t => t.Table, t => t.Permission);

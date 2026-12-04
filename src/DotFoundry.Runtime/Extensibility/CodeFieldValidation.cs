@@ -5,8 +5,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// <see cref="IDataContext.ValidateAsync"/> (03/12/2026): el mismo camino que la ficha (<see cref="EventDispatcher.ValidateAsync"/>),
-/// pero en la transacción de quien llama y con su ejecución de extensión; sin ella (un contexto suelto), una nueva sobre el contexto.
+/// <see cref="IDataContext.ValidateAsync"/>: the same path as the card (<see cref="EventDispatcher.ValidateAsync"/>), but in
+/// the caller's transaction and extension execution; without one (a standalone context), a new one over the context.
 /// </summary>
 public sealed class CodeFieldValidation : IFieldValidation
 {

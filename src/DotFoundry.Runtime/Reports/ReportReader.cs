@@ -8,19 +8,18 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Reports;
 
-/// <summary>Límites de la lectura de un informe: cuántas filas como mucho (de todos los niveles) y el tamaño de cada lote.</summary>
+/// <summary>Report read limits: the maximum number of rows (across all items) and the batch size.</summary>
 public sealed record ReportLimits(int MaxRows = 100_000, int BatchSize = 1_000)
 {
-    /// <summary>Cuántas filas padre se enlazan en una consulta de un nivel hijo (el tamaño de su <c>IN</c>).</summary>
+    /// <summary>How many parent rows are linked in one child item query (the size of its <c>IN</c>).</summary>
     public int ParentBatch { get; init; } = 500;
 }
 
 /// <summary>
-/// Lee el dataset de un informe (13/11/2026) con <see cref="TableService"/>, así que valen los permisos de quien lo ejecuta,
-/// los campos calculados, <c>%me</c> y las tablas virtuales. Cada nivel de primer orden se lee por lotes ordenados por su
-/// clave; cada nivel hijo se lee con un <c>IN</c> sobre los campos del enlace para un lote de filas padre (no una consulta por
-/// fila) y se reparte en memoria. Después se calculan las columnas en C# y se quitan los padres sin filas en un nivel
-/// <c>RequiredByParent</c>.
+/// Reads a report dataset through <see cref="TableService"/>, so the caller's permissions, computed fields, <c>%me</c>
+/// and virtual tables all apply. Each top-level item is read in batches ordered by its key; each child item is read with
+/// an <c>IN</c> on the link fields for a batch of parent rows (not one query per row) and distributed in memory. Then
+/// the C# columns are computed and parents without rows in a <c>RequiredByParent</c> item are removed.
 /// </summary>
 public sealed class ReportReader(TableService tables, ReportLimits limits)
 {
@@ -43,7 +42,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
         data.RowCount = count;
     }
 
-    /// <summary>Lee los hijos de unas filas (y los de sus hijos) y devuelve las filas que quedan tras <c>RequiredByParent</c>.</summary>
+    /// <summary>Reads the children of some rows (and their children) and returns the rows left after <c>RequiredByParent</c>.</summary>
     private async Task<IReadOnlyList<ReportRow>> ChildrenAsync(ReportData data, ReportItemMetadata item, List<ReportRow> rows, Action<int> add, Func<int> count, CancellationToken cancellationToken)
     {
         IReadOnlyList<ReportRow> result = rows;
@@ -57,7 +56,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
                     var values = batch.Select(p => parentField.GetValue(p.Entity)).Where(v => v is not null).Distinct().Cast<object>().ToList();
                     filters.Add(new ListFilter(field.Key, ListOperator.In, values));
                 }
-                // Sin valores que enlazar (todas las filas padre con el campo vacío), no hay hijos que leer.
+                // No values to link (every parent row has the field empty), so there are no children to read.
                 var entities = child.Link.Count > 0 && filters.Any(f => f.Operator == ListOperator.In && f.Value is ICollection<object> { Count: 0 })
                     ? []
                     : await ReadAllAsync(child, filters, Condition(child, data.Options), null, count, cancellationToken);
@@ -78,7 +77,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
         return result;
     }
 
-    /// <summary>Todas las filas de un nivel que cumplen sus filtros, por lotes, sin pasar de <see cref="ReportLimits.MaxRows"/>.</summary>
+    /// <summary>All rows of an item that match its filters, in batches, up to <see cref="ReportLimits.MaxRows"/>.</summary>
     private async Task<List<TableEntity>> ReadAllAsync(ReportItemMetadata item, IReadOnlyList<ListFilter> filters, ListCondition? condition, int? take, Func<int> count, CancellationToken cancellationToken)
     {
         var rows = new List<TableEntity>();
@@ -96,7 +95,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
         return rows;
     }
 
-    /// <summary>Los filtros de la petición sobre un nivel (los campos que lo admiten con <c>RequestFilters</c>; el resto se ignora).</summary>
+    /// <summary>The request filters on an item (fields that allow it with <c>RequestFilters</c>; the rest are ignored).</summary>
     private static List<ListFilter> Filters(ReportItemMetadata item, ReportRequest request)
     {
         var filters = new List<ListFilter>();
@@ -109,7 +108,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
         return filters;
     }
 
-    /// <summary>Los <c>Where</c> del nivel unidos con Y, con las opciones como constante en los que las reciben.</summary>
+    /// <summary>The item's <c>Where</c> clauses joined with AND, with the options passed as a constant to those that take them.</summary>
     internal static ListCondition? Condition(ReportItemMetadata item, object options)
     {
         if (item.Where.Count == 0)
@@ -129,7 +128,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
         };
     }
 
-    /// <summary>Calcula las columnas en C# de unas filas, con el ámbito apuntando a cada una (para <c>Parent&lt;T&gt;()</c>).</summary>
+    /// <summary>Computes the C# columns of some rows, with the scope pointing at each one (for <c>Parent&lt;T&gt;()</c>).</summary>
     private static async Task ComputeAsync(ReportData data, IReadOnlyList<ReportRow> rows, CancellationToken cancellationToken)
     {
         if (rows.Count == 0 || rows[0].Item.Computed.Count == 0)
@@ -149,7 +148,7 @@ public sealed class ReportReader(TableService tables, ReportLimits limits)
         data.Current = null;
     }
 
-    /// <summary>La clave de reparto de un hijo: los valores del enlace, con el mismo texto a ambos lados.</summary>
+    /// <summary>A child's distribution key: the link values, rendered as the same text on both sides.</summary>
     private static string LinkKey(IEnumerable<object?> values)
         => string.Join('\u001f', values.Select(v => Convert.ToString(v is Enum e ? Convert.ToInt64(e, CultureInfo.InvariantCulture) : v is IExtensibleEnum x ? x.Ordinal : v, CultureInfo.InvariantCulture)));
 

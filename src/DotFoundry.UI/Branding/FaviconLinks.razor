@@ -1,10 +1,10 @@
 @using DotFoundry.UI.Services
 @inject Microsoft.Extensions.Options.IOptions<BrandingOptions> Branding
 @*
-    Los enlaces del icono de la pestaña en el <head> de la página anfitriona (25/11/2026; ver Favicon). Van con barra delante
-    porque la <base> de la página es el prefijo del entorno. Con un Favicon propio se usa solo ese (y su AppleTouchIcon);
-    sin él, el SVG dibujado con el icono de la marca y, para los navegadores que no leen SVG, el .ico y los PNG por defecto,
-    que solo se anuncian si el icono es el de DotFoundry (con otro icono no coincidirían).
+    The tab icon links in the host page's <head> (see Favicon). They start with a slash because the page's <base> is
+    the environment prefix. With a custom Favicon only that one is used (and its AppleTouchIcon); without it, the SVG
+    drawn with the brand icon and, for browsers that do not read SVG, the default .ico and PNGs, which are only
+    announced if the icon is DotFoundry's (with another icon they would not match).
 *@
 @if (Branding.Value.Favicon is { Length: > 0 } own)
 {

@@ -5,10 +5,10 @@
 @inject WidgetNavigation Navigation
 
 @*
-    Gráfico: los grupos de la tabla (contados o sumados) en un gráfico de barras (apiladas o no), barras horizontales,
-    línea, área, tarta o anillo de Blueprint; los grupos pueden ser periodos de una fecha (13/11/2026) y llevar series.
-    Pulsar un tramo abre la lista filtrada por ese grupo o periodo y su serie (además de los filtros fijos del widget). El
-    alto sigue al tamaño del widget en la rejilla.
+    Chart: the table's groups (counted or summed) in a Blueprint bar (stacked or not), horizontal bar, line, area, pie
+    or donut chart; groups can be periods of a date and carry series. Clicking a segment opens the list filtered by
+    that group or period and its series (on top of the widget's fixed filters). The height follows the widget's size
+    in the grid.
 *@
 @if (_error is not null)
 {
@@ -72,8 +72,8 @@ else
 
 @code {
     /// <summary>
-    /// Un punto del gráfico con los nombres de propiedad que leen las series (DataKey y NameKey). Blueprint lee las
-    /// propiedades por reflexión (un diccionario no le vale), así que cada serie es una propiedad fija: S0…S7.
+    /// A chart point with the property names the series read (DataKey and NameKey). Blueprint reads properties by
+    /// reflection (a dictionary does not work), so each series is a fixed property: S0…S7.
     /// </summary>
     public sealed class ChartPoint
     {
@@ -134,7 +134,7 @@ else
                 return;
             }
             _data = await Data.ChartDataAsync(Widget);
-            // Sin filas en ningún tramo no hay nada que dibujar; por periodo, en cambio, los tramos vacíos son la gráfica.
+            // With no rows in any segment there is nothing to draw; by period, though, empty segments are the chart.
             if (Widget.Layout.GroupPeriod is null && _data.Categories.Count == 0)
             {
                 _points = [];
@@ -155,7 +155,9 @@ else
 
     private static string Label(object? key) => key is null ? T("(empty)") : FieldDisplay.Text(key);
 
-    /// <summary>Pulsar un tramo abre la lista filtrada por su grupo (o su periodo) y, con series, por la serie pulsada.</summary>
+    /// <summary>
+    /// Clicking a segment opens the list filtered by its group (or period) and, with series, by the clicked series.
+    /// </summary>
     private void Open(ChartClickEventArgs e)
     {
         if (Editing || Widget.Layout.GroupBy is not { } groupBy || e.DataIndex < 0)

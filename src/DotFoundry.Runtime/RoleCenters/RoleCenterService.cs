@@ -5,21 +5,21 @@ using DotFoundry.Metadata;
 
 namespace DotFoundry.Runtime.RoleCenters;
 
-/// <summary>El inicio de un usuario: su perfil (asignado o el por defecto) y el Role Center que abre.</summary>
+/// <summary>A user's home: their profile (assigned or the default) and the Role Center it opens.</summary>
 public sealed record ResolvedRoleCenter(Profile? Profile, RoleCenterMetadata? RoleCenter, bool IsAssigned);
 
 /// <summary>
-/// Lo que necesita la página de inicio: resolver el Role Center del usuario, crear los perfiles que declaran las
-/// extensiones instaladas, cambiar el perfil propio y guardar, leer o restaurar la disposición de widgets por usuario.
+/// What the home page needs: resolving the user's Role Center, creating the profiles declared by installed extensions,
+/// changing one's own profile, and saving, reading or restoring the per-user widget layout.
 /// </summary>
 public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> factory, IMetadataModelProvider models)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>
-    /// Perfil y Role Center del usuario. Antes crea los perfiles que faltan (los <c>[Profile]</c> de los Role Centers del
-    /// modelo vigente), de modo que una extensión recién instalada aparece sin reiniciar. Si el usuario no tiene perfil,
-    /// el por defecto; si ningún perfil es por defecto, el primero; si no hay perfiles, el primer Role Center del modelo.
+    /// The user's profile and Role Center. It first creates missing profiles (the <c>[Profile]</c> attributes of the Role
+    /// Centers in the current model), so a newly installed extension shows up without a restart. Without a user profile,
+    /// the default one; if no profile is the default, the first one; if there are no profiles, the model's first Role Center.
     /// </summary>
     public async Task<ResolvedRoleCenter> ResolveAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -43,14 +43,14 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
         return await context.Set<Profile>().AsNoTracking().OrderBy(p => p.Caption).ToListAsync(cancellationToken);
     }
 
-    /// <summary>El perfil asignado a cada usuario (los que no están en el diccionario tienen el perfil por defecto).</summary>
+    /// <summary>The profile assigned to each user (users missing from the dictionary have the default profile).</summary>
     public async Task<IReadOnlyDictionary<Guid, string>> ListUserProfilesAsync(CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         return await context.Set<UserProfile>().AsNoTracking().ToDictionaryAsync(u => u.UserId, u => u.ProfileCode, cancellationToken);
     }
 
-    /// <summary>Borra lo que un usuario tenía en el inicio (su perfil y sus disposiciones), al borrar el usuario.</summary>
+    /// <summary>Deletes a user's home data (profile and layouts) when the user is deleted.</summary>
     public Task ForgetUserAsync(Guid userId, CancellationToken cancellationToken = default)
         => UnitOfWorkScope.RunAsync(factory, async context =>
         {
@@ -58,7 +58,7 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
             context.RemoveRange(await context.Set<RoleCenterUserLayout>().Where(l => l.UserId == userId).ToListAsync(cancellationToken));
         }, cancellationToken);
 
-    /// <summary>Asigna un perfil al usuario (o null para volver al perfil por defecto).</summary>
+    /// <summary>Assigns a profile to the user (or null to go back to the default profile).</summary>
     public Task SetUserProfileAsync(Guid userId, string? profileCode, CancellationToken cancellationToken = default)
         => UnitOfWorkScope.RunAsync(factory, async context =>
         {
@@ -77,8 +77,8 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
         }, cancellationToken);
 
     /// <summary>
-    /// Los widgets del usuario en ese Role Center: su disposición guardada o, si no tiene, la por defecto. Un widget guardado
-    /// que ya no exista (su extensión se desinstaló) se omite. Devuelve también si la disposición es la propia del usuario.
+    /// The user's widgets on that Role Center: their saved layout or, if none, the default one. A saved widget that no
+    /// longer exists (its extension was uninstalled) is skipped. Also returns whether the layout is the user's own.
     /// </summary>
     public async Task<(IReadOnlyList<RoleCenterWidget> Widgets, bool IsCustom)> GetLayoutAsync(Guid userId, RoleCenterMetadata roleCenter, CancellationToken cancellationToken = default)
     {
@@ -98,7 +98,7 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
         return (widgets, true);
     }
 
-    /// <summary>Guarda la disposición del usuario para ese Role Center (crea o sustituye la fila).</summary>
+    /// <summary>Saves the user's layout for that Role Center (creates or replaces the row).</summary>
     public Task SaveLayoutAsync(Guid userId, RoleCenterMetadata roleCenter, IReadOnlyList<WidgetSlot> slots, CancellationToken cancellationToken = default)
         => UnitOfWorkScope.RunAsync(factory, async context =>
         {
@@ -110,7 +110,7 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
                 row.Layout = json;
         }, cancellationToken);
 
-    /// <summary>Vuelve a la disposición por defecto del Role Center: borra la del usuario.</summary>
+    /// <summary>Goes back to the Role Center's default layout by deleting the user's.</summary>
     public Task ResetLayoutAsync(Guid userId, RoleCenterMetadata roleCenter, CancellationToken cancellationToken = default)
         => UnitOfWorkScope.RunAsync(factory, async context =>
         {
@@ -119,9 +119,9 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
         }, cancellationToken);
 
     /// <summary>
-    /// Crea en <c>dotfoundry.profile</c> los perfiles declarados con <c>[Profile]</c> que aún no existen. Las filas que ya están no
-    /// se tocan (el administrador puede haberlas cambiado). Solo un perfil queda por defecto: el primero que lo pide si no
-    /// hay ninguno; si ninguno lo pide y no hay ninguno, el primero creado.
+    /// Creates in <c>dotfoundry.profile</c> the profiles declared with <c>[Profile]</c> that do not exist yet. Existing rows
+    /// are left alone (the administrator may have changed them). Only one profile stays the default: the first that asks
+    /// for it if there is none; if none asks and there is none, the first one created.
     /// </summary>
     public async Task EnsureProfilesAsync(MetadataModel model, CancellationToken cancellationToken = default)
     {

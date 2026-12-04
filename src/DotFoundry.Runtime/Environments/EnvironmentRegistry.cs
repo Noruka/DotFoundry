@@ -11,15 +11,16 @@ using DotFoundry.Runtime.Extensions;
 namespace DotFoundry.Runtime.Environments;
 
 /// <summary>
-/// Los entornos cargados en este proceso. El plano de control (clientes y entornos) vive en la base de datos de la cadena de
-/// conexión configurada; cada entorno de cliente es otra base de datos del mismo servidor, registrada en
-/// <c>dotfoundry_control.environment</c>. Al arrancar se cargan los activos; el aprovisionador añade o quita los que crea o borra.
+/// The environments loaded in this process. The control plane (customers and environments) lives in the database of the
+/// configured connection string; each customer environment is another database on the same server, registered in
+/// <c>dotfoundry_control.environment</c>. Active ones are loaded at startup; the provisioner adds or removes the ones it
+/// creates or deletes.
 /// </summary>
 public sealed class EnvironmentRegistry : IDisposable
 {
     private IDisposable? _secrets;
 
-    /// <summary>Quita su cifrado de los campos <c>[Secret]</c> (el contenedor lo desecha al cerrar el host).</summary>
+    /// <summary>Unhooks the <c>[Secret]</c> field encryption (the container disposes this when the host shuts down).</summary>
     public void Dispose() => _secrets?.Dispose();
 
     private readonly PlatformOptions _options;
@@ -36,7 +37,7 @@ public sealed class EnvironmentRegistry : IDisposable
         _loggers = loggers;
         _logger = loggers.CreateLogger<EnvironmentRegistry>();
         ControlConnectionString = controlConnectionString;
-        // Los campos [Secret] (03/12/2026, auditoría S-07) se cifran con las claves de Data Protection de la instancia.
+        // [Secret] fields are encrypted with the instance's Data Protection keys.
         using (var scope = scopes.CreateScope())
             if (scope.ServiceProvider.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>() is { } protection)
             {
@@ -48,18 +49,19 @@ public sealed class EnvironmentRegistry : IDisposable
             [typeof(ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly, .. options.SystemExtensions], scopes, loggers);
     }
 
-    /// <summary>Cadena de conexión del plano de control; también es la conexión de administrador con la que se crean y borran bases de datos.</summary>
+    /// <summary>Control plane connection string; also the administrator connection used to create and drop databases.</summary>
     public string ControlConnectionString { get; }
 
-    /// <summary>El plano de control como entorno: clientes, entornos y Hangfire.</summary>
+    /// <summary>The control plane as an environment: customers, environments and Hangfire.</summary>
     public EnvironmentRuntime ControlPlane { get; }
 
-    /// <summary>Los entornos de cliente cargados, ordenados por nombre.</summary>
+    /// <summary>The loaded customer environments, ordered by name.</summary>
     public IReadOnlyList<EnvironmentRuntime> Environments => _environments.Values.OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
 
     /// <summary>
-    /// El entorno al que entra una sesión que no ha elegido ninguno: el llamado <see cref="PlatformOptions.DefaultEnvironmentName"/>
-    /// si existe; si no, el primer entorno de producción; si no hay ninguno, el plano de control.
+    /// The environment a session enters when it has not chosen one: the one named
+    /// <see cref="PlatformOptions.DefaultEnvironmentName"/> if it exists; otherwise the first production environment; if there
+    /// is none, the control plane.
     /// </summary>
     public EnvironmentRuntime Default =>
         Find(_options.DefaultEnvironmentName)
@@ -67,7 +69,7 @@ public sealed class EnvironmentRegistry : IDisposable
         ?? Environments.FirstOrDefault()
         ?? ControlPlane;
 
-    /// <summary>Un entorno cargado por su nombre (también el plano de control), o null.</summary>
+    /// <summary>A loaded environment by name (including the control plane), or null.</summary>
     public EnvironmentRuntime? Find(string? name)
     {
         if (string.IsNullOrEmpty(name)) return null;
@@ -75,7 +77,7 @@ public sealed class EnvironmentRegistry : IDisposable
         return _environments.GetValueOrDefault(name);
     }
 
-    /// <summary>Al arrancar: prepara el plano de control y carga los entornos activos (uno que falle se registra y se salta).</summary>
+    /// <summary>At startup: prepares the control plane and loads the active environments (one that fails is recorded and skipped).</summary>
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
         await ControlPlane.InitializeAsync(_scopes, cancellationToken);
@@ -93,8 +95,8 @@ public sealed class EnvironmentRegistry : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                // Cualquier fallo de un entorno (base de datos, esquema, metadatos o código de una extensión) lo deja fuera
-                // a él solo: el resto arranca y el centro de administración enseña el motivo (03/12/2026).
+                // Any failure of an environment (database, schema, metadata or extension code) excludes only that environment: the rest
+                // start and the admin center shows the reason.
                 _failures[environment.Name] = ex.GetBaseException().Message;
                 _logger.LogError(ex, "Environment {Environment} could not be loaded and is skipped.", environment.Name);
             }
@@ -105,15 +107,15 @@ public sealed class EnvironmentRegistry : IDisposable
     private readonly ConcurrentDictionary<string, string> _failures = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Por qué no se cargó un entorno activo al arrancar (o al registrarlo), o null si está cargado o no se intentó. Lo
-    /// enseña el centro de administración (03/12/2026).
+    /// Why an active environment was not loaded at startup (or when registered), or null if it is loaded or was not
+    /// attempted. Shown by the admin center.
     /// </summary>
     public string? FailureOf(string name) => _failures.GetValueOrDefault(name);
 
-    /// <summary>Los entornos activos que no se pudieron cargar, con el motivo (para la salud y el centro de administración).</summary>
+    /// <summary>The active environments that could not be loaded, with the reason (for health and the admin center).</summary>
     public IReadOnlyDictionary<string, string> FailedEnvironments => _failures;
 
-    /// <summary>Carga un entorno (sincroniza su esquema y sus paquetes instalados) y lo deja disponible para las sesiones.</summary>
+    /// <summary>Loads an environment (synchronizes its schema and installed packages) and makes it available to sessions.</summary>
     public async Task<EnvironmentRuntime> RegisterAsync(TenantEnvironment environment, CancellationToken cancellationToken = default)
     {
         var runtime = _environments.GetOrAdd(environment.Name, name => new EnvironmentRuntime(name, environment.Type, environment.CustomerCode,
@@ -132,7 +134,7 @@ public sealed class EnvironmentRegistry : IDisposable
         return runtime;
     }
 
-    /// <summary>Quita un entorno de las sesiones (antes de borrar su base de datos) y cierra sus conexiones agrupadas.</summary>
+    /// <summary>Removes an environment from sessions (before dropping its database) and closes its pooled connections.</summary>
     public void Remove(string name)
     {
         if (_environments.TryRemove(name, out var runtime))
@@ -140,10 +142,10 @@ public sealed class EnvironmentRegistry : IDisposable
     }
 
     /// <summary>
-    /// La conexión de un entorno: la del plano de control apuntando a otra base de datos del mismo servidor. Cada entorno
-    /// tiene su grupo de conexiones; sin tamaño en la cadena, como mucho <see cref="PlatformOptions.EnvironmentMaxPoolSize"/>
-    /// (03/12/2026, hallazgo 11 del informe de solidez: con el valor por defecto de Npgsql, 100, dos entornos ocupados ya
-    /// agotaban las 100 conexiones de PostgreSQL).
+    /// An environment's connection: the control plane's pointing to another database on the same server. Each environment has
+    /// its own connection pool; without a size in the connection string, at most
+    /// <see cref="PlatformOptions.EnvironmentMaxPoolSize"/> (with Npgsql's default of 100, two busy environments already
+    /// exhausted PostgreSQL's 100 connections).
     /// </summary>
     public string ConnectionStringFor(string databaseName)
     {

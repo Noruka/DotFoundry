@@ -1,12 +1,10 @@
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Campo de texto que guarda el código de un usuario de la plataforma
-/// (punto 11 del plan SaaS, 15/10/2026): el comercial de una cuenta, el usuario de un agente. La
-/// ficha lo edita con un desplegable de usuarios, al validar se comprueba que el usuario existe (y se pasa a mayúsculas)
-/// y un filtro <c>%me</c> sobre él es «yo» (<see cref="Extensions.ICurrentUser.UserCode"/>). También en un campo
-/// calculado que trae un código de usuario de otra tabla. En un campo que no es texto, o con <c>[TableRelation]</c>, es
-/// el error <c>DF0087</c>.
+/// Text field that stores the code of a platform user: the salesperson of an account, the user of an agent. The card
+/// edits it with a user dropdown, validation checks that the user exists (and uppercases it), and a <c>%me</c> filter
+/// on it means "me" (<see cref="Extensions.ICurrentUser.UserCode"/>). Also valid on a FlowField that brings a user code
+/// from another table. On a non-text field, or together with <c>[TableRelation]</c>, it is error <c>DF0087</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class UserCodeAttribute : Attribute;

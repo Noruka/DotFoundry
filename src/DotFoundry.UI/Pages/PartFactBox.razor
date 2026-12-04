@@ -2,17 +2,17 @@
 @inject TableService Tables
 
 @*
-    Un FactBox (CardPart) colocado en el contenido de una página (25/11/2026): sobre la misma tabla que su registro de
-    origen, muestra ese registro; sobre otra, el primero que cumple el enlace, leído una vez por registro de origen.
+    A FactBox (CardPart) placed in a page's content: on the same table as its source record, it shows that record; on
+    another table, the first one matching the link, read once per source record.
 *@
 <FactBoxView Page="Page" Entity="_shown" Empty="@T("No related row")" />
 
 @code {
-    /// <summary>La página del FactBox.</summary>
+    /// <summary>The FactBox page.</summary>
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
-    /// <summary>El registro que sigue: el de la página anfitriona o la fila elegida en otra subpágina.</summary>
+    /// <summary>The record it follows: the host page's, or the row selected in another subpage.</summary>
     [Parameter, EditorRequired] public TableEntity Record { get; set; } = null!;
-    /// <summary>La tabla de <see cref="Record"/>.</summary>
+    /// <summary>The table of <see cref="Record"/>.</summary>
     [Parameter, EditorRequired] public TableMetadata RecordTable { get; set; } = null!;
     [Parameter] public IReadOnlyList<PartLink> Links { get; set; } = [];
 

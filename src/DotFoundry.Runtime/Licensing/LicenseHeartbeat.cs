@@ -11,11 +11,10 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Licensing;
 
 /// <summary>
-/// La comprobación de licencias de los entornos (24/11/2026):
-/// envía al licenciador las extensiones instaladas del entorno, guarda su respuesta en
-/// <c>dotfoundry_control.environment_license</c> y abre o cierra el periodo de gracia sin licencia base. Corre cada día para
-/// todos los entornos, al instalar una extensión, al crear o copiar un entorno y con la acción «Check licenses now».
-/// Sin licenciador registrado no hace nada. Singleton.
+/// The environments' license check: sends the environment's installed extensions to the license checker, stores its
+/// response in <c>dotfoundry_control.environment_license</c> and opens or closes the grace period without a base
+/// license. Runs daily for every environment, when an extension is installed, when an environment is created or
+/// copied, and with the "Check licenses now" action. Does nothing without a registered license checker. Singleton.
 /// </summary>
 public sealed class LicenseHeartbeat(
     EnvironmentRegistry registry,
@@ -32,10 +31,10 @@ public sealed class LicenseHeartbeat(
 
     private readonly ILicenseChecker? _checker = checkers.LastOrDefault();
 
-    /// <summary>Si hay licenciador registrado.</summary>
+    /// <summary>Whether a license checker is registered.</summary>
     public bool IsEnabled => _checker is not null;
 
-    /// <summary>Comprueba todos los entornos de cliente cargados (el job diario).</summary>
+    /// <summary>Checks all loaded customer environments (the daily job).</summary>
     [Hangfire.AutomaticRetry(Attempts = 0)]
     public async Task CheckAllAsync(CancellationToken cancellationToken)
     {
@@ -44,7 +43,7 @@ public sealed class LicenseHeartbeat(
             await CheckAsync(runtime.Name, cancellationToken);
     }
 
-    /// <summary>Comprueba un entorno. Un fallo queda en <see cref="EnvironmentLicense.LastError"/> y se sigue con la última respuesta válida.</summary>
+    /// <summary>Checks one environment. A failure is stored in <see cref="EnvironmentLicense.LastError"/> and the last valid response stays in effect.</summary>
     [Hangfire.AutomaticRetry(Attempts = 0)]
     public async Task<EnvironmentLicenseSnapshot> CheckAsync(string environmentName, CancellationToken cancellationToken)
     {
@@ -101,8 +100,7 @@ public sealed class LicenseHeartbeat(
     }
 
     /// <summary>
-    /// Borra los entornos cuyo periodo de gracia sin licencia base ya pasó (Shiruka, 24/11/2026). El job diario, después de
-    /// la comprobación.
+    /// Deletes the environments whose grace period without a base license has expired. The daily job, after the check.
     /// </summary>
     [Hangfire.AutomaticRetry(Attempts = 0)]
     public async Task SweepGraceAsync(CancellationToken cancellationToken)
@@ -124,9 +122,9 @@ public sealed class LicenseHeartbeat(
     }
 
     /// <summary>
-    /// El nuevo fin del periodo de gracia: se abre (si no lo estaba) cuando el licenciador dice que la licencia base venció
-    /// o se bloqueó, se cierra cuando vuelve a valer y no cambia si no hay licencia base o el estado aún no está decidido
-    /// (pendiente): un fallo del licenciador no debe borrar un entorno.
+    /// The new end of the grace period: it opens (if not already open) when the license checker reports the base license
+    /// expired or blocked, closes when it is valid again, and does not change when there is no base license or the status
+    /// is still undecided (pending): a license checker failure must never delete an environment.
     /// </summary>
     public static DateTimeOffset? GraceUntil(DateTimeOffset? current, LicenseStatus? baseStatus, DateTimeOffset now, int graceDays) => baseStatus switch
     {
@@ -146,7 +144,7 @@ public sealed class LicenseHeartbeat(
             : found.Status;
     }
 
-    /// <summary>Lo que se envía de un entorno: su cliente, si es sandbox, las extensiones instaladas que no son del sistema y sus empresas.</summary>
+    /// <summary>What is sent for an environment: its customer, whether it is a sandbox, its non-system installed extensions and its companies.</summary>
     private async Task<LicenseCheckRequest> RequestAsync(EnvironmentRuntime runtime, CancellationToken cancellationToken)
     {
         var system = new HashSet<System.Reflection.Assembly>(platform.SystemExtensions) { typeof(Extensions.ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly };
@@ -165,8 +163,8 @@ public sealed class LicenseHeartbeat(
     }
 
     /// <summary>
-    /// Encola la comprobación de un entorno si hay licenciador: después de instalar o desinstalar una extensión y de crear o
-    /// copiar un entorno, para no esperar al latido diario.
+    /// Enqueues an environment's check if there is a license checker: after installing or uninstalling an extension and after
+    /// creating or copying an environment, so it does not wait for the daily heartbeat.
     /// </summary>
     public static void Enqueue(IServiceProvider services, string environment)
     {
@@ -174,13 +172,13 @@ public sealed class LicenseHeartbeat(
             services.GetService<IBackgroundJobClient>()?.Enqueue<LicenseJobs>(job => job.CheckAsync(environment, CancellationToken.None));
     }
 
-    /// <summary>El texto del estado para avisos: «Trial until 30/11/2026».</summary>
+    /// <summary>The status text for notifications: "Trial until 30/11/2026".</summary>
     public static string Describe(ExtensionLicense license) => license.ValidUntil is { } until && license.Status is LicenseStatus.Trial or LicenseStatus.Free
         ? T("{0} until {1:d}", T(license.Status.ToString()), until)
         : T(license.Status.ToString());
 }
 
-/// <summary>Los jobs del licenciamiento para Hangfire: la comprobación de un entorno, en la cola de entornos.</summary>
+/// <summary>Licensing jobs for Hangfire: an environment's check, on the environments queue.</summary>
 public sealed class LicenseJobs(LicenseHeartbeat heartbeat)
 {
     [Hangfire.Queue(EnvironmentJobs.Queue), Hangfire.AutomaticRetry(Attempts = 0)]

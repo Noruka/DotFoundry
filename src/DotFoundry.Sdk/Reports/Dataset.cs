@@ -5,8 +5,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Reports;
 
 /// <summary>
-/// El dataset de un informe: los niveles de primer orden (<see cref="Item{T}"/>), cada uno con sus hijos. Cada tabla sale
-/// una sola vez en el dataset, así los diseños la nombran por su tipo (<c>DF0251</c>).
+/// A report's dataset: the top-level data items (<see cref="Item{T}"/>), each with its children. Each table appears only
+/// once in the dataset, so layouts refer to it by its type (<c>DF0251</c>).
 /// </summary>
 public sealed class DatasetBuilder<TOptions> where TOptions : class
 {
@@ -14,7 +14,7 @@ public sealed class DatasetBuilder<TOptions> where TOptions : class
 
     internal DatasetBuilder() { }
 
-    /// <summary>Un nivel de primer orden: todas las filas de la tabla que cumplen sus filtros, como un dataitem sin enlace.</summary>
+    /// <summary>A top-level data item: all rows of the table that match its filters, with no link.</summary>
     public DataItemBuilder<TOptions, T> Item<T>() where T : TableEntity
     {
         var item = new DataItemBuilder<TOptions, T>(null);
@@ -31,8 +31,8 @@ internal interface IDataItemBuilder
 }
 
 /// <summary>
-/// Un nivel del dataset sobre la tabla <typeparamref name="T"/>. Cada método devuelve el mismo
-/// nivel para encadenar; <see cref="Item{TChild}"/> devuelve el nivel hijo.
+/// A dataset data item over the table <typeparamref name="T"/>. Each method returns the same item for chaining;
+/// <see cref="Item{TChild}"/> returns the child item.
 /// </summary>
 public sealed class DataItemBuilder<TOptions, T> : IDataItemBuilder where TOptions : class where T : TableEntity
 {
@@ -49,43 +49,42 @@ public sealed class DataItemBuilder<TOptions, T> : IDataItemBuilder where TOptio
 
     internal DataItemBuilder(LambdaExpression? link) => _link = link;
 
-    /// <summary>Filtro fijo en LINQ; se traduce a SQL.</summary>
+    /// <summary>Fixed filter in LINQ; translated to SQL.</summary>
     public DataItemBuilder<TOptions, T> Where(Expression<Func<T, bool>> condition) { _where.Add(condition); return this; }
 
-    /// <summary>Filtro que depende de las opciones de la petición (<c>(o, e) =&gt; e.PostingDate &gt;= o.From</c>); se traduce a SQL.</summary>
+    /// <summary>Filter that depends on the request options (<c>(o, e) =&gt; e.PostingDate &gt;= o.From</c>); translated to SQL.</summary>
     public DataItemBuilder<TOptions, T> Where(Expression<Func<TOptions, T, bool>> condition) { _where.Add(condition); return this; }
 
     /// <summary>
-    /// Campos que el usuario puede filtrar en la petición con la sintaxis de filtros, como <c>RequestFilterFields</c>: salen en la
-    /// pestaña de filtros del nivel y en la dirección (<c>?Customer.No=C0001</c>).
+    /// Fields the user can filter on the request page in filter syntax: they appear on the data item's filter tab and in
+    /// the address (<c>?Customer.No=C0001</c>).
     /// </summary>
     public DataItemBuilder<TOptions, T> RequestFilters(params Expression<Func<T, object?>>[] fields) { _requestFilters.AddRange(fields); return this; }
 
-    /// <summary>Orden de las filas del nivel; se puede llamar varias veces (el primero manda). Sin orden, por la clave primaria.</summary>
+    /// <summary>Order of the data item's rows; can be called several times (the first one takes precedence). Without it, by primary key.</summary>
     public DataItemBuilder<TOptions, T> OrderBy(Expression<Func<T, object?>> field, bool descending = false) { _orderBy.Add((field, descending)); return this; }
 
-    /// <summary>Como mucho tantas filas del nivel (por cada fila del padre en un nivel hijo).</summary>
+    /// <summary>At most this many rows of the data item (per parent row in a child item).</summary>
     public DataItemBuilder<TOptions, T> Take(int rows) { _take = rows; return this; }
 
-    /// <summary>Caption del nivel en los diseños por defecto (el título de su tabla o de su hoja); por defecto, el de la tabla.</summary>
+    /// <summary>Caption of the data item in the default layouts (the title of its table or sheet); by default, the table's.</summary>
     public DataItemBuilder<TOptions, T> Caption(string caption) { _caption = caption; return this; }
 
     /// <summary>
-    /// Las columnas del nivel en los diseños por defecto y en «todas las columnas» de un diseño propio, en ese orden. Sin
-    /// declararlas: los campos de la tabla que no son de sistema, archivos ni obsoletos, y después las calculadas.
+    /// The data item's columns in the default layouts and in "all columns" of a custom layout, in that order. If not
+    /// declared: the table's fields that are not system, file or obsolete fields, followed by the computed ones.
     /// </summary>
     public DataItemBuilder<TOptions, T> Columns(params Expression<Func<T, object?>>[] fields) { _columns.AddRange(fields); return this; }
 
     /// <summary>
-    /// Una fila del padre sale solo si tiene filas en este nivel (aquí se declara en
-    /// el hijo, que es quien lo decide).
+    /// A parent row is printed only if it has rows in this data item (declared on the child, which is what decides it).
     /// </summary>
     public DataItemBuilder<TOptions, T> RequiredByParent(bool required = true) { _printOnlyIfDetail = required; return this; }
 
     /// <summary>
-    /// Una columna calculada en C# para cada fila: su tipo
-    /// es el que devuelve la función, y así se pinta y se exporta (un <c>int</c> sale como número en Excel). Los diseños la
-    /// nombran por <paramref name="name"/>, que es también su caption.
+    /// A column computed in C# for each row: its type is the function's return type, and it is rendered and exported as
+    /// such (an <c>int</c> becomes a number in Excel). Layouts refer to it by <paramref name="name"/>, which is also its
+    /// caption.
     /// </summary>
     public DataItemBuilder<TOptions, T> Compute<TValue>(string name, Func<T, TValue> value)
     {
@@ -93,7 +92,7 @@ public sealed class DataItemBuilder<TOptions, T> : IDataItemBuilder where TOptio
         return this;
     }
 
-    /// <summary>Como <see cref="Compute{TValue}(string, Func{T, TValue})"/>, con las opciones de la petición.</summary>
+    /// <summary>Like <see cref="Compute{TValue}(string, Func{T, TValue})"/>, with the request options.</summary>
     public DataItemBuilder<TOptions, T> Compute<TValue>(string name, Func<TOptions, T, TValue> value)
     {
         _computed.Add(new ReportComputeLayout(name, typeof(TValue), (scope, row) => value((TOptions)scope.OptionsObject, (T)row), null));
@@ -101,8 +100,8 @@ public sealed class DataItemBuilder<TOptions, T> : IDataItemBuilder where TOptio
     }
 
     /// <summary>
-    /// Una columna calculada que necesita datos (<see cref="ReportScope.Data"/>, la fila del padre, quién ejecuta). Su tipo es el
-    /// del <c>Task</c> que devuelve. Se calcula fila a fila: para muchas filas, mejor un FlowField o un nivel hijo.
+    /// A computed column that needs data (<see cref="ReportScope.Data"/>, the parent row, who runs it). Its type is that
+    /// of the returned <c>Task</c>. It is computed row by row: for many rows, prefer a FlowField or a child data item.
     /// </summary>
     public DataItemBuilder<TOptions, T> ComputeAsync<TValue>(string name, Func<ReportScope<TOptions>, T, Task<TValue>> value)
     {
@@ -111,9 +110,9 @@ public sealed class DataItemBuilder<TOptions, T> : IDataItemBuilder where TOptio
     }
 
     /// <summary>
-    /// Un nivel hijo, enlazado con este por igualdades de campos (<c>(c, e) =&gt; e.CustomerNo == c.No</c>, como
-    /// <c>DataItemLink</c>): por cada fila de este nivel, las filas del hijo que cumplen el enlace. El motor las lee en lotes,
-    /// una consulta por lote de filas del padre.
+    /// A child data item, linked to this one by field equalities (<c>(c, e) =&gt; e.CustomerNo == c.No</c>): for each row
+    /// of this item, the child rows that match the link. The engine reads them in batches, one query per batch of parent
+    /// rows.
     /// </summary>
     public DataItemBuilder<TOptions, TChild> Item<TChild>(Expression<Func<T, TChild, bool>> link) where TChild : TableEntity
     {
@@ -127,8 +126,8 @@ public sealed class DataItemBuilder<TOptions, T> : IDataItemBuilder where TOptio
 }
 
 /// <summary>
-/// Un nivel del dataset tal como se declaró. Las expresiones las analiza el compilador de metadatos (<c>DF0251</c>, <c>DF0254</c>)
-/// y el motor las traduce a SQL.
+/// A dataset data item as declared. The expressions are analyzed by the metadata compiler (<c>DF0251</c>,
+/// <c>DF0254</c>) and translated to SQL by the engine.
 /// </summary>
 public sealed record DataItemLayout(
     Type EntityType,
@@ -144,12 +143,12 @@ public sealed record DataItemLayout(
     bool RequiredByParent);
 
 /// <summary>
-/// Una columna calculada: su nombre (y caption), el tipo que devuelve y la función, síncrona o asíncrona. Las funciones reciben
-/// el ámbito del informe y la fila.
+/// A computed column: its name (and caption), its return type and the function, synchronous or asynchronous. The
+/// functions receive the report scope and the row.
 /// </summary>
 public sealed record ReportComputeLayout(string Name, Type ValueType, Func<ReportScope, object, object?>? Value, Func<ReportScope, object, Task<object?>>? ValueAsync);
 
-/// <summary>Una columna de un diseño: un campo de una tabla del dataset o una columna calculada de su nivel (por nombre).</summary>
+/// <summary>A layout column: a field of a dataset table or a computed column of its data item (by name).</summary>
 public sealed record ReportColumnRef(Type EntityType, PropertyInfo? Property, string? Computed)
 {
     public static ReportColumnRef Of(Type entityType, LambdaExpression field) => new(entityType, ReportExpressions.Property(field, entityType), null);

@@ -1,18 +1,18 @@
 /*
-  Tema «Ember» de DotFoundry para Blazor Blueprint (25/11/2026).
+  DotFoundry "Ember" theme for Blazor Blueprint.
 
-  Blazor Blueprint no trae colores: sus componentes leen variables CSS (el sistema de shadcn/ui) que la aplicación
-  define en :root (modo claro) y en .dark (modo oscuro; la clase la pone ThemeService en <html>). Este archivo se carga
-  ANTES de blazorblueprint.css, como pide la guía de temas (https://blazorblueprintui.com/docs/theming). Es compatible
-  con los temas de tweakcn.com y ui.shadcn.com/themes: para cambiar el aspecto basta con pegar aquí otro juego de
-  variables. Colores en OKLCH: oklch(luminosidad croma tono).
+  Blazor Blueprint ships no colors: its components read CSS variables (the shadcn/ui system) that the application
+  defines in :root (light mode) and .dark (dark mode; ThemeService sets the class on <html>). This file must load
+  BEFORE blazorblueprint.css, as the theming guide requires (https://blazorblueprintui.com/docs/theming). It is
+  compatible with the tweakcn.com and ui.shadcn.com/themes themes: to change the look, paste another set of
+  variables here. Colors are OKLCH: oklch(lightness chroma hue).
 
-  Paleta: primario color brasa (cobre anaranjado, tono 50) sobre neutros cálidos tipo piedra (tono 60-75); en oscuro,
-  gris «yunque» con la brasa más luminosa. Contraste comprobado (WCAG AA, 4,5:1): texto claro sobre el primario 4,9:1,
-  texto apagado sobre muted 5,3:1; en oscuro, texto sobre el primario 7,3:1. El rojo de destructive (tono 25) queda
-  separado del primario en tono y luminosidad. Fuente Inter (SIL OFL 1.1, wwwroot/fonts), la misma de los informes.
-  El resto de reglas son las que la guía pide a la aplicación (color de borde por defecto, fondo del body y el
-  contenedor de los portales).
+  Palette: ember primary (orange copper, hue 50) over warm stone neutrals (hue 60-75); in dark mode, "anvil" gray
+  with a brighter ember. Contrast checked (WCAG AA, 4.5:1): light text on primary 4.9:1, muted text on muted 5.3:1;
+  in dark mode, text on primary 7.3:1. The destructive red (hue 25) differs from the primary in hue and lightness.
+  Font: Inter (SIL OFL 1.1, wwwroot/fonts), the same one reports use.
+  The remaining rules are the ones the guide asks the application to define (default border color, body background
+  and the portal container).
 */
 @font-face {
   font-family: "Inter";
@@ -155,7 +155,7 @@
     --shadow-2xl: 0 25px 50px -12px oklch(0 0 0 / 0.5);
   }
 
-  /* Reglas que la guía de temas pide a la aplicación: borde por defecto, fondo del body y portales fuera del flujo. */
+  /* Rules the theming guide asks the application to define: default border, body background, out-of-flow portals. */
   *,
   ::after,
   ::before,

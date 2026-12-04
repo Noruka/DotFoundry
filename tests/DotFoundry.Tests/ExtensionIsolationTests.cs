@@ -75,6 +75,9 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
         // EF Core y Npgsql cargados, para que el paquete de prueba pueda compilar contra ellos.
         _ = typeof(Microsoft.EntityFrameworkCore.DbContext).Assembly;
         _ = typeof(Npgsql.NpgsqlConnection).Assembly;
+        // El archivo que escribiría el constructor estático si el paquete llegara a cargarse (en la carpeta temporal de la
+        // máquina: la prueba corre igual en local que en el workflow de publicación).
+        var spy = Path.Combine(Path.GetTempPath(), "iso-spy-ran");
         var image = DynamicAssembly.CompileBytes("iso.spy", """
             [assembly: System.Reflection.AssemblyVersion("1.0.0")]
             namespace IsoSpy;
@@ -83,7 +86,7 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
             {
                 [Key, MaxLength(10)] [Field("code")] public string Code { get; set; } = "";
                 // El constructor estático correría al validar si el paquete se cargara.
-                static Secret() { System.IO.File.WriteAllText("/tmp/claude-0/iso-spy-ran", "ran"); }
+                static Secret() { System.IO.File.WriteAllText(@"SPY_PATH", "ran"); }
             }
             [Page, Caption("Secrets")]
             public class SecretList : ListPage<Secret>
@@ -97,8 +100,8 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
                     using var c = new Npgsql.NpgsqlConnection(env);
                 }
             }
-            """, "IsoSpy");
-        File.Delete("/tmp/claude-0/iso-spy-ran");
+            """.Replace("SPY_PATH", spy), "IsoSpy");
+        File.Delete(spy);
         var result = new ExtensionValidator().Validate(TestPackages.Build("iso.spy", "1.0.0", ("IsoSpy", image)), []);
         Assert.False(result.IsValid);
         Assert.Contains(ExtensionSecurityErrors.ForbiddenApi, result.Report);
@@ -106,7 +109,7 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
         Assert.Contains("Npgsql", result.Report);
         Assert.Contains("GetEnvironmentVariable", result.Report);
         Assert.Contains("System.IO.File", result.Report);
-        Assert.False(File.Exists("/tmp/claude-0/iso-spy-ran"));
+        Assert.False(File.Exists(spy));
     }
 
     [Fact]

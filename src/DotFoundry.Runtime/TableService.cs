@@ -540,8 +540,9 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
             if (own is not null) await own.CompleteAsync(cancellationToken);
             else await scope.Context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } violation)
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation } violation)
         {
+            // PostgreSQL 18 informa de una clave ON DELETE RESTRICT con 23001 (restrict_violation); hasta la 17, con 23503.
             // Una relación con OnDelete = Restrict: alguna fila de otra tabla sigue apuntando a una de las que se borran.
             var referencing = scope.Context.Metadata.Tables.SelectMany(t => t.Relations.Select(f => (Table: t, Field: f)))
                 .FirstOrDefault(r => r.Field.Relation!.ConstraintName == violation.ConstraintName);

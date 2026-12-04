@@ -138,7 +138,9 @@ push ni en los PR (sigue sin haber CI), solo al etiquetar. Comprueba que la etiq
 ejecuta las pruebas contra un PostgreSQL 18 de servicio, empaqueta en modo publicación (`-p:DotFoundryRelease=true`, que
 activa la compilación determinista de Source Link), sube los paquetes a nuget.org (la plataforma primero; `--skip-duplicate`
 deja repetir el workflow) y crea la versión de GitHub con los `.nupkg` adjuntos y notas generadas (*prerelease* si la
-versión lleva guion).
+versión lleva guion); si la versión ya se creó a mano desde GitHub, solo le adjunta los paquetes. Volver a ejecutar el
+workflow usa el código de la etiqueta: si falla por algo que se corrige en `master`, hay que mover la etiqueta (borrarla
+y volver a crearla sobre el `master` corregido) o publicar otra versión.
 
 1. Sube `DotFoundryVersion` en `Directory.Build.props` y el `defaultValue` de `dotfoundryVersion` en
    `templates/DotFoundry.Extension/.template.config/template.json` (empaquetar la plantilla falla si no coinciden), en un PR.

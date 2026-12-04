@@ -120,6 +120,10 @@ await step('select and delete', async () => {
 });
 await step('command palette', async () => {
   await page.keyboard.press('Control+K');
+  // With an empty search only Home, favorites and recent pages show: the category groups wait for typing.
+  await page.getByText('Type to search all pages and reports.').waitFor();
+  const listed = await page.evaluate(() => [...document.querySelectorAll('[role="option"]')].filter(o => !o.closest('[data-command-group]')).length);
+  if (listed !== 1) throw new Error(`the palette lists ${listed} entries besides favorites and recent before searching`);
   await page.getByPlaceholder('Type a page name or a command…').fill('cust');
   await page.getByRole('option', { name: /^Customers/ }).first().waitFor();
   // Cards have no usage category and do not show in search.

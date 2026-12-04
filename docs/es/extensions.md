@@ -332,8 +332,9 @@ nunca rompe una personalización. `[Page(Personalizable = false)]` la desactiva 
 ### Favoritos y recientes
 
 La estrella junto al título de una página que sale en el buscador (con categoría de uso) la marca como favorita; abrirla
-la apunta como reciente. Al abrir `Ctrl+K` salen arriba los grupos «Favorites» y «Recent» (las 10 últimas) del usuario,
-solo con las páginas que sigue pudiendo abrir.
+la apunta como reciente. Al abrir `Ctrl+K`, con la búsqueda aún vacía, solo salen Inicio y los grupos «Favorites» y
+«Recent» (las 10 últimas) del usuario, con las páginas que sigue pudiendo abrir, más una pista para escribir; la lista
+completa de páginas agrupadas por categoría aparece cuando el usuario escribe.
 
 ### Campos de usuario (`[UserCode]`) y `%me`
 

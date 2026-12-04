@@ -16,13 +16,15 @@
     source the user cannot access (TableService.CanOpen). Reports with a category appear in their group next to the
     pages, with the printer icon, if they can be run. Platform screens (extensions, companies, users…) are ordinary
     pages under "Administration". An extension installed at runtime shows up without a restart.
-    The user's favorites and recently opened pages go first, read when the search opens; their value is prefixed with
-    "fav:" or "recent:" because Command requires unique values and the same page also appears in its category.
+    With an empty search only Home, the user's favorites and recently opened pages are shown (read when the search opens),
+    so the palette opens short; the category groups are rendered once the user types. Favorites and recent values are
+    prefixed with "fav:" or "recent:" because Command requires unique values and the same page also appears in its
+    category.
     The dialog is the Blazor Blueprint Command Dialog; its background and shadow come from the theme (--popover,
     --background).
 *@
-<BbCommandDialog Open="_open" OpenChanged="OpenChangedAsync" OnValueChange="Go" Class="max-w-xl">
-    <BbCommandInput Placeholder="@T("Type a page name or a command…")" />
+<BbCommandDialog Open="_open" OpenChanged="OpenChangedAsync" OnValueChange="Go" SearchQueryChanged="SearchChanged" Class="max-w-xl">
+    <BbCommandInput Placeholder="@T("Type a page name or a command…")" DebounceInterval="150" />
     <BbCommandList Class="max-h-[60vh]">
         <BbCommandEmpty>
             <BbEmpty Size="EmptySize.Small" Title="@T("No page matches")">
@@ -58,7 +60,13 @@
                 }
             </BbCommandGroup>
         }
-        @foreach (var category in Categories().OrderBy(c => c))
+        @if (!Searching)
+        {
+            <div class="px-2 py-2" data-command-hint>
+                <BbTypographyMuted Class="text-xs">@T("Type to search all pages and reports.")</BbTypographyMuted>
+            </div>
+        }
+        @foreach (var category in Searching ? Categories().OrderBy(c => c) : Enumerable.Empty<UsageCategory>())
         {
             <BbCommandSeparator />
             <BbCommandGroup @key="category" Heading="@CategoryCaption(category)">
@@ -84,6 +92,11 @@
     private const string RecentPrefix = "recent:";
     private IReadOnlyList<PageMetadata> _favorites = [];
     private IReadOnlyList<PageMetadata> _recent = [];
+    private string _query = "";
+
+    private bool Searching => !string.IsNullOrWhiteSpace(_query);
+
+    private void SearchChanged(string query) => _query = query ?? "";
 
     private RenderFragment Item(PageMetadata page, string prefix, string icon) => __builder =>
     {
@@ -110,7 +123,11 @@
 
     private async Task OpenChangedAsync(bool open)
     {
-        if (open) await LoadBookmarksAsync();
+        if (open)
+        {
+            _query = "";
+            await LoadBookmarksAsync();
+        }
         _open = open;
     }
 
@@ -171,6 +188,7 @@
 
     public async Task Show()
     {
+        _query = "";
         await LoadBookmarksAsync();
         _open = true;
         StateHasChanged();

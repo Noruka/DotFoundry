@@ -8,6 +8,12 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Changed
+
+- The page search (`Ctrl+K`) no longer lists every page when it opens: with an empty search it shows Home, the user's
+  favorites and recent pages and a hint; the pages grouped by category appear once the user types.
+- The footer of the application shell shows the platform version next to "Made with DotFoundry".
+
 ## [0.1.1] - 2026-12-04
 
 ### Added

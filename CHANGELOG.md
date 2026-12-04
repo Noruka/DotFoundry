@@ -20,6 +20,9 @@ what an extension has to do. The full list of merged pull requests is in each
   English names (for example `docs/errores.md` is now `docs/errors.md`); links to the old names no longer work.
 - The local development launcher (`DotFoundry.Host.AppHost`) moves to Aspire 17: the Aspire 13.6 packages had high
   and critical advisories. It references the web host by path with `AddDotnetProject`.
+- SMTP sending uses MailKit 5.0 (with MimeKit.Core 5.0; BouncyCastle is no longer a dependency). An SMTP server that
+  answers `530` (authentication or `STARTTLS` required) and an internationalized address the server cannot take now fail
+  the email at once instead of retrying it.
 
 ### Security
 

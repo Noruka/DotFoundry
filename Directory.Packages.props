@@ -42,8 +42,8 @@
     <!-- Hangfire pulls in a vulnerable version; pin a safe one. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <!-- Extension galleries: NuGet versions and frameworks to pick the compatible version. The platform speaks the v3 protocol itself with HttpClient. -->
-    <PackageVersion Include="NuGet.Versioning" Version="7.9.0" />
-    <PackageVersion Include="NuGet.Frameworks" Version="7.9.0" />
+    <PackageVersion Include="NuGet.Versioning" Version="8.0.0" />
+    <PackageVersion Include="NuGet.Frameworks" Version="8.0.0" />
     <!-- S3-compatible file storage: AWS S3, MinIO, Cloudflare R2, Backblaze B2... -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.3.1" />
     <!-- OData v4: EDM model, $metadata and parsing of $filter/$orderby/$select/$expand for API pages -->

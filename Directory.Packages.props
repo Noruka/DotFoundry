@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AspireVersion>13.6.0</AspireVersion>
+    <AspireVersion>17.0.1</AspireVersion>
     <AspNetCoreVersion>10.0.15</AspNetCoreVersion>
     <EfCoreVersion>10.0.15</EfCoreVersion>
     <NpgsqlEfVersion>10.0.4</NpgsqlEfVersion>

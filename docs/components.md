@@ -60,7 +60,7 @@ Each `FieldControl` and the types it accepts. In a **list** or a **FactBox** the
 | `MultiSelect` | `[Flags]` enum | `BbMultiSelect` | one badge per bit | stored as an integer |
 | `Tags` | `string` | `BbTagInput` | one badge per tag | stored comma-separated |
 | `Lookup` | with `[TableRelation]` | `BbCombobox` | text | |
-| `Color` | `string` | `BbColorPicker` | text (`#RRGGBB`) | |
+| `Color` | `string` | `BbColorPicker` | text (`#RRGGBB`) | an optional field without a color says "Not set", and *Clear* empties it |
 | `Masked` | `string` | `BbMaskedInput` | text | requires `Mask("999 999 999")`: `9` digit, `A` letter, `*` any |
 | `Email` | `string` | email-type `BbInput` | `BbLink` `mailto:` | |
 | `Url` | `string` | URL-type `BbInput` | `BbLink` in a new tab | |

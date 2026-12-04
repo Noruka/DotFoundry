@@ -21,7 +21,8 @@ NetForja y luego NetForge; NetForge se descartó porque ya hay en NuGet otro pro
   `dotfoundry_control`, `dotfoundry_security` y `dotfoundry_env_*`. Sin compatibilidad con los nombres antiguos: producción
   empieza de cero ([despliegue](deployment.md)).
 - Quien construye su app con DotFoundry pone su nombre e icono en la cabecera y en la pestaña con `DotFoundry:Branding`
-  ([interfaz](ui.md#tema-y-marca)); «Hecho con DotFoundry» queda en el pie.
+  ([interfaz](ui.md#tema-y-marca)), y el personal de la plataforma puede cambiarlos, junto con los colores del tema, en el
+  Admin center ([Branding](ui.md#marca-desde-el-admin-center)); «Hecho con DotFoundry» queda en el pie.
 - El asistente de extensiones es la herramienta `DotFoundry.Tool`, con la orden `dotnet dotfoundry new`, y la plantilla
   es `dotfoundry-extension`. Se descartó `dotnet foundry` porque «Foundry» ya lo usan otros productos y paquetes.
 - El tema por defecto es *Ember* (brasa; en inglés, como el resto de nombres) con la fuente Inter.

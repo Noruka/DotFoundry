@@ -1,0 +1,15 @@
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService Service
+@*
+    The theme variables set in the Admin center (see Favicon.ThemePath), right after theme.css. Their rules are not in a
+    layer, so they win over the built-in theme's. Nothing is linked while there are none.
+*@
+@if (_branding.ThemeCss is not null)
+{
+    <link rel="stylesheet" href="@(Favicon.ThemePath)?v=@_branding.Version" />
+}
+
+@code {
+    private DotFoundry.Runtime.Branding.EffectiveBranding _branding = default!;
+
+    protected override void OnInitialized() => _branding = Service.Current;
+}

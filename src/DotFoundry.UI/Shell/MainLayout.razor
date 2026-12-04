@@ -1,6 +1,6 @@
 @inherits LayoutComponentBase
 @implements IDisposable
-@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService BrandingService
 @using DotFoundry.Extensions
 @using DotFoundry.Runtime.Environments
 @using DotFoundry.Security.Endpoints
@@ -34,13 +34,13 @@
         <LeadingContent>
             <BbLink Href="@PageRoutes.Home" Underline="LinkUnderline.None" Class="flex items-center gap-2.5 ps-1 pe-2 text-foreground">
                 <BbAvatar Size="AvatarSize.Small">
-                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Value.Icon" Size="18" /></BbAvatarFallback>
+                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Icon" Size="18" /></BbAvatarFallback>
                 </BbAvatar>
                 <BbItemContent Class="gap-0">
-                    <BbItemTitle Class="text-sm font-semibold tracking-tight">@Branding.Value.AppName</BbItemTitle>
-                    @if (Branding.Value.Subtitle != "")
+                    <BbItemTitle Class="text-sm font-semibold tracking-tight">@Branding.AppName</BbItemTitle>
+                    @if (Branding.Subtitle != "")
                     {
-                        <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Value.Subtitle ?? T("Platform"))</BbItemDescription>
+                        <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Subtitle ?? T("Platform"))</BbItemDescription>
                     }
                 </BbItemContent>
             </BbLink>
@@ -208,6 +208,8 @@
 <BbToastProvider Position="ToastPosition.BottomRight" />
 
 @code {
+    private DotFoundry.Runtime.Branding.EffectiveBranding Branding => BrandingService.Current;
+
     /// <summary>
     /// The platform version shown in the footer: the DotFoundry.Sdk package version, without build metadata. Only the
     /// signed-in shell shows it; the sign-in and public pages do not reveal it to anonymous visitors.

@@ -764,7 +764,12 @@ else
     {
         if (IsNew) return true;
         var hadPending = _dirty;
-        if (!await FlushAsync()) return false;
+        if (!await FlushAsync())
+        {
+            // The action bar called this, not a card event: the rejected save must render its error here.
+            StateHasChanged();
+            return false;
+        }
         if (hadPending) await LeavePromptRenderedAsync();
         return true;
     }

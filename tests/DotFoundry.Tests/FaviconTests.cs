@@ -1,5 +1,5 @@
 using DotFoundry.UI.Branding;
-using DotFoundry.UI.Services;
+using DotFoundry.Runtime.Branding;
 
 namespace DotFoundry.Tests;
 
@@ -10,7 +10,7 @@ public sealed class FaviconTests
     public void Default_icon_is_the_anvil_on_ember()
     {
         var branding = new BrandingOptions();
-        Assert.True(branding.UsesDefaultIcon);
+        Assert.True(InstanceBrandingService.Compose(branding, null).UsesDefaultIcon);
         var svg = Favicon.Svg(branding.Icon, branding.IconBackground, branding.IconForeground);
         Assert.Contains("fill=\"#b45000\"", svg);
         Assert.Contains("color=\"#fcfaf7\"", svg);
@@ -31,7 +31,7 @@ public sealed class FaviconTests
     public void Other_icon_and_colours_are_not_the_default_and_are_encoded()
     {
         var branding = new BrandingOptions { Icon = "rocket", IconBackground = "oklch(0.5 0.2 250)\"" };
-        Assert.False(branding.UsesDefaultIcon);
+        Assert.False(InstanceBrandingService.Compose(branding, null).UsesDefaultIcon);
         var svg = Favicon.Svg(branding.Icon, branding.IconBackground, branding.IconForeground, rounded: false);
         Assert.Contains("&quot;", svg);
         Assert.DoesNotContain("rx=", svg);

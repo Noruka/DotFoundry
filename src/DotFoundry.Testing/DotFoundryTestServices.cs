@@ -6,6 +6,7 @@ using DotFoundry.Extensions;
 using DotFoundry.Metadata;
 using DotFoundry.Runtime;
 using DotFoundry.Runtime.Api.Webhooks;
+using DotFoundry.Runtime.Branding;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Extensibility;
 using DotFoundry.Runtime.Extensions;
@@ -61,6 +62,7 @@ public static class DotFoundryTestServices
         services.AddScoped<ControlPlaneService>();
         // Admin center: organization members and their licensing state (no licensing server).
         services.AddSingleton<OrganizationMembers>();
+        services.AddDotFoundryBranding();
         services.AddSingleton<DotFoundry.Runtime.Licensing.LicensingState>();
         services.AddSingleton(new DotFoundry.Runtime.Licensing.LicensingOptions());
         services.AddScoped<IAdminCenterAccess, AllowAllAdminCenterAccess>();

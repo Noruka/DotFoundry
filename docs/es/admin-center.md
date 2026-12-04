@@ -46,6 +46,8 @@ Lo que puede cada nivel:
   (`Administrator`, `Technician`) y sus organizaciones. *External sign-in* dice si están enlazadas con una identidad del
   proveedor (Hub u Oidc); la acción **Unlink sign-in** la olvida (cierra sus sesiones y la próxima entrada vuelve a
   enlazar por el correo, por ejemplo al cambiar de proveedor).
+- **Marca** (`branding`): solo para el personal. Nombre, icono y colores del tema de toda la instancia, por encima de la
+  configuración del host ([ui.md](ui.md#marca-desde-el-admin-center)).
 
 Las extensiones se instalan **por entorno**: siguen en la página *Extensions* de cada entorno, que abren el
 personal de la plataforma y los propietarios de su organización (`PlatformErrors.ManagesEnvironment`), igual que
@@ -71,6 +73,7 @@ filas y rechazan lo que no le toca con su ámbito (`scope.Require(organización)
 | `OrganizationMemberList` / `OrganizationMemberCard` (y la parte `OrganizationMemberPart` en la ficha de la organización) | `/admin/members` | Security |
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
+| `PlatformBrandingCard` | `/admin/branding` | Runtime |
 
 Las direcciones antiguas dentro de un entorno (`environments`, `platform-customers`, `platform-background-jobs`,
 `api-clients`, `admin`) llevan a su página del centro con recarga (`PageHost`, `PageRoutes.MovedTo`).

@@ -1,5 +1,5 @@
 @page "/"
-@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService BrandingService
 @using DotFoundry.Extensions
 @using DotFoundry.Runtime.RoleCenters
 @using DotFoundry.UI.Pages.RoleCenters
@@ -15,7 +15,7 @@
     none, the default profile; RoleCenterView renders the Role Center with the user's widget layout or the one the
     extension declares. With no Role Center installed, it offers to install an extension.
 *@
-<PageTitle>@(_resolved?.RoleCenter?.Caption ?? Branding.Value.AppName)</PageTitle>
+<PageTitle>@(_resolved?.RoleCenter?.Caption ?? Branding.AppName)</PageTitle>
 
 @if (_resolved is null)
 {
@@ -55,6 +55,8 @@ else
 }
 
 @code {
+    private DotFoundry.Runtime.Branding.EffectiveBranding Branding => BrandingService.Current;
+
     /// <summary>The extensions list, to install one that declares a Role Center.</summary>
     private string ExtensionsLink => Models.Current.Pages.FirstOrDefault(p => p.ClrType == typeof(DotFoundry.Runtime.Platform.ExtensionPackageList)) is { } page
         ? PageRoutes.For(Models.Current, page) : PageRoutes.Home;

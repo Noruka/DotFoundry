@@ -150,7 +150,8 @@ Each development takes the next free range of ten:
 | `DF0370`–`DF0379` | NuGet extension galleries (2026-12-03): runtime errors, below; `DF0378`/`DF0379` free |
 | `DF0380`–`DF0389` | Hardening (2026-12-03): subscriber loops, unexpected errors, limits, jobs, API and backups; runtime errors, below |
 | `DF0390`–`DF0399` | Sign-in and public address (2026-12-03): runtime errors, below |
-| `DF0400`– | Free: the next development that needs codes |
+| `DF0400`–`DF0409` | Instance branding (2026-12-04): runtime errors, below |
+| `DF0410`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -416,6 +417,16 @@ Runtime errors that protect the platform from an extension or a client that gets
 | `DF0392` | `MustChangePassword` | The password was set by an administrator and must be changed before signing in |
 | `DF0393` | `InvalidPublicUrl` | `DotFoundry:PublicUrl` is not an absolute http(s) address: the host does not start |
 | `DF0394` | `ClientRevoked` | An API client's token is no longer valid: the client was deleted or changed (secret regenerated, roles or environments) after it was issued (403) |
+
+## Instance branding (`DF0400`–`DF0409`)
+
+`BrandingErrors` (`src/DotFoundry.Runtime/Branding/BrandingErrors.cs`): saving the Admin center *Branding* page; see
+[ui.md](ui.md#branding-from-the-admin-center).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0400` | `InvalidBranding` | An icon that is not a Lucide icon, a color that is not `#rrggbb`, or a tab icon address that is neither a host file (`/…`) nor `https` |
+| `DF0401` | `InvalidThemeVariables` | The theme variables cannot be read or contain something other than `--name: value` declarations in `:root` or `.dark` blocks with plain values (no other selectors, rules or `url(`) |
 
 ## Adding a code
 

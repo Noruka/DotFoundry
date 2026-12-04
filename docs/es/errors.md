@@ -149,7 +149,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0370`–`DF0379` | Galerías de extensiones NuGet (03/12/2026): errores en tiempo de ejecución, abajo; `DF0378`/`DF0379` libres |
 | `DF0380`–`DF0389` | Solidez (03/12/2026): bucles de suscriptores, errores no previstos, límites, jobs, API y copias; errores en tiempo de ejecución, abajo |
 | `DF0390`–`DF0399` | Inicio de sesión y dirección pública (03/12/2026): errores en tiempo de ejecución, abajo |
-| `DF0400`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0400`–`DF0409` | Marca de la instancia (04/12/2026): errores en tiempo de ejecución, abajo |
+| `DF0410`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -415,6 +416,16 @@ Errores en tiempo de ejecución que protegen a la plataforma de una extensión o
 | `DF0392` | `MustChangePassword` | La contraseña la puso un administrador y hay que cambiarla antes de entrar |
 | `DF0393` | `InvalidPublicUrl` | `DotFoundry:PublicUrl` no es una dirección absoluta http(s): el host no arranca |
 | `DF0394` | `ClientRevoked` | El token de un cliente de la API ya no vale: el cliente se borró o cambió (secreto regenerado, roles o entornos) después de emitirlo (403) |
+
+## Marca de la instancia (`DF0400`–`DF0409`)
+
+`BrandingErrors` (`src/DotFoundry.Runtime/Branding/BrandingErrors.cs`): al guardar la página *Branding* del Admin
+center; ver [ui.md](ui.md#marca-desde-el-admin-center).
+
+| Código | Constante | Cuándo |
+| --- | --- | --- |
+| `DF0400` | `InvalidBranding` | Un icono que no es de Lucide, un color que no es `#rrggbb` o una dirección del icono de pestaña que no es ni un archivo del host (`/…`) ni `https` |
+| `DF0401` | `InvalidThemeVariables` | Las variables del tema no se pueden leer o tienen algo distinto de declaraciones `--nombre: valor` en bloques `:root` o `.dark` con valores simples (sin otros selectores, reglas ni `url(`) |
 
 ## Añadir un código
 

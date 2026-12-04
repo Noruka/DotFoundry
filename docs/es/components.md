@@ -60,7 +60,7 @@ Cada `FieldControl` y los tipos que admite. En una **lista** o un **FactBox** el
 | `MultiSelect` | enumerado `[Flags]` | `BbMultiSelect` | una insignia por bit | se guarda como entero |
 | `Tags` | `string` | `BbTagInput` | una insignia por etiqueta | se guarda separado por comas |
 | `Lookup` | con `[TableRelation]` | `BbCombobox` | texto | |
-| `Color` | `string` | `BbColorPicker` | texto (`#RRGGBB`) | |
+| `Color` | `string` | `BbColorPicker` | texto (`#RRGGBB`) | un campo opcional sin color dice «Not set» y *Clear* lo vacía |
 | `Masked` | `string` | `BbMaskedInput` | texto | obliga a `Mask("999 999 999")`: `9` dígito, `A` letra, `*` cualquiera |
 | `Email` | `string` | `BbInput` de tipo e-mail | `BbLink` `mailto:` | |
 | `Url` | `string` | `BbInput` de tipo URL | `BbLink` en pestaña nueva | |

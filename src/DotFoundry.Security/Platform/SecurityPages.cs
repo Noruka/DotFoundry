@@ -437,8 +437,8 @@ public class UserSettingsCard : SetupPage<UserSettings>
 
     [PageAction("Set up two-step verification", Icon = "smartphone", Visible = nameof(CanSetUp), Group = "Two-step verification",
         Tooltip = "Shows a QR code to add this account to an authenticator app.")]
-    public async Task SetUpTwoStep(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me, Microsoft.Extensions.Configuration.IConfiguration configuration)
-        => await accounts.NewAuthenticatorAsync(await Me(users, me), Issuer(configuration));
+    public async Task SetUpTwoStep(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me, DotFoundry.Runtime.Branding.InstanceBrandingService branding)
+        => await accounts.NewAuthenticatorAsync(await Me(users, me), Issuer(branding));
 
     [PageAction("Turn on two-step verification", Icon = "shield-check", Visible = nameof(IsPending), Group = "Two-step verification")]
     public async Task TurnOnTwoStep(UserSettings settings, ActionContext<UserSettings> context, TwoStepCode code, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me)
@@ -465,9 +465,8 @@ public class UserSettingsCard : SetupPage<UserSettings>
     private static async Task<Model.AppUser> Me(UserService users, DotFoundry.Extensions.ICurrentUser me)
         => await users.FindAsync(me.UserId) ?? throw new PlatformException(T("Only a signed-in user has settings."));
 
-    /// <summary>The name the app stores the account under: the host's brand name.</summary>
-    internal static string Issuer(Microsoft.Extensions.Configuration.IConfiguration configuration)
-        => configuration["DotFoundry:Branding:Name"] is { Length: > 0 } name ? name : "DotFoundry";
+    /// <summary>The name the authenticator app stores the account under: the instance's app name.</summary>
+    internal static string Issuer(DotFoundry.Runtime.Branding.InstanceBrandingService branding) => branding.Current.AppName;
 
     private static string RecoveryText(IReadOnlyList<string> codes)
         => T("Keep these codes somewhere safe. Each one signs you in once if you lose your phone:") + "\n\n" + string.Join("\n", codes);

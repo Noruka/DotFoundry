@@ -223,7 +223,8 @@ cd src/DotFoundry.Host.Web && ASPNETCORE_ENVIRONMENT=Development dotnet run
 # script needs them.
 cd tests/e2e && npm install && npm run install-samples && OUT=out npm run smoke
 # Demo data seeded with psql goes into the default environment's database, with the company:
-# psql -d dotfoundry_env_default_production ... company_name = 'Main'.
+# psql -d dotfoundry_env_default_production ... company_name = 'Main'. Scripts reach PostgreSQL only through db.mjs
+# (psql without a shell; PGHOST, PGPASSWORD and DOTFOUNDRY_E2E_DB override the defaults).
 # For scroll.mjs, first: 130 rows S001…S130 "Scroll customer N" in acme_customers.customer (company_name 'Main').
 dotnet build -c Release tests/Fixtures/Fabrikam.Vehicles && dotnet pack -c Release --no-build tests/Fixtures/Fabrikam.Vehicles -o /tmp/nupkgs && PKG=/tmp/nupkgs/fabrikam.vehicles.1.0.0.nupkg npm run extensions
 # extensions.mjs starts from a tenant without Fabrikam: first run

@@ -3,11 +3,10 @@
 // leaving with changes asks, and "Save setup" writes the setup and opens its page. Screenshots wizard-*.png. Leaves the
 // setup as it was. Fails on console or network errors.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return; await new Promise(r => setTimeout(r, 250)); } throw new Error('timed out'); };
 const before = psql(`select default_close_months || '|' || coalesce(email_account, '') from northwind_crm.crm_setup where company_name = 'Main'`);

@@ -2,12 +2,11 @@
 // rejection leaves things as they were with the error visible. Needs the samples (development host). Seeds its
 // bookings with psql and leaves tasks and bookings as they were.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const env = base + '/default/production';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -v ON_ERROR_STOP=1 -qAt -c "${sql}"`, { encoding: 'utf8' }).trim();
 const browser = await chromium.launch();
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 950 } });
 page.setDefaultTimeout(10000);

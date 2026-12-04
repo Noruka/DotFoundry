@@ -5,11 +5,11 @@
 // container). Seeds customers XL1…XL3 (company Main) with psql and deletes them, plus the imported XL4, at the end.
 // Fails on any console error or 4xx/5xx response.
 import { chromium } from 'playwright';
-import { execSync, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -v ON_ERROR_STOP=1 -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 // openpyxl: reads or edits a workbook. `edits` are [header, row, value] (row 2 is the first data row).
 const python = (code, ...args) => execFileSync('python3', ['-I', '-c', code, ...args]).toString().trim();
 const readBook = (path) => JSON.parse(python(`

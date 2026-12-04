@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Runtime.Environments;
+using DotFoundry.Security.Endpoints;
 
 namespace DotFoundry.UI;
 
@@ -81,7 +82,7 @@ public static class EnvironmentAddress
             // The admin center: without a trailing slash, the Blazor base does not cover it.
             if (segments.Length == 2 && HttpMethods.IsGet(http.Request.Method))
             {
-                http.Response.Redirect(http.Request.PathBase + AdminPrefix + "/" + http.Request.QueryString);
+                http.Response.Redirect(SecurityEndpoints.Local(http.Request.PathBase + AdminPrefix + "/" + http.Request.QueryString));
                 return;
             }
             http.Items[ItemKey] = http.RequestServices.GetRequiredService<EnvironmentRegistry>().ControlPlane;
@@ -115,7 +116,7 @@ public static class EnvironmentAddress
                     var query = QueryHelpers.ParseQuery(http.Request.QueryString.Value);
                     query.Remove("company");
                     var builder = new QueryBuilder(query.SelectMany(q => q.Value.Select(v => KeyValuePair.Create(q.Key, v ?? string.Empty))));
-                    http.Response.Redirect(http.Request.PathBase + http.Request.Path + builder.ToQueryString());
+                    http.Response.Redirect(SecurityEndpoints.Local(http.Request.PathBase + http.Request.Path + builder.ToQueryString()));
                     return;
                 }
             }
@@ -134,7 +135,7 @@ public static class EnvironmentAddress
             && Remembered(http.RequestServices.GetRequiredService<EnvironmentRegistry>(), http.Request.Cookies[SessionEndpoints.EnvironmentCookie]) is { } target)
         {
             var path = http.Request.Path.Value is { Length: > 1 } value ? value : "/";
-            http.Response.Redirect(Prefix(target) + path + http.Request.QueryString);
+            http.Response.Redirect(SecurityEndpoints.Local(Prefix(target) + path + http.Request.QueryString));
             return;
         }
         await next(http);

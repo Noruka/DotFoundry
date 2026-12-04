@@ -3,12 +3,10 @@
 // Creates its own rows (AC01…AC03) and deletes them at the end.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 // Data lives in the default environment's database (dotfoundry_env_default_production), company Main.
-const db = process.env.DOTFOUNDRY_E2E_DB ?? 'dotfoundry_env_default_production';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d ${db} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 psql("delete from acme_customers.customer where no like 'AC0%'");
 psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values " +
   ['AC01', 'AC02', 'AC03'].map(n => `('Main', '${n}', 'Action ${n}', 100, false, 0, gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead')`).join(','));

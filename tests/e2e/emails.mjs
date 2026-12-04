@@ -6,12 +6,11 @@
 // sends it. Leaves the account disabled and not the default at the end (the script can be rerun).
 // Screenshots emails-*.png.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import net from 'node:net';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return; await new Promise(r => setTimeout(r, 250)); } throw new Error('timed out'); };
 

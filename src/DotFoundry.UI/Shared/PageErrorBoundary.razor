@@ -32,7 +32,9 @@ else
     protected override Task OnErrorAsync(Exception exception)
     {
         _errorId = UserErrors.ErrorId();
-        Logger.LogError(exception, "Unexpected error {ErrorId} on {Uri}.", _errorId, Navigation.Uri);
+        // The address comes from the browser: line breaks would let it forge extra log entries.
+        var uri = Navigation.Uri.Replace("\r", string.Empty).Replace("\n", string.Empty);
+        Logger.LogError(exception, "Unexpected error {ErrorId} on {Uri}.", _errorId, uri);
         return Task.CompletedTask;
     }
 

@@ -9,7 +9,7 @@
 // "Unlink sign-in" action. Screenshots oidc-*.png in light mode.
 // Rerunnable: the administrator stays linked to the fake provider's "fake-admin" identity (to undo, use "Unlink
 // sign-in" or update dotfoundry_security."user" set "ExternalSubject" = null where "Email" = 'admin@dotfoundry.local').
-import { execSync } from 'node:child_process';
+import { psql, platformDb } from './db.mjs';
 import { chromium } from 'playwright';
 import { startProvider } from './oidc-provider.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
@@ -49,8 +49,7 @@ await step('the development administrator is linked by the verified e-mail', asy
 });
 
 await step('the admin center shows the link and no password field', async () => {
-  const id = execSync(`psql -h localhost -U postgres -d dotfoundry -tAc "select \\"Id\\" from dotfoundry_security.\\"user\\" where \\"Email\\" = 'admin@dotfoundry.local'"`,
-    { env: { ...process.env, PGPASSWORD: process.env.PGPASSWORD ?? 'postgres' } }).toString().trim();
+  const id = psql(`select "Id" from dotfoundry_security."user" where "Email" = 'admin@dotfoundry.local'`, platformDb);
   await page.goto(`${base}/admin/platform-users/${id}`);
   const card = page.locator('[data-card]');
   await card.waitFor();

@@ -3,12 +3,11 @@
 // list, filtered by name in the URL and offered in the filter pane's multi-select. Creates and deletes its own
 // customers; screenshots enums-*.png in light and dark.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 import { showFilter } from './filterbox.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const stamp = String(Date.now() % 100000).padStart(5, '0');
 const fleet = 'EN' + stamp, active = 'EA' + stamp;

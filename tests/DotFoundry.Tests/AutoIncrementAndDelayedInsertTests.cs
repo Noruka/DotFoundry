@@ -62,7 +62,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     [InlineData("[Key, AutoIncrement, Field(\"entry_no\")] public long EntryNo { get; set; }", "not Int64")]
     [InlineData("[Key, AutoIncrement, Field(\"entry_no\")] public int? EntryNo { get; set; }", "not Int32?")]
     [InlineData("[Key, AutoIncrement, MaxLength(20), Field(\"entry_no\")] public string EntryNo { get; set; } = \"\";", "not String")]
-    public void AutoIncrement_outside_an_int_key_is_WK0070(string field, string message)
+    public void AutoIncrement_outside_an_int_key_is_DF0070(string field, string message)
     {
         var assembly = DynamicAssembly.Compile("t.ai", $$"""[Table("entry")] public class Entry : TableEntity { {{field}} }""");
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.Single();
@@ -72,7 +72,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     }
 
     [Fact]
-    public void Two_auto_increments_and_one_in_a_table_extension_are_WK0070()
+    public void Two_auto_increments_and_one_in_a_table_extension_are_DF0070()
     {
         var two = DynamicAssembly.Compile("t.ai2", """
             [Table("entry")] public class Entry : TableEntity
@@ -104,7 +104,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
         """;
 
     [Fact]
-    public void DelayedInsert_on_a_FactBox_is_WK0071()
+    public void DelayedInsert_on_a_FactBox_is_DF0071()
     {
         var assembly = DynamicAssembly.Compile("t.di1", Lines + """
             [Page(DelayedInsert = true)] public class HeaderBox : FactBoxPage<Header> { protected override void Build(FactBoxBuilder<Header> box) => box.Field(h => h.No); }
@@ -126,7 +126,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     }
 
     [Fact]
-    public void DelayedInsert_list_must_let_the_user_fill_the_key_WK0071()
+    public void DelayedInsert_list_must_let_the_user_fill_the_key_DF0071()
     {
         // The LineNo column is missing and DocumentNo is read-only: no new line could be inserted.
         var missing = DynamicAssembly.Compile("t.di2", Lines + """

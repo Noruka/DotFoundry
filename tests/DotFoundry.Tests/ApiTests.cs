@@ -79,7 +79,7 @@ public class ApiPageCompilerTests
     }
 
     [Fact]
-    public void Wrong_names_versions_and_duplicate_sets_are_WK0086()
+    public void Wrong_names_versions_and_duplicate_sets_are_DF0086()
     {
         var errors = Errors("""
             [Page, DotFoundry.Pages.ApiPage(Publisher = "Acme", Group = "sales", Version = "1", EntityName = "item", EntitySetName = "items")]

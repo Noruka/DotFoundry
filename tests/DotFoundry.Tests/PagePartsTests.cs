@@ -106,7 +106,7 @@ public class PagePartsTests
     }
 
     [Fact]
-    public void Part_that_is_not_a_page_is_WK0020()
+    public void Part_that_is_not_a_page_is_DF0020()
     {
         _ = Expressions;
         var assembly = DynamicAssembly.Compile("t.parts1", """
@@ -122,7 +122,7 @@ public class PagePartsTests
     }
 
     [Fact]
-    public void Link_with_different_types_is_WK0021()
+    public void Link_with_different_types_is_DF0021()
     {
         _ = Expressions;
         var assembly = DynamicAssembly.Compile("t.parts2", """

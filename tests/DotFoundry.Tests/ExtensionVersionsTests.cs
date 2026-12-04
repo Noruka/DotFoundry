@@ -63,7 +63,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 
     [Fact]
-    public void Compiler_reports_WK0290_for_bad_repeated_or_own_dependencies()
+    public void Compiler_reports_DF0290_for_bad_repeated_or_own_dependencies()
     {
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(
             Extension("wk.base", "1.0.0"),
@@ -73,7 +73,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 
     [Fact]
-    public void Compiler_reports_WK0291_for_missing_or_too_old_dependencies()
+    public void Compiler_reports_DF0291_for_missing_or_too_old_dependencies()
     {
         MetadataCompiler.Compile(Extension("wk.base2", "1.2.0"), Extension("wk.ok", "1.0.0", "wk.base2>=1.2"));
 
@@ -87,7 +87,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 
     [Fact]
-    public void Compiler_reports_WK0292_once_per_cycle()
+    public void Compiler_reports_DF0292_once_per_cycle()
     {
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(
             Extension("wk.a", "1.0.0", "wk.b"), Extension("wk.b", "1.0.0", "wk.c"), Extension("wk.c", "1.0.0", "wk.a"))).Errors;

@@ -95,7 +95,7 @@ public class AnalyzerTests
     }
 
     [Fact]
-    public async Task Reports_without_a_valid_report_name_are_WK0250()
+    public async Task Reports_without_a_valid_report_name_are_DF0250()
     {
         const string source = """
             using System.ComponentModel.DataAnnotations;
@@ -254,7 +254,7 @@ public class AnalyzerTests
     }
 
     [Fact]
-    public async Task Reports_badly_written_repeated_and_own_dependencies_WK0290()
+    public async Task Reports_badly_written_repeated_and_own_dependencies_DF0290()
     {
         const string source = """
             using DotFoundry.Extensions;
@@ -270,7 +270,7 @@ public class AnalyzerTests
     }
 
     [Fact]
-    public async Task Reports_extensible_enums_and_extensions_written_wrong_WK0170_WK0173()
+    public async Task Reports_extensible_enums_and_extensions_written_wrong_DF0170_DF0173()
     {
         const string source = """
             using DotFoundry.Tables;

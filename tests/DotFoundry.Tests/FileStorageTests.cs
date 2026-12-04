@@ -160,7 +160,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     }
 
     [Fact]
-    public void A_preview_needs_a_media_field_WK0322()
+    public void A_preview_needs_a_media_field_DF0322()
     {
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.preview", Source + """
             [Page] public class Docs : ListPage<Doc> { protected override void Build(ListBuilder<Doc> list) { list.Column(d => d.No); list.Preview(d => d.Logo); } }

@@ -389,11 +389,11 @@ public class TestingKitOfflineTests
     }
 
     [Fact]
-    public async Task A_missing_dependency_is_WK0302()
+    public async Task A_missing_dependency_is_DF0302()
         => Assert.Equal(DotFoundryTestErrors.DependencyMissing, (await Assert.ThrowsAsync<DotFoundryTestException>(() => new OnlyFabrikam().InitializeAsync().AsTask())).Code);
 
     [Fact]
-    public async Task A_model_with_errors_is_WK0301_with_the_report()
+    public async Task A_model_with_errors_is_DF0301_with_the_report()
     {
         var error = await Assert.ThrowsAsync<DotFoundryTestException>(() => new Broken().InitializeAsync().AsTask());
         Assert.Equal(DotFoundryTestErrors.ExtensionInvalid, error.Code);
@@ -401,7 +401,7 @@ public class TestingKitOfflineTests
     }
 
     [Fact]
-    public async Task Without_PostgreSQL_the_session_skips_with_WK0300()
+    public async Task Without_PostgreSQL_the_session_skips_with_DF0300()
     {
         await using var env = new NoDatabase();
         await env.InitializeAsync();

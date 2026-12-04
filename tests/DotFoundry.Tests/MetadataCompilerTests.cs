@@ -63,7 +63,7 @@ public class MetadataCompilerTests
     }
 
     [Fact]
-    public void Table_without_attribute_is_WK0001()
+    public void Table_without_attribute_is_DF0001()
     {
         var assembly = DynamicAssembly.Compile("t.one", "public class Customer : TableEntity { [Field(\"no\")] public string No { get; set; } = \"\"; }");
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.Single();
@@ -72,7 +72,7 @@ public class MetadataCompilerTests
     }
 
     [Fact]
-    public void Field_without_attribute_is_WK0002_and_NotMapped_is_ignored()
+    public void Field_without_attribute_is_DF0002_and_NotMapped_is_ignored()
     {
         var assembly = DynamicAssembly.Compile("t.two", """
             [Table("customer")] public class Customer : TableEntity
@@ -116,7 +116,7 @@ public class MetadataCompilerTests
     }
 
     [Fact]
-    public void Page_for_unknown_table_is_WK0007()
+    public void Page_for_unknown_table_is_DF0007()
     {
         var assembly = DynamicAssembly.Compile("t.six", "[Page] public class L : ListPage<Acme.Customers.Customer> { protected override void Build(ListBuilder<Acme.Customers.Customer> l) { l.Column(c => c.No); } }");
         Assert.Equal(MetadataErrorCodes.PageWithoutTable, Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.Single().Code);

@@ -60,7 +60,7 @@ public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
     [Theory]
     [InlineData("Ticket other", "a row of a virtual table")]
     [InlineData("RejectOptions one, RejectOptions two", "at most one set of options")]
-    public void Wrong_options_are_WK0112(string parameters, string message)
+    public void Wrong_options_are_DF0112(string parameters, string message)
     {
         var source = Source.Replace("[Table(\"ticket\")] public class Ticket", "[Table(\"other\")] public class Other : TableEntity { [Field(\"no\")] public string No { get; set; } = \"\"; }\n[Table(\"ticket\")] public class Ticket")
             + $$"""

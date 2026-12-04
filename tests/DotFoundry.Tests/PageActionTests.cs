@@ -75,7 +75,7 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     }
 
     [Fact]
-    public void Wrong_signature_is_WK0011()
+    public void Wrong_signature_is_DF0011()
     {
         var assembly = DynamicAssembly.Compile("t.actions", """
             [Table("thing")] public class Thing : TableEntity { [Field("no")] public string No { get; set; } = ""; }
@@ -95,7 +95,7 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     }
 
     [Fact]
-    public void Extending_a_missing_page_is_WK0012()
+    public void Extending_a_missing_page_is_DF0012()
     {
         var assembly = DynamicAssembly.Compile("t.extends", """
             [Table("thing")] public class Thing : TableEntity { [Field("no")] public string No { get; set; } = ""; }

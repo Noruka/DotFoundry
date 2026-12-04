@@ -61,7 +61,7 @@ public class FieldControlsTests
         => Assert.Equal(accepted, FieldControls.Accepts(control, type));
 
     [Fact]
-    public void Control_that_does_not_fit_the_type_is_WK0040()
+    public void Control_that_does_not_fit_the_type_is_DF0040()
     {
         var assembly = DynamicAssembly.Compile("t.ctl1", """
             [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("stars")] public int Stars { get; set; } }
@@ -74,7 +74,7 @@ public class FieldControlsTests
     }
 
     [Fact]
-    public void Bad_range_mask_or_style_is_WK0041()
+    public void Bad_range_mask_or_style_is_DF0041()
     {
         var assembly = DynamicAssembly.Compile("t.ctl2", """
             [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("qty")] public int Qty { get; set; } [Field("code")] public string? Code { get; set; } }

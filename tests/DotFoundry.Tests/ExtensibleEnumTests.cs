@@ -177,7 +177,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
     }
 
     [Fact]
-    public void A_kanban_column_that_no_installed_extension_declares_is_WK0175()
+    public void A_kanban_column_that_no_installed_extension_declares_is_DF0175()
     {
         var assembly = DynamicAssembly.Compile("t.enum5", """
             public sealed class Lane : ExtensibleEnum<Lane> { public static readonly Lane Open = Value(0); public static readonly Lane Done = Value(1); }

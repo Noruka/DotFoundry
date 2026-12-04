@@ -42,7 +42,7 @@ public class IndexTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     [InlineData("[Index(nameof(Total))]", "names 'Total'")]
     [InlineData("[Index(nameof(Kind), nameof(Kind))]", "twice")]
     [InlineData("[Index(nameof(Kind)), Index(nameof(Kind), Unique = true)]", "twice")]
-    public void Wrong_indexes_are_WK0110(string attribute, string message)
+    public void Wrong_indexes_are_DF0110(string attribute, string message)
     {
         var assembly = DynamicAssembly.Compile("t.ix2", $$"""
             [Table("line")] public class Line : TableEntity { [Key, Field("no")] public int No { get; set; } [FlowField(FlowMethod.Count, typeof(Order))] public int Total { get; set; } }

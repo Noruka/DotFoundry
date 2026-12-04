@@ -74,7 +74,7 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     }
 
     [Fact]
-    public void A_page_range_outside_the_table_limits_is_WK0134()
+    public void A_page_range_outside_the_table_limits_is_DF0134()
     {
         var assembly = DynamicAssembly.Compile("t.rules3", Source + """
             [Page] public class ItemCard : DotFoundry.Pages.CardPage<Item>

@@ -68,7 +68,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void A_report_without_attribute_with_a_bad_name_or_a_repeated_name_is_WK0250()
+    public void A_report_without_attribute_with_a_bad_name_or_a_repeated_name_is_DF0250()
     {
         var errors = Errors("""
             public class NoAttribute : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Customer>(); }
@@ -83,7 +83,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void A_dataset_with_a_missing_table_a_repeated_table_or_a_wrong_link_is_WK0251()
+    public void A_dataset_with_a_missing_table_a_repeated_table_or_a_wrong_link_is_DF0251()
     {
         var errors = Errors("""
             public class NotATable : TableEntity { public int No { get; set; } }
@@ -100,7 +100,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void A_layout_that_does_not_match_the_dataset_is_WK0252()
+    public void A_layout_that_does_not_match_the_dataset_is_DF0252()
     {
         var errors = Errors("""
             [Report("pdf")] public class PdfReport : ReportDefinition
@@ -123,7 +123,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void A_computed_column_with_a_repeated_name_or_a_type_that_is_not_a_value_is_WK0253()
+    public void A_computed_column_with_a_repeated_name_or_a_type_that_is_not_a_value_is_DF0253()
     {
         var errors = Errors("""
             [Report("compute")] public class Compute : ReportDefinition
@@ -139,7 +139,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void A_filter_order_or_column_that_is_not_a_field_is_WK0254()
+    public void A_filter_order_or_column_that_is_not_a_field_is_DF0254()
     {
         var errors = Errors("""
             [Report("fields")] public class Fields : ReportDefinition
@@ -155,7 +155,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void Options_that_are_not_a_virtual_table_are_WK0255()
+    public void Options_that_are_not_a_virtual_table_are_DF0255()
     {
         var errors = Errors("""
             [Report("options")] public class WithOptions : ReportDefinition<Order>
@@ -167,7 +167,7 @@ public class ReportCompilerTests
     }
 
     [Fact]
-    public void A_report_on_a_page_of_another_table_is_WK0256()
+    public void A_report_on_a_page_of_another_table_is_DF0256()
     {
         var errors = Errors("""
             [Report("customers")] public class Customers : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Customer>(); }

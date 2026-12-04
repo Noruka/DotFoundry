@@ -109,7 +109,7 @@ public class ExtensibilityCompilerTests
     }
 
     [Fact]
-    public void Invalid_table_extensions_are_WK0050()
+    public void Invalid_table_extensions_are_DF0050()
     {
         var noAttribute = DynamicAssembly.Compile("x.one", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
@@ -132,7 +132,7 @@ public class ExtensibilityCompilerTests
     }
 
     [Fact]
-    public void Invalid_page_extensions_are_WK0051()
+    public void Invalid_page_extensions_are_DF0051()
     {
         var unknownField = DynamicAssembly.Compile("x.four", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
@@ -170,7 +170,7 @@ public class ExtensibilityCompilerTests
     }
 
     [Fact]
-    public void Invalid_subscribers_lifecycles_jobs_and_permission_sets_are_WK0052_to_WK0055()
+    public void Invalid_subscribers_lifecycles_jobs_and_permission_sets_are_DF0052_to_DF0055()
     {
         var subscriber = DynamicAssembly.Compile("x.seven", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }

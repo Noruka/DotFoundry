@@ -43,7 +43,7 @@ public class OpensCardTests
     [InlineData("list.OpensCard<DocumentCard>(s => s.Approver);", "(String), but Document is opened by Int32")]
     [InlineData("list.OpensCard<DocumentList>(s => s.DocumentNo);", "not an installed CardPage")]
     [InlineData("list.CardPage<StepCard>(); list.OpensCard<DocumentCard>(s => s.DocumentNo);", "also declares CardPage")]
-    public void Wrong_opens_card_is_WK0111(string declaration, string message)
+    public void Wrong_opens_card_is_DF0111(string declaration, string message)
     {
         var assembly = DynamicAssembly.Compile("t.opens2", Tables + $$"""
             [Page] public class StepCard : CardPage<Step> { protected override void Build(CardBuilder<Step> card) => card.Group("General", g => g.Field(s => s.Approver)); }

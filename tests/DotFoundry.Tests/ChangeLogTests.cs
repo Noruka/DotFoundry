@@ -87,7 +87,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public void NoChangeLog_where_it_does_nothing_is_WK0281()
+    public void NoChangeLog_where_it_does_nothing_is_DF0281()
     {
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.changelog.wk0281", """
             [Table("doc")] public class Doc : TableEntity
@@ -104,7 +104,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public void ChangeLog_on_a_page_without_a_change_log_is_WK0280()
+    public void ChangeLog_on_a_page_without_a_change_log_is_DF0280()
     {
         foreach (var bad in new[]
         {

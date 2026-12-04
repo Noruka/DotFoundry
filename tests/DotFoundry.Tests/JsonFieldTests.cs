@@ -36,7 +36,7 @@ public class JsonFieldTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     [Theory]
     [InlineData("[Key, Field(\"doc\")] public System.Text.Json.JsonDocument Doc { get; set; } = null!;")]
     [InlineData("[Unique, Field(\"doc\")] public System.Text.Json.JsonDocument? Doc { get; set; }")]
-    public void A_json_field_cannot_be_a_key_or_unique_WK0113(string property)
+    public void A_json_field_cannot_be_a_key_or_unique_DF0113(string property)
     {
         var assembly = DynamicAssembly.Compile("t.json2", $$"""[Table("thing")] public class Thing : TableEntity { {{property}} }""");
         Assert.Contains(Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors, e => e.Code == MetadataErrorCodes.InvalidJsonField);

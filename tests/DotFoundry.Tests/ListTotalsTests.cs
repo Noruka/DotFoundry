@@ -64,7 +64,7 @@ public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     [Theory]
     [InlineData("list.Column(l => l.CustomerNo).Total();", "which is not a number")]
     [InlineData("list.FilterField(l => l.Amount).Total();", "which is not a list column")]
-    public void A_wrong_total_on_a_list_is_WK0320(string declaration, string message)
+    public void A_wrong_total_on_a_list_is_DF0320(string declaration, string message)
     {
         var assembly = DynamicAssembly.Compile("t.totals.bad", Source + $$"""
             [Page] public class Bad : ListPage<SalesLine> { protected override void Build(ListBuilder<SalesLine> list) { list.Column(l => l.Quantity); {{declaration}} } }
@@ -75,7 +75,7 @@ public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     }
 
     [Fact]
-    public void A_total_on_a_card_is_WK0320()
+    public void A_total_on_a_card_is_DF0320()
     {
         var assembly = DynamicAssembly.Compile("t.totals.card", Source + """
             [Page] public class Card : CardPage<SalesLine> { protected override void Build(CardBuilder<SalesLine> card) => card.Group("General", g => g.Field(l => l.Amount).Total()); }

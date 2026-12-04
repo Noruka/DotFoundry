@@ -116,9 +116,11 @@ control does not prevent is rejected by the server and the error appears under t
 
 `card.Layout(CardLayout.X)` decides how the groups are laid out:
 
-- **`Cards`** (default): one card per group, stacked. Each one collapses and expands by clicking anywhere on its header
-  (`Shared/FoldableCard`, built on `BbCollapsible`), just like a FastTab; when collapsed, its fields are not mounted.
-- **`FastTabs`**: multiple `BbAccordion`. Each group collapses; when collapsed, its
+- **`Cards`** (default): one card per group, stacked. Each one collapses and expands by clicking its title or the chevron
+  on the right (`Shared/FoldableCard`, built on `BbCollapsible`), just like a FastTab; the rest of the header does not
+  toggle. When collapsed, its fields are not mounted.
+- **`FastTabs`**: one `BbCollapsible` per group inside a single card. Each group collapses and expands by clicking its
+  caption or the chevron (not the rest of the header); when collapsed, its
   header summarizes the `Promoted` fields. A group declared `.Collapsed()` starts collapsed and does not mount its editors until opened.
 - **`Tabs`**: `BbTabs` with one tab per group (responsive: they turn into a dropdown if they do not fit).
 
@@ -163,7 +165,7 @@ and widgets), `BbEmpty`, `BbSpinner`, `BbSkeleton`, `BbBadge`, `BbCard`, `BbAler
 `BbTimeInput`, `BbNumericInput` with buttons, `BbSlider`, `BbRating`, `BbCheckbox`, `BbRadioGroup`, `BbToggleGroup`,
 `BbMultiSelect`, `BbTagInput`, `BbColorPicker`, `BbMaskedInput`, email / URL / phone / password `BbInput`,
 `BbRichTextEditor`, `BbMarkdownEditor`, `BbFileUpload`, `BbImage`, `BbBadge` with styles, `BbProgress`, `BbBarcode`,
-`BbQrCode`, `BbLink`, `BbAccordion` (FastTabs), `BbTabs`, `BbCollapsible` (*Show more*, and the collapsible groups and parts), `BbCardDescription`,
+`BbQrCode`, `BbLink`, `BbTabs`, `BbCollapsible` (*Show more*, FastTabs, and the collapsible groups and parts), `BbCardDescription`,
 `BbFieldDescription` (help), `BbTooltip` (actions).
 
 ### Added on 2026-12-03

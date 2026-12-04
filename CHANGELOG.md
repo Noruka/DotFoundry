@@ -8,6 +8,11 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Changed
+
+- Collapsible card groups, FastTabs and subpages fold and unfold only from their title or chevron; clicking elsewhere
+  in the header no longer toggles them.
+
 ## [0.1.1] - 2026-12-04
 
 ### Added

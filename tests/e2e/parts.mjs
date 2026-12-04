@@ -72,8 +72,13 @@ await step('card: a subpage folds and unfolds, its list is not loaded while fold
   await part.locator('[data-action="fold"]').click();
   await part.getByText('Ana Contacto').waitFor({ state: 'detached' });
   if (await part.locator('tbody').count()) throw new Error('the list of a folded subpage is still mounted');
-  // Clicking the header title (not the icon) also expands it: the whole header toggles.
-  await part.locator('[data-action="fold"]').locator('xpath=ancestor::*[contains(@class,"cursor-pointer")][1]').click({ position: { x: 24, y: 16 } });
+  // Only the title and the chevron toggle: a click on the empty part of the header does nothing.
+  const header = part.locator('[data-action="fold"]').locator('xpath=..');
+  const box = await header.boundingBox();
+  await header.click({ position: { x: box.width / 2, y: 8 } });
+  await page.waitForTimeout(300);
+  if (await part.getByText('Ana Contacto').count()) throw new Error('a click outside the title expanded the subpage');
+  await part.locator('[data-action="fold-title"]').click();
   await part.getByText('Ana Contacto').waitFor();
 });
 await step('card: factbox pane collapses and expands', async () => {

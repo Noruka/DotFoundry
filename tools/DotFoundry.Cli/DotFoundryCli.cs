@@ -10,7 +10,7 @@ public static class DotFoundryCli
     {
         get
         {
-            var version = typeof(DotFoundryCli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.0";
+            var version = typeof(DotFoundryCli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.1";
             return version.Split('+')[0];
         }
     }

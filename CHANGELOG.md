@@ -8,6 +8,8 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
 ### Added
 
 - Continuous integration: build, tests against PostgreSQL 18 and packing on every pull request and push to `master`.
@@ -23,6 +25,9 @@ what an extension has to do. The full list of merged pull requests is in each
 - SMTP sending uses MailKit 5.0 (with MimeKit.Core 5.0; BouncyCastle is no longer a dependency). An SMTP server that
   answers `530` (authentication or `STARTTLS` required) and an internationalized address the server cannot take now fail
   the email at once instead of retrying it.
+- Dependency updates: Hangfire, NuGet client libraries, HtmlSanitizer, Microsoft.Extensions, OpenTelemetry, Cronos,
+  ClosedXML, AWSSDK.S3, Z.Blazor.Diagrams and Blazor Blueprint 4.2.
+- Error, log and analyzer messages, comments and package descriptions are in English.
 
 ### Security
 
@@ -37,5 +42,6 @@ what an extension has to do. The full list of merged pull requests is in each
 First public release: the framework, the host, the extension SDK with its analyzer, the test kit, the `dotnet new`
 template, the `dotnet dotfoundry` tool and the translations tool, published on nuget.org.
 
-[Unreleased]: https://github.com/Noruka/DotFoundry/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Noruka/DotFoundry/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Noruka/DotFoundry/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Noruka/DotFoundry/releases/tag/v0.1.0

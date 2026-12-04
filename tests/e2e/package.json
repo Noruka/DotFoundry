@@ -28,6 +28,7 @@
     "jobs": "node jobs.mjs",
     "admincenter": "node admincenter.mjs",
     "personalization": "node personalization.mjs",
+    "columns": "node columns.mjs",
     "embed": "node embed.mjs",
     "fieldrules": "node fieldrules.mjs",
     "reports": "node reports.mjs",

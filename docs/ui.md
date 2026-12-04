@@ -173,6 +173,15 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   "filters" section (`data-batch`); choosing another one writes the current lines and navigates to its address. "New" adds the line at the end
   (`_lines.Add`, after the database ones in `ProvideAsync`, moving to the last page) with `WorksheetService.Prepare`;
   once inserted it is no longer in memory only. The actions carry the batch in `ActionTarget.Batch`/`BatchKey`.
+- **Column widths** (2026-12-04): Blueprint lays the table out with `table-fixed` and `w-full`, so a column without a
+  width only got a share of the space left and its content was cut off with no horizontal scroll. Every column now has a
+  width: the user's (personalization), else the page's (`list.Column(…).Width(px)`), else one computed by
+  `Services/ColumnWidths` from the title and the kind of value (text by its `MaxLength`, dates, numbers, enums by their
+  longest caption; between 80 and 360 px). When the widths fit, the table stretches them to fill the card; when they do not,
+  the table is wider than the card and its container scrolls horizontally. Cells are `truncate` (an ellipsis when the value is
+  longer than the column). Every list can be resized by dragging a header edge (`Resizable`, `MinColumnWidth` 80); the width is
+  saved for the user unless the page is not personalizable or the list is picking. An editable cell's click area is the whole
+  cell. Walkthrough: `tests/e2e/columns.mjs`.
 - **Totals bar** (`Shared/ListTotals`, 2026-11-13): under the grid, inside the same card, a `BbItem` per column
   with `Total()` (and the count with `ShowCount()`), aligned to the right. `BbDataGrid` has no table footer (its
   `Aggregate` only works when grouping in memory), so the totals do not go under each column. `ListView` requests them from

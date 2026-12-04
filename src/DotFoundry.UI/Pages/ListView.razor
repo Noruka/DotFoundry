@@ -328,9 +328,10 @@ else
     <BbCard Class="@(Embedded ? "min-w-0 flex-1 overflow-hidden rounded-none border-0 shadow-none" : HasContent ? "min-w-0 overflow-hidden" : "min-w-0 flex-1 overflow-hidden")">
     @if (_columns is not null)
     {
-    @* Personalization: dragging a header moves it and its edge resizes it; saved for the user. *@
+    @* Personalization: dragging a header moves it and its edge resizes it; saved for the user. Every column has a width
+       and the table stretches them to fill the card or scrolls horizontally when they do not fit. *@
     <BlazorBlueprint.Components.BbDataGrid @ref="_grid" TData="TableEntity" ItemsProvider="ProvideAsync" State="_state" ItemKey="@(e => e.SystemId)"
-                Reorderable="@(Page.Personalizable && !_editing && !Picking)" Resizable="@(Page.Personalizable && !Picking)" OnColumnReorder="ColumnMovedAsync" OnColumnResize="ColumnResizedAsync"
+                Reorderable="@(Page.Personalizable && !_editing && !Picking)" Resizable="true" MinColumnWidth="ColumnWidths.Min" OnColumnReorder="ColumnMovedAsync" OnColumnResize="ColumnResizedAsync"
                 SelectionMode="@(Picking ? DataTableSelectionMode.Single : DataTableSelectionMode.Multiple)" SelectedItemsChanged="SelectionChanged"
                 SelectionBehavior="@(!Opens && !Picking ? DataGridSelectionBehavior.Toggle : DataGridSelectionBehavior.Replace)" OnRowClick="RowClickedAsync"
                 @onmousedown="RememberGesture" @ondblclick="PickAsync"
@@ -348,14 +349,15 @@ else
                 var column = personalized.Item;
                 var fieldMeta = Page.Field(column.Property);
                 var accessor = TableQuery.Accessor(Page.Table, fieldMeta);
+                var title = Page.TextOrNull(column.Caption) ?? fieldMeta.Caption;
                 @* PropertyColumn (not TemplateColumn) because it is the one that supports EditTemplate; the value
                    renders with FieldValue. *@
-                <BbDataGridPropertyColumn TData="TableEntity" TProp="object" @key="fieldMeta.Key" Id="@fieldMeta.Key" Title="@(Page.TextOrNull(column.Caption) ?? fieldMeta.Caption)" Property="accessor"
+                <BbDataGridPropertyColumn TData="TableEntity" TProp="object" @key="fieldMeta.Key" Id="@fieldMeta.Key" Title="@title" Property="accessor"
                                           Sortable="@(!fieldMeta.IsInMemory)" Filterable="@(!fieldMeta.IsInMemory && !Infinite)"
                                           FilterType="FieldDisplay.FilterType(fieldMeta)" FilterOptions="FieldDisplay.Options(fieldMeta)"
                                           Visible="@(!personalized.Hidden)" Order="order" Hideable="@(!personalized.Locked)"
-                                          Width="@(personalized.Width ?? (column.Width is { } width ? $"{width}px" : null))"
-                                          CellClass="@(AlignRight(fieldMeta, column) ? "text-right tabular-nums" : null)"
+                                          Width="@ColumnWidth(personalized)"
+                                          CellClass="@(AlignRight(fieldMeta, column) ? "truncate text-right tabular-nums" : "truncate")"
                                           EditTemplate="@(_editing && ColumnEditable(fieldMeta, column) ? CellEditor(fieldMeta, column) : null)">
                     <CellTemplate>
                         @if (column.VisibleWhen is { } visible && !visible(context))
@@ -364,8 +366,8 @@ else
                         }
                         else if (CanEditCell(context, fieldMeta, column))
                         {
-                            @* Clicking the cell opens it for editing (bypassing the row, which toggles selection). *@
-                            <div class="inline-flex min-h-6 min-w-16 cursor-text items-center" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true">
+                            @* Clicking anywhere in the cell opens it for editing (bypassing the row, which toggles selection). *@
+                            <div class="@(AlignRight(fieldMeta, column) ? "flex min-h-6 w-full cursor-text items-center justify-end" : "flex min-h-6 w-full cursor-text items-center")" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true">
                                 <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
                             </div>
                         }
@@ -902,9 +904,20 @@ else
         {
             var column = _columns[i];
             columns.SetVisibility(column.Key, !column.Hidden);
-            if (column.Width is { } width) columns.SetWidth(column.Key, width);
+            columns.SetWidth(column.Key, ColumnWidth(column));
             columns.ReorderColumn(column.Key, i);
         }
+    }
+
+    /// <summary>
+    /// The user's width, else the page's, else one computed from the field (<see cref="ColumnWidths"/>): every column
+    /// has a width, so the table scrolls horizontally instead of cutting columns when they do not fit.
+    /// </summary>
+    private string ColumnWidth(DotFoundry.Runtime.Personalization.Personalized<PageFieldLayout> column)
+    {
+        if (column.Width is { } width) return width;
+        var field = Page.Field(column.Item.Property);
+        return ColumnWidths.Css(column.Item.Width ?? ColumnWidths.Default(field, column.Item, Page.TextOrNull(column.Item.Caption) ?? field.Caption));
     }
 
     /// <summary>A header dragged elsewhere: the new order is saved as the user's personalization.</summary>
@@ -921,10 +934,13 @@ else
         await SaveColumnsAsync();
     }
 
-    /// <summary>A header edge dragged: the width is saved as the user's personalization.</summary>
+    /// <summary>
+    /// A header edge dragged: the width is saved as the user's personalization (on a page that cannot be personalized,
+    /// or in a lookup, it lasts while the list is open).
+    /// </summary>
     private async Task ColumnResizedAsync((string ColumnId, string Width) resize)
     {
-        if (_columns is null) return;
+        if (_columns is null || !Page.Personalizable || Picking) return;
         _columns = [.. _columns.Select(c => c.Key == resize.ColumnId ? c with { Width = resize.Width } : c)];
         await SaveColumnsAsync();
     }

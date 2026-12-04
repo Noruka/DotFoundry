@@ -4,15 +4,15 @@ using DotFoundry.Testing;
 namespace Acme.Template.Tests;
 
 /// <summary>
-/// La extensión instalada en una plataforma de verdad: una base de datos nueva en el PostgreSQL de la variable
-/// DOTFOUNDRY_TEST_PG (sin ella, estas pruebas se saltan con DF0300) que se borra al terminar.
+/// The extension installed on a real platform: a new database in the PostgreSQL server of DOTFOUNDRY_TEST_PG
+/// (without it, these tests are skipped with DF0300), dropped at the end.
 /// </summary>
 public sealed class ItemsEnvironment : DotFoundryTestEnvironment
 {
     protected override void Configure(DotFoundryTestOptions options) => options.AddExtension<Item>();
 }
 
-/// <summary>Las tablas y las páginas como las usaría una persona: la ficha valida y guarda al salir, la lista ejecuta sus acciones.</summary>
+/// <summary>Tables and pages used as a person would: the card validates and saves on close, the list runs its actions.</summary>
 public class ItemTests(ItemsEnvironment env) : IClassFixture<ItemsEnvironment>
 {
     [Fact]
@@ -20,7 +20,7 @@ public class ItemTests(ItemsEnvironment env) : IClassFixture<ItemsEnvironment>
     {
         await using var session = env.Session();
         var card = await session.OpenNewAsync<ItemCard>();
-        await card.SetAsync((Item i) => i.No, "CARD-1");          // con la clave completa, la fila se inserta
+        await card.SetAsync((Item i) => i.No, "CARD-1");          // the row is inserted once its key is complete
         await card.SetAsync((Item i) => i.Description, "Bicycle");
 
         await Assert.ThrowsAsync<FieldValidationException>(() => card.SetAsync((Item i) => i.UnitPrice, -1m));

@@ -3,7 +3,7 @@ using DotFoundry.Tables;
 
 namespace Acme.Template;
 
-/// <summary>Una tabla «padre»: los artículos apuntan a ella con [TableRelation] y ella cuenta sus artículos con un campo calculado.</summary>
+/// <summary>A parent table: items point to it with [TableRelation], and it counts its items with a calculated field.</summary>
 [Table("item_category"), Caption("Item Category")]
 public class ItemCategory : TableEntity
 {
@@ -15,7 +15,7 @@ public class ItemCategory : TableEntity
     [Field("description"), Caption("Description")]
     public string Description { get; set; } = string.Empty;
 
-    // Campo calculado (FlowField): cuántos artículos tienen esta categoría. No es columna; se calcula en la misma consulta.
+    // FlowField: how many items have this category. It is not a column; it is calculated in the same query.
     [Field("item_count"), Caption("Items")]
     [FlowField(FlowMethod.Count, typeof(Item))]
     [FlowFilter(nameof(Item.CategoryCode), Field = nameof(Code))]

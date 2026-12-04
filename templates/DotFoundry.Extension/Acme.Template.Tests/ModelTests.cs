@@ -2,7 +2,7 @@ using DotFoundry.Testing;
 
 namespace Acme.Template.Tests;
 
-/// <summary>Sin base de datos: la extensión compila como la compila la plataforma y su paquete pasa la validación de «Extensions».</summary>
+/// <summary>No database: the extension compiles as the platform compiles it, and its package passes the Extensions validation.</summary>
 public class ModelTests
 {
     [Fact]
@@ -13,7 +13,7 @@ public class ModelTests
         Assert.NotNull(model.FindTable(typeof(Item)));
         Assert.NotNull(model.FindPage(typeof(ItemCard).FullName!));
 //#else
-        // La extensión todavía no declara tipos: se carga su ensamblado por el nombre.
+        // The extension declares no types yet, so its assembly is loaded by name.
         DotFoundryAssert.CompilesWithoutErrors(System.Reflection.Assembly.Load("Acme.Template"));
 //#endif
     }

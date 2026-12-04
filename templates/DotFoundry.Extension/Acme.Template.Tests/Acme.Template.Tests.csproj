@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <!-- Las pruebas no pasan el token de cancelación a cada llamada del kit. -->
+    <!-- Tests do not pass a cancellation token to every test-kit call. -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
   <ItemGroup>

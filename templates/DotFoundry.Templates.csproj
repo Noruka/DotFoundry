@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Paquete de plantillas: `dotnet new install DotFoundry.Templates` y después `dotnet new dotfoundry-extension -n Acme.Sales`. -->
+  <!-- Template package: `dotnet new install DotFoundry.Templates`, then `dotnet new dotfoundry-extension -n Acme.Sales`. -->
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>DotFoundry.Templates</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
-    <Description>Plantilla de proyecto de extensión de DotFoundry: una tabla, su lista y su ficha, listo para dotnet pack.</Description>
+    <Description>DotFoundry extension project template: two related tables with their lists and cards, ready for dotnet pack.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -18,8 +18,8 @@
   <ItemGroup>
     <Content Include="DotFoundry.Extension\**\*" Exclude="DotFoundry.Extension\**\bin\**;DotFoundry.Extension\**\obj\**" />
   </ItemGroup>
-  <!-- La plantilla referencia DotFoundry.Sdk y DotFoundry.Testing en la versión de dotfoundryVersion (template.json): tiene
-       que ser la de los paquetes con los que sale, o una extensión nueva pediría una versión que no existe. -->
+  <!-- The template references DotFoundry.Sdk and DotFoundry.Testing at dotfoundryVersion (template.json). It must match
+       the packages it ships with, or a new extension would ask for a version that does not exist. -->
   <Target Name="CheckTemplateSdkVersion" BeforeTargets="GenerateNuspec">
     <PropertyGroup>
       <_TemplateJson>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)DotFoundry.Extension/.template.config/template.json'))</_TemplateJson>

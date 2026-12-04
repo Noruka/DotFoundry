@@ -3,18 +3,18 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- El id del paquete es el id de la extensión: la plataforma los compara al validar. -->
+    <!-- The package id is the extension id: the platform compares them on validation. -->
     <PackageId>acme.template</PackageId>
     <Version>EXTENSION_VERSION</Version>
     <Authors>EXTENSION_PUBLISHER</Authors>
     <Description>EXTENSION_DESCRIPTION</Description>
-    <!-- La etiqueta con la que las galerías públicas (nuget.org) listan las extensiones: Extension gallery busca tags:dotfoundry-extension. -->
+    <!-- The tag public feeds (nuget.org) list extensions by: the Extension gallery searches tags:dotfoundry-extension. -->
     <PackageTags>dotfoundry-extension</PackageTags>
     <IsPackable>true</IsPackable>
-    <!-- dotnet build deja también el .nupkg en bin/<configuración> (las pruebas del paquete lo buscan ahí); dotnet pack sigue funcionando. -->
+    <!-- dotnet build also writes the .nupkg to bin/<configuration> (the package tests look for it there); dotnet pack still works. -->
     <GeneratePackageOnBuild Condition="'$(_IsPacking)' != 'true'">true</GeneratePackageOnBuild>
     <!--#if (tests) -->
-    <!-- El proyecto de pruebas vive dentro de esta carpeta, pero no es parte de la extensión. -->
+    <!-- The test project lives inside this folder but is not part of the extension. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Acme.Template.Tests/**</DefaultItemExcludes>
     <!--#endif -->
   </PropertyGroup>

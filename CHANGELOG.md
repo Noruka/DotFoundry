@@ -15,6 +15,8 @@ what an extension has to do. The full list of merged pull requests is in each
   card.
 - Everyone who enters an environment, platform staff included, now appears on its Users page (new system table
   `dotfoundry.environment_user`, with a *Member* column). It grants no access or permissions.
+- Collapsible card groups, FastTabs and subpages fold and unfold only from their title or chevron; clicking elsewhere
+  in the header no longer toggles them.
 
 ## [0.1.1] - 2026-12-04
 

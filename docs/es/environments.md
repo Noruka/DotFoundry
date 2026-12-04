@@ -99,6 +99,11 @@ Esto no sustituye a las copias de seguridad del servidor ([despliegue](deploymen
   26/11/2026): enseña roles, entorno y empresa, y debajo, en la sección *Environments* (`data-environment-switcher`),
   los entornos a los que pertenece quien actúa (`IEnvironmentMembership`) con su tipo, el actual marcado, y, para quien
   entra en el centro de administración, «Manage environments».
+- El selector de empresa sigue los cambios sin recargar: `CompanyService` (crear, borrar, cambiar el nombre visible) y
+  `CompanyCopier` (una copia que termina) lanzan `EnvironmentRuntime.CompaniesChanged` después de confirmar, y cada
+  `MainLayout` abierto de ese entorno (cada pestaña o circuito que sirve el host) recarga su lista. Si se ha borrado la
+  empresa de la sesión, esa pestaña pasa a la primera empresa del entorno y abre su página de inicio. El aviso es en
+  memoria: no llega a otra instancia del host.
 - Los jobs de Hangfire reciben el entorno por parámetro (`ExtensionValidationJob.ValidateAsync(environment, …)`) y abren su
   propio ámbito con `EnvironmentRuntime.CreateScope`.
 
@@ -190,8 +195,9 @@ el estado y la fecha y tiene la acción *Check licenses now*. Ver [Licencias y D
 ## Pruebas
 
 - xunit: `CompanyScopingTests` (columna, filtro, asignación de empresa) y `EnvironmentsTests` (arranque con el entorno por
-  defecto, crear, copiar y borrar entornos con sus archivos, empresas con sus filas). `PostgresFixture` borra al final todas las bases de
+  defecto, crear, copiar y borrar entornos con sus archivos, empresas con sus filas, el aviso de cambios de empresas). `PostgresFixture` borra al final todas las bases de
   datos con su prefijo; `PlatformServices` monta el contenedor de servicios como el host.
 - xunit: `BackgroundJobsTests` (de quién es cada trabajo) y `JobQueueTests` (la cola de trabajos del entorno).
-- Playwright: `tests/e2e/environments.mjs` y, después, `tests/e2e/jobs.mjs` (ver su README). Los demás recorridos trabajan en la empresa `Main` del entorno
+- Playwright: `tests/e2e/company-picker.mjs` (el selector de dos pestañas sigue una empresa creada, renombrada y borrada),
+  `tests/e2e/environments.mjs` y, después, `tests/e2e/jobs.mjs` (ver su README). Los demás recorridos trabajan en la empresa `Main` del entorno
   `production`: los datos de partida van en la base `dotfoundry_env_default_production` con `company_name = 'Main'`.

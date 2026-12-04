@@ -69,6 +69,31 @@ public sealed class EnvironmentRuntime
     public event Action? ModelReplaced;
 
     /// <summary>
+    /// Raised after a company of this environment is created, deleted, renamed or finishes copying, so every open
+    /// session (the company picker of each tab) refreshes its list without a reload. In-process: it reaches the circuits
+    /// served by this host.
+    /// </summary>
+    public event Action? CompaniesChanged;
+
+    /// <summary>Raises <see cref="CompaniesChanged"/>; a failing listener does not affect the others or the caller.</summary>
+    public void NotifyCompaniesChanged()
+    {
+        if (CompaniesChanged is not { } listeners)
+            return;
+        foreach (var listener in listeners.GetInvocationList().Cast<Action>())
+        {
+            try
+            {
+                listener();
+            }
+            catch (Exception ex)
+            {
+                _loggers.CreateLogger<EnvironmentRuntime>().LogWarning(ex, "A listener of the company changes of {Environment} failed.", Name);
+            }
+        }
+    }
+
+    /// <summary>
     /// Publishes a new model and rebuilds the extensions' service container; the previous one is disposed after
     /// <see cref="PreviousServicesGrace"/>.
     /// </summary>

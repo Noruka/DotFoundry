@@ -235,11 +235,38 @@
         StateHasChanged();
     });
 
+    /// <summary>
+    /// A company of this environment was created, deleted, renamed or copied (in this tab or any other): the picker
+    /// reloads its list; if the session's company no longer exists, the session moves to the first one left.
+    /// </summary>
+    private void OnCompaniesChanged() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            _companies = await Companies.ListAsync();
+        }
+        catch (Exception)
+        {
+            // The picker keeps the list it had; the next change or a reload refreshes it.
+            return;
+        }
+        if (Session.CompanyName is { } current && !_companies.Any(c => c.Name == current) && _companies.FirstOrDefault() is { } first)
+        {
+            Navigation.NavigateTo(SessionEndpoints.SelectUrl(null, first.Name, EnvironmentAddress.Home(Session.Current)), forceLoad: true);
+            return;
+        }
+        StateHasChanged();
+    });
+
     private void Reload() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
 
     public void Dispose()
     {
-        if (_watched is not null) _watched.ModelReplaced -= OnModelReplaced;
+        if (_watched is not null)
+        {
+            _watched.ModelReplaced -= OnModelReplaced;
+            _watched.CompaniesChanged -= OnCompaniesChanged;
+        }
         _questions?.Dispose();
         _surface?.Dispose();
     }
@@ -256,6 +283,7 @@
         _questions = Questions.Attach(_surface);
         _watched = Session.Current;
         _watched.ModelReplaced += OnModelReplaced;
+        _watched.CompaniesChanged += OnCompaniesChanged;
         _center = CenterAccess.Scope(User).IsAllowed;
         _environments = [.. Registry.Environments.Where(e => Membership.IsMember(User.Principal, e))];
         // Platform roles (in the session) plus the roles held in this environment or its organization.

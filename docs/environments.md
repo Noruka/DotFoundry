@@ -99,6 +99,11 @@ This does not replace server backups ([deployment](deployment.md#backups)).
   2026-11-26): it shows roles, environment and company, and below, in the *Environments* section (`data-environment-switcher`),
   the environments the acting person belongs to (`IEnvironmentMembership`) with their type, the current one marked, and, for whoever
   can enter the Admin center, "Manage environments".
+- The company picker follows the changes without a reload: `CompanyService` (create, delete, change the display name)
+  and `CompanyCopier` (a copy that finishes) raise `EnvironmentRuntime.CompaniesChanged` after committing, and every open
+  `MainLayout` of that environment (each tab or circuit served by the host) reloads its list. If the session's company
+  was deleted, that tab moves to the environment's first company and opens its home page. The notice is in-process: it
+  does not cross to another host instance.
 - Hangfire jobs receive the environment as a parameter (`ExtensionValidationJob.ValidateAsync(environment, …)`) and open their
   own scope with `EnvironmentRuntime.CreateScope`.
 
@@ -190,8 +195,9 @@ the status and the date and has the *Check licenses now* action. See [Licensing 
 ## Tests
 
 - xunit: `CompanyScopingTests` (column, filter, company assignment) and `EnvironmentsTests` (startup with the default
-  environment, creating, copying and deleting environments with their files, companies with their rows). `PostgresFixture` drops at the end all the
+  environment, creating, copying and deleting environments with their files, companies with their rows, the company change notice). `PostgresFixture` drops at the end all the
   databases with its prefix; `PlatformServices` builds the service container like the host.
 - xunit: `BackgroundJobsTests` (who owns each job) and `JobQueueTests` (the environment's job queue).
-- Playwright: `tests/e2e/environments.mjs` and, afterwards, `tests/e2e/jobs.mjs` (see its README). The other walkthroughs work in the `Main` company of the
+- Playwright: `tests/e2e/company-picker.mjs` (the picker of two tabs follows a company created, renamed and deleted),
+  `tests/e2e/environments.mjs` and, afterwards, `tests/e2e/jobs.mjs` (see its README). The other walkthroughs work in the `Main` company of the
   `production` environment: seed data goes in the `dotfoundry_env_default_production` database with `company_name = 'Main'`.

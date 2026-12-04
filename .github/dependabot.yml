@@ -14,8 +14,9 @@ updates:
         patterns: ['Microsoft.AspNetCore.*', 'Microsoft.EntityFrameworkCore*', 'Microsoft.Extensions.*', 'Npgsql*']
       opentelemetry:
         patterns: ['OpenTelemetry*']
+      # The pinned System.Security.Cryptography.* packages have to follow what OpenIddict requires (NU1605 otherwise).
       openiddict:
-        patterns: ['OpenIddict*']
+        patterns: ['OpenIddict*', 'System.Security.Cryptography.*']
       test-tools:
         patterns: ['xunit*', 'Microsoft.NET.Test.Sdk', 'Microsoft.Testing.*', 'coverlet*']
     ignore:
@@ -24,6 +25,12 @@ updates:
         versions: ['>= 6.3.0']
       # Vendored in packages/hub; updated by hand.
       - dependency-name: 'Dynasoft.Hub.Sdk.*'
+      # The platform targets .NET 10 and PostgreSQL 18: a new major of the framework packages (.NET 11) or of the
+      # EF Core provider is a planned upgrade, not a weekly bump.
+      - dependency-name: 'Microsoft.*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'Npgsql*'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
@@ -33,12 +40,19 @@ updates:
       actions:
         patterns: ['*']
 
+  # Same reason: the images stay on .NET 10 and PostgreSQL 18 until the platform moves to the next major.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

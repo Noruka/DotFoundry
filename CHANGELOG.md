@@ -19,6 +19,11 @@ what an extension has to do. The full list of merged pull requests is in each
 - The technical documentation is now in English in `docs/`, with a Spanish translation in `docs/es/`. The files have
   English names (for example `docs/errores.md` is now `docs/errors.md`); links to the old names no longer work.
 
+### Security
+
+- OpenIddict 7.10.1: a replayed refresh or authorization token now revokes the whole authorization, so the token
+  issued to whoever replayed it stops working too.
+
 ## [0.1.0] - 2026-12-04
 
 First public release: the framework, the host, the extension SDK with its analyzer, the test kit, the `dotnet new`

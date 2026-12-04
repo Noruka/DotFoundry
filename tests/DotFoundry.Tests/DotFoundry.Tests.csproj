@@ -26,13 +26,13 @@
     <ProjectReference Include="..\..\src\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" />
     <ProjectReference Include="..\..\src\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" />
     <ProjectReference Include="..\..\tools\DotFoundry.Cli\DotFoundry.Cli.csproj" />
-    <ProjectReference Include="..\..\samples\Acme.Customers\Acme.Customers.csproj" />
-    <ProjectReference Include="..\..\samples\Fabrikam.Vehicles\Fabrikam.Vehicles.csproj" />
-    <ProjectReference Include="..\..\samples\Northwind.Crm\Northwind.Crm.csproj" />
-    <ProjectReference Include="..\..\samples\Northwind.Helpdesk\Northwind.Helpdesk.csproj" />
-    <ProjectReference Include="..\..\samples\Northwind.Projects\Northwind.Projects.csproj" />
-    <ProjectReference Include="..\..\samples\Northwind.Bookings\Northwind.Bookings.csproj" />
-    <ProjectReference Include="..\..\samples\Northwind.Subscriptions\Northwind.Subscriptions.csproj" />
+    <ProjectReference Include="..\Fixtures\Acme.Customers\Acme.Customers.csproj" />
+    <ProjectReference Include="..\Fixtures\Fabrikam.Vehicles\Fabrikam.Vehicles.csproj" />
+    <ProjectReference Include="..\Fixtures\Northwind.Crm\Northwind.Crm.csproj" />
+    <ProjectReference Include="..\Fixtures\Northwind.Helpdesk\Northwind.Helpdesk.csproj" />
+    <ProjectReference Include="..\Fixtures\Northwind.Projects\Northwind.Projects.csproj" />
+    <ProjectReference Include="..\Fixtures\Northwind.Bookings\Northwind.Bookings.csproj" />
+    <ProjectReference Include="..\Fixtures\Northwind.Subscriptions\Northwind.Subscriptions.csproj" />
   </ItemGroup>
   <!-- Dynasoft Hub (24/11/2026): sus pruebas solo cuando se compila con la integración (sin -p:DotFoundryHub=false). -->
   <PropertyGroup>

@@ -129,4 +129,4 @@ docker compose build
 POSTGRES_PASSWORD=cambiame docker compose up
 ```
 
-La imagen se construye con `dotnet publish src/DotFoundry.Host.Web -c Release`; solo entra en ella el host web, sin extensiones. Las extensiones (las de `samples/` o las creadas con la plantilla) se suben ya desplegado desde la página *Extensions* (Ctrl+K) o se instalan desde una galería NuGet ([galerias.md](galerias.md)). Con `docker compose up` a secas el host no publica ningún puerto: en un servidor propio usa el compose de Caddy o un `docker-compose.override.yml` (ver [autoalojamiento.md](autoalojamiento.md)).
+La imagen se construye con `dotnet publish src/DotFoundry.Host.Web -c Release`; solo entra en ella el host web, sin extensiones. Las extensiones (las de [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) o las creadas con la plantilla) se suben ya desplegado desde la página *Extensions* (Ctrl+K) o se instalan desde una galería NuGet ([galerias.md](galerias.md)). Con `docker compose up` a secas el host no publica ningún puerto: en un servidor propio usa el compose de Caddy o un `docker-compose.override.yml` (ver [autoalojamiento.md](autoalojamiento.md)).

@@ -442,7 +442,11 @@ Muestra: la ficha de cuenta y la jerarquía del CRM, con las acciones `embedLink
 
 La forma corta es el asistente `dotnet dotfoundry new` (herramienta `tools/DotFoundry.Cli`, paquete `DotFoundry.Tool`; 25/11/2026):
 pregunta los datos de la extensión, enseña un resumen y la crea con la plantilla `dotfoundry-extension`, que viaja dentro de
-la herramienta (siempre de la misma versión; no hace falta instalar `DotFoundry.Templates`).
+la herramienta (siempre de la misma versión; no hace falta instalar `DotFoundry.Templates`). Con los paquetes publicados en
+nuget.org basta con `dotnet tool install -g DotFoundry.Tool` y `dotnet dotfoundry new`. Sin terminal, el repositorio
+plantilla [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template) (*Use this template* en
+GitHub y `./rename.sh Contoso.Sales`) da lo mismo que la plantilla con sus valores por defecto. Para probar con paquetes
+compilados en local (antes de publicar una versión):
 
 ```bash
 for p in Sdk Metadata Data ControlPlane Runtime Security Testing; do
@@ -901,7 +905,7 @@ public class AccountApi : ApiPage<Account>
   `SystemModifiedAt` de la fila; sirve para leer solo lo cambiado (`$filter=lastModifiedDateTime gt …`). Si la
   página ya publica `SystemModifiedAt` (con ese nombre o con otro), no se repite. Ningún otro campo puede llamarse así
   (`DF0086`).
-- Muestra: `samples/Northwind.Crm/ApiPages.cs` (`accounts`, `contacts`, `opportunities` con `markWon` y `markLost`); recorrido
+- Muestra: `tests/Fixtures/Northwind.Crm/ApiPages.cs` (`accounts`, `contacts`, `opportunities` con `markWon` y `markLost`); recorrido
   `tests/e2e/api.mjs`.
 
 ```bash
@@ -1038,7 +1042,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
   misma clase. Con `bool M()` es un booleano de la página, sin fila, y vale en cualquier acción:
   por ejemplo, un campo de estado de la clase o una consulta. Con `bool M(T record)` se evalúa sobre la fila, que en una
   lista es la única seleccionada; sin fila no restringe, y solo vale en acciones de una fila. Deshabilitada, el botón se apaga;
-  oculta, no se pinta. Muestra en `samples/Acme.Customers` (ficha de cliente): «Hidden by a boolean» (`Visible`) y
+  oculta, no se pinta. Muestra en `tests/Fixtures/Acme.Customers` (ficha de cliente): «Hidden by a boolean» (`Visible`) y
   «Disabled by a boolean» (`Enabled`), ambas con `bool Off()`; lo cubre `tests/e2e/actions.mjs`.
   `PageActionRunner` las comprueba también al ejecutar (con la fila leída, si la hay). Un `M` mal
   declarado (otro tipo de retorno, otros parámetros, o `M(T)` en una acción de página) es `DF0083`.
@@ -1407,7 +1411,7 @@ leer *Page Information* no se ofrece la inspección (ni el atajo ni la entrada d
 
 La página de inicio es el **Role Center** del perfil del usuario. Una extensión declara
 widgets y un Role Center que los coloca; cada usuario puede después cambiar su propia disposición (ver
-`samples/Acme.Customers/CustomerRoleCenter.cs` y `src/DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`).
+`tests/Fixtures/Acme.Customers/CustomerRoleCenter.cs` y `src/DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`).
 
 ```csharp
 [Caption("Blocked customers")]
@@ -1572,14 +1576,14 @@ salen de la tabla virtual *Time Zones* (`dotfoundry.time_zone`).
 ## Para probarlo con la muestra
 
 ```bash
-dotnet pack samples/Fabrikam.Vehicles -c Release -o ./nupkgs    # fabrikam.vehicles.1.0.0.nupkg
+dotnet pack tests/Fixtures/Fabrikam.Vehicles -c Release -o ./nupkgs    # fabrikam.vehicles.1.0.0.nupkg
 ```
 
 ## Relaciones entre tablas
 
 Un campo que guarda la clave de otra tabla lleva `[TableRelation]`. Vale para
 una tabla de la misma extensión o de otra de la que esta dependa (`Dependencies` en `[assembly: Extension]`; el proyecto
-la referencia con `PrivateAssets="all"`, como `samples/Fabrikam.Vehicles`).
+la referencia con `PrivateAssets="all"`, como `tests/Fixtures/Fabrikam.Vehicles`).
 
 ```csharp
 [MaxLength(20), Field("customer_no"), Caption("Customer No.")]
@@ -1822,7 +1826,7 @@ cualquier consulta de `IDataContext`. Sobre una consulta en memoria (pruebas, ta
 
 ## Fase 3: extensibilidad entre extensiones
 
-Lo que hace que una extensión pueda construirse sobre otra sin tocarla (Shiruka, 10/10/2026). La muestra completa es `samples/Fabrikam.Vehicles`, que extiende `Customer` de `samples/Acme.Customers`; su recorrido en el navegador es `tests/e2e/extensibility.mjs`. Los errores de metadatos de esta fase son `DF0050` a `DF0055`.
+Lo que hace que una extensión pueda construirse sobre otra sin tocarla (Shiruka, 10/10/2026). La muestra completa es `tests/Fixtures/Fabrikam.Vehicles`, que extiende `Customer` de `tests/Fixtures/Acme.Customers`; su recorrido en el navegador es `tests/e2e/extensibility.mjs`. Los errores de metadatos de esta fase son `DF0050` a `DF0055`.
 
 ### Extensiones de tabla
 

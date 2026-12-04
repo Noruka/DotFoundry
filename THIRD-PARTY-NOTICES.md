@@ -1,7 +1,7 @@
 # Avisos de terceros
 
 DotFoundry se distribuye con la licencia [MPL-2.0](LICENSE). La plantilla de extensión (`templates/`) y las extensiones de
-ejemplo (`samples/`) van con [MIT-0](templates/LICENSE). Este archivo recoge lo que el repositorio, la imagen de Docker y los
+prueba (`tests/Fixtures/`, copia de las del repositorio DotFoundry-samples) van con [MIT-0](templates/LICENSE). Este archivo recoge lo que el repositorio, la imagen de Docker y los
 paquetes NuGet incluyen o usan de terceros, con su licencia. Las licencias son las que declaran los paquetes en la versión
 fijada en `Directory.Packages.props`; al subir una versión, revisa que no cambie (por eso PDFsharp-MigraDoc se queda en 6.2.x:
 desde la 6.5 es AGPL-3.0).

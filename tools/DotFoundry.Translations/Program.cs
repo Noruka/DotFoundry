@@ -15,7 +15,7 @@ using DotFoundry.Tables;
 // disposición, y los mensajes T("…") del código) y deja Translations/{ensamblado}.{idioma}.json con los que falten, vacíos
 // para traducir. Las traducciones que ya hay se conservan. --check no escribe: falla si queda algún texto sin traducir.
 //
-//   dotnet run --project tools/DotFoundry.Translations -- samples/Northwind.Crm --lang es
+//   dotnet run --project tools/DotFoundry.Translations -- tests/Fixtures/Northwind.Crm --lang es
 //   dotfoundry-translations . --lang es,fr --check
 return Tool.Run(args);
 

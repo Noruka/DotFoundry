@@ -10,8 +10,8 @@ using DotFoundry.UI;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
-// El host solo trae lo del sistema (Shiruka, 25/11/2026): las extensiones de ejemplo (samples/) se empaquetan y se
-// instalan desde la página Extensions como cualquier otra.
+// El host solo trae lo del sistema (Shiruka, 25/11/2026): las extensiones (las de ejemplo están en el repositorio
+// DotFoundry-samples) se instalan desde la página Extensions o una galería NuGet, como cualquier otra.
 builder.AddDotFoundryPlatform(_ => { });
 // La dirección pública y los proxies de confianza (03/12/2026): DotFoundry:PublicUrl y DotFoundry:Proxy:KnownNetworks.
 builder.AddDotFoundryPublicAddress();

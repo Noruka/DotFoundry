@@ -34,8 +34,9 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml logs -f 
    (ver [seguridad.md](seguridad.md#inicio-de-sesión-local)).
 5. **Instala extensiones**: la instancia arranca vacía, con el inicio del administrador. Una extensión es un `.nupkg`
    que se sube en *Extensions* (Ctrl+K) o se instala desde una galería NuGet dada de alta en el centro de administración,
-   `/admin/package-feeds` (ver [galerias.md](galerias.md)). Para probar, las extensiones de ejemplo de `samples/` se
-   empaquetan con `dotnet pack samples/Acme.Customers -c Release` (ver [ejemplos.md](ejemplos.md)).
+   `/admin/package-feeds` (ver [galerias.md](galerias.md)). Para probar, las extensiones de ejemplo del repositorio
+   [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) se empaquetan con `dotnet pack Acme.Customers -c Release`
+   (ver [ejemplos.md](ejemplos.md)).
 
 Para escribir tus propias extensiones: `dotnet tool install --global DotFoundry.Tool` y `dotnet dotfoundry new` (ver
 [extensiones.md](extensiones.md#crear-una-extensión)).

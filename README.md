@@ -4,7 +4,9 @@ Framework para construir aplicaciones de negocio en C# y .NET 10, basado en tabl
 
 **Estado:** versión 0.1, en desarrollo activo. Hasta la 1.0 el SDK puede cambiar entre versiones; los cambios se anuncian en las notas de cada versión.
 
-**Licencia:** código abierto con [MPL-2.0](LICENSE). Puedes montar tu instancia y usarla para lo que quieras; las mejoras a los archivos de DotFoundry se publican con su código (mejor como PR aquí, ver [CONTRIBUTING.md](CONTRIBUTING.md)), y las extensiones que escribas con el SDK son tuyas y pueden ser privadas. La plantilla y los ejemplos van con [MIT-0](templates/LICENSE). Avisos de terceros en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); para informar de un fallo de seguridad, [SECURITY.md](SECURITY.md).
+**Licencia:** código abierto con [MPL-2.0](LICENSE). Puedes montar tu instancia y usarla para lo que quieras; las mejoras a los archivos de DotFoundry se publican con su código (mejor como PR aquí, ver [CONTRIBUTING.md](CONTRIBUTING.md)), y las extensiones que escribas con el SDK son tuyas y pueden ser privadas. La plantilla y los ejemplos van con [MIT-0](templates/LICENSE).
+
+**Repositorios:** este es el framework. Los ejemplos están en [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) y la plantilla para empezar una extensión en [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template). Los paquetes (`DotFoundry.Sdk`, `DotFoundry.Testing`, `DotFoundry.Templates`, la herramienta `DotFoundry.Tool`…) están en nuget.org: `dotnet tool install -g DotFoundry.Tool` y `dotnet dotfoundry new` crean una extensión desde la terminal. Avisos de terceros en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); para informar de un fallo de seguridad, [SECURITY.md](SECURITY.md).
 
 La documentación técnica completa empieza en [`docs/README.md`](docs/README.md): arquitectura, runtime, datos y esquema, interfaz, SDK de extensiones, entornos, seguridad, despliegue y códigos de error.
 
@@ -56,7 +58,7 @@ Despliegue en Coolify: `Dockerfile` y `docker-compose.yml` en la raíz (host web
 
 ## Cómo se escribe una extensión
 
-Una extensión es un proyecto que solo referencia `DotFoundry.Sdk` (ver `samples/Acme.Customers`):
+Una extensión es un proyecto que solo referencia `DotFoundry.Sdk` (ver `Acme.Customers` en [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples)):
 
 ```csharp
 [assembly: Extension("acme.customers", Name = "Acme Customers")]   // la declaración de la extensión; su esquema es acme_customers
@@ -105,9 +107,9 @@ public class CustomerList : ListPage<Customer>
 | `DotFoundry.Reporting` | Motores de informes: PDF con MigraDoc (fuente Inter incrustada) y Excel con ClosedXML. Ver `docs/informes.md` |
 | `DotFoundry.Sdk.Analyzers`, `DotFoundry.Sdk.CodeFixes` | Analizador y corrección para `[Table]` y `[Field]` |
 | `DotFoundry.Host.Web`, `DotFoundry.Host.AppHost`, `DotFoundry.ServiceDefaults` | Blazor Server y Aspire |
-| `samples/Acme.Customers` | Extensión de ejemplo instalable (`dotnet pack` y página *Extensions*): clientes y facturas de venta (relación y campos calculados), con sus listas, fichas y acciones, más los widgets y el Role Center «Sales Manager» |
-| `samples/Fabrikam.Vehicles` | Extensión instalable de prueba: se empaqueta con `dotnet pack` y se sube desde la pantalla de extensiones; depende de `acme.customers` (relación entre extensiones) |
-| `samples/Northwind.*` | Cinco apps SaaS de ejemplo (CRM, soporte, proyectos, reservas, suscripciones) que validan el alcance del framework; se instalan como paquetes, como Acme. Ver `docs/ejemplos.md` |
+| `tests/Fixtures/Acme.Customers` | Copia de prueba del ejemplo de DotFoundry-samples: extensión instalable (`dotnet pack` y página *Extensions*): clientes y facturas de venta (relación y campos calculados), con sus listas, fichas y acciones, más los widgets y el Role Center «Sales Manager» |
+| `tests/Fixtures/Fabrikam.Vehicles` | Extensión instalable de prueba: se empaqueta con `dotnet pack` y se sube desde la pantalla de extensiones; depende de `acme.customers` (relación entre extensiones) |
+| `tests/Fixtures/Northwind.*` | Copia de prueba de las cinco apps SaaS de ejemplo (CRM, soporte, proyectos, reservas, suscripciones) que validan el alcance del framework; se instalan como paquetes, como Acme. Ver `docs/ejemplos.md` |
 | `templates/DotFoundry.Extension` | Plantilla `dotnet new dotfoundry-extension` (paquete `DotFoundry.Templates`) |
 | `tools/DotFoundry.Cli` | Asistente `dotnet dotfoundry new` (paquete `DotFoundry.Tool`): pregunta nombre, id, editor, versión y lo demás, y crea la extensión con la plantilla |
 
@@ -116,10 +118,10 @@ public class CustomerList : ListPage<Customer>
 1. **Esqueleto con Aspire y núcleo de metadatos** (hecho).
 2. **Cliente genérico** (hecho): `ListView` pinta una `ListPage` con el Data Grid de Blueprint (siempre paginado: páginas de 10/20/50/100 o desplazamiento infinito virtualizado por lotes de 50; orden y filtro por columna en SQL; selección y «seleccionar todas las que coinciden» para borrar) y `CardView` una `CardPage` con sus grupos de campos, `Validate` en cada cambio, Guardar con control de concurrencia (`xmin`) y Borrar. Debajo, `TableService` (una transacción por acción) y `TableQuery` (filtros, orden y tramo construidos como expresiones sobre el tipo de la tabla).
 3. **Extensiones instalables** (hecho): un `.nupkg` de librería de clases se sube con «Upload» en la página **Extensions** (estilo PTE), se guarda en la tabla de sistema `dotfoundry.extension_package`, un job de Hangfire (cola `validation`) lo compila fuera del tenant y deja el informe, e Instalar lo carga en un `AssemblyLoadContext` recolectable, recompila el modelo, crea sus tablas y lo publica sin reiniciar; Desinstalar lo quita del modelo y conserva sus datos. Se crea con `dotnet new dotfoundry-extension` (ver `docs/extensiones.md`).
-4. **Extensión de prueba** (hecho): `samples/Fabrikam.Vehicles` recorre el ciclo completo en `tests/e2e/extensions.mjs` (subir, validar, instalar, crear una fila, desinstalar y reinstalar conservando los datos).
+4. **Extensión de prueba** (hecho): `tests/Fixtures/Fabrikam.Vehicles` recorre el ciclo completo en `tests/e2e/extensions.mjs` (subir, validar, instalar, crear una fila, desinstalar y reinstalar conservando los datos).
 5. **Role Centers** (hecho): la página de inicio es el Role Center del perfil del usuario; las extensiones declaran widgets (`CueWidget<T>`, `ListWidget<T>`, `ChartWidget<T>`, `LinksWidget`) y Role Centers con `[Profile]`, y cada usuario mueve, redimensiona, quita y añade widgets desde «Edit layout», con su disposición guardada en `dotfoundry.role_center_layout` (ver `docs/extensiones.md`).
 6. **Multiempresa y entornos** (hecho): plano de control (`dotfoundry_control`: clientes y entornos) en la base `dotfoundry`, una base de datos por entorno, empresas con `DataPerCompany` (columna `company_name` delante de la clave y filtro global de EF Core), selector de empresa y entorno en la cabecera y páginas **Environments** y **Platform customers** para crear, copiar (sandbox desde producción) y borrar entornos con jobs de Hangfire (ver `docs/entornos.md`).
-7. **Extensibilidad entre extensiones** (hecho): extensiones de tabla (`[ExtendsTable]`, tabla compañera por `SystemId`) y de página con disposición (`PageExtension<T>`), eventos de tabla y de integración entre extensiones (`[EventSubscriber]`, `IEventPublisher`), pasos de instalación y actualización por entorno y por empresa con etiquetas de upgrade (`ExtensionLifecycle`), servicios propios por inyección (`IExtensionStartup`), jobs de Hangfire declarados con `[Job]` y conjuntos de permisos en código (`[PermissionSet]`). Muestra: `samples/Fabrikam.Vehicles` extiende `Customer` de Acme (ver `docs/extensiones.md`, «Fase 3»).
+7. **Extensibilidad entre extensiones** (hecho): extensiones de tabla (`[ExtendsTable]`, tabla compañera por `SystemId`) y de página con disposición (`PageExtension<T>`), eventos de tabla y de integración entre extensiones (`[EventSubscriber]`, `IEventPublisher`), pasos de instalación y actualización por entorno y por empresa con etiquetas de upgrade (`ExtensionLifecycle`), servicios propios por inyección (`IExtensionStartup`), jobs de Hangfire declarados con `[Job]` y conjuntos de permisos en código (`[PermissionSet]`). Muestra: `tests/Fixtures/Fabrikam.Vehicles` extiende `Customer` de Acme (ver `docs/extensiones.md`, «Fase 3»).
 8. **Diagramas** (hecho): tipo de página `DiagramPage<T>` con Z.Blazor.Diagrams, configurable desde el SDK (ver `docs/extensiones.md`, «Diagramas»).
 9. **Navegación por URL, guardado automático y edición en línea** (hecho): dirección legible por página, ficha sin botón Save, «Edit list» celda a celda, inserción en línea (`DelayedInsert`) y campos `[AutoIncrement]` (ver `docs/interfaz.md`).
 10. **Documentación técnica** (hecho, 12/10/2026): `docs/README.md` como índice, actualizada en el mismo PR que cada desarrollo.

@@ -13,13 +13,13 @@ const base = 'https://localhost:7501';
 const root = resolve(import.meta.dirname, '../..');
 // En orden de dependencias: el helpdesk y las suscripciones dependen del CRM. Fabrikam (sobre Acme) lo instala extensions.mjs.
 const all = [
-  ['acme.customers', 'samples/Acme.Customers'],
-  ['fabrikam.vehicles', 'samples/Fabrikam.Vehicles'],
-  ['northwind.crm', 'samples/Northwind.Crm'],
-  ['northwind.helpdesk', 'samples/Northwind.Helpdesk'],
-  ['northwind.projects', 'samples/Northwind.Projects'],
-  ['northwind.bookings', 'samples/Northwind.Bookings'],
-  ['northwind.subscriptions', 'samples/Northwind.Subscriptions'],
+  ['acme.customers', 'tests/Fixtures/Acme.Customers'],
+  ['fabrikam.vehicles', 'tests/Fixtures/Fabrikam.Vehicles'],
+  ['northwind.crm', 'tests/Fixtures/Northwind.Crm'],
+  ['northwind.helpdesk', 'tests/Fixtures/Northwind.Helpdesk'],
+  ['northwind.projects', 'tests/Fixtures/Northwind.Projects'],
+  ['northwind.bookings', 'tests/Fixtures/Northwind.Bookings'],
+  ['northwind.subscriptions', 'tests/Fixtures/Northwind.Subscriptions'],
 ];
 const wanted = process.env.SAMPLES?.split(',').map(s => s.trim()).filter(Boolean);
 const samples = wanted ? all.filter(([id]) => wanted.includes(id)) : all;

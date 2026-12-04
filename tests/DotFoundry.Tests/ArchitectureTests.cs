@@ -20,7 +20,7 @@ public class ArchitectureTests
     }
 
     private static IEnumerable<(string Project, XDocument Xml)> Projects()
-        => new[] { "src", "samples", "templates", "tools" }
+        => new[] { "src", Path.Combine("tests", "Fixtures"), "templates", "tools" }
             .Select(folder => Path.Combine(Root, folder))
             .Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*.csproj", SearchOption.AllDirectories))

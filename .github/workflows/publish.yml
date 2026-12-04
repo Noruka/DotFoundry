@@ -1,0 +1,78 @@
+# Publica los paquetes NuGet de DotFoundry al crear una etiqueta de versión (v0.1.0, v0.2.0-preview.1…).
+# Sin claves: NuGet Trusted Publishing (OIDC). La política de nuget.org apunta a este repositorio y a este archivo
+# (publish.yml); el usuario de nuget.org va en el secreto NUGET_USER. Ver docs/desarrollo.md, «Publicar los paquetes».
+# No es CI: no corre en cada push ni en los PR, solo al etiquetar.
+name: Publicar en NuGet
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # crear la versión de GitHub con los paquetes
+  id-token: write   # token OIDC para NuGet/login
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DOTNET_NOLOGO: true
+      DOTFOUNDRY_TEST_PG: Host=localhost;Username=postgres;Password=postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: La etiqueta coincide con DotFoundryVersion
+        run: |
+          version=$(dotnet msbuild src/DotFoundry.Sdk -getProperty:DotFoundryVersion)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con DotFoundryVersion $version (Directory.Build.props)."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Pruebas
+        run: dotnet test --project tests/DotFoundry.Tests -c Release
+
+      - name: Empaquetar
+        run: |
+          for p in src/DotFoundry.Sdk src/DotFoundry.Metadata src/DotFoundry.Data src/DotFoundry.ControlPlane \
+                   src/DotFoundry.Runtime src/DotFoundry.Security src/DotFoundry.Testing \
+                   templates/DotFoundry.Templates.csproj tools/DotFoundry.Cli tools/DotFoundry.Translations; do
+            dotnet pack "$p" -c Release -o artifacts -p:DotFoundryRelease=true
+          done
+          ls artifacts
+
+      - name: Iniciar sesión en NuGet (Trusted Publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Subir a nuget.org
+        # Primero la plataforma (de la que dependen el kit, la plantilla y la herramienta) y después el resto.
+        # --skip-duplicate deja repetir el workflow si un paso posterior falló.
+        run: |
+          push() { dotnet nuget push "$1" -s https://api.nuget.org/v3/index.json -k "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate; }
+          for id in Sdk Metadata Data ControlPlane Runtime Security Testing Templates Tool Translations; do
+            push "artifacts/DotFoundry.$id.$VERSION.nupkg"
+          done
+
+      - name: Versión de GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg artifacts/*.snupkg --generate-notes $prerelease

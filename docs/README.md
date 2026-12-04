@@ -72,14 +72,14 @@ Toda la documentación está en español; el código y los nombres, en inglés. 
 - **[despliegue.md](despliegue.md)**: Docker Compose en Coolify y la tabla de variables de entorno.
 - **[errores.md](errores.md)**: catálogo de códigos `DF` del compilador de metadatos y del analizador.
 - **[ejemplos.md](ejemplos.md)**: las cinco extensiones de ejemplo Northwind (CRM, soporte, proyectos, reservas,
-  suscripciones), qué parte del SDK ejercita cada una y la lista de huecos del framework para decidir los siguientes pasos.
+  suscripciones), publicadas en DotFoundry-samples y copiadas en `tests/Fixtures/` para las pruebas, qué parte del SDK ejercita cada una y la lista de huecos del framework para decidir los siguientes pasos.
 - **[idiomas.md](idiomas.md)**: idioma y región por usuario, catálogos de traducciones, qué se traduce solo, `T("…")`,
   el aviso `DF0092` y la herramienta `dotfoundry-translations`.
 - **[pruebas-extensiones.md](pruebas-extensiones.md)**: el kit `DotFoundry.Testing` para quien escribe extensiones: entorno
   con PostgreSQL, sesiones con usuario y permisos, fichas y listas sin interfaz, acciones, jobs, eventos y los códigos
   `DF0300`–`DF0309`.
-- **[desarrollo.md](desarrollo.md)**: entorno local, pruebas xunit y recorridos de Playwright, convenciones, cómo
-  publicar los paquetes NuGet y cómo mantener esta documentación.
+- **[desarrollo.md](desarrollo.md)**: entorno local, pruebas xunit y recorridos de Playwright, convenciones, los tres repositorios, cómo
+  publicar los paquetes NuGet (workflow por etiqueta con Trusted Publishing) y cómo mantener esta documentación.
 - **[agents/](agents/)**: configuración de las skills de agentes (issues en `.scratch/`, etiquetas de triaje, glosario y ADR).
 
 Otros documentos fuera de `docs/`: [`README.md`](../README.md) (presentación y hoja de ruta),

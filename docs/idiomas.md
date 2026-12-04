@@ -102,8 +102,8 @@ escribe el usuario, datos de partida) no se traducen.
 
    ```bash
    dotnet build
-   dotnet run --project tools/DotFoundry.Translations -- samples/Northwind.Crm --lang es
-   dotnet run --project tools/DotFoundry.Translations -- samples/Northwind.Crm --lang es --check   # falla si falta algo
+   dotnet run --project tools/DotFoundry.Translations -- tests/Fixtures/Northwind.Crm --lang es
+   dotnet run --project tools/DotFoundry.Translations -- tests/Fixtures/Northwind.Crm --lang es --check   # falla si falta algo
    ```
 
    `--prune` quita los textos que ya no se usan; `--assembly` indica el `.dll` si no está en `bin/`.

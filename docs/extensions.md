@@ -143,7 +143,7 @@ A page can place other pages inside it (2026-10-10):
   host field; it can be repeated). The link filters the part without the user seeing it or being able to remove it, and a
   new record created from it (**New** navigates to its card with the link in the address) is born with those fields filled in.
   Rows open in their card (`CardPage<T>()`), and when going back the part is reloaded.
-  Like a card group, it collapses and expands by clicking anywhere on its header (`Shared/FoldableCard`): when collapsed it does not load
+  Like a card group, it collapses and expands by clicking its title or the chevron (`Shared/FoldableCard`): when collapsed it does not load
   its rows, and the state is remembered per page for the life of the circuit (`Services/CardFolds`).
 - **`FactBoxPage<T>`** (CardPart): read-only fields (`factBox.Field(c => c.CreditLimit).Format("N2")`) for the right side
   panel, `list.FactBox<CustomerDetailsFactBox>()` or `card.FactBox<…>()`. On the same table as the host

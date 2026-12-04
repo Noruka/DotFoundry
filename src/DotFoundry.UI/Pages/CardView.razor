@@ -256,42 +256,50 @@ else
             case CardLayout.FastTabs:
                 <BbCard>
                     <BbCardContent Class="py-0">
-                        <BbAccordion Type="BlazorBlueprint.Primitives.AccordionType.Multiple" Value="_openGroups" ValueChanged="@(open => OnGroupsChanged(run, open))" data-layout="fasttabs">
+                        <div class="flex flex-col divide-y divide-border" data-layout="fasttabs">
                             @foreach (var (group, index) in RunGroups(run))
                             {
                                 var key = GroupKey(index);
-                                <BbAccordionItem @key="key" Value="@key" data-group="@group.Caption">
-                                    <BbAccordionTrigger Class="hover:no-underline">
-                                        <ChildContent>
-                                            <span class="flex flex-1 flex-wrap items-center gap-x-6 gap-y-1 pr-4">
-                                                <span>@Page.Text(group.Caption)</span>
-                                                @* When collapsed, the header summarizes the promoted fields. *@
-                                                @if (!_openGroups.Contains(key))
+                                var open = _openGroups.Contains(key);
+                                <BbCollapsible @key="key" Open="open" OpenChanged="@(value => OnGroupChanged(group, key, value))" data-group="@group.Caption">
+                                    @* Only the caption and the chevron toggle; the promoted values in between keep their own
+                                       drill-down links. *@
+                                    <div class="flex items-center gap-4 py-3">
+                                        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1">
+                                            <BbCollapsibleTrigger AsChild="false" Class="cursor-pointer select-none text-left text-sm font-medium" data-action="fold-title">
+                                                @Page.Text(group.Caption)
+                                            </BbCollapsibleTrigger>
+                                            @* When collapsed, the header summarizes the promoted fields. *@
+                                            @if (!open)
+                                            {
+                                                foreach (var item in group.Fields.Where(f => f.Importance == Importance.Promoted))
                                                 {
-                                                    foreach (var item in group.Fields.Where(f => f.Importance == Importance.Promoted))
-                                                    {
-                                                        var fieldMeta = Page.Field(item.Property);
-                                                        <span class="flex items-center gap-1.5 text-sm font-normal text-muted-foreground" data-promoted="@fieldMeta.Key">
-                                                            <span>@(Page.TextOrNull(item.Caption) ?? fieldMeta.Caption):</span>
-                                                            <DrillDownValue Field="fieldMeta" Layout="item" Entity="_entity" Compact="true" Placeholder="—" />
-                                                        </span>
-                                                    }
+                                                    var fieldMeta = Page.Field(item.Property);
+                                                    <span class="flex items-center gap-1.5 text-sm text-muted-foreground" data-promoted="@fieldMeta.Key">
+                                                        <span>@(Page.TextOrNull(item.Caption) ?? fieldMeta.Caption):</span>
+                                                        <DrillDownValue Field="fieldMeta" Layout="item" Entity="_entity" Compact="true" Placeholder="—" />
+                                                    </span>
                                                 }
-                                            </span>
-                                        </ChildContent>
-                                    </BbAccordionTrigger>
-                                    @* No ForceMount: a collapsed group does not mount its editors (Quill, file
-                                       upload…) until opened. *@
-                                    <BbAccordionContent ForceMount="false" Class="px-1">
+                                            }
+                                        </div>
+                                        <BbCollapsibleTrigger>
+                                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@(open ? T("Collapse") : T("Expand"))" data-action="fold">
+                                                <LucideIcon Name="@(open ? "chevron-up" : "chevron-down")" Size="16" />
+                                            </BbButton>
+                                        </BbCollapsibleTrigger>
+                                    </div>
+                                    @* No ForceMount: a collapsed group does not mount its editors (Quill, file upload…)
+                                       until opened. *@
+                                    <BbCollapsibleContent ForceMount="false" Class="px-1 pb-4">
                                         @if (group.Description is not null)
                                         {
                                             <BbTypographyMuted Class="pb-3">@Page.Text(group.Description)</BbTypographyMuted>
                                         }
                                         @FieldGrid((group, key))
-                                    </BbAccordionContent>
-                                </BbAccordionItem>
+                                    </BbCollapsibleContent>
+                                </BbCollapsible>
                             }
-                        </BbAccordion>
+                        </div>
                     </BbCardContent>
                 </BbCard>
                 break;
@@ -340,15 +348,10 @@ else
         => run.Select(g => (g, GroupIndex(g))).Where(g => _entity is null || g.g.VisibleWhen is null || g.g.VisibleWhen(_entity));
 
     /// <summary>A FastTab is collapsed or expanded: stored in CardFolds so the card remembers it on return.</summary>
-    private void OnGroupsChanged(IReadOnlyList<PageGroupLayout> run, HashSet<string> open)
+    private void OnGroupChanged(PageGroupLayout group, string key, bool open)
     {
-        foreach (var (group, index) in RunGroups(run))
-        {
-            var key = GroupKey(index);
-            if (open.Contains(key)) _openGroups.Add(key); else _openGroups.Remove(key);
-            Folds.Set(Page.Name, group.Caption, open.Contains(key));
-        }
-        _openGroups = [.. _openGroups];
+        if (open) _openGroups.Add(key); else _openGroups.Remove(key);
+        Folds.Set(Page.Name, group.Caption, open);
     }
 
     private readonly HashSet<string> _moreOpen = [];

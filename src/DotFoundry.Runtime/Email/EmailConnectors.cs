@@ -76,7 +76,7 @@ public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
     {
         if (string.IsNullOrWhiteSpace(account.SmtpHost) || account.SmtpPort <= 0)
             throw new EmailException(EmailErrors.AccountMisconfigured, T("The email account {0} has no SMTP server or port.", account.Code));
-        var message = await BuildAsync(email, cancellationToken);
+        using var message = await BuildAsync(email, cancellationToken);
         using var client = new SmtpClient { Timeout = (int)options.Timeout.TotalMilliseconds };
         try
         {
@@ -129,11 +129,18 @@ public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
         return message;
     }
 
-    /// <summary>Transient: network, server disconnect or 4xx reply. Permanent: credentials, certificate, 5xx (rejected address).</summary>
+    /// <summary>
+    /// Transient: network, server disconnect or 4xx reply. Permanent: credentials, certificate, 5xx (rejected address),
+    /// a server that requires authentication (530) and an internationalized address the server cannot take.
+    /// </summary>
     public static EmailSendException? Classify(Exception ex) => ex switch
     {
         SmtpCommandException command => new EmailSendException(
             T("The SMTP server answered {0}: {1}", (int)command.StatusCode, command.Message.Trim()), transient: (int)command.StatusCode is >= 400 and < 500, command),
+        ServiceNotAuthenticatedException notAuthenticated => new EmailSendException(
+            T("The SMTP server requires authentication: {0}", notAuthenticated.Message.Trim()), transient: false, notAuthenticated),
+        SmtpUtf8AddressException address => new EmailSendException(
+            T("The address {0} is not a valid internationalized email address: {1}", address.Mailbox, address.Message), transient: false, address),
         MailKit.Security.AuthenticationException auth => new EmailSendException(T("The SMTP server rejected the user name or password: {0}", auth.Message), transient: false, auth),
         SslHandshakeException or System.Security.Authentication.AuthenticationException => new EmailSendException(T("The TLS connection with the SMTP server failed (its certificate is not valid for this server, or it does not speak TLS on that port): {0}", ex.Message), transient: false, ex),
         NotSupportedException notSupported => new EmailSendException(T("The SMTP server does not support what the account needs: {0}", notSupported.Message), transient: false, notSupported),

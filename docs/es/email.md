@@ -62,7 +62,8 @@ siempre deja la copia en *Elementos enviados*. Solo con secreto de cliente; el c
 3. Enviado: **Sent**, con la fecha y el id del mensaje que dio el servidor.
 4. Fallo temporal (la red, un 4xx de SMTP, un 429 o 5xx de Graph): vuelve a **Queued** y espera 1, 5, 15, 60 y 240 minutos
    según el intento; al llegar a los intentos de *Email Setup* queda **Failed**.
-5. Fallo definitivo (credenciales, certificado, dirección rechazada, un 400 de Graph): **Failed** al momento.
+5. Fallo definitivo (credenciales, certificado, dirección rechazada, un servidor SMTP que exige autenticación o TLS que la
+   cuenta no usa, una dirección internacionalizada que el servidor no admite, un 400 de Graph): **Failed** al momento.
 6. Un **Sending** de más de 10 minutos (el proceso cayó) vuelve a la cola. En el peor caso el correo sale dos veces: es
    preferible a perderlo.
 

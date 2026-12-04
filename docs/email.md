@@ -62,7 +62,8 @@ always leaves the copy in *Sent Items*. Client secret only; certificates are lef
 3. Sent: **Sent**, with the date and the message ID returned by the server.
 4. Temporary failure (the network, an SMTP 4xx, a Graph 429 or 5xx): back to **Queued**, waiting 1, 5, 15, 60 and 240
    minutes depending on the attempt; when it reaches the attempts in *Email Setup* it becomes **Failed**.
-5. Permanent failure (credentials, certificate, rejected address, a Graph 400): **Failed** immediately.
+5. Permanent failure (credentials, certificate, rejected address, an SMTP server that requires authentication or TLS
+   the account does not use, an internationalized address the server cannot take, a Graph 400): **Failed** immediately.
 6. A **Sending** older than 10 minutes (the process crashed) goes back to the queue. In the worst case the email goes out
    twice: that is better than losing it.
 

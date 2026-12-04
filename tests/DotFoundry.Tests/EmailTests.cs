@@ -162,6 +162,23 @@ public class EmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.False(SmtpEmailConnector.Classify(new MailKit.Security.AuthenticationException("bad password"))!.Transient);
         Assert.True(SmtpEmailConnector.Classify(new System.Net.Sockets.SocketException())!.Transient);
         Assert.Null(SmtpEmailConnector.Classify(new InvalidOperationException()));
+        var address = new MailboxAddress("", "user@example.com");
+        Assert.False(SmtpEmailConnector.Classify(new SmtpUtf8AddressException(address, MimeKit.Utils.SmtpUtf8AddressError.Syntax))!.Transient);
+    }
+
+    [Fact]
+    public async Task A_server_that_requires_authentication_is_a_permanent_failure()
+    {
+        await using var smtp = new FakeSmtpServer { MailReply = "530 5.7.0 Authentication required" };
+        var account = new EmailAccount { Code = "SMTP", SmtpHost = "127.0.0.1", SmtpPort = smtp.Port, SmtpSecurity = SmtpSecurity.None };
+        var email = new OutgoingEmail(new MailboxAddress("", "noreply@example.com"), [new MailboxAddress("", "customer@example.com")], [], [], null,
+            "Subject", "Body", false, []);
+
+        var failure = await Assert.ThrowsAsync<EmailSendException>(() => new SmtpEmailConnector(new EmailOptions()).SendAsync(account, email, CancellationToken.None));
+
+        Assert.False(failure.Transient);
+        Assert.Contains("Authentication required", failure.Message);
+        Assert.Empty(smtp.Messages);
     }
 
     [Fact]

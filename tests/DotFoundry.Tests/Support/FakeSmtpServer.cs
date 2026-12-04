@@ -8,8 +8,9 @@ namespace DotFoundry.Tests.Support;
 
 /// <summary>
 /// A minimal in-process SMTP server (no TLS or authentication) for the email tests: answers <c>EHLO</c>, <c>MAIL</c>,
-/// <c>RCPT</c>, <c>DATA</c> and <c>QUIT</c>, stores the messages it accepts and, with <see cref="RcptReply"/>,
-/// simulates a temporary (<c>451</c>) or permanent (<c>550</c>) recipient rejection.
+/// <c>RCPT</c>, <c>DATA</c> and <c>QUIT</c>, stores the messages it accepts and, with <see cref="MailReply"/> and
+/// <see cref="RcptReply"/>, simulates a rejected sender (for example <c>530</c>, authentication required) or a temporary
+/// (<c>451</c>) or permanent (<c>550</c>) recipient rejection.
 /// </summary>
 public sealed class FakeSmtpServer : IAsyncDisposable
 {
@@ -24,6 +25,9 @@ public sealed class FakeSmtpServer : IAsyncDisposable
     }
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+    /// <summary>The reply to <c>MAIL FROM</c>; accepted by default.</summary>
+    public string MailReply { get; set; } = "250 OK";
 
     /// <summary>The reply to each <c>RCPT TO</c>; accepted by default.</summary>
     public string RcptReply { get; set; } = "250 OK";
@@ -58,8 +62,10 @@ public sealed class FakeSmtpServer : IAsyncDisposable
                     case "EHLO":
                         await writer.WriteAsync("250-fake.test\r\n250-8BITMIME\r\n250 SIZE 104857600\r\n");
                         break;
-                    case "HELO":
                     case "MAIL":
+                        await writer.WriteLineAsync(MailReply);
+                        break;
+                    case "HELO":
                     case "RSET":
                     case "NOOP":
                         await writer.WriteLineAsync("250 OK");

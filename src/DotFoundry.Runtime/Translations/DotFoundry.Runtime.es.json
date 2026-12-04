@@ -626,6 +626,8 @@
   "The email account {0} has no SMTP server or port.": "El buzón de correo {0} no tiene servidor o puerto SMTP.",
   "The SMTP server answered {0}: {1}": "El servidor SMTP contestó {0}: {1}",
   "The SMTP server rejected the user name or password: {0}": "El servidor SMTP rechazó el usuario o la contraseña: {0}",
+  "The SMTP server requires authentication: {0}": "El servidor SMTP exige autenticación: {0}",
+  "The address {0} is not a valid internationalized email address: {1}": "La dirección {0} no es una dirección de correo internacionalizada válida: {1}",
   "The TLS connection with the SMTP server failed (its certificate is not valid for this server, or it does not speak TLS on that port): {0}": "Falló la conexión TLS con el servidor SMTP (su certificado no vale para este servidor, o no habla TLS en ese puerto): {0}",
   "The SMTP server does not support what the account needs: {0}": "El servidor SMTP no admite lo que necesita el buzón: {0}",
   "Could not talk to the SMTP server: {0}": "No se pudo hablar con el servidor SMTP: {0}",

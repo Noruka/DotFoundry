@@ -52,7 +52,7 @@
     <!-- Reports, with no paid libraries: ClosedXML (MIT) for Excel, PDFsharp-MigraDoc (MIT) for PDF.
          MigraDoc stays on 6.2.x: from 6.5.0 the license is AGPL-3.0. PdfPig (Apache-2.0) only in tests, to read the PDF. -->
     <!-- Outgoing email: SMTP with MailKit (MIT) and HTML sanitizing with HtmlSanitizer (MIT). -->
-    <PackageVersion Include="MailKit" Version="4.18.2" />
+    <PackageVersion Include="MailKit" Version="5.0.0" />
     <PackageVersion Include="HtmlSanitizer" Version="11.0.75" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />

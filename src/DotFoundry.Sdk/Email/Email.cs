@@ -6,7 +6,7 @@ namespace DotFoundry.Email;
 
 // Outgoing email: mailboxes are an environment table maintained by the administrator (SMTP or Microsoft Graph, with
 // encrypted credentials) and the outbox sends through them in the background with retries. An extension only sees these
-// pieces: picking a mailbox in its setup and enqueueing emails. See docs/correo.md.
+// pieces: picking a mailbox in its setup and enqueueing emails. See docs/email.md.
 
 /// <summary>
 /// The field stores the code of an environment mailbox (a setup table's notification email account): on the card it is

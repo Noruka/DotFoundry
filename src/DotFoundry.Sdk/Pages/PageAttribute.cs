@@ -90,7 +90,7 @@ public enum PagingMode
 /// <summary>
 /// Control used to render a field. The framework picks one from the .NET type (<see cref="Default"/>) and the developer
 /// can set it with <c>Control(...)</c>. Each value maps to a Blazor Blueprint component of the UI engine
-/// (see <c>docs/componentes.md</c>): editing controls are used on the card and, in lists and FactBoxes, their read-only
+/// (see <c>docs/components.md</c>): editing controls are used on the card and, in lists and FactBoxes, their read-only
 /// version; those marked "read-only" are never editable. The metadata compiler rejects a control that does not fit the
 /// field's type (<c>DF0040</c>).
 /// </summary>

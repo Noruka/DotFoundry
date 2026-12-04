@@ -1,0 +1,426 @@
+# Interfaz
+
+[English](../ui.md) · **Español**
+
+La UI es Blazor Interactive Server (sin prerender: `InteractiveServerRenderMode(prerender: false)`, así ninguna lista se
+carga dos veces) con componentes de **Blazor Blueprint 4.1**. Vive en la biblioteca Razor `src/DotFoundry.UI`; el host
+`DotFoundry.Host.Web` solo aporta `App.razor` y `Program.cs`. Nada se escribe por entidad: las páginas nacen de los metadatos.
+
+## Reglas de la interfaz
+
+Decisiones (10/10/2026), también en `CLAUDE.md`:
+
+- **Solo componentes de Blazor Blueprint (`Bb*`)**, usados como dice su documentación (el MCP de Blueprint es la fuente de
+  verdad). Nada de HTML ni CSS propio: texto con `BbTypography*`, listas con `BbItem*`, barras con `BbButtonGroup`,
+  iconos en `BbAvatar`/`BbItemMedia`. Los únicos elementos sueltos admitidos son contenedores de reparto
+  (`<div class="flex …">`, `<main>`, `<footer>`) con utilidades de Tailwind.
+- **Hojas de estilo permitidas**: `wwwroot/css/theme.css` (variables del tema, claro en `:root` y oscuro en `.dark`,
+  OKLCH, compatible con tweakcn; se carga antes de `blazorblueprint.css`) y `wwwroot/css/app.css` (utilidades de
+  Tailwind compiladas; se carga después para que la capa `utilities` gane a `bb-utilities`). Única excepción aceptada: la
+  hoja estructural de Z.Blazor.Diagrams (ver [Diagramas](#diagramas)). La vista previa del PDF de un informe va en un
+  `iframe` (19/10/2026; ver [Informes](#informes)).
+- Las clases `bb:` son internas de la librería y no se usan en el marcado de la app. Para cambiar el aspecto se cambian
+  las variables del tema, no los componentes.
+- **Toda la anchura de la pantalla**: ni el shell ni las páginas llevan `max-w-*`.
+- Sin menú lateral: el **Command** (`Ctrl+K`) busca páginas.
+
+### Compilación de Tailwind
+
+`tools/tailwind` (`npm install` una vez; `npm run build`) escanea los `.razor` y `.cs` de `DotFoundry.UI` y genera
+`src/DotFoundry.UI/wwwroot/css/app.css`. `dotnet build` lo regenera solo si los paquetes de npm están instalados. El
+`app.css` generado **va en el repositorio** porque la imagen Docker no tiene Node: tras añadir utilidades nuevas, compílalo
+y súbelo. Las utilidades se escriben sin prefijo (`class="flex gap-4"`).
+
+### Tema y marca
+
+El tema por defecto es **Ember** (brasa) (25/11/2026): brasa (`--primary`, naranja hierro al rojo, `oklch(0.55 0.15 50)` en
+claro y `oklch(0.72 0.16 50)` en oscuro) sobre piedra cálida en claro y yunque en oscuro, gráficos en brasa, acero,
+ocre, pátina y ciruela, radio de 0,375 rem y sombras teñidas. Todo son variables de `theme.css`, compatibles con tweakcn:
+quien quiera otro aspecto cambia las variables. La fuente es **Inter** (licencia OFL), servida desde
+`wwwroot/fonts/` con `@font-face` en el propio `theme.css` y la primera de `--font-sans`; la misma que incrustan los
+informes.
+
+La cabecera, la pantalla de inicio de sesión, las páginas públicas y el título de la pestaña enseñan la marca de la app
+(`Services/BrandingOptions`, sección `DotFoundry:Branding`):
+
+| Clave | Por defecto | Qué hace |
+| --- | --- | --- |
+| `AppName` | `DotFoundry` | Nombre en la cabecera y en el título del navegador (en las páginas públicas, si no hay empresa) |
+| `Subtitle` | «Platform», traducido | Línea pequeña bajo el nombre; vacía, no se pinta |
+| `Icon` | `anvil` | Icono de Lucide (nombre de `LucideIcon`) sobre el color primario |
+| `Favicon` | vacío | Icono propio de la pestaña: dirección de un `.svg`, `.png` o `.ico` (en el `wwwroot` del host, con barra delante, o una URL completa). Vacío, se dibuja con `Icon` |
+| `AppleTouchIcon` | vacío | Icono de 180×180 para la pantalla de inicio de iOS; vacío, el de `Favicon` o el de DotFoundry |
+| `IconBackground` | `#b45000` | Fondo del icono dibujado y `theme-color` (barra del navegador en el móvil): el primario de Ember |
+| `IconForeground` | `#fcfaf7` | Trazo del icono dibujado |
+
+**Icono de la pestaña** (25/11/2026; `Branding/Favicon` y `Branding/FaviconLinks` en DotFoundry.UI). Sin `Favicon`,
+`/favicon.svg` dibuja el icono de `Icon` en `IconForeground` sobre un cuadrado redondeado de `IconBackground`, el mismo
+dibujo que la cabecera, así que cambiar el icono o los colores de la marca cambia también la pestaña. Para los navegadores
+que no leen SVG vienen hechos `wwwroot/favicon/favicon.ico` (16, 32 y 48 px) y `apple-touch-icon.png` (180 px, sin
+redondear: iOS recorta), solo con el icono por defecto (`BrandingOptions.UsesDefaultIcon`): con otro icono o colores no se
+anuncian, `/favicon.ico` pasa al SVG y `/apple-touch-icon.png` no existe salvo que se configure `AppleTouchIcon`. Con
+`Favicon` se usa solo ese archivo y las tres direcciones llevan a él. `FaviconLinks` pinta los `<link>` en el `<head>` de
+`App.razor` con barra delante (la `<base>` es el prefijo del entorno), y las tres direcciones son anónimas. Si cambia el
+dibujo por defecto, se regeneran los archivos de `wwwroot/favicon` (la prueba `FaviconTests` comprueba que el SVG copiado
+coincide con el dibujado).
+
+El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoundry»).
+
+## Shell
+
+| Componente | Qué hace |
+| --- | --- |
+| `Shell/MainLayout` | Shell de los entornos: App Bar, selector de empresa (`data-session-switcher`, solo empresas, con «Manage companies» si se puede abrir), menú de usuario en el avatar (roles de la plataforma y del entorno, los entornos a los que se pertenece en `data-environment-switcher` con «Manage environments» si se entra en el centro de administración, «My settings», «Admin center», «Switch account», cerrar sesión), tema claro/oscuro |
+| `Shell/AdminCenterLayout` | Shell del [centro de administración](admin-center.md) (`/admin`, 26/11/2026): `BbSidebar` con las secciones que se pueden abrir (`data-admin-section`), «Open environment» con los entornos de quien entra y su menú de usuario con el nivel; arriba, `BbSidebarTrigger`, el buscador y el modo oscuro |
+| `Shell/CommandPalette` | `Ctrl+K`: las páginas con categoría de uso (`[Page(UsageCategory.Lists)]`…) agrupadas por categoría, solo las que el usuario puede abrir (`TableService.CanOpen`: ejecutar la página y, si su tabla tiene origen, que el origen le dé acceso); las páginas sin categoría (las fichas) no aparecen. Arriba, los grupos «Favorites» y «Recent» del usuario (`PageBookmarkService`, leídos al abrirlo; la estrella `Shared/PageBookmark` de `PageHeader` marca una favorita y apunta la reciente) No hay grupo aparte para el sistema: extensiones, empresas, entornos, usuarios… salen en «Administration» como cualquier página |
+| `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un `BbSheet` a la derecha con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped): `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. Ver [extensions.md](extensions.md#metadatos-e-inspección-de-página) |
+| Aviso de modelo nuevo | Al instalar o quitar una extensión en el entorno (`EnvironmentRuntime.ModelReplaced`), `MainLayout` pinta un `BbAlert` con «Reload» (`data-model-replaced`): la página abierta sigue con el modelo anterior hasta recargar (03/12/2026) |
+| `Shell/AccountLayout` | Layout de las páginas de cuenta (`/account/login`), con `[AllowAnonymous]` |
+| `Routes.razor` | Fija la sesión (entorno y empresa) desde la dirección o las cookies y usa `AuthorizeRouteView`: toda página exige sesión; en el plano de control el layout es `AdminCenterLayout` |
+| `Pages/Home` | `/`: el Role Center del perfil del usuario; en el centro de administración, lleva a `environments` |
+
+## Direcciones y navegación
+
+Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pila de `BbSheet`):
+
+- Todas van bajo el prefijo del entorno, `/{tenant}/{entorno}/` (punto 2, 15/10/2026; ver `docs/es/environments.md`), que es la
+  `<base href>` de la página: por eso `PageRoutes` devuelve direcciones **relativas** (`customers/C0001`, sin barra
+  delante) y el inicio del entorno es `PageRoutes.Home` (`./`). Un enlace con barra delante saldría del entorno.
+- `PageRoutes` construye y resuelve las direcciones: la lista por su caption (`customers`), la ficha con la clave en la
+  ruta (`customers/C0001`), una ficha nueva (`customers/new`), filtros en la query con la sintaxis de filtros
+  (`?Blocked=Yes&CreditLimit=..5000`). La extensión va delante solo si dos captions coinciden. Las antiguas
+  `/page/{tipo}` y las direcciones sin prefijo redirigen al entorno recordado. Una página de configuración (`SetupPage<T>`) no lleva clave ni «new»: `/crm-setup` es su
+  única fila, que `PageHost` crea con los valores por defecto la primera vez que se abre (si hay permiso de insertar);
+  su ficha no tiene «New» ni «Delete» y en Ctrl+K sale con el icono de ajustes.
+- El centro de administración vive bajo `/admin/` (26/11/2026, [admin-center.md](admin-center.md)):
+  `EnvironmentAddress` lo reconoce como el plano de control y su base es `/admin/`. Una página del centro pedida dentro
+  de un entorno (`/default/production/environments`) lleva a la misma bajo `/admin/` con recarga.
+- Las direcciones antiguas de las pantallas de sistema (`/system/extensions`, `/system/users`, `platform-customers`,
+  `platform-background-jobs`, `/my-settings`…) llevan a la página que las sustituye (`PageRoutes.MovedTo`, con `replace`). Si una subpágina se llama como una lista
+  (los «Roles» de la ficha del usuario), la dirección es de la lista.
+- `Pages/PageHost` es la ruta comodín `/{*Path}`: resuelve la dirección y la clave (`TableService.ListAsync` por los
+  campos de la clave), comprueba el permiso de ejecución y pinta `ListView` (también los diarios), `CardView`, `WizardView`,
+  `DiagramView`, `CalendarView`, `KanbanView` o `GanttView`. Un calendario, un kanban, un Gantt, un diario o un asistente
+  tiene dirección de lista (`/booking-calendar`, `/time-journal?BatchName=DEFAULT`, `/set-up-crm`) y los primeros, con
+  clave detrás, abren su ficha.
+- `Services/PageNavigation` navega al abrir una fila, una página relacionada, un widget o «New», así que **atrás del
+  navegador funciona** y los enlaces se comparten. «Back» vuelve por el historial si se llegó desde la app y a la lista si
+  se entró por enlace directo.
+- `Services/ListStates` recuerda el estado del grid de cada lista por circuito.
+- Páginas públicas (`[Page(Access = PageAccess.Public)]`): `Pages/Public/PublicPageHost` en `public/{caption}` con el
+  layout `Shell/PublicLayout` (sin cabecera de la app, el nombre de la empresa y el entorno). Una ficha es un formulario
+  de alta hecho con los mismos `FieldEditor` (sin campos calculados, de sistema, autoincrementales ni de solo lectura) y
+  un botón «Send» que inserta la fila y enseña su clave como referencia; una lista, un `BbDataGrid` paginado de solo
+  lectura con el `SourceTableView` de la página. Ver `docs/es/extensions.md`, «Páginas públicas».
+
+## Lista (`ListView`)
+
+- `BbDataGrid` con `ItemsProvider`: `GridRequests` traduce la petición del grid a `ListQuery` para `TableService`.
+- **Siempre paginada** (10/10/2026), por páginas de 10, 20, 50 o 100 o con desplazamiento infinito virtualizado en
+  lotes de 50, según `ListBuilder.Paging`. Nunca se carga una tabla completa. Con desplazamiento infinito los filtros
+  viven en un estado aparte (`_filterState`) y se ponen desde el panel, no desde la cabecera: Blueprint 4.1.0 virtualizado
+  pinta «No results» sin pedir datos si su estado lleva algún filtro.
+- Filtros, orden y selección en todo grid; «seleccionar todo» abarca todas las filas que cumplen los filtros.
+- **Clic en una fila** (`ListView.RowClickedAsync`): en una lista con ficha, un clic sin tecla abre la ficha de la fila.
+  Mayús+clic selecciona el rango desde la fila ancla y Ctrl+clic (Cmd en macOS) añade o quita una fila, sin abrir
+  nada (`SelectionBehavior="Replace"` de Blueprint; las teclas llegan por el mousedown del grid, porque `OnRowClick` no las
+  trae). Las casillas solo seleccionan. Una lista sin ficha conserva el clic que alterna la selección. Mientras se edita la
+  lista, el clic es de la celda.
+- **Solo lectura por defecto**; «Edit list» (icono lápiz, con permiso Modify) edita celda a celda
+  (11/10/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
+  `CommitCellAsync` lo copia a la fila, que queda en `_modified`; la fila se escribe al salir de ella (17/10/2026:
+  `LeaveLinesAsync` desde `EditCellAsync` hacia otra fila, dejar de editar, recargar, `BeforeRun` de las acciones, New y
+  `RegisterLocationChangingHandler`) comprobando `SystemModifiedAt` (`ModifyRowAsync`), Escape descarta. `ProvideAsync`
+  conserva la instancia en memoria de una fila sin escribir al cambiar de página u ordenar, y `NavigationLock` pide
+  confirmación al recargar o cerrar con filas sin escribir. En una subpágina, `RecordHost` (en cascada desde la ficha)
+  escribe la cabecera antes de New, de abrir una celda o una línea y de una acción. Clave, calculados, variables, sistema y `ReadOnly` no se editan, ni las celdas
+  que bloquean `list.Editable`/`Editable` de la columna (`RowEditable`).
+- Variables de página: columnas sin orden ni filtro; `ProvideAsync` las calcula con `PageRecordsRunner` para el tramo
+  pedido y `CommitCellAsync` las recalcula para la fila cambiada. Una columna con `Visible` deja la celda vacía en las
+  filas que no lo cumplen.
+- **Inserción en línea** con `[Page(DelayedInsert = true)]`: «New» añade una línea arriba del grid que se inserta al
+  salir de ella. Ver [extensions.md](extensions.md#inserción-en-línea-delayedinsert).
+- **Drill-down** (03/12/2026): con `list.DrillDown<TLista, T>().Link(…)`, la primera columna es el enlace y pulsar la fila
+  navega a esa lista con los filtros de la fila en la dirección (`PageNavigation.OpenList`); un valor vacío filtra por `''`.
+  Es lo que usan las listas sobre una [consulta](queries.md), que no tienen ficha ni «New», «Edit list» o «Delete»
+  (`TableService.Can` solo da lectura).
+- **Búsqueda** (03/12/2026, punto 4.1 del repaso): la lupa de la barra (en la sección de los filtros, delante de «Filters» y sin
+  separador, para que la barra quepa en una fila a 1280 px; no la hay en las subpáginas, y con filas marcadas solo se ve si ya está abierta) abre un `BbInputGroup` con `BbInputGroupInput` (`UpdateTiming.Debounced`, 300 ms); Escape o la «x» la vacían y la
+  cierran. El texto busca a la vez en los campos de `SearchIn` o, sin él, en las columnas visibles que se pueden buscar
+  (`FieldMetadata.IsSearchable`): contiene en los textos, el valor de enumerado cuyo nombre visible lo contiene, y
+  igualdad en números, fechas y sí/no cuando el texto se lee como ese tipo. Viaja como un filtro más
+  (`ListFilter.Search`), así que el recuento, «Filtered», «seleccionar todo», borrar, las acciones, Excel y los totales
+  lo respetan. No va en la dirección (respuesta aceptada del plan): `ListStates.KeepSearch` lo recuerda al volver
+  de una ficha en el mismo circuito. `list.Searchable(false)` quita la lupa.
+- **Enlaces de drill-down** (punto 4.2): el valor de un campo calculado (`[FlowField]`) es un botón `Link`
+  (`Pages/DrillDownValue`, `data-drill-down`) en las celdas, la cabecera de los FastTabs, los FactBoxes y la ficha de
+  solo lectura; pulsarlo abre la lista de la tabla origen filtrada por los `[FlowFilter]` de esa fila
+  (`FlowFields.DrillDownFilters`, `Services/DrillDowns`, `PageNavigation.OpenList`), con los filtros en la dirección. La
+  lista es `[Table(DrillDownPage = …)]` o la primera lista de la tabla; sin permiso para abrirla o leer la tabla, el valor
+  se pinta sin enlace.
+- **Lista completa del lookup** (punto 4.3): junto al desplegable de una relación, un botón (icono lista,
+  `data-full-list`, «Select from full list») abre `Pages/LookupDialog`: la lista de `[Table(LookupPage = …)]` (o la del
+  drill-down) en modo selección (`ListView.Picking`: sin cabecera, acciones, FactBoxes ni edición; una fila marcada,
+  doble clic o «OK» la eligen) con los filtros de la relación activa como fijos. Lo elegido entra como si se hubiera
+  escogido en el desplegable. «New» solo aparece si esa lista inserta en línea (`DelayedInsert`). En una celda de la
+  lista en edición (`FieldEditor Compact`) el botón no sale: el desplegable necesita el ancho de la columna.
+- **Diario** (`WorksheetPage<T>`, 03/12/2026): `ListView` con `Page.Kind == Worksheet`. Siempre en edición (sin el
+  icono «Edit list»); el lote es el filtro de su campo en la dirección, que `ListView` aparta de los filtros del panel
+  (`_gridFilters`) y suma a los fijos con el del usuario (`WorksheetService.Filters`); sin lote, `OpenBatchAsync` va al
+  último del usuario o al primero con `PageNavigation.Replace`. El selector de lotes es un `BbSelect` dentro de la sección
+  «filters» (`data-batch`); elegir otro escribe las líneas en curso y navega a su dirección. «New» añade la línea al final
+  (`_lines.Add`, después de las de la base en `ProvideAsync`, pasando a la última página) con `WorksheetService.Prepare`;
+  al insertarse deja de ser de memoria. Las acciones llevan el lote en `ActionTarget.Batch`/`BatchKey`.
+- **Barra de totales** (`Shared/ListTotals`, 13/11/2026): bajo el grid, dentro de la misma tarjeta, un `BbItem` por columna
+  con `Total()` (y el recuento con `ShowCount()`), alineados a la derecha. `BbDataGrid` no tiene pie de tabla (su
+  `Aggregate` solo funciona al agrupar en memoria), así que los totales no van bajo cada columna. `ListView` los pide a
+  `TableService.TotalsAsync` en segundo plano cuando se recuenta (filtros nuevos, recarga, fila escrita) y, con filas
+  marcadas, también los de la selección. Ver [extensions.md](extensions.md#totales-de-una-lista).
+
+## Ficha (`CardView`)
+
+- Grupos de campos colocados como tarjetas plegables, FastTabs o pestañas (`CardBuilder.Layout`); dos columnas, tres desde `2xl`.
+  Tanto las tarjetas como las subpáginas se pliegan y despliegan (`Shared/FoldableCard`); el estado se recuerda por página
+  durante el circuito (`CardFolds`).
+- `FieldEditor` pinta el control de Blueprint que toca a cada campo (`FieldControl` por tipo o el pedido con
+  `.Control(...)`) y valida en cada cambio; `FieldValue` pinta de solo lectura (celdas, FactBoxes, cabeceras de FastTab).
+  Catálogo en [components.md](components.md). Las [propiedades de campo](data.md#propiedades-de-campo) de la tabla
+  (`[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`) se comprueban al validar y su error sale bajo
+  el campo con `BbFieldError`, como el de `OnValidate`; el valor no se acepta y la ficha queda «Not saved».
+- **Guardado automático** (10/10/2026 y 17/10/2026): sin botón Save. La lógica de la ficha (fila, versión, cambios
+  pendientes, errores por campo, inserción al completar la clave, guardado y reglas `Visible`/`Editable`) vive en
+  `DotFoundry.Runtime/Pages/CardSession`, sin interfaz, y es la misma que usa el [kit de pruebas](extension-testing.md)
+  (13/11/2026); `CardView` pone encima la navegación, los avisos y el bloqueo de la salida. Un campo aceptado queda en el
+  registro (`CardView.Validated` → `CardSession.ValidatedAsync` lo marca pendiente y recalcula las variables); el registro se escribe con `FlushAsync` al salir
+  (`RegisterLocationChangingHandler`, sin cambiar la dirección dentro del manejador; bloquea la salida si falla o si una
+  fila nueva tiene la clave a medias, y la segunda vez deja salir), antes de una acción (`SaveBeforeActionAsync`), al
+  recargar (`ReloadAsync`) y cuando una subpágina lo pide (`RecordHost.EnsureSavedAsync`, en cascada a sus `ListView`).
+  Una fila nueva se inserta al completar su clave (`AutosaveAsync`, un guardado a la vez) salvo con `DelayedInsert`, y la
+  dirección pasa a la suya con `PageNavigation.Replace` (no cuenta como paso en el historial, así «Back» sabe si hay a
+  dónde volver) sin desmontar la ficha; la `SystemId` de una fila nueva se fija al crearla para que las subpáginas no se
+  rehagan al insertar. Indicador `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
+  (`ConfirmExternalNavigation`) avisa antes de recargar o cerrar con cambios sin escribir.
+- Relaciones con `FieldControl.Lookup` (`BbCombobox` con búsqueda y carga por lotes de 50); un campo `[UserCode]` usa el
+  mismo lookup sobre los usuarios (`IUserDirectory`, «CÓDIGO · Nombre») y, sin directorio registrado, un texto; campos
+  calculados siempre de solo lectura. El desplegable usa la relación que vale para la fila (`RelationChecks.RelationFor`:
+  con relaciones condicionales cambia de tabla, y sin ninguna activa el campo es un texto) y filtra con su `Filter`; se
+  recarga si cambian la relación o los valores de sus `FIELD(...)` (03/12/2026).
+- Renombrar (03/12/2026): en una tabla con `AllowRename`, la clave de una fila guardada se edita como un campo más
+  (`CardSession.CanRename`); al aceptarla, `CardView` confirma con `DialogService.ConfirmAsync` («Do you want to rename the
+  record?»), `CardSession.RenameAsync` escribe antes lo demás pendiente con la clave guardada y llama a
+  `TableService.RenameAsync`, y la dirección pasa a la clave nueva con `PageNavigation.Replace`. Al cancelar, la clave
+  vuelve a la guardada (`CancelRename`). Un `FlushAsync` con la clave cambiada también renombra (el kit de pruebas).
+- Páginas dinámicas: `VisibleGroups`/`Shown` aplican el `Visible` de grupos y campos a la fila en pantalla; `Editable`
+  mira `_stored` (la fila guardada, renovada al leer y al guardar) y con la página bloqueada se pinta un `BbAlert` *Info*
+  (`data-read-only`) con el mensaje de `card.Editable`. Las variables se calculan al leer y tras cada guardado
+  (`ApplyRecordAsync`). `PageActions` recibe la fila (`Record`) y apaga u oculta las acciones con `Enabled`/`Visible`.
+  `FactBoxView` calcula las variables del FactBox sobre una copia de la fila.
+
+### Preguntas y triggers en la interfaz
+
+- `MainLayout` engancha `BlazorDialogSurface` al `DialogPresenter` del circuito: las preguntas del código
+  (`Dialog.ConfirmAsync`, `StrMenuAsync`) salen con `Shared/QuestionDialog.razor` por `DialogService` (botones *Yes*/*No*
+  con `data-autofocus` en la respuesta por defecto, o `BbRadioGroup` con *OK*/*Cancel*). Al cerrarse el circuito se
+  cancelan las pendientes.
+- `ListView` y `CardView` llaman a `IOnOpenPage` en `OnInitializedAsync`, antes de leer filas (si se niega, `BbEmpty` con el
+  motivo y *Back*); `ListView` suma sus filtros ocultos a los fijos y pone los de por defecto en las columnas. La ficha
+  nueva (`CardSession.NewAsync`) y la línea nueva en línea llaman a `IOnNewRecord`. En el manejador de `LocationChanging`,
+  después de escribir lo pendiente y salvo que `PageNavigation.OpeningChild` diga que se abre una página hija, se llama a
+  `IOnQueryClosePage`.
+- `FieldEditor` recibe `Assist` en los campos con `AssistEdit`: un botón *Outline* de icono (`ellipsis`) a la derecha del
+  control, en un `div` flex que, sin él, es `contents`. Lo que el método deja en la fila pasa por el cambio normal del campo.
+  Detalle en [dialogs-triggers.md](dialogs-triggers.md).
+
+## Barra de acciones
+
+`Shared/PageHeader` (migas, título, badges) y, debajo, `Shared/ActionBar` (10/10/2026): un
+`BbButtonGroup` en una sola fila, con botones planos (`Ghost`, `Small`) centrados.
+
+- Cada sección es un `Shared/ActionGroup` con `Position` (decenas: filtros 10, New 20, selección 30, acciones de página
+  40/41, Back 50) y se oculta con `Visible="false"`, nunca con `@if`, para que `ActionBarSections` pinte el separador
+  solo entre secciones visibles.
+- A la derecha (`Trailing`), solo iconos con tooltip: detalle, editar lista, Excel, personalizar, recargar y los paneles
+  (izquierdo y FactBoxes). Lo que es de la lista y no de los registros va aquí para que la barra quepa en una fila a
+  1280 px también con filas seleccionadas (03/12/2026; el recorrido `actionbar.mjs` lo comprueba a esa anchura).
+- `Shared/PageActions` pinta las acciones de página: las promocionadas como `BbButton`, el resto en un
+  `BbDropdownMenu` por área con submenús por grupo; gestiona confirmación, notificaciones y errores. La ficha guarda antes
+  de ejecutar y se vuelve a leer después; la lista se recarga.
+- Sin permiso no hay botón: sin insertar no hay New, sin borrar no hay Delete, y las áreas sin acciones permitidas no se pintan.
+
+## Paneles, subpáginas y FactBoxes
+
+- `FilterPane`: panel de filtros plegable a la izquierda, con la sintaxis de filtros (`Services/ListFilterSyntax`
+  delega en `FilterExpression`), que escribe en el `DataGridState.Filtering` del grid. Muestra solo los campos con filtro
+  y los añadidos con «Añadir filtro» (`_added`; «Quitar» los saca). Un enumerado usa `BbMultiSelect` (`A|B`) y un campo
+  con `[TableRelation]` usa `Pages/FilterLookup` (`BbMultiSelect` con búsqueda en el servidor, lotes de 50); la caja de
+  texto queda para el resto y para las expresiones que no son listas. Sin textos de ejemplo en las cajas. Una expresión compuesta va en el
+  grid como `FilterText` (condición `Equals` con el texto del filtro; el editor de la cabecera la tolera) y `GridRequests` la
+  pasa a `ListOperator.Matches`; `PageRoutes.FilterQuery` la escribe tal cual en la dirección. Arriba, las vistas de la
+  página (`PageLayout.Views`: botón *All* y uno por vista, el activo resaltado, navegan a su dirección) y, si la tabla
+  tiene campos `[FlowFilterField]`, la sección *Filter totals by*. `PageHost` vuelve a resolver los filtros cuando solo
+  cambia la query (`LocationChanged`), porque Blazor no repite los parámetros de ruta iguales.
+- `FactBoxArea`/`FactBoxView`: panel lateral derecho, plegable con el botón FactBoxes, que sigue a la fila seleccionada.
+  Con `Attachments()` en la página añade la tarjeta *Attachments* (`Pages/AttachmentsBox`): `BbItem` por archivo con
+  descarga y borrado (confirmado con `DialogService`) y un `BbFileUpload` múltiple para adjuntar; los botones de descarga
+  son enlaces con `download` para que el router de Blazor no los intercepte. La descarga es el endpoint `/files/{id}`
+  (`DotFoundry.UI/FileEndpoints`, exige sesión y toma entorno y empresa de las cookies, como `Routes.razor`).
+- Con `ChangeLog()` en la página, la tarjeta *Change Log* (`Pages/ChangeLogBox`, 20/11/2026): los diez últimos cambios de
+  la fila como `BbItem` (icono por tipo, caption del campo, «anterior → nuevo», quién y cuándo) y «Show all changes», que
+  navega a *Change Log Entries* filtrada por la tabla y la `SystemId`. Antes de leer vacía la cola del registro, así lo
+  recién guardado ya sale; se vuelve a leer al cambiar de fila y tras cada guardado (`SystemModifiedAt`). Solo se pinta si
+  quien actúa puede leer `change_log_entry` (`ChangeLogFactBox.Allowed`); su clave de personalización es
+  `FactBoxKeys.ChangeLog`.
+- Campos `[Media]`: `FieldEditor` sube el archivo con `FileStorage.SaveAsync` y pone su id como valor (con *Remove* para
+  vaciarlo); `FieldValue` pinta `BbImage` con `/files/{id}` (control `Image`) o un enlace de descarga con el nombre (`File`).
+- Subpáginas `ListPartPage<T>` colocadas con `Part<T>()` y enlazadas con `.Link<TPart>(...)`: el enlace es un filtro fijo
+  (`ListView.FixedFilters`) que hereda la ficha nueva (`DotFoundry.Runtime/Pages/PartLinks`).
+- Páginas compuestas (25/11/2026): `Pages/PageElementsView` pinta el contenido de una ficha o una lista como el árbol de
+  elementos de la página (grupos, subpáginas, la tabla, filas de 12 columnas con `Services/ElementSpans` y pestañas con
+  `BbTabs` dentro de un `BbCard`), en orden; quien lo usa le da cómo se pintan sus grupos (`GroupRun`: la ficha los edita,
+  la lista enseña de solo lectura la fila seleccionada con `BbItem`) y su tabla (`Repeater`). Una subpágina del contenido va
+  en `Shared/FoldableCard`: un `ListPart` como `ListView` embebido y un `FactBox` con `Pages/PartFactBox`. El panel
+  izquierdo (`PaneSide.Start`, botón de panel a la izquierda de los iconos de la barra) es `FactBoxArea` con
+  `Area = Start`, sin los FactBoxes del sistema. Las filas elegidas en los `ListPart` de la página se guardan en
+  `Services/PartSelections` (por página), que avisa a las subpáginas con `FromPart` para que sigan a esa fila.
+- `Shared/SidePane` anima la anchura de los paneles laterales con transiciones de Tailwind y desmonta el contenido al
+  cerrarse; `Services/PagePanes` (scoped) recuerda si cada panel está abierto.
+
+## Role Center
+
+`Pages/RoleCenters/RoleCenterView`: Dashboard Grid de Blueprint de 12 columnas y filas de 40 px con modo edición (mover,
+redimensionar, quitar y añadir widgets). Widgets: `CueWidgetView`, `ListWidgetView`, `ChartWidgetView`,
+`LinksWidgetView`, dentro de `WidgetHost`. Los datos los calcula `WidgetDataService` en SQL; `Services/WidgetNavigation`
+abre la lista filtrada al pulsar un indicador. Ver [extensions.md](extensions.md#role-centers-y-widgets-página-de-inicio).
+Desde el 13/11/2026 `ChartWidgetView` pinta también líneas (`BbLineChart`), áreas (`BbAreaChart`) y barras apiladas, con
+una serie por valor y leyenda; cada punto es un `ChartPoint` con propiedades fijas `S0`…`S7`, porque Blueprint lee los
+datos por reflexión. `CueWidgetView` pinta también los widgets de valor y, si el indicador se compara con otro periodo,
+la variación en un `BbBadge` (`SoftSuccess` o `SoftDestructive` según `Better`). La zona horaria del navegador la lee
+`Routes.razor` al abrir el circuito (`wwwroot/js/timezone.js`) y la guarda en `UserTimeZone`.
+
+## Asistentes
+
+`Pages/WizardView` (03/12/2026) pinta un `WizardPage<T>`: `PageHeader`, y en un `BbCard` un `BbStepper` (horizontal, o
+vertical con `WizardLayout.Vertical`) con los pasos que se muestran con el estado actual (`WizardRunner.Steps`), cada uno
+con sus párrafos (`BbTypographyP`) y sus campos (`FieldEditor`, como la ficha). `BbStepper` no es un formulario: los
+botones Cancel, Back, Skip (paso `Optional`), Next y Finish (o `FinishCaption`) son propios y llaman a `WizardRunner`; el
+error de un paso sale en un `BbAlert`. Next y Back se mueven desde el paso actual por la lista recalculada (un cambio puede
+mostrar u ocultar pasos con `When`). Con algo escrito, salir dentro de la app pregunta (`RegisterLocationChangingHandler` +
+`DialogService.ConfirmAsync`) y recargar o cerrar avisa (`NavigationLock`). Lo que pide `FinishAsync` lo entrega
+`Services/ActionOutcomes`, el mismo servicio que usa `Shared/PageActions` (mensajes, diálogos, páginas, descarga y
+dirección); sin páginas que abrir, vuelve atrás.
+
+## Diagramas
+
+`Pages/DiagramView` pinta un `DiagramPage<T>` con **Z.Blazor.Diagrams** (MIT). El lienzo es `DiagramCanvas` y los nodos y
+etiquetas son componentes de Blueprint (`Pages/Diagrams/EntityNodeWidget` con `BbItem`, `LinkLabelWidget` con `BbBadge`);
+`DiagramStyles` traduce cada `FieldStyle` a variables del tema y utilidades de Tailwind. Es la excepción aceptada a «solo
+Blueprint»: `App.razor` carga `_content/Z.Blazor.Diagrams/style.min.css` (la estructural; no `default.styles.css`),
+`script.min.js` y el remiendo `wwwroot/js/diagrams.js`. Ver [extensions.md](extensions.md#diagramas-diagrampaget).
+
+## Calendario, kanban y Gantt
+
+Tres vistas de Blueprint sin librerías ajenas (15/10/2026), con la misma cabecera, barra de acciones (New, Open, acciones
+de página, recargar, FactBoxes) y alerta de error que el diagrama, sobre `DotFoundry.Runtime/Planning/PlanningService`:
+
+- `Pages/CalendarView`: `BbScheduler` (día, semana, semana laboral, mes; recursos como carriles con su filtro). Cada cita
+  es un `Pages/Planning/PlanningEvent` (el `SchedulerEvent` con su fila y su estilo). `OnEventChange` guarda mover,
+  estirar, el editor (título, horas, recurso) y borrar; si falla, `Cancel` y el Scheduler deja su editor abierto con el
+  cambio rechazado. Crear en un hueco navega a la ficha nueva con el inicio y el recurso como valores por defecto
+  (`PlanningService.NewDefaults`). El `EditorContent` enseña la cita y «Open card». Horas en UTC (`TimeZoneId="UTC"`).
+- `Pages/KanbanView`: una `BbCard` por columna con un `BbSortable<TableEntity>` conectado por `Group`; `OnRemove` guarda
+  la tarjeta que sale y `OnAdd` la coloca y llama a `MoveCardAsync`; `OnUpdate` reordena (solo con campo de orden). Con
+  error se vuelve a leer el tablero. Clic selecciona, doble clic abre la ficha.
+- `Pages/GanttView`: `BbGantt<GanttTask>` con columnas (título en árbol y los campos), dependencias, zoom, hoy y días no
+  laborables. `OnTaskChange` (mover, estirar, avance) y `OnDependencyCreate` guardan o cancelan; `OnDependencyClick`
+  selecciona la flecha para **Delete dependency**.
+
+Las tarjetas y las citas son `Pages/Planning/PlanningItem` (`BbItem`, o la versión mínima dentro de una cita) con la
+franja de color de `PlanningStyles` sobre las variables del tema. Ver
+[extensions.md](extensions.md#calendario-kanban-y-gantt).
+
+## Excel en las listas
+
+`ListView` pone a la derecha de la barra (`Trailing`, 03/12/2026; antes era la sección `excel` en el centro y partía la
+barra en dos filas a 1280 px) un `BbDropdownMenu` cuyo disparador es un icono de hoja de cálculo con `BbTooltip` (el
+tooltip dentro del disparador del menú, como la guía de Blueprint lo anida en un diálogo): *Export
+to Excel* exporta la vista (`_view`, la última consulta del grid sin tramo) o la selección y descarga con `ActionDownloads`;
+si pasa del límite, confirma y la encola a la bandeja. *Import from Excel* reutiliza `ActionFileDialog` (el `.xlsx`) y
+`ActionOptionsDialog` (tabla virtual `excel_import_options`: modo y *Validate only*); con errores, un diálogo de
+confirmación ofrece el libro con la columna *Error*, y al terminar se recarga la lista. Cada entrada solo aparece si la
+página lo permite, hay motor y el usuario tiene permiso. Ver [extensiones](extensions.md#excel-desde-las-listas).
+
+## Informes
+
+`Pages/ReportRequestPage` (`reports/{nombre}`, `PageRoutes.ForReport`) es la petición de un informe: opciones con
+`FieldEditor`, filtros por nivel con la sintaxis de filtros, interruptor de segundo plano y botones *Preview*, *PDF* y *Excel*; la
+vista previa es un `iframe` con el PDF servido `inline`. Ctrl+K mezcla los informes con las páginas en el grupo de su
+categoría (icono de impresora) y `Shared/PageActions` pone los `[PageReport]` en el área *Reports* de la barra (o como
+botón, si van promocionados): desde una ficha pasan la fila (`?record=`) y desde una lista la selección por un token del
+circuito (`Services/ReportLaunches`, `?records=`, hasta 1.000 filas). La bandeja es la página normal *Report Inbox*. Ver
+[informes](reports.md).
+
+## Pantallas de sistema
+
+Desde el 15/10/2026 (decisión: «normaliza las cosas de sistema… como pantallas en el buscador, no como algo especial»)
+no hay pantallas hechas a mano: extensiones, empresas, entornos, usuarios, roles, permisos, clientes de la API, trabajos
+en segundo plano y «My settings» son páginas declaradas como las de una extensión, con su lista, su ficha, sus acciones y
+`UsageCategory.Administration`. Sus tablas son virtuales o tienen origen ([extensions.md](extensions.md#tablas-virtuales-y-orígenes)):
+
+| Página | Dirección | Tabla y origen | Quién la abre |
+| --- | --- | --- | --- |
+| `ExtensionPackageList` (Runtime) | `extensions` | `extension_package` con `ExtensionPackageSource` | personal de la plataforma y propietarios de la organización del entorno |
+| `CompanyList` (Runtime) | `companies` | `company` con `CompanySource` | quien tenga permiso de leer `company` |
+| `PlatformEnvironmentList` / `PlatformCustomerList` (Runtime) | `/admin/environments`, `/admin/organizations` | virtuales sobre el plano de control | `IAdminCenterAccess` (personal de la plataforma y propietarios) |
+| `JobQueueEntryList` / `JobQueueLogEntryList` / `JobQueueCategoryList` (Runtime) | `job-queue-entries` (y `background-jobs`, que lleva allí), `job-queue-log-entries`, `job-queue-categories` | `job_queue_entry`, `job_queue_log_entry`, `job_queue_category`: la [cola de trabajos](job-queue.md) del entorno | quien tenga permiso de leer esas tablas (conjunto `JOBQUEUE`) |
+| `PlatformBackgroundJobList` (Runtime) | `/admin/operations` | `platform_job_queue_entry`, virtual: entornos, validaciones y demás trabajos de la plataforma | `IAdminCenterAccess` |
+| `ApiSubscriptionList` (Runtime) | `api-subscriptions` | `api_subscription` con `ApiSubscriptionSource` (solo leer y borrar: las crea el cliente por la API) | quien tenga permiso de leer `api_subscription` |
+| `PlatformUserList`, `PlatformRoleList`, `PlatformPermissionSetList` (Security) | `users`, `roles`, `permission-sets` | virtuales sobre Identity y OpenIddict | personal de la plataforma y propietarios de la organización del entorno |
+| `PlatformApiClientList`, `OrganizationMemberList`, `CenterUserList` (Security) | `/admin/api-clients`, `/admin/members`, `/admin/platform-users` | virtuales sobre OpenIddict, `customer_member` e Identity | `IAdminCenterAccess` (*Platform users*, solo el personal) |
+| `UserSettingsCard` (Security) | `my-settings` | virtual, la fila del usuario | cualquiera con sesión (conjunto LOGIN) |
+| `TableInformationList`, `FieldInformationList`, `PageInformationList` (Runtime) | `table-information`, `fields`, `page-information` | virtuales sobre el modelo del entorno ([metadatos](extensions.md#metadatos-e-inspección-de-página)) | conjunto `PAGE INSPECTION` o `SUPER` |
+| Panel de Hangfire | `/jobs` | — | `Administrator` y `Technician` |
+| `Pages/Account/LoginPage` | `/account/login` | — | Anónimo |
+
+Las páginas de seguridad son de la extensión de sistema `dotfoundry.security`, que se carga en todos los entornos
+(`PlatformOptions.SystemExtensions`). Las de cuenta son las únicas Razor propias y las únicas sin prefijo de entorno
+(`[PlatformPage]`).
+
+## Comprobar un cambio de interfaz
+
+Tras tocar pantallas, pasa el recorrido de Playwright que corresponda contra el host de desarrollo
+([development.md](development.md#recorridos-en-el-navegador)) y revisa las capturas en claro y oscuro.
+
+## Idiomas
+
+Todo texto de la interfaz va con `@T("…")` y su traducción en `DotFoundry.UI/Translations/ui-core.es.json` o
+`ui-shell.es.json`; los captions de los metadatos ya llegan traducidos, la disposición de una página se pinta con
+`page.Text(…)` y los textos internos de Blueprint salen de `DotFoundryBbLocalizer` (`blueprint.es.json`). El usuario elige
+idioma y región en «My settings» (`my-settings`, menú del avatar). Detalle en [Idiomas y formatos regionales](languages.md).
+
+## Visor de archivos
+
+`Shared/FilePreview` (13/11/2026) muestra un archivo del almacenamiento: un PDF en un `iframe` hacia
+`files/{id}?inline=1` (la excepción aprobada), una imagen con `BbImage` y, para lo demás, un `BbEmpty` con *Download*;
+arriba, el nombre con *Open in a new tab* y *Download*. Lo usan el control `Preview` de un campo `[Media]` (`FieldEditor`
+y `FieldValue`), el FactBox *Preview* de una lista (`FactBoxArea`, que sigue a la fila) y el visor de adjuntos
+(`AttachmentsBox`, un `BbSheet` con anterior y siguiente).
+
+## Personalización
+
+`Shared/PersonalizeSheet` es el panel de «Personalize» (13/11/2026): un `BbSheet` a la derecha con una sección por lista
+(columnas, grupos, campos de cada grupo, subpáginas, FactBoxes), cada una un `BbSortable` con asa para arrastrar y un
+`BbSwitch` para mostrar (deshabilitado en lo bloqueado). Con permiso de modificar `dotfoundry.page_personalization` aparece
+un `BbSelect` «Personalize for» (yo o un perfil). `ListView`, `CardView` y `FactBoxArea` pintan a partir de
+`PersonalizedLayout` (DotFoundry.Runtime) sobre la personalización que da `PersonalizationService.LoadAsync` (perfil con
+usuario encima): las columnas del `BbDataGrid` llevan `Visible`, `Order` y `Width`, con `Reorderable` y `Resizable`
+(`OnColumnReorder`/`OnColumnResize` guardan para el usuario); la ficha usa `VisibleGroups` (orden, plegado y campos
+visibles) y `Parts`. La visibilidad de columnas va en este panel y no en `BbDataGridColumnVisibility`, para que las
+fichas, las subpáginas y los FactBoxes se personalicen igual. Guía en [extensiones](extensions.md#personalizar-una-página).
+
+## Páginas incrustadas
+
+`Pages/Embed/EmbeddedPageHost` (`/{tenant}/{entorno}/embed/{página}`, `[AllowAnonymous]`) con `Shell/EmbeddedLayout` (sin App
+Bar, buscador ni menús) canjea el enlace firmado y pinta la ficha de solo lectura (grupos con `FieldValue` y subpáginas con
+`ListView ReadOnly`, sin barra de acciones ni abrir filas) o el diagrama con `DiagramView ReadOnly` (sin cabecera ni barra, los
+nodos no se mueven y el doble clic no navega). Detalle en [seguridad](security.md#páginas-incrustadas).
+

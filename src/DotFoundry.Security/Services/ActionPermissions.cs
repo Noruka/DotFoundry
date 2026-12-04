@@ -5,7 +5,7 @@ namespace DotFoundry.Security.Services;
 /// <summary>
 /// Translates the permission a page action declares (<c>[PageAction(Permission = "…")]</c>) into RBAC permissions.
 /// It is the hook for the runtime's action authorizer (<c>IPageActionAuthorizer</c>): an adapter is registered that
-/// calls <see cref="IsAllowed"/> with the acting user's <see cref="IPermissions"/> (see docs/seguridad.md).
+/// calls <see cref="IsAllowed"/> with the acting user's <see cref="IPermissions"/> (see docs/security.md).
 /// Permission syntax, several separated by commas (all are required):
 /// <list type="bullet">
 /// <item><c>Read</c>, <c>Insert</c>, <c>Modify</c>, <c>Delete</c>: that permission on the page's table.</item>

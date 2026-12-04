@@ -17,7 +17,8 @@ Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT
 ## Setting up
 
 Requirements: .NET 10 SDK, Docker (for the Aspire PostgreSQL) and, if you touch the UI, Node to build Tailwind.
-The steps are in [docs/desarrollo.md](docs/desarrollo.md) (the technical documentation is in Spanish):
+The steps are in [docs/development.md](docs/development.md) (the technical documentation is in English, with a Spanish
+translation in [docs/es/](docs/es/README.md)):
 
 ```bash
 dotnet run --project src/DotFoundry.Host.AppHost      # PostgreSQL 18 and the web host
@@ -38,9 +39,11 @@ The full rules are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md). The on
 - An extension references only `DotFoundry.Sdk`; whatever it needs is declared there.
 - The UI uses only Blazor Blueprint components; no custom HTML or CSS apart from the theme.
 - Schema changes are not destructive: `[Obsoleted]` plus an upgrade step.
-- A new error code (`DFxxxx`) takes the next free one in its range and goes into `docs/errores.md`.
-- **The documentation in `docs/` is updated in the same pull request** as the change it describes (the "Mantener la
-  documentación" table in [docs/desarrollo.md](docs/desarrollo.md) says which document each change touches).
+- A new error code (`DFxxxx`) takes the next free one in its range and goes into `docs/errors.md` and `docs/es/errors.md`.
+- **The documentation is updated in the same pull request** as the change it describes, in both languages: the English
+  page in `docs/` and its Spanish twin in `docs/es/` (same file name). The "Keeping the documentation up to date" table
+  in [docs/development.md](docs/development.md) says which document each change touches. If you cannot write one of the
+  two languages, say so in the pull request and a maintainer will add it before merging.
 
 ## Pull requests
 

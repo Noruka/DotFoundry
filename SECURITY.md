@@ -16,6 +16,6 @@ Only the latest published version and the `master` branch receive security fixes
   `docker-compose.yml`, `deploy/`) are in scope.
 - Extensions run with full trust inside the process and only the instance's staff can upload them: a malicious extension
   installed by an administrator being able to do harm is the intended model, not a vulnerability. The IL inspection
-  during validation is a safety net. See [docs/seguridad.md](docs/seguridad.md).
+  during validation is a safety net. See [docs/security.md](docs/security.md).
 - How to harden an instance (public address, proxies, two-step verification, backups) is described in
-  [docs/autoalojamiento.md](docs/autoalojamiento.md) and [docs/seguridad.md](docs/seguridad.md).
+  [docs/self-hosting.md](docs/self-hosting.md) and [docs/security.md](docs/security.md).

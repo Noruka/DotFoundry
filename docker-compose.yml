@@ -1,6 +1,6 @@
 # A DotFoundry instance: web host + PostgreSQL 18.
-# - On Coolify: a "Docker Compose" resource pointing to this file (docs/despliegue.md).
-# - On your own server: together with deploy/docker-compose.caddy.yml, which adds the TLS proxy (docs/autoalojamiento.md).
+# - On Coolify: a "Docker Compose" resource pointing to this file (docs/deployment.md).
+# - On your own server: together with deploy/docker-compose.caddy.yml, which adds the TLS proxy (docs/self-hosting.md).
 # Required variables (in Coolify or in the .env file, see .env.example): POSTGRES_PASSWORD, DOTFOUNDRY_ADMIN_EMAIL and
 # DOTFOUNDRY_ADMIN_PASSWORD (first administrator).
 services:
@@ -9,7 +9,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # false: build the image without the optional Dynasoft Hub integration (docs/autoalojamiento.md).
+        # false: build the image without the optional Dynasoft Hub integration (docs/self-hosting.md).
         DOTFOUNDRY_HUB: ${DOTFOUNDRY_HUB:-true}
     restart: unless-stopped
     environment:
@@ -27,7 +27,7 @@ services:
       # sessions and tokens survive a redeploy.
       DOTFOUNDRY_KEYS_PATH: /app/keys
       # Files (attachments and [Media] fields) go to the dotfoundry-files volume by default. For an S3-compatible service
-      # (AWS, MinIO, R2...), set Storage__Provider=S3 and the Storage__S3__* variables (see docs/despliegue.md).
+      # (AWS, MinIO, R2...), set Storage__Provider=S3 and the Storage__S3__* variables (see docs/deployment.md).
       Storage__Provider: ${Storage__Provider:-Local}
       Storage__LocalPath: /app/files
       Storage__S3__ServiceUrl: ${Storage__S3__ServiceUrl:-}
@@ -40,7 +40,7 @@ services:
       DOTFOUNDRY_ADMIN_PASSWORD: ${DOTFOUNDRY_ADMIN_PASSWORD:?Set DOTFOUNDRY_ADMIN_PASSWORD in Coolify or in .env}
       DOTFOUNDRY_ADMIN_NAME: ${DOTFOUNDRY_ADMIN_NAME:-Administrator}
       DOTFOUNDRY_ADMIN_SUBJECT: ${DOTFOUNDRY_ADMIN_SUBJECT:-}
-      # Dynasoft Hub (docs/licencias.md): only used with DotFoundry__Identity__Mode=Hub. The last three are secrets:
+      # Dynasoft Hub (docs/licensing.md): only used with DotFoundry__Identity__Mode=Hub. The last three are secrets:
       # Coolify secret variables or the server's .env, never the repository.
       DotFoundry__Identity__Mode: ${DotFoundry__Identity__Mode:-Local}
       Hub__ProductKey: ${Hub__ProductKey:-}

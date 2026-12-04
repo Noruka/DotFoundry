@@ -1,6 +1,6 @@
 # Publishes the DotFoundry NuGet packages when a version tag is pushed (v0.1.0, v0.2.0-preview.1, ...).
 # No API keys: NuGet Trusted Publishing (OIDC). The nuget.org policy points to this repository and this file
-# (publish.yml); the nuget.org user is in the NUGET_USER secret. See docs/desarrollo.md, "Publicar los paquetes".
+# (publish.yml); the nuget.org user is in the NUGET_USER secret. See docs/development.md, "Publishing the packages".
 # Runs only on version tags; pull requests and pushes to master go through ci.yml.
 name: Publish to NuGet
 

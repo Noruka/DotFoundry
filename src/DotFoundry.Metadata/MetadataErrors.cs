@@ -149,13 +149,13 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// A public page (<c>[Page(Access = PageAccess.Public)]</c>) that is neither a card nor a list, or has actions, parts,
-    /// FactBoxes or attachments; a public list that is editable or has a card page. See docs/extensiones.md, "Páginas públicas".
+    /// FactBoxes or attachments; a public list that is editable or has a card page. See docs/extensions.md, "Public pages".
     /// </summary>
     public const string InvalidPublicPage = "DF0088";
 
     /// <summary>
     /// A calendar page (<c>CalendarPage&lt;T&gt;</c>) whose start, end, duration, title, color or resource is not a field of
-    /// the table or has the wrong type. See docs/extensiones.md, "Calendario, kanban y Gantt".
+    /// the table or has the wrong type. See docs/extensions.md, "Calendar, kanban and Gantt".
     /// </summary>
     public const string InvalidCalendar = "DF0089";
 
@@ -167,14 +167,14 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// Analyzer only: a user-facing error (<c>PlatformException</c> and derived types) whose message is a literal instead of
-    /// going through <c>Translations.T</c>. A warning, not an error. See docs/idiomas.md.
+    /// going through <c>Translations.T</c>. A warning, not an error. See docs/languages.md.
     /// </summary>
     public const string UntranslatedMessage = "DF0092";
 
     /// <summary>
     /// A virtual table (<c>[Table(…, Type = TableType.Virtual)]</c>) using something that needs a PostgreSQL table: calculated
     /// or FlowFilter fields, <c>[Media]</c>, auto-increment, number series, table extensions, attachments, or used by an API
-    /// page, a diagram, a calendar, a kanban, a Gantt or a widget. See docs/extensiones.md, "Tablas virtuales".
+    /// page, a diagram, a calendar, a kanban, a Gantt or a widget. See docs/extensions.md, "Virtual tables and sources".
     /// </summary>
     public const string InvalidVirtualTable = "DF0100";
 
@@ -184,32 +184,32 @@ public static class MetadataErrorCodes
     /// <summary>
     /// An invalid secondary key (<c>[Index]</c> or <c>[Unique]</c>): no fields, a field that is not a column of the table itself
     /// (calculated, FlowFilter, a system field other than SystemId, one from another extension) or repeated, the same index
-    /// twice, or on a virtual table. See docs/datos.md, "Claves secundarias".
+    /// twice, or on a virtual table. See docs/data.md, "Secondary keys".
     /// </summary>
     public const string InvalidIndex = "DF0110";
 
     /// <summary>
     /// An invalid <c>OpensCard</c>: on a page that is not a list, combined with <c>CardPage</c>, pointing to something that is
-    /// not an installed card, or with a field outside the table or not of the card key's type. See docs/extensiones.md.
+    /// not an installed card, or with a field outside the table or not of the card key's type. See docs/extensions.md.
     /// </summary>
     public const string InvalidOpensCard = "DF0111";
 
     /// <summary>
     /// Invalid action options: the parameter is a row of a non-virtual table (or of a table extension), or the action takes
     /// more than one options parameter. Options are a virtual table without a source (never stored).
-    /// See docs/extensiones.md, "Acciones que piden datos".
+    /// See docs/extensions.md, "Actions that ask for data".
     /// </summary>
     public const string InvalidActionOptions = "DF0112";
 
     /// <summary>
     /// A JSON field (<c>JsonDocument</c>, <c>jsonb</c> column) used as a key, relation, calculated, FlowFilter, unique or in a
-    /// secondary key: a document is not compared as a whole; filter by its keys (<c>Field/key</c>). See docs/datos.md.
+    /// secondary key: a document is not compared as a whole; filter by its keys (<c>Field/key</c>). See docs/data.md.
     /// </summary>
     public const string InvalidJsonField = "DF0113";
 
     /// <summary>
     /// <c>[IndirectPermission]</c> on a type that is not an installed table, or without any permission. See
-    /// docs/seguridad.md, "Permisos en el código".
+    /// docs/security.md, "Permissions in code".
     /// </summary>
     public const string InvalidIndirectPermission = "DF0124";
 
@@ -217,13 +217,13 @@ public static class MetadataErrorCodes
     public const string InvalidOutboundHost = "DF0127";
 
     /// <summary>
-    /// <c>[MaxLength]</c> on a non-text field or with a non-positive length. See docs/datos.md, "Propiedades de campo".
+    /// <c>[MaxLength]</c> on a non-text field or with a non-positive length. See docs/data.md, "Field properties".
     /// </summary>
     public const string InvalidMaxLength = "DF0130";
 
     /// <summary>
     /// <c>[MinValue]</c>/<c>[MaxValue]</c> on a field that is neither numeric nor a date, with a value that does not fit its
-    /// type, or with the minimum greater than the maximum. See docs/datos.md, "Propiedades de campo".
+    /// type, or with the minimum greater than the maximum. See docs/data.md, "Field properties".
     /// </summary>
     public const string InvalidValueLimit = "DF0131";
 
@@ -238,7 +238,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// A report without <c>[Report("name")]</c>, with an invalid name or one repeated in the environment, without a
-    /// parameterless constructor, or whose <c>Dataset</c>/<c>Pdf</c>/<c>Excel</c> fails when declared. See docs/informes.md.
+    /// parameterless constructor, or whose <c>Dataset</c>/<c>Pdf</c>/<c>Excel</c> fails when declared. See docs/reports.md.
     /// </summary>
     public const string InvalidReport = "DF0250";
 
@@ -268,7 +268,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// <c>[Page(ExcelExport = true)]</c> or <c>[Page(ExcelImport = true)]</c> on a page that is neither <c>ListPage</c> nor
-    /// <c>ListPartPage</c>, or on a public one: Excel export and import are list actions. See docs/extensiones.md.
+    /// <c>ListPartPage</c>, or on a public one: Excel export and import are list actions. See docs/extensions.md.
     /// </summary>
     public const string InvalidExcelPage = "DF0257";
 
@@ -277,7 +277,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// A malformed dependency in <c>[assembly: Extension(Dependencies = …)]</c> (neither <c>id</c> nor <c>id&gt;=X.Y</c>),
-    /// repeated, or on the extension itself. See docs/extensiones.md, "Dependencias y versiones".
+    /// repeated, or on the extension itself. See docs/extensions.md, "Dependencies and versions".
     /// </summary>
     public const string InvalidDependency = "DF0290";
 
@@ -289,7 +289,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// An invalid list total: <c>Total()</c> on a non-numeric field, a page variable, a field in a group or the filter pane,
-    /// or on a page that is not a list; <c>ShowCount()</c> outside a list. See docs/extensiones.md, "Totales".
+    /// or on a page that is not a list; <c>ShowCount()</c> outside a list. See docs/extensions.md, "List totals".
     /// </summary>
     public const string InvalidTotal = "DF0320";
     /// <summary><c>Hidden()</c> and <c>Locked()</c> on the same field, or <c>Hidden()</c> on the key or a mandatory field.</summary>
@@ -382,7 +382,7 @@ public static class MetadataErrorCodes
     public const string UnknownEnumValue = "DF0175";
     /// <summary>
     /// <c>ChangeLog()</c> on a page whose table has no change log: virtual, a table extension or with
-    /// <c>[NoChangeLog]</c>. See docs/extensiones.md, "Registro de cambios".
+    /// <c>[NoChangeLog]</c>. See docs/extensions.md, "Change log".
     /// </summary>
     public const string InvalidChangeLogPart = "DF0280";
     /// <summary><c>[NoChangeLog]</c> where it has no effect: a virtual table or a field that is not stored (calculated or FlowFilter).</summary>

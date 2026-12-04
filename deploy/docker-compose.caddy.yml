@@ -1,4 +1,4 @@
-# Self-hosting without Coolify (docs/autoalojamiento.md): Caddy in front of the web host, with an automatic Let's Encrypt
+# Self-hosting without Coolify (docs/self-hosting.md): Caddy in front of the web host, with an automatic Let's Encrypt
 # certificate for DOTFOUNDRY_DOMAIN. Use it together with the main compose file, from the repository root:
 #
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
@@ -7,7 +7,7 @@
 services:
   web:
     environment:
-      # Public address: token issuer, links and sign-in redirects (docs/seguridad.md).
+      # Public address: token issuer, links and sign-in redirects (docs/security.md).
       DotFoundry__PublicUrl: https://${DOTFOUNDRY_DOMAIN:?Set DOTFOUNDRY_DOMAIN in .env}
 
   caddy:

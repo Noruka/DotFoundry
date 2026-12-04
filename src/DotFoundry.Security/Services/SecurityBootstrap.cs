@@ -135,7 +135,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         if (string.IsNullOrWhiteSpace(admin.Email) || !external && string.IsNullOrWhiteSpace(admin.Password))
         {
             if (!await db.Users.AnyAsync(cancellationToken))
-                logger.LogWarning("There are no users and no first administrator is configured: set DOTFOUNDRY_ADMIN_EMAIL and DOTFOUNDRY_ADMIN_PASSWORD (see docs/despliegue.md).");
+                logger.LogWarning("There are no users and no first administrator is configured: set DOTFOUNDRY_ADMIN_EMAIL and DOTFOUNDRY_ADMIN_PASSWORD (see docs/deployment.md).");
             return;
         }
         if (await users.FindByEmailAsync(admin.Email) is { } existing)

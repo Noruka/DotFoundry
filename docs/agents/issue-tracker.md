@@ -1,30 +1,32 @@
-# Gestor de issues: Markdown local
+# Issue tracker: local Markdown
 
-Las issues y las especificaciones de este repositorio son ficheros Markdown en `.scratch/`.
+**English** · [Español](../es/agents/issue-tracker.md)
 
-## Convenciones
+The issues and specifications of this repository are Markdown files in `.scratch/`.
 
-- Una funcionalidad por carpeta: `.scratch/<feature-slug>/`
-- La especificación es `.scratch/<feature-slug>/spec.md`
-- Las issues de implementación van una por fichero en `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numeradas desde `01`; nunca un único fichero con todas
-- El estado de triaje es una línea `Status:` al principio de cada issue (los valores están en `triage-labels.md`)
-- Los comentarios y el historial se añaden al final del fichero, bajo un encabezado `## Comments`
+## Conventions
 
-## Cuando una skill dice «publish to the issue tracker»
+- One feature per folder: `.scratch/<feature-slug>/`
+- The specification is `.scratch/<feature-slug>/spec.md`
+- Implementation issues go one per file in `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`; never a single file with all of them
+- The triage state is a `Status:` line at the top of each issue (the values are in `triage-labels.md`)
+- Comments and history are appended at the end of the file, under a `## Comments` heading
 
-Crea un fichero nuevo en `.scratch/<feature-slug>/` (y la carpeta, si no existe).
+## When a skill says "publish to the issue tracker"
 
-## Cuando una skill dice «fetch the relevant ticket»
+Create a new file in `.scratch/<feature-slug>/` (and the folder, if it does not exist).
 
-Lee el fichero de la ruta indicada. Normalmente el usuario pasa la ruta o el número de la issue.
+## When a skill says "fetch the relevant ticket"
 
-## Operaciones de wayfinding
+Read the file at the given path. The user usually passes the path or the issue number.
 
-Las usa `/wayfinder`. El **mapa** es un fichero y cada **ticket hijo** es otro fichero.
+## Wayfinding operations
 
-- **Mapa**: `.scratch/<effort>/map.md` (con las secciones Notes / Decisions-so-far / Fog).
-- **Ticket hijo**: `.scratch/<effort>/issues/NN-<slug>.md`, numerado desde `01`, con la pregunta en el cuerpo. Una línea `Type:` dice el tipo (`research`/`prototype`/`grilling`/`task`) y una línea `Status:` dice `claimed`/`resolved`.
-- **Bloqueos**: una línea `Blocked by: NN, NN` al principio. Un ticket se desbloquea cuando todos los que lista están `resolved`.
-- **Frontera**: busca en `.scratch/<effort>/issues/` los ficheros abiertos, sin bloqueos y sin reclamar; gana el de número más bajo.
-- **Reclamar**: pon `Status: claimed` y guarda antes de empezar.
-- **Resolver**: añade la respuesta bajo un encabezado `## Answer`, pon `Status: resolved` y añade una referencia (resumen y enlace) en Decisions-so-far de `map.md`.
+Used by `/wayfinder`. The **map** is one file and each **child ticket** is another file.
+
+- **Map**: `.scratch/<effort>/map.md` (with the Notes / Decisions-so-far / Fog sections).
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line gives the type (`research`/`prototype`/`grilling`/`task`) and a `Status:` line says `claimed`/`resolved`.
+- **Blockers**: a `Blocked by: NN, NN` line at the top. A ticket is unblocked when every ticket it lists is `resolved`.
+- **Frontier**: look in `.scratch/<effort>/issues/` for open, unblocked and unclaimed files; the lowest number wins.
+- **Claim**: set `Status: claimed` and save before starting.
+- **Resolve**: add the answer under an `## Answer` heading, set `Status: resolved` and add a reference (summary and link) in Decisions-so-far of `map.md`.

@@ -5,7 +5,7 @@ namespace DotFoundry.Runtime.Licensing;
 
 /// <summary>
 /// Licensing error codes (range <c>DF0330</c>–<c>DF0339</c>). The compiler does not produce them: they appear in
-/// permission messages and in the license check log (docs/errores.md).
+/// permission messages and in the license check log (docs/errors.md).
 /// </summary>
 public static class LicensingErrors
 {

@@ -1,0 +1,256 @@
+# Desarrollo y pruebas
+
+[English](../development.md) · **Español**
+
+Cómo compilar, ejecutar y probar el repositorio, las convenciones del código y cómo mantener esta documentación.
+
+## Requisitos
+
+- SDK de .NET 10 (Blazor Blueprint 4.1 exige `net10.0`).
+- PostgreSQL 18: con Docker lo levanta Aspire; sin Docker, uno local.
+- Node 22 solo para recompilar Tailwind (`tools/tailwind`) y para los recorridos de Playwright (`tests/e2e`).
+
+En una sesión de Claude Code en la nube, `.claude/hooks/session-start.sh` instala el SDK, restaura `DotFoundry.slnx`,
+arranca un PostgreSQL local en el puerto 5432 (datos en `/tmp/dotfoundry-pg`) y exporta `DOTFOUNDRY_TEST_PG`. Fuera de la nube no
+hace nada.
+
+## Ejecutar
+
+Con Aspire (PostgreSQL 18 en Docker + host web):
+
+```bash
+dotnet run --project src/DotFoundry.Host.AppHost
+```
+
+Sin Aspire, contra un PostgreSQL local (la cadena está en `src/DotFoundry.Host.Web/appsettings.Development.json`; ejecútalo
+desde la carpeta del host, porque el directorio de contenido importa):
+
+```bash
+cd src/DotFoundry.Host.Web
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="https://localhost:7501;http://localhost:5501" dotnet run
+```
+
+Entra con `admin@dotfoundry.local` / `Admin12345678`. Sin Aspire, la base `dotfoundry` tiene que existir antes de arrancar (Hangfire
+la abre al registrarse); el primer arranque crea en ella los esquemas y después el entorno
+`dotfoundry_env_default_production` con la empresa `Main`, sin extensiones: el inicio es el del administrador, con
+información técnica del entorno. Las extensiones de ejemplo (Acme y las Northwind) se instalan como paquetes desde la
+página *Extensions*; `tests/e2e/install-samples.mjs` las empaqueta e instala todas (ver [ejemplos](samples.md)).
+
+## Pruebas unitarias y de integración
+
+```bash
+DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet test --project tests/DotFoundry.Tests
+```
+
+- xunit v3. Sin `DOTFOUNDRY_TEST_PG`, las pruebas que necesitan base de datos se saltan. El almacén S3 se prueba contra un
+  servicio compatible si se define `DOTFOUNDRY_TEST_S3` (por ejemplo `http://localhost:5055` con `moto_server -p 5055` de
+  `pip install "moto[server]"`, o un MinIO); sin ella se salta y el resto usa el disco local.
+- Una clase con base de datos implementa `IClassFixture<PostgresFixture>` y usa un **id de extensión propio por prueba**
+  (cada id es un esquema). `PostgresFixture` borra al final las bases que crea.
+- `Support/PlatformServices` monta el contenedor de servicios como el host con `AddDotFoundryTestPlatform` del
+  [kit de pruebas](extension-testing.md) (el mismo registro que usan las pruebas de una extensión);
+  `TestingKitTests` prueba el propio kit; `Support/DynamicAssembly` y `TestPackages`
+  compilan extensiones y paquetes en memoria; `Support/DenyTables` simula permisos.
+- Las extensiones de ejemplo `Northwind.*` sí se referencian: `SampleExtensionsTests` compila su modelo y recorre sus
+  flujos de negocio (ver [ejemplos](samples.md)); `SamplePackagesTests` las instala además como paquetes con su
+  ensamblado ya cargado en el proceso, como pasa en el host.
+- La muestra `Fabrikam.Vehicles` no se referencia desde el proyecto de pruebas: su paquete de prueba se llama
+  `Fabrikam.Vehicles.Pkg` para no chocar con el ensamblado real.
+- Si `dotnet test` informa de que no corrió ninguna prueba, ejecuta el ensamblado directamente:
+  `dotnet tests/DotFoundry.Tests/bin/Debug/net10.0/DotFoundry.Tests.dll`.
+
+Hay una clase de prueba por área (`MetadataCompilerTests`, `SchemaSynchronizerTests`, `TableServiceTests`,
+`PageActionTests`, `RelationsAndFlowFieldsTests`, `ExtensibilityTests`, `EnvironmentsTests`, `SecurityTests`,
+`DiagramTests`, `AutoIncrementAndDelayedInsertTests`, `SampleExtensionsTests`, `AnalyzerTests`…).
+
+## Recorridos en el navegador
+
+`tests/e2e` tiene scripts de Playwright que entran en el host de desarrollo y hacen lo que haría una persona; fallan con
+cualquier error de consola o respuesta 4xx/5xx y dejan capturas en `OUT` (por defecto `out/`). Todos inician sesión con
+`signin.mjs`. Qué cubre cada uno, qué datos de partida necesita y en qué orden se lanzan está en
+[`tests/e2e/README.md`](../../tests/e2e/README.md).
+
+```bash
+cd tests/e2e && npm install && OUT=out npm run smoke
+```
+
+Los datos de partida por `psql` van en la base del entorno por defecto (`dotfoundry_env_default_production`) con
+`company_name = 'Main'`. Tras tocar pantallas, pasa el recorrido del área contra el host de desarrollo.
+
+## Convenciones
+
+Las reglas completas están en [`CLAUDE.md`](../../CLAUDE.md). Las principales:
+
+- Todo lo del repositorio en inglés (código, comentarios, mensajes, pruebas, scripts, workflows, commits y PR) salvo `docs/es/`, la traducción al español de la documentación; los textos de interfaz se escriben en inglés con su traducción en `Translations/*.es.json`.
+- Una extensión solo referencia `DotFoundry.Sdk`: lo que necesite se declara ahí como atributo, clase base o interfaz.
+- Nombres físicos en snake_case; sin ids numéricos; sin migraciones escritas a mano; sin una API de registros aparte de EF Core.
+- `UnitOfWorkScope` alrededor de cada acción, nunca un `DbContext` por circuito.
+- UI solo con componentes de Blazor Blueprint ([ui.md](ui.md#reglas-de-la-interfaz)).
+- Cada paquete con su versión en `Directory.Packages.props`.
+- Un código de error nuevo va en `MetadataErrorCodes`, en el analizador si aplica y en [errors.md](errors.md).
+
+## Flujo de trabajo
+
+- CI en GitHub (04/12/2026, al abrir el código): cada PR y cada push a `master` compilan, pasan las pruebas y empaquetan (ver «Calidad y seguridad del repositorio»). Las pruebas se siguen ejecutando en local antes de subir; los recorridos de `tests/e2e` no corren en CI.
+- Los desarrollos grandes van en **un solo PR** contra `master`.
+- El despliegue no es automático al fusionar: la instancia del proyecto se redespliega en Coolify cuando hace falta
+  ([deployment.md](deployment.md)); cada instancia propia se actualiza a mano ([self-hosting.md](self-hosting.md)).
+- Contribuciones de fuera: [CONTRIBUTING.md](../../CONTRIBUTING.md); fallos de seguridad, [SECURITY.md](../../SECURITY.md).
+
+## Publicar los paquetes
+
+Licencia y metadatos (03/12/2026: código abierto con MPL-2.0). El código del repositorio es MPL-2.0 (`LICENSE`);
+`templates/` y `tests/Fixtures/` son MIT-0 (su propio `LICENSE`), como los repositorios DotFoundry-samples y DotFoundry-extension-template, para que lo que genera la plantilla o se copia de un ejemplo sea
+de quien lo usa. Los avisos de terceros están en `THIRD-PARTY-NOTICES.md`: una dependencia nueva se añade allí con su
+licencia, y una que cambie de licencia al subir de versión se queda en la última compatible (como PDFsharp-MigraDoc 6.2.x).
+
+Qué se publica en NuGet, todo con la versión `DotFoundryVersion` de `Directory.Build.props`:
+
+| Paquete | Proyecto |
+| --- | --- |
+| `DotFoundry.Sdk` (con el analizador y las correcciones en `analyzers/dotnet/cs`) | `src/DotFoundry.Sdk` |
+| `DotFoundry.Metadata`, `DotFoundry.Data`, `DotFoundry.ControlPlane`, `DotFoundry.Runtime`, `DotFoundry.Security` | `src/…`, dependencias del kit de pruebas |
+| `DotFoundry.Testing` | `src/DotFoundry.Testing` |
+| `DotFoundry.Templates` | `templates/DotFoundry.Templates.csproj` |
+| `DotFoundry.Tool` | `tools/DotFoundry.Cli` |
+| `DotFoundry.Translations` | `tools/DotFoundry.Translations` |
+
+Por defecto ningún proyecto se empaqueta (`IsPackable=false` en `Directory.Build.props`); lo hace el que lo pide en su
+`.csproj`. Los metadatos comunes (autores, copyright, licencia, repositorio, Source Link, icono `packaging/icon.png`,
+etiquetas, símbolos `.snupkg`) los pone `Directory.Build.targets` a todo paquete cuyo id empieza por `DotFoundry.`, y el
+README de cada uno es `packaging/readmes/<id>.md`: un paquete nuevo necesita el suyo o `dotnet pack` falla. Las muestras
+llevan MIT-0 y el repositorio. El `.csproj` solo pone `PackageId`, `Description` e `IsPackable`.
+
+### Tres repositorios (04/12/2026)
+
+| Repositorio | Contenido | Referencia a DotFoundry |
+| --- | --- | --- |
+| [DotFoundry](https://github.com/Noruka/DotFoundry) | El framework (`src/`), las herramientas, la plantilla de `dotnet new`, las pruebas y una copia de prueba de los ejemplos en `tests/Fixtures/` (ver [ejemplos](samples.md)). Publica los paquetes. | Proyectos |
+| [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) | Las extensiones de ejemplo (`Acme.Customers`, `Fabrikam.Vehicles`, `Northwind.*`), MIT-0. | Paquete `DotFoundry.Sdk` en la versión `DotFoundryVersion` de su `Directory.Build.props` |
+| [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template) | Repositorio plantilla de GitHub (*Use this template*): la salida de `dotnet new dotfoundry-extension -n MyCompany.MyExtension` más `rename.sh`, MIT-0. | Paquetes `DotFoundry.Sdk` y `DotFoundry.Testing` |
+
+La plantilla vive aquí (`templates/`), porque sale en el paquete `DotFoundry.Templates` y dentro de `DotFoundry.Tool`;
+el repositorio plantilla se regenera a partir de ella al publicar una versión que la cambie (ver más abajo). Los tres
+repositorios empezaron sin historial: el de desarrollo anterior no se publica.
+
+### Sacar una versión
+
+La publica el workflow `.github/workflows/publish.yml` al subir una etiqueta `v<versión>` (los PR y los push a `master`
+pasan por `ci.yml`). Comprueba que la etiqueta coincide con `DotFoundryVersion`,
+ejecuta las pruebas contra un PostgreSQL 18 de servicio, empaqueta en modo publicación (`-p:DotFoundryRelease=true`, que
+activa la compilación determinista de Source Link), sube los paquetes a nuget.org (la plataforma primero; `--skip-duplicate`
+deja repetir el workflow) y crea la versión de GitHub con los `.nupkg` adjuntos y notas generadas (*prerelease* si la
+versión lleva guion); si la versión ya se creó a mano desde GitHub, solo le adjunta los paquetes. Volver a ejecutar el
+workflow usa el código de la etiqueta: si falla por algo que se corrige en `master`, hay que mover la etiqueta (borrarla
+y volver a crearla sobre el `master` corregido) o publicar otra versión.
+
+1. Sube `DotFoundryVersion` en `Directory.Build.props` y el `defaultValue` de `dotfoundryVersion` en
+   `templates/DotFoundry.Extension/.template.config/template.json` (empaquetar la plantilla falla si no coinciden), en un PR.
+   En el mismo PR, `CHANGELOG.md`: lo de *Unreleased* pasa a una sección con la versión y la fecha, y se añade su enlace
+   de comparación al final.
+2. Ya fusionado, etiqueta `master`: `git tag v0.2.0 && git push origin v0.2.0`.
+3. Cuando los paquetes estén en nuget.org (unos minutos tras subirlos), en DotFoundry-samples sube `DotFoundryVersion`
+   y copia los cambios de `tests/Fixtures/`; en DotFoundry-extension-template, si la plantilla cambió, regenérala con
+   `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` y conserva `README.md` (su cabecera), `rename.sh`,
+   `LICENSE` y `.github/`.
+
+Para comprobar los paquetes en local antes de etiquetar, empaqueta como el workflow:
+
+```bash
+for p in src/DotFoundry.Sdk src/DotFoundry.Metadata src/DotFoundry.Data src/DotFoundry.ControlPlane \
+         src/DotFoundry.Runtime src/DotFoundry.Security src/DotFoundry.Testing \
+         templates/DotFoundry.Templates.csproj tools/DotFoundry.Cli tools/DotFoundry.Translations; do
+  dotnet pack "$p" -c Release -o artifacts -p:DotFoundryRelease=true
+done
+```
+
+y compila DotFoundry-samples y una extensión nueva de la plantilla contra ellos con
+`dotnet build -p:RestoreAdditionalProjectSources=<ruta>/artifacts` (con sus pruebas: el analizador marca una tabla sin
+`[Table]` con `DF0001`). Ojo: un paquete restaurado así se queda en la caché de NuGet (`~/.nuget/packages/dotfoundry.*`)
+con esa versión; bórralo antes de probar el publicado.
+
+### Trusted Publishing en nuget.org
+
+El workflow no usa ninguna API key guardada: pide un token OIDC a GitHub (`permissions: id-token: write`) y la acción
+`NuGet/login` lo cambia en nuget.org por una clave temporal (una hora) que solo vale para ese push. Lo que hay que
+configurar una vez, fuera del repositorio:
+
+1. En nuget.org, menú de usuario → **Trusted Publishing** → nueva política: propietario de los paquetes = la cuenta de
+   nuget.org que publica, repositorio `Noruka` / `DotFoundry`, workflow `publish.yml` (el nombre del archivo, sin ruta),
+   sin entorno. Con el repositorio privado, la política nace activa solo 7 días: el primer login correcto la deja
+   permanente; si caducan, se reactiva desde la misma página.
+2. En GitHub, *Settings → Secrets and variables → Actions* del repositorio: secreto `NUGET_USER` con el nombre de esa
+   cuenta de nuget.org (no el correo).
+3. Si el repositorio cambia de nombre o el workflow de archivo, la política se edita en nuget.org o el login falla.
+
+Los ids `DotFoundry.*` se reservan en nuget.org como prefijo de la cuenta que publica (*ID prefix reservation*): se pide por
+correo a account@nuget.org con el nombre de la cuenta y el prefijo `DotFoundry.`. Así ningún tercero publica paquetes con
+ese prefijo, y los nuestros salen con la marca de verificado.
+
+## Calidad y seguridad del repositorio
+
+Prácticas de repositorio de código abierto (04/12/2026, revisadas contra los estándares de comunidad de GitHub y OpenSSF
+Scorecard):
+
+| Qué | Dónde | Notas |
+| --- | --- | --- |
+| CI | `.github/workflows/ci.yml` | En cada PR y push a `master`: compila `DotFoundry.Host.Web`, pasa `tests/DotFoundry.Tests` contra un PostgreSQL 18 de servicio y empaqueta lo mismo que `publish.yml`. El AppHost de Aspire no se compila (sus avisos de seguridad son errores al restaurar). El check *Build and test* es obligatorio en el ruleset de `master`. |
+| Publicación | `.github/workflows/publish.yml` | Ver «Sacar una versión». Además de subir los paquetes, firma su procedencia (`actions/attest-build-provenance`): `gh attestation verify DotFoundry.Sdk.0.2.0.nupkg --repo Noruka/DotFoundry` comprueba que salió de este repositorio y de qué commit. |
+| Scorecard | `.github/workflows/scorecard.yml` | Cada push a `master` y cada lunes; resultados en la pestaña *Security* y en el badge del README. |
+| Dependencias | `.github/dependabot.yml` | PR semanales de NuGet (agrupados por familia), acciones y Docker. PDFsharp-MigraDoc se queda en 6.2.x (la 6.5 es AGPL) y el SDK de Dynasoft Hub se actualiza a mano en `packages/hub`. |
+| Acciones | todos los workflows | Fijadas por SHA con la versión en un comentario (Dependabot las actualiza); permisos por defecto de solo lectura y los de escritura solo en el job que los necesita; `persist-credentials: false` en el checkout; ningún secreto interpolado dentro de un `run`. |
+| Comunidad | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/CODEOWNERS` | Las vulnerabilidades, por el reporte privado de GitHub; las preguntas, en Discussions. |
+| Cambios por versión | `CHANGELOG.md` y `.github/release.yml` | El CHANGELOG lleva lo que afecta a quien usa el SDK o monta una instancia; las notas generadas de cada versión de GitHub agrupan los PR por etiqueta. |
+
+Los repositorios DotFoundry-samples y DotFoundry-extension-template tienen su propio `ci.yml` (compilan y prueban contra
+el paquete publicado) y su `dependabot.yml`. En el repositorio plantilla, todo `.github/` se copia a los repositorios que
+se crean con *Use this template*, así que allí solo hay lo que le sirve también a una extensión nueva; al regenerarlo
+(ver «Sacar una versión»), conserva `.github/`.
+
+## Mantener la documentación
+
+Regla (12/10/2026): **todo PR que cambie el comportamiento, la arquitectura, el SDK, el esquema, la
+configuración o la interfaz actualiza la documentación en el mismo PR.** Un PR sin cambios de documentación tiene que poder
+justificar que no los necesita (una corrección interna que no cambia nada visible ni ninguna API).
+
+Qué documento toca cada cambio:
+
+| Cambio | Documento |
+| --- | --- |
+| Atributo, clase base, builder o contrato nuevo en `DotFoundry.Sdk` | [extensions.md](extensions.md) (guía con ejemplo) y, si es un control o layout, [components.md](components.md) |
+| Proyecto nuevo, dependencia entre proyectos o paso de arranque | [architecture.md](architecture.md) |
+| Compilador de metadatos, `TableService`, consultas, acciones, eventos, jobs, colas, instalación de extensiones, servicios sustituibles | [runtime.md](runtime.md) |
+| Columnas de sistema, tablas de sistema, reglas del sincronizador, nombres físicos, claves | [data.md](data.md) |
+| Pantallas, navegación, barra de acciones, paneles, tema, reglas de Blueprint | [ui.md](ui.md) |
+| Entornos, empresas, plano de control | [environments.md](environments.md) |
+| Centro de administración, organizaciones y sus miembros, roles por organización o entorno | [admin-center.md](admin-center.md) |
+| Autenticación, permisos, clientes de la API | [security.md](security.md) |
+| Licencias, organizaciones, asientos, Dynasoft Hub (`DotFoundry.Hub`) | [licensing.md](licensing.md) |
+| Galerías NuGet de extensiones, compatibilidad con el SDK, actualizaciones | [galleries.md](galleries.md) |
+| Variables de entorno, Dockerfile, compose, arranque en producción | [deployment.md](deployment.md) |
+| Textos nuevos de la interfaz o mensajes al usuario (con su traducción en `Translations/*.es.json`), idiomas o regiones | [languages.md](languages.md) |
+| Informes: SDK, motores PDF y Excel, petición, bandeja | [reports.md](reports.md) |
+| Consultas declarativas: SDK, traducción a SQL, drill-down | [queries.md](queries.md) |
+| Correo saliente: buzones, conectores, bandeja, `IEmail` | [email.md](email.md) |
+| Cola de trabajos: entradas, programación, despachador, registro, `IJobQueue` | [job-queue.md](job-queue.md) |
+| Preguntas al usuario, triggers de página, estado de página, AssistEdit | [dialogs-triggers.md](dialogs-triggers.md) |
+| Código `DF` nuevo o tramo nuevo | [errors.md](errors.md) |
+| Forma de compilar, probar o recorrer en el navegador | este documento y [`tests/e2e/README.md`](../../tests/e2e/README.md) |
+| Paquete NuGet nuevo, licencia, dependencia de terceros | «Publicar los paquetes» de este documento, `packaging/readmes/` y `THIRD-PARTY-NOTICES.md` |
+| Cómo se monta o actualiza una instancia propia (compose, proxy, copias) | [self-hosting.md](self-hosting.md) |
+| Kit de pruebas para extensiones (`DotFoundry.Testing`) | [extension-testing.md](extension-testing.md) |
+| Decisión que cambia una regla | `CLAUDE.md`, con fecha, y el documento del área |
+| Hito de la hoja de ruta | [`README.md`](../../README.md) |
+| Cambio que rompe el SDK o algo que el usuario de una instancia nota | `CHANGELOG.md`, sección *Unreleased* |
+| Extensión de ejemplo nueva, o un hueco de la lista de ejemplos que el framework ya cubre | [samples.md](samples.md) |
+
+Idiomas (4/12/2026): la documentación se escribe en inglés en `docs/` y en español en `docs/es/`, en el mismo PR. Los dos
+árboles tienen los mismos nombres de archivo y los mismos encabezados en el mismo orden (las anclas cambian, la estructura
+no), y cada página empieza con un enlace a su gemela debajo del título. Un documento nuevo se crea en los dos idiomas y se
+enlaza desde los dos índices; un cambio en una página se hace también en su gemela. Los códigos de error van en
+`errors.md` y en `../errors.md`.
+
+Estilo: frases completas, decisiones fechadas (fechas ISO en inglés, «2026-12-04»; «4/12/2026» en español), nombres de tipos y archivos entre
+comillas invertidas tal como están en el código, y enlaces entre documentos en vez de repetir. Si un documento deja de ser
+verdad, se corrige o se borra la parte vieja; no se añaden notas de «antes era así» salvo que expliquen una decisión.
+Un documento nuevo se enlaza desde el índice [docs/README.md](README.md).

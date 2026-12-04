@@ -1,28 +1,32 @@
 # DotFoundry: notes for working on the code
 
 These are the rules that are easy to break without noticing. The design and every subsystem are described in `docs/`
-(index in `docs/README.md`, written in Spanish); read the document of the area you touch before changing it. Decisions
-recorded with a date in `docs/` are the project's architecture decisions: if a change contradicts one, say so explicitly.
+(index in `docs/README.md`, in English; Spanish translation in `docs/es/`); read the document of the area you touch
+before changing it. Decisions recorded with a date in `docs/` are the project's architecture decisions: if a change
+contradicts one, say so explicitly.
 
 ## Language and style
 
 - Everything in the repository is in English: identifiers, comments, error and log messages, tests, scripts, workflows,
   commit messages and pull requests. Comments explain why, never what the code already says; no dates, history or
   plan references in comments.
-- `docs/` stays in Spanish until decided otherwise.
+- The documentation is bilingual: English in `docs/` (the reference) and Spanish in `docs/es/`, with the same file names,
+  the same headings in the same order and a language link under each title. Both are written in the same pull request.
 - UI texts are written in English (the English text is the key) and every new one gets its Spanish translation in
-  `Translations/*.es.json` (`docs/idiomas.md`). In Razor, every text goes through `@T("…")`.
+  `Translations/*.es.json` (`docs/languages.md`). In Razor, every text goes through `@T("…")`.
 - No mention of other business platforms or their languages in code, docs, UI or commits: describe the behaviour itself.
   SDK names such as FlowField, FactBox or RoleCenter are kept as they are.
 - No personal names, domains, emails or instance data in the repository; examples use `example.com`.
 
 ## Documentation
 
-- **Every change updates `docs/` in the same pull request**: the document of the area that changes (the "Mantener la
-  documentación" table in `docs/desarrollo.md` says which), `docs/errores.md` for a new `DF` code and the index for a new
-  document. A pull request without doc changes must be able to justify that nothing visible and no API changed.
-- Before opening the pull request, re-read what you changed in `docs/` against the code: the docs describe `master`, not
-  the history.
+- **Every change updates the documentation in the same pull request, in both languages**: the document of the area
+  that changes in `docs/` and its twin in `docs/es/` (the "Keeping the documentation up to date" table in
+  `docs/development.md` says which), `docs/errors.md` and `docs/es/errors.md` for a new `DF` code, and both indexes for a
+  new document. A page in one language without its twin is not finished. A pull request without doc changes must be
+  able to justify that nothing visible and no API changed.
+- Before opening the pull request, re-read what you changed in `docs/` and `docs/es/` against the code and against each
+  other (both languages say the same thing): the docs describe `master`, not the history.
 - SDK-breaking changes and anything an instance operator notices go in `CHANGELOG.md` under *Unreleased*.
 
 ## Architecture rules
@@ -74,9 +78,9 @@ recorded with a date in `docs/` are the project's architecture decisions: if a c
 
 - Codes are `DFxxxx`. Compiler codes are the same in `MetadataErrorCodes` and in the analyzer (and
   `AnalyzerReleases.Unshipped.md`); runtime codes live in their area's `…Errors` class. Every code is listed in
-  `docs/errores.md`.
+  `docs/errors.md`.
 - Each area owns a range of ten; a new code takes the next free one in its area's range, and a new area takes the next
-  free range (the taken ranges are in `docs/errores.md`).
+  free range (the taken ranges are in `docs/errors.md`).
 
 ## Tests
 
@@ -96,7 +100,7 @@ recorded with a date in `docs/` are the project's architecture decisions: if a c
 ## Repositories, CI and releases
 
 - Three repositories: this one (framework, tools, `dotnet new` template, tests), DotFoundry-samples and
-  DotFoundry-extension-template (regenerated from `templates/`). See `docs/desarrollo.md`, "Tres repositorios".
+  DotFoundry-extension-template (regenerated from `templates/`). See `docs/development.md`, "Three repositories".
 - CI (`.github/workflows/ci.yml`) builds, tests and packs every pull request and push to `master`. Actions are pinned by
   SHA with the version in a comment; workflows get read-only permissions by default.
 - `publish.yml` publishes to nuget.org when a `v*` tag matching `DotFoundryVersion` (`Directory.Build.props`) is pushed,

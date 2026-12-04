@@ -7,7 +7,7 @@ namespace DotFoundry.Runtime.Email;
 
 // Outgoing email tables: email accounts, the outbox with its attachments, and the setup. All belong to the environment
 // (DataPerCompany = false): an administrator sees every email and the outbox records the company each one was queued from.
-// See docs/correo.md.
+// See docs/email.md.
 
 /// <summary>How an email account sends.</summary>
 public enum EmailConnector

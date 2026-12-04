@@ -7,6 +7,8 @@ using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Runtime;
 using DotFoundry.Runtime.Extensions;
+using DotFoundry.Runtime.Platform;
+using DotFoundry.Tables;
 using DotFoundry.Runtime.RoleCenters;
 using DotFoundry.Security;
 using DotFoundry.Tests.Support;
@@ -181,6 +183,34 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         (widgets, custom) = await service.GetLayoutAsync(bob, roleCenter);
         Assert.False(custom);
         Assert.Equal(roleCenter.Widgets.Count, widgets.Count);
+    }
+
+    [Fact]
+    public async Task The_role_center_choice_lists_every_role_center_of_the_model()
+    {
+        var rows = await new RoleCenterPageSource(new MetadataModelProvider(Model)).ReadAsync(TableSourceQuery.All, CancellationToken.None);
+        Assert.Equal(Model.RoleCenters.Select(r => r.Name).Order(), rows.Select(r => r.Name).Order());
+        var sales = Assert.Single(rows, r => r.Name == typeof(SalesManagerRoleCenter).FullName);
+        Assert.Equal(Model.Table(typeof(Customer)).Extension.Name, sales.ExtensionName);
+        Assert.NotNull(Model.Table(typeof(Profile)).Fields.Single(f => f.Name == "role_center").Relation);
+    }
+
+    [Fact]
+    public async Task Entering_the_environment_registers_the_user_once()
+    {
+        pg.SkipIfUnavailable();
+        var users = new EnvironmentUsers(Db, Clock);
+        var carol = Guid.NewGuid();
+        Assert.DoesNotContain(carol, await users.ListAsync());
+
+        await users.RegisterAsync(carol);
+        await users.RegisterAsync(carol);
+        await users.RegisterAsync(Guid.Empty);
+        Assert.Contains(carol, await users.ListAsync());
+        Assert.DoesNotContain(Guid.Empty, await users.ListAsync());
+
+        await users.ForgetAsync(carol);
+        Assert.DoesNotContain(carol, await users.ListAsync());
     }
 
     private sealed class Factory(PostgresFixture pg, MetadataModel model, TimeProvider time) : IDbContextFactory<PlatformDbContext>

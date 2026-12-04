@@ -11,7 +11,7 @@ The platform has its own authentication and permissions through permission sets.
 | Local users (ASP.NET Core Identity) | Email, password of at least 12 characters and **user code** (`ADMIN`, `EVA`, see below). Ten failed attempts lock the account for five minutes, and twenty from the same IP address in 15 minutes throttle it (`DF0390`). A password set by an administrator is changed at the first sign-in, and each person can turn on two-step verification (see "Local sign-in"). |
 | External identity (optional) | `DotFoundry:Identity:Mode`: `Local` (default, own passwords), `Hub` (Dynasoft Hub) or `Oidc` (any OpenID Connect provider: Entra ID, Google, Keycloak...). With `Hub` or `Oidc` there are no local passwords and each person has a shadow user with their local roles. See "External identity". |
 | OpenIddict | OpenID Connect server (2026-10-15). The web app is its own public client `dotfoundry-web` and signs in with **authorization code and PKCE (S256)**; API clients are **machine to machine** (`client_credentials` with a secret). Tokens are **signed JWTs (RS256)**, not encrypted; discovery at `/.well-known/openid-configuration` and public keys at `/.well-known/jwks`. |
-| Permission sets | Per table: read, insert, modify, delete. Per page: execute. The `*` row is the wildcard. `SUPER` can do everything and is a system set; `LOGIN` (system) is held by every signed-in person without being assigned: open "My settings" and read and change their own settings. The sets an extension declares in code (`[PermissionSet]`, see `docs/extensions.md`) are also system sets: they are created and updated when the extension is installed. The platform declares `PAGE INSPECTION` this way (2026-11-13): read the metadata tables and open *Table Information*, *Fields*, *Page Information* and page inspection (`Ctrl+Alt+F1`), for a consultant or support without giving them `SUPER`. |
+| Permission sets | Per table: read, insert, modify, delete. Per page: execute. The `*` row is the wildcard. `SUPER` can do everything and is a system set; `LOGIN` (system) is held by every signed-in person without being assigned: open "My settings", read and change their own settings and read the profiles to choose one. The sets an extension declares in code (`[PermissionSet]`, see `docs/extensions.md`) are also system sets: they are created and updated when the extension is installed. The platform declares `PAGE INSPECTION` this way (2026-11-13): read the metadata tables and open *Table Information*, *Fields*, *Page Information* and page inspection (`Ctrl+Alt+F1`), for a consultant or support without giving them `SUPER`. |
 | Roles | They group permission sets and are assigned to users and clients. `Administrator` is a system role and carries `SUPER`. |
 | Screens (`Administrator` only) | Ordinary pages of the `dotfoundry.security` system extension (2026-10-15), in Ctrl+K under "Administration": **Users**, **Roles**, **Permission sets** (with **Objects**, the installed tables and pages) and **API clients**. See "Security pages". |
 | `/jobs` jobs dashboard | Requires the `Administrator` role (without a session it redirects to sign-in); outside development it is still read-only. |
@@ -28,13 +28,13 @@ are in the [Admin center](admin-center.md) (2026-11-26):
 
 | Page | Virtual table | What is done |
 | --- | --- | --- |
-| **Users** / user card | `dotfoundry_security.user` (no key: its `SystemId` is the user id) | The members of the environment's organization. Adding one makes them a member (and creates them when the email is entered if they do not exist, except with the Hub); name, code, password (write-only), lock, profile, language and region; roles part with "Applies to" (*Environment* or *Organization*). Removing one takes them out of the organization, not out of the platform. |
+| **Users** / user card | `dotfoundry_security.user` (no key: its `SystemId` is the user id) | The members of the environment's organization plus anyone else who has entered the environment (platform staff), with a *Member* column. Adding one makes them a member (and creates them when the email is entered if they do not exist, except with the Hub); name, code, password (write-only), lock, profile, language and region; roles part with "Applies to" (*Environment* or *Organization*). Removing one takes them out of the organization, not out of the platform (someone who is not a member only leaves the list until they enter again). |
 | **Roles** / role card | `role`, `role_permission_set` | Name, description and organization (empty: shared); permission sets part. `Administrator`, `Technician`, `Superuser` and `Anonymous` are system roles: they cannot be renamed or deleted. |
 | **Permission sets** / card | `permission_set`, `permission_entry` | Code and name; lines per table or page with the object chosen from **Objects** (`object`, what is installed in the environment) or `*`. System sets are read-only. |
 | **API clients** / card (center) | `api_client`, `api_client_role` | The client is created when its name is entered and shows its secret that one time; "New secret"; organization and allowed environments; roles part. |
 | **Members** / card (center) | `organization_member` | Organization, email, name, role (*Member*/*Owner*), source (*Local*/*External*) and the first password of a new user (none with external identity). |
 | **Platform users** / card (center, staff only) | `platform_user`, `platform_user_role` | All people, their organizations and their platform roles (`Administrator`, `Technician`). |
-| **My settings** | `user_settings` (`SetupTable`) | Language and region of whoever opens it; "Apply" reloads the application with them. |
+| **My settings** | `user_settings` (`SetupTable`) | Profile (in an environment), language, region and time zone of whoever opens it; "Apply" reloads the application with the language and region. |
 
 ## First administrator
 
@@ -178,7 +178,12 @@ exists or cannot sign in, the run fails and the entry must be set to ready again
 - A relation (`[TableRelation]`) requires read on the related table to offer the dropdown: without that permission the card edits the field as text and the foreign key checks the value on save (`TableService.CanLookup`).
 - A part (`Part<T>()`, `FactBox<T>()`) is rendered only if whoever acts can execute its page and read its table (`PageParts.Allowed`); "New" in a part requires insert and "Delete" requires delete, as in any list.
 - A Role Center widget is rendered and offered in "Add widget" only if its table can be read (`WidgetDataService.CanShow`); its data goes through the same checks as `TableService`; clicking a widget only opens pages that can be executed, and a link to a page without execute permission does not appear (`WidgetNavigation`, `LinksWidgetView`).
-- Each user's profile (home Role Center) is assigned by the administrator on their card (**Users** page, "Profile" field); the user can change it from the home page.
+- Each user's profile (home Role Center) is assigned by the administrator on their card (**Users** page, "Profile" field); the user can change it from the home page or in "My settings".
+- **Who appears on the Users page.** The first time someone opens an environment (`MainLayout`), `EnvironmentUsers`
+  writes their row in `dotfoundry.environment_user`, whoever they are: a member of the organization or platform staff
+  (`Administrator`, `Technician`) who enters every environment. The **Users** page lists the members plus those rows, so
+  staff can be given a profile there too. The row grants nothing: who can enter and what they can do still come from
+  membership and roles.
 
 ## API clients
 

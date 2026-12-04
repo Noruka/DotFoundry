@@ -173,5 +173,7 @@
   "{0} is no longer linked to an external sign-in.": "{0} ya no está enlazado a un inicio de sesión externo.",
   "{0} must have a value.": "{0} debe tener un valor.",
   "Indirect": "Indirectos",
-  "Permissions that only count inside code that declares them with [IndirectPermission], such as posting routines.": "Permisos que solo cuentan dentro del código que los declara con [IndirectPermission], como un registro de documentos."
+  "Permissions that only count inside code that declares them with [IndirectPermission], such as posting routines.": "Permisos que solo cuentan dentro del código que los declara con [IndirectPermission], como un registro de documentos.",
+  "Has profiles": "Tiene perfiles",
+  "The role center you land on in this environment. Empty: the default profile.": "El área de trabajo con la que entras en este entorno. Vacío: el perfil por defecto."
 }

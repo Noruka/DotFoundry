@@ -25,7 +25,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
 
     /// <summary>
     /// The LOGIN lines (<see cref="SecurityDefaults.LoginPermissionSet"/>): the "My settings" page and the tables it
-    /// uses, and the report inbox. They are rewritten on every startup, so they follow the platform version.
+    /// uses (profiles included), and the report inbox. They are rewritten on every startup, so they follow the platform version.
     /// </summary>
     public static IReadOnlyList<PermissionEntryInput> LoginEntries { get; } =
     [
@@ -34,6 +34,8 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.language", true, false, false, false, false),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.region", true, false, false, false, false),
         new(PermissionObjectType.Table, "dotfoundry.time_zone", true, false, false, false, false),
+        // The profiles a user can pick for themselves in "My settings".
+        new(PermissionObjectType.Table, "dotfoundry.profile", true, false, false, false, false),
         // The report inbox: each user sees and deletes their own (the list filters by %me); the runtime writes the
         // status.
         new(PermissionObjectType.Page, typeof(DotFoundry.Runtime.Reports.ReportInboxList).FullName!, false, false, false, false, true),

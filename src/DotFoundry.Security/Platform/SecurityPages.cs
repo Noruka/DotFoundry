@@ -11,8 +11,8 @@ namespace DotFoundry.Security.Platform;
 // ---- Users ----
 
 /// <summary>
-/// The environment's users: the members of its organization, with the roles they have in this environment or in the
-/// whole organization. Adding one here makes the person a member (and creates them if they do not exist, except with
+/// The environment's users: the members of its organization and anyone else who has entered it (platform staff), with
+/// the roles they have in this environment or in the whole organization. Adding one here makes the person a member (and creates them if they do not exist, except with
 /// the Hub).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Users")]
@@ -23,7 +23,8 @@ public class PlatformUserList : ListPage<PlatformUser>
         list.Column(u => u.Email).Control(FieldControl.Email).Width(260);
         list.Column(u => u.DisplayName);
         list.Column(u => u.UserCode).Width(150);
-        list.Column(u => u.Roles).Width(220);
+        list.Column(u => u.Roles).Width(180);
+        list.Column(u => u.IsMember).Width(100);
         list.Column(u => u.OrganizationRole).Width(140);
         list.Column(u => u.ProfileCode).Width(160);
         list.Column(u => u.Locked).Width(100);
@@ -414,6 +415,8 @@ public class UserSettingsCard : SetupPage<UserSettings>
         card.Group("General", g =>
         {
             g.Field(s => s.UserName).ReadOnly();
+            g.Field(s => s.ProfileCode).Visible((UserSettings s) => s.HasProfiles)
+                .Help("The role center you land on in this environment. Empty: the default profile.");
             g.Field(s => s.Language).Help("The language of the interface. Empty: the one of your browser.");
             g.Field(s => s.Region).Help("How dates, numbers and amounts are written. Empty: the usual one for the language.");
             g.Field(s => s.TimeZone).Help("Where your days, weeks and months start in charts by period. Empty: the one of your browser.");

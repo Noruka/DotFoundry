@@ -1488,9 +1488,12 @@ public class SalesManagerRoleCenter : RoleCenter
   and pending extensions, companies, profiles and links to the system pages). That is why
   installing an extension with `IsDefault` later does not change the home page of those who have not chosen a profile.
 - **Profiles**: `dotfoundry.profile` (code, caption, Role Center, default) is managed from the
-  **Profiles** page (`Ctrl+K`, Administration group). Each user chooses theirs in the dropdown on the right of the home page
-  (`dotfoundry.user_profile`); without a choice, the default profile. The administrator assigns each user's profile on
-  the user card (**Users** page).
+  **Profiles** page (`Ctrl+K`, Administration group). The profile card picks its Role Center from a dropdown of the Role
+  Centers of the installed extensions (virtual table `dotfoundry.role_center_page`, read from the model; the stored value is
+  the page's full type name). Each user chooses their profile in the dropdown on the right of the home page or in "My
+  settings" (`dotfoundry.user_profile`); without a choice, the default profile. The administrator assigns each user's
+  profile on the user card (**Users** page). The three places write the same row: what a user picks is a profile, and the
+  profile carries the Role Center.
 - **Permissions**: a widget is only rendered (and offered in "Add widget") if the acting user can read its table (or, for a value
   widget, those of `Reads<T>()`); clicking a
   widget only opens pages they can run and links to pages without permission do not appear (see `docs/security.md`).

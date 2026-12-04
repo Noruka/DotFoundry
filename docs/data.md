@@ -283,6 +283,7 @@ Schema `dotfoundry` of each environment (system extension `dotfoundry.system`):
 | `profile` | No | Profiles (Role Centers) |
 | `user_profile` | No | Profile chosen by each user |
 | `role_center_layout` | No | Role Center layout per user and profile (JSON of `WidgetSlot`) |
+| `environment_user` | No | Everyone who has entered the environment (user id and first entry), platform staff included; it lists them on the **Users** page and grants nothing |
 | `page_personalization` | No | Personalization of each page per profile or user (`scope`, `owner`, `page`; JSON with columns, groups, fields, parts and FactBoxes) |
 | `user_page_bookmark` | No | Favorites and last opening of each page per user (`Ctrl+K` search) |
 | `diagram_layout` | Yes | Saved position of each node of a diagram |
@@ -305,7 +306,7 @@ Schema `dotfoundry` of each environment (system extension `dotfoundry.system`):
 | `stored_file` | Yes | Storage files: name, type, size, SHA-256 and what they belong to (attachment: `table_name` + `record_id`; `[Media]` field: `table_name` + `field_name`). The bytes live outside PostgreSQL, in `env/<database>/files/<id>` of the store ([runtime](runtime.md#files)) |
 
 The tables that change all the time carry `[NoChangeLog]` and do not go through the change log: `extension_package`,
-`installed_extension`, `upgrade_tag`, `role_center_layout`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,
+`installed_extension`, `upgrade_tag`, `role_center_layout`, `environment_user`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,
 `report_inbox_entry`, `api_change`, `stored_file`, `email_outbox`, `job_queue_entry`, `job_queue_parameter`, `job_queue_log_entry` and the log itself; from `no_series_line`, "Last No. Used" and "Last Date
 Used".
 

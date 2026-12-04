@@ -478,7 +478,7 @@
     {
         var relation = _relation!;
         var key = FieldDisplay.Text(relation.Field.GetValue(row));
-        var text = relation.DisplayField is { } display && FieldDisplay.Text(display.GetValue(row)) is { Length: > 0 } shown ? $"{key} · {shown}" : key;
+        var text = relation.DisplayField is { } display && FieldDisplay.Text(display.GetValue(row)) is { Length: > 0 } shown ? (relation.ShowKey ? $"{key} · {shown}" : shown) : key;
         return new(key, text);
     }
 

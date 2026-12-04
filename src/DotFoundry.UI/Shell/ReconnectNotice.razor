@@ -1,0 +1,55 @@
+@*
+    Circuit reconnection notice, rendered with the host page (App.razor) because a dropped circuit cannot render
+    components. Its texts are translated when the page is requested, in the language of that request. The style comes
+    from blazorblueprint.css and follows the theme (light and dark); the buttons are handled by js/reconnect.js.
+*@
+<div id="components-reconnect-modal">
+    <div class="bb-reconnect-dialog" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="bb-reconnect-heading">
+        <div class="bb-reconnect-spinner" aria-hidden="true"></div>
+        <h2 id="bb-reconnect-heading" class="bb-reconnect-heading">
+            <span data-when="show retrying">@T("Reconnecting")</span>
+            <span data-when="paused">@T("Connection paused")</span>
+            <span data-when="failed">@T("Could not reconnect")</span>
+            <span data-when="resume-failed">@T("Could not resume")</span>
+            <span data-when="rejected">@T("Session expired")</span>
+        </h2>
+        <p class="bb-reconnect-text">
+            <span data-when="show">@T("The connection to the server was lost. Trying to restore it.")</span>
+            <span data-when="retrying">@NextAttempt.Before<span id="components-seconds-to-next-attempt">0</span>@NextAttempt.After</span>
+            <span data-when="paused">@T("The connection was paused. It will resume on its own.")</span>
+            <span data-when="failed">@T("The server did not answer. Your work is still here.")</span>
+            <span data-when="resume-failed">@T("The paused session could not be resumed.")</span>
+            <span data-when="rejected">@T("The server could not restore this session. Reloading will start a new one.")</span>
+        </p>
+        <p class="bb-reconnect-attempt" data-when="show retrying">
+            @Attempt.Before<span id="components-reconnect-current-attempt">1</span>@Attempt.Middle<span id="components-reconnect-max-retries">8</span>@Attempt.After
+        </p>
+        <div class="bb-reconnect-actions">
+            <button type="button" class="bb-reconnect-button" data-when="failed resume-failed" data-reconnect="retry">@T("Try again")</button>
+            <button type="button" class="bb-reconnect-button" data-variant="secondary" data-when="failed resume-failed" data-reconnect="reload">@T("Reload")</button>
+            <button type="button" class="bb-reconnect-button" data-when="rejected" data-reconnect="reload">@T("Reload")</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    // Blazor fills the numbers into elements with fixed ids, so the translated sentence is split around its placeholders.
+    private static (string Before, string After) NextAttempt => Split2(T("Next attempt in {0}s."));
+
+    private static (string Before, string Middle, string After) Attempt
+    {
+        get
+        {
+            var text = T("Attempt {0} of {1}");
+            var (before, rest) = Split2(text);
+            var at = rest.IndexOf("{1}", StringComparison.Ordinal);
+            return at < 0 ? (before, rest, "") : (before, rest[..at], rest[(at + 3)..]);
+        }
+    }
+
+    private static (string Before, string After) Split2(string text)
+    {
+        var at = text.IndexOf("{0}", StringComparison.Ordinal);
+        return at < 0 ? (text, "") : (text[..at], text[(at + 3)..]);
+    }
+}

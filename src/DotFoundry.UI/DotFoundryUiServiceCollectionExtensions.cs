@@ -19,6 +19,7 @@ public static class DotFoundryUiServiceCollectionExtensions
         services.AddScoped<ActionOutcomes>();
         services.AddScoped<ListStates>();
         services.AddScoped<DrillDowns>();
+        services.AddScoped<RelationTexts>();
         services.AddScoped<WidgetNavigation>();
         // The rows a report is opened with from a list.
         services.AddScoped<ReportLaunches>();

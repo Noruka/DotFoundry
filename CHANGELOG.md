@@ -8,6 +8,10 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Added
+
+- A test fails when a platform UI text has no Spanish translation.
+
 ### Changed
 
 - Collapsible card groups, FastTabs and subpages fold and unfold only from their title or chevron; clicking elsewhere
@@ -15,6 +19,10 @@ what an extension has to do. The full list of merged pull requests is in each
 - The page search (`Ctrl+K`) no longer lists every page when it opens: with an empty search it shows Home, the user's
   favorites and recent pages and a hint; the pages grouped by category appear once the user types.
 - The footer of the application shell shows the platform version next to "Made with DotFoundry".
+
+### Fixed
+
+- The job queue pages showed their help texts and action messages in English with the UI in Spanish.
 
 ## [0.1.1] - 2026-12-04
 

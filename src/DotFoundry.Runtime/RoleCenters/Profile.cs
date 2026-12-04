@@ -24,7 +24,7 @@ public class Profile : TableEntity
     /// <summary>Full type name of the Role Center, chosen among the installed ones (<see cref="RoleCenterPage"/>).</summary>
     [MaxLength(300)]
     [Field("role_center"), Caption("Role Center")]
-    [TableRelation(typeof(RoleCenterPage), DisplayField = nameof(RoleCenterPage.Caption))]
+    [TableRelation(typeof(RoleCenterPage), DisplayField = nameof(RoleCenterPage.Caption), ShowKey = false)]
     public string RoleCenter { get; set; } = string.Empty;
 
     /// <summary>Profile of users who have none assigned.</summary>

@@ -1490,7 +1490,9 @@ public class SalesManagerRoleCenter : RoleCenter
 - **Profiles**: `dotfoundry.profile` (code, caption, Role Center, default) is managed from the
   **Profiles** page (`Ctrl+K`, Administration group). The profile card picks its Role Center from a dropdown of the Role
   Centers of the installed extensions (virtual table `dotfoundry.role_center_page`, read from the model; the stored value is
-  the page's full type name). Each user chooses their profile in the dropdown on the right of the home page or in "My
+  the page's full type name, and the dropdown and the list show only its caption). A profile whose Role Center is no
+  longer installed (its extension was uninstalled) is deleted, together with the users' choice of it, the next time a
+  home page is resolved; those users go back to the default profile. Each user chooses their profile in the dropdown on the right of the home page or in "My
   settings" (`dotfoundry.user_profile`); without a choice, the default profile. The administrator assigns each user's
   profile on the user card (**Users** page). The three places write the same row: what a user picks is a profile, and the
   profile carries the Role Center.
@@ -1610,6 +1612,10 @@ public string CustomerNo { get; set; } = string.Empty;          // string? if th
 - On the card the field is edited with a Blueprint dropdown (`BbCombobox`) that searches on the server by the key and
   by `DisplayField`, in batches of 50 with infinite scrolling. A value that does not exist is rejected on save with an
   error next to the field.
+- Each option shows the key and the display field (`C0001 · Acme`). With `ShowKey = false` (and a `DisplayField`) the
+  dropdown and the read-only value (list cells, FactBoxes) show only the display field: for keys that are technical
+  identifiers, such as the type name of a Role Center. The read-only text is looked up once per value and circuit, so use
+  it for small related tables.
 - A relation field added to a table that already has rows must allow null: otherwise, the default value of the
   existing rows would not be in the related table and the foreign key could not be created.
 - All foreign keys carry `ON UPDATE CASCADE`: renaming the row they point to (see below) also changes

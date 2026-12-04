@@ -36,9 +36,9 @@
     <!-- Background work -->
     <!-- Cronos (MIT): cron expressions of job queue entries. -->
     <PackageVersion Include="Cronos" Version="0.13.0" />
-    <PackageVersion Include="Hangfire.Core" Version="1.8.21" />
-    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.21" />
-    <PackageVersion Include="Hangfire.PostgreSql" Version="1.20.12" />
+    <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
     <!-- Hangfire pulls in a vulnerable version; pin a safe one. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <!-- Extension galleries: NuGet versions and frameworks to pick the compatible version. The platform speaks the v3 protocol itself with HttpClient. -->

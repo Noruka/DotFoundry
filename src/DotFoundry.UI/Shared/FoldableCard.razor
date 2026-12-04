@@ -1,24 +1,27 @@
 @*
-    Collapsible card: a card group or a subpage, with its title and a button to collapse and expand it. Uses Blazor
+    Collapsible card: a card group or a subpage. Its title and the chevron button collapse and expand it. Uses Blazor
     Blueprint's BbCollapsible. Collapsed content is unmounted (ForceMount=false): a closed subpage does not load its
     rows until opened.
     The caller keeps the state (CardFolds), through Open and OpenChanged.
 *@
 <BbCollapsible Open="Open" OpenChanged="OpenChanged" Class="@Class" AdditionalAttributes="AdditionalAttributes">
     <BbCard Class="@CardClass">
-        @* The whole header toggles: the icon button has no handler of its own, its click bubbles to the header (a
-           single change). *@
-        <BbCardHeader Class="flex cursor-pointer select-none flex-row items-start justify-between gap-4 space-y-0" @onclick="ToggleAsync">
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <BbCardTitle>@Title</BbCardTitle>
+        @* Only the title and the chevron toggle: the rest of the header (description, empty space) does not. *@
+        <BbCardHeader Class="flex flex-row items-start justify-between gap-4 space-y-0">
+            <div class="flex min-w-0 flex-col items-start gap-1.5">
+                <BbCollapsibleTrigger AsChild="false" Class="cursor-pointer select-none text-left" data-action="fold-title">
+                    <BbCardTitle>@Title</BbCardTitle>
+                </BbCollapsibleTrigger>
                 @if (Description is not null)
                 {
                     <BbCardDescription>@Description</BbCardDescription>
                 }
             </div>
-            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@(Open ? T("Collapse") : T("Expand"))" data-action="fold">
-                <LucideIcon Name="@(Open ? "chevron-up" : "chevron-down")" Size="16" />
-            </BbButton>
+            <BbCollapsibleTrigger>
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@(Open ? T("Collapse") : T("Expand"))" data-action="fold">
+                    <LucideIcon Name="@(Open ? "chevron-up" : "chevron-down")" Size="16" />
+                </BbButton>
+            </BbCollapsibleTrigger>
         </BbCardHeader>
         <BbCollapsibleContent ForceMount="false">
             <BbCardContent Class="@ContentClass">
@@ -43,6 +46,4 @@
     [Parameter] public string? ContentClass { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
-
-    private Task ToggleAsync() => OpenChanged.InvokeAsync(!Open);
 }

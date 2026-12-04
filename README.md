@@ -1,67 +1,101 @@
 # DotFoundry
 
-Framework para construir aplicaciones de negocio en C# y .NET 10, basado en tablas, páginas, extensiones instalables, entornos y empresas, sin ser un ERP: un desarrollador declara **tablas** y **páginas** con atributos de C# y el framework trae el resto del fullstack (esquema en PostgreSQL con EF Core, UI generada con Blazor Blueprint, instalación de extensiones, jobs con Hangfire, tenants). Sin lenguaje propio: las extensiones se escriben en C# y consultan con LINQ.
+[![Latest release](https://img.shields.io/github/v/release/Noruka/DotFoundry?label=release)](https://github.com/Noruka/DotFoundry/releases/latest)
+[![DotFoundry.Sdk on NuGet](https://img.shields.io/nuget/v/DotFoundry.Sdk?label=DotFoundry.Sdk)](https://www.nuget.org/packages/DotFoundry.Sdk)
+[![DotFoundry.Sdk downloads](https://img.shields.io/nuget/dt/DotFoundry.Sdk?label=downloads)](https://www.nuget.org/packages/DotFoundry.Sdk)
+[![DotFoundry.Tool on NuGet](https://img.shields.io/nuget/v/DotFoundry.Tool?label=DotFoundry.Tool)](https://www.nuget.org/packages/DotFoundry.Tool)
+[![DotFoundry.Tool downloads](https://img.shields.io/nuget/dt/DotFoundry.Tool?label=downloads)](https://www.nuget.org/packages/DotFoundry.Tool)
+[![License: MPL-2.0](https://img.shields.io/github/license/Noruka/DotFoundry)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 
-**Estado:** versión 0.1, en desarrollo activo. Hasta la 1.0 el SDK puede cambiar entre versiones; los cambios se anuncian en las notas de cada versión.
+A framework for building business applications in C# and .NET 10, based on tables, pages, installable extensions, environments and companies. It is not an ERP: a developer declares **tables** and **pages** with C# attributes and the framework provides the rest of the stack (PostgreSQL schema through EF Core, a UI generated with Blazor Blueprint, extension installation, background jobs with Hangfire, multi-tenancy). There is no custom language: extensions are written in C# and query data with LINQ.
 
-**Licencia:** código abierto con [MPL-2.0](LICENSE). Puedes montar tu instancia y usarla para lo que quieras; las mejoras a los archivos de DotFoundry se publican con su código (mejor como PR aquí, ver [CONTRIBUTING.md](CONTRIBUTING.md)), y las extensiones que escribas con el SDK son tuyas y pueden ser privadas. La plantilla y los ejemplos van con [MIT-0](templates/LICENSE).
+**Status:** version 0.1, under active development. Until 1.0 the SDK may change between versions; changes are announced in each release's notes.
 
-**Repositorios:** este es el framework. Los ejemplos están en [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) y la plantilla para empezar una extensión en [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template). Los paquetes (`DotFoundry.Sdk`, `DotFoundry.Testing`, `DotFoundry.Templates`, la herramienta `DotFoundry.Tool`…) están en nuget.org: `dotnet tool install -g DotFoundry.Tool` y `dotnet dotfoundry new` crean una extensión desde la terminal. Avisos de terceros en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); para informar de un fallo de seguridad, [SECURITY.md](SECURITY.md).
+**License:** open source under [MPL-2.0](LICENSE). You can run your own instance and use it for anything; improvements to DotFoundry's own files are published with their source (ideally as a PR here, see [CONTRIBUTING.md](CONTRIBUTING.md)), while the extensions you write with the SDK are yours and may stay private. The template and the samples are [MIT-0](templates/LICENSE).
 
-La documentación técnica completa empieza en [`docs/README.md`](docs/README.md): arquitectura, runtime, datos y esquema, interfaz, SDK de extensiones, entornos, seguridad, despliegue y códigos de error.
+> **Documentation language:** the full technical documentation in [`docs/`](docs/README.md) is written in **Spanish**. It covers architecture, runtime, data and schema, UI, the extension SDK, environments, security, deployment and error codes. The UI itself defaults to English, with Spanish translations included.
 
-## Montar tu instancia
+## Repositories
 
-Con Docker en un servidor con dominio propio (Caddy pone el certificado):
+| Repository | What it is |
+| --- | --- |
+| [DotFoundry](https://github.com/Noruka/DotFoundry) | This repository: the framework, the host and the NuGet packages |
+| [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) | Sample extensions (Acme, Fabrikam and five Northwind SaaS apps) built only on the NuGet packages |
+| [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template) | GitHub template repository to start a new extension |
+
+Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); to report a security issue, see [SECURITY.md](SECURITY.md).
+
+## Getting started
+
+Create a new extension with the interactive wizard:
+
+```bash
+dotnet tool install -g DotFoundry.Tool
+dotnet dotfoundry new                    # asks for name, id, publisher, version…
+```
+
+Or with the `dotnet new` template:
+
+```bash
+dotnet new install DotFoundry.Templates
+dotnet new dotfoundry-extension -n Contoso.Sales
+```
+
+Or click **Use this template** on [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template). For complete, working examples, see [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples).
+
+Build the extension with `dotnet pack -c Release` and upload the `.nupkg` on the **Extensions** page of your instance (`Ctrl+K` → Extensions): it is validated in the background and, once valid, installed without a restart.
+
+## Running your own instance
+
+With Docker on a server with its own domain (Caddy obtains the certificate):
 
 ```bash
 git clone https://github.com/Noruka/DotFoundry.git && cd DotFoundry
-cp .env.example .env      # contraseñas, primer administrador y dominio
+cp .env.example .env      # passwords, first administrator and domain
 docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
 ```
 
-La guía completa (otros proxies, sin Docker, copias de seguridad, actualizar) está en [`docs/autoalojamiento.md`](docs/autoalojamiento.md); en Coolify, [`docs/despliegue.md`](docs/despliegue.md).
+The full guide (other reverse proxies, running without Docker, backups, upgrading) is in [`docs/autoalojamiento.md`](docs/autoalojamiento.md); for Coolify, see [`docs/despliegue.md`](docs/despliegue.md).
 
-## Paquetes NuGet
+## NuGet packages
 
-| Paquete | Para qué |
-| --- | --- |
-| `DotFoundry.Sdk` | Lo único que referencia una extensión (con el analizador y sus correcciones) |
-| `DotFoundry.Tool` | `dotnet dotfoundry new` (asistente) y `dotnet dotfoundry check` |
-| `DotFoundry.Templates` | Plantilla `dotnet new dotfoundry-extension` |
-| `DotFoundry.Testing` | Kit de pruebas de extensiones (y sus dependencias `DotFoundry.Runtime`, `.Data`, `.Metadata`, `.ControlPlane`, `.Security`) |
-| `DotFoundry.Translations` | Herramienta `dotfoundry-translations` |
+| Package | Version | Purpose |
+| --- | --- | --- |
+| [`DotFoundry.Sdk`](https://www.nuget.org/packages/DotFoundry.Sdk) | ![](https://img.shields.io/nuget/v/DotFoundry.Sdk?label=) | The only package an extension references (includes the analyzer and its code fixes) |
+| [`DotFoundry.Tool`](https://www.nuget.org/packages/DotFoundry.Tool) | ![](https://img.shields.io/nuget/v/DotFoundry.Tool?label=) | `dotnet dotfoundry new` (wizard) and `dotnet dotfoundry check` |
+| [`DotFoundry.Templates`](https://www.nuget.org/packages/DotFoundry.Templates) | ![](https://img.shields.io/nuget/v/DotFoundry.Templates?label=) | The `dotnet new dotfoundry-extension` template |
+| [`DotFoundry.Testing`](https://www.nuget.org/packages/DotFoundry.Testing) | ![](https://img.shields.io/nuget/v/DotFoundry.Testing?label=) | Extension test kit (with its dependencies `DotFoundry.Runtime`, `.Data`, `.Metadata`, `.ControlPlane`, `.Security`) |
+| [`DotFoundry.Translations`](https://www.nuget.org/packages/DotFoundry.Translations) | ![](https://img.shields.io/nuget/v/DotFoundry.Translations?label=) | The `dotfoundry-translations` tool |
 
-Cómo se publican: [`docs/desarrollo.md`](docs/desarrollo.md#publicar-los-paquetes).
+How they are published: [`docs/desarrollo.md`](docs/desarrollo.md#publicar-los-paquetes).
 
-## Cómo arrancar en desarrollo
+## Development
 
-Requisitos: SDK de .NET 10 y Docker (para el PostgreSQL 18 de Aspire).
+Requirements: the .NET 10 SDK and Docker (for Aspire's PostgreSQL 18).
 
 ```bash
 dotnet run --project src/DotFoundry.Host.AppHost
 ```
 
-El AppHost levanta PostgreSQL 18 y el host web. Al arrancar, el host compila los metadatos de las extensiones, crea en PostgreSQL los esquemas y tablas que falten y arranca Hangfire (`/jobs`). En la web, `Ctrl+K` abre el buscador de páginas.
+The AppHost starts PostgreSQL 18 and the web host. On startup the host compiles the extensions' metadata, creates any missing schemas and tables in PostgreSQL and starts Hangfire (`/jobs`). In the web UI, `Ctrl+K` opens the page search.
 
-La plataforma es multiempresa: cada cliente tiene entornos (*Production* o *Sandbox*), cada entorno es su propia base de datos (`dotfoundry_env_<cliente>_<entorno>`) con sus empresas, y el usuario elige empresa y entorno desde el selector de la cabecera. El primer arranque crea el cliente `default`, el entorno `production` y la empresa `Main`; los administradores crean, copian y borran entornos en la página **Environments** (Ctrl+K). Ver `docs/entornos.md`.
+The platform is multi-company: each customer has environments (*Production* or *Sandbox*), each environment is its own database (`dotfoundry_env_<customer>_<environment>`) with its companies, and users pick the company and environment from the header switcher. The first start creates the `default` customer, the `production` environment and the `Main` company; administrators create, copy and delete environments on the **Environments** page (`Ctrl+K`). See `docs/entornos.md`.
 
-Pruebas (las de base de datos necesitan un PostgreSQL con usuario administrador; sin la variable se saltan):
+Tests (the database tests need a PostgreSQL with an administrator user; without the variable they are skipped):
 
 ```bash
 DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet test --project tests/DotFoundry.Tests
 ```
 
-La aplicación exige sesión: en desarrollo entra con `admin@dotfoundry.local` / `Admin12345678` (`appsettings.Development.json`); en producción el primer administrador lo dan `DOTFOUNDRY_ADMIN_EMAIL` y `DOTFOUNDRY_ADMIN_PASSWORD`. Usuarios, roles, conjuntos de permisos y clientes de la API se administran desde el menú de usuario o Ctrl+K; ver `docs/seguridad.md`.
+The application requires sign-in: in development, use `admin@dotfoundry.local` / `Admin12345678` (`appsettings.Development.json`); in production the first administrator comes from `DOTFOUNDRY_ADMIN_EMAIL` and `DOTFOUNDRY_ADMIN_PASSWORD`. Users, roles, permission sets and API clients are managed from the user menu or `Ctrl+K`; see `docs/seguridad.md`.
 
-Despliegue en Coolify: `Dockerfile` y `docker-compose.yml` en la raíz (host web + PostgreSQL 18), ver `docs/despliegue.md`.
+## Writing an extension
 
-## Cómo se escribe una extensión
-
-Una extensión es un proyecto que solo referencia `DotFoundry.Sdk` (ver `Acme.Customers` en [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples)):
+An extension is a project that references only `DotFoundry.Sdk` (see `Acme.Customers` in [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples)):
 
 ```csharp
-[assembly: Extension("acme.customers", Name = "Acme Customers")]   // la declaración de la extensión; su esquema es acme_customers
+[assembly: Extension("acme.customers", Name = "Acme Customers")]   // the extension declaration; its schema is acme_customers
 
 [Table("customer"), Caption("Customer")]
 public class Customer : TableEntity
@@ -70,9 +104,9 @@ public class Customer : TableEntity
     public string No { get; set; } = "";
 
     [Field("credit_limit")]
-    public decimal CreditLimit { get; set; } = 1000m;                  // valor por defecto: C#, sin Init
+    public decimal CreditLimit { get; set; } = 1000m;                  // default value: plain C#, no Init
 
-    public override void OnValidate(string field) { /* FieldValidationException para rechazar */ }
+    public override void OnValidate(string field) { /* throw FieldValidationException to reject */ }
 }
 
 [Page, Caption("Customers")]
@@ -83,48 +117,47 @@ public class CustomerList : ListPage<Customer>
         list.Column(c => c.No).Width(120);
         list.Column(c => c.CreditLimit).Format("N2");
         list.CardPage<CustomerCard>();
-        list.Paging(PagingMode.InfiniteScroll);                        // toda lista va paginada; aquí se elige cómo
+        list.Paging(PagingMode.InfiniteScroll);                        // every list is paged; this picks how
     }
 }
 ```
 
-- `[Table("customer")]` y `[Field("credit_limit")]` llevan el nombre físico en PostgreSQL (snake_case). La clase y la propiedad son el nombre humano y se renombran libremente; el analizador de Roslyn (`DotFoundry.Sdk.Analyzers`) marca lo que falte y lo rellena con un clic.
-- Los cambios destructivos (borrar un campo, cambiar un tipo, acortar una longitud) se rechazan al sincronizar: el camino es `[Obsoleted(ObsoleteState.Pending)]` y un paso de actualización.
-- `[TableRelation(typeof(Customer))]` en un campo es una relación entre tablas: clave foránea en PostgreSQL (también entre extensiones), desplegable con búsqueda paginada en la ficha y comprobación al guardar. `[FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]` más `[FlowFilter(...)]` es un campo calculado como un FlowField: sin columna, una subconsulta en la misma consulta que trae las filas, de solo lectura y ordenable y filtrable en SQL (ver `docs/extensiones.md`).
-- Cada campo se pinta con el componente de Blazor Blueprint que toca por su tipo o con el que pide `.Control(FieldControl.X)` (estrellas, deslizador, etiquetas, máscara, hora, selector múltiple, color, texto enriquecido, imagen, insignia con estilo, código de barras, QR…), y la ficha coloca sus grupos como tarjetas, FastTabs o pestañas (`card.Layout(...)`); ver `docs/componentes.md`.
-- `TableEntity` aporta `SystemId` (uuid v7), `SystemCreatedAt/By`, `SystemModifiedAt/By` y los ganchos `OnInsert`, `OnModify`, `OnDelete`, `OnValidate` (sin `Init`: los valores por defecto los da C#). La concurrencia optimista usa el `xmin` de PostgreSQL.
+- `[Table("customer")]` and `[Field("credit_limit")]` carry the physical name in PostgreSQL (snake_case). The class and the property are the human-facing names and can be renamed freely; the Roslyn analyzer (`DotFoundry.Sdk.Analyzers`) flags anything missing and fills it in with one click.
+- Destructive changes (dropping a field, changing a type, shortening a length) are rejected on synchronization: the path is `[Obsoleted(ObsoleteState.Pending)]` plus an upgrade step.
+- `[TableRelation(typeof(Customer))]` on a field is a relation between tables: a foreign key in PostgreSQL (also across extensions), a dropdown with paged search on the card and a check on save. `[FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]` plus `[FlowFilter(...)]` is a calculated field: no column, just a subquery inside the query that loads the rows, read-only and sortable and filterable in SQL (see `docs/extensiones.md`).
+- Each field is rendered with the Blazor Blueprint component that matches its type, or with the one requested through `.Control(FieldControl.X)` (rating stars, slider, tags, input mask, time, multi-select, color, rich text, image, styled badge, barcode, QR code…), and a card lays out its groups as cards, FastTabs or tabs (`card.Layout(...)`); see `docs/componentes.md`.
+- `TableEntity` provides `SystemId` (UUID v7), `SystemCreatedAt/By`, `SystemModifiedAt/By` and the `OnInsert`, `OnModify`, `OnDelete` and `OnValidate` hooks (no `Init`: default values come from C#). Optimistic concurrency uses PostgreSQL's `xmin`.
 
-## Estructura
+## Project structure
 
-| Proyecto | Qué hace |
+| Project | What it does |
 | --- | --- |
-| `DotFoundry.Sdk` | Lo único que referencia una extensión: atributos, `TableEntity`, `ListPage<T>`, `CardPage<T>`, `RoleCenter` y los widgets (`CueWidget<T>`, `ListWidget<T>`, `ChartWidget<T>`, `LinksWidget`), contratos (`ICurrentUser`, `IPermissions`) |
-| `DotFoundry.Metadata` | `MetadataCompiler`: de los ensamblados al `MetadataModel` inmutable, con la validación (códigos `DF0001`…) |
-| `DotFoundry.Data` | `PlatformDbContext` con modelo dinámico, `SchemaSynchronizer`, interceptor de ganchos |
-| `DotFoundry.Runtime` | Registro de la plataforma (`AddDotFoundryPlatform`), `UnitOfWorkScope` (una transacción por acción), `TableService`, `EntityTools.Validate`, Hangfire; `Extensions/` (catálogo, paquetes, validación, carga en caliente); `RoleCenters/` (perfiles, disposición por usuario, datos de los widgets, Role Center del administrador) |
-| `DotFoundry.Security` | Usuarios locales (Identity), servidor de tokens OpenIddict (solo clientes M2M con client credentials), conjuntos de permisos y roles (RBAC), `IPermissions` e `ICurrentUser` del host |
-| `DotFoundry.UI` | Shell con App Bar, Command (`Ctrl+K`), menú de usuario y tema (`wwwroot/css/theme.css`, variables claro/oscuro de Blazor Blueprint; `wwwroot/css/app.css`, utilidades de Tailwind compiladas desde `tools/tailwind`); inicio = Role Center del perfil del usuario (`Pages/RoleCenters`: Dashboard Grid con modo edición, widgets de indicador, lista, gráfico y enlaces); `PageHost` con `ListView`, `CardView` y `DiagramView`; cada página con su dirección legible (`PageRoutes`, `/customers/C0001`) y navegación con atrás del navegador; pantallas de cuenta (`/account/...`); las de sistema son páginas declaradas como las de una extensión |
-| `DotFoundry.Reporting` | Motores de informes: PDF con MigraDoc (fuente Inter incrustada) y Excel con ClosedXML. Ver `docs/informes.md` |
-| `DotFoundry.Sdk.Analyzers`, `DotFoundry.Sdk.CodeFixes` | Analizador y corrección para `[Table]` y `[Field]` |
-| `DotFoundry.Host.Web`, `DotFoundry.Host.AppHost`, `DotFoundry.ServiceDefaults` | Blazor Server y Aspire |
-| `tests/Fixtures/Acme.Customers` | Copia de prueba del ejemplo de DotFoundry-samples: extensión instalable (`dotnet pack` y página *Extensions*): clientes y facturas de venta (relación y campos calculados), con sus listas, fichas y acciones, más los widgets y el Role Center «Sales Manager» |
-| `tests/Fixtures/Fabrikam.Vehicles` | Extensión instalable de prueba: se empaqueta con `dotnet pack` y se sube desde la pantalla de extensiones; depende de `acme.customers` (relación entre extensiones) |
-| `tests/Fixtures/Northwind.*` | Copia de prueba de las cinco apps SaaS de ejemplo (CRM, soporte, proyectos, reservas, suscripciones) que validan el alcance del framework; se instalan como paquetes, como Acme. Ver `docs/ejemplos.md` |
-| `templates/DotFoundry.Extension` | Plantilla `dotnet new dotfoundry-extension` (paquete `DotFoundry.Templates`) |
-| `tools/DotFoundry.Cli` | Asistente `dotnet dotfoundry new` (paquete `DotFoundry.Tool`): pregunta nombre, id, editor, versión y lo demás, y crea la extensión con la plantilla |
+| `DotFoundry.Sdk` | The only thing an extension references: attributes, `TableEntity`, `ListPage<T>`, `CardPage<T>`, `RoleCenter` and the widgets (`CueWidget<T>`, `ListWidget<T>`, `ChartWidget<T>`, `LinksWidget`), contracts (`ICurrentUser`, `IPermissions`) |
+| `DotFoundry.Metadata` | `MetadataCompiler`: from assemblies to the immutable `MetadataModel`, with validation (codes `DF0001`…) |
+| `DotFoundry.Data` | `PlatformDbContext` with a dynamic model, `SchemaSynchronizer`, the hooks interceptor |
+| `DotFoundry.Runtime` | Platform registration (`AddDotFoundryPlatform`), `UnitOfWorkScope` (one transaction per action), `TableService`, `EntityTools.Validate`, Hangfire; `Extensions/` (catalog, packages, validation, hot loading); `RoleCenters/` (profiles, per-user layout, widget data, the administrator's Role Center) |
+| `DotFoundry.Security` | Local users (Identity), OpenIddict token server (M2M clients with client credentials only), permission sets and roles (RBAC), the host's `IPermissions` and `ICurrentUser` |
+| `DotFoundry.UI` | Shell with App Bar, Command palette (`Ctrl+K`), user menu and theme (`wwwroot/css/theme.css`, Blazor Blueprint light/dark variables; `wwwroot/css/app.css`, Tailwind utilities compiled from `tools/tailwind`); home page = the user's profile Role Center (`Pages/RoleCenters`: Dashboard Grid with edit mode, cue, list, chart and link widgets); `PageHost` with `ListView`, `CardView` and `DiagramView`; every page has a readable address (`PageRoutes`, `/customers/C0001`) and browser back navigation; account screens (`/account/...`); system screens are pages declared like any extension's |
+| `DotFoundry.Reporting` | Report engines: PDF with MigraDoc (embedded Inter font) and Excel with ClosedXML. See `docs/informes.md` |
+| `DotFoundry.Sdk.Analyzers`, `DotFoundry.Sdk.CodeFixes` | Analyzer and code fix for `[Table]` and `[Field]` |
+| `DotFoundry.Host.Web`, `DotFoundry.Host.AppHost`, `DotFoundry.ServiceDefaults` | Blazor Server and Aspire |
+| `tests/Fixtures/Acme.Customers` | Test copy of the DotFoundry-samples extension, installable (`dotnet pack` and the *Extensions* page): customers and sales invoices (relation and calculated fields), with their lists, cards and actions, plus widgets and the "Sales Manager" Role Center |
+| `tests/Fixtures/Fabrikam.Vehicles` | Installable test extension: packed with `dotnet pack` and uploaded from the extensions page; depends on `acme.customers` (cross-extension relation) |
+| `tests/Fixtures/Northwind.*` | Test copies of the five sample SaaS apps (CRM, helpdesk, projects, bookings, subscriptions) that validate the framework's scope; installed as packages, like Acme. See `docs/ejemplos.md` |
+| `templates/DotFoundry.Extension` | The `dotnet new dotfoundry-extension` template (package `DotFoundry.Templates`) |
+| `tools/DotFoundry.Cli` | The `dotnet dotfoundry new` wizard (package `DotFoundry.Tool`): asks for name, id, publisher, version and the rest, and creates the extension from the template |
 
-## Hoja de ruta
+## What is already there
 
-1. **Esqueleto con Aspire y núcleo de metadatos** (hecho).
-2. **Cliente genérico** (hecho): `ListView` pinta una `ListPage` con el Data Grid de Blueprint (siempre paginado: páginas de 10/20/50/100 o desplazamiento infinito virtualizado por lotes de 50; orden y filtro por columna en SQL; selección y «seleccionar todas las que coinciden» para borrar) y `CardView` una `CardPage` con sus grupos de campos, `Validate` en cada cambio, Guardar con control de concurrencia (`xmin`) y Borrar. Debajo, `TableService` (una transacción por acción) y `TableQuery` (filtros, orden y tramo construidos como expresiones sobre el tipo de la tabla).
-3. **Extensiones instalables** (hecho): un `.nupkg` de librería de clases se sube con «Upload» en la página **Extensions** (estilo PTE), se guarda en la tabla de sistema `dotfoundry.extension_package`, un job de Hangfire (cola `validation`) lo compila fuera del tenant y deja el informe, e Instalar lo carga en un `AssemblyLoadContext` recolectable, recompila el modelo, crea sus tablas y lo publica sin reiniciar; Desinstalar lo quita del modelo y conserva sus datos. Se crea con `dotnet new dotfoundry-extension` (ver `docs/extensiones.md`).
-4. **Extensión de prueba** (hecho): `tests/Fixtures/Fabrikam.Vehicles` recorre el ciclo completo en `tests/e2e/extensions.mjs` (subir, validar, instalar, crear una fila, desinstalar y reinstalar conservando los datos).
-5. **Role Centers** (hecho): la página de inicio es el Role Center del perfil del usuario; las extensiones declaran widgets (`CueWidget<T>`, `ListWidget<T>`, `ChartWidget<T>`, `LinksWidget`) y Role Centers con `[Profile]`, y cada usuario mueve, redimensiona, quita y añade widgets desde «Edit layout», con su disposición guardada en `dotfoundry.role_center_layout` (ver `docs/extensiones.md`).
-6. **Multiempresa y entornos** (hecho): plano de control (`dotfoundry_control`: clientes y entornos) en la base `dotfoundry`, una base de datos por entorno, empresas con `DataPerCompany` (columna `company_name` delante de la clave y filtro global de EF Core), selector de empresa y entorno en la cabecera y páginas **Environments** y **Platform customers** para crear, copiar (sandbox desde producción) y borrar entornos con jobs de Hangfire (ver `docs/entornos.md`).
-7. **Extensibilidad entre extensiones** (hecho): extensiones de tabla (`[ExtendsTable]`, tabla compañera por `SystemId`) y de página con disposición (`PageExtension<T>`), eventos de tabla y de integración entre extensiones (`[EventSubscriber]`, `IEventPublisher`), pasos de instalación y actualización por entorno y por empresa con etiquetas de upgrade (`ExtensionLifecycle`), servicios propios por inyección (`IExtensionStartup`), jobs de Hangfire declarados con `[Job]` y conjuntos de permisos en código (`[PermissionSet]`). Muestra: `tests/Fixtures/Fabrikam.Vehicles` extiende `Customer` de Acme (ver `docs/extensiones.md`, «Fase 3»).
-8. **Diagramas** (hecho): tipo de página `DiagramPage<T>` con Z.Blazor.Diagrams, configurable desde el SDK (ver `docs/extensiones.md`, «Diagramas»).
-9. **Navegación por URL, guardado automático y edición en línea** (hecho): dirección legible por página, ficha sin botón Save, «Edit list» celda a celda, inserción en línea (`DelayedInsert`) y campos `[AutoIncrement]` (ver `docs/interfaz.md`).
-10. **Documentación técnica** (hecho, 12/10/2026): `docs/README.md` como índice, actualizada en el mismo PR que cada desarrollo.
-11. **Extensiones de ejemplo SaaS** (hecho, 15/10/2026): cinco apps Northwind hechas solo con el SDK y la lista de huecos del framework para elegir los siguientes pasos (ver `docs/ejemplos.md`).
-12. **Pantallas de sistema como páginas** (hecho, 15/10/2026): extensiones, empresas, entornos, clientes de la plataforma, trabajos en segundo plano, usuarios, roles, conjuntos de permisos, clientes de la API y «My settings» son páginas declaradas sobre tablas virtuales (`TableSource<T>`), en Ctrl+K bajo «Administration»; las direcciones antiguas redirigen (ver `docs/extensiones.md`, «Tablas virtuales y orígenes»).
-13. **Informes** (hecho, 13/11/2026): `[Report]` con dataset, opciones, diseños PDF y Excel escritos en C#, petición con vista previa, descarga, segundo plano con bandeja *Report Inbox* y `[PageReport]` en las páginas; permisos propios (ver `docs/informes.md`). Después: exportar e importar Excel desde las listas y copiar empresa.
+1. **Aspire skeleton and metadata core.**
+2. **Generic client:** `ListView` renders a `ListPage` with Blueprint's Data Grid (always paged: pages of 10/20/50/100 or virtualized infinite scroll in batches of 50; per-column sorting and filtering in SQL; selection and "select all matching" for deletes), and `CardView` renders a `CardPage` with its field groups, validation on every change, saving with concurrency control (`xmin`) and delete. Underneath, `TableService` (one transaction per action) and `TableQuery` (filters, sorting and ranges built as expressions over the table type).
+3. **Installable extensions:** a class library `.nupkg` is uploaded with "Upload" on the **Extensions** page, stored in the system table `dotfoundry.extension_package`, compiled outside the tenant by a Hangfire job (`validation` queue) that leaves a report; Install loads it into a collectible `AssemblyLoadContext`, recompiles the model, creates its tables and publishes it without a restart; Uninstall removes it from the model and keeps its data (see `docs/extensiones.md`).
+4. **Test extension:** `tests/Fixtures/Fabrikam.Vehicles` walks the full cycle in `tests/e2e/extensions.mjs` (upload, validate, install, create a row, uninstall and reinstall keeping the data).
+5. **Role Centers:** the home page is the user's profile Role Center; extensions declare widgets (`CueWidget<T>`, `ListWidget<T>`, `ChartWidget<T>`, `LinksWidget`) and Role Centers with `[Profile]`, and each user moves, resizes, removes and adds widgets from "Edit layout", with their layout stored in `dotfoundry.role_center_layout`.
+6. **Multi-company and environments:** a control plane (`dotfoundry_control`: customers and environments) in the `dotfoundry` database, one database per environment, companies with `DataPerCompany` (a `company_name` column in front of the key and an EF Core global filter), a company and environment switcher, and **Environments** and **Platform customers** pages to create, copy (sandbox from production) and delete environments with Hangfire jobs (see `docs/entornos.md`).
+7. **Cross-extension extensibility:** table extensions (`[ExtendsTable]`, a companion table keyed by `SystemId`) and page extensions with layout (`PageExtension<T>`), table and integration events between extensions (`[EventSubscriber]`, `IEventPublisher`), install and upgrade steps per environment and per company with upgrade tags (`ExtensionLifecycle`), custom services through dependency injection (`IExtensionStartup`), Hangfire jobs declared with `[Job]` and permission sets in code (`[PermissionSet]`).
+8. **Diagrams:** a `DiagramPage<T>` page type with Z.Blazor.Diagrams, configurable from the SDK.
+9. **URL navigation, autosave and inline editing:** a readable address per page, cards without a Save button, cell-by-cell "Edit list", inline insertion (`DelayedInsert`) and `[AutoIncrement]` fields (see `docs/interfaz.md`).
+10. **Sample SaaS extensions:** five Northwind apps built only with the SDK (see `docs/ejemplos.md`).
+11. **System screens as pages:** extensions, companies, environments, platform customers, background jobs, users, roles, permission sets, API clients and "My settings" are pages declared over virtual tables (`TableSource<T>`), listed under "Administration" in `Ctrl+K`.
+12. **Reports:** `[Report]` with a dataset, options, PDF and Excel layouts written in C#, a request page with preview, download, background runs with a *Report Inbox*, and `[PageReport]` on pages, with their own permissions (see `docs/informes.md`).

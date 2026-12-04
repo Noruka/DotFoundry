@@ -19,6 +19,13 @@ updates:
         patterns: ['OpenIddict*', 'System.Security.Cryptography.*']
       test-tools:
         patterns: ['xunit*', 'Microsoft.NET.Test.Sdk', 'Microsoft.Testing.*', 'coverlet*']
+      # Families whose packages pin each other exactly: updated one by one they fail restore with NU1605.
+      hangfire:
+        patterns: ['Hangfire*']
+      odata:
+        patterns: ['Microsoft.OData.*']
+      nuget-client:
+        patterns: ['NuGet.*']
     ignore:
       # PDFsharp and MigraDoc 6.5+ are AGPL; stay on 6.2.x (see THIRD-PARTY-NOTICES.md).
       - dependency-name: 'PDFsharp*'
@@ -31,6 +38,9 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'Npgsql*'
         update-types: ['version-update:semver-major']
+      # The analyzer packed in DotFoundry.Sdk must load in the oldest supported .NET 10 SDK compiler, so Roslyn
+      # moves only by hand.
+      - dependency-name: 'Microsoft.CodeAnalysis*'
 
   - package-ecosystem: github-actions
     directory: /

@@ -114,6 +114,13 @@ escribe el usuario, datos de partida) no se traducen.
 Las cinco muestras Northwind, Acme.Customers, Fabrikam.Vehicles y la plantilla `dotnet new dotfoundry-extension` traen su
 traducción al español; las pruebas comprueban que no les falta ningún caption.
 
+La propia plataforma se comprueba igual: `PlatformTranslationsTests` reúne todos los textos de las extensiones del sistema
+(captions, valores de enumerados, acciones, textos del diseño y ayudas) y todos los mensajes literales que se pasan a `T`
+bajo `src/`, y falla si alguno no tiene traducción al español en un `Translations/*.es.json` de `src/`. Un mensaje tiene
+que llegar a `T` como literal para que la comprobación (y la herramienta) lo encuentren: se pasa
+`count => T("{0} entries.", count)`, no el texto en una variable. La herramienta y la prueba comparten la recogida
+(`DotFoundry.Metadata.TranslatableTexts`).
+
 ## Fuera de alcance
 
 Textos de los datos (traducciones por registro), idiomas de derecha a izquierda, informes

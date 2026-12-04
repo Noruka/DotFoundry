@@ -8,6 +8,10 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Added
+
+- A test fails when a platform UI text has no Spanish translation.
+
 ### Changed
 
 - The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included.
@@ -17,6 +21,10 @@ what an extension has to do. The full list of merged pull requests is in each
   `dotfoundry.environment_user`, with a *Member* column). It grants no access or permissions.
 - Collapsible card groups, FastTabs and subpages fold and unfold only from their title or chevron; clicking elsewhere
   in the header no longer toggles them.
+
+### Fixed
+
+- The job queue pages showed their help texts and action messages in English with the UI in Spanish.
 
 ## [0.1.1] - 2026-12-04
 

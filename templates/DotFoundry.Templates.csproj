@@ -26,6 +26,6 @@
       <_TemplateSdkVersion>$([System.Text.RegularExpressions.Regex]::Match($(_TemplateJson), '"dotfoundryVersion"\s*:\s*\{[^}]*"defaultValue"\s*:\s*"([^"]*)"').Groups[1].Value)</_TemplateSdkVersion>
     </PropertyGroup>
     <Error Condition="'$(_TemplateSdkVersion)' != '$(DotFoundryVersion)'"
-           Text="template.json pide DotFoundry.Sdk $(_TemplateSdkVersion) y los paquetes salen en $(DotFoundryVersion): cambia defaultValue de dotfoundryVersion." />
+           Text="template.json references DotFoundry.Sdk $(_TemplateSdkVersion) but the packages are version $(DotFoundryVersion): update the defaultValue of dotfoundryVersion." />
   </Target>
 </Project>

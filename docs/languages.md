@@ -71,7 +71,8 @@ user types, starter data) is not translated.
   `page.Text(...)`/`page.TextOrNull(...)` (`DotFoundry.UI.PageTexts`), and `dotfoundry-translations` also collects
   `Text(...)` and `FinishCaption(...)`.
 - **Platform UI**: the `.razor` files use `@T("...")` (`@using static DotFoundry.Globalization.Translations` in
-  `_Imports.razor`).
+  `_Imports.razor`). The circuit reconnection notice (`Shell/ReconnectNotice.razor`, rendered by the host page because a
+  dropped circuit cannot render) is translated when the page is requested, in the language of that request.
 - **Blazor Blueprint**: `DotFoundryBbLocalizer` (registered as scoped before `AddBlazorBlueprintComponents`, as its
   guide requires) looks up the library's keys (`DataGrid.Loading`) in `DotFoundry.UI/Translations/blueprint.{language}.json` and, if
   they are not there, uses the English texts of `DefaultBbLocalizer`.

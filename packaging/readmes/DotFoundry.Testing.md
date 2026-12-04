@@ -1,6 +1,6 @@
 # DotFoundry.Testing
 
-Kit de pruebas para extensiones de [DotFoundry](https://github.com/Noruka/DotFoundry) sobre xUnit v3: un entorno real con PostgreSQL desechable por clase de prueba, sesiones con usuario, empresa y conjuntos de permisos, `TestPage<T>` para manejar fichas y listas sin interfaz, y `DotFoundryAssert` para comprobar el modelo y el paquete.
+Test kit for [DotFoundry](https://github.com/Noruka/DotFoundry) extensions on xUnit v3: a real environment with a disposable PostgreSQL database per test class, sessions with user, company and permission sets, `TestPage<T>` to drive cards and lists without a UI, and `DotFoundryAssert` to check the model and the package.
 
 ```csharp
 public sealed class SalesEnvironment : DotFoundryTestEnvironment
@@ -17,10 +17,10 @@ public class CustomerTests(SalesEnvironment env) : IClassFixture<SalesEnvironmen
 }
 ```
 
-Necesita la variable `DOTFOUNDRY_TEST_PG` con la cadena de conexión de un PostgreSQL con usuario administrador; sin ella, las pruebas se saltan. La plantilla `dotfoundry-extension` ya crea el proyecto de pruebas.
+It needs the `DOTFOUNDRY_TEST_PG` variable with the connection string of a PostgreSQL server and an admin user; without it, the tests are skipped. The `dotfoundry-extension` template already creates the test project.
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

@@ -1,33 +1,33 @@
-# Instancia de DotFoundry: host web + PostgreSQL 18.
-# - En Coolify: recurso «Docker Compose» apuntando a este archivo (docs/despliegue.md).
-# - En tu propio servidor: junto con deploy/docker-compose.caddy.yml, que pone el proxy con TLS (docs/autoalojamiento.md).
-# Variables obligatorias (en Coolify o en el archivo .env, ver .env.example): POSTGRES_PASSWORD, DOTFOUNDRY_ADMIN_EMAIL y
-# DOTFOUNDRY_ADMIN_PASSWORD (primer administrador).
+# A DotFoundry instance: web host + PostgreSQL 18.
+# - On Coolify: a "Docker Compose" resource pointing to this file (docs/despliegue.md).
+# - On your own server: together with deploy/docker-compose.caddy.yml, which adds the TLS proxy (docs/autoalojamiento.md).
+# Required variables (in Coolify or in the .env file, see .env.example): POSTGRES_PASSWORD, DOTFOUNDRY_ADMIN_EMAIL and
+# DOTFOUNDRY_ADMIN_PASSWORD (first administrator).
 services:
   web:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        # false: imagen sin la integración opcional con Dynasoft Hub (docs/autoalojamiento.md).
+        # false: build the image without the optional Dynasoft Hub integration (docs/autoalojamiento.md).
         DOTFOUNDRY_HUB: ${DOTFOUNDRY_HUB:-true}
     restart: unless-stopped
     environment:
-      # Variable mágica de Coolify: enruta el dominio del recurso al puerto 8080 de este servicio; el dominio se escribe en
-      # la pantalla del recurso, no aquí. Fuera de Coolify no hace nada.
+      # Coolify magic variable: routes the resource's domain to port 8080 of this service. The domain is set on the
+      # resource screen, not here. Outside Coolify it does nothing.
       SERVICE_FQDN_WEB_8080:
       ASPNETCORE_ENVIRONMENT: Production
-      # Puerto público https: una petición http que llegue sin pasar por el proxy se redirige a https.
+      # Public https port: an http request that bypasses the proxy is redirected to https.
       ASPNETCORE_HTTPS_PORT: 443
-      # Dirección pública (03/12/2026, auditoría S-05): emisor de los tokens y enlaces; sin ella, la cabecera Host.
-      # SERVICE_URL_WEB y no SERVICE_URL_WEB_8080: esta lleva el puerto interno (https://dominio:8080) y rompe las redirecciones.
+      # Public address: token issuer and base of generated links; without it, the Host header is used.
+      # SERVICE_URL_WEB, not SERVICE_URL_WEB_8080: the latter includes the internal port (https://domain:8080) and breaks redirects.
       DotFoundry__PublicUrl: ${DotFoundry__PublicUrl:-${SERVICE_URL_WEB:-}}
-      ConnectionStrings__dotfoundry: Host=postgres;Port=5432;Database=dotfoundry;Username=dotfoundry;Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en Coolify o en .env}
-      # Claves de Data Protection (cookies, antiforgery) y certificados de OpenIddict: en un volumen, para que las
-      # sesiones y los tokens sigan valiendo tras un despliegue.
+      ConnectionStrings__dotfoundry: Host=postgres;Port=5432;Database=dotfoundry;Username=dotfoundry;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify or in .env}
+      # Data Protection keys (cookies, antiforgery) and OpenIddict certificates live in a volume so that
+      # sessions and tokens survive a redeploy.
       DOTFOUNDRY_KEYS_PATH: /app/keys
-      # Archivos (adjuntos y campos [Media]): por defecto en el volumen dotfoundry-files. Para un servicio compatible con S3
-      # (AWS, MinIO, R2...), define Storage__Provider=S3 y las Storage__S3__* (ver docs/despliegue.md).
+      # Files (attachments and [Media] fields) go to the dotfoundry-files volume by default. For an S3-compatible service
+      # (AWS, MinIO, R2...), set Storage__Provider=S3 and the Storage__S3__* variables (see docs/despliegue.md).
       Storage__Provider: ${Storage__Provider:-Local}
       Storage__LocalPath: /app/files
       Storage__S3__ServiceUrl: ${Storage__S3__ServiceUrl:-}
@@ -35,13 +35,13 @@ services:
       Storage__S3__Bucket: ${Storage__S3__Bucket:-}
       Storage__S3__AccessKey: ${Storage__S3__AccessKey:-}
       Storage__S3__SecretKey: ${Storage__S3__SecretKey:-}
-      # Primer administrador: se crea al arrancar si no existe un usuario con ese correo.
-      DOTFOUNDRY_ADMIN_EMAIL: ${DOTFOUNDRY_ADMIN_EMAIL:?Define DOTFOUNDRY_ADMIN_EMAIL en Coolify o en .env}
-      DOTFOUNDRY_ADMIN_PASSWORD: ${DOTFOUNDRY_ADMIN_PASSWORD:?Define DOTFOUNDRY_ADMIN_PASSWORD en Coolify o en .env}
+      # First administrator: created on startup if no user with that email exists.
+      DOTFOUNDRY_ADMIN_EMAIL: ${DOTFOUNDRY_ADMIN_EMAIL:?Set DOTFOUNDRY_ADMIN_EMAIL in Coolify or in .env}
+      DOTFOUNDRY_ADMIN_PASSWORD: ${DOTFOUNDRY_ADMIN_PASSWORD:?Set DOTFOUNDRY_ADMIN_PASSWORD in Coolify or in .env}
       DOTFOUNDRY_ADMIN_NAME: ${DOTFOUNDRY_ADMIN_NAME:-Administrator}
       DOTFOUNDRY_ADMIN_SUBJECT: ${DOTFOUNDRY_ADMIN_SUBJECT:-}
-      # Dynasoft Hub (26/11/2026, docs/licencias.md): solo hacen algo con DotFoundry__Identity__Mode=Hub. Las tres últimas
-      # son secretos: variables secretas de Coolify o el .env del servidor, nunca en el repositorio.
+      # Dynasoft Hub (docs/licencias.md): only used with DotFoundry__Identity__Mode=Hub. The last three are secrets:
+      # Coolify secret variables or the server's .env, never the repository.
       DotFoundry__Identity__Mode: ${DotFoundry__Identity__Mode:-Local}
       Hub__ProductKey: ${Hub__ProductKey:-}
       Hub__Credential__ClientId: ${Hub__Credential__ClientId:-}
@@ -63,9 +63,9 @@ services:
     environment:
       POSTGRES_DB: dotfoundry
       POSTGRES_USER: dotfoundry
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en Coolify o en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify or in .env}
     volumes:
-      # La imagen 18 guarda el clúster bajo /var/lib/postgresql (ya no en /var/lib/postgresql/data).
+      # The 18 image keeps the cluster under /var/lib/postgresql (no longer /var/lib/postgresql/data).
       - dotfoundry-postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dotfoundry -d dotfoundry"]

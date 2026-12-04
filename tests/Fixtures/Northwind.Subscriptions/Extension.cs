@@ -1,4 +1,4 @@
 using DotFoundry.Extensions;
 
-// Suscripciones y facturación recurrente de un SaaS sobre las cuentas del CRM.
+// SaaS subscriptions and recurring billing on top of the CRM accounts.
 [assembly: Extension("northwind.subscriptions", Name = "Northwind Subscriptions", Dependencies = ["northwind.crm>=1.0"])]

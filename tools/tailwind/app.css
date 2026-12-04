@@ -1,9 +1,9 @@
 /*
-  Entrada de Tailwind para la UI (escenario A de la guía de Blazor Blueprint: la aplicación tiene su propia compilación
-  de Tailwind y escribe clases normales, sin el prefijo bb: que la librería reserva para sí). Solo se recorren los .razor
-  de DotFoundry.UI; el paquete de Blueprint no se recorre, como pide su guía. Los colores son las variables de theme.css, las
-  mismas que usa Blueprint, para que una clase como bg-background pinte lo mismo que un componente.
-  Compilar: `npm run build` en tools/tailwind. La salida (src/DotFoundry.UI/wwwroot/css/app.css) se guarda en el repositorio.
+  Tailwind entry point for the UI (scenario A of the Blazor Blueprint guide: the app has its own Tailwind build and uses
+  plain classes, without the bb: prefix the library reserves for itself). Only DotFoundry.UI is scanned; the Blueprint
+  package is not, as its guide requires. Colors are the theme.css variables, the same ones Blueprint uses, so a class
+  like bg-background paints the same as a component.
+  Build: `npm run build` in tools/tailwind. The output (src/DotFoundry.UI/wwwroot/css/app.css) is committed.
 */
 @import "tailwindcss";
 

@@ -10,33 +10,32 @@ using DotFoundry.UI.Services;
 namespace DotFoundry.UI;
 
 /// <summary>
-/// Direcciones legibles de las páginas (Shiruka, 10/10/2026): cada página se abre navegando a su propia URL, para que el
-/// botón atrás del navegador vuelva a la anterior y un enlace se pueda compartir o recargar. Una lista es
-/// <c>/customers</c> (su caption en minúsculas y con guiones); la ficha de una fila es la lista más la clave del registro,
-/// <c>/customers/C0001</c> (una clave compuesta, un tramo por campo); una fila nueva, <c>/customers/new</c>. Una ficha
-/// que no es la ficha declarada de una lista usa su propio caption (<c>/customer-tabs/C0001</c>). Si dos páginas se
-/// llamaran igual, las dos se distinguen por el nombre de su extensión delante (<c>/acme-customers/customers</c>). Los
-/// filtros con los que se abre una lista van en la query con la sintaxis de filtros
-/// (<c>?Status=Active&amp;CreditLimit=..5000</c>), y la ficha nueva abierta desde una subpágina recibe así el enlace.
-/// Las direcciones antiguas (<c>/page/{tipo}</c>, <c>/page/{tipo}/{systemId}</c>) siguen funcionando: PageHost redirige.
-/// Una página de configuración (<c>SetupPage</c>) no lleva clave ni «new»: <c>/crm-setup</c> es su única fila.
-/// Todo va bajo el prefijo del entorno (<c>/default/production/customers</c>, ver <see cref="EnvironmentAddress"/>): las
-/// direcciones que devuelve esta clase son relativas a la base de la aplicación (<c>customers/C0001</c>, sin barra
-/// inicial), que es ese prefijo; el inicio del entorno es <see cref="Home"/>.
+/// Readable page addresses: each page opens by navigating to its own URL, so the browser's back button returns to the
+/// previous one and a link can be shared or reloaded. A list is <c>/customers</c> (its caption, lowercase and
+/// hyphenated); a row's card is the list plus the record key, <c>/customers/C0001</c> (one segment per field for a
+/// composite key); a new row is <c>/customers/new</c>. A card that is not a list's declared card uses its own caption
+/// (<c>/customer-tabs/C0001</c>). If two pages produce the same name, both are prefixed with their extension name
+/// (<c>/acme-customers/customers</c>). The filters a list opens with go in the query using the filter syntax
+/// (<c>?Status=Active&amp;CreditLimit=..5000</c>); a new card opened from a subpage receives its link the same way.
+/// Legacy addresses (<c>/page/{type}</c>, <c>/page/{type}/{systemId}</c>) still work: PageHost redirects them.
+/// A setup page (<c>SetupPage</c>) has no key and no "new": <c>/crm-setup</c> is its only row.
+/// Everything lives under the environment prefix (<c>/default/production/customers</c>, see
+/// <see cref="EnvironmentAddress"/>): the addresses this class returns are relative to the app base
+/// (<c>customers/C0001</c>, no leading slash), which is that prefix; the environment home is <see cref="Home"/>.
 /// </summary>
 public static class PageRoutes
 {
     public const string New = "new";
 
-    /// <summary>El inicio del entorno (su Role Center), relativo a la base.</summary>
+    /// <summary>The environment home (its Role Center), relative to the base.</summary>
     public const string Home = "./";
 
-    /// <summary>Prefijo de las direcciones antiguas, por el nombre completo del tipo de la página.</summary>
+    /// <summary>Prefix of the legacy addresses, by the page type's full name.</summary>
     public const string LegacyPrefix = "/page/";
 
     /// <summary>
-    /// Las direcciones de las pantallas de sistema hechas a mano, que desde el 15/10/2026 son páginas normales: un enlace
-    /// guardado (<c>/system/users</c>, <c>/admin</c>) lleva a la página que las sustituye.
+    /// Addresses of former hand-written system screens that are now regular pages: a saved link
+    /// (<c>/system/users</c>, <c>/admin</c>) leads to the page that replaces them.
     /// </summary>
     private static readonly Dictionary<string, Type> Moved = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,54 +46,52 @@ public static class PageRoutes
         ["system/roles"] = typeof(Security.Platform.PlatformRoleList),
         ["system/permission-sets"] = typeof(Security.Platform.PlatformPermissionSetList),
         ["system/clients"] = typeof(Security.Platform.PlatformApiClientList),
-        // Centro de administración (26/11/2026): lo que vivía en el entorno con otro nombre.
         ["platform-customers"] = typeof(Runtime.Platform.PlatformCustomerList),
         ["platform-background-jobs"] = typeof(Runtime.Platform.PlatformBackgroundJobList),
         ["my-settings"] = typeof(Security.Platform.UserSettingsCard),
-        // Cola de trabajos (03/12/2026): la vista de Hangfire del entorno es ahora la cola con sus entradas.
         ["background-jobs"] = typeof(Runtime.JobQueue.JobQueueEntryList),
     };
 
-    /// <summary>La dirección nueva de una pantalla de sistema antigua, o null si <paramref name="path"/> no es una de ellas.</summary>
+    /// <summary>The new address of a legacy system screen, or null if <paramref name="path"/> is not one.</summary>
     public static string? MovedTo(MetadataModel model, string? path)
         => path is not null && Moved.TryGetValue(path.Trim('/'), out var type) && model.Pages.FirstOrDefault(p => p.ClrType == type) is { } page
             && For(model, page) is var moved && !string.Equals(moved, path.Trim('/'), StringComparison.OrdinalIgnoreCase)
             ? moved
             : null;
 
-    // ---- Direcciones ----
+    // ---- Addresses ----
 
     /// <summary>
-    /// Prefijo de la petición de un informe (13/11/2026): <c>reports/{nombre}</c>. Lo sirve <c>Pages/ReportRequestPage</c>, una
-    /// ruta más concreta que la comodín de las páginas, así que una lista llamada «Reports» no puede tener fichas debajo.
+    /// Prefix of a report request: <c>reports/{name}</c>. Served by <c>Pages/ReportRequestPage</c>, a route more
+    /// specific than the pages' catch-all, so a list named "Reports" cannot have cards under it.
     /// </summary>
     public const string ReportsPrefix = "reports";
 
-    /// <summary>La petición de un informe, relativa a la base del entorno.</summary>
+    /// <summary>A report request, relative to the environment base.</summary>
     public static string ForReport(Metadata.ReportMetadata report) => $"{ReportsPrefix}/{report.Name}";
 
-    /// <summary>La petición de un informe para una fila del primer nivel (la ficha desde la que se abre): se puede compartir.</summary>
+    /// <summary>A report request for a top-level row (the card it is opened from); shareable.</summary>
     public static string ForReport(Metadata.ReportMetadata report, Guid record) => $"{ForReport(report)}?record={record}";
 
-    /// <summary>La dirección de una lista, o de una ficha nueva si es una ficha.</summary>
+    /// <summary>The address of a list, or of a new record if the page is a card.</summary>
     public static string For(MetadataModel model, PageMetadata page) => page.Kind == PageKind.Card && !page.Table.IsSetup ? $"{Slug(model, page)}/{New}" : Slug(model, page);
 
-    /// <summary>La dirección de una lista abierta con filtros (un indicador del inicio); sin filtros, la de la lista.</summary>
+    /// <summary>The address of a list opened with filters (e.g. a home tile); without filters, the list's.</summary>
     public static string For(MetadataModel model, PageMetadata page, IReadOnlyList<ListFilter>? filters)
         => filters is { Count: > 0 } ? QueryHelpers.AddQueryString(For(model, page), FilterQuery(page.Table, filters)) : For(model, page);
 
-    /// <summary>La ficha de una fila: la lista (o la ficha) y la clave del registro, un tramo por campo de la clave.</summary>
+    /// <summary>A row's card: the list (or card) slug plus the record key, one segment per key field.</summary>
     public static string For(MetadataModel model, PageMetadata page, TableEntity entity)
         => page.Table.IsSetup ? Slug(model, page) : $"{Slug(model, page)}/{string.Join('/', KeySegments(page.Table, entity))}";
 
-    /// <summary>Una ficha por su SystemId (cuando no se tiene la fila cargada); PageHost la redirige a su clave legible.</summary>
+    /// <summary>A card by SystemId (when the row is not loaded); PageHost redirects it to its readable key.</summary>
     public static string For(MetadataModel model, PageMetadata page, Guid systemId) => $"{Slug(model, page)}/{systemId}";
 
-    /// <summary>La ficha de la fila con esa clave: el valor de su clave de un campo, o su SystemId (PageHost lo redirige a la legible).</summary>
+    /// <summary>The card of the row with that key: a single-field key value, or a SystemId (PageHost redirects it).</summary>
     public static string ForKey(MetadataModel model, PageMetadata page, object key)
         => key is Guid id ? For(model, page, id) : $"{Slug(model, page)}/{Uri.EscapeDataString(KeyText(key))}";
 
-    /// <summary>Los tramos de la clave de una fila: los campos de la clave primaria sin la empresa, o el SystemId si la tabla no tiene clave propia.</summary>
+    /// <summary>A row's key segments: the primary key fields without the company, or SystemId if the table has no own key.</summary>
     public static IReadOnlyList<string> KeySegments(TableMetadata table, TableEntity entity)
     {
         var key = table.BusinessKey.ToList();
@@ -110,21 +107,21 @@ public static class PageRoutes
         _ => value.ToString() ?? string.Empty,
     };
 
-    /// <summary>Los valores de una ficha nueva (<c>ActionContext.OpenNew</c>) como filtros de igualdad, que la ficha nueva hereda.</summary>
+    /// <summary>A new card's values (<c>ActionContext.OpenNew</c>) as equality filters, which the new card inherits.</summary>
     public static IReadOnlyList<ListFilter> Defaults(TableMetadata table, IReadOnlyDictionary<string, object?> values)
         => [.. values.Where(v => v.Value is not null && table.FindField(v.Key) is not null).Select(v => new ListFilter(table.Field(v.Key).Key, ListOperator.Equals, v.Value))];
 
-    // ---- Nombres en la dirección ----
+    // ---- Names in the address ----
 
     /// <summary>
-    /// El tramo de la dirección de una página: su caption como slug. La ficha declarada de una lista comparte el slug de
-    /// la lista (la ficha es «la fila de esa lista»). Si otra página de otra extensión da el mismo slug, el de las dos se
-    /// precede con el de su extensión.
+    /// A page's address segment: its caption as a slug. A list's declared card shares the list's slug (the card is
+    /// "a row of that list"). If a page from another extension yields the same slug, both are prefixed with their
+    /// extension's slug.
     /// </summary>
     public static string Slug(MetadataModel model, PageMetadata page)
     {
         var own = OwnSlug(model, page);
-        // Las páginas API no tienen dirección en la aplicación: no cuentan.
+        // API pages have no address in the app, so they do not collide.
         var collides = model.Pages.Any(other => other.Kind != PageKind.Api && other.Extension.Id != page.Extension.Id && OwnSlug(model, other) == own);
         return collides ? $"{Slugify(page.Extension.Name)}/{own}" : own;
     }
@@ -136,7 +133,7 @@ public static class PageRoutes
         return Slugify(page.SourceCaption);
     }
 
-    /// <summary>Minúsculas, sin acentos, solo letras y números separados por guiones («Customers (scroll)» → «customers-scroll»).</summary>
+    /// <summary>Lowercase, no accents, only letters and digits separated by hyphens ("Customers (scroll)" → "customers-scroll").</summary>
     public static string Slugify(string text)
     {
         var builder = new StringBuilder(text.Length);
@@ -159,9 +156,9 @@ public static class PageRoutes
         return builder.ToString().TrimEnd('-');
     }
 
-    // ---- Resolución ----
+    // ---- Resolution ----
 
-    /// <summary>Qué página y qué fila nombra una ruta: la lista, su ficha con la clave (o «new»), o nada.</summary>
+    /// <summary>The page and row a route names: the list, its card with a key (or "new"), or nothing.</summary>
     public sealed record Match(PageMetadata Page, IReadOnlyList<string> Key)
     {
         public bool IsNew => Key.Count == 1 && Key[0] == New;
@@ -169,8 +166,8 @@ public static class PageRoutes
     }
 
     /// <summary>
-    /// Resuelve una ruta (sin query) contra el modelo: el slug más largo que coincide (uno o dos tramos) nombra la lista o la
-    /// ficha; lo que queda es la clave. Con tramos de clave tras una lista se abre su ficha.
+    /// Resolves a route (without query) against the model: the longest matching slug (one or two segments) names the
+    /// list or card; the rest is the key. Key segments after a list open its card.
     /// </summary>
     public static Match? Resolve(MetadataModel model, string path)
     {
@@ -181,8 +178,9 @@ public static class PageRoutes
             if (segments.Length < take) continue;
             var slug = string.Join('/', segments.Take(take));
             var rest = segments.Skip(take).ToArray();
-            // Una lista (o un diagrama, calendario, kanban, Gantt, diario o asistente) y su ficha declarada comparten el slug: sin clave es la lista; con clave, la ficha.
-            // Si una subpágina se llama como una lista (los «Roles» de la ficha del usuario y la lista de roles), gana la lista.
+            // A list (or diagram, calendar, kanban, Gantt, worksheet or wizard) shares its slug with its declared card:
+            // without a key it is the list, with a key the card. If a subpage has the same name as a list (the "Roles"
+            // of the user card and the roles list), the list wins.
             var list = model.Pages
                 .Where(p => p.Kind is PageKind.List or PageKind.ListPart or PageKind.Diagram or PageKind.Calendar or PageKind.Kanban or PageKind.Gantt or PageKind.Worksheet or PageKind.Wizard && Slug(model, p) == slug)
                 .OrderBy(p => p.Kind == PageKind.ListPart)
@@ -194,7 +192,7 @@ public static class PageRoutes
                 return null;
             }
             var page = model.Pages.FirstOrDefault(p => p.Kind == PageKind.Card && Slug(model, p) == slug);
-            // Una página de configuración no lleva clave: su dirección es la de su única fila (clave vacía).
+            // A setup page has no key: its address is that of its only row (empty key).
             if (page is not null && page.Table.IsSetup && rest.Length == 0)
                 return new Match(page, [string.Empty]);
             if (page is not null && rest.Length > 0)
@@ -203,7 +201,7 @@ public static class PageRoutes
         return null;
     }
 
-    /// <summary>Los filtros de igualdad con la clave de una fila, para encontrarla por su dirección; null si la clave no encaja con la tabla.</summary>
+    /// <summary>Equality filters for a row's key, to find it by its address; null if the key does not fit the table.</summary>
     public static IReadOnlyList<ListFilter>? KeyFilters(TableMetadata table, IReadOnlyList<string> key)
     {
         var fields = table.BusinessKey.ToList();
@@ -219,12 +217,12 @@ public static class PageRoutes
         }
     }
 
-    // ---- Filtros en la query ----
+    // ---- Filters in the query ----
 
-    /// <summary>Un filtro por campo en la query, con la sintaxis de filtros cuando el filtro cabe en ella.</summary>
+    /// <summary>One query parameter per field, using the filter syntax when the filter can be expressed in it.</summary>
     public static Dictionary<string, string?> FilterQuery(TableMetadata table, IReadOnlyList<ListFilter> filters)
     {
-        // Igual para todos: fechas, números y captions de enumerados sin el idioma ni la región de quien la escribe.
+        // Culture-neutral: dates, numbers and enum captions do not depend on the writer's language or region.
         using var neutral = Globalization.Translations.Neutral();
         var query = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var filter in filters)
@@ -236,14 +234,14 @@ public static class PageRoutes
                 continue;
             }
             if (field is null) continue;
-            // Un filtro con la sintaxis de filtros viaja tal cual (con sus fechas relativas sin resolver).
+            // A filter-syntax filter travels as is (with its relative dates unresolved).
             if (filter.Operator == ListOperator.Matches)
             {
                 query[filter.Property] = filter.Value?.ToString();
                 continue;
             }
             var text = ListFilterSyntax.Format(field, GridRequests.ToCondition(filter));
-            // Lo que la sintaxis no sabe expresar (un periodo relativo) viaja en bruto: operador y valores.
+            // What the syntax cannot express (a relative period) travels raw: operator and values.
             if (ListFilterSyntax.Parse(field, text, out _) is not { } back || !ListFilterSyntax.Same(back, filter))
                 text = $"~{filter.Operator}:{KeyText(filter.Value)}:{KeyText(filter.ValueEnd)}";
             query[filter.Property] = text;
@@ -252,9 +250,9 @@ public static class PageRoutes
     }
 
     /// <summary>
-    /// Los filtros de la dirección que la página admite (03/12/2026, auditoría S-06): los campos que muestra (columnas,
-    /// grupos, campos del panel de filtros y filtros de totales), la clave y las relaciones (los enlaces de la propia
-    /// aplicación filtran por ellas). Un filtro por un campo oculto permitiría adivinar su valor fila a fila, así que se ignora.
+    /// The address filters the page accepts: the fields it shows (columns, groups, filter pane fields and totals
+    /// filters), the key and the relations (the app's own links filter by them). A filter on a hidden field would let
+    /// a user guess its value row by row, so it is ignored.
     /// </summary>
     public static IReadOnlyList<ListFilter> FiltersFrom(PageMetadata page, string uri)
     {
@@ -262,7 +260,7 @@ public static class PageRoutes
         return [.. FiltersFrom(page.Table, uri).Where(f => allowed.Contains(f.Property) || allowed.Contains(f.Property.Split('/')[0]))];
     }
 
-    /// <summary>Las claves de los campos por los que la dirección de la página puede filtrar.</summary>
+    /// <summary>The keys of the fields the page's address can filter by.</summary>
     public static HashSet<string> FilterableKeys(PageMetadata page)
     {
         var table = page.Table;
@@ -275,7 +273,7 @@ public static class PageRoutes
         return keys;
     }
 
-    /// <summary>Los filtros que llegan en la query de una dirección; las claves que no son campos de la tabla se ignoran.</summary>
+    /// <summary>The filters in an address's query; keys that are not fields of the table are ignored.</summary>
     public static IReadOnlyList<ListFilter> FiltersFrom(TableMetadata table, string uri)
     {
         var at = uri.IndexOf('?');
@@ -286,7 +284,7 @@ public static class PageRoutes
         {
             var field = table.FindField(name);
             var text = values.ToString();
-            // Una clave de un campo JSON (?Values/department=SALES): el filtro sobre su texto, tal cual.
+            // A JSON field key (?Values/department=SALES): a filter on its text, as is.
             if (field is null && text.Length > 0 && IsJsonPath(table, name))
             {
                 filters.Add(ListFilter.Of(name, text));
@@ -306,7 +304,7 @@ public static class PageRoutes
         return filters;
     }
 
-    /// <summary>Si el nombre es una ruta válida de un campo JSON (<c>Campo/clave</c>).</summary>
+    /// <summary>Whether the name is a valid JSON field path (<c>Field/key</c>).</summary>
     private static bool IsJsonPath(TableMetadata table, string name)
     {
         try { return TableQuery.JsonPath(table, name) is not null; }
@@ -320,18 +318,18 @@ public static class PageRoutes
         catch (Exception ex) when (ex is ListQueryException or FormatException or InvalidCastException or OverflowException or ArgumentException) { return text; }
     }
 
-    /// <summary>Los filtros fijos de una lista (<c>SourceTableView</c>) como filtros de consulta.</summary>
+    /// <summary>A list's fixed filters (<c>SourceTableView</c>) as query filters.</summary>
     public static IReadOnlyList<ListFilter> TableView(PageMetadata page)
         => [.. page.Layout.TableView.Select(f => ListFilter.Of(page.Table.Field(f.Property).Key, (string)f.Value!))];
 
-    // ---- Lista y ficha ----
+    // ---- List and card ----
 
-    /// <summary>La lista desde la que se abre una ficha: la que la declara como su ficha o, si no, la primera de su tabla.</summary>
+    /// <summary>The list a card opens from: the one declaring it as its card or, failing that, the first on its table.</summary>
     public static PageMetadata? ListFor(MetadataModel model, PageMetadata card)
         => model.Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Layout.CardPageType == card.ClrType)
            ?? model.Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Table == card.Table);
 
-    /// <summary>La ficha a la que abre una lista: la declarada o, si no, la primera ficha de su tabla.</summary>
+    /// <summary>The card a list opens: the declared one or, failing that, the first card on its table.</summary>
     public static PageMetadata? CardFor(MetadataModel model, PageMetadata list)
         => (list.Layout.CardPageType is { } type ? model.Pages.FirstOrDefault(p => p.ClrType == type) : null)
            ?? model.Pages.FirstOrDefault(p => p.Kind == PageKind.Card && p.Table == list.Table);

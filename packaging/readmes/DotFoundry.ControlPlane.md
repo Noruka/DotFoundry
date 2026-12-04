@@ -1,11 +1,11 @@
 # DotFoundry.ControlPlane
 
-Plano de control de [DotFoundry](https://github.com/Noruka/DotFoundry): organizaciones, entornos (*Production* o *Sandbox*), sus miembros y licencias. Vive en la base de datos de control, no en la de cada entorno.
+Control plane of [DotFoundry](https://github.com/Noruka/DotFoundry): organizations, environments (*Production* or *Sandbox*), their members and licenses. It lives in the control database, not in each environment's database.
 
-Las extensiones no lo referencian: solo usan `DotFoundry.Sdk`. Sale como paquete porque lo necesita el kit de pruebas `DotFoundry.Testing`, y siempre en la misma versión que el resto de paquetes de la plataforma.
+Extensions do not reference it: they only use `DotFoundry.Sdk`. It ships as a package because the `DotFoundry.Testing` test kit needs it, always at the same version as the rest of the platform packages.
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

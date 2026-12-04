@@ -1,17 +1,17 @@
 # DotFoundry.Tool
 
-Herramienta de línea de órdenes de [DotFoundry](https://github.com/Noruka/DotFoundry).
+Command-line tool for [DotFoundry](https://github.com/Noruka/DotFoundry).
 
 ```bash
 dotnet tool install --global DotFoundry.Tool
-dotnet dotfoundry new      # asistente: crea una extensión preguntando nombre, id, editor, versión…
-dotnet dotfoundry check bin/Debug/net10.0/Acme.Sales.dll   # compila su modelo como la plataforma (todos los DF)
+dotnet dotfoundry new      # wizard: creates an extension, asking for name, id, publisher, version…
+dotnet dotfoundry check bin/Debug/net10.0/Acme.Sales.dll   # compiles its model like the platform does (all DF rules)
 ```
 
-La plantilla de extensión va dentro de la herramienta, así que asistente y plantilla son siempre de la misma versión.
+The extension template ships inside the tool, so the wizard and the template always have the same version.
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

@@ -10,8 +10,8 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Platform;
 
 /// <summary>
-/// Una galería de paquetes en el centro de administración (03/12/2026): tabla virtual sobre <see cref="PackageFeed"/> del
-/// plano de control (<see cref="PlatformPackageFeedSource"/>). La contraseña solo se escribe: nunca se devuelve.
+/// A package feed in the admin center: a virtual table over the control plane's <see cref="PackageFeed"/>
+/// (<see cref="PlatformPackageFeedSource"/>). The password is write-only: it is never returned.
 /// </summary>
 [Table("platform_package_feed", Type = TableType.Virtual), Caption("Package Feed")]
 public class PlatformPackageFeed : TableEntity
@@ -22,7 +22,7 @@ public class PlatformPackageFeed : TableEntity
     [MaxLength(500), Field("url"), Caption("Address")]
     public string Url { get; set; } = string.Empty;
 
-    /// <summary>La organización cuyos entornos la usan; vacía, todos los entornos de la plataforma.</summary>
+    /// <summary>The organization whose environments use the feed; empty means every environment of the platform.</summary>
     [MaxLength(40), Field("customer_code"), Caption("Organization")]
     [TableRelation(typeof(PlatformCustomer), DisplayField = nameof(PlatformCustomer.Name))]
     public string? CustomerCode { get; set; }
@@ -33,7 +33,7 @@ public class PlatformPackageFeed : TableEntity
     [MaxLength(200), Field("user_name"), Caption("User name")]
     public string? UserName { get; set; }
 
-    /// <summary>Solo de escritura: una contraseña o un token nuevo. Se guarda cifrado.</summary>
+    /// <summary>Write-only: a new password or token. It is stored encrypted.</summary>
     [MaxLength(2000), Field("password"), Caption("Password or token")]
     public string? Password { get; set; }
 
@@ -48,9 +48,9 @@ public class PlatformPackageFeed : TableEntity
 }
 
 /// <summary>
-/// Las galerías NuGet de las que los entornos instalan extensiones: nuget.org y las privadas (Azure DevOps Artifacts, GitHub
-/// Packages, un servidor propio). El personal de la plataforma las ve todas; un propietario, las comunes (solo lectura) y las
-/// de sus organizaciones.
+/// The NuGet feeds environments install extensions from: nuget.org and private ones (Azure DevOps Artifacts, GitHub
+/// Packages, a self-hosted server). Platform staff see all of them; an owner sees the shared ones (read-only) and those
+/// of their organizations.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Package feeds"), AdminCenterPage]
 public class PlatformPackageFeedList : ListPage<PlatformPackageFeed>
@@ -153,8 +153,8 @@ internal static class PackageFeedActions
 }
 
 /// <summary>
-/// Las galerías del plano de control. El personal de la plataforma las administra todas; un propietario ve las comunes y
-/// crea, cambia y borra las de sus organizaciones (una galería suya siempre lleva organización).
+/// The control plane's package feeds. Platform staff manage all of them; an owner sees the shared ones and creates,
+/// changes and deletes those of their organizations (an owner's feed always has an organization).
 /// </summary>
 public sealed class PlatformPackageFeedSource(PackageFeedService feeds, IAdminCenterAccess access, ICurrentUser user) : TableSource<PlatformPackageFeed>
 {
@@ -174,7 +174,8 @@ public sealed class PlatformPackageFeedSource(PackageFeedService feeds, IAdminCe
 
     public override async Task<PlatformPackageFeed> ModifyAsync(PlatformPackageFeed row, CancellationToken cancellationToken)
     {
-        // También hay que administrar la galería tal como está: un propietario no se queda con una común cambiándole la organización.
+        // The caller must also be allowed to manage the feed as it is now, so an owner cannot take over a shared feed
+        // by setting its organization.
         var current = (await feeds.ListAsync(cancellationToken)).FirstOrDefault(f => f.Name == row.Name)
             ?? throw new PlatformException(T("The package feed '{0}' does not exist.", row.Name));
         RequireWrite(Scope, current.CustomerCode);
@@ -204,7 +205,7 @@ public sealed class PlatformPackageFeedSource(PackageFeedService feeds, IAdminCe
         }
     }
 
-    /// <summary>Una galería común (sin organización) es del personal de la plataforma; la de una organización, de quien la administra.</summary>
+    /// <summary>A shared feed (no organization) belongs to platform staff; an organization's feed, to whoever manages that organization.</summary>
     internal static void RequireWrite(AdminCenterScope scope, string? customerCode)
     {
         if (string.IsNullOrEmpty(customerCode))

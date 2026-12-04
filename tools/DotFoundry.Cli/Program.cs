@@ -1,10 +1,10 @@
 using DotFoundry.Cli;
 
-// dotnet dotfoundry (25/11/2026): asistente del SDK. `dotnet dotfoundry new` pregunta los datos de una extensión nueva
-// (nombre, nombre visible, id, editor, versión, descripción, ejemplo, pruebas, carpeta y origen de los paquetes) y la crea
-// con la plantilla dotfoundry-extension. Con todo en la línea de órdenes y --yes no pregunta nada.
+// SDK wizard. `dotnet dotfoundry new` asks for the details of a new extension (name, display name, id, publisher,
+// version, description, sample, tests, folder and package source) and creates it from the dotfoundry-extension template.
+// With everything on the command line plus --yes it asks nothing.
 //
-//   dotnet tool install -g DotFoundry.Cli --add-source ./nupkgs
+//   dotnet tool install -g DotFoundry.Tool --add-source ./nupkgs
 //   dotnet dotfoundry new
 //   dotnet dotfoundry new Contoso.Sales --publisher Contoso --version 1.0.0 --no-sample --yes
 return await DotFoundryCli.RunAsync(args, Console.In, Console.Out, Console.Error, interactive: !Console.IsInputRedirected);

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>DotFoundry.Translations</RootNamespace>
-    <Description>Herramienta del SDK: genera y comprueba los ficheros de traducción (Translations/{nombre}.{idioma}.json) de una extensión.</Description>
+    <Description>SDK tool: generates and checks an extension's translation files (Translations/{name}.{language}.json).</Description>
     <PackageId>DotFoundry.Translations</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
@@ -10,7 +10,7 @@
     <ToolCommandName>dotfoundry-translations</ToolCommandName>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Las extensiones de la plataforma (DotFoundry.Runtime) usan ASP.NET Core: sin el marco compartido no se cargan. -->
+    <!-- Platform extensions (DotFoundry.Runtime) use ASP.NET Core and fail to load without the shared framework. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\DotFoundry.Metadata\DotFoundry.Metadata.csproj" />
   </ItemGroup>

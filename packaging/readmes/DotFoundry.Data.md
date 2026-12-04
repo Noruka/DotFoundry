@@ -1,11 +1,11 @@
 # DotFoundry.Data
 
-Capa de datos de [DotFoundry](https://github.com/Noruka/DotFoundry): EF Core sobre PostgreSQL con el modelo construido desde los metadatos, sincronización de esquema sin migraciones escritas a mano, ganchos de entidad, campos calculados y registro de cambios.
+Data layer of [DotFoundry](https://github.com/Noruka/DotFoundry): EF Core on PostgreSQL with the model built from metadata, schema synchronization without hand-written migrations, entity hooks, calculated fields and change log.
 
-Las extensiones no lo referencian: solo usan `DotFoundry.Sdk`. Sale como paquete porque lo necesita el kit de pruebas `DotFoundry.Testing`, y siempre en la misma versión que el resto de paquetes de la plataforma.
+Extensions do not reference it: they only use `DotFoundry.Sdk`. It ships as a package because the `DotFoundry.Testing` test kit needs it, always at the same version as the rest of the platform packages.
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

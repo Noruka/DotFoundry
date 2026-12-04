@@ -1,4 +1,4 @@
 using DotFoundry.Extensions;
 
-// CRM de ejemplo: la base sobre la que se apoyan Helpdesk y Suscripciones (extienden sus cuentas y escuchan sus eventos).
+// Sample CRM: the base for Helpdesk and Subscriptions, which extend its accounts and subscribe to its events.
 [assembly: Extension("northwind.crm", Name = "Northwind CRM")]

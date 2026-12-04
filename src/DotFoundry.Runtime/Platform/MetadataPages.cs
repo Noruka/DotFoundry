@@ -12,9 +12,9 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Platform;
 
-// Metadatos consultables (punto 5.4 del repaso, 13/11/2026): las tablas, los campos y las páginas del modelo del entorno
-// como tablas virtuales (*Table Information*, *Fields* y *Page Information*).
-// Usan los permisos normales de tabla (no son solo de administradores) y nunca muestran datos de las filas.
+// Queryable metadata: the environment model's tables, fields and pages exposed as virtual tables
+// (*Table Information*, *Fields* and *Page Information*).
+// They use regular table permissions (not admin-only) and never show row data.
 
 public enum TableInformationKind
 {
@@ -34,11 +34,11 @@ public enum FieldInformationClass
     Computed,
 }
 
-/// <summary>Una tabla del modelo, con sus filas y su tamaño en PostgreSQL (estimados: no se recorre la tabla).</summary>
+/// <summary>A model table, with its row count and PostgreSQL size (estimates: the table is not scanned).</summary>
 [Table("table_information", Type = TableType.Virtual), Caption("Table Information")]
 public class TableInformation : TableEntity
 {
-    /// <summary><c>esquema.tabla</c>: el nombre de la tabla en los permisos.</summary>
+    /// <summary><c>schema.table</c>: the table name as used in permissions.</summary>
     [Key, MaxLength(130), Field("table_name"), Caption("Table")]
     public string TableName { get; set; } = string.Empty;
 
@@ -60,11 +60,11 @@ public class TableInformation : TableEntity
     [Field("field_count"), Caption("Fields")]
     public int FieldCount { get; set; }
 
-    /// <summary>Filas según las estadísticas de PostgreSQL (<c>pg_class.reltuples</c>); vacío si la tabla no se ha analizado aún.</summary>
+    /// <summary>Rows according to PostgreSQL statistics (<c>pg_class.reltuples</c>); empty if the table has not been analyzed yet.</summary>
     [Field("records"), Caption("Records (approx.)")]
     public long? Records { get; set; }
 
-    /// <summary>Datos e índices, en KB (<c>pg_total_relation_size</c>).</summary>
+    /// <summary>Data and indexes, in KB (<c>pg_total_relation_size</c>).</summary>
     [Field("size_kb"), Caption("Size (KB)")]
     public long? SizeKb { get; set; }
 
@@ -72,18 +72,18 @@ public class TableInformation : TableEntity
     public string? Obsolete { get; set; }
 }
 
-/// <summary>Un campo de una tabla del modelo, también los que le añaden sus extensiones de tabla.</summary>
+/// <summary>A field of a model table, including those added by its table extensions.</summary>
 [Table("field", Type = TableType.Virtual), Caption("Field")]
 public class FieldInformation : TableEntity
 {
     [Key, MaxLength(130), Field("table_name"), Caption("Table")]
     public string TableName { get; set; } = string.Empty;
 
-    /// <summary>La clave del campo en filtros y orden: la propiedad, o <c>Clase.Propiedad</c> si lo añade una extensión de tabla.</summary>
+    /// <summary>The field key used in filters and sorting: the property, or <c>Class.Property</c> when a table extension adds it.</summary>
     [Key, MaxLength(200), Field("field_key"), Caption("Field")]
     public string FieldKey { get; set; } = string.Empty;
 
-    /// <summary>El nombre físico de la columna; vacío en los que no tienen columna (calculados, FlowFilter).</summary>
+    /// <summary>The physical column name; empty for fields without a column (computed, FlowFilter).</summary>
     [MaxLength(63), Field("column_name"), Caption("Column")]
     public string ColumnName { get; set; } = string.Empty;
 
@@ -118,11 +118,11 @@ public class FieldInformation : TableEntity
     public string ExtensionName { get; set; } = string.Empty;
 }
 
-/// <summary>Una página del modelo, con las extensiones de página que la modifican.</summary>
+/// <summary>A model page, with the page extensions that modify it.</summary>
 [Table("page_information", Type = TableType.Virtual), Caption("Page Information")]
 public class PageInformation : TableEntity
 {
-    /// <summary>El nombre de la clase de la página: el nombre de la página en los permisos.</summary>
+    /// <summary>The page class name: the page name as used in permissions.</summary>
     [Key, MaxLength(300), Field("page_name"), Caption("Page")]
     public string PageName { get; set; } = string.Empty;
 
@@ -144,7 +144,7 @@ public class PageInformation : TableEntity
     [Field("action_count"), Caption("Actions")]
     public int ActionCount { get; set; }
 
-    /// <summary>Las extensiones de página (<c>[ExtendsPage]</c>) que le añaden campos o acciones: <c>Extensión (Clase)</c>, separadas por comas.</summary>
+    /// <summary>The page extensions (<c>[ExtendsPage]</c>) that add fields or actions to it, as <c>Extension (Class)</c>, comma-separated.</summary>
     [MaxLength(2000), Field("extended_by"), Caption("Extended by")]
     public string ExtendedBy { get; set; } = string.Empty;
 }
@@ -275,7 +275,7 @@ internal static class MetadataActions
     }
 }
 
-/// <summary>Lo que leen las tablas virtuales de metadatos y la acción «Count records».</summary>
+/// <summary>Backs the metadata virtual tables and the "Count records" action.</summary>
 public sealed class MetadataInformationService(IMetadataModelProvider models, IDbContextFactory<PlatformDbContext> factory, IServiceProvider services)
 {
     public static string NameOf(TableMetadata table) => $"{table.Schema}.{table.Name}";
@@ -322,7 +322,7 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
         ];
     }
 
-    /// <summary>Filas estimadas y tamaño de cada tabla de PostgreSQL del entorno, por <c>esquema.tabla</c>.</summary>
+    /// <summary>Estimated rows and size of each PostgreSQL table in the environment, keyed by <c>schema.table</c>.</summary>
     public async Task<IReadOnlyDictionary<string, (long? Records, long? SizeKb)>> StatisticsAsync(CancellationToken cancellationToken)
     {
         var schemas = models.Current.Tables.Select(t => t.Schema).Distinct().ToArray();
@@ -349,7 +349,7 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
         return result;
     }
 
-    /// <summary>Cuenta las filas de verdad, por empresa si la tabla es por empresa. Pide permiso de lectura sobre la tabla.</summary>
+    /// <summary>Counts the actual rows, per company if the table is per company. Requires read permission on the table.</summary>
     public async Task<IReadOnlyList<(string? Company, long Records)>> CountAsync(string tableName, CancellationToken cancellationToken)
     {
         var table = models.Current.Tables.FirstOrDefault(t => NameOf(t) == tableName && t.IsStored)
@@ -372,7 +372,7 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
         return result;
     }
 
-    /// <summary>El tipo de un campo con un nombre neutro (Text, Integer, Decimal…).</summary>
+    /// <summary>The field type under a neutral name (Text, Integer, Decimal…).</summary>
     public static string TypeName(Type type)
     {
         var plain = Nullable.GetUnderlyingType(type) ?? type;
@@ -415,8 +415,8 @@ public sealed class PageInformationSource(MetadataInformationService metadata) :
 }
 
 /// <summary>
-/// La inspección de página (Ctrl+Alt+F1) y las páginas de metadatos:
-/// leer las tablas virtuales de metadatos y abrir sus páginas. SUPER ya lo incluye; un consultor o un soporte lo recibe aparte.
+/// Page inspection (Ctrl+Alt+F1) and the metadata pages: read the metadata virtual tables and open their pages.
+/// SUPER already includes it; consultants and support users get it separately.
 /// </summary>
 [PermissionSet("PAGE INSPECTION", "Page inspection and metadata")]
 public sealed class PageInspectionPermissions : PermissionSetDefinition

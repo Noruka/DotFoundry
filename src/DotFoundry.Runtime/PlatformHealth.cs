@@ -5,10 +5,9 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime;
 
 /// <summary>
-/// La salud de la plataforma para <c>/health</c> (03/12/2026, hallazgo 20 del informe de solidez): la base de datos del
-/// plano de control responde y no hay entornos activos que fallaran al cargar. Un entorno que falla deja la plataforma
-/// «degradada» (sigue sirviendo a los demás); sin base de datos, «no sana». Solo da el estado: el detalle va al registro y
-/// al centro de administración.
+/// Platform health for <c>/health</c>: the control plane database answers and no active environment failed to load.
+/// A failing environment makes the platform "degraded" (it keeps serving the others); no database means "unhealthy".
+/// It reports the status only: details go to the log and the admin center.
 /// </summary>
 public sealed class PlatformHealthCheck(EnvironmentRegistry registry) : IHealthCheck
 {

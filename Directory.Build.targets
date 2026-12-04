@@ -1,12 +1,12 @@
 <Project>
-  <!-- Las traducciones incrustadas de cada proyecto, como en una extensión que referencia el paquete DotFoundry.Sdk. -->
+  <!-- Embedded translations of each project, as in an extension that references the DotFoundry.Sdk package. -->
   <Import Project="$(MSBuildThisFileDirectory)src/DotFoundry.Sdk/build/DotFoundry.Sdk.targets" />
 
   <!--
-    Metadatos comunes de los paquetes NuGet (03/12/2026, publicación como código abierto; ver docs/desarrollo.md,
-    «Publicar los paquetes»). Se ponen aquí, después del proyecto, para ver su IsPackable y su PackageId.
-    - Paquetes de la plataforma (DotFoundry.*): licencia MPL-2.0, icono y README propios de packaging/.
-    - Extensiones de prueba (tests/Fixtures/, copia de las del repositorio DotFoundry-samples): MIT-0, como su carpeta.
+    Common NuGet package metadata (see docs/desarrollo.md, "Publicar los paquetes"). Set here, after the project,
+    so that IsPackable and PackageId are known.
+    - Platform packages (DotFoundry.*): MPL-2.0, with the icon and their own README from packaging/.
+    - Test extensions (tests/Fixtures/, a copy of the DotFoundry-samples repository): MIT-0, like their folder.
   -->
   <PropertyGroup Condition="'$(IsPackable)' == 'true'">
     <_DotFoundryPlatformPackage Condition="$(PackageId.StartsWith('DotFoundry.'))">true</_DotFoundryPlatformPackage>
@@ -17,7 +17,7 @@
     <PackageProjectUrl>$(DotFoundryRepositoryUrl)</PackageProjectUrl>
     <RepositoryUrl>$(DotFoundryRepositoryUrl)</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <!-- Source Link (incluido en el SDK de .NET): el depurador baja el código de GitHub en el commit exacto del paquete. -->
+    <!-- Source Link (part of the .NET SDK): the debugger fetches the source from GitHub at the package's exact commit. -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' Or '$(DotFoundryRelease)' == 'true'">true</ContinuousIntegrationBuild>
@@ -33,7 +33,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags Condition="'$(PackageTags)' == ''">dotfoundry;dotnet;blazor;postgresql;efcore;low-code;business-apps</PackageTags>
     <PackageReleaseNotes>$(DotFoundryRepositoryUrl)/releases</PackageReleaseNotes>
-    <!-- Símbolos aparte (.snupkg) para el servidor de símbolos de nuget.org. La plantilla no lleva código compilado. -->
+    <!-- Separate symbols (.snupkg) for the nuget.org symbol server. The template has no compiled code. -->
     <IncludeSymbols Condition="'$(PackageType)' != 'Template'">true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>

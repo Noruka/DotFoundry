@@ -1,4 +1,4 @@
 using DotFoundry.Extensions;
 
-// Reservas y citas (una clínica, un coworking, una peluquería…): recursos, servicios y citas sin solapes.
+// Bookings and appointments (a clinic, a coworking space, a hair salon...): resources, services and non-overlapping appointments.
 [assembly: Extension("northwind.bookings", Name = "Northwind Bookings")]

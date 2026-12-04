@@ -1,44 +1,45 @@
-# Contribuir a DotFoundry
+# Contributing to DotFoundry
 
-Gracias por querer mejorar DotFoundry. El proyecto es código abierto con licencia [MPL-2.0](LICENSE): las mejoras al
-framework se hacen aquí, en el repositorio público, para que lleguen a todas las instancias. Las extensiones que escribas
-con `DotFoundry.Sdk` son tuyas y no hace falta publicarlas.
+Thanks for wanting to improve DotFoundry. The project is open source under the [MPL-2.0](LICENSE) license: improvements
+to the framework are made here, in the public repository, so that they reach every instance. Extensions you write with
+`DotFoundry.Sdk` are yours and do not need to be published.
 
-## Antes de empezar
+## Before you start
 
-- Para un cambio grande (una función nueva, un cambio del SDK, algo que toca el esquema o la seguridad), abre primero una
-  issue explicando el problema y la propuesta. Así no trabajas en algo que luego no encaja.
-- Los fallos de seguridad **no** van en una issue pública: sigue [SECURITY.md](SECURITY.md).
+- For a large change (a new feature, an SDK change, anything that touches the schema or security), open an issue first
+  describing the problem and the proposal, so you do not work on something that will not fit.
+- Security issues do **not** go in a public issue: follow [SECURITY.md](SECURITY.md).
 
-## Preparar el entorno
+## Setting up
 
-Requisitos: SDK de .NET 10, Docker (para el PostgreSQL de Aspire) y, si tocas la interfaz, Node para compilar Tailwind.
-Los pasos están en [docs/desarrollo.md](docs/desarrollo.md):
+Requirements: .NET 10 SDK, Docker (for the Aspire PostgreSQL) and, if you touch the UI, Node to build Tailwind.
+The steps are in [docs/desarrollo.md](docs/desarrollo.md) (the technical documentation is in Spanish):
 
 ```bash
-dotnet run --project src/DotFoundry.Host.AppHost      # PostgreSQL 18 y el host web
+dotnet run --project src/DotFoundry.Host.AppHost      # PostgreSQL 18 and the web host
 DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet test --project tests/DotFoundry.Tests
 ```
 
-No hay integración continua: ejecuta las pruebas antes de abrir el PR y, si tocas pantallas, los recorridos de
-`tests/e2e` que correspondan.
+There is no continuous integration: run the tests before opening the pull request and, if you touch screens, the
+matching browser walkthroughs in `tests/e2e`.
 
-## Reglas del código
+## Code rules
 
-Las reglas completas están en [CLAUDE.md](CLAUDE.md) y en [docs/](docs/README.md). Las que más se olvidan:
+The full rules are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md). The ones most often forgotten:
 
-- Código y nombres en inglés; comentarios, documentación, textos de la interfaz y mensajes de commit en español.
-- Toda cadena nueva de la interfaz lleva su traducción al español en `Translations/*.es.json`.
-- Una extensión solo referencia `DotFoundry.Sdk`; lo que necesite se declara allí.
-- La interfaz usa solo componentes de Blazor Blueprint; nada de HTML ni CSS propio salvo el tema.
-- Los cambios de esquema no son destructivos: `[Obsoleted]` y un paso de actualización.
-- Un código de error nuevo (`DFxxxx`) toma el siguiente libre de su tramo y entra en `docs/errores.md`.
-- **La documentación de `docs/` se actualiza en el mismo PR** que el cambio que describe (la tabla «Mantener la
-  documentación» de [docs/desarrollo.md](docs/desarrollo.md) dice qué documento toca cada cambio).
+- Everything in the code is in English: identifiers, comments, messages, logs, tests, scripts, commit messages and pull
+  requests. Comments explain why, not what.
+- Every new UI string gets its Spanish translation in `Translations/*.es.json`.
+- An extension references only `DotFoundry.Sdk`; whatever it needs is declared there.
+- The UI uses only Blazor Blueprint components; no custom HTML or CSS apart from the theme.
+- Schema changes are not destructive: `[Obsoleted]` plus an upgrade step.
+- A new error code (`DFxxxx`) takes the next free one in its range and goes into `docs/errores.md`.
+- **The documentation in `docs/` is updated in the same pull request** as the change it describes (the "Mantener la
+  documentación" table in [docs/desarrollo.md](docs/desarrollo.md) says which document each change touches).
 
 ## Pull requests
 
-- Un PR por cambio, con base `master`, y una descripción de qué cambia y cómo lo has probado.
-- Al enviar un PR aceptas que tu contribución se publique con la licencia MPL-2.0 del proyecto (o MIT-0 si es de
-  `templates/` o `tests/Fixtures/`).
-- No incluyas secretos, cadenas de conexión reales ni datos de clientes.
+- One pull request per change, based on `master`, with a description of what changes and how you tested it.
+- By submitting a pull request you agree that your contribution is published under the project's MPL-2.0 license (or
+  MIT-0 if it is in `templates/` or `tests/Fixtures/`).
+- Do not include secrets, real connection strings or customer data.

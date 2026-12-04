@@ -4,7 +4,7 @@
     <PackageId>northwind.projects</PackageId>
     <Version>1.2.0</Version>
     <Authors>Northwind</Authors>
-    <Description>Extensión de ejemplo SaaS: proyectos, tareas con dependencias en diagrama y partes de horas.</Description>
+    <Description>Sample SaaS extension: projects, tasks with dependencies in a diagram, and timesheets.</Description>
     <PackageTags>dotfoundry-extension</PackageTags>
     <IsPackable>true</IsPackable>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>

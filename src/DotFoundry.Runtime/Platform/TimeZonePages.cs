@@ -5,8 +5,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Platform;
 
 /// <summary>
-/// Una zona horaria del sistema (13/11/2026), para elegir la de un entorno o la de un usuario en *My settings*: el
-/// identificador IANA (<c>Europe/Madrid</c>) y su nombre con el desfase actual.
+/// A system time zone, used to pick an environment's or a user's zone in *My settings*: the IANA identifier
+/// (<c>Europe/Madrid</c>) and its name with the current offset.
 /// </summary>
 [Table("time_zone", Type = TableType.Virtual), Caption("Time Zone")]
 public class PlatformTimeZone : TableEntity
@@ -18,13 +18,13 @@ public class PlatformTimeZone : TableEntity
     public string Name { get; set; } = string.Empty;
 }
 
-/// <summary>Las zonas horarias del sistema, por desfase (<see cref="UserTimeZone.All"/>). Las lee cualquiera.</summary>
+/// <summary>The system time zones, by offset (<see cref="UserTimeZone.All"/>). Readable by anyone.</summary>
 public sealed class PlatformTimeZoneSource(TimeProvider time) : TableSource<PlatformTimeZone>
 {
     public override Task<IReadOnlyList<PlatformTimeZone>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<PlatformTimeZone>>([.. UserTimeZone.All.Select(z => new PlatformTimeZone { Code = z.HasIanaId ? z.Id : "UTC", Name = Describe(z, time.GetUtcNow()) })]);
 
-    /// <summary>«(UTC+01:00) Europe/Madrid»: el desfase de ahora (con el horario de verano) y el identificador.</summary>
+    /// <summary>"(UTC+01:00) Europe/Madrid": the current offset (including daylight saving time) and the identifier.</summary>
     public static string Describe(TimeZoneInfo zone, DateTimeOffset now)
     {
         var offset = zone.GetUtcOffset(now);

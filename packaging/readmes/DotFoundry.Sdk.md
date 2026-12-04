@@ -1,17 +1,17 @@
 # DotFoundry.Sdk
 
-Lo único que referencia una extensión de [DotFoundry](https://github.com/Noruka/DotFoundry), el framework de .NET 10 para construir aplicaciones de negocio con tablas, páginas y extensiones instalables: atributos (`[Table]`, `[Field]`, `[Page]`, `[TableRelation]`, `[FlowField]`…), clases base (`TableEntity`, `ListPage<T>`, `CardPage<T>`, `RoleCenter`, widgets, informes, páginas API) y contratos (`IDataContext`, `ICurrentUser`, `IPermissions`…).
+The only package a [DotFoundry](https://github.com/Noruka/DotFoundry) extension references. DotFoundry is the .NET 10 framework for building business apps with tables, pages and installable extensions. The SDK contains attributes (`[Table]`, `[Field]`, `[Page]`, `[TableRelation]`, `[FlowField]`…), base classes (`TableEntity`, `ListPage<T>`, `CardPage<T>`, `RoleCenter`, widgets, reports, API pages) and contracts (`IDataContext`, `ICurrentUser`, `IPermissions`…).
 
-El paquete trae también el analizador de Roslyn (`DF0001`…), con correcciones de un clic, y los destinos de MSBuild que incrustan las traducciones de `Translations/*.json`.
+The package also includes the Roslyn analyzer (`DF0001`…) with one-click code fixes, and the MSBuild targets that embed the translations from `Translations/*.json`.
 
-## Empezar
+## Getting started
 
 ```bash
 dotnet tool install --global DotFoundry.Tool
 dotnet dotfoundry new
 ```
 
-O a mano:
+Or manually:
 
 ```bash
 dotnet new install DotFoundry.Templates
@@ -32,10 +32,10 @@ public class Customer : TableEntity
 }
 ```
 
-`dotnet pack` produce el `.nupkg` que se instala en una instancia de DotFoundry desde *Extensions* o desde una galería NuGet.
+`dotnet pack` produces the `.nupkg` you install in a DotFoundry instance from *Extensions* or from a NuGet feed.
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

@@ -8,10 +8,10 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Versión común de los paquetes de la plataforma (DotFoundry.Sdk, el runtime y el kit de pruebas): salen juntos. -->
+    <!-- Shared version of the platform packages (DotFoundry.Sdk, the runtime and the test kit): they ship together. -->
     <DotFoundryVersion>0.1.0</DotFoundryVersion>
-    <!-- Solo se empaqueta lo que lo pide (IsPackable en su proyecto): los paquetes de la plataforma, las herramientas, la
-         plantilla y las extensiones de ejemplo. El host, la UI y las pruebas no salen como paquete. -->
+    <!-- Only projects that set IsPackable are packed: the platform packages, the tools, the template and the sample
+         extensions. The host, the UI and the tests are not packages. -->
     <IsPackable>false</IsPackable>
     <DotFoundryRepositoryUrl>https://github.com/Noruka/DotFoundry</DotFoundryRepositoryUrl>
   </PropertyGroup>

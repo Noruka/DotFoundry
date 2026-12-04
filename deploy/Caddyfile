@@ -1,6 +1,6 @@
-# Proxy de la instancia (deploy/docker-compose.caddy.yml): TLS automático y todo al host web por la red interna.
-# Caddy envía X-Forwarded-For y X-Forwarded-Proto; el host los acepta porque llegan de la red de Docker
-# (DotFoundry:Proxy:KnownNetworks, por defecto las redes privadas). Blazor Server usa WebSocket: Caddy lo pasa sin más.
+# Instance proxy (deploy/docker-compose.caddy.yml): automatic TLS, everything forwarded to the web host on the internal network.
+# Caddy sends X-Forwarded-For and X-Forwarded-Proto; the host trusts them because they come from the Docker network
+# (DotFoundry:Proxy:KnownNetworks, private networks by default). Caddy passes Blazor Server's WebSocket through as is.
 {$DOTFOUNDRY_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy web:8080

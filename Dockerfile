@@ -7,7 +7,7 @@ ARG DOTFOUNDRY_HUB=true
 COPY . .
 RUN dotnet publish src/DotFoundry.Host.Web -c Release -o /app /p:UseAppHost=false /p:DotFoundryHub=$DOTFOUNDRY_HUB
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 # The proxy (Coolify or Caddy, see deploy/) terminates TLS and forwards over HTTP; X-Forwarded-* tells the app the request was https.

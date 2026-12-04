@@ -34,6 +34,9 @@ what an extension has to do. The full list of merged pull requests is in each
 
 - The circuit reconnection notice ("Reconnecting", "Could not reconnect"...) appeared in English with the UI in
   Spanish.
+- The Platform Administrator home page hid the *Failed emails* and *Job queue errors* cues behind the latest packages
+  list and the packages chart. The six cues now sit in two rows of three above them, and a role center widget
+  that would cover one placed before it moves down instead of overlapping it.
 - The job queue pages showed their help texts and action messages in English with the UI in Spanish.
 - The company picker in the app bar refreshes as soon as a company is created, copied, renamed or deleted, in every open
   tab of the environment; a tab whose company is deleted moves to another company.

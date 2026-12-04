@@ -3,39 +3,39 @@
 EXTENSION_DESCRIPTION
 
 <!--#if (sample) -->
-Declara tablas (`Item.cs`, `ItemCategory.cs`) y páginas (`ItemPages.cs`) con atributos de C#; la
-plataforma crea el esquema y pinta la lista y la ficha. `Item.CategoryCode` es una relación (`[TableRelation]`: clave
-foránea y desplegable con búsqueda) y `ItemCategory.ItemCount` un campo calculado (`[FlowField]` + `[FlowFilter]`: una
-subconsulta, sin columna). Los métodos con `[PageAction]` de una página son sus acciones: salen en la barra de acciones
-(promocionadas) o en el menú de su área, corren en su propia transacción y reciben la selección o la fila.
+It declares tables (`Item.cs`, `ItemCategory.cs`) and pages (`ItemPages.cs`) with C# attributes; the platform creates
+the schema and renders the list and the card. `Item.CategoryCode` is a relation (`[TableRelation]`: a foreign key and a
+dropdown with search) and `ItemCategory.ItemCount` is a calculated field (`[FlowField]` + `[FlowFilter]`: a subquery,
+no column). The `[PageAction]` methods of a page are its actions: they appear in the action bar (promoted) or in their
+area's menu, run in their own transaction and receive the selection or the row.
 <!--#else -->
-La extensión empieza vacía: `Extension.cs` declara su identidad. Las tablas (clases con `[Table]` que heredan de
-`TableEntity`) y las páginas (`ListPage<T>`, `CardPage<T>`…) se declaran con atributos de C# y la plataforma crea el
-esquema y pinta la lista y la ficha. La guía está en la documentación de DotFoundry, «Extensiones».
+The extension starts empty: `Extension.cs` declares its identity. Tables (classes with `[Table]` that inherit from
+`TableEntity`) and pages (`ListPage<T>`, `CardPage<T>`…) are declared with C# attributes, and the platform creates the
+schema and renders the list and the card. The guide is in the DotFoundry documentation, "Extensiones".
 <!--#endif -->
 
 ```bash
-dotnet pack -c Release          # produce bin/Release/acme.template.EXTENSION_VERSION.nupkg
+dotnet pack -c Release          # produces bin/Release/acme.template.EXTENSION_VERSION.nupkg
 ```
 
-`dotnet build` también deja el paquete en `bin/Debug`, que es el que comprueban las pruebas.
+`dotnet build` also leaves the package in `bin/Debug`, which is the one the tests check.
 
-Sube el `.nupkg` en **Extensions** (`Ctrl+K` → Extensions) de tu entorno DotFoundry: se valida en segundo plano y, si es
-válido, se instala sin reiniciar.
+Upload the `.nupkg` on the **Extensions** page (`Ctrl+K` → Extensions) of your DotFoundry environment: it is validated
+in the background and, if valid, installed without a restart.
 
-## Pruebas
+## Tests
 
-`Acme.Template.Tests` (si creaste el proyecto sin `--tests false`) prueba la extensión con el kit `DotFoundry.Testing` y
-xUnit v3. `ModelTests` no necesita nada: comprueba que el modelo compila sin errores `DF` y que el `.nupkg` pasa la misma
-validación que en **Extensions**.
+`Acme.Template.Tests` (unless you created the project with `--tests false`) tests the extension with the
+`DotFoundry.Testing` kit and xUnit v3. `ModelTests` needs nothing: it checks that the model compiles without `DF`
+errors and that the `.nupkg` passes the same validation as on **Extensions**.
 <!--#if (sample) -->
-`ItemTests` instala la extensión en una plataforma de verdad, con una base de datos
-nueva por clase de pruebas en el PostgreSQL de `DOTFOUNDRY_TEST_PG` (una conexión que pueda crear bases de datos), y usa
-las páginas como una persona: abre la ficha, rellena campos (cada uno se valida al salir, como en la web), ejecuta
-acciones de la lista y comprueba lo guardado.
+`ItemTests` installs the extension on a real platform, with a fresh database per test class in the PostgreSQL given by
+`DOTFOUNDRY_TEST_PG` (a connection that can create databases), and uses the pages the way a person would: it opens the
+card, fills in fields (each one is validated on leaving it, as in the web UI), runs list actions and checks what was
+saved.
 <!--#else -->
-Las pruebas con base de datos (una clase que hereda de `DotFoundryTestEnvironment`, en el PostgreSQL de `DOTFOUNDRY_TEST_PG`)
-se añaden cuando la extensión tenga tablas y páginas.
+Database tests (a class that inherits from `DotFoundryTestEnvironment`, on the PostgreSQL given by `DOTFOUNDRY_TEST_PG`)
+can be added once the extension has tables and pages.
 <!--#endif -->
 
 ```bash
@@ -43,28 +43,27 @@ export DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres"
 dotnet test --project Acme.Template.Tests
 ```
 
-Sin `DOTFOUNDRY_TEST_PG`, las pruebas con base de datos se saltan (`DF0300`) y las del modelo se ejecutan igual. La guía
-completa del kit (sesiones con usuario y permisos, reloj, servicios sustituidos, jobs, eventos y los códigos
-`DF0300`–`DF0309`) está en la documentación de DotFoundry, «Pruebas de extensiones».
+Without `DOTFOUNDRY_TEST_PG`, the database tests are skipped (`DF0300`) and the model tests still run. The full guide
+to the kit (sessions with a user and permissions, clock, replaced services, jobs, events and the codes
+`DF0300`–`DF0309`) is in the DotFoundry documentation, "Pruebas de extensiones" (in Spanish).
 
-## Traducciones
+## Translations
 
-Los textos se escriben en inglés y ese texto es la clave de la traducción: los captions de tablas, campos, páginas y
-acciones, los grupos y ayudas de las páginas y los mensajes. Cada idioma es un fichero
-`Translations/{Ensamblado}.{idioma}.json` (aquí `Translations/Acme.Template.es.json`), un objeto plano
-`{ "texto en inglés": "traducción" }`; el paquete `DotFoundry.Sdk` lo incrusta en el ensamblado sin tocar el
-`.csproj`. Lo que falta sale en inglés.
+Texts are written in English, and that English text is the translation key: captions of tables, fields, pages and
+actions, page groups and tooltips, and messages. Each language is a file `Translations/{Assembly}.{language}.json`
+(here `Translations/Acme.Template.es.json`), a flat object `{ "English text": "translation" }`; the `DotFoundry.Sdk`
+package embeds it in the assembly without touching the `.csproj`. Anything missing is shown in English.
 
-Los captions y los textos de las páginas se traducen solos desde los metadatos. Los mensajes (excepciones, avisos de
-las acciones) pasan por `T("…", args)` con `using static DotFoundry.Globalization.Translations;`, con huecos `{0}` en
-lugar de interpolación: `T("Item {0} is blocked.", item.No)`.
+Captions and page texts are translated automatically from the metadata. Messages (exceptions, action notifications)
+go through `T("…", args)` with `using static DotFoundry.Globalization.Translations;`, using `{0}` placeholders instead
+of string interpolation: `T("Item {0} is blocked.", item.No)`.
 
-La herramienta del SDK `dotfoundry-translations` (dotnet tool, en `tools/DotFoundry.Translations`) genera o actualiza el
-fichero a partir del ensamblado compilado y de las llamadas a `T`, conservando lo ya traducido; con `--check` no
-escribe nada y falla si queda algún texto sin traducir:
+The SDK tool `dotfoundry-translations` (a dotnet tool, package `DotFoundry.Translations`) creates or updates the file
+from the compiled assembly and the `T` calls, keeping existing translations; with `--check` it writes nothing and fails
+if any text is left untranslated:
 
 ```bash
 dotnet build
-dotfoundry-translations . --lang es           # añade los textos nuevos con el valor vacío
-dotfoundry-translations . --lang es --check   # para la compilación o las pruebas
+dotfoundry-translations . --lang es           # adds new texts with an empty value
+dotfoundry-translations . --lang es --check   # for the build or the tests
 ```

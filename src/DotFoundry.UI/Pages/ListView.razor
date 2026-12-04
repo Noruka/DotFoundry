@@ -43,7 +43,7 @@
    OnLeavingAsync). *@
 @if (!Picking)
 {
-    <NavigationLock ConfirmExternalNavigation="@(_modified.Count > 0 || _touched.Count > 0)" />
+    <NavigationLock ConfirmExternalNavigation="@HasPendingChanges" />
 }
 @if (_personalizing)
 {
@@ -643,6 +643,8 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _rendered?.TrySetResult();
+        _rendered = null;
         if (_focusSearch && _searchInput is { } input)
         {
             _focusSearch = false;
@@ -1025,7 +1027,29 @@ else
     private async Task<bool> HostSavedAsync() => Host is null || await Host.EnsureSavedAsync();
 
     /// <summary>Before an action, the header (in a subpage) and the changed or new rows are written.</summary>
-    private async Task<bool> SaveBeforeActionAsync() => await HostSavedAsync() && await LeaveLinesAsync(except: null);
+    private async Task<bool> SaveBeforeActionAsync()
+    {
+        var hadPending = HasPendingChanges;
+        if (!await HostSavedAsync() || !await LeaveLinesAsync(except: null)) return false;
+        if (hadPending) await LeavePromptRenderedAsync();
+        return true;
+    }
+
+    private bool HasPendingChanges => _modified.Count > 0 || _touched.Count > 0;
+
+    private TaskCompletionSource? _rendered;
+
+    /// <summary>
+    /// Waits until the browser has the render without pending changes. NavigationLock arms and disarms the browser's
+    /// leave prompt only after a render reaches the browser, so an action that reloads the page right after saving
+    /// (Hyperlink) would still get the prompt.
+    /// </summary>
+    private async Task LeavePromptRenderedAsync()
+    {
+        var rendered = _rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        StateHasChanged();
+        await Task.WhenAny(rendered.Task, Task.Delay(2000));
+    }
 
     // ---- Inline insert (DelayedInsert) ----
 

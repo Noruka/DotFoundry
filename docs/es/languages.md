@@ -15,7 +15,8 @@ escribe el usuario, datos de partida) no se traducen.
   navegador). `UserService.SetCultureAsync` valida contra `UserCultures.Languages` (`en`, `es`) y `UserCultures.Regions`.
 - Viajan en la cookie de cultura de ASP.NET Core (`.AspNetCore.Culture`, `c=es-ES|uic=es`). La escribe
   `UserCultures.Apply` al iniciar sesión (`/account/signin`) y con la acción «Apply» de «My settings» (recarga completa
-  a `/account/culture?returnUrl=…`, porque un circuito no puede escribir cookies). Sin preferencias se borra la cookie.
+  a través de `/account/culture`, porque un circuito no puede escribir cookies; vuelve a `returnUrl` o, sin él, a la
+  página que enlazó, así que «Apply» se queda en «My settings»). Sin preferencias se borra la cookie.
 - `app.UseDotFoundryLocalization()` (antes del enrutado) aplica, por orden: la cookie, el `Accept-Language` del navegador
   y, por último, `DotFoundry:Culture` (por defecto `en-US`; en un despliegue `DotFoundry__Culture`). El circuito de Blazor toma
   la cultura de la petición que lo abre: `CultureInfo.CurrentUICulture` es el idioma y `CurrentCulture` la región.

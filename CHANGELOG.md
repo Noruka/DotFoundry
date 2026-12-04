@@ -27,6 +27,8 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ### Fixed
 
+- "Apply" in "My settings" reloads "My settings" itself instead of going home, and an action that reloads the page
+  after saving pending changes no longer makes the browser ask whether to leave the page.
 - The job queue pages showed their help texts and action messages in English with the UI in Spanish.
 - The company picker in the app bar refreshes as soon as a company is created, copied, renamed or deleted, in every open
   tab of the environment; a tab whose company is deleted moves to another company.

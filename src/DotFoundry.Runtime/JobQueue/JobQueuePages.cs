@@ -39,15 +39,15 @@ public class JobQueueEntryList : ListPage<JobQueueEntry>
     [PageAction("Set Status to Ready", Icon = "play", Promoted = true, Permission = "Modify",
         Tooltip = "Checks the selected entries and puts them in the queue, from their next run.")]
     public Task Ready(IQueryable<JobQueueEntry> selected, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
-        => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.SetReadyAsync(id, cancellationToken), "{0} entr(ies) set to ready.");
+        => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.SetReadyAsync(id, cancellationToken), count => T("{0} entr(ies) set to ready.", count));
 
     [PageAction("Set On Hold", Icon = "pause", Promoted = true, Permission = "Modify", Tooltip = "The selected entries do not run until they are set to ready again.")]
     public Task OnHold(IQueryable<JobQueueEntry> selected, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
-        => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.SetOnHoldAsync(id, cancellationToken), "{0} entr(ies) set on hold.");
+        => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.SetOnHoldAsync(id, cancellationToken), count => T("{0} entr(ies) set on hold.", count));
 
     [PageAction("Run Once Now", Icon = "zap", Permission = "Modify", Tooltip = "Runs the selected entries once, now, without changing their schedule.")]
     public Task RunNow(IQueryable<JobQueueEntry> selected, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
-        => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.RunNowAsync(id, cancellationToken), "{0} entr(ies) queued to run now.");
+        => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.RunNowAsync(id, cancellationToken), count => T("{0} entr(ies) queued to run now.", count));
 
     [PageAction("Log Entries", Icon = "scroll-text", Area = ActionArea.Navigation, Promoted = true, Tooltip = "Every run of the entry, newest first.")]
     public void Log(JobQueueEntry entry, ActionContext<JobQueueEntry> context) => JobQueueActions.Log(entry, context);
@@ -97,15 +97,15 @@ public class JobQueueEntryCard : CardPage<JobQueueEntry>
     [PageAction("Set Status to Ready", Icon = "play", Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning),
         Tooltip = "Checks the entry and puts it in the queue, from its next run.")]
     public Task Ready(JobQueueEntry entry, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
-        => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.SetReadyAsync(id, cancellationToken), "The entry is ready.");
+        => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.SetReadyAsync(id, cancellationToken), T("The entry is ready."));
 
     [PageAction("Set On Hold", Icon = "pause", Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning), Tooltip = "The entry does not run until it is set to ready again.")]
     public Task OnHold(JobQueueEntry entry, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
-        => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.SetOnHoldAsync(id, cancellationToken), "The entry is on hold.");
+        => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.SetOnHoldAsync(id, cancellationToken), T("The entry is on hold."));
 
     [PageAction("Run Once Now", Icon = "zap", Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning), Tooltip = "Runs the entry once, now, without changing its schedule.")]
     public Task RunNow(JobQueueEntry entry, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
-        => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.RunNowAsync(id, cancellationToken), "The entry will run in a moment.");
+        => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.RunNowAsync(id, cancellationToken), T("The entry will run in a moment."));
 
     [PageAction("Add declared parameters", Icon = "list-plus", Permission = "Modify", Enabled = nameof(NotRunning),
         Tooltip = "Adds the parameters the job declares that the entry does not have yet, empty.")]
@@ -215,19 +215,19 @@ public class JobQueueCategoryList : ListPage<JobQueueCategory>
 internal static class JobQueueActions
 {
     /// <summary>Runs the operation on each selected row, as <see cref="IJobQueue"/>; an error on one stops all (rolled back).</summary>
-    public static async Task ForEachAsync(IQueryable<JobQueueEntry> selected, ActionContext context, IServiceProvider services, Func<IJobQueue, Guid, Task> action, string done)
+    public static async Task ForEachAsync(IQueryable<JobQueueEntry> selected, ActionContext context, IServiceProvider services, Func<IJobQueue, Guid, Task> action, Func<int, string> done)
     {
         var queue = new JobQueueService(ExtensionExecution.Required.Db, services);
         var ids = selected.Select(e => e.Id).ToList();
         foreach (var id in ids)
             await action(queue, id);
-        context.Message(T(done, ids.Count));
+        context.Message(done(ids.Count));
     }
 
     public static async Task OneAsync(JobQueueEntry entry, ActionContext context, IServiceProvider services, Func<IJobQueue, Guid, Task> action, string done)
     {
         await action(new JobQueueService(ExtensionExecution.Required.Db, services), entry.Id);
-        context.Message(T(done));
+        context.Message(done);
     }
 
     public static void Log(JobQueueEntry entry, ActionContext context)

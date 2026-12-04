@@ -114,6 +114,12 @@ user types, starter data) is not translated.
 The five Northwind samples, Acme.Customers, Fabrikam.Vehicles and the `dotnet new dotfoundry-extension` template ship their
 Spanish translation; the tests check that none of their captions is missing.
 
+The platform itself is checked the same way: `PlatformTranslationsTests` collects every text of the system extensions
+(captions, enum values, actions, layout texts and help texts) and every literal message passed to `T` under `src/`, and
+fails if any of them has no Spanish translation in a `Translations/*.es.json` of `src/`. A message must reach `T` as a
+literal for the check (and the tool) to find it: pass `count => T("{0} entries.", count)`, not the text in a variable.
+The tool and the test share the collection (`DotFoundry.Metadata.TranslatableTexts`).
+
 ## Out of scope
 
 Data texts (per-record translations), right-to-left languages, reports

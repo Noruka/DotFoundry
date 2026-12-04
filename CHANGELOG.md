@@ -23,6 +23,8 @@ what an extension has to do. The full list of merged pull requests is in each
 ### Fixed
 
 - The job queue pages showed their help texts and action messages in English with the UI in Spanish.
+- The company picker in the app bar refreshes as soon as a company is created, copied, renamed or deleted, in every open
+  tab of the environment; a tab whose company is deleted moves to another company.
 
 ## [0.1.1] - 2026-12-04
 

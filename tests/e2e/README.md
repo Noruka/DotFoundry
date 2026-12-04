@@ -43,6 +43,9 @@ console error or 4xx/5xx response.
   customer's sandbox lives at `/{guid}/{environment}/`) and delete them (unique names per run). It also copies the
   *Second* company with "Copy", waits for it to go from *Copying* to *Active*, opens the copy with its customers and
   deletes it.
+- `company-picker.mjs`: the app bar's company picker follows company changes without a reload, in the tab that makes
+  them and in another tab: a company created, its display name changed and the company deleted; the tab whose company
+  was deleted moves to another one (creates and deletes its own company).
 - `components.mjs`: declarative Blueprint controls. The customer card in FastTabs (collapsed groups with a summary of
   promoted fields, *Show more*, descriptions and help texts), the new editors (button group, radio, mask, time, tags,
   stars, slider, stepper, multi-select, checkbox, color, rich text, image), styled badges and links in the list, the
@@ -239,6 +242,7 @@ npm run components   # creates and deletes its own customer
 npm run actionbar   # action bar in list, card, ListPart and as a reader
 npm run auth    # leaves a test permission set, role, user and client
 npm run environments   # multi-company and environment pages; screenshots admin-*.png, companies-*.png
+npm run company-picker   # company picker of two tabs; creates and deletes its own company
 npm run admincenter   # admin center: super administrator and owner; leaves an owner-… user
 npm run jobs   # after environments.mjs: platform jobs outside the environment
 npm run extensibility   # after extensions.mjs (Fabrikam installed); screenshots 7*-*.png

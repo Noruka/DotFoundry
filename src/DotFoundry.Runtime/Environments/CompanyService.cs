@@ -30,6 +30,7 @@ public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory,
             throw new PlatformException(T("A company named '{0}' already exists in this environment.", name));
         scope.Context.Add(company);
         await scope.CompleteAsync(cancellationToken);
+        session.Current.NotifyCompaniesChanged();
         // Per-company install steps of all extensions in the environment (initial data, setup).
         await lifecycles.CompanyCreatedAsync(session.Current, name, cancellationToken);
         return company;
@@ -51,7 +52,20 @@ public sealed class CompanyService(IDbContextFactory<PlatformDbContext> factory,
             deleted += await context.Query(table).Where(e => e.CompanyName == name).ExecuteDeleteAsync(cancellationToken);
         context.Remove(company);
         await scope.CompleteAsync(cancellationToken);
+        session.Current.NotifyCompaniesChanged();
         return deleted;
+    }
+
+    /// <summary>Changes the display name (the key name cannot change: every per-company row carries it).</summary>
+    public async Task<Company> RenameAsync(string name, string? displayName, CancellationToken cancellationToken = default)
+    {
+        await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);
+        var company = await scope.Context.Set<Company>().FirstOrDefaultAsync(c => c.Name == name, cancellationToken)
+            ?? throw new PlatformException(T("Company '{0}' does not exist.", name));
+        company.DisplayName = string.IsNullOrWhiteSpace(displayName) ? company.Name : displayName.Trim();
+        await scope.CompleteAsync(cancellationToken);
+        session.Current.NotifyCompaniesChanged();
+        return company;
     }
 
     /// <summary>The company a session enters with: the requested one if it exists; otherwise the environment's first; null if there is none.</summary>

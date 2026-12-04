@@ -1,0 +1,23 @@
+# Changelog
+
+Notable changes to the DotFoundry packages and host. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
+Until 1.0, a minor version may contain breaking SDK changes; they are always listed under **Changed** or **Removed** with
+what an extension has to do. The full list of merged pull requests is in each
+[GitHub release](https://github.com/Noruka/DotFoundry/releases).
+
+## [Unreleased]
+
+### Added
+
+- Continuous integration: build, tests against PostgreSQL 18 and packing on every pull request and push to `master`.
+- Signed build provenance for the published packages (`gh attestation verify <package> --repo Noruka/DotFoundry`).
+- Code of conduct, issue and pull request templates, Dependabot version updates and OpenSSF Scorecard.
+
+## [0.1.0] - 2026-12-04
+
+First public release: the framework, the host, the extension SDK with its analyzer, the test kit, the `dotnet new`
+template, the `dotnet dotfoundry` tool and the translations tool, published on nuget.org.
+
+[Unreleased]: https://github.com/Noruka/DotFoundry/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Noruka/DotFoundry/releases/tag/v0.1.0

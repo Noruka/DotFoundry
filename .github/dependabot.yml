@@ -1,0 +1,44 @@
+# Weekly version updates. Security updates are enabled in the repository settings and arrive as soon as an
+# advisory is published.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      aspire:
+        patterns: ['Aspire.*']
+      aspnetcore-and-efcore:
+        patterns: ['Microsoft.AspNetCore.*', 'Microsoft.EntityFrameworkCore*', 'Microsoft.Extensions.*', 'Npgsql*']
+      opentelemetry:
+        patterns: ['OpenTelemetry*']
+      openiddict:
+        patterns: ['OpenIddict*']
+      test-tools:
+        patterns: ['xunit*', 'Microsoft.NET.Test.Sdk', 'Microsoft.Testing.*', 'coverlet*']
+    ignore:
+      # PDFsharp and MigraDoc 6.5+ are AGPL; stay on 6.2.x (see THIRD-PARTY-NOTICES.md).
+      - dependency-name: 'PDFsharp*'
+        versions: ['>= 6.3.0']
+      # Vendored in packages/hub; updated by hand.
+      - dependency-name: 'Dynasoft.Hub.Sdk.*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

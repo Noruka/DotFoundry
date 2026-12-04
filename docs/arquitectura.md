@@ -7,7 +7,7 @@ ventas, tickets…) lo aportan las extensiones.
 
 ## Nombre y marca
 
-Decisiones de Shiruka (25/11/2026), al pasar de WebKit/NetPlatform a DotFoundry. Ese mismo día el nombre fue antes
+Decisiones (25/11/2026), al pasar de WebKit/NetPlatform a DotFoundry. Ese mismo día el nombre fue antes
 NetForja y luego NetForge; NetForge se descartó porque ya hay en NuGet otro producto de .NET con ese nombre (paquetes
 `NetForge.*` y la orden `dotnet netforge`). Los paquetes `DotFoundry.*` estaban libres:
 
@@ -28,7 +28,7 @@ NetForja y luego NetForge; NetForge se descartó porque ya hay en NuGet otro pro
 
 ## Ideas que guían el diseño
 
-Decisiones de Shiruka (10/10/2026) que explican la forma de todo lo demás:
+Decisiones (10/10/2026) que explican la forma de todo lo demás:
 
 - **Sin lenguaje propio.** Las extensiones se escriben en C# y consultan con EF Core y LINQ. No hay una API de
   registros aparte (nada de `SetRange`, `FindSet` ni `Init`); solo `Validate`, `TestField`, los ganchos `OnInsert`, `OnModify`,
@@ -101,7 +101,7 @@ graph TD
 
 Las versiones se fijan en `Directory.Packages.props` (gestión central de paquetes). `DotFoundry.Sdk`, `DotFoundry.Metadata`,
 `DotFoundry.Data`, `DotFoundry.ControlPlane`, `DotFoundry.Runtime`, `DotFoundry.Security` y `DotFoundry.Testing` se empaquetan como NuGet con
-la misma versión, `DotFoundryVersion` de `Directory.Build.props` (Shiruka, 13/11/2026): una extensión referencia solo el SDK
+la misma versión, `DotFoundryVersion` de `Directory.Build.props` (13/11/2026): una extensión referencia solo el SDK
 y su proyecto de pruebas, el kit, que trae el resto.
 
 ## Arranque del host

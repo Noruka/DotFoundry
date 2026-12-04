@@ -1,5 +1,7 @@
 # DotFoundry
 
+[![CI](https://github.com/Noruka/DotFoundry/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Noruka/DotFoundry/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Noruka/DotFoundry/badge)](https://scorecard.dev/viewer/?uri=github.com/Noruka/DotFoundry)
 [![Latest release](https://img.shields.io/github/v/release/Noruka/DotFoundry?label=release)](https://github.com/Noruka/DotFoundry/releases/latest)
 [![DotFoundry.Sdk on NuGet](https://img.shields.io/nuget/v/DotFoundry.Sdk?label=DotFoundry.Sdk)](https://www.nuget.org/packages/DotFoundry.Sdk)
 [![DotFoundry.Sdk downloads](https://img.shields.io/nuget/dt/DotFoundry.Sdk?label=downloads)](https://www.nuget.org/packages/DotFoundry.Sdk)
@@ -24,7 +26,7 @@ A framework for building business applications in C# and .NET 10, based on table
 | [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) | Sample extensions (Acme, Fabrikam and five Northwind SaaS apps) built only on the NuGet packages |
 | [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template) | GitHub template repository to start a new extension |
 
-Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); to report a security issue, see [SECURITY.md](SECURITY.md).
+Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); to report a security issue, see [SECURITY.md](SECURITY.md). Changes between versions are in [CHANGELOG.md](CHANGELOG.md); contributors follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Getting started
 

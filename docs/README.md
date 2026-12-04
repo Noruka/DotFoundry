@@ -5,7 +5,7 @@ negocio deprisa en C# y .NET 10 (es una plataforma, no un ERP): un desarrollador
 plataforma pone el resto (esquema en PostgreSQL 18 con EF Core, interfaz con Blazor Blueprint, instalación de extensiones
 en caliente, jobs con Hangfire, entornos y empresas, seguridad).
 
-Toda la documentación está en español; el código y los nombres, en inglés. Las decisiones de Shiruka van fechadas.
+Toda la documentación está en español; el código y los nombres, en inglés. Las decisiones van fechadas.
 
 ## Por dónde empezar
 
@@ -91,5 +91,5 @@ Otros documentos fuera de `docs/`: [`README.md`](../README.md) (presentación y 
 
 ## Mantenimiento
 
-La documentación se actualiza **en el mismo PR** que el cambio que describe (Shiruka, 12/10/2026). La regla y la lista de
+La documentación se actualiza **en el mismo PR** que el cambio que describe (12/10/2026). La regla y la lista de
 qué documento toca cada tipo de cambio están en [desarrollo.md](desarrollo.md#mantener-la-documentación) y en `CLAUDE.md`.

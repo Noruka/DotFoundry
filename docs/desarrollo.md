@@ -9,8 +9,8 @@ Cómo compilar, ejecutar y probar el repositorio, las convenciones del código y
 - Node 22 solo para recompilar Tailwind (`tools/tailwind`) y para los recorridos de Playwright (`tests/e2e`).
 
 En una sesión de Claude Code en la nube, `.claude/hooks/session-start.sh` instala el SDK, restaura `DotFoundry.slnx`,
-arranca un PostgreSQL local en el puerto 5432 (datos en `/tmp/dotfoundry-pg`) y exporta `DOTFOUNDRY_TEST_PG`. En el ordenador de
-Shiruka no hace nada.
+arranca un PostgreSQL local en el puerto 5432 (datos en `/tmp/dotfoundry-pg`) y exporta `DOTFOUNDRY_TEST_PG`. Fuera de la nube no
+hace nada.
 
 ## Ejecutar
 
@@ -79,7 +79,7 @@ Los datos de partida por `psql` van en la base del entorno por defecto (`dotfoun
 
 Las reglas completas están en [`CLAUDE.md`](../CLAUDE.md). Las principales:
 
-- Código y nombres en inglés; comentarios, documentación, textos de interfaz y mensajes de commit en español.
+- Todo lo del repositorio en inglés (código, comentarios, mensajes, pruebas, scripts, workflows, commits y PR) salvo `docs/`, que sigue en español; los textos de interfaz se escriben en inglés con su traducción en `Translations/*.es.json`.
 - Una extensión solo referencia `DotFoundry.Sdk`: lo que necesite se declara ahí como atributo, clase base o interfaz.
 - Nombres físicos en snake_case; sin ids numéricos; sin migraciones escritas a mano; sin una API de registros aparte de EF Core.
 - `UnitOfWorkScope` alrededor de cada acción, nunca un `DbContext` por circuito.
@@ -89,15 +89,15 @@ Las reglas completas están en [`CLAUDE.md`](../CLAUDE.md). Las principales:
 
 ## Flujo de trabajo
 
-- Sin CI en GitHub (Shiruka, 10/10/2026): las pruebas se ejecutan en el entorno de desarrollo antes de subir. El único workflow es el de publicación (`publish.yml`), que solo corre al etiquetar una versión (ver «Publicar los paquetes»).
+- CI en GitHub (04/12/2026, al abrir el código): cada PR y cada push a `master` compilan, pasan las pruebas y empaquetan (ver «Calidad y seguridad del repositorio»). Las pruebas se siguen ejecutando en local antes de subir; los recorridos de `tests/e2e` no corren en CI.
 - Los desarrollos grandes van en **un solo PR** contra `master`.
-- El despliegue no es automático al fusionar: la instancia de Shiruka se redespliega en Coolify cuando lo pide
+- El despliegue no es automático al fusionar: la instancia del proyecto se redespliega en Coolify cuando hace falta
   ([despliegue.md](despliegue.md)); cada instancia propia se actualiza a mano ([autoalojamiento.md](autoalojamiento.md)).
 - Contribuciones de fuera: [CONTRIBUTING.md](../CONTRIBUTING.md); fallos de seguridad, [SECURITY.md](../SECURITY.md).
 
 ## Publicar los paquetes
 
-Licencia y metadatos (Shiruka, 03/12/2026: código abierto con MPL-2.0). El código del repositorio es MPL-2.0 (`LICENSE`);
+Licencia y metadatos (03/12/2026: código abierto con MPL-2.0). El código del repositorio es MPL-2.0 (`LICENSE`);
 `templates/` y `tests/Fixtures/` son MIT-0 (su propio `LICENSE`), como los repositorios DotFoundry-samples y DotFoundry-extension-template, para que lo que genera la plantilla o se copia de un ejemplo sea
 de quien lo usa. Los avisos de terceros están en `THIRD-PARTY-NOTICES.md`: una dependencia nueva se añade allí con su
 licencia, y una que cambie de licencia al subir de versión se queda en la última compatible (como PDFsharp-MigraDoc 6.2.x).
@@ -119,7 +119,7 @@ etiquetas, símbolos `.snupkg`) los pone `Directory.Build.targets` a todo paquet
 README de cada uno es `packaging/readmes/<id>.md`: un paquete nuevo necesita el suyo o `dotnet pack` falla. Las muestras
 llevan MIT-0 y el repositorio. El `.csproj` solo pone `PackageId`, `Description` e `IsPackable`.
 
-### Tres repositorios (Shiruka, 04/12/2026)
+### Tres repositorios (04/12/2026)
 
 | Repositorio | Contenido | Referencia a DotFoundry |
 | --- | --- | --- |
@@ -133,8 +133,8 @@ repositorios empezaron sin historial: el de desarrollo anterior no se publica.
 
 ### Sacar una versión
 
-La publica el workflow `.github/workflows/publish.yml` al subir una etiqueta `v<versión>`. No es CI: no corre en cada
-push ni en los PR (sigue sin haber CI), solo al etiquetar. Comprueba que la etiqueta coincide con `DotFoundryVersion`,
+La publica el workflow `.github/workflows/publish.yml` al subir una etiqueta `v<versión>` (los PR y los push a `master`
+pasan por `ci.yml`). Comprueba que la etiqueta coincide con `DotFoundryVersion`,
 ejecuta las pruebas contra un PostgreSQL 18 de servicio, empaqueta en modo publicación (`-p:DotFoundryRelease=true`, que
 activa la compilación determinista de Source Link), sube los paquetes a nuget.org (la plataforma primero; `--skip-duplicate`
 deja repetir el workflow) y crea la versión de GitHub con los `.nupkg` adjuntos y notas generadas (*prerelease* si la
@@ -144,11 +144,13 @@ y volver a crearla sobre el `master` corregido) o publicar otra versión.
 
 1. Sube `DotFoundryVersion` en `Directory.Build.props` y el `defaultValue` de `dotfoundryVersion` en
    `templates/DotFoundry.Extension/.template.config/template.json` (empaquetar la plantilla falla si no coinciden), en un PR.
+   En el mismo PR, `CHANGELOG.md`: lo de *Unreleased* pasa a una sección con la versión y la fecha, y se añade su enlace
+   de comparación al final.
 2. Ya fusionado, etiqueta `master`: `git tag v0.2.0 && git push origin v0.2.0`.
 3. Cuando los paquetes estén en nuget.org (unos minutos tras subirlos), en DotFoundry-samples sube `DotFoundryVersion`
    y copia los cambios de `tests/Fixtures/`; en DotFoundry-extension-template, si la plantilla cambió, regenérala con
-   `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` y conserva `README.md` (su cabecera), `rename.sh`
-   y `LICENSE`.
+   `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` y conserva `README.md` (su cabecera), `rename.sh`,
+   `LICENSE` y `.github/`.
 
 Para comprobar los paquetes en local antes de etiquetar, empaqueta como el workflow:
 
@@ -168,7 +170,7 @@ con esa versión; bórralo antes de probar el publicado.
 ### Trusted Publishing en nuget.org
 
 El workflow no usa ninguna API key guardada: pide un token OIDC a GitHub (`permissions: id-token: write`) y la acción
-`NuGet/login@v1` lo cambia en nuget.org por una clave temporal (una hora) que solo vale para ese push. Lo que hay que
+`NuGet/login` lo cambia en nuget.org por una clave temporal (una hora) que solo vale para ese push. Lo que hay que
 configurar una vez, fuera del repositorio:
 
 1. En nuget.org, menú de usuario → **Trusted Publishing** → nueva política: propietario de los paquetes = la cuenta de
@@ -183,9 +185,29 @@ Los ids `DotFoundry.*` se reservan en nuget.org como prefijo de la cuenta que pu
 correo a account@nuget.org con el nombre de la cuenta y el prefijo `DotFoundry.`. Así ningún tercero publica paquetes con
 ese prefijo, y los nuestros salen con la marca de verificado.
 
+## Calidad y seguridad del repositorio
+
+Prácticas de repositorio de código abierto (04/12/2026, revisadas contra los estándares de comunidad de GitHub y OpenSSF
+Scorecard):
+
+| Qué | Dónde | Notas |
+| --- | --- | --- |
+| CI | `.github/workflows/ci.yml` | En cada PR y push a `master`: compila `DotFoundry.Host.Web`, pasa `tests/DotFoundry.Tests` contra un PostgreSQL 18 de servicio y empaqueta lo mismo que `publish.yml`. El AppHost de Aspire no se compila (sus avisos de seguridad son errores al restaurar). El check *Build and test* es obligatorio en el ruleset de `master`. |
+| Publicación | `.github/workflows/publish.yml` | Ver «Sacar una versión». Además de subir los paquetes, firma su procedencia (`actions/attest-build-provenance`): `gh attestation verify DotFoundry.Sdk.0.2.0.nupkg --repo Noruka/DotFoundry` comprueba que salió de este repositorio y de qué commit. |
+| Scorecard | `.github/workflows/scorecard.yml` | Cada push a `master` y cada lunes; resultados en la pestaña *Security* y en el badge del README. |
+| Dependencias | `.github/dependabot.yml` | PR semanales de NuGet (agrupados por familia), acciones y Docker. PDFsharp-MigraDoc se queda en 6.2.x (la 6.5 es AGPL) y el SDK de Dynasoft Hub se actualiza a mano en `packages/hub`. |
+| Acciones | todos los workflows | Fijadas por SHA con la versión en un comentario (Dependabot las actualiza); permisos por defecto de solo lectura y los de escritura solo en el job que los necesita; `persist-credentials: false` en el checkout; ningún secreto interpolado dentro de un `run`. |
+| Comunidad | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/CODEOWNERS` | Las vulnerabilidades, por el reporte privado de GitHub; las preguntas, en Discussions. |
+| Cambios por versión | `CHANGELOG.md` y `.github/release.yml` | El CHANGELOG lleva lo que afecta a quien usa el SDK o monta una instancia; las notas generadas de cada versión de GitHub agrupan los PR por etiqueta. |
+
+Los repositorios DotFoundry-samples y DotFoundry-extension-template tienen su propio `ci.yml` (compilan y prueban contra
+el paquete publicado) y su `dependabot.yml`. En el repositorio plantilla, todo `.github/` se copia a los repositorios que
+se crean con *Use this template*, así que allí solo hay lo que le sirve también a una extensión nueva; al regenerarlo
+(ver «Sacar una versión»), conserva `.github/`.
+
 ## Mantener la documentación
 
-Regla (Shiruka, 12/10/2026): **todo PR que cambie el comportamiento, la arquitectura, el SDK, el esquema, la
+Regla (12/10/2026): **todo PR que cambie el comportamiento, la arquitectura, el SDK, el esquema, la
 configuración o la interfaz actualiza la documentación en el mismo PR.** Un PR sin cambios de documentación tiene que poder
 justificar que no los necesita (una corrección interna que no cambia nada visible ni ninguna API).
 
@@ -215,11 +237,12 @@ Qué documento toca cada cambio:
 | Paquete NuGet nuevo, licencia, dependencia de terceros | «Publicar los paquetes» de este documento, `packaging/readmes/` y `THIRD-PARTY-NOTICES.md` |
 | Cómo se monta o actualiza una instancia propia (compose, proxy, copias) | [autoalojamiento.md](autoalojamiento.md) |
 | Kit de pruebas para extensiones (`DotFoundry.Testing`) | [pruebas-extensiones.md](pruebas-extensiones.md) |
-| Decisión de Shiruka que cambia una regla | `CLAUDE.md`, con fecha, y el documento del área |
+| Decisión que cambia una regla | `CLAUDE.md`, con fecha, y el documento del área |
 | Hito de la hoja de ruta | [`README.md`](../README.md) |
+| Cambio que rompe el SDK o algo que el usuario de una instancia nota | `CHANGELOG.md`, sección *Unreleased* |
 | Extensión de ejemplo nueva, o un hueco de la lista de ejemplos que el framework ya cubre | [ejemplos.md](ejemplos.md) |
 
-Estilo: en español, frases completas, decisiones fechadas («Shiruka, 12/10/2026»), nombres de tipos y archivos entre
+Estilo: en español, frases completas, decisiones fechadas («12/10/2026»), nombres de tipos y archivos entre
 comillas invertidas tal como están en el código, y enlaces entre documentos en vez de repetir. Si un documento deja de ser
 verdad, se corrige o se borra la parte vieja; no se añaden notas de «antes era así» salvo que expliquen una decisión.
 Un documento nuevo se enlaza desde el índice [docs/README.md](README.md).

@@ -6,7 +6,7 @@ carga dos veces) con componentes de **Blazor Blueprint 4.1**. Vive en la bibliot
 
 ## Reglas de la interfaz
 
-Decisiones de Shiruka (10/10/2026), también en `CLAUDE.md`:
+Decisiones (10/10/2026), también en `CLAUDE.md`:
 
 - **Solo componentes de Blazor Blueprint (`Bb*`)**, usados como dice su documentación (el MCP de Blueprint es la fuente de
   verdad). Nada de HTML ni CSS propio: texto con `BbTypography*`, listas con `BbItem*`, barras con `BbButtonGroup`,
@@ -16,7 +16,7 @@ Decisiones de Shiruka (10/10/2026), también en `CLAUDE.md`:
   OKLCH, compatible con tweakcn; se carga antes de `blazorblueprint.css`) y `wwwroot/css/app.css` (utilidades de
   Tailwind compiladas; se carga después para que la capa `utilities` gane a `bb-utilities`). Única excepción aceptada: la
   hoja estructural de Z.Blazor.Diagrams (ver [Diagramas](#diagramas)). La vista previa del PDF de un informe va en un
-  `iframe` (Shiruka, 19/10/2026; ver [Informes](#informes)).
+  `iframe` (19/10/2026; ver [Informes](#informes)).
 - Las clases `bb:` son internas de la librería y no se usan en el marcado de la app. Para cambiar el aspecto se cambian
   las variables del tema, no los componentes.
 - **Toda la anchura de la pantalla**: ni el shell ni las páginas llevan `max-w-*`.
@@ -79,7 +79,7 @@ El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoun
 
 ## Direcciones y navegación
 
-Cada página tiene su dirección legible (Shiruka, 10/10/2026; sustituye a la antigua pila de `BbSheet`):
+Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pila de `BbSheet`):
 
 - Todas van bajo el prefijo del entorno, `/{tenant}/{entorno}/` (punto 2, 15/10/2026; ver `docs/entornos.md`), que es la
   `<base href>` de la página: por eso `PageRoutes` devuelve direcciones **relativas** (`customers/C0001`, sin barra
@@ -114,7 +114,7 @@ Cada página tiene su dirección legible (Shiruka, 10/10/2026; sustituye a la an
 ## Lista (`ListView`)
 
 - `BbDataGrid` con `ItemsProvider`: `GridRequests` traduce la petición del grid a `ListQuery` para `TableService`.
-- **Siempre paginada** (Shiruka, 10/10/2026), por páginas de 10, 20, 50 o 100 o con desplazamiento infinito virtualizado en
+- **Siempre paginada** (10/10/2026), por páginas de 10, 20, 50 o 100 o con desplazamiento infinito virtualizado en
   lotes de 50, según `ListBuilder.Paging`. Nunca se carga una tabla completa. Con desplazamiento infinito los filtros
   viven en un estado aparte (`_filterState`) y se ponen desde el panel, no desde la cabecera: Blueprint 4.1.0 virtualizado
   pinta «No results» sin pedir datos si su estado lleva algún filtro.
@@ -125,7 +125,7 @@ Cada página tiene su dirección legible (Shiruka, 10/10/2026; sustituye a la an
   trae). Las casillas solo seleccionan. Una lista sin ficha conserva el clic que alterna la selección. Mientras se edita la
   lista, el clic es de la celda.
 - **Solo lectura por defecto**; «Edit list» (icono lápiz, con permiso Modify) edita celda a celda
-  (Shiruka, 11/10/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
+  (11/10/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
   `CommitCellAsync` lo copia a la fila, que queda en `_modified`; la fila se escribe al salir de ella (17/10/2026:
   `LeaveLinesAsync` desde `EditCellAsync` hacia otra fila, dejar de editar, recargar, `BeforeRun` de las acciones, New y
   `RegisterLocationChangingHandler`) comprobando `SystemModifiedAt` (`ModifyRowAsync`), Escape descarta. `ProvideAsync`
@@ -148,7 +148,7 @@ Cada página tiene su dirección legible (Shiruka, 10/10/2026; sustituye a la an
   (`FieldMetadata.IsSearchable`): contiene en los textos, el valor de enumerado cuyo nombre visible lo contiene, y
   igualdad en números, fechas y sí/no cuando el texto se lee como ese tipo. Viaja como un filtro más
   (`ListFilter.Search`), así que el recuento, «Filtered», «seleccionar todo», borrar, las acciones, Excel y los totales
-  lo respetan. No va en la dirección (Shiruka aceptó la respuesta del plan): `ListStates.KeepSearch` lo recuerda al volver
+  lo respetan. No va en la dirección (respuesta aceptada del plan): `ListStates.KeepSearch` lo recuerda al volver
   de una ficha en el mismo circuito. `list.Searchable(false)` quita la lupa.
 - **Enlaces de drill-down** (punto 4.2): el valor de un campo calculado (`[FlowField]`) es un botón `Link`
   (`Pages/DrillDownValue`, `data-drill-down`) en las celdas, la cabecera de los FastTabs, los FactBoxes y la ficha de
@@ -185,7 +185,7 @@ Cada página tiene su dirección legible (Shiruka, 10/10/2026; sustituye a la an
   Catálogo en [componentes.md](componentes.md). Las [propiedades de campo](datos.md#propiedades-de-campo) de la tabla
   (`[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`) se comprueban al validar y su error sale bajo
   el campo con `BbFieldError`, como el de `OnValidate`; el valor no se acepta y la ficha queda «Not saved».
-- **Guardado automático** (Shiruka, 10/10/2026 y 17/10/2026): sin botón Save. La lógica de la ficha (fila, versión, cambios
+- **Guardado automático** (10/10/2026 y 17/10/2026): sin botón Save. La lógica de la ficha (fila, versión, cambios
   pendientes, errores por campo, inserción al completar la clave, guardado y reglas `Visible`/`Editable`) vive en
   `DotFoundry.Runtime/Pages/CardSession`, sin interfaz, y es la misma que usa el [kit de pruebas](pruebas-extensiones.md)
   (13/11/2026); `CardView` pone encima la navegación, los avisos y el bloqueo de la salida. Un campo aceptado queda en el
@@ -231,7 +231,7 @@ Cada página tiene su dirección legible (Shiruka, 10/10/2026; sustituye a la an
 
 ## Barra de acciones
 
-`Shared/PageHeader` (migas, título, badges) y, debajo, `Shared/ActionBar` (Shiruka, 10/10/2026): un
+`Shared/PageHeader` (migas, título, badges) y, debajo, `Shared/ActionBar` (10/10/2026): un
 `BbButtonGroup` en una sola fila, con botones planos (`Ghost`, `Small`) centrados.
 
 - Cada sección es un `Shared/ActionGroup` con `Position` (decenas: filtros 10, New 20, selección 30, acciones de página
@@ -359,7 +359,7 @@ circuito (`Services/ReportLaunches`, `?records=`, hasta 1.000 filas). La bandeja
 
 ## Pantallas de sistema
 
-Desde el 15/10/2026 (Shiruka: «normaliza las cosas de sistema… como pantallas en el buscador, no como algo especial»)
+Desde el 15/10/2026 (decisiÃ³n: «normaliza las cosas de sistema… como pantallas en el buscador, no como algo especial»)
 no hay pantallas hechas a mano: extensiones, empresas, entornos, usuarios, roles, permisos, clientes de la API, trabajos
 en segundo plano y «My settings» son páginas declaradas como las de una extensión, con su lista, su ficha, sus acciones y
 `UsageCategory.Administration`. Sus tablas son virtuales o tienen origen ([extensiones.md](extensiones.md#tablas-virtuales-y-orígenes)):

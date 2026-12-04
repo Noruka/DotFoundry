@@ -1,6 +1,6 @@
 # Idiomas y formatos regionales
 
-Punto 17 del plan SaaS (Shiruka, 15/10/2026): la interfaz, los captions de las extensiones y los mensajes salen en el
+Punto 17 del plan SaaS (15/10/2026): la interfaz, los captions de las extensiones y los mensajes salen en el
 idioma de cada usuario, y las fechas, números e importes con el formato de su región, desde *My settings*.
 Idiomas de la plataforma: inglés (el del código) y español. Los datos (descripciones, nombres que
 escribe el usuario, datos de partida) no se traducen.
@@ -17,7 +17,7 @@ escribe el usuario, datos de partida) no se traducen.
 - `app.UseDotFoundryLocalization()` (antes del enrutado) aplica, por orden: la cookie, el `Accept-Language` del navegador
   y, por último, `DotFoundry:Culture` (por defecto `en-US`; en un despliegue `DotFoundry__Culture`). El circuito de Blazor toma
   la cultura de la petición que lo abre: `CultureInfo.CurrentUICulture` es el idioma y `CurrentCulture` la región.
-- Idioma del navegador (Shiruka, 17/10/2026: «el idioma por defecto intentará coger el del navegador y si no le damos
+- Idioma del navegador (17/10/2026: «el idioma por defecto intentará coger el del navegador y si no le damos
   soporte cae al fallback que es en-US»). `UserCultures.FromBrowser` recorre **todos** los valores de `Accept-Language`
   por calidad (el proveedor de ASP.NET Core solo miraba los tres primeros) y gana el primero cuyo idioma tenga
   traducción, también por su cultura neutra (`es-AR` → `es`). La región es la del navegador si está en

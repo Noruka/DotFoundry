@@ -1,6 +1,6 @@
 # Montar tu propia instancia
 
-DotFoundry es código abierto (licencia [MPL-2.0](../LICENSE); Shiruka, 03/12/2026) y cada uno monta su propia instancia:
+DotFoundry es código abierto (licencia [MPL-2.0](../LICENSE)) y cada uno monta su propia instancia:
 una aplicación web y un PostgreSQL 18 en un servidor propio. Esta guía es para quien la monta por primera vez sin conocer
 el proyecto. Para Coolify hay una guía aparte, [despliegue.md](despliegue.md), que además tiene la tabla completa de
 variables de entorno.

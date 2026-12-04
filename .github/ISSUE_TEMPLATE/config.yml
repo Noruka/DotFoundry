@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Noruka/DotFoundry/security/advisories/new
+    about: Report it privately, never in a public issue (see SECURITY.md).
+  - name: Question or idea
+    url: https://github.com/Noruka/DotFoundry/discussions
+    about: Ask how to do something or discuss an idea before proposing it.

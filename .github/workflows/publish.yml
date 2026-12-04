@@ -1,7 +1,7 @@
 # Publishes the DotFoundry NuGet packages when a version tag is pushed (v0.1.0, v0.2.0-preview.1, ...).
 # No API keys: NuGet Trusted Publishing (OIDC). The nuget.org policy points to this repository and this file
 # (publish.yml); the nuget.org user is in the NUGET_USER secret. See docs/desarrollo.md, "Publicar los paquetes".
-# This is not CI: it runs only on version tags, not on pushes or pull requests.
+# Runs only on version tags; pull requests and pushes to master go through ci.yml.
 name: Publish to NuGet
 
 on:
@@ -9,12 +9,16 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write   # create the GitHub release with the packages
-  id-token: write   # OIDC token for NuGet/login
+  contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write       # create the GitHub release with the packages
+      id-token: write       # OIDC token for NuGet/login and for the provenance attestation
+      attestations: write   # build provenance of the packages
     services:
       postgres:
         image: postgres:18
@@ -27,9 +31,11 @@ jobs:
       DOTNET_NOLOGO: true
       DOTFOUNDRY_TEST_PG: Host=localhost;Username=postgres;Password=postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -54,17 +60,28 @@ jobs:
           done
           ls artifacts
 
+      # Signed provenance (who built each package, from which commit and workflow), verifiable with
+      # gh attestation verify <file> --repo Noruka/DotFoundry.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
       - name: Sign in to NuGet (Trusted Publishing)
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ secrets.NUGET_USER }}
 
       - name: Push to nuget.org
         # Platform packages first (the test kit, template and tool depend on them), then the rest.
         # --skip-duplicate lets the workflow be re-run if a later step failed.
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          push() { dotnet nuget push "$1" -s https://api.nuget.org/v3/index.json -k "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate; }
+          push() { dotnet nuget push "$1" -s https://api.nuget.org/v3/index.json -k "$NUGET_API_KEY" --skip-duplicate; }
           for id in Sdk Metadata Data ControlPlane Runtime Security Testing Templates Tool Translations; do
             push "artifacts/DotFoundry.$id.$VERSION.nupkg"
           done

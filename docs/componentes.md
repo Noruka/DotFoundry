@@ -1,7 +1,7 @@
 # Controles y layouts de Blazor Blueprint en las páginas
 
 Una página declara **qué** campo se muestra y la plataforma elige **con qué** componente de Blazor Blueprint se pinta
-(Shiruka, 10/10/2026). El desarrollador de una extensión no escribe Razor: elige un control con `.Control(FieldControl.X)`
+(10/10/2026). El desarrollador de una extensión no escribe Razor: elige un control con `.Control(FieldControl.X)`
 cuando no le vale el que toca por el tipo .NET, y le da opciones con `.Range(...)`, `.Mask(...)`, `.Help(...)`,
 `.Placeholder(...)`, `.Importance(...)`, `.FullWidth()` o `.Style(...)`. Todo se valida al compilar los metadatos:
 un control que no sirve para el tipo del campo es `DF0040`; unas opciones incoherentes, `DF0041`.

@@ -1,6 +1,6 @@
 # Entornos y empresas (multiempresa)
 
-Modelo (Shiruka, 10/10/2026): cada **organización** (un cliente del plano de control) tiene uno o más
+Modelo (10/10/2026): cada **organización** (un cliente del plano de control) tiene uno o más
 **entornos** (*Production* o *Sandbox*), cada entorno tiene una o más **empresas**, y el usuario elige en qué empresa
 trabaja. Las organizaciones y sus entornos se crean, copian y borran en el [centro de administración](centro-administracion.md)
 (`/admin`, 26/11/2026), que abren el personal de la plataforma y los propietarios de cada organización.
@@ -30,7 +30,7 @@ trabaja. Las organizaciones y sus entornos se crean, copian y borran en el [cent
   `Active`; borrar un entorno mueve sus archivos al prefijo de la papelera. Ver [despliegue](despliegue.md#archivos-disco-local-o-s3).
 - Nombres de entorno: `^[a-z][a-z0-9-]{1,39}$`, únicos en toda la plataforma; `admin` está reservado.
 - Códigos de cliente (el tenant de la dirección): `^[a-z0-9][a-z0-9-]{1,39}$`, así que vale un código corto (`acme`) o un
-  GUID (`77f3b87b-3ce3-472c-b539-8f7f349b4feb`; Shiruka, 17/10/2026).
+  GUID (`77f3b87b-3ce3-472c-b539-8f7f349b4feb`).
   `EnvironmentProvisioner.NormalizeCustomerCode` lo deja en minúsculas y un GUID escrito de otra forma (mayúsculas,
   llaves, sin guiones) queda en su forma con guiones; las columnas `customer.code` y `environment.customer_code` tienen
   40 caracteres.
@@ -93,7 +93,7 @@ Esto no sustituye a las copias de seguridad del servidor ([despliegue](despliegu
   de entorno desde el menú de usuario navega a su dirección; cambiar de empresa va por
   `GET /session/select?environment=&company=&returnUrl=` (`SessionEndpoints`), que reescribe las cookies y recarga.
 - En la cabecera, el **selector de empresa** (`MainLayout`, `data-session-switcher`) solo tiene las empresas del entorno
-  y «Manage companies» (página **Companies**). Los entornos van en el **menú de usuario** (el avatar; Shiruka,
+  y «Manage companies» (página **Companies**). Los entornos van en el **menú de usuario** (el avatar;
   26/11/2026): enseña roles, entorno y empresa, y debajo, en la sección *Environments* (`data-environment-switcher`),
   los entornos a los que pertenece quien actúa (`IEnvironmentMembership`) con su tipo, el actual marcado, y, para quien
   entra en el centro de administración, «Manage environments».
@@ -145,8 +145,8 @@ su ficha y sus acciones. Las organizaciones, los entornos y las operaciones vive
   solo los de los entornos de sus organizaciones.
 - **Job Queue Entries** (`job-queue-entries`, antes «Background jobs» en `background-jobs`, que lleva allí; 03/12/2026):
   la [cola de trabajos](cola-trabajos.md) del entorno, una tabla de verdad con las entradas de los jobs de extensión
-  (`[Job]`), su empresa, programación, intentos y registro. Los trabajos de la plataforma no salen aquí (Shiruka,
-  17/10/2026: «eso se tiene que ver desde el panel admin»), ni tampoco el panel de Hangfire, que enseña todas las colas.
+  (`[Job]`), su empresa, programación, intentos y registro. Los trabajos de la plataforma no salen aquí
+  (17/10/2026: «eso se tiene que ver desde el panel admin»), ni tampoco el panel de Hangfire, que enseña todas las colas.
 
 `HangfireJobs.Classify` decide de quién es cada trabajo: los de `ExtensionJobRunner` son del entorno que reciben como
 primer argumento; `EnvironmentJobs`, `ExtensionValidationJob` y el resto, de la plataforma. Un trabajo cuya clase ya no

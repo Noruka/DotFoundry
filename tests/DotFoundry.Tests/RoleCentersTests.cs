@@ -68,8 +68,41 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         // The system extension contributes its own Role Center; a position fixed with At is respected.
         var admin = Model.FindRoleCenter(typeof(AdministratorRoleCenter).FullName!)!;
         var chart = admin.Widgets.Single(w => w.Widget.ClrType == typeof(PackagesByStatusChart));
-        Assert.Equal((6, 4), (chart.Column, chart.Row));
+        Assert.Equal((6, 7), (chart.Column, chart.Row));
+        Assert.Empty(Overlaps(admin));
     }
+
+    [Fact]
+    public void A_widget_that_would_cover_an_earlier_one_moves_down_below_it()
+    {
+        var assembly = DynamicAssembly.Compile("rc.overlap", """
+            [Caption("One")] public class OneLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            [Caption("Two")] public class TwoLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            [Caption("Three")] public class ThreeLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            [Caption("Four")] public class FourLinks : LinksWidget { protected override void Build(LinksBuilder links) { } }
+            public class Home : RoleCenter
+            {
+                protected override void Build(RoleCenterBuilder rc)
+                {
+                    rc.Widget<OneLinks>().Size(12, 3);
+                    rc.Widget<TwoLinks>().Size(6, 3);
+                    rc.Widget<ThreeLinks>().At(4, 4).Size(6, 5);
+                    rc.Widget<FourLinks>().At(10, 4).Size(3, 2);
+                }
+            }
+            """);
+        var home = MetadataCompiler.Compile(assembly).RoleCenters.Single();
+
+        Assert.Equal([(1, 1), (1, 4), (4, 7), (10, 4)], home.Widgets.Select(w => (w.Column, w.Row)));
+        Assert.Empty(Overlaps(home));
+    }
+
+    private static IEnumerable<(string, string)> Overlaps(RoleCenterMetadata roleCenter) =>
+        from a in roleCenter.Widgets
+        from b in roleCenter.Widgets
+        where a != b && a.Column < b.Column + b.ColumnSpan && b.Column < a.Column + a.ColumnSpan
+              && a.Row < b.Row + b.RowSpan && b.Row < a.Row + a.RowSpan
+        select (a.Widget.Name, b.Widget.Name);
 
     [Fact]
     public void A_widget_over_a_table_that_is_not_installed_is_an_error()

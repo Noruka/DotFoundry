@@ -1483,7 +1483,7 @@ public class SalesManagerRoleCenter : RoleCenter
   dates, which are recalculated on each load), also on calculated fields (`[FlowField]`, like `%me` in an
   `Exist`), and aggregates (`Count`, `Sum`, `GroupBy`) are calculated in SQL.
 - **Role Center**: `RoleCenter` with `Build`, which places widgets on a 12-column grid (`At`, `Size`; without `At`
-  they are placed from left to right). The `[Profile]` on the class creates the profile in `dotfoundry.profile` the first time
+  they are placed from left to right; a widget that would cover one placed before it moves down until it is clear). The `[Profile]` on the class creates the profile in `dotfoundry.profile` the first time
   the extension is seen (it is not overwritten afterwards); `IsDefault` makes it the profile for users without a profile, if
   there was no default one already. A new environment, with no extensions, already has one: `ADMINISTRATOR` ("Platform
   Administrator", `DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`), with technical information about the environment (installed

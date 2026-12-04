@@ -8,6 +8,14 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Fixed
+
+- The job queue pages showed their help texts and action messages in English with the UI in Spanish.
+
+### Added
+
+- A test fails when a platform UI text has no Spanish translation.
+
 ## [0.1.1] - 2026-12-04
 
 ### Added

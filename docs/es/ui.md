@@ -64,7 +64,10 @@ anuncian, `/favicon.ico` pasa al SVG y `/apple-touch-icon.png` no existe salvo q
 dibujo por defecto, se regeneran los archivos de `wwwroot/favicon` (la prueba `FaviconTests` comprueba que el SVG copiado
 coincide con el dibujado).
 
-El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoundry»).
+El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoundry»). En el shell de la aplicación
+(`MainLayout`, usuarios con sesión) le sigue la versión de la plataforma (la de `DotFoundry.Sdk`, `DotFoundryVersion`, p. ej.
+«Hecho con DotFoundry 0.1.1»); las plantillas de inicio de sesión y públicas no la muestran, para que un visitante anónimo
+no conozca la versión exacta.
 
 ## Shell
 
@@ -72,7 +75,7 @@ El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoun
 | --- | --- |
 | `Shell/MainLayout` | Shell de los entornos: App Bar, selector de empresa (`data-session-switcher`, solo empresas, con «Manage companies» si se puede abrir, que se refresca con `EnvironmentRuntime.CompaniesChanged`), menú de usuario en el avatar (roles de la plataforma y del entorno, los entornos a los que se pertenece en `data-environment-switcher` con «Manage environments» si se entra en el centro de administración, «My settings», «Admin center», «Switch account», cerrar sesión), tema claro/oscuro |
 | `Shell/AdminCenterLayout` | Shell del [centro de administración](admin-center.md) (`/admin`, 26/11/2026): `BbSidebar` con las secciones que se pueden abrir (`data-admin-section`), «Open environment» con los entornos de quien entra y su menú de usuario con el nivel; arriba, `BbSidebarTrigger`, el buscador y el modo oscuro |
-| `Shell/CommandPalette` | `Ctrl+K`: las páginas con categoría de uso (`[Page(UsageCategory.Lists)]`…) agrupadas por categoría, solo las que el usuario puede abrir (`TableService.CanOpen`: ejecutar la página y, si su tabla tiene origen, que el origen le dé acceso); las páginas sin categoría (las fichas) no aparecen. Arriba, los grupos «Favorites» y «Recent» del usuario (`PageBookmarkService`, leídos al abrirlo; la estrella `Shared/PageBookmark` de `PageHeader` marca una favorita y apunta la reciente) No hay grupo aparte para el sistema: extensiones, empresas, entornos, usuarios… salen en «Administration» como cualquier página |
+| `Shell/CommandPalette` | `Ctrl+K`: las páginas con categoría de uso (`[Page(UsageCategory.Lists)]`…) agrupadas por categoría, que solo se muestran cuando el usuario escribe (con la búsqueda vacía: Inicio, «Favorites», «Recent» y una pista), solo las que el usuario puede abrir (`TableService.CanOpen`: ejecutar la página y, si su tabla tiene origen, que el origen le dé acceso); las páginas sin categoría (las fichas) no aparecen. Arriba, los grupos «Favorites» y «Recent» del usuario (`PageBookmarkService`, leídos al abrirlo; la estrella `Shared/PageBookmark` de `PageHeader` marca una favorita y apunta la reciente) No hay grupo aparte para el sistema: extensiones, empresas, entornos, usuarios… salen en «Administration» como cualquier página |
 | `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un `BbSheet` a la derecha con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped): `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. Ver [extensions.md](extensions.md#metadatos-e-inspección-de-página) |
 | Aviso de modelo nuevo | Al instalar o quitar una extensión en el entorno (`EnvironmentRuntime.ModelReplaced`), `MainLayout` pinta un `BbAlert` con «Reload» (`data-model-replaced`): la página abierta sigue con el modelo anterior hasta recargar (03/12/2026) |
 | `Shell/AccountLayout` | Layout de las páginas de cuenta (`/account/login`), con `[AllowAnonymous]` |

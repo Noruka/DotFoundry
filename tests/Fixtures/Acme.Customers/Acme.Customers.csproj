@@ -10,8 +10,8 @@
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />
-    <ProjectReference Include="..\..\src\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\src\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\src\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\src\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\src\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

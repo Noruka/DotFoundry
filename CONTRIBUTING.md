@@ -40,5 +40,5 @@ Las reglas completas están en [CLAUDE.md](CLAUDE.md) y en [docs/](docs/README.m
 
 - Un PR por cambio, con base `master`, y una descripción de qué cambia y cómo lo has probado.
 - Al enviar un PR aceptas que tu contribución se publique con la licencia MPL-2.0 del proyecto (o MIT-0 si es de
-  `templates/` o `samples/`).
+  `templates/` o `tests/Fixtures/`).
 - No incluyas secretos, cadenas de conexión reales ni datos de clientes.

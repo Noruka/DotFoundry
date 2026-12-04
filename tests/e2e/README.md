@@ -15,7 +15,7 @@ cd src/DotFoundry.Host.Web && ASPNETCORE_ENVIRONMENT=Development dotnet run
 cd tests/e2e && npm install && npm run install-samples && OUT=out npm run smoke
 # Los datos de partida por psql van en la base del entorno por defecto, con la empresa: psql -d dotfoundry_env_default_production ... company_name = 'Main'.
 # Para scroll.mjs, antes: 130 filas S001…S130 «Scroll customer N» en acme_customers.customer (company_name 'Main').
-dotnet build -c Release samples/Fabrikam.Vehicles && dotnet pack -c Release --no-build samples/Fabrikam.Vehicles -o /tmp/nupkgs && PKG=/tmp/nupkgs/fabrikam.vehicles.1.0.0.nupkg npm run extensions
+dotnet build -c Release tests/Fixtures/Fabrikam.Vehicles && dotnet pack -c Release --no-build tests/Fixtures/Fabrikam.Vehicles -o /tmp/nupkgs && PKG=/tmp/nupkgs/fabrikam.vehicles.1.0.0.nupkg npm run extensions
 # extensions.mjs parte de un tenant sin Fabrikam: antes, `delete from dotfoundry.extension_package` y `drop schema fabrikam_vehicles cascade`.
 npm run theme   # tras smoke.mjs, que deja clientes; capturas theme-*-light.png y theme-*-dark.png
 npm run stack   # tras smoke.mjs; capturas stack-card-light.png y stack-card-dark.png

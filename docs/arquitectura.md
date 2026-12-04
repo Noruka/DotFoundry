@@ -65,14 +65,14 @@ graph TD
     Reporting[DotFoundry.Reporting] --> Runtime
     HostWeb --> Reporting
     HostWeb --> ServiceDefaults[DotFoundry.ServiceDefaults]
-    HostWeb --> Acme[samples/Acme.Customers]
+    Tests[tests/DotFoundry.Tests] --> Acme[tests/Fixtures/Acme.Customers]
     AppHost[DotFoundry.Host.AppHost] --> HostWeb
     Acme --> Abstractions
-    Fabrikam[samples/Fabrikam.Vehicles] --> Abstractions
+    Fabrikam[tests/Fixtures/Fabrikam.Vehicles] --> Abstractions
     Fabrikam --> Acme
     Analyzers[DotFoundry.Sdk.Analyzers + CodeFixes] -. analizador .-> Acme
     Analyzers -. analizador .-> Fabrikam
-    HostWeb -.-> Northwind[samples/Northwind.*]
+    Tests --> Northwind[tests/Fixtures/Northwind.*]
     Northwind --> Abstractions
 ```
 
@@ -91,9 +91,9 @@ graph TD
 | `DotFoundry.Host.Web` | El host: `Program.cs` compone plataforma, seguridad y UI. Solo trae lo del sistema: las muestras se instalan como paquetes. | — |
 | `DotFoundry.Host.AppHost`, `DotFoundry.ServiceDefaults` | Orquestación con .NET Aspire (PostgreSQL 18 + host) y valores por defecto (OpenTelemetry, `/alive`, `/health`). | Aspire, OpenTelemetry |
 | `DotFoundry.Sdk.Analyzers`, `DotFoundry.Sdk.CodeFixes` | Analizador de Roslyn para quien escribe extensiones (nombres físicos, autoincrementales, `DelayedInsert`, mensajes sin traducir `DF0092`) con correcciones automáticas. | Roslyn |
-| `samples/Acme.Customers` | Extensión de ejemplo instalable (`dotnet pack` y página *Extensions*): clientes, facturas, contactos, comentarios, acciones, widgets, Role Center, diagrama. | — |
-| `samples/Fabrikam.Vehicles` | Extensión instalable de prueba que extiende Acme (fase 3). | — |
-| `samples/Northwind.*` | Cinco extensiones de ejemplo de apps SaaS (CRM, soporte, proyectos, reservas, suscripciones) que validan el alcance del framework; se instalan como paquetes, como Acme. Ver [ejemplos](ejemplos.md). | — |
+| `tests/Fixtures/Acme.Customers` | Copia de prueba del ejemplo de [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples): extensión instalable (`dotnet pack` y página *Extensions*): clientes, facturas, contactos, comentarios, acciones, widgets, Role Center, diagrama. | — |
+| `tests/Fixtures/Fabrikam.Vehicles` | Extensión instalable de prueba que extiende Acme (fase 3). | — |
+| `tests/Fixtures/Northwind.*` | Copia de prueba de las cinco extensiones de ejemplo de apps SaaS (CRM, soporte, proyectos, reservas, suscripciones) que validan el alcance del framework; se instalan como paquetes, como Acme. Ver [ejemplos](ejemplos.md). | — |
 | `tools/DotFoundry.Translations` | Herramienta del SDK `dotfoundry-translations` (`dotnet tool`): genera y comprueba los ficheros de traducción de una extensión. Ver [idiomas](idiomas.md). | — |
 | `tools/DotFoundry.Cli` | Asistente del SDK `dotnet dotfoundry new` (`dotnet tool`, paquete `DotFoundry.Tool`): pregunta los datos de una extensión nueva y la crea con la plantilla, que lleva dentro. Ver [Crear una extensión](extensiones.md#crear-una-extensión). | — |
 | `templates/` | Plantilla `dotnet new dotfoundry-extension` (paquete `DotFoundry.Templates`). | — |

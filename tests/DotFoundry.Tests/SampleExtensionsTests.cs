@@ -19,7 +19,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Las extensiones de ejemplo SaaS (samples/Northwind.*): sus metadatos compilan juntos y sin errores DF.</summary>
+/// <summary>Las extensiones de ejemplo SaaS (tests/Fixtures/Northwind.*): sus metadatos compilan juntos y sin errores DF.</summary>
 public class SampleExtensionsCompilerTests
 {
     internal static readonly System.Reflection.Assembly[] Assemblies = [typeof(Account).Assembly, typeof(Ticket).Assembly, typeof(Project).Assembly, typeof(Booking).Assembly, typeof(Subscription).Assembly];

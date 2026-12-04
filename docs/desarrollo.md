@@ -89,7 +89,7 @@ Las reglas completas están en [`CLAUDE.md`](../CLAUDE.md). Las principales:
 
 ## Flujo de trabajo
 
-- Sin CI en GitHub (Shiruka, 10/10/2026): las pruebas se ejecutan en el entorno de desarrollo antes de subir.
+- Sin CI en GitHub (Shiruka, 10/10/2026): las pruebas se ejecutan en el entorno de desarrollo antes de subir. El único workflow es el de publicación (`publish.yml`), que solo corre al etiquetar una versión (ver «Publicar los paquetes»).
 - Los desarrollos grandes van en **un solo PR** contra `master`.
 - El despliegue no es automático al fusionar: la instancia de Shiruka se redespliega en Coolify cuando lo pide
   ([despliegue.md](despliegue.md)); cada instancia propia se actualiza a mano ([autoalojamiento.md](autoalojamiento.md)).
@@ -98,7 +98,7 @@ Las reglas completas están en [`CLAUDE.md`](../CLAUDE.md). Las principales:
 ## Publicar los paquetes
 
 Licencia y metadatos (Shiruka, 03/12/2026: código abierto con MPL-2.0). El código del repositorio es MPL-2.0 (`LICENSE`);
-`templates/` y `samples/` son MIT-0 (su propio `LICENSE`) para que lo que genera la plantilla o se copia de un ejemplo sea
+`templates/` y `tests/Fixtures/` son MIT-0 (su propio `LICENSE`), como los repositorios DotFoundry-samples y DotFoundry-extension-template, para que lo que genera la plantilla o se copia de un ejemplo sea
 de quien lo usa. Los avisos de terceros están en `THIRD-PARTY-NOTICES.md`: una dependencia nueva se añade allí con su
 licencia, y una que cambie de licencia al subir de versión se queda en la última compatible (como PDFsharp-MigraDoc 6.2.x).
 
@@ -119,28 +119,67 @@ etiquetas, símbolos `.snupkg`) los pone `Directory.Build.targets` a todo paquet
 README de cada uno es `packaging/readmes/<id>.md`: un paquete nuevo necesita el suyo o `dotnet pack` falla. Las muestras
 llevan MIT-0 y el repositorio. El `.csproj` solo pone `PackageId`, `Description` e `IsPackable`.
 
-Para sacar una versión:
+### Tres repositorios (Shiruka, 04/12/2026)
+
+| Repositorio | Contenido | Referencia a DotFoundry |
+| --- | --- | --- |
+| [DotFoundry](https://github.com/Noruka/DotFoundry) | El framework (`src/`), las herramientas, la plantilla de `dotnet new`, las pruebas y una copia de prueba de los ejemplos en `tests/Fixtures/` (ver [ejemplos](ejemplos.md)). Publica los paquetes. | Proyectos |
+| [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) | Las extensiones de ejemplo (`Acme.Customers`, `Fabrikam.Vehicles`, `Northwind.*`), MIT-0. | Paquete `DotFoundry.Sdk` en la versión `DotFoundryVersion` de su `Directory.Build.props` |
+| [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template) | Repositorio plantilla de GitHub (*Use this template*): la salida de `dotnet new dotfoundry-extension -n MyCompany.MyExtension` más `rename.sh`, MIT-0. | Paquetes `DotFoundry.Sdk` y `DotFoundry.Testing` |
+
+La plantilla vive aquí (`templates/`), porque sale en el paquete `DotFoundry.Templates` y dentro de `DotFoundry.Tool`;
+el repositorio plantilla se regenera a partir de ella al publicar una versión que la cambie (ver más abajo). Los tres
+repositorios empezaron sin historial: el de desarrollo anterior no se publica.
+
+### Sacar una versión
+
+La publica el workflow `.github/workflows/publish.yml` al subir una etiqueta `v<versión>`. No es CI: no corre en cada
+push ni en los PR (sigue sin haber CI), solo al etiquetar. Comprueba que la etiqueta coincide con `DotFoundryVersion`,
+ejecuta las pruebas contra un PostgreSQL 18 de servicio, empaqueta en modo publicación (`-p:DotFoundryRelease=true`, que
+activa la compilación determinista de Source Link), sube los paquetes a nuget.org (la plataforma primero; `--skip-duplicate`
+deja repetir el workflow) y crea la versión de GitHub con los `.nupkg` adjuntos y notas generadas (*prerelease* si la
+versión lleva guion).
 
 1. Sube `DotFoundryVersion` en `Directory.Build.props` y el `defaultValue` de `dotfoundryVersion` en
-   `templates/DotFoundry.Extension/.template.config/template.json` (empaquetar la plantilla falla si no coinciden).
-2. Ejecuta las pruebas (`dotnet test --project tests/DotFoundry.Tests` con `DOTFOUNDRY_TEST_PG`).
-3. Empaqueta en modo publicación, que activa la compilación determinista de Source Link:
+   `templates/DotFoundry.Extension/.template.config/template.json` (empaquetar la plantilla falla si no coinciden), en un PR.
+2. Ya fusionado, etiqueta `master`: `git tag v0.2.0 && git push origin v0.2.0`.
+3. Cuando los paquetes estén en nuget.org (unos minutos tras subirlos), en DotFoundry-samples sube `DotFoundryVersion`
+   y copia los cambios de `tests/Fixtures/`; en DotFoundry-extension-template, si la plantilla cambió, regenérala con
+   `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` y conserva `README.md` (su cabecera), `rename.sh`
+   y `LICENSE`.
 
-   ```bash
-   for p in src/DotFoundry.Sdk src/DotFoundry.Metadata src/DotFoundry.Data src/DotFoundry.ControlPlane \
-            src/DotFoundry.Runtime src/DotFoundry.Security src/DotFoundry.Testing \
-            templates/DotFoundry.Templates.csproj tools/DotFoundry.Cli tools/DotFoundry.Translations; do
-     dotnet pack "$p" -c Release -o artifacts -p:DotFoundryRelease=true
-   done
-   ```
+Para comprobar los paquetes en local antes de etiquetar, empaqueta como el workflow:
 
-4. Comprueba los paquetes antes de subirlos: una extensión nueva desde la plantilla empaquetada, con un `nuget.config` que
-   apunte a `artifacts/`, compila, el analizador marca una tabla sin `[Table]` (`DF0001`) y sus pruebas pasan.
-5. Sube primero los de la plataforma y después el resto (`dotnet nuget push artifacts/*.nupkg -s https://api.nuget.org/v3/index.json -k <clave>`;
-   los `.snupkg` suben solos con su `.nupkg`). Crea la etiqueta `v<versión>` y la versión en GitHub con las notas.
+```bash
+for p in src/DotFoundry.Sdk src/DotFoundry.Metadata src/DotFoundry.Data src/DotFoundry.ControlPlane \
+         src/DotFoundry.Runtime src/DotFoundry.Security src/DotFoundry.Testing \
+         templates/DotFoundry.Templates.csproj tools/DotFoundry.Cli tools/DotFoundry.Translations; do
+  dotnet pack "$p" -c Release -o artifacts -p:DotFoundryRelease=true
+done
+```
 
-Los ids `DotFoundry.*` se pueden reservar en nuget.org como prefijo de la cuenta que publica (*ID prefix reservation*);
-así ningún tercero publica paquetes con ese prefijo.
+y compila DotFoundry-samples y una extensión nueva de la plantilla contra ellos con
+`dotnet build -p:RestoreAdditionalProjectSources=<ruta>/artifacts` (con sus pruebas: el analizador marca una tabla sin
+`[Table]` con `DF0001`). Ojo: un paquete restaurado así se queda en la caché de NuGet (`~/.nuget/packages/dotfoundry.*`)
+con esa versión; bórralo antes de probar el publicado.
+
+### Trusted Publishing en nuget.org
+
+El workflow no usa ninguna API key guardada: pide un token OIDC a GitHub (`permissions: id-token: write`) y la acción
+`NuGet/login@v1` lo cambia en nuget.org por una clave temporal (una hora) que solo vale para ese push. Lo que hay que
+configurar una vez, fuera del repositorio:
+
+1. En nuget.org, menú de usuario → **Trusted Publishing** → nueva política: propietario de los paquetes = la cuenta de
+   nuget.org que publica, repositorio `Noruka` / `DotFoundry`, workflow `publish.yml` (el nombre del archivo, sin ruta),
+   sin entorno. Con el repositorio privado, la política nace activa solo 7 días: el primer login correcto la deja
+   permanente; si caducan, se reactiva desde la misma página.
+2. En GitHub, *Settings → Secrets and variables → Actions* del repositorio: secreto `NUGET_USER` con el nombre de esa
+   cuenta de nuget.org (no el correo).
+3. Si el repositorio cambia de nombre o el workflow de archivo, la política se edita en nuget.org o el login falla.
+
+Los ids `DotFoundry.*` se reservan en nuget.org como prefijo de la cuenta que publica (*ID prefix reservation*): se pide por
+correo a account@nuget.org con el nombre de la cuenta y el prefijo `DotFoundry.`. Así ningún tercero publica paquetes con
+ese prefijo, y los nuestros salen con la marca de verificado.
 
 ## Mantener la documentación
 

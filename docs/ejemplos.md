@@ -1,10 +1,25 @@
 # Extensiones de ejemplo: apps SaaS con DotFoundry
 
-Cinco extensiones en `samples/Northwind.*` construyen apps SaaS de dominios distintos con solo el SDK
-(`DotFoundry.Sdk`), para validar hasta dónde llega el framework (Shiruka, 15/10/2026: «la idea es poder crear casi
-cualquier tipo de app web SaaS con este framework»). No son la muestra didáctica (esa sigue siendo `Acme.Customers`, con
-`Fabrikam.Vehicles` para la fase 3): son apps completas que se apoyan unas en otras, con datos de partida, permisos,
-jobs y un Role Center por perfil. Lo que no se pudo hacer con el SDK está en [Huecos del framework](#huecos-del-framework).
+Las extensiones de ejemplo se publican en su propio repositorio,
+[DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) (Shiruka, 04/12/2026: tres repositorios, el código
+de DotFoundry, los ejemplos y la plantilla de extensión). Allí referencian el paquete `DotFoundry.Sdk` de NuGet, como
+cualquier extensión. Este repositorio guarda una **copia de prueba** en `tests/Fixtures/` con referencias a los
+proyectos de `src/`: las pruebas del núcleo y los recorridos de `tests/e2e` las usan para ejercitar el framework entero,
+y no se publican.
+
+Cinco extensiones, `Northwind.*`, construyen apps SaaS de dominios distintos con solo el SDK, para validar hasta dónde
+llega el framework (Shiruka, 15/10/2026: «la idea es poder crear casi cualquier tipo de app web SaaS con este
+framework»). No son la muestra didáctica (esa sigue siendo `Acme.Customers`, con `Fabrikam.Vehicles` para la fase 3):
+son apps completas que se apoyan unas en otras, con datos de partida, permisos, jobs y un Role Center por perfil. Lo que
+no se pudo hacer con el SDK está en [Huecos del framework](#huecos-del-framework).
+
+## Mantener las dos copias
+
+Un cambio del framework que obliga a tocar una muestra (una API que cambia, un hueco que se cubre) se hace en
+`tests/Fixtures/` en el mismo PR, y el mismo cambio va a DotFoundry-samples cuando se publique la versión de los paquetes
+que lo trae: allí se sube `DotFoundryVersion` en `Directory.Build.props` y se copian los archivos de la muestra (los
+`.csproj` no se copian, porque allí referencian el paquete). Una muestra nueva entra en los dos sitios. La copia de
+prueba puede llevar más de lo que enseña la publicada si una prueba lo necesita, nunca menos.
 
 ## Cómo se cargan
 
@@ -12,16 +27,17 @@ Ninguna muestra viene con el host (Shiruka, 25/11/2026: «prefiero que sea una e
 quieren»): un entorno nuevo solo tiene lo del sistema, y su inicio es el del administrador, con información técnica del
 entorno. Las muestras, `Acme.Customers` incluida, se instalan como cualquier extensión:
 
-- **Empaquetar**: `dotnet build -c Release samples/Northwind.Crm` y después `dotnet pack -c Release --no-build
-  samples/Northwind.Crm -o <carpeta>` (y las demás) generan el `.nupkg`. Con `GeneratePackageOnBuild`, un `dotnet pack` sin
-  compilar antes no encuentra el ensamblado.
+- **Empaquetar**: en DotFoundry-samples, `dotnet build -c Release` genera el `.nupkg` de cada una en
+  `<muestra>/bin/Release` (`GeneratePackageOnBuild`). Aquí, `dotnet build -c Release tests/Fixtures/Northwind.Crm` y
+  después `dotnet pack -c Release --no-build tests/Fixtures/Northwind.Crm -o <carpeta>`; un `dotnet pack` sin compilar
+  antes no encuentra el ensamblado.
 - **Instalar**: «Upload» en la página *Extensions* del entorno, esperar a que el paquete quede *Valid* e «Install». El CRM
   va antes que el helpdesk y las suscripciones, que dependen de él; Fabrikam, después de Acme. Cada empresa recibe sus datos
   de partida al instalarse (cuentas `NW-1000`…, tickets, proyectos, reservas, planes y suscripciones). Lo prueba
   `tests/DotFoundry.Tests/SamplePackagesTests.cs` con las cinco.
 - **Desarrollo y recorridos**: `tests/e2e/install-samples.mjs` (`npm run install-samples`, con el host de desarrollo
-  arrancado) empaqueta Acme y las cinco Northwind y las instala en el entorno por defecto; se salta las que ya están
-  instaladas.
+  arrancado) empaqueta las copias de prueba de Acme y las cinco Northwind y las instala en el entorno por defecto; se salta
+  las que ya están instaladas.
 - **Pruebas**: `tests/DotFoundry.Tests/SampleExtensionsTests.cs` (compilación del modelo y flujos de negocio contra PostgreSQL)
   y el recorrido `tests/e2e/samples.mjs` (listas, fichas, partes, diagramas, una acción de informe y los cinco Role
   Centers, ver [`tests/e2e/README.md`](../tests/e2e/README.md)).

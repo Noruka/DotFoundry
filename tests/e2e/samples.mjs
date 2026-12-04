@@ -1,4 +1,4 @@
-// Recorrido de las extensiones de ejemplo Northwind (samples/Northwind.*), que el host de desarrollo carga con
+// Recorrido de las extensiones de ejemplo Northwind (tests/Fixtures/Northwind.*), que el host de desarrollo carga con
 // DotFoundry:SampleExtensions=true: las listas y fichas de los cinco dominios con sus datos de partida, la ficha de cuenta
 // del CRM ampliada por soporte y suscripciones (extensiones de página de dos extensiones), FactBoxes, subpáginas, diagramas,
 // una acción de página con su mensaje y el Role Center de cada perfil. Falla si la consola o la red dan errores.

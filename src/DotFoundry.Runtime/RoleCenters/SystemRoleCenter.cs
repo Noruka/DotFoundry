@@ -90,14 +90,15 @@ public class AdministratorRoleCenter : RoleCenter
 {
     protected override void Build(RoleCenterBuilder roleCenter)
     {
-        roleCenter.Widget<InstalledExtensionsCue>();
-        roleCenter.Widget<PendingPackagesCue>();
-        roleCenter.Widget<CompaniesCue>();
-        roleCenter.Widget<ProfilesCue>();
-        roleCenter.Widget<Email.FailedEmailsCue>();
-        roleCenter.Widget<JobQueue.JobQueueErrorsCue>();
-        roleCenter.Widget<LatestPackagesList>().At(1, 4).Size(5, 7);
-        roleCenter.Widget<PackagesByStatusChart>().At(6, 4).Size(4, 7);
-        roleCenter.Widget<SystemLinks>().At(10, 4).Size(3, 7);
+        // Six KPIs in two rows of three, wide enough for their captions at 1280 px; the rest starts below them.
+        roleCenter.Widget<InstalledExtensionsCue>().Size(4, 3);
+        roleCenter.Widget<PendingPackagesCue>().Size(4, 3);
+        roleCenter.Widget<CompaniesCue>().Size(4, 3);
+        roleCenter.Widget<ProfilesCue>().Size(4, 3);
+        roleCenter.Widget<Email.FailedEmailsCue>().Size(4, 3);
+        roleCenter.Widget<JobQueue.JobQueueErrorsCue>().Size(4, 3);
+        roleCenter.Widget<LatestPackagesList>().At(1, 7).Size(5, 7);
+        roleCenter.Widget<PackagesByStatusChart>().At(6, 7).Size(4, 7);
+        roleCenter.Widget<SystemLinks>().At(10, 7).Size(3, 7);
     }
 }

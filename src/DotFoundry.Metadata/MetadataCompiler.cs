@@ -1731,6 +1731,12 @@ public static partial class MetadataCompiler
                 column = cursorColumn;
                 row = cursorRow;
             }
+            // A widget that would cover one placed before it (a pinned widget over an automatic one, or the other way
+            // round) moves down until it is clear: overlapping widgets render one behind the other.
+            bool Covers(RoleCenterWidget p) =>
+                p.Column < column + columnSpan && column < p.Column + p.ColumnSpan && p.Row < row + rowSpan && row < p.Row + p.RowSpan;
+            while (placed.Any(Covers))
+                row = placed.Where(Covers).Max(p => p.Row + p.RowSpan);
             placed.Add(new RoleCenterWidget(widget, column, row, columnSpan, rowSpan));
             // The cursor continues after the last widget (including a pinned one), like text flow.
             cursorColumn = column + columnSpan;

@@ -78,7 +78,7 @@ de OData. Todas sus operaciones comprueban antes el permiso de tabla con `IPermi
 | `CountAsync(table, filters)` | Cuántas filas cumplen los filtros («seleccionar todas las que coinciden»). |
 | `FindAsync(table, systemId)` | Una fila con su versión `xmin` (`TableRecord`). |
 | `FindRelatedAsync(field, value)` | La fila a la que apunta una relación (para mostrar su `DisplayField`). |
-| `SaveAsync(table, entity, version)` | Inserta o actualiza en su `UnitOfWorkScope`, comprobando la versión. Traduce la violación de clave foránea (23503) a `FieldValidationException` y el texto demasiado largo (22001) al campo que se pasa de su `[MaxLength]` (`TableService.TooLong`). En una tabla virtual aplica antes las [propiedades de campo](datos.md#propiedades-de-campo). |
+| `SaveAsync(table, entity, version)` | Inserta o actualiza en su `UnitOfWorkScope`, comprobando la versión. Traduce la violación de clave foránea (23503) a `FieldValidationException` (al borrar, también la 23001 con la que PostgreSQL 18 avisa de una relación `Restrict`, a `PlatformException`) y el texto demasiado largo (22001) al campo que se pasa de su `[MaxLength]` (`TableService.TooLong`). En una tabla virtual aplica antes las [propiedades de campo](datos.md#propiedades-de-campo). |
 | `SaveAsync(page, entity, version)` | Igual, comprobando antes sobre la fila guardada las reglas `Editable` de la página y de sus campos (`CheckEditable`); lo usan la ficha y «Edit list». |
 | `DeleteAsync(table, filters)` / `DeleteAsync(table, systemIds)` | Borra por filtros o por ids pasando por `OnDelete`; la violación de clave foránea llega como `PlatformException`. |
 

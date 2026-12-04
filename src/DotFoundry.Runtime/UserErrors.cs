@@ -52,7 +52,7 @@ public static class UserErrors
             var message = postgres.SqlState switch
             {
                 PostgresErrorCodes.UniqueViolation => T("A record with the same values already exists."),
-                PostgresErrorCodes.ForeignKeyViolation => T("The record is related to another one that does not exist or that still uses it."),
+                PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation => T("The record is related to another one that does not exist or that still uses it."),
                 PostgresErrorCodes.StringDataRightTruncation => T("A text is longer than its field allows."),
                 PostgresErrorCodes.NotNullViolation => T("A required value is missing."),
                 PostgresErrorCodes.CheckViolation => T("A value is not allowed."),

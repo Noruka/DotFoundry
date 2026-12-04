@@ -2,9 +2,16 @@
 
 ## Reporting a vulnerability
 
-Do not open a public issue. Use GitHub's private reporting: the repository's **Security** tab, **Report a
-vulnerability**. Include the version or commit, how to reproduce it and its impact. We will answer as soon as we can and
-let you know when a fix is published.
+Do not open a public issue. Report it privately through GitHub:
+[report a vulnerability](https://github.com/Noruka/DotFoundry/security/advisories/new) (the repository's **Security**
+tab, **Report a vulnerability**). Include the version or commit, how to reproduce it and its impact.
+
+What to expect:
+
+- An acknowledgement within 7 days, and a first assessment (accepted or declined, with the reason) within 14 days.
+- A fix in the latest version as soon as it is ready, normally within 90 days of the report. The advisory is published
+  with the release that fixes it, crediting the reporter unless they prefer otherwise.
+- Please keep the details private until the advisory is published.
 
 ## Supported versions
 

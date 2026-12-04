@@ -4,11 +4,10 @@
 // closed opportunity (NW-1010-DYN) with psql in the default environment's database and deletes it at the end. Fails on
 // console or network errors.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h ${process.env.PGHOST ?? '/tmp'} -U postgres -d dotfoundry_env_default_production -v ON_ERROR_STOP=1 -c "${sql}"`, { stdio: 'pipe' });
 psql("delete from northwind_crm.opportunity where no = 'NW-1010-DYN'");
 psql("insert into northwind_crm.opportunity (company_name, no, title, account_no, stage, amount, probability, weighted_amount, expected_close, closed, closed_on, owner, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) "
   + "values ('Main', 'NW-1010-DYN', 'Closed deal', 'NW-1010', 5, 1000, 100, 1000, current_date - 3, true, current_date - 1, 'Ana', gen_random_uuid(), now(), gen_random_uuid(), now(), gen_random_uuid())");

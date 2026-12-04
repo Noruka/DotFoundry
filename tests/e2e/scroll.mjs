@@ -1,10 +1,9 @@
 import { showFilter } from './filterbox.mjs';
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 // Seeds its 130 customers S001…S130 with psql (company Main of the default environment) and deletes them at the end so
 // the row counts other scripts expect do not change.
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -v ON_ERROR_STOP=1 -q -c "${sql}"`, { stdio: 'pipe' });
 const cleanup = "delete from acme_customers.customer where company_name = 'Main' and no ~ '^S[0-9]{3}$'";
 psql(cleanup);
 psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) "

@@ -3,7 +3,7 @@
 // row's, pending changes are saved when leaving the page, and "Edit list" mode edits cell by cell. Screenshots in light
 // and dark. Requires at least one row in Customers.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
@@ -19,7 +19,6 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 const layers = () => page.locator('[data-card]');
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const list = base + '/customers';
 
 // The platform requires a session: sign in as the development administrator (signin.mjs).

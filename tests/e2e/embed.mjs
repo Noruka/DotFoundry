@@ -18,10 +18,11 @@ const stamp = Date.now().toString(36);
 const expect = (cond, message) => { if (!cond) throw new Error(message); };
 
 // Two "external applications": the allowed one (8099) and another (8098), each with an iframe pointing at ?src=.
+const attribute = (value) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const host = (port) => http.createServer((req, res) => {
   const src = new URL(req.url, 'http://x').searchParams.get('src') ?? '';
   res.writeHead(200, { 'Content-Type': 'text/html' });
-  res.end(`<!doctype html><title>ERP ${port}</title><h1>ERP</h1><iframe id="embed" src="${src.replace(/"/g, '&quot;')}" style="width:1200px;height:760px;border:1px solid #ccc"></iframe>`);
+  res.end(`<!doctype html><title>ERP ${port}</title><h1>ERP</h1><iframe id="embed" src="${attribute(src)}" style="width:1200px;height:760px;border:1px solid #ccc"></iframe>`);
 }).listen(port);
 const allowed = host(8099), other = host(8098);
 

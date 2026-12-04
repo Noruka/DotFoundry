@@ -6,12 +6,10 @@
 // list opens the diagram from "Navigate". Creates and deletes its own data (psql, customers NET1…NET8, company Main).
 // Screenshots in light and dark: diagram-network-light/dark.png, diagram-card-light.png.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql as sql } from './db.mjs';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const db = process.env.DOTFOUNDRY_E2E_DB ?? 'dotfoundry_env_default_production';
-const sql = (q) => execSync(`psql -h localhost -U postgres -d ${db} -v ON_ERROR_STOP=1 -qAt -c "${q.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
 const nos = ['NET1', 'NET2', 'NET3', 'NET4', 'NET5', 'NET6', 'NET7', 'NET8'];
 const seed = () => {
   sql(`delete from acme_customers.customer_link where company_name = 'Main' and (from_no in ('${nos.join("','")}') or to_no in ('${nos.join("','")}'))`);

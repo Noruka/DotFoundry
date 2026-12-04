@@ -25,6 +25,9 @@ what an extension has to do. The full list of merged pull requests is in each
 
 - OpenIddict 7.10.1: a replayed refresh or authorization token now revokes the whole authorization, so the token
   issued to whoever replayed it stops working too.
+- The environment address redirects (admin center without trailing slash, `?company=`, addresses without the
+  environment prefix) only ever lead to a local path on the same host.
+- The page error boundary strips line breaks from the logged address, so a crafted URL cannot forge log entries.
 
 ## [0.1.0] - 2026-12-04
 

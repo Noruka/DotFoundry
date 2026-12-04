@@ -6,15 +6,13 @@
 import { chromium } from 'playwright';
 import { signIn, signOut } from './signin.mjs';
 import { createPermissionSet, createRole, createUser } from './platform.mjs';
-import { execSync } from 'node:child_process';
+import { psql, platformDb } from './db.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const db = process.env.DOTFOUNDRY_E2E_DB ?? 'dotfoundry_env_default_production';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d ${db} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const stamp = Date.now().toString(36);
 const reader = { email: `bar-reader-${stamp}@example.com`, password: 'Reader1234567', name: 'Bar Reader' };
 // Leftovers from a previous run that did not finish.
-execSync(`psql -h localhost -U postgres -d dotfoundry -qc "delete from dotfoundry_security.\\"user\\" where \\"Email\\" like 'bar-reader-%@example.com'; delete from dotfoundry_security.role where \\"Name\\" like 'Bar readers %'; delete from dotfoundry_security.permission_set where \\"Code\\" like 'BAR-%' and not \\"IsSystem\\""`);
+psql(`delete from dotfoundry_security."user" where "Email" like 'bar-reader-%@example.com'; delete from dotfoundry_security.role where "Name" like 'Bar readers %'; delete from dotfoundry_security.permission_set where "Code" like 'BAR-%' and not "IsSystem"`, platformDb);
 psql("delete from acme_customers.customer where no like 'AB0%'");
 psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values " +
   ['AB01', 'AB02', 'AB03'].map(n => `('Main', '${n}', 'Barra ${n}', 100, false, 0, gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead')`).join(','));

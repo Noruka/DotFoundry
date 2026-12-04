@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { signIn, signOut, admin } from './signin.mjs';
 import { createPermissionSet, createRole, createUser, createApiClient } from './platform.mjs';
-import { execSync } from 'node:child_process';
+import { psql, platformDb } from './db.mjs';
 const base = 'https://localhost:7501';
 const browser = await chromium.launch();
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
@@ -17,7 +17,7 @@ const stamp = Date.now().toString(36);
 const reader = { email: `reader-${stamp}@example.com`, password: 'Reader1234567', name: 'Rita Reader' };
 // Leftovers from previous runs (readers, roles and permission sets with their stamp): with more than one page of
 // permission sets, the new one would not show on the first page.
-execSync(`psql -h localhost -U postgres -d dotfoundry -qc "delete from dotfoundry_security.\\"user\\" where \\"Email\\" like 'reader-%@example.com'; delete from dotfoundry_security.role where \\"Name\\" like 'Readers %'; delete from dotfoundry_security.permission_set where \\"Code\\" like 'READ-%' and not \\"IsSystem\\""`);
+psql(`delete from dotfoundry_security."user" where "Email" like 'reader-%@example.com'; delete from dotfoundry_security.role where "Name" like 'Readers %'; delete from dotfoundry_security.permission_set where "Code" like 'READ-%' and not "IsSystem"`, platformDb);
 await step('anonymous is sent to sign in', async () => {
   await page.goto(base + '/customers');
   await page.getByRole('heading', { name: 'Sign in' }).waitFor();

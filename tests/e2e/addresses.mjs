@@ -4,13 +4,12 @@
 // session under the Anonymous role once the administrator grants it their permission sets. Needs the sample extensions
 // (development host); leaves the Anonymous role with no permission sets and deletes the ticket it creates.
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
 import { setRoleSets } from './platform.mjs';
 const base = 'https://localhost:7501';
 const env = base + '/default/production';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -v ON_ERROR_STOP=1 -qAt -c "${sql}"`, { encoding: 'utf8' }).trim();
 const browser = await chromium.launch();
 const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();

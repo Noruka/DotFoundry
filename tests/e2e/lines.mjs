@@ -7,11 +7,9 @@
 // Screenshots lines-*.png in light mode.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
-import { execSync } from 'node:child_process';
+import { psql } from './db.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-const db = process.env.DOTFOUNDRY_E2E_DB ?? 'dotfoundry_env_default_production';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d ${db} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const seed = () => {
   psql("delete from acme_customers.customer where no like 'LN0%'");
   psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values " +

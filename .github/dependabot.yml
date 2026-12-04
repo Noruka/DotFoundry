@@ -36,6 +36,8 @@ updates:
       # EF Core provider is a planned upgrade, not a weekly bump.
       - dependency-name: 'Microsoft.*'
         update-types: ['version-update:semver-major']
+      - dependency-name: 'System.*'
+        update-types: ['version-update:semver-major']
       - dependency-name: 'Npgsql*'
         update-types: ['version-update:semver-major']
       # The analyzer packed in DotFoundry.Sdk must load in the oldest supported .NET 10 SDK compiler, so Roslyn

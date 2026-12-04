@@ -2,12 +2,12 @@
 // and the formats change while the URL stays in English; switching back to the browser language returns everything to
 // English. Leaves the administrator with no saved language or region (the other scripts expect English).
 import { chromium } from 'playwright';
-import { execSync } from 'node:child_process';
+import { psql as query, platformDb } from './db.mjs';
 import { signIn, admin } from './signin.mjs';
 const base = 'https://localhost:7501';
 const env = base + '/default/production';
 const out = process.env.OUT ?? 'out';
-const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry -v ON_ERROR_STOP=1 -qAt -c "${sql.replaceAll('"', '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = (sql) => query(sql, platformDb);
 const reset = () => psql(`update dotfoundry_security."user" set "Language" = null, "Region" = null where "Email" = '${admin.email}'`);
 reset();
 
@@ -85,7 +85,7 @@ try {
     // Reloading writes pending changes first.
     await page.locator('[data-card]').getByRole('button', { name: 'Volver a cargar', exact: true }).click();
     await page.locator('[data-save-state="saved"]').first().waitFor();
-    const saved = execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -qAt -c "select credit_limit from acme_customers.customer where company_name = 'Main' and no = 'C001'"`, { encoding: 'utf8' }).trim();
+    const saved = query("select credit_limit from acme_customers.customer where company_name = 'Main' and no = 'C001'");
     if (Number(saved) !== 2500.5) throw new Error('saved ' + saved);
     await type('2500');
     await page.locator('[data-card]').getByRole('button', { name: 'Volver a cargar', exact: true }).click();

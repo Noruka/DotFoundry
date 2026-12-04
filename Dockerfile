@@ -1,5 +1,5 @@
 # Web host image (Blazor Server + Hangfire). Built by docker compose (or Coolify) from docker-compose.yml.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 # false builds the host without the optional Dynasoft Hub integration (docs/autoalojamiento.md); true changes nothing
 # unless DotFoundry__Identity__Mode is Hub.

@@ -21,8 +21,8 @@ public enum SnapshotKind
 /// (<c>{prefix}t…</c>) and moves its files to that name. Before an extension is updated in a production environment its
 /// database is copied (<c>{prefix}b…</c>, <c>create database … template …</c>, which briefly cuts the environment's
 /// connections). Each saved database records its origin and creation time in its PostgreSQL comment; the daily job drops
-/// them after <see cref="PlatformOptions.SnapshotRetentionDays"/> days. Restoring is manual (docs/entornos.md,
-/// "Papelera y copias").
+/// them after <see cref="PlatformOptions.SnapshotRetentionDays"/> days. Restoring is manual (docs/environments.md,
+/// "Recycle bin and backups").
 /// </summary>
 public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformOptions options, TimeProvider time, ILogger<EnvironmentSnapshots> logger,
     Storage.IBlobStore? blobs = null)

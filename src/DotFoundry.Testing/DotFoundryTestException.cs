@@ -2,7 +2,7 @@ namespace DotFoundry.Testing;
 
 /// <summary>
 /// The test kit's error codes (<c>DF0300</c>–<c>DF0309</c>). They are not model errors: they say the test asks for
-/// something the page or the environment does not allow, and what to fix. Catalog in <c>docs/errores.md</c>.
+/// something the page or the environment does not allow, and what to fix. Catalog in <c>docs/errors.md</c>.
 /// </summary>
 public static class DotFoundryTestErrors
 {

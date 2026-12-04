@@ -16,7 +16,7 @@ public enum StorageProvider
 
 /// <summary>
 /// File storage configuration. In a deployment, the variables <c>Storage__Provider</c>, <c>Storage__S3__ServiceUrl</c>,
-/// <c>Storage__S3__Bucket</c>, etc. (see <c>docs/despliegue.md</c>).
+/// <c>Storage__S3__Bucket</c>, etc. (see <c>docs/deployment.md</c>).
 /// </summary>
 public sealed class StorageOptions
 {

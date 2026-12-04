@@ -1,0 +1,459 @@
+# `DF` error codes
+
+**English** · [Español](es/errors.md)
+
+Declaration errors in an extension carry a `DFxxxx` code. `MetadataCompiler` produces them when it compiles the
+model (at startup, when validating a package and when installing it: the message appears in the package report or stops
+startup), and some are also produced by the Roslyn analyzer (`DotFoundry.Sdk.Analyzers`) while the extension is being
+written in the IDE.
+
+The constants are in `src/DotFoundry.Metadata/MetadataErrors.cs` (`MetadataErrorCodes`); the analyzer rules, in
+`src/DotFoundry.Sdk.Analyzers` and in `AnalyzerReleases.Unshipped.md`.
+
+Until 2026-11-25 the codes were `WKxxxx` (and for a few hours `NFxxxx`): with the move to DotFoundry the prefix changed
+and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
+
+## Catalog
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0001` | `TableWithoutId` | A table without `[Table("name")]` | Yes, with a fix |
+| `DF0002` | `FieldWithoutId` | A field without `[Field("name")]` | Yes, with a fix |
+| `DF0003` | `InvalidId` | A physical table, field or schema name that is not snake_case (`^[a-z][a-z0-9_]*$`) | Yes |
+| `DF0004` | `DuplicateTableId` | Two tables with the same `schema.name` | — |
+| `DF0005` | `DuplicateFieldId` | Two fields with the same physical name in a table | — |
+| `DF0006` | `DuplicateTypeName` | The same full type name in two assemblies | — |
+| `DF0007` | `PageWithoutTable` | A page that cannot be constructed or has no valid table | — |
+| `DF0008` | `AssemblyWithoutExtension` | An assembly with tables or pages but without `[assembly: Extension(...)]` | — |
+| `DF0009` | `TableWithoutKey` | A table without `[Key]` | — |
+| `DF0010` | `UnsupportedFieldType` | A field of a .NET type the platform does not know how to store | — |
+| `DF0011` | `InvalidAction` | A page action with an invalid signature, icon or name (not public, static, generic, duplicated...) | — |
+| `DF0012` | `ExtendsUnknownPage` | `[ExtendsPage]` on a page that is not installed | — |
+| `DF0013` | `InvalidRelation` | `[TableRelation]` to a table that is not installed, to a field that is not its key, or with different types | — |
+| `DF0014` | `InvalidFlowField` | Inconsistent `[FlowField]`/`[FlowFilter]` (missing source field, type, relation and calculated at the same time...) | — |
+| `DF0015` | `WidgetWithoutTable` | A Role Center widget that cannot be constructed or has no table | — |
+| `DF0016` | `RoleCenterWithoutWidget` | A Role Center that cannot be constructed or places a widget that does not exist | — |
+| `DF0020` | `InvalidPagePart` | A part or FactBox that is not an installed page of the right type | — |
+| `DF0021` | `InvalidPartLink` | A part `.Link(...)` between fields that do not exist or are not compatible | — |
+| `DF0022` | `DuplicateElementName` | Two elements of a page layout with the same name (give one another name with `.Name("…")`) | — |
+| `DF0023` | `UnknownElementAnchor` | A page extension that places or modifies something next to an element the page does not have | — |
+| `DF0024` | `ElementNotAllowed` | An element where it does not fit: groups, rows or tabs in a side panel, the table outside the content of a list or repeated, anything other than the table in a `ListPart`, something that is not a field inside a group | — |
+| `DF0025` | `InvalidElementSpan` | A `Span` outside 1 to 12, or on an element that is not inside a row | — |
+| `DF0026` | `InvalidFromPart` | `FromPart` to a part that does not exist, is not a `ListPart` or is the page itself, or with a `Link` against fields that are not from its table | — |
+| `DF0030` | `RelationAcrossCompanies` | A shared table (`DataPerCompany = false`) relates to the business key of a per-company table; it must go through `SystemId` (does not apply to virtual tables) | — |
+| `DF0040` | `InvalidControl` | The control requested with `Control(...)` does not suit the field type | — |
+| `DF0041` | `InvalidControlOptions` | Inconsistent control options (`Range`, `Mask`, `Style`) | — |
+| `DF0050` | `InvalidTableExtension` | Badly declared table extension: table does not exist, has `[Key]`, duplicated field or a clash with another extension | — |
+| `DF0051` | `InvalidPageExtension` | Page extension that places a field from outside the table or next to one the page does not show | — |
+| `DF0052` | `InvalidEventSubscriber` | Event subscriber with an invalid signature or target | — |
+| `DF0053` | `InvalidLifecycle` | More than one install step per extension, or one that cannot be constructed | — |
+| `DF0054` | `InvalidJob` | Job without `[Job]`, with a duplicated name or an invalid cron | — |
+| `DF0055` | `InvalidPermissionSet` | Permission set without `[PermissionSet]`, with a duplicated code or on objects that do not exist | — |
+| `DF0060` | `InvalidDiagram` | Diagram without a title, without a single key field, or with fields that are not from the table | — |
+| `DF0061` | `InvalidDiagramLink` | Diagram links to a table that does not exist or with fields that do not have the type of the node key | — |
+| `DF0070` | `InvalidAutoIncrement` | `[AutoIncrement]` outside the primary key, on a type that is not `int`, or repeated in the table | Yes |
+| `DF0071` | `InvalidDelayedInsert` | `[Page(DelayedInsert = true)]` on a page that is neither a list nor a card, or on a list that does not let you fill in its key | Yes |
+| `DF0080` | `InvalidSetupTable` | A setup table (`SetupTable`) declares its own `[Key]`: its only key is `PrimaryKey` | Yes |
+| `DF0081` | `InvalidNumberSeries` | `[NumberSeries]` outside a text field of the key, or pointing at something that is not a text field of an installed `SetupTable` | Yes |
+| `DF0082` | `InvalidFilter` | A filter that cannot be parsed or does not fit the field type (`[FlowFilter(Filter = …)]`, `Where(field, "…")` of a widget, a diagram or a view), a `[FlowFilter]` without exactly one of `Field`, `Const` or `Filter`, a `[FlowFilterField]` that is not nullable, placed as a column or card field, or a view without a caption, duplicated or on a field that does not exist | — |
+| `DF0083` | `InvalidActionCondition` | `[PageAction(Enabled = …)]` or `Visible = …` that does not name a public `bool M()` or `bool M(TEntity)` method of the same class, or a `bool M(TEntity)` on an action that does not act on a row | — |
+| `DF0084` | `InvalidPageVariable` | Page variable without `[PageVariable]`, from another page, of an unsupported type, with the name of a table field, as a filter field, or a page that shows variables without implementing `IAfterGetRecord<T>` (or with another table) | — |
+| `DF0085` | `InvalidMedia` | `[Media]` on a field that is not `Guid?`, or that is also a key, calculated, FlowFilter or relation | — |
+| `DF0086` | `InvalidApiPage` | API page without `[ApiPage]`, with names that are not camelCase, a version that is not `vX.Y` or `beta`, `PageSize` outside 1–1000, a field that is not from the table or is duplicated, entity set or entity duplicated on the same route, a part that is not an API page of the same route or has no links, or a `[ServiceEnabled]` action that does not act on a row | — |
+| `DF0087` | `InvalidUserCode` | `[UserCode]` on a field that is not text, with `[TableRelation]`, or on a FlowFilter field | — |
+| `DF0088` | `InvalidPublicPage` | Public page that is not a simple card or list: a setup page, with actions, parts or attachments, or a list with a card, editing or `DelayedInsert` | — |
+| `DF0089` | `InvalidCalendar` | Calendar whose title, fields, color, filters or resource are not table fields, whose start is not a date (or a `DateOnly` and a `TimeOnly`), whose end does not have the start's type (or `TimeOnly` with a separate time) or whose duration is not `int` | — |
+| `DF0090` | `InvalidKanban` | Kanban whose columns come from a field that is neither an enum nor has `[TableRelation]`, or is calculated; columns or limits that are not enum values, or a sort field that is not `int` | — |
+| `DF0091` | `InvalidGantt` | Gantt whose start and end are not dates of the same type, with a non-numeric progress, without a key to link tasks when there is a parent or dependencies, or with a parent or a dependency table whose fields do not have the key type | — |
+| `DF0092` | `UntranslatedMessage` | Analyzer only, warning: an exception for the user (`PlatformException` and derived types) with the message written as is (literal, interpolated or concatenated) instead of `T("…", arguments)`; see [Languages](languages.md) | ✓ |
+| `DF0100` | `InvalidVirtualTable` | Virtual table (`[Table(…, Type = TableType.Virtual)]`) with something only a PostgreSQL table has: calculated or FlowFilter fields, `[Media]`, auto-increments, number series, table extensions or attachments, or used by an API page, a diagram, a calendar, a kanban, a Gantt or a widget; see [Virtual tables](extensions.md#virtual-tables-and-sources) | — |
+| `DF0101` | `InvalidActionFile` | Action with more than one `ActionFile` parameter, with a `MaxFileSize` that is not positive, or with `Accept`/`MaxFileSize` without receiving a file | — |
+| `DF0110` | `InvalidIndex` | Secondary key (`[Index]`, `[Unique]`) without fields, with a field that is not a table column or is duplicated, the same index twice, or on a virtual table; see [Secondary keys](data.md#secondary-keys) | — |
+| `DF0111` | `InvalidOpensCard` | `list.OpensCard<T>(field)` outside a list, together with `CardPage<T>()`, toward something that is not an installed card, or with a field that does not have the type of the card key; see [Addresses](extensions.md#addresses-navigation-and-saving) | — |
+| `DF0112` | `InvalidActionOptions` | An action receives a row from a table that is not virtual (nor its own table), from a table extension, or more than one set of options; see [Actions that ask for data](extensions.md#actions-that-ask-for-data) | — |
+| `DF0113` | `InvalidJsonField` | A JSON field (`JsonDocument`, `jsonb`) as a key, relation, calculated, FlowFilter, `[Unique]` or in an `[Index]`; it is filtered by its keys; see [JSON fields](data.md#json-fields-jsonb) | — |
+| `DF0130` | `InvalidMaxLength` | `[MaxLength]` on a field that is not text or with a length that is not positive; see [Field properties](data.md#field-properties) | ✓ |
+| `DF0131` | `InvalidValueLimit` | `[MinValue]`/`[MaxValue]` on a field that is neither numeric nor a date, with a value that does not fit its type (a `double` with decimals on an integer, a text that cannot be parsed) or with the minimum greater than the maximum | ✓ |
+| `DF0132` | `InvalidDecimalPlaces` | `[DecimalPlaces]` outside `decimal`/`double`, with the minimum greater than the maximum or with more than 18 decimals | ✓ |
+| `DF0133` | `InvalidFieldRule` | `[NotBlank]` on a field that is not text or that is calculated or FlowFilter, `[BlankZero]` on one that is not numeric, or `[Secret]` on one that is not stored text (calculated, FlowFilter, key, relation or in a virtual table) or published on an API page; see [Secret fields](data.md#secret-fields) | ✓ |
+| `DF0134` | `PageRangeOutsideTable` | The `Range(min, max)` of a field on a page goes beyond the table's `[MinValue]`/`[MaxValue]` | — |
+| `DF0170` | `InvalidEnumValue` | An `ExtensibleEnum` that is not a sealed class, does not derive from `ExtensibleEnum` of itself or has no parameterless constructor, or a value that is not `public static readonly`, is null or reuses another; see [Extensible enums](extensions.md#extensible-enums) | ✓ |
+| `DF0171` | `DuplicateEnumOrdinal` | Two values of the same enum with the same ordinal in an environment (from the same extension or from two) | — |
+| `DF0172` | `DuplicateEnumName` | Two values of the same enum with the same name in an environment | — |
+| `DF0173` | `InvalidEnumExtension` | `[ExtendsEnum]` on a class that is not static, on a type that is not an `ExtensibleEnum` (a C# `enum` is closed) or on an enum that does not belong to an installed extension | ✓ |
+| `DF0174` | `InvalidEnumImplementation` | `[Implements]` with something that is not an interface or a `Default`/`UnknownValue` that does not implement it, `[Implementation]` with an abstract class or one that implements none of the declared interfaces, or a value without an implementation or `Default` | — |
+| `DF0175` | `UnknownEnumValue` | A page (the columns or limits of a kanban) that names a value no installed extension declares | — |
+| `DF0250` | `InvalidReport` | A report without `[Report("name")]`, with an invalid name (lowercase letters, digits, `-`, `_`, up to 50) or duplicated in the environment, without a parameterless constructor, or whose `Dataset`/`Pdf`/`Excel` fails when declared; see [Reports](reports.md) | ✓ |
+| `DF0251` | `InvalidReportDataItem` | A dataset level on something that is not an installed table, a duplicated table, a link with the parent that is not equalities between columns of the same type, a `Take` that is not positive, or an empty dataset | — |
+| `DF0252` | `InvalidReportLayout` | A PDF or Excel layout with a table that is not in the dataset (or not in that place), a column that is not from the level, a total on something that is not a number, an image that is not `[Media]`, an empty body or an invalid sheet name | — |
+| `DF0253` | `InvalidReportCompute` | A computed column without a name, with a duplicated name or the name of a field, or of a type that cannot be rendered or exported | — |
+| `DF0254` | `InvalidReportField` | `RequestFilters`, `OrderBy` or `Columns` with something that is not a field of the level's table that can be filtered, sorted or shown | — |
+| `DF0255` | `InvalidReportOptions` | A report's options are neither a virtual table (that is not a table extension) nor `NoReportOptions` | — |
+| `DF0256` | `InvalidPageReport` | `[PageReport]` with something that is not an installed report, on a page that is neither a list nor a card, or with a dataset whose first level is not the page's table | — |
+| `DF0257` | `InvalidExcelPage` | `[Page(ExcelExport = true)]` or `ExcelImport = true` on a page that is not an internal list (`ListPage`/`ListPartPage`); see [Excel from lists](extensions.md#excel-from-lists) | ✓ |
+| `DF0258` | `InvalidCopyWithCompany` | `[Table(CopyWithCompany = false)]` on a table that is not per company (`DataPerCompany = false`) or is virtual; see [Copy company](extensions.md#copy-company) | ✓ |
+| `DF0280` | `InvalidChangeLogPart` | `ChangeLog()` on a page whose table has no change log (virtual, table extension or with `[NoChangeLog]`) or that is neither a list nor a card; see [Change log](extensions.md#change-log) | — |
+| `DF0281` | `InvalidNoChangeLog` | `[NoChangeLog]` where it does nothing: a virtual table or a field without a column (calculated or FlowFilter) | ✓ |
+| `DF0290` | `InvalidDependency` | A dependency in `[assembly: Extension(Dependencies = …)]` that is neither `id` nor `id>=X.Y` (2 to 4 numbers), is duplicated or names the extension itself; see [Dependencies and versions](extensions.md#dependencies-and-versions) | ✓ |
+| `DF0291` | `MissingDependency` | A dependency that is not installed or whose version is older than the declared minimum | — |
+| `DF0292` | `DependencyCycle` | Extensions that depend on each other in a circle (reported once per cycle, with its path) | — |
+| `DF0320` | `InvalidTotal` | `Total()` on a column that is not numeric, on a page variable, on a group field or a filter panel field, or on a page that is not a list; `ShowCount()` outside a list; see [List totals](extensions.md#list-totals) | — |
+| `DF0321` | `InvalidPersonalization` | `Hidden()` together with `Locked()` on a column or a field, or `Hidden()` on a key field or a `[Required]` one (they are always shown); see [Personalizing a page](extensions.md#personalize-a-page) | — |
+| `DF0322` | `InvalidPreview` | `Control(FieldControl.Preview)` or `list.Preview(field)` on a field that is not `[Media]`, or `Preview()` on a public page; see [PDF and image preview](extensions.md#pdf-and-image-preview) | — |
+| `DF0323` | `InvalidDatePeriod` | `GroupBy(field, DatePeriod.X)` of a chart or `Period(field, …)` of an indicator on a field that is not a date (`DateOnly`, `DateTime`, `DateTimeOffset`) or is not from the table; see [Charts and indicators by period](extensions.md#charts-and-cues-by-period-and-value-widgets) | — |
+| `DF0324` | `InvalidComparison` | `Compare` without `Period`, or `Series` on a pie or donut chart (or on a field that is not from the table) | — |
+| `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` with a `T` that is not `int`, `long`, `decimal`, `double` or `TimeSpan` | — |
+| `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](extensions.md#embedded-pages) | — |
+
+## Ranges
+
+Each development takes the next free range of ten:
+
+| Range | Area |
+| --- | --- |
+| `DF0001`–`DF0010` | Metadata core (MVP) |
+| `DF0011`–`DF0016` | Phase 2: actions, relations and calculated fields, widgets and Role Centers |
+| `DF0020`–`DF0029` | Parts and FactBoxes; `DF0022`–`DF0028`, page layout as an element tree (2026-11-25; `DF0027`–`DF0028` reserved) |
+| `DF0030`–`DF0039` | Multi-company |
+| `DF0040`–`DF0049` | Blueprint controls |
+| `DF0050`–`DF0059` | Phase 3, extensibility |
+| `DF0060`–`DF0069` | Diagrams |
+| `DF0070`–`DF0079` | Auto-increments and inline insertion |
+| `DF0080`–`DF0099` | SaaS platform (2026-10-15): setup, number series, filters, table extensions, dynamic pages, API, public pages, calendar, kanban and Gantt |
+| `DF0100`–`DF0109` | System screens as pages (2026-10-15): virtual tables and actions with a file |
+| `DF0110`–`DF0119` | Data and actions for product extensions (2026-10-19): secondary keys, `jsonb` fields, actions with a dialog, API |
+| `DF0120`–`DF0129` | Extension security (2026-12-03): who installs them, forbidden APIs, broken references and internal services; runtime errors, below |
+| `DF0130`–`DF0139` | Table field properties (2026-11-12): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` |
+| `DF0140`–`DF0149` | Search, drill-down and lookup (2026-12-03, items 4.1–4.3 of the review): `DF0140`–`DF0142`; see below |
+| `DF0150`–`DF0159` | Computed fields (2026-12-03, item 2.1 of the review): `DF0150`–`DF0156`; see below |
+| `DF0160`–`DF0169` | Reserved by range for the threads of the base system review (2026-11-12) |
+| `DF0170`–`DF0179` | Extensible enums (item 2.2 of the review, 2026-11-20): `DF0170`–`DF0175` |
+| `DF0180`–`DF0189` | Conditional relations and renaming records (2026-12-03, items 2.3 and 2.5 of the review): `DF0180`–`DF0184`; see below |
+| `DF0190`–`DF0199` | Transactions and events (2026-12-03, items 2.6 and 3.1 of the review): action subscribers, `CommitAsync` and `ForUpdate`; see below |
+| `DF0200`–`DF0209` | Dialogs and page triggers (2026-12-03, items 3.2 and 4.4 of the review): `DF0200`–`DF0203` from the compiler, `DF0204`–`DF0206` when asking; see below |
+| `DF0210`–`DF0219` | Reserved by range for the threads of the base system review (2026-11-12) |
+| `DF0220`–`DF0229` | Wizards and journals (2026-12-03, item 4.5 of the review): `DF0220`–`DF0224`; see below |
+| `DF0230`–`DF0239` | Reserved by range for the threads of the base system review (2026-11-12) |
+| `DF0240`–`DF0249` | Outgoing email (2026-12-03): `DF0240` from the compiler, the rest at runtime; see below |
+| `DF0250`–`DF0259` | Reports (2026-11-13): `DF0250`–`DF0256`; `DF0257`/`DF0258` Excel from lists and copy company (2026-11-20); `DF0259` free |
+| `DF0260`–`DF0269` | Job queue ([job-queue.md](job-queue.md)) |
+| `DF0270`–`DF0279` | Declarative queries (2026-12-03, item 3.5 of the review): `DF0270`–`DF0278`; see below |
+| `DF0280`–`DF0289` | Change log (2026-11-20): `DF0280` FactBox on a page without a change log, `DF0281` `[NoChangeLog]` with no effect |
+| `DF0290`–`DF0299` | Extension lifecycle (2026-11-13): dependencies with a minimum version and cycles |
+| `DF0300`–`DF0309` | Extension test kit (2026-11-13, item 5.3 of the review): `DotFoundry.Testing` errors, below |
+| `DF0310`–`DF0319` | Reserved for the threads of the base system review (`$batch` API and webhooks) |
+| `DF0320`–`DF0329` | Totals, personalization, preview, charts by period and embedded pages (2026-11-13) |
+| `DF0330`–`DF0339` | Licensing and Dynasoft Hub (2026-11-24): runtime errors, below |
+| `DF0340`–`DF0349` | `dotnet dotfoundry new` wizard (2026-11-25): tool errors, below |
+| `DF0350`–`DF0359` | Admin center (2026-11-26): runtime errors, below |
+| `DF0360`–`DF0369` | Identity with any OpenID Connect provider (`Oidc` mode, 2026-11-26): runtime errors, below; `DF0365`–`DF0369` reserved |
+| `DF0370`–`DF0379` | NuGet extension galleries (2026-12-03): runtime errors, below; `DF0378`/`DF0379` free |
+| `DF0380`–`DF0389` | Hardening (2026-12-03): subscriber loops, unexpected errors, limits, jobs, API and backups; runtime errors, below |
+| `DF0390`–`DF0399` | Sign-in and public address (2026-12-03): runtime errors, below |
+| `DF0400`– | Free: the next development that needs codes |
+
+## Test kit (`DF0300`–`DF0309`)
+
+They are produced not by the compiler but by the `DotFoundry.Testing` test kit ([Extension testing](extension-testing.md)):
+they come in a `DotFoundryTestException` (with the `Code` property) that fails the test with a message saying what is
+missing. The constants are in `src/DotFoundry.Testing/DotFoundryTestException.cs` (`DotFoundryTestErrors`).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0300` | `DatabaseUnavailable` | There is no PostgreSQL for the test (`DOTFOUNDRY_TEST_PG` empty and no `UseConnectionString`): the test is **skipped** with this message, it does not fail |
+| `DF0301` | `ExtensionInvalid` | The extension does not compile as a model (the message carries the compiler's `DF` errors) or its `.nupkg` does not pass *Extensions* validation |
+| `DF0302` | `DependencyMissing` | The extension depends on another one (`Dependencies` of `[Extension]`) that was not added with `AddExtension` |
+| `DF0303` | `PageUnknown` | The page is not in the model, is not of the requested type (a list opened as a card) or the action did not ask to open that page |
+| `DF0304` | `FieldNotOnPage` | The field is not on the page or is hidden for the row (its `Visible` or its group's) |
+| `DF0305` | `FieldNotEditable` | The field cannot be edited on the page: `ReadOnly`, calculated, variable, auto-increment, key of an already inserted row, or its `Editable` rule on the saved row |
+| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection |
+| `DF0307` | `ActionDenied` | Whoever acts in the session cannot run the page or the action, or cannot insert or modify the row |
+| `DF0308` | `ActionOptionsMissing` | The action asks for options (its dialog) and the test did not fill them in |
+| `DF0309` | `RecordNotFound` | The row does not exist for the session (another company, filtered) or no row in the list meets the `Select` condition |
+
+## Licensing (`DF0330`–`DF0339`)
+
+They are not produced by the compiler: they appear in the message of a denied permission (`PermissionDeniedException`)
+and in the log of the license check ([Licensing and Dynasoft Hub](licensing.md)). The constants are in
+`src/DotFoundry.Runtime/Licensing/LicensingErrors.cs` (`LicensingErrors`).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0330` | `NotMember` | With external identity, the person is not a member of the organization of the environment's customer (or the customer is blocked): they can do nothing in it |
+| `DF0331` | `NotLicensed` | The extension has no usable license in the environment (pending, expired, blocked or unlicensed): its data can be read but not changed and its actions do not run |
+| `DF0332` | `CheckRejected` | The licensor rejected the check of an environment (not a transient failure); the environment keeps the last valid response |
+| `DF0333` | `ForeignToken` | A Hub token in the API without an organization or from an organization that is not a platform customer |
+| `DF0334` | `NoSeat` | The extension plan is sold per seat and the person does not hold one |
+| `DF0335` | `Offline` | More days than allowed (`OfflineDays`, 15) passed without a successful check: the extension becomes read-only |
+| `DF0336` | `Grace` | The environment entered its grace period without a base license; it is deleted at the end if not renewed |
+| `DF0337` | `UsageEventType` | A usage event (`IUsageEvents`) with a badly written type (lowercase letters, digits, `.`, `_` and `-`) or without the license product of an extension in the environment in front (`helpdesk.ticket.escalated`) |
+
+## Admin center (`DF0350`–`DF0359`)
+
+They are not produced by the compiler: they appear in the message of a denied permission or a business error in the
+[Admin center](admin-center.md) and in the security screens. The constants are in
+`src/DotFoundry.Runtime/Environments/AdminCenter.cs` (`AdminCenterErrors`).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0350` | `NoAccess` | Whoever acts cannot enter the Admin center (they are neither platform staff nor owner of any organization) |
+| `DF0351` | `NotYourOrganization` | The organization does not belong to whoever acts, or the operation is for platform staff only (creating or deleting organizations, roles and shared sets) |
+| `DF0352` | `StaffOnlyBySuper` | A technician tries to change or delete a super administrator or another technician |
+| `DF0353` | `LastOwner` | Removing, demoting or deleting the person would leave the organization without an owner |
+| `DF0354` | `ManagedByProvider` | With external organizations (Hub mode, or Oidc mode with `Claims:Organizations`), people and their organizations (members, names, blocks, sign-ups) are changed in the identity provider. Formerly `ManagedByHub` |
+| `DF0355` | `ProductionDelete` | An owner tries to delete a production environment |
+| `DF0356` | `PlatformRole` | An attempt to assign a platform role (`Administrator`, `Technician`, `Anonymous`) in an organization or an environment |
+| `DF0357` | `ClientEnvironment` | An API client of one organization requests an environment of another (403), or is given one that is not from its own |
+
+## OIDC identity (`DF0360`–`DF0369`)
+
+They are not produced by the compiler: they appear when the host starts, on the sign-in screen (`/account/login?failed=DF036x`)
+or in the security screens with [any OpenID Connect provider](security.md#external-identity-any-openid-connect-provider).
+The constants are in `src/DotFoundry.Security/Services/ExternalUsers.cs` (`IdentityErrors`).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0360` | `OidcMisconfigured` | `DotFoundry:Identity:Mode=Oidc` without `Oidc:Authority` or without `Oidc:ClientId`, or with an authority that is not `https://` outside development: the host does not start |
+| `DF0361` | `ProviderUnavailable` | The provider configuration could not be read, the code exchange failed, or the `id_token` could not be validated |
+| `DF0362` | `UserNotAllowed` | With `NewUsers=Existing` there is no user with that email, the email domain is not in `AllowedEmailDomains`, or the user is blocked |
+| `DF0363` | `SubjectConflict` | The email is already linked to another identity (another `sub`), a user with that email exists but the provider does not consider it verified, or the token carries no identifier or email |
+| `DF0364` | `ExternalPasswords` | An attempt to set a local password with external sign-in (Hub or Oidc) |
+| `DF0365`–`DF0369` | — | Reserved |
+
+## Extension wizard (`DF0340`–`DF0349`)
+
+They are produced not by the compiler but by the `dotnet dotfoundry new` tool ([Creating an extension](extensions.md#create-an-extension)):
+they appear in the console as `error DF0340: …` and the command ends with exit code 1 (2 with `DF0347`). The constants are in
+`tools/DotFoundry.Cli/CliErrors.cs` (`CliErrors`). An invalid answer to a question is not an error: the question is asked again.
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0340` | `InvalidName` | The project name is not a C# namespace (`Contoso.Sales`), or the display name, the publisher or the description are empty |
+| `DF0341` | `InvalidId` | The id is not lowercase letters and digits separated by `.`, `-` or `_`, is longer than 63 characters, or belongs to the platform (`dotfoundry.*`) |
+| `DF0342` | `InvalidVersion` | The extension version or the `--dotfoundry-version` one is not `major.minor.patch` (with an optional fourth number) |
+| `DF0343` | `OutputNotEmpty` | The target folder already exists and has something in it |
+| `DF0344` | `TemplateFailed` | The template is not next to the tool, `dotnet` could not be run, or `dotnet new` failed (the message carries its output) |
+| `DF0345` | `InvalidSource` | The package source is neither an http(s) address nor an existing folder |
+| `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
+| `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
+| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
+
+## Extension security (`DF0120`–`DF0129`)
+
+They are produced not by the compiler but by the platform when uploading, validating or running an extension (`ExtensionSecurityErrors`,
+`src/DotFoundry.Runtime/Extensions/ExtensionSecurityErrors.cs`; see [security.md](security.md#extensions-trusted-code)).
+
+| Code | Constant | When |
+| --- | --- | --- |
+| `DF0120` | `AdministratorsOnly` | Someone who is not platform staff (`Administrator`) uploads, validates, installs, updates, uninstalls or deletes a package, or installs it from a gallery |
+| `DF0121` | `ForbiddenApi` | Validation finds in the package an API an extension cannot use: direct database access (Npgsql, EF Core), files, processes, environment variables, assembly loading or private reflection |
+| `DF0122` | `BrokenReference` | The package calls a type or member that does not exist in what is installed: an incompatible change in the extension it depends on or in the SDK; validation rejects it instead of failing at runtime |
+| `DF0123` | `HostServiceNotAllowed` | Extension code asks the container for an internal platform service that is not in the SDK |
+| `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | From the metadata compiler (2026-12-03): `[IndirectPermission]` on a type that is not an installed table, or without any permission. See [security.md](security.md#permissions-in-code) |
+| `DF0126` | `OutboundErrors.Denied` | An `IOutboundHttp` call to a host that no installed extension declares, without HTTPS, with a user in the address, or to a private address (`OutboundRequestDeniedException`) |
+| `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | From the metadata compiler: `[assembly: OutboundHost]` with something that is not a host (scheme, path, port, no dot, or a wildcard that is not a leading `*.`) |
+
+`DF0125`, `DF0128` and `DF0129` remain free in the range. A read or write without permission from code is still a
+`PermissionDeniedException`, without a code, as in the UI.
+
+## Transactions and events (`DF0190`–`DF0199`)
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | An action subscriber (`[EventSubscriber(typeof(Page), nameof(Action), ActionEvent.X)]`) on a page that is not installed, an action that does not exist on it, with `Field`, with a row from another table, or with a parameter the dispatcher cannot supply | — |
+| `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Warning: `CommitAsync` inside a table hook (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`, `OnValidateAsync`...) or a table event subscriber; at runtime it is refused with `PlatformException` | Yes, warning |
+| `DF0193` | `TransactionAnalyzer.ForUpdateOnAggregate` / `LockingInterceptor.ForUpdateOnAggregate` | `ForUpdate()` followed by `Count`, `Sum`, `Any`, `GroupBy`, `Distinct` or another aggregate: a warning while writing and a `PlatformException` with the code at runtime | Yes, warning |
+
+`DF0191` and `DF0194`–`DF0199` remain free in the range. An exhausted lock wait (`DotFoundry:Data:LockTimeout`), a deadlock
+and a `CommitAsync` where it does not belong are `PlatformException` without a code ([Other errors](#other-runtime-errors)).
+
+## Search, drill-down and lookup (`DF0140`–`DF0149`)
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0140` | `InvalidSearchField` | `list.SearchIn(…)` with a field that is not from the page's table or that the search box cannot search (calculated, page variable, FlowFilter, `[Media]`, JSON); see [Search, drill-down and lookup](extensions.md#search-drill-down-and-lookup) | — |
+| `DF0141` | `InvalidDrillDownPage` | `[Table(DrillDownPage = typeof(X))]` where `X` is not a `ListPage` of that same table | — |
+| `DF0142` | `InvalidLookupPage` | `[Table(LookupPage = typeof(X))]` where `X` is not a `ListPage` of that same table | — |
+
+`DF0143`–`DF0149` remain free. They come from the compiler and have no analyzer rule.
+
+## Wizards and journals (`DF0220`–`DF0229`)
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0220` | `InvalidWizardState` | The state of a `WizardPage<T>` is not a virtual table (`[Table("…", Type = TableType.Virtual)]`) or has a `TableSource`: a wizard's state lives only in memory; see [Wizards](extensions.md#wizards-wizardpaget) | — |
+| `DF0221` | `InvalidWizard` | A wizard without steps, with two steps with the same caption, public or embedded, with page actions (`[PageAction]`) or with parts and FactBoxes | — |
+| `DF0222` | `InvalidWizardStep` | A step without fields or text, a field in two steps, or a system or obsolete field in a step | — |
+| `DF0223` | `InvalidWorksheetBatch` | `Batch<TBatch>(…)` of a journal on a field that is not part of the line key, without `[TableRelation(typeof(TBatch))]`, or with a batch table whose key has more than one field; see [Journals](extensions.md#journals-worksheetpaget) | — |
+| `DF0224` | `InvalidWorksheet` | A journal on a virtual table or a query, that opens a card (`CardPage`/`OpensCard`), with `PerUser` on a field that is not `[UserCode]`, or with a key field that nobody fills in (not the batch, not the user, not `[AutoIncrement]`, not an editable column) | — |
+
+`DF0225`–`DF0229` remain free. They come from the compiler and have no analyzer rule.
+
+## Computed fields (`DF0150`–`DF0159`)
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0150` | `MissingComputedDefinition` | A `[Computed]` without a definition in `IComputedFields<T>.Computed` (or the table does not implement the interface), a definition without `Sql`/`Value`/`ValueAsync`/`Batch`, a definition for a property without `[Computed]`, or the `Computed` method throws; see [Computed fields](extensions.md#computed-fields) | — |
+| `DF0151` | `InvalidComputedField` | A computed field defined twice, or `[Computed]` together with `[Key]`, `[FlowField]`, `[FlowFilterField]` or `[TableRelation]` | — |
+| `DF0152` | `UntranslatableComputed` / `ComputedChecks.Untranslatable` | The `Sql` expression uses something that is not a table field or passes the whole row to a method (compiler), or EF Core does not translate it to SQL (package validation) | — |
+| `DF0153` | `ComputedNotAllowedHere` | `Sql` on a virtual table, computed fields in a table extension, or a `Sql` expression that uses an in-memory computed field | — |
+| `DF0154` | `MemoryComputedInQuery` | An in-memory computed field where SQL is needed: a list total or the source or a filter of a FlowField (compiler); filtering, sorting or querying by it (`ListQueryException` in the list, `PlatformException` in a query from code) | — |
+| `DF0155` | `ComputedCycle` | `Sql` computed fields that depend on each other in a circle | — |
+| `DF0156` | `InvalidComputedFieldsType` | `IComputedFields<T>` with a `T` that is not the table itself | — |
+
+`DF0157`–`DF0159` remain free. An in-memory computed field that fails while reading a list is not an error: it keeps its
+default value and the list warns once ("'...' could not be calculated..."); from `CalcFieldsAsync` the exception propagates.
+
+## Conditional relations and renaming (`DF0180`–`DF0189`)
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0180` | `InvalidRelationCondition` | A `When` of `[TableRelation]` that is not `Field=filter` (comma-separated), names a field that does not exist or is not stored, the field itself, or carries a filter that cannot be parsed; `FIELD(...)` in a `When`; see [Filtered and conditional relations](extensions.md#filtered-and-conditional-relations) | — |
+| `DF0181` | `InvalidRelationFilter` | A `Filter` of `[TableRelation]` that names a field that does not exist in the related table, carries a filter that cannot be parsed, or a `FIELD(...)` that is not another stored field of the row of the same type | — |
+| `DF0182` | `AmbiguousRelations` | Several `[TableRelation]` on a field and more than one without `When` | — |
+| `DF0183` | `InvalidConditionalRelation` | A conditional relation with `OnDelete` other than `Restrict`, or on a key field | — |
+| `DF0184` | `InvalidAllowRename` | `[Table(AllowRename = true)]` on a table that cannot be renamed: virtual, setup, with an auto-increment key or without `[Key]`; see [Renaming records](extensions.md#renaming-records) | — |
+
+`DF0185`–`DF0189` remain free. A value that does not meet the active relation or its filter is a `FieldValidationException`
+next to the field; deleting a row referenced by a conditional relation, renaming in a table that does not allow it, or to a
+key that already exists are `PlatformException` without a code.
+
+## Declarative queries (`DF0270`–`DF0279`)
+
+They appear when compiling the model (validating or installing the extension), except `DF0277`, which is a runtime error.
+None has an analyzer rule. Guide in [Queries](queries.md).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0270` | `InvalidQueryRow` | The query has no `[Query("name")]` or the name is not snake_case; its `Build` throws; the row is used by another query, is in another assembly, or has a property without a public `set` or of a type that cannot be a column; a `QueryRow` no query uses | — |
+| `DF0271` | `InvalidQueryDataItem` | No `From`, two `From`, more than 8 tables, or a table that is not installed, is virtual, a table extension or another query | — |
+| `DF0272` | `InvalidQueryJoin` | A `Join` without `On` (except `Cross`), a `Cross` with `On`, or an `On` with fields that are not columns or of different types | — |
+| `DF0273` | `InvalidQueryColumn` | A row property without a column or with two; a source that is not a column of its table (calculated, JSON, from a table extension); types that do not fit (`Sum` of something that is not a number, `Count` that is not `int`/`long`, a date part of something that is not a date); a column that can be empty (`Left` join or nullable field) in a non-nullable type | — |
+| `DF0274` | `InvalidQueryFilter` | A fixed filter (`Where` of a table or a column) with filter syntax badly written for its field, on something that is not filtered in SQL, or a filter field that is not nullable or of a different type than the field it filters | — |
+| `DF0275` | `InvalidQueryOrder` | `OrderBy` of something that is not a column, or a `Top` that is not positive | — |
+| `DF0276` | `InvalidQueryPage` | A card, diagram, calendar, kanban or Gantt on a query row; or a list with a card, `DelayedInsert`, attachments, change log or public access | — |
+| `DF0277` | `QueryIsReadOnly` | At runtime: adding, deleting or saving a query row (`IDataContext.Add/Remove`, `TableService`) | — |
+| `DF0278` | `InvalidQueryDrillDown` | A `DrillDown` on something that is not a list, together with a card (`CardPage`/`OpensCard`), toward something that is not an installed list, without `Link`, or with fields that do not exist or do not fit | — |
+
+`DF0279` remains free. Writing to a query through the API responds 405, without a code.
+
+## Outgoing email (`DF0240`–`DF0249`)
+
+`DF0240` appears when compiling the model; the rest, when enqueuing or sending (in the last error of the outbox email).
+None has an analyzer rule. Guide in [Outgoing email](email.md).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0240` | `MetadataErrorCodes.InvalidEmailAccountField` | `[EmailAccountCode]` on a field that is not text | — |
+| `DF0241` | `EmailErrors.NoAccount` | Enqueuing without a mailbox and without a default mailbox in the environment | — |
+| `DF0242` | `EmailErrors.AccountNotAvailable` | Enqueuing in a mailbox that does not exist or is disabled | — |
+| `DF0243` | `EmailErrors.InvalidAddress` | A recipient or `ReplyTo` that is not a valid address, or an email without recipients | — |
+| `DF0244` | `EmailErrors.AttachmentsTooLarge` | The attachments of an email exceed `DotFoundry:Email:MaxAttachmentBytes` (25 MB) | — |
+| `DF0245` | `EmailErrors.AccountMisconfigured` | When sending: the mailbox is missing the SMTP server or the Graph tenant, client or secret | — |
+| `DF0246` | `EmailErrors.SecretUnreadable` | When sending: the password or secret cannot be decrypted (the Data Protection keys were lost); it must be entered again | — |
+| `DF0247` | `EmailErrors.SendFailed` | When sending: the server rejected the email or did not respond; the text carries its response | — |
+
+`DF0248` and `DF0249` remain free.
+
+## Job queue (`DF0260`–`DF0269`)
+
+`DF0260`–`DF0262` appear when compiling the model; `DF0263` and `DF0264`, when preparing, running or looking up an entry
+(on the page, in `IJobQueue` or in the last error of the entry). None has an analyzer rule. Guide in
+[Job queue](job-queue.md).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0260` | `MetadataErrorCodes.InvalidJobParameter` | A `[JobParameter]` with a name that does not start with a letter, with characters other than letters, digits, `_` and `-`, longer than 50, or duplicated | — |
+| `DF0261` | `MetadataErrorCodes.InvalidJobRetry` | `[Job]` with `MaxAttempts` less than 1, or negative `RerunDelaySeconds` or `TimeoutMinutes` | — |
+| `DF0262` | `MetadataErrorCodes.InvalidJobCategory` | `[Job(Category = …)]` that is not uppercase letters, digits and hyphens (up to 20) | — |
+| `DF0263` | `JobQueueErrors.EntryNotRunnable` | The entry cannot be prepared or run: the job is not installed, the company is missing in a per-company job (or present in an environment-level one), a recurring entry without days or cron, an invalid cron or time zone, an empty required parameter, or the entry has already expired | — |
+| `DF0264` | `JobQueueErrors.EntryNotFound` | `IJobQueue` with the id of an entry that does not exist | — |
+
+`DF0265`–`DF0269` remain free.
+
+## Dialogs and page triggers (`DF0200`–`DF0209`)
+
+`DF0200`–`DF0203` appear when compiling the model; `DF0204`–`DF0206`, when asking the user (`PlatformException` with the
+code in the message). None has an analyzer rule. Guide in [Dialogs and page triggers](dialogs-triggers.md).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0200` | `MetadataErrorCodes.InvalidPageTrigger` | `IOnOpenPage`, `IOnNewRecord<T>` or `IOnQueryClosePage<T>` on a FactBox, an API page, a diagram, a calendar, a kanban or a Gantt, or with a table other than the page's | — |
+| `DF0201` | `MetadataErrorCodes.InvalidAssistEdit` | `.AssistEdit("M")` without a `void`/`Task M(T, PageContext)` in the class, on a page type that does not edit, or on a read-only, variable, calculated or auto-increment field | — |
+| `DF0202` | `MetadataErrorCodes.InvalidPageState` | `[PageState]` that is static, without public `get` and `set`, that is also `[PageVariable]`, or outside a page class | — |
+| `DF0203` | `MetadataErrorCodes.InvalidPageCondition` | `.Visible("M")` or `.Editable("M")` without a `bool M()` or `bool M(T)` in the class that places them | — |
+| `DF0204` | `DialogErrors.NoUser` | A question is asked with no user present (the API, a job, a webhook, a test without answers); the message states the question | — |
+| `DF0205` | `DialogErrors.AfterWrite` | A question is asked after writing to the database within the transaction | — |
+| `DF0206` | `DialogErrors.NoAnswer` | The question went unanswered (`DotFoundry:Dialogs:Timeout`, 10 minutes) or the tab was closed: whatever was waiting for it is rolled back | — |
+
+`DF0207`–`DF0209` remain free.
+
+## Hardening (`DF0380`–`DF0389`)
+
+Runtime errors that protect the platform from an extension or a client that gets out of hand
+(`HardeningErrors`, `src/DotFoundry.Data/HardeningErrors.cs`). The code goes at the end of the message.
+
+| Code | Constant | When |
+| --- | --- | --- |
+| `DF0380` | `SaveCascade` | The "after" subscribers of a save keep changing rows after 10 consecutive rounds: the transaction is rolled back |
+| `DF0381` | `UnexpectedError` | An unexpected exception in extension code (action, trigger, page variable): the page stays open and the notice carries the id to look it up in the log |
+| `DF0382` | `ConcurrentChange` | Another session changed the record while an action was modifying it |
+| `DF0383` | `DatabaseError` | A database error in an action (constraint, type, timeout) that no rule translates |
+| `DF0384` | `TooManyRows` | A bulk operation (deleting the selection or everything matching the filter) affects more than `TableService.MaxBulkRows` (10,000) rows |
+| `DF0385` | `JobOverlap` | No longer raised (2026-12-03): with the [job queue](job-queue.md) an entry in process is not picked up again, so it does not overlap with itself |
+| `DF0386` | `JobTimeout` | An extension job exceeded the maximum time of its entry (`[Job(TimeoutMinutes = …)]`, 60 by default) and was canceled |
+| `DF0387` | `RateLimited` | An API client exceeded `DotFoundry:Api:RequestsPerMinute` (600): 429 with `Retry-After` |
+| `DF0388` | `SnapshotFailed` | The database of a production environment could not be copied before updating an extension: the update is not done |
+
+## Sign-in and public address (`DF0390`–`DF0399`)
+
+`AuthenticationErrors` (`src/DotFoundry.Security/Services/SignInProtection.cs`; see [security.md](security.md)).
+
+| Code | Constant | When |
+| --- | --- | --- |
+| `DF0390` | `TooManyAttempts` | Too many failed attempts from the same IP address (20 in 15 minutes): wait a few minutes |
+| `DF0391` | `InvalidTwoFactorCode` | The two-step verification code (or the recovery code) is not correct |
+| `DF0392` | `MustChangePassword` | The password was set by an administrator and must be changed before signing in |
+| `DF0393` | `InvalidPublicUrl` | `DotFoundry:PublicUrl` is not an absolute http(s) address: the host does not start |
+| `DF0394` | `ClientRevoked` | An API client's token is no longer valid: the client was deleted or changed (secret regenerated, roles or environments) after it was issued (403) |
+
+## Adding a code
+
+1. Add the constant to `MetadataErrorCodes` with its `<summary>` and use it in `MetadataCompiler`.
+2. If the error can be detected while writing code, add the rule in `DotFoundry.Sdk.Analyzers` and in
+   `AnalyzerReleases.Unshipped.md`, with the same code.
+3. Add the row to the table above and, if you open a range, to the ranges table.
+4. Cover the error with a test in `tests/DotFoundry.Tests` (`MetadataCompilerTests` or the one for the area; `AnalyzerTests` for the
+   analyzer).
+
+## Other runtime errors
+
+They carry no `DF` code, but they are worth knowing:
+
+| Exception | Where | What it means |
+| --- | --- | --- |
+| `MetadataException` | `MetadataCompiler` | List of `DF` errors |
+| `DestructiveSchemaChangeException` | `SchemaSynchronizer` | A destructive schema change without `[Obsoleted]` ([data.md](data.md#schema-synchronization)) |
+| `FieldValidationException` | Hooks, `TableService` | A value rejected in a field; the UI shows it next to the field |
+| `PlatformException` | Business code, `TableService` | Business error that rolls back the transaction and is shown on the page |
+| `PermissionDeniedException` | `IPermissions`, `TableService` | An RBAC permission is missing |
+| `DbUpdateConcurrencyException` | `TableService.SaveAsync` | Another session changed the row (`xmin`) |
+| `PlatformException` "…is being updated in a transaction done by another session" | `TableService`, `UserErrors` | Another session has held the row locked longer than the maximum wait (`55P03`) or there is a deadlock (`40P01`) |
+| `PlatformException` "You cannot commit…" | `IDataContext.CommitAsync` | Committing inside a save, a field validation or a shared API transaction |
+| `PartlyCommittedException` | `PageActionRunner` | The action failed after a `CommitAsync`: what was committed stays and the page reloads |
+
+## Extension galleries (`DF0370`–`DF0379`)
+
+They are not produced by the compiler: they appear when configuring a gallery in the Admin center, when reading it or when
+installing from it (`PackageFeedErrors`, `PackageFeedException`; see [galleries.md](galleries.md)). The code goes at the end of the message.
+
+| Code | Constant | When |
+| --- | --- | --- |
+| `DF0370` | `NotNuGetV3` | The address is not a NuGet v3 service index: it does not return JSON, lacks the registration or download resource, or has no search and is asked to list |
+| `DF0371` | `Unreachable` | The gallery does not respond, takes longer than `Timeout`, returns an error, or its name resolves to a private network without `AllowPrivateNetworks` |
+| `DF0372` | `Unauthorized` | The gallery asks for credentials it does not have or rejects the stored ones (401 or 403): expired token or no permission to read packages |
+| `DF0373` | `PackageNotFound` | The package or the version is not in the gallery |
+| `DF0374` | `IncompatibleSdk` | The package does not depend on `DotFoundry.Sdk` (it is not an extension), is not built for `net10.0`, or requires an SDK version this platform does not have |
+| `DF0375` | `FeedNotAvailable` | The gallery does not exist, is disabled or belongs to another organization |
+| `DF0376` | `InvalidFeed` | The gallery data is invalid: name, address (not `https`, private network, with credentials inside) or an organization that does not exist |
+| `DF0377` | `SecretUnreadable` | The stored password cannot be decrypted (the Data Protection keys changed): it must be entered again |

@@ -1,95 +1,97 @@
-# Documentación técnica de DotFoundry
+# DotFoundry technical documentation
 
-Punto de entrada a la documentación técnica del repositorio. DotFoundry es un framework para construir aplicaciones de
-negocio deprisa en C# y .NET 10 (es una plataforma, no un ERP): un desarrollador declara tablas y páginas con atributos de C# en una extensión, y la
-plataforma pone el resto (esquema en PostgreSQL 18 con EF Core, interfaz con Blazor Blueprint, instalación de extensiones
-en caliente, jobs con Hangfire, entornos y empresas, seguridad).
+**English** · [Español](es/README.md)
 
-Toda la documentación está en español; el código y los nombres, en inglés. Las decisiones van fechadas.
+Entry point to the repository's technical documentation. DotFoundry is a framework to build business applications
+fast in C# and .NET 10 (it is a platform, not an ERP): a developer declares tables and pages with C# attributes in an extension, and the
+platform provides the rest (PostgreSQL 18 schema with EF Core, Blazor Blueprint UI, hot installation of extensions,
+Hangfire jobs, environments and companies, security).
 
-## Por dónde empezar
+All documentation is in English, with a Spanish translation in [`docs/es/`](es/) kept in sync; code and names are in English. Decisions are dated.
 
-| Si quieres… | Lee |
+## Where to start
+
+| If you want to… | Read |
 | --- | --- |
-| Entender cómo encajan las piezas | [Arquitectura](arquitectura.md) |
-| Escribir una extensión (tablas, páginas, acciones, eventos…) | [SDK de extensiones](extensiones.md) y [Controles y layouts](componentes.md) |
-| Saber qué pasa dentro del servidor en cada operación | [Runtime](runtime.md) |
-| Saber cómo se guarda todo en PostgreSQL | [Datos y esquema](datos.md) |
-| Tocar la interfaz | [Interfaz](interfaz.md) |
-| Trabajar con entornos y empresas | [Entornos y empresas](entornos.md) |
-| Administrar entornos, organizaciones, miembros y clientes de la API | [Centro de administración](centro-administracion.md) |
-| Usuarios, permisos, clientes de la API | [Seguridad](seguridad.md) |
-| Montar tu propia instancia (Docker con Caddy, otro proxy, sin Docker), copias y actualizaciones | [Montar tu propia instancia](autoalojamiento.md) |
-| Desplegar en Coolify y ver todas las variables de entorno | [Despliegue](despliegue.md) |
-| Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galerias.md) |
-| Licencias de las extensiones, organizaciones y Dynasoft Hub | [Licencias y Dynasoft Hub](licencias.md) |
-| Entender un error `DFxxxx` | [Códigos de error](errores.md) |
-| Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](desarrollo.md) y [CONTRIBUTING.md](../CONTRIBUTING.md) |
-| Escribir un informe (dataset, PDF, Excel, bandeja) | [Informes](informes.md) |
-| Declarar una consulta (uniones, totales, agrupación) y usarla en listas, widgets, API y código | [Consultas](consultas.md) |
-| Enviar correo desde una extensión y configurar los buzones (SMTP, Microsoft Graph) | [Correo saliente](correo.md) |
-| Programar jobs, reintentos y categorías, y ver su registro | [Cola de trabajos](cola-trabajos.md) |
-| Preguntar al usuario a mitad del código, reaccionar al abrir, crear o cerrar una página, el botón «…» de un campo | [Diálogos y triggers de página](dialogos-triggers.md) |
-| Probar una extensión (fichas, listas, acciones, permisos, jobs) sin navegador | [Pruebas de extensiones](pruebas-extensiones.md) |
-| Traducir la interfaz y las extensiones | [Idiomas y formatos regionales](idiomas.md) |
-| Ver apps SaaS completas hechas con el SDK y qué le falta | [Extensiones de ejemplo](ejemplos.md) |
+| Understand how the pieces fit together | [Architecture](architecture.md) |
+| Write an extension (tables, pages, actions, events…) | [Extension SDK](extensions.md) and [Controls and layouts](components.md) |
+| Know what happens inside the server in each operation | [Runtime](runtime.md) |
+| Know how everything is stored in PostgreSQL | [Data and schema](data.md) |
+| Work on the UI | [UI](ui.md) |
+| Work with environments and companies | [Environments and companies](environments.md) |
+| Manage environments, organizations, members and API clients | [Admin center](admin-center.md) |
+| Users, permissions, API clients | [Security](security.md) |
+| Self-host (Docker with Caddy, another proxy, no Docker), backups and updates | [Self-hosting](self-hosting.md) |
+| Deploy on Coolify and see all environment variables | [Deployment](deployment.md) |
+| Install extensions from nuget.org or a private feed (Azure DevOps) | [Extension galleries](galleries.md) |
+| Extension licenses, organizations and Dynasoft Hub | [Licensing and Dynasoft Hub](licensing.md) |
+| Understand a `DFxxxx` error | [Error codes](errors.md) |
+| Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Write a report (dataset, PDF, Excel, inbox) | [Reports](reports.md) |
+| Declare a query (joins, totals, grouping) and use it in lists, widgets, API and code | [Queries](queries.md) |
+| Send email from an extension and configure the mailboxes (SMTP, Microsoft Graph) | [Outgoing email](email.md) |
+| Schedule jobs, retries and categories, and view their log | [Job queue](job-queue.md) |
+| Ask the user in the middle of the code, react when a page opens, is created or closes, a field's "…" button | [Dialogs and page triggers](dialogs-triggers.md) |
+| Test an extension (cards, lists, actions, permissions, jobs) without a browser | [Extension testing](extension-testing.md) |
+| Translate the UI and extensions | [Languages and regional formats](languages.md) |
+| See complete SaaS apps built with the SDK and what it is missing | [Sample extensions](samples.md) |
 
-## Mapa de documentos
+## Document map
 
-- **[arquitectura.md](arquitectura.md)**: visión general, proyectos de la solución y sus dependencias, arranque del host,
-  recorrido de una petición y principios de diseño.
-- **[runtime.md](runtime.md)**: compilador de metadatos y `MetadataModel`, `UnitOfWorkScope`, `TableService` y consultas,
-  acciones, eventos, ciclo de vida de extensiones, catálogo e instalación en caliente, jobs y colas de Hangfire.
-- **[datos.md](datos.md)**: `PlatformDbContext`, nombres físicos, columnas de sistema, `SchemaSynchronizer` (qué aplica y
-  qué rechaza), relaciones y claves foráneas, empresas, autoincrementales, tablas de sistema y bases de datos.
-- **[interfaz.md](interfaz.md)**: shell, direcciones y navegación, `PageHost`, lista, ficha, barra de acciones, paneles,
-  Role Center, diagramas, tema y compilación de Tailwind, reglas de uso de Blueprint.
-- **[extensiones.md](extensiones.md)**: guía del SDK para quien escribe extensiones (crear, instalar, acciones,
-  subpáginas, Role Centers, relaciones, campos calculados, fase 3, diagramas, calendario, kanban y Gantt, inserción en línea).
-- **[consultas.md](consultas.md)**: consultas declarativas (`QueryDefinition<TRow>`): uniones, columnas agrupadas y totales,
-  campos de filtro, orden y `Top` en una sola sentencia SQL; lista de solo lectura con drill-down, widgets, API y código.
-- **[correo.md](correo.md)**: correo saliente: buzones SMTP y Microsoft Graph, bandeja de salida con reintentos, `IEmail`
-  y `[EmailAccountCode]` para las extensiones, eventos, permisos y opciones del host.
-- **[cola-trabajos.md](cola-trabajos.md)**: la cola de trabajos del entorno: entradas con programación (días, ventana,
-  cron, zona horaria), parámetros, intentos, categorías, registro, `IJobQueue`, eventos y el despachador.
-- **[dialogos-triggers.md](dialogos-triggers.md)**: preguntas al usuario a mitad del código (`IUserDialogs`, `Dialog`), los
-  triggers de página (`IOnOpenPage`, `IOnNewRecord`, `IOnQueryClosePage`, `AssistEdit`), el estado de página
-  (`[PageState]`) y las condiciones `Visible`/`Editable` por método.
-- **[informes.md](informes.md)**: informes: dataset, opciones, diseños PDF (MigraDoc) y Excel (ClosedXML)
-  en C#, petición con vista previa, segundo plano con bandeja, `[PageReport]`, `IReportRunner` y permisos.
-- **[componentes.md](componentes.md)**: controles de campo y layouts de ficha de Blazor Blueprint y el inventario de la librería.
-- **[entornos.md](entornos.md)**: plano de control, una base de datos por entorno, sesión, `DataPerCompany`, páginas de empresas y entornos.
-- **[centro-administracion.md](centro-administracion.md)**: el centro de administración en `/admin` (superadministrador,
-  técnico, propietario), sus páginas, roles por organización y por entorno, el SUPER por defecto de los propietarios y
-  los miembros en modo Local y Hub.
-- **[galerias.md](galerias.md)**: galerías NuGet de extensiones (nuget.org y privadas con credenciales cifradas), galería del
-  entorno con versiones y compatibilidad con el SDK, instalación y actualizaciones.
-- **[licencias.md](licencias.md)**: licencias de las extensiones (`IEntitlements`, `LicenseProduct`), latido diario,
-  periodo de gracia, organizaciones y asientos, modos de identidad `Local`/`Hub` y el proyecto opcional `DotFoundry.Hub`.
-- **[seguridad.md](seguridad.md)**: Identity, OpenIddict (solo M2M), RBAC al estilo *permission sets*, dónde se aplica.
-- **[autoalojamiento.md](autoalojamiento.md)**: montar una instancia propia con Docker Compose y Caddy (o con otro proxy, o
-  sin Docker), qué guardar, cómo actualizar y qué pide la licencia MPL-2.0.
-- **[despliegue.md](despliegue.md)**: Docker Compose en Coolify y la tabla de variables de entorno.
-- **[errores.md](errores.md)**: catálogo de códigos `DF` del compilador de metadatos y del analizador.
-- **[ejemplos.md](ejemplos.md)**: las cinco extensiones de ejemplo Northwind (CRM, soporte, proyectos, reservas,
-  suscripciones), publicadas en DotFoundry-samples y copiadas en `tests/Fixtures/` para las pruebas, qué parte del SDK ejercita cada una y la lista de huecos del framework para decidir los siguientes pasos.
-- **[idiomas.md](idiomas.md)**: idioma y región por usuario, catálogos de traducciones, qué se traduce solo, `T("…")`,
-  el aviso `DF0092` y la herramienta `dotfoundry-translations`.
-- **[pruebas-extensiones.md](pruebas-extensiones.md)**: el kit `DotFoundry.Testing` para quien escribe extensiones: entorno
-  con PostgreSQL, sesiones con usuario y permisos, fichas y listas sin interfaz, acciones, jobs, eventos y los códigos
+- **[architecture.md](architecture.md)**: overview, solution projects and their dependencies, host startup,
+  path of a request and design principles.
+- **[runtime.md](runtime.md)**: metadata compiler and `MetadataModel`, `UnitOfWorkScope`, `TableService` and queries,
+  actions, events, extension lifecycle, catalog and hot installation, Hangfire jobs and queues.
+- **[data.md](data.md)**: `PlatformDbContext`, physical names, system columns, `SchemaSynchronizer` (what it applies and
+  what it rejects), relations and foreign keys, companies, auto-increment fields, system tables and databases.
+- **[ui.md](ui.md)**: shell, addresses and navigation, `PageHost`, list, card, action bar, panels,
+  Role Center, diagrams, theme and Tailwind build, Blueprint usage rules.
+- **[extensions.md](extensions.md)**: SDK guide for extension developers (create, install, actions,
+  parts, Role Centers, relations, calculated fields, phase 3, diagrams, calendar, kanban and Gantt, inline insertion).
+- **[queries.md](queries.md)**: declarative queries (`QueryDefinition<TRow>`): joins, grouped columns and totals,
+  filter fields, ordering and `Top` in a single SQL statement; read-only list with drill-down, widgets, API and code.
+- **[email.md](email.md)**: outgoing email: SMTP and Microsoft Graph mailboxes, outbox with retries, `IEmail`
+  and `[EmailAccountCode]` for extensions, events, permissions and host options.
+- **[job-queue.md](job-queue.md)**: the environment's job queue: entries with scheduling (days, window,
+  cron, time zone), parameters, attempts, categories, log, `IJobQueue`, events and the dispatcher.
+- **[dialogs-triggers.md](dialogs-triggers.md)**: questions to the user in the middle of the code (`IUserDialogs`, `Dialog`), the
+  page triggers (`IOnOpenPage`, `IOnNewRecord`, `IOnQueryClosePage`, `AssistEdit`), page state
+  (`[PageState]`) and per-method `Visible`/`Editable` conditions.
+- **[reports.md](reports.md)**: reports: dataset, options, PDF (MigraDoc) and Excel (ClosedXML) layouts
+  in C#, request page with preview, background runs with an inbox, `[PageReport]`, `IReportRunner` and permissions.
+- **[components.md](components.md)**: Blazor Blueprint field controls and card layouts, and the library inventory.
+- **[environments.md](environments.md)**: control plane, one database per environment, session, `DataPerCompany`, company and environment pages.
+- **[admin-center.md](admin-center.md)**: the Admin center at `/admin` (super administrator,
+  technician, owner), its pages, roles per organization and per environment, the owners' default SUPER and
+  members in Local and Hub mode.
+- **[galleries.md](galleries.md)**: NuGet extension galleries (nuget.org and private ones with encrypted credentials), the
+  environment gallery with versions and SDK compatibility, installation and updates.
+- **[licensing.md](licensing.md)**: extension licenses (`IEntitlements`, `LicenseProduct`), daily heartbeat,
+  grace period, organizations and seats, `Local`/`Hub` identity modes and the optional `DotFoundry.Hub` project.
+- **[security.md](security.md)**: Identity, OpenIddict (M2M only), RBAC in the style of *permission sets*, where it is enforced.
+- **[self-hosting.md](self-hosting.md)**: self-hosting an instance with Docker Compose and Caddy (or with another proxy, or
+  without Docker), what to back up, how to update and what the MPL-2.0 license requires.
+- **[deployment.md](deployment.md)**: Docker Compose on Coolify and the environment variables table.
+- **[errors.md](errors.md)**: catalog of `DF` codes from the metadata compiler and the analyzer.
+- **[samples.md](samples.md)**: the five Northwind sample extensions (CRM, support, projects, bookings,
+  subscriptions), published in DotFoundry-samples and copied into `tests/Fixtures/` for the tests, which part of the SDK each one exercises and the list of framework gaps to decide the next steps.
+- **[languages.md](languages.md)**: language and region per user, translation catalogs, what is translated automatically, `T("…")`,
+  the `DF0092` warning and the `dotfoundry-translations` tool.
+- **[extension-testing.md](extension-testing.md)**: the `DotFoundry.Testing` kit for extension developers: environment
+  with PostgreSQL, sessions with a user and permissions, cards and lists without a UI, actions, jobs, events and the codes
   `DF0300`–`DF0309`.
-- **[desarrollo.md](desarrollo.md)**: entorno local, pruebas xunit y recorridos de Playwright, convenciones, los tres repositorios, cómo
-  publicar los paquetes NuGet (workflow por etiqueta con Trusted Publishing) y cómo mantener esta documentación.
-- **[agents/](agents/)**: configuración de las skills de agentes (issues en `.scratch/`, etiquetas de triaje, glosario y ADR).
+- **[development.md](development.md)**: local environment, xunit tests and Playwright walkthroughs, conventions, the three repositories, how to
+  publish the NuGet packages (tag-triggered workflow with Trusted Publishing) and how to maintain this documentation.
+- **[agents/](agents/)**: configuration of the agent skills (issues in `.scratch/`, triage labels, glossary and ADRs).
 
-Otros documentos fuera de `docs/`: [`README.md`](../README.md) (presentación y hoja de ruta),
+Other documents outside `docs/`: [`README.md`](../README.md) (introduction and roadmap),
 [`LICENSE`](../LICENSE) (MPL-2.0), [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md),
 [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`SECURITY.md`](../SECURITY.md),
-[`CLAUDE.md`](../CLAUDE.md) (reglas para quien trabaja en el código, incluidas las sesiones de Claude),
-[`tests/e2e/README.md`](../tests/e2e/README.md) (recorridos en el navegador) y
-[`templates/DotFoundry.Extension/README.md`](../templates/DotFoundry.Extension/README.md) (plantilla de extensión).
+[`CLAUDE.md`](../CLAUDE.md) (rules for anyone working on the code, including Claude sessions),
+[`tests/e2e/README.md`](../tests/e2e/README.md) (browser walkthroughs) and
+[`templates/DotFoundry.Extension/README.md`](../templates/DotFoundry.Extension/README.md) (extension template).
 
-## Mantenimiento
+## Maintenance
 
-La documentación se actualiza **en el mismo PR** que el cambio que describe (12/10/2026). La regla y la lista de
-qué documento toca cada tipo de cambio están en [desarrollo.md](desarrollo.md#mantener-la-documentación) y en `CLAUDE.md`.
+The documentation is updated **in the same PR** as the change it describes (2026-10-12). The rule and the list of
+which document each type of change touches are in [development.md](development.md#keeping-the-documentation-up-to-date) and in `CLAUDE.md`.

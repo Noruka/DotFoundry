@@ -11,7 +11,7 @@ namespace DotFoundry.Runtime.JobQueue;
 // The environment's job queue: entries the administrator creates, pauses, schedules and reruns, their parameters, the
 // log of each run and the categories. All are environment-wide (DataPerCompany = false): an entry stores the company in
 // a column (empty for a per-environment job). The table is the source of truth; Hangfire only runs what the dispatcher
-// takes from it. See docs/runtime.md, "Cola de trabajos".
+// takes from it. See docs/runtime.md, "Job queue".
 
 /// <summary>The status of a queue entry.</summary>
 public enum JobQueueStatus

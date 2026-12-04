@@ -2,7 +2,7 @@ namespace DotFoundry.Security;
 
 /// <summary>
 /// Security configuration (<c>Security</c> configuration section or <c>DOTFOUNDRY_*</c> variables, see
-/// docs/despliegue.md).
+/// docs/deployment.md).
 /// </summary>
 public sealed class SecurityOptions
 {

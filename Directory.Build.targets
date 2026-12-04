@@ -3,7 +3,7 @@
   <Import Project="$(MSBuildThisFileDirectory)src/DotFoundry.Sdk/build/DotFoundry.Sdk.targets" />
 
   <!--
-    Common NuGet package metadata (see docs/desarrollo.md, "Publicar los paquetes"). Set here, after the project,
+    Common NuGet package metadata (see docs/development.md, "Publishing the packages"). Set here, after the project,
     so that IsPackable and PackageId are known.
     - Platform packages (DotFoundry.*): MPL-2.0, with the icon and their own README from packaging/.
     - Test extensions (tests/Fixtures/, a copy of the DotFoundry-samples repository): MIT-0, like their folder.

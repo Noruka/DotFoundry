@@ -13,7 +13,7 @@
     <PackageReference Include="OpenIddict.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="OpenIddict.EntityFrameworkCore" />
-    <!-- Only to generate the security schema migrations with `dotnet ef` (see docs/seguridad.md). -->
+    <!-- Only to generate the security schema migrations with `dotnet ef` (see docs/security.md). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

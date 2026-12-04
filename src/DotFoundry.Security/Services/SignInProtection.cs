@@ -34,7 +34,7 @@ public static class AuthenticationErrors
 /// Sign-in attempt limit per IP address: in addition to account lockout (ten failures, five minutes), an address that
 /// fails <see cref="MaxFailures"/> times within <see cref="Window"/> cannot try again until the window passes, whatever
 /// the account; this prevents trying passwords against many accounts. Kept in process memory (one instance; see
-/// docs/despliegue.md). Singleton.
+/// docs/deployment.md). Singleton.
 /// </summary>
 public sealed class LoginThrottle(TimeProvider time)
 {

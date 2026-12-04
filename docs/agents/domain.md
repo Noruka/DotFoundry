@@ -1,38 +1,40 @@
-# Documentación de dominio
+# Domain documentation
 
-Cómo usan las skills de ingeniería la documentación de dominio de este repositorio al explorar el código.
+**English** · [Español](../es/agents/domain.md)
 
-## Antes de explorar, lee
+How the engineering skills use this repository's domain documentation when exploring the code.
 
-- **`docs/README.md`**: índice de la documentación técnica (arquitectura, runtime, datos, interfaz, extensiones…). Lee los documentos del área en la que vas a trabajar.
-- **`GLOSSARY.md`** en la raíz.
-- **`docs/adr/`**: los ADR que toquen el área en la que vas a trabajar.
+## Before exploring, read
 
-Si `GLOSSARY.md` o `docs/adr/` no existen, **sigue sin decir nada**. No señales que faltan ni propongas crearlos de antemano. La skill `/domain-modeling` (a la que se llega con `/grill-with-docs` y `/improve-codebase-architecture`) los crea cuando de verdad se fija un término o una decisión.
+- **`docs/README.md`**: index of the technical documentation (architecture, runtime, data, UI, extensions…). Read the documents for the area you are going to work on.
+- **`GLOSSARY.md`** at the root.
+- **`docs/adr/`**: the ADRs that touch the area you are going to work on.
 
-## Estructura
+If `GLOSSARY.md` or `docs/adr/` do not exist, **carry on without saying anything**. Do not flag that they are missing or propose creating them up front. The `/domain-modeling` skill (reached through `/grill-with-docs` and `/improve-codebase-architecture`) creates them when a term or a decision is actually settled.
 
-Repositorio de un solo contexto:
+## Structure
+
+Single-context repository:
 
 ```
 /
 ├── GLOSSARY.md
 ├── docs/
-│   ├── README.md          ← índice de la documentación técnica
+│   ├── README.md          ← technical documentation index
 │   └── adr/
 │       ├── 0001-….md
 │       └── 0002-….md
 └── src/
 ```
 
-## Usa el vocabulario del glosario
+## Use the glossary vocabulary
 
-Cuando lo que escribas nombre un concepto del dominio (en el título de una issue, una propuesta de refactorización, una hipótesis, el nombre de una prueba), usa el término tal como lo define `GLOSSARY.md`. No derives a sinónimos que el glosario evita expresamente.
+When what you write names a domain concept (in an issue title, a refactoring proposal, a hypothesis, a test name), use the term as `GLOSSARY.md` defines it. Do not drift to synonyms the glossary explicitly avoids.
 
-Si el concepto que necesitas no está en el glosario, es una señal: o estás inventando un lenguaje que el proyecto no usa (replantéatelo) o hay un hueco real (anótalo para `/domain-modeling`).
+If the concept you need is not in the glossary, that is a signal: either you are inventing language the project does not use (reconsider it) or there is a real gap (note it for `/domain-modeling`).
 
-## Señala los conflictos con decisiones
+## Flag conflicts with decisions
 
-Las decisiones que van fechadas en `CLAUDE.md` y en `docs/` cuentan como ADR. Si lo que propones contradice una de ellas o un ADR, dilo de forma explícita en vez de pasarlo por alto:
+The dated decisions in `CLAUDE.md` and in `docs/` count as ADRs. If what you propose contradicts one of them or an ADR, say so explicitly instead of glossing over it:
 
-> _Contradice ADR-0007 (o la decisión del 10/10/2026 sobre…), pero merece reabrirse porque…_
+> _Contradicts ADR-0007 (or the 2026-10-10 decision on…), but is worth reopening because…_

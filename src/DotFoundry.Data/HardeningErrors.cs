@@ -3,7 +3,7 @@ namespace DotFoundry.Data;
 /// <summary>
 /// Codes of runtime hardening errors (range <c>DF0380</c>–<c>DF0389</c>): they are not raised by the metadata
 /// compiler but by the platform when extension code or an operation goes out of bounds. The code goes at the end of
-/// the message; the catalog is in <c>docs/errores.md</c>.
+/// the message; the catalog is in <c>docs/errors.md</c>.
 /// </summary>
 public static class HardeningErrors
 {

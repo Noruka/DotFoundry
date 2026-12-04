@@ -74,7 +74,7 @@ public sealed class PublicPages(IOptions<PublicPageOptions> options)
 /// <summary>
 /// Per-IP limits for public pages (section <c>DotFoundry:PublicPages</c>; in a deployment,
 /// <c>DotFoundry__PublicPages__SubmissionsPerWindow</c>…). The address is the browser's if the proxy forwards it
-/// (<c>ASPNETCORE_FORWARDEDHEADERS_ENABLED</c>, see docs/despliegue.md).
+/// (<c>ASPNETCORE_FORWARDEDHEADERS_ENABLED</c>, see docs/deployment.md).
 /// </summary>
 public sealed class PublicPageOptions
 {

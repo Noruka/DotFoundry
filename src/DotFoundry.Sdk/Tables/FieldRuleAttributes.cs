@@ -2,7 +2,7 @@ namespace DotFoundry.Tables;
 
 // Field properties (NotBlank, MinValue, MaxValue, DecimalPlaces, BlankZero). Together with [MaxLength] (from
 // DataAnnotations) they are table rules: they are checked when validating the field on the card, the editable list and
-// the API, and when saving through any path, including an extension's code. See docs/datos.md, "Propiedades de campo".
+// the API, and when saving through any path, including an extension's code. See docs/data.md, "Field properties".
 
 /// <summary>
 /// The text cannot be left empty (or whitespace only). Text fields only: in a number, 0 is its default value, not an

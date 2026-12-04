@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     @* The base is the environment prefix of the URL (/default/production/): pages and resources resolve under it (see EnvironmentAddress). *@
     <base href="@DotFoundry.UI.EnvironmentAddress.BaseHref(_environment)" />
-    @* Tab icon from the branding (DotFoundry:Branding); see DotFoundry.UI/Branding/Favicon. *@
+    @* Tab icon from the branding (DotFoundry:Branding and the Admin center); see DotFoundry.UI/Branding/Favicon. *@
     <DotFoundry.UI.Branding.FaviconLinks />
     @* The theme (color variables) goes before the Blazor Blueprint styles, as its theming guide requires. *@
     <link rel="stylesheet" href="_content/DotFoundry.UI/css/theme.css" />
+    @* The colors set in the Admin center on top of the built-in theme (Branding). *@
+    <DotFoundry.UI.Branding.ThemeLink />
     <link rel="stylesheet" href="_content/BlazorBlueprint.Components/blazorblueprint.css" />
     @* App Tailwind utilities (tools/tailwind), after Blueprint: their "utilities" layer stays above "bb-utilities", so an app class (max-w-6xl) wins over the component's (bb:max-w-lg). *@
     <link rel="stylesheet" href="_content/DotFoundry.UI/css/app.css" />

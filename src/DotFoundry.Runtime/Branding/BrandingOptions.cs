@@ -1,10 +1,10 @@
-namespace DotFoundry.UI.Services;
+namespace DotFoundry.Runtime.Branding;
 
 /// <summary>
 /// Branding of the app built with DotFoundry (section <c>DotFoundry:Branding</c>; in a deployment,
 /// <c>DotFoundry__Branding__AppName</c>…): whoever sells their app built with DotFoundry sets its name here, and the
 /// header, the sign-in screen and the tab title show it. "Made with DotFoundry" stays in the footer of the account
-/// screens.
+/// screens. Platform staff can override each value from the Admin center (<see cref="InstanceBrandingService"/>).
 /// </summary>
 public sealed class BrandingOptions
 {
@@ -33,14 +33,13 @@ public sealed class BrandingOptions
     /// <summary>180×180 icon for the iOS home screen; empty uses <see cref="Favicon"/>'s or DotFoundry's.</summary>
     public string? AppleTouchIcon { get; set; }
 
+    /// <summary>The Ember theme's primary and the text color on it: the colors of the default icon.</summary>
+    public const string DefaultIconBackground = "#b45000";
+    public const string DefaultIconForeground = "#fcfaf7";
+
     /// <summary>Background of the drawn icon and color of the mobile browser bar: the Ember theme's primary.</summary>
-    public string IconBackground { get; set; } = "#b45000";
+    public string IconBackground { get; set; } = DefaultIconBackground;
 
     /// <summary>Stroke color of the drawn icon: the text color on the theme's primary.</summary>
-    public string IconForeground { get; set; } = "#fcfaf7";
-
-    /// <summary>Whether the icon is DotFoundry's: only then do the prebuilt <c>.ico</c> and PNGs apply.</summary>
-    public bool UsesDefaultIcon => string.Equals(Icon, DefaultIcon, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(IconBackground, "#b45000", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(IconForeground, "#fcfaf7", StringComparison.OrdinalIgnoreCase);
+    public string IconForeground { get; set; } = DefaultIconForeground;
 }

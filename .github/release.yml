@@ -1,11 +1,15 @@
-# Groups the automatically generated release notes by pull request label.
+# Release notes are generated from the merged pull requests ("Generate release notes" on GitHub, or
+# `gh release create --generate-notes` in publish.yml). Each pull request appears under the first category whose
+# label it has; its title is the line in the notes, so titles are written for whoever upgrades.
 changelog:
   exclude:
     labels: [ignore-for-release]
   categories:
     - title: Breaking changes
       labels: [breaking-change]
-    - title: New features
+    - title: Security
+      labels: [security]
+    - title: New features and improvements
       labels: [enhancement]
     - title: Bug fixes
       labels: [bug]

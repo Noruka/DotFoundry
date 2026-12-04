@@ -138,7 +138,9 @@ skipping several versions.
 - **Files in S3.** To avoid depending on the server's disk, `Storage__Provider=S3` with any compatible service
   (see [deployment.md](deployment.md#files-local-disk-or-s3)).
 - **Branding.** Name, icon and colors of the header and the browser tab come from `DotFoundry__Branding__*` (see
-  [deployment.md](deployment.md#environment-variables) and [ui.md](ui.md)).
+  [deployment.md](deployment.md#environment-variables) and [ui.md](ui.md)). Platform staff can also change them, and the
+  theme colors, in the Admin center *Branding* page without redeploying
+  ([ui.md](ui.md#branding-from-the-admin-center)).
 
 ## License: what the MPL-2.0 asks of you
 

@@ -66,6 +66,7 @@ public static class PlatformServiceCollectionExtensions
         services.AddScoped<ControlPlaneService>();
         // Organization members: membership checks and the admin center read them from memory.
         services.AddSingleton<OrganizationMembers>();
+        Branding.BrandingServiceCollectionExtensions.AddDotFoundryBranding(services);
         services.AddScoped<CompanyService>();
         services.AddScoped<CompanyCopier>();
         services.AddTransient<CompanyJobs>();

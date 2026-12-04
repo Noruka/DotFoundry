@@ -27,7 +27,11 @@ contradicts one, say so explicitly.
   able to justify that nothing visible and no API changed.
 - Before opening the pull request, re-read what you changed in `docs/` and `docs/es/` against the code and against each
   other (both languages say the same thing): the docs describe `master`, not the history.
-- SDK-breaking changes and anything an instance operator notices go in `CHANGELOG.md` under *Unreleased*.
+- There is no changelog to edit: the release notes are generated from the merged pull requests (`.github/release.yml`).
+  The pull request title is the line in the notes, so it is a clear English summary for whoever upgrades ("Add …",
+  "Fix …"), and the pull request gets one category label: `breaking-change` (the description says what an extension or
+  instance has to change), `security`, `enhancement`, `bug`, `documentation` or `dependencies`; `ignore-for-release` for
+  release bumps.
 
 ## Architecture rules
 

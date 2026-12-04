@@ -93,6 +93,14 @@ Las reglas completas están en [`CLAUDE.md`](../../CLAUDE.md). Las principales:
 
 - CI en GitHub (04/12/2026, al abrir el código): cada PR y cada push a `master` compilan, pasan las pruebas y empaquetan (ver «Calidad y seguridad del repositorio»). Las pruebas se siguen ejecutando en local antes de subir; los recorridos de `tests/e2e` no corren en CI.
 - Los desarrollos grandes van en **un solo PR** contra `master`.
+- Notas de versión (04/12/2026): no hay changelog que editar en los PR; cada versión de GitHub genera sus notas a partir
+  de los PR fusionados, agrupados por etiqueta (`.github/release.yml`). El título del PR es la línea de las notas, así que
+  es un resumen claro en inglés para quien actualiza («Add …», «Fix …»), y cada PR lleva una etiqueta de categoría:
+  `breaking-change` (la descripción dice qué tiene que cambiar una extensión o una instancia), `security`, `enhancement`,
+  `bug`, `documentation`, `dependencies`, o `ignore-for-release` para las subidas de versión.
+  `.github/workflows/pr-labels.yml` etiqueta un PR nuevo que no tenga ninguna según su título o sus archivos (solo
+  documentación: `documentation`; «Fix…»: `bug`; «Add…», «Support…», «Allow…», «Show…», «Let…»: `enhancement`); antes de
+  sacar versión se revisan las etiquetas. `CHANGELOG.md` queda congelado en la 0.1.1.
 - El despliegue no es automático al fusionar: la instancia del proyecto se redespliega en Coolify cuando hace falta
   ([deployment.md](deployment.md)); cada instancia propia se actualiza a mano ([self-hosting.md](self-hosting.md)).
 - Contribuciones de fuera: [CONTRIBUTING.md](../../CONTRIBUTING.md); fallos de seguridad, [SECURITY.md](../../SECURITY.md).
@@ -146,9 +154,11 @@ y volver a crearla sobre el `master` corregido) o publicar otra versión.
 
 1. Sube `DotFoundryVersion` en `Directory.Build.props` y el `defaultValue` de `dotfoundryVersion` en
    `templates/DotFoundry.Extension/.template.config/template.json` (empaquetar la plantilla falla si no coinciden), en un PR.
-   En el mismo PR, `CHANGELOG.md`: lo de *Unreleased* pasa a una sección con la versión y la fecha, y se añade su enlace
-   de comparación al final.
-2. Ya fusionado, etiqueta `master`: `git tag v0.2.0 && git push origin v0.2.0`.
+   Ese PR lleva la etiqueta `ignore-for-release`. Comprueba que los PR fusionados desde la última versión tienen su
+   etiqueta de categoría.
+2. Ya fusionado, crea la versión en GitHub (*Releases → Draft a new release*, etiqueta nueva `v0.2.0` sobre `master`,
+   *Generate release notes*, retoca las notas si hace falta y publica), o simplemente etiqueta `master`:
+   `git tag v0.2.0 && git push origin v0.2.0`. En los dos casos corre `publish.yml` y la versión lleva las notas generadas.
 3. Cuando los paquetes estén en nuget.org (unos minutos tras subirlos), en DotFoundry-samples sube `DotFoundryVersion`
    y copia los cambios de `tests/Fixtures/`; en DotFoundry-extension-template, si la plantilla cambió, regenérala con
    `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` y conserva `README.md` (su cabecera), `rename.sh`,
@@ -200,7 +210,7 @@ Scorecard):
 | Dependencias | `.github/dependabot.yml` | PR semanales de NuGet (agrupados por familia), acciones y Docker. No propone versiones mayores de los paquetes `Microsoft.*` y `Npgsql*` ni de las imágenes (.NET 11, PostgreSQL 19): cambiar de versión mayor es una migración planificada. PDFsharp-MigraDoc se queda en 6.2.x (la 6.5 es AGPL), el SDK de Dynasoft Hub se actualiza a mano en `packages/hub` y los `System.Security.Cryptography.*` fijados van en el grupo de OpenIddict, que es quien marca su versión mínima. Las imágenes base del `Dockerfile` van fijadas por digest y Dependabot propone el nuevo cada semana. |
 | Acciones | todos los workflows | Fijadas por SHA con la versión en un comentario (Dependabot las actualiza); permisos por defecto de solo lectura y los de escritura solo en el job que los necesita; `persist-credentials: false` en el checkout; ningún secreto interpolado dentro de un `run`. |
 | Comunidad | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/CODEOWNERS` | Las vulnerabilidades, por el reporte privado de GitHub; las preguntas, en Discussions. |
-| Cambios por versión | `CHANGELOG.md` y `.github/release.yml` | El CHANGELOG lleva lo que afecta a quien usa el SDK o monta una instancia; las notas generadas de cada versión de GitHub agrupan los PR por etiqueta. |
+| Cambios por versión | `.github/release.yml`, `.github/workflows/pr-labels.yml` | Las notas de cada versión de GitHub se generan de los PR fusionados, agrupados por etiqueta (ver «Flujo de trabajo»). `CHANGELOG.md` solo guarda la 0.1.0 y la 0.1.1. |
 
 Los repositorios DotFoundry-samples y DotFoundry-extension-template tienen su propio `ci.yml` (compilan y prueban contra
 el paquete publicado) y su `dependabot.yml`. En el repositorio plantilla, todo `.github/` se copia a los repositorios que
@@ -241,7 +251,7 @@ Qué documento toca cada cambio:
 | Kit de pruebas para extensiones (`DotFoundry.Testing`) | [extension-testing.md](extension-testing.md) |
 | Decisión que cambia una regla | `CLAUDE.md`, con fecha, y el documento del área |
 | Hito de la hoja de ruta | [`README.md`](../../README.md) |
-| Cambio que rompe el SDK o algo que el usuario de una instancia nota | `CHANGELOG.md`, sección *Unreleased* |
+| Cambio que rompe el SDK o algo que el usuario de una instancia nota | El título y la descripción del PR (son las notas de versión) y la etiqueta `breaking-change` |
 | Extensión de ejemplo nueva, o un hueco de la lista de ejemplos que el framework ya cubre | [samples.md](samples.md) |
 
 Idiomas (4/12/2026): la documentación se escribe en inglés en `docs/` y en español en `docs/es/`, en el mismo PR. Los dos

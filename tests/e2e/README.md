@@ -8,6 +8,10 @@ console error or 4xx/5xx response.
 ## Scripts
 
 - `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette.
+- `columns.mjs` (with Northwind CRM installed): list column widths. At 1280 px the accounts list scrolls horizontally
+  instead of cutting columns and its last column is reachable; at 2560 px the columns stretch to fill the card; Profiles
+  scrolls in a 900 px window; dragging a header edge widens a column, the width survives a reload and "Restore default"
+  brings the computed one back. Screenshots `columns-*` in light and dark.
 - `scroll.mjs`: infinite scrolling over 130 rows and filtering from the filter pane. Seeds its 130 customers
   S001…S130 with psql and deletes them at the end.
 - `extensions.mjs` (with `PKG=` pointing at the package): lifecycle of an installable extension from the *Extensions*
@@ -252,6 +256,7 @@ npm run excel     # Excel export and import from the customer list; needs python
 npm run enums   # extensible enums (with Fabrikam installed): "Fleet review" on card, list and filters
 npm run lifecycle   # metadata pages and page inspection (Ctrl+Alt+F1); needs customer C001
 npm run addresses   # tenant and environment in the URL, and public pages (with the samples)
+npm run columns   # list column widths, scroll and resize (with Northwind CRM); leaves the accounts list unpersonalized
 ```
 
 Screenshots go to `OUT` (default `out/`, ignored by git).

@@ -171,6 +171,15 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   «filters» (`data-batch`); elegir otro escribe las líneas en curso y navega a su dirección. «New» añade la línea al final
   (`_lines.Add`, después de las de la base en `ProvideAsync`, pasando a la última página) con `WorksheetService.Prepare`;
   al insertarse deja de ser de memoria. Las acciones llevan el lote en `ActionTarget.Batch`/`BatchKey`.
+- **Ancho de las columnas** (04/12/2026): Blueprint dibuja la tabla con `table-fixed` y `w-full`, así que una columna sin
+  ancho solo recibía una parte del espacio sobrante y su contenido se cortaba sin scroll horizontal. Ahora toda columna
+  tiene ancho: el del usuario (personalización), si no el de la página (`list.Column(…).Width(px)`), si no uno calculado por
+  `Services/ColumnWidths` a partir del título y del tipo de valor (texto por su `MaxLength`, fechas, números, enumerados por su
+  texto más largo; entre 80 y 360 px). Si los anchos caben, la tabla los estira hasta llenar la tarjeta; si no caben, la
+  tabla es más ancha que la tarjeta y su contenedor tiene scroll horizontal. Las celdas son `truncate` (puntos suspensivos si
+  el valor es más largo que la columna). Toda lista se redimensiona arrastrando el borde de una cabecera (`Resizable`,
+  `MinColumnWidth` 80); el ancho se guarda para el usuario salvo si la página no es personalizable o la lista está eligiendo
+  un valor. En una celda editable, toda la celda abre la edición. Recorrido: `tests/e2e/columns.mjs`.
 - **Barra de totales** (`Shared/ListTotals`, 13/11/2026): bajo el grid, dentro de la misma tarjeta, un `BbItem` por columna
   con `Total()` (y el recuento con `ShowCount()`), alineados a la derecha. `BbDataGrid` no tiene pie de tabla (su
   `Aggregate` solo funciona al agrupar en memoria), así que los totales no van bajo cada columna. `ListView` los pide a

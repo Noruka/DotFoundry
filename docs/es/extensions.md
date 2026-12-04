@@ -309,6 +309,10 @@ página declara:
 - En una ficha, los grupos y los campos de cada grupo, y las subpáginas (`Part<T>()`).
 - En las dos, los FactBoxes, también los del sistema (adjuntos y visor).
 
+Una columna toma el ancho que le da la página (`list.Column(c => c.Name).Width(240)`, en píxeles) o, sin él, uno calculado
+a partir de su título y del tipo de valor. Si las columnas no caben, la lista tiene scroll horizontal; si sobra espacio, se
+estiran hasta llenarlo. Un valor más largo que su columna termina en puntos suspensivos.
+
 Solo se muestra lo que la página declara (13/11/2026): no se añaden campos de la tabla que el código no puso. Lo
 que el código marca `Hidden()` empieza oculto y el usuario lo puede mostrar; la clave, los campos `[Required]` y lo marcado
 `Locked()` no se ocultan nunca:

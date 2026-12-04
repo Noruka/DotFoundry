@@ -8,6 +8,12 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Fixed
+
+- List columns are no longer cut off when they do not fit: every column gets a width (the user's, the page's or one
+  computed from the field), the table scrolls horizontally when it is wider than the screen and stretches the columns
+  when there is room. Long values end in an ellipsis. Every list's columns can be resized by dragging the header edge.
+
 ## [0.1.1] - 2026-12-04
 
 ### Added

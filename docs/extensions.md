@@ -309,6 +309,10 @@ page declares:
 - On a card, the groups and the fields of each group, and the parts (`Part<T>()`).
 - In both, the FactBoxes, including the system ones (attachments and viewer).
 
+A column takes the width the page gives it (`list.Column(c => c.Name).Width(240)`, in pixels) or, without one, a width
+computed from its title and the kind of value. When the columns do not fit, the list scrolls horizontally; when there is
+room, they stretch to fill it. A value longer than its column ends in an ellipsis.
+
 Only what the page declares is shown (2026-11-13): table fields the code did not include are not added. What
 the code marks `Hidden()` starts hidden and the user can show it; the key, `[Required]` fields and anything marked
 `Locked()` are never hidden:

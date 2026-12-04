@@ -1,0 +1,204 @@
+@implements IAsyncDisposable
+@using BlazorBlueprint.Primitives.Services
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject DotFoundry.Runtime.Reports.ReportRunner Reports
+@inject NavigationManager Navigation
+@inject IKeyboardShortcutService Shortcuts
+@inject PageBookmarkService Bookmarks
+@inject DotFoundry.Extensions.ICurrentUser Me
+
+@*
+    Buscador de páginas (Ctrl+K). Lista las páginas del MetadataModel vigente que tienen categoría de uso
+    ([Page(UsageCategory.Lists)]), agrupadas por categoría; las páginas sin
+    categoría (una ficha) no salen aquí y se abren desde otras páginas, y tampoco las que el usuario no puede ejecutar
+    según sus conjuntos de permisos ni las de una tabla virtual a cuyo origen no tiene acceso (TableService.CanOpen). Los informes
+    con categoría (13/11/2026) salen en su grupo junto a las páginas, con el icono de impresora, si se pueden ejecutar. Las pantallas
+    de la plataforma (extensiones, empresas, usuarios…) son páginas como las demás, en «Administration» (15/10/2026). Una extensión instalada en caliente aparece sin reiniciar. Cuando llegue i18n se busca por el caption traducido.
+    Arriba van los favoritos y las últimas páginas abiertas del usuario (13/11/2026), leídos al abrir el buscador; su valor
+    lleva delante «fav:» o «recent:» porque el Command exige valores únicos y la misma página sale también en su categoría.
+    El diálogo es el Command Dialog de Blazor Blueprint; su fondo y su sombra vienen del tema (--popover, --background).
+*@
+<BbCommandDialog Open="_open" OpenChanged="OpenChangedAsync" OnValueChange="Go" Class="max-w-xl">
+    <BbCommandInput Placeholder="@T("Type a page name or a command…")" />
+    <BbCommandList Class="max-h-[60vh]">
+        <BbCommandEmpty>
+            <BbEmpty Size="EmptySize.Small" Title="@T("No page matches")">
+                <Icon><LucideIcon Name="search-x" Size="20" /></Icon>
+            </BbEmpty>
+        </BbCommandEmpty>
+        <BbCommandGroup>
+            <BbCommandItem Value="/" SearchText="@($"Home start dashboard overview {T("Home")} {T("Overview")}")">
+                <Icon><LucideIcon Name="house" Size="16" /></Icon>
+                <ChildContent>
+                    <BbTypographySmall Class="flex-1 font-normal">@T("Home")</BbTypographySmall>
+                    <BbCommandShortcut>@T("Overview")</BbCommandShortcut>
+                </ChildContent>
+            </BbCommandItem>
+        </BbCommandGroup>
+        @if (_favorites.Count > 0)
+        {
+            <BbCommandSeparator />
+            <BbCommandGroup Heading="@T("Favorites")" data-command-group="favorites">
+                @foreach (var page in _favorites)
+                {
+                    @Item(page, FavoritePrefix, "star")
+                }
+            </BbCommandGroup>
+        }
+        @if (_recent.Count > 0)
+        {
+            <BbCommandSeparator />
+            <BbCommandGroup Heading="@T("Recent")" data-command-group="recent">
+                @foreach (var page in _recent)
+                {
+                    @Item(page, RecentPrefix, "history")
+                }
+            </BbCommandGroup>
+        }
+        @foreach (var category in Categories().OrderBy(c => c))
+        {
+            <BbCommandSeparator />
+            <BbCommandGroup @key="category" Heading="@CategoryCaption(category)">
+                @foreach (var entry in Entries(category).OrderBy(e => e.Caption).ThenBy(e => e.Extension))
+                {
+                    <BbCommandItem @key="entry.Value" Value="@entry.Value" SearchText="@($"{entry.Search} {category} {CategoryCaption(category)}")">
+                        <Icon><LucideIcon Name="@entry.Icon" Size="16" /></Icon>
+                        <ChildContent>
+                            <BbTypographySmall Class="flex-1 font-normal">@entry.Caption</BbTypographySmall>
+                            <BbCommandShortcut>@entry.Extension</BbCommandShortcut>
+                        </ChildContent>
+                    </BbCommandItem>
+                }
+            </BbCommandGroup>
+        }
+    </BbCommandList>
+</BbCommandDialog>
+
+@code {
+    private bool _open;
+    private IDisposable? _shortcut;
+    private const string FavoritePrefix = "fav:";
+    private const string RecentPrefix = "recent:";
+    private IReadOnlyList<PageMetadata> _favorites = [];
+    private IReadOnlyList<PageMetadata> _recent = [];
+
+    private RenderFragment Item(PageMetadata page, string prefix, string icon) => __builder =>
+    {
+        <BbCommandItem @key="@(prefix + page.Name)" Value="@(prefix + PageRoutes.For(Models.Current, page))" SearchText="@($"{page.Caption} {page.SourceCaption} {page.Extension.Name}")">
+            <Icon><LucideIcon Name="@icon" Size="16" /></Icon>
+            <ChildContent>
+                <BbTypographySmall Class="flex-1 font-normal">@(page.Caption)</BbTypographySmall>
+                <BbCommandShortcut>@(page.Extension.Name)</BbCommandShortcut>
+            </ChildContent>
+        </BbCommandItem>
+    };
+
+    private static string KindIcon(PageMetadata page) => page.Kind switch
+    {
+        PageKind.List => "table",
+        PageKind.Diagram => "workflow",
+        PageKind.Calendar => "calendar-days",
+        PageKind.Kanban => "kanban",
+        PageKind.Gantt => "chart-gantt",
+        PageKind.Worksheet => "notebook-pen",
+        PageKind.Wizard => "wand-sparkles",
+        _ => page.Table.IsSetup ? "settings" : "file-text",
+    };
+
+    private async Task OpenChangedAsync(bool open)
+    {
+        if (open) await LoadBookmarksAsync();
+        _open = open;
+    }
+
+    /// <summary>Los favoritos y recientes del usuario que siguen en el modelo y puede abrir.</summary>
+    private async Task LoadBookmarksAsync()
+    {
+        if (Me.UserId == Guid.Empty) return;
+        try
+        {
+            var bookmarks = await Bookmarks.ListAsync(Me.UserId);
+            var pages = Models.Current.Pages.Where(p => p.Searchable && Tables.CanOpen(p)).ToDictionary(p => p.Name);
+            _favorites = [.. bookmarks.Favorites.Select(n => pages.GetValueOrDefault(n)).OfType<PageMetadata>().OrderBy(p => p.Caption)];
+            _recent = [.. bookmarks.Recent.Select(n => pages.GetValueOrDefault(n)).OfType<PageMetadata>()];
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            _favorites = _recent = []; // el buscador sigue sirviendo sin ellos
+        }
+    }
+
+    /// <summary>Una entrada del buscador: una página o un informe.</summary>
+    private sealed record Entry(string Value, string Caption, string Extension, string Icon, string Search);
+
+    private IEnumerable<PageMetadata> SearchablePages => Models.Current.Pages.Where(p => p.Searchable && Tables.CanOpen(p));
+
+    private IEnumerable<UsageCategory> Categories() => SearchablePages.Select(p => p.Category).Concat(Reports.Searchable.Select(r => r.Category)).Distinct();
+
+    private IEnumerable<Entry> Entries(UsageCategory category)
+    {
+        foreach (var page in SearchablePages.Where(p => p.Category == category))
+            yield return new Entry(PageRoutes.For(Models.Current, page), page.Caption, page.Extension.Name, page.Kind switch
+            {
+                PageKind.List => "table",
+                PageKind.Diagram => "workflow",
+                PageKind.Calendar => "calendar-days",
+                PageKind.Kanban => "kanban",
+                PageKind.Gantt => "chart-gantt",
+                PageKind.Worksheet => "notebook-pen",
+                PageKind.Wizard => "wand-sparkles",
+                _ => page.Table.IsSetup ? "settings" : "file-text",
+            }, $"{page.Caption} {page.SourceCaption} {page.Extension.Name} {page.Table.Caption}");
+        foreach (var report in Reports.Searchable.Where(r => r.Category == category))
+            yield return new Entry(PageRoutes.ForReport(report), report.Caption, report.Extension.Name, "printer",
+                $"{report.Caption} {report.SourceCaption} {report.Extension.Name} {T("Report")} report");
+    }
+
+    /// <summary>Encabezado de un grupo del buscador: la categoría de uso en el idioma del usuario.</summary>
+    private static string CategoryCaption(UsageCategory category) => category switch
+    {
+        UsageCategory.Lists => T("Lists"),
+        UsageCategory.Tasks => T("Tasks"),
+        UsageCategory.ReportsAndAnalysis => T("Reports and analysis"),
+        UsageCategory.Documents => T("Documents"),
+        UsageCategory.History => T("History"),
+        UsageCategory.Administration => T("Administration"),
+        _ => FieldDisplay.Caption(category),
+    };
+
+    public async Task Show()
+    {
+        await LoadBookmarksAsync();
+        _open = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _shortcut = await Shortcuts.RegisterAsync("Ctrl+K", () => InvokeAsync(async () => { await OpenChangedAsync(!_open); StateHasChanged(); }));
+        }
+        catch (ObjectDisposedException)
+        {
+            // El circuito se cerró mientras arrancaba (el navegador navegó a otra página): no hay nada que registrar.
+        }
+    }
+
+    private void Go(string value)
+    {
+        _open = false;
+        if (value.StartsWith(FavoritePrefix, StringComparison.Ordinal)) value = value[FavoritePrefix.Length..];
+        else if (value.StartsWith(RecentPrefix, StringComparison.Ordinal)) value = value[RecentPrefix.Length..];
+        Navigation.NavigateTo(value);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _shortcut?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

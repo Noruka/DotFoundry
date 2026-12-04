@@ -1,0 +1,40 @@
+{
+  "name": "dotfoundry-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs",
+    "scroll": "node scroll.mjs",
+    "install-samples": "node install-samples.mjs",
+    "extensions": "node extensions.mjs",
+    "theme": "node theme.mjs",
+    "stack": "node stack.mjs",
+    "actions": "node actions.mjs",
+    "relations": "node relations.mjs",
+    "rolecenter": "node rolecenter.mjs",
+    "auth": "node auth.mjs",
+    "parts": "node parts.mjs",
+    "environments": "node environments.mjs",
+    "components": "node components.mjs",
+    "extensibility": "node extensibility.mjs",
+    "actionbar": "node actionbar.mjs",
+    "diagrams": "node diagrams.mjs",
+    "planning": "node planning.mjs",
+    "lines": "node lines.mjs",
+    "samples": "node samples.mjs",
+    "addresses": "node addresses.mjs",
+    "i18n": "node i18n.mjs",
+    "jobs": "node jobs.mjs",
+    "admincenter": "node admincenter.mjs",
+    "personalization": "node personalization.mjs",
+    "embed": "node embed.mjs",
+    "fieldrules": "node fieldrules.mjs",
+    "reports": "node reports.mjs",
+    "lifecycle": "node lifecycle.mjs",
+    "excel": "node excel.mjs",
+    "enums": "node enums.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1"
+  }
+}

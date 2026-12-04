@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <PackageId>DotFoundry.ControlPlane</PackageId>
+    <Version>$(DotFoundryVersion)</Version>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>DotFoundry.ControlPlane</RootNamespace>
+    <Description>Las tablas del plano de control de la plataforma: clientes y sus entornos (Production o Sandbox). Viven en la base de datos de control, no en la de cada entorno.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />
+  </ItemGroup>
+</Project>

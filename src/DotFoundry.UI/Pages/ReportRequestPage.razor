@@ -1,0 +1,322 @@
+@page "/reports/{Name}"
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.Runtime.Reports
+@using DotFoundry.Reports
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject ReportRunner Reports
+@inject ActionDownloads Downloads
+@inject DotFoundry.Extensions.ICurrentUser CurrentUser
+@inject NavigationManager Navigation
+@inject ToastService Toasts
+@inject ReportLaunches Launches
+@inject TimeProvider Time
+
+@*
+    La petición de un informe (13/11/2026): sus opciones (un editor por campo de su
+    tabla virtual, como las de una acción), los filtros que admite cada nivel del dataset (sintaxis de filtros) y los botones
+    para verlo, descargarlo en PDF o Excel o mandarlo a la bandeja en segundo plano. La vista previa del PDF va en un iframe,
+    la excepción aceptada a «solo Blueprint» (Shiruka, 19/10/2026). Se abre por su dirección (reports/{nombre}), desde Ctrl+K
+    o desde el área de informes de una página, con la fila de la ficha (?record=) o la selección de la lista (?records=).
+*@
+<PageTitle>@(_report?.Caption ?? T("Report"))</PageTitle>
+
+@if (_report is null)
+{
+    <BbEmpty Title="@T("Report not found")" Description="@T("No installed extension declares a report named '{0}'.", Name)" />
+}
+else if (!Reports.CanRun(_report))
+{
+    <BbEmpty Title="@_report.Caption" Description="@T("You do not have permission to run report '{0}'.", _report.Caption)">
+        <Icon><LucideIcon Name="lock" Size="20" /></Icon>
+    </BbEmpty>
+}
+else
+{
+    <div class="flex flex-col gap-6" data-report="@_report.Name">
+        <PageHeader Title="@_report.Caption" Eyebrow="@T("Report")" Crumbs="@([new PageHeader.Crumb(T("Reports")), new PageHeader.Crumb(_report.Caption)])"
+                    Description="@_report.Extension.Name" />
+
+        <div class="grid gap-6 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
+            <BbCard>
+                <BbCardHeader>
+                    <BbCardTitle>@T("Request")</BbCardTitle>
+                    <BbCardDescription>@T("Choose the options and filters, then preview or download the report.")</BbCardDescription>
+                </BbCardHeader>
+                <BbCardContent Class="flex flex-col gap-6">
+                    @if (_records is { Count: > 0 })
+                    {
+                        <BbAlert Variant="AlertVariant.Info" data-report-records="@_records.Count">
+                            <BbAlertDescription>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    @(_records.Count == 1 ? T("For the record you opened it from.") : T("For the {0} selected records.", _records.Count))
+                                    <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="ClearRecords" data-action="clear-records">@T("All records")</BbButton>
+                                </div>
+                            </BbAlertDescription>
+                        </BbAlert>
+                    }
+                    @if (_report.Options is { } table && _options is not null)
+                    {
+                        <BbFieldSet data-report-options>
+                            <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Options")</BbFieldLegend>
+                            <BbFieldGroup>
+                                @foreach (var field in table.Fields.Where(f => !f.IsSystem && f.Obsolete is null))
+                                {
+                                    <FieldEditor @key="field.Key" Entity="_options" Field="field" Layout="@LayoutOf(field)" ReadOnly="_running"
+                                                 Error="@_optionErrors.GetValueOrDefault(field.Key)" Changing="() => _changing++" Validated="@(error => Validated(field, error))" />
+                                }
+                            </BbFieldGroup>
+                        </BbFieldSet>
+                    }
+                    @foreach (var item in _report.AllItems.Where(i => i.RequestFilters.Count > 0))
+                    {
+                        <BbFieldSet @key="item.Table.ClrType" data-report-filters="@item.Table.ClrType.Name">
+                            <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Filter {0}", item.Caption)</BbFieldLegend>
+                            <BbFieldGroup>
+                                @foreach (var field in item.RequestFilters)
+                                {
+                                    var id = $"report-filter-{item.Table.ClrType.Name}-{field.Key.Replace('.', '-')}";
+                                    var error = _filterErrors.GetValueOrDefault((item.Table.ClrType, field.Key));
+                                    <BbField @key="field.Key" IsInvalid="@(error is not null)">
+                                        <BbFieldLabel For="@id">@field.Caption</BbFieldLabel>
+                                        <BbInput Id="@id" Value="@FilterText(item, field)" ValueChanged="@(text => SetFilter(item, field, text))" UpdateTiming="UpdateTiming.OnChange"
+                                                 Disabled="_running" AriaInvalid="@(error is not null)" data-report-filter="@($"{item.Table.ClrType.Name}.{field.Key}")" />
+                                        @if (error is not null)
+                                        {
+                                            <BbFieldError>@error</BbFieldError>
+                                        }
+                                    </BbField>
+                                }
+                            </BbFieldGroup>
+                        </BbFieldSet>
+                    }
+                    @if (_report.AllItems.Any(i => i.RequestFilters.Count > 0))
+                    {
+                        <BbFieldDescription>@T("a..b ranges, a|b either, a&b both, <>a not, a* or a?c wildcards, '' empty. Dates: t (today), -7D, -CM..CM (this month), ..t-1D.")</BbFieldDescription>
+                    }
+                    <BbField Orientation="FieldOrientation.Horizontal">
+                        <BbSwitch Id="report-background" Checked="@Background" CheckedChanged="@(on => _background = on)" Disabled="@(_report.Background || _running)" data-action="background" />
+                        <BbFieldContent>
+                            <BbFieldLabel For="report-background">@T("Run in the background")</BbFieldLabel>
+                            <BbFieldDescription>@(_report.Background ? T("This report always runs in the background: the file goes to your report inbox.") : T("The file goes to your report inbox instead of downloading now."))</BbFieldDescription>
+                        </BbFieldContent>
+                    </BbField>
+                    @if (_error is not null)
+                    {
+                        <BbAlert Variant="AlertVariant.Danger" data-report-error>
+                            <BbAlertDescription>@_error</BbAlertDescription>
+                        </BbAlert>
+                    }
+                    @if (_queued is not null)
+                    {
+                        <BbAlert Variant="AlertVariant.Success" data-report-queued="@_queued">
+                            <BbAlertDescription>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    @T("The report is in your inbox; it will be ready in a moment.")
+                                    @if (InboxAddress is { } inbox)
+                                    {
+                                        <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Href="@inbox" data-action="open-inbox">@T("Open the report inbox")</BbButton>
+                                    }
+                                </div>
+                            </BbAlertDescription>
+                        </BbAlert>
+                    }
+                </BbCardContent>
+                <BbCardFooter Class="flex flex-wrap gap-2">
+                    @if (!Background)
+                    {
+                        <BbButton OnClick="PreviewAsync" Disabled="@Busy" data-action="preview">
+                            <LucideIcon Name="eye" Size="16" />
+                            @T("Preview")
+                        </BbButton>
+                    }
+                    <BbButton Variant="@(Background ? ButtonVariant.Default : ButtonVariant.Outline)" OnClick="@(() => RunAsync(ReportFormat.Pdf))" Disabled="@Busy" data-action="pdf">
+                        <LucideIcon Name="file-down" Size="16" />
+                        @T("PDF")
+                    </BbButton>
+                    <BbButton Variant="ButtonVariant.Outline" OnClick="@(() => RunAsync(ReportFormat.Excel))" Disabled="@Busy" data-action="excel">
+                        <LucideIcon Name="sheet" Size="16" />
+                        @T("Excel")
+                    </BbButton>
+                    @if (_running)
+                    {
+                        <BbSpinner AriaLabel="@T("Running")" />
+                    }
+                </BbCardFooter>
+            </BbCard>
+
+            <BbCard Class="min-h-[24rem]">
+                <BbCardHeader>
+                    <BbCardTitle>@T("Preview")</BbCardTitle>
+                    @if (_rows is { } rows)
+                    {
+                        <BbCardDescription data-report-rows="@rows">@T("{0} rows read.", rows.ToString("N0"))</BbCardDescription>
+                    }
+                </BbCardHeader>
+                <BbCardContent>
+                    @if (_preview is not null)
+                    {
+                        @* La única excepción a «solo Blueprint» en informes: el visor de PDF del navegador. *@
+                        <iframe src="@_preview" title="@_report.Caption" class="h-[75vh] w-full rounded-md border border-border" data-report-preview></iframe>
+                    }
+                    else
+                    {
+                        <BbEmpty Title="@T("No preview yet")" Description="@T("Preview shows the PDF here; PDF and Excel download the file.")">
+                            <Icon><LucideIcon Name="file-text" Size="20" /></Icon>
+                        </BbEmpty>
+                    }
+                </BbCardContent>
+            </BbCard>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "record")] public Guid? Record { get; set; }
+
+    [SupplyParameterFromQuery(Name = "records")] public string? RecordsToken { get; set; }
+
+    private ReportMetadata? _report;
+    private TableEntity? _options;
+    private IReadOnlyList<Guid>? _records;
+    private readonly Dictionary<(Type Table, string Field), string> _filters = [];
+    private readonly Dictionary<(Type Table, string Field), string> _filterErrors = [];
+    private readonly Dictionary<string, string> _optionErrors = [];
+    private bool _background;
+    private bool _running;
+    private int _changing;
+    private string? _error;
+    private string? _preview;
+    private int? _rows;
+    private int? _queued;
+
+    private bool Busy => _running || _changing > 0;
+
+    private bool Background => _report?.Background == true || _background;
+
+    private string? InboxAddress => Models.Current.FindPage(typeof(ReportInboxList).FullName!) is { } page ? PageRoutes.For(Models.Current, page) : null;
+
+    protected override void OnParametersSet()
+    {
+        var report = Models.Current.FindReport(Name);
+        if (!ReferenceEquals(report, _report))
+        {
+            _report = report;
+            _options = report?.Options is { } table ? (TableEntity)ReportRunner.OptionsOf(report, null) : null;
+            _filters.Clear();
+            _filterErrors.Clear();
+            _preview = null;
+            _rows = null;
+            _queued = null;
+            _error = null;
+        }
+        _records = Record is { } one ? [one] : Launches.Find(RecordsToken);
+        // Los filtros de la dirección (?Account.No=A001): los mismos nombres que en la petición, tabla y campo.
+        if (_report is not null)
+            foreach (var (key, value) in Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query))
+                if (key.Split('.', 2) is [var tableName, var fieldKey] && _report.AllItems.FirstOrDefault(i => i.Table.ClrType.Name == tableName) is { } item
+                    && item.RequestFilters.FirstOrDefault(f => f.Key == fieldKey) is { } field && !_filters.ContainsKey((item.Table.ClrType, field.Key)))
+                    _filters[(item.Table.ClrType, field.Key)] = value.ToString();
+    }
+
+    private static PageFieldLayout LayoutOf(FieldMetadata field) => new(field.Property, null, FieldControl.Default, null, null, ReadOnly: false);
+
+    private void Validated(FieldMetadata field, string? error)
+    {
+        _changing = Math.Max(0, _changing - 1);
+        if (error is null) _optionErrors.Remove(field.Key);
+        else _optionErrors[field.Key] = error;
+    }
+
+    private string FilterText(ReportItemMetadata item, FieldMetadata field) => _filters.GetValueOrDefault((item.Table.ClrType, field.Key)) ?? string.Empty;
+
+    /// <summary>Guarda el filtro escrito y lo comprueba con el mismo analizador que las listas: un error se marca en su campo.</summary>
+    private void SetFilter(ReportItemMetadata item, FieldMetadata field, string? text)
+    {
+        var key = (item.Table.ClrType, field.Key);
+        _filters[key] = text ?? string.Empty;
+        _filterErrors.Remove(key);
+        try
+        {
+            FilterExpression.Parse(text, Nullable.GetUnderlyingType(field.ClrType) ?? field.ClrType, field.Enum, Time.GetUtcNow());
+        }
+        catch (FilterSyntaxException e)
+        {
+            _filterErrors[key] = e.Message;
+        }
+    }
+
+    private void ClearRecords()
+    {
+        _records = null;
+        Navigation.NavigateTo(PageRoutes.ForReport(_report!), replace: true);
+    }
+
+    private ReportRequest Request() => new()
+    {
+        Options = _options,
+        Records = _records,
+        Filters = _filters.Where(f => !string.IsNullOrWhiteSpace(f.Value))
+            .GroupBy(f => f.Key.Table)
+            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<string, string>)g.ToDictionary(f => f.Key.Field, f => f.Value)),
+    };
+
+    private bool CanRun()
+    {
+        if (_optionErrors.Count > 0 || _filterErrors.Count > 0)
+        {
+            _error = T("Correct the highlighted fields first.");
+            return false;
+        }
+        _error = null;
+        return true;
+    }
+
+    private async Task PreviewAsync()
+    {
+        if (Busy || !CanRun()) return;
+        await RunGuardedAsync(async () =>
+        {
+            var output = await Reports.RenderAsync(_report!, ReportFormat.Pdf, Request());
+            _rows = output.Rows;
+            _preview = Downloads.Issue(output.ToFile(), CurrentUser.UserId) + "?inline=1";
+        });
+    }
+
+    private async Task RunAsync(ReportFormat format)
+    {
+        if (Busy || !CanRun()) return;
+        await RunGuardedAsync(async () =>
+        {
+            if (Background)
+            {
+                _queued = await Reports.EnqueueAsync(_report!, format, Request());
+                Toasts.Success(T("{0} is in your report inbox.", _report!.Caption), T("Report"));
+                return;
+            }
+            var output = await Reports.RenderAsync(_report!, format, Request());
+            _rows = output.Rows;
+            Navigation.NavigateTo(Downloads.Issue(output.ToFile(), CurrentUser.UserId), forceLoad: true);
+        });
+    }
+
+    private async Task RunGuardedAsync(Func<Task> work)
+    {
+        _running = true;
+        _error = null;
+        try
+        {
+            await work();
+        }
+        catch (PlatformException e)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+}

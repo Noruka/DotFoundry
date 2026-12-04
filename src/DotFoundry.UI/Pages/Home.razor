@@ -1,0 +1,84 @@
+@page "/"
+@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@using DotFoundry.Extensions
+@using DotFoundry.Runtime.RoleCenters
+@using DotFoundry.UI.Pages.RoleCenters
+@inject RoleCenterService Service
+@inject ICurrentUser User
+@inject IMetadataModelProvider Models
+@inject DotFoundry.UI.Services.PageInspection Inspection
+@inject DotFoundry.Runtime.Environments.EnvironmentAccessor Session
+@inject NavigationManager Navigation
+
+@*
+    Inicio: el Role Center del perfil del usuario (Shiruka, 10/10/2026). El perfil sale de
+    dotfoundry.user_profile o, si el usuario no tiene, del perfil por defecto; el Role Center lo pinta RoleCenterView con la
+    disposición de widgets del usuario o la que declara la extensión. Sin ningún Role Center instalado se ofrece instalar
+    una extensión. La identidad llega por ICurrentUser, que la autenticación sustituirá por la del usuario real.
+*@
+<PageTitle>@(_resolved?.RoleCenter?.Caption ?? Branding.Value.AppName)</PageTitle>
+
+@if (_resolved is null)
+{
+    <div class="flex flex-col gap-6">
+        <BbSkeleton Class="h-9 w-72" />
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <BbSkeleton Class="h-32" />
+            <BbSkeleton Class="h-32" />
+            <BbSkeleton Class="h-32" />
+            <BbSkeleton Class="h-32" />
+        </div>
+    </div>
+}
+else if (_resolved.RoleCenter is null)
+{
+    <div class="flex flex-col gap-6">
+        <PageHeader Title="@T("Welcome")" Eyebrow="@T("Home")" Description="@T("Nothing to show yet: no installed extension declares a role center.")" />
+        <BbCard>
+            <BbCardContent Class="py-12">
+                <BbEmpty Title="@T("No role center installed")" Description="@T("A role center is the home page of a profile. Install an extension that declares one, or check the profiles list.")">
+                    <Icon><LucideIcon Name="layout-dashboard" Size="28" /></Icon>
+                    <ChildContent>
+                        <BbButton Href="@ExtensionsLink">
+                            <LucideIcon Name="package" Size="16" />
+                            @T("Extensions")
+                        </BbButton>
+                    </ChildContent>
+                </BbEmpty>
+            </BbCardContent>
+        </BbCard>
+    </div>
+}
+else
+{
+    <RoleCenterView @key="@($"{_resolved.RoleCenter.Name}|{_resolved.Profile?.Code}")" RoleCenter="_resolved.RoleCenter" Profile="_resolved.Profile"
+                    IsAssigned="_resolved.IsAssigned" Profiles="_profiles" OnProfileChanged="LoadAsync" />
+}
+
+@code {
+    /// <summary>La lista de extensiones, para instalar una que declare un Role Center.</summary>
+    private string ExtensionsLink => Models.Current.Pages.FirstOrDefault(p => p.ClrType == typeof(DotFoundry.Runtime.Platform.ExtensionPackageList)) is { } page
+        ? PageRoutes.For(Models.Current, page) : PageRoutes.Home;
+
+    private ResolvedRoleCenter? _resolved;
+    private IReadOnlyList<Profile> _profiles = [];
+
+    protected override Task OnInitializedAsync()
+    {
+        // El inicio no es una página de los metadatos: la inspección no muestra nada.
+        Inspection.Show(null);
+        // El inicio del centro de administración es la lista de entornos (sin prefijo /admin, con recarga para tomar su base).
+        if (Session.Current.IsControlPlane)
+        {
+            Navigation.NavigateTo(DotFoundry.UI.EnvironmentAddress.Admin("environments"), forceLoad: !Navigation.Uri.Contains(DotFoundry.UI.EnvironmentAddress.AdminPrefix + "/", StringComparison.OrdinalIgnoreCase));
+            return Task.CompletedTask;
+        }
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _resolved = await Service.ResolveAsync(User.UserId);
+        _profiles = await Service.ListProfilesAsync();
+    }
+}

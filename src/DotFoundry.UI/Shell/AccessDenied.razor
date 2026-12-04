@@ -1,0 +1,13 @@
+@* Con sesión pero sin el rol que pide la página (las pantallas de administración exigen Administrator). *@
+<PageTitle>@T("Access denied")</PageTitle>
+<div class="mx-auto max-w-2xl py-16">
+    <BbEmpty Title="@T("Access denied")" Description="@T("Your user does not have permission to open this page. Ask an administrator to grant it.")">
+        <Icon><LucideIcon Name="shield-off" Size="28" /></Icon>
+        <ChildContent>
+            <BbButton Variant="ButtonVariant.Outline" Href="@PageRoutes.Home">
+                <LucideIcon Name="house" Size="16" />
+                @T("Back to home")
+            </BbButton>
+        </ChildContent>
+    </BbEmpty>
+</div>

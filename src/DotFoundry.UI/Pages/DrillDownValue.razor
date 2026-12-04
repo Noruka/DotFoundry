@@ -1,0 +1,40 @@
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject DrillDowns DrillDowns
+
+@*
+    Un valor de solo lectura que, si es un campo calculado sobre otra tabla, se pinta como enlace (drill-down, 03/12/2026):
+    pulsarlo abre la lista de la tabla origen filtrada por los filtros del cálculo. El contenedor corta el clic para que en
+    una celda no seleccione ni abra la fila. Sin drill-down (o sin permiso), el valor de siempre con FieldValue.
+*@
+@if (Links && Entity is not null && DrillDowns.Target(Field) is not null)
+{
+    <div class="inline-flex" @onclick:stopPropagation="true">
+        <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0" OnClick="Open" AriaLabel="@T("Show the rows behind {0}", Field.Caption)" data-drill-down="@Field.Key">
+            <FieldValue Field="Field" Layout="Layout" Entity="Entity" Compact="Compact" Placeholder="@Placeholder" FileName="@FileName" />
+        </BbButton>
+    </div>
+}
+else
+{
+    <FieldValue Field="Field" Layout="Layout" Entity="Entity" Compact="Compact" Placeholder="@Placeholder" FileName="@FileName" />
+}
+
+@code {
+    [Parameter, EditorRequired] public FieldMetadata Field { get; set; } = null!;
+    [Parameter, EditorRequired] public PageFieldLayout Layout { get; set; } = null!;
+    [Parameter] public TableEntity? Entity { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? FileName { get; set; }
+    /// <summary>Los «Filter totals by» de la lista, que el cálculo y su drill-down usan.</summary>
+    [Parameter] public FlowScope? Scope { get; set; }
+    /// <summary>Sin enlace (en el diálogo de un lookup, navegar sacaría al usuario de la ficha).</summary>
+    [Parameter] public bool Links { get; set; } = true;
+
+    private void Open()
+    {
+        if (Entity is not null)
+            DrillDowns.Open(Field, Entity, Scope);
+    }
+}

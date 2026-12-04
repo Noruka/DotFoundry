@@ -1,0 +1,17 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+*.swp
+TestResults/
+node_modules
+
+# Claves y certificados generados en desarrollo (DOTFOUNDRY_KEYS_PATH)
+keys/
+
+# Archivos del almacenamiento local en desarrollo
+App_Data/
+
+# Variables y contraseñas de una instancia (ver .env.example)
+.env

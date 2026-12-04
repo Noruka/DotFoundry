@@ -1,0 +1,110 @@
+@using DotFoundry.Runtime.RoleCenters
+@using DotFoundry.UI.Services
+@using DotFoundry.Data.Querying
+@inject WidgetDataService Data
+@inject WidgetNavigation Navigation
+
+@*
+    Indicador (Cue) y widget de valor: la cifra grande y, debajo, la descripción. Con un periodo (13/11/2026) la cifra es la
+    del periodo actual y, si se compara, al lado va la variación en una insignia verde o roja según qué dirección es buena.
+    Pulsar un indicador abre la lista de su tabla con los filtros del widget (y el periodo) puestos.
+    En modo edición no se abre nada: la superficie se usa para arrastrar.
+*@
+<BbButton Variant="ButtonVariant.Ghost" Class="h-full w-full flex-col items-start justify-end gap-1 px-2 py-1 text-start hover:bg-accent/60" OnClick="Open" Disabled="@(!Navigation.CanOpen(Widget))" AriaLabel="@T("Open {0}", Widget.Caption)">
+    @if (_error is not null)
+    {
+        <BbTypographySmall Class="text-destructive font-normal">@_error</BbTypographySmall>
+    }
+    else if (_value is null)
+    {
+        <BbSkeleton Class="h-9 w-24" />
+    }
+    else
+    {
+        <div class="flex flex-wrap items-baseline gap-2">
+            <BbTypographyLarge Class="text-3xl tabular-nums tracking-tight sm:text-4xl" data-cue-value="@(_value.Value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">@Format(_value.Value)</BbTypographyLarge>
+            @if (_value.Change is { } change)
+            {
+                <BbBadge Variant="@ChangeVariant(change)" Class="tabular-nums" data-cue-change="@change.ToString(System.Globalization.CultureInfo.InvariantCulture)">@change.ToString("+0.#%;-0.#%;0%", System.Globalization.CultureInfo.CurrentCulture)</BbBadge>
+            }
+        </div>
+    }
+    <BbTypographyMuted Class="text-xs">@Caption()</BbTypographyMuted>
+</BbButton>
+
+@code {
+    [Parameter, EditorRequired] public WidgetMetadata Widget { get; set; } = null!;
+    [Parameter] public bool Editing { get; set; }
+
+    private CueValue? _value;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _value = Widget.Kind == WidgetKind.Value ? await Data.ValueAsync(Widget) : await Data.CueValueAsync(Widget);
+        }
+        catch (Exception ex) when (Widget.Kind == WidgetKind.Value && ex is not OperationCanceledException)
+        {
+            // El código de la extensión puede fallar de cualquier forma: el widget lo cuenta y el resto del inicio sigue.
+            _error = ex is TimeoutException ? T("The widget took too long to calculate.") : ex.Message;
+        }
+        catch (Exception ex) when (ex is ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private string Format(decimal? value)
+    {
+        if (value is not { } number) return "—";
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        if (Widget.Layout.ValueType == typeof(TimeSpan) && Widget.Layout.Format is null)
+            return Duration(TimeSpan.FromSeconds((double)number));
+        return number.ToString(Widget.Layout.Format ?? "N0", culture);
+    }
+
+    /// <summary>Una duración corta: «2 d 3 h», «3 h 20 min», «45 min», «30 s».</summary>
+    private static string Duration(TimeSpan span)
+    {
+        if (span.TotalDays >= 1) return T("{0} d {1} h", (int)span.TotalDays, span.Hours);
+        if (span.TotalHours >= 1) return T("{0} h {1} min", (int)span.TotalHours, span.Minutes);
+        if (span.TotalMinutes >= 1) return T("{0} min", (int)span.TotalMinutes);
+        return T("{0} s", (int)span.TotalSeconds);
+    }
+
+    /// <summary>Verde si la variación va en la dirección buena, rojo si va al revés y neutra si no hay cambio.</summary>
+    private BadgeVariant ChangeVariant(decimal change)
+    {
+        if (change == 0) return BadgeVariant.Secondary;
+        var good = Widget.Layout.Better == Better.Higher ? change > 0 : change < 0;
+        return good ? BadgeVariant.SoftSuccess : BadgeVariant.SoftDestructive;
+    }
+
+    private string? Caption()
+    {
+        var text = Widget.Layout.Description is { } description ? Of(Widget.ClrType.Assembly, description) : Widget.Table?.Caption;
+        if (_value?.Period is { } period)
+        {
+            var when = DatePeriods.Label(period);
+            var compared = Widget.Layout.Compare switch
+            {
+                Comparison.PreviousPeriod => T("vs. previous period"),
+                Comparison.SamePeriodLastYear => T("vs. same period last year"),
+                _ => null,
+            };
+            text = string.Join(" · ", new[] { text, when, compared }.Where(t => !string.IsNullOrEmpty(t)));
+        }
+        return text;
+    }
+
+    private void Open()
+    {
+        if (Editing) return;
+        if (Widget.Kind == WidgetKind.Cue && _value?.Period is { } period && Widget.Layout.PeriodProperty is { } date)
+            Navigation.Open(Widget, [new ListFilter(date.Name, ListOperator.Matches, DatePeriods.Filter(period))]);
+        else
+            Navigation.Open(Widget);
+    }
+}

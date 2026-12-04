@@ -1,0 +1,185 @@
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject IPermissions Permissions
+@inject CardFolds Folds
+@implements IDisposable
+
+@*
+    El contenido de una página como árbol de elementos (25/11/2026): grupos, subpáginas, la tabla de una lista, filas con
+    columnas y pestañas, en el orden del árbol. Lo usan la ficha y la lista, que dan cómo se pintan sus grupos (GroupRun: la
+    ficha los edita con su layout, la lista enseña la fila seleccionada) y su tabla (Repeater). Dentro de cada contenedor,
+    los grupos y las subpáginas ocupan sus huecos en el orden personalizado y sin los ocultos, como antes. Una subpágina
+    sigue al registro de la página o, con FromPart, a la fila elegida en otra subpágina (PartSelections). Solo se pintan
+    las subpáginas que quien actúa puede ejecutar y cuya tabla puede leer.
+*@
+@Render(Elements, true)
+
+@code {
+    /// <summary>La página que se pinta.</summary>
+    [Parameter, EditorRequired] public PageMetadata Host { get; set; } = null!;
+    /// <summary>Los elementos del contenido.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PageElement> Elements { get; set; } = [];
+    /// <summary>El registro de la página: el de la ficha o la fila seleccionada de la lista (null si no hay).</summary>
+    [Parameter] public TableEntity? Record { get; set; }
+    /// <summary>Si se pintan las subpágina (una ficha nueva aún no tiene con qué enlazarlas).</summary>
+    [Parameter] public bool ShowParts { get; set; } = true;
+    /// <summary>Las filas elegidas en los ListParts de la página, para las subpáginas con FromPart.</summary>
+    [Parameter] public PartSelections? Selections { get; set; }
+    /// <summary>Los grupos personalizados que se ven (ordenados y con sus campos visibles).</summary>
+    [Parameter] public IReadOnlyList<PageGroupLayout> Groups { get; set; } = [];
+    /// <summary>El orden y lo oculto de las subpáginas del contenido según la personalización.</summary>
+    [Parameter] public IReadOnlyList<PersonalizedItem> PartOrder { get; set; } = [];
+    /// <summary>Cómo se pinta una serie de grupos seguidos.</summary>
+    [Parameter] public RenderFragment<IReadOnlyList<PageGroupLayout>>? GroupRun { get; set; }
+    /// <summary>La tabla principal de una lista.</summary>
+    [Parameter] public RenderFragment? Repeater { get; set; }
+
+    private Dictionary<string, (PagePartLayout Layout, PageMetadata Page)> _parts = [];
+    private PartSelections? _subscribed;
+
+    protected override void OnParametersSet()
+    {
+        _parts = PageParts.Allowed(Host, PartArea.Content, Models.Current, Permissions).ToDictionary(p => p.Layout.ElementName, p => (p.Layout, p.Page));
+        if (!ReferenceEquals(_subscribed, Selections))
+        {
+            if (_subscribed is not null) _subscribed.Changed -= Refresh;
+            _subscribed = Selections;
+            if (_subscribed is not null) _subscribed.Changed += Refresh;
+        }
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (_subscribed is not null) _subscribed.Changed -= Refresh;
+    }
+
+    /// <summary>Un hueco del contenedor ya resuelto: una serie de grupos o un elemento.</summary>
+    private sealed record Slot(IReadOnlyList<PageGroupLayout>? Groups, PageElement? Element, (PagePartLayout Layout, PageMetadata Page)? Part = null);
+
+    /// <summary>
+    /// Los huecos de un contenedor: cada grupo y cada subpágina se sustituye por el siguiente de su clase en el orden
+    /// personalizado (así, reordenar en «Personalizar» mueve los grupos y las subpáginas entre sus huecos), y los grupos
+    /// seguidos se juntan para que la ficha les aplique su layout.
+    /// </summary>
+    private List<Slot> Arrange(IReadOnlyList<PageElement> elements)
+    {
+        var captions = elements.OfType<GroupElement>().Where(g => !g.Hidden).Select(g => g.Group.Caption).ToHashSet(StringComparer.Ordinal);
+        var groups = new Queue<PageGroupLayout>(Groups.Where(g => captions.Contains(g.Caption)));
+        var parts = new Queue<(PagePartLayout Layout, PageMetadata Page)>(PersonalizedLayout.Parts(
+            [.. elements.OfType<PartElement>().Where(p => !p.Hidden && _parts.ContainsKey(p.Name)).Select(p => _parts[p.Name])],
+            p => p.Page.Name, PartOrder));
+        var slots = new List<Slot>();
+        foreach (var element in elements.Where(e => !e.Hidden))
+        {
+            switch (element)
+            {
+                case GroupElement:
+                    if (!groups.TryDequeue(out var group)) continue;
+                    if (slots.Count > 0 && slots[^1].Groups is List<PageGroupLayout> run) run.Add(group);
+                    else slots.Add(new Slot(new List<PageGroupLayout> { group }, null));
+                    break;
+                case PartElement:
+                    if (parts.TryDequeue(out var part)) slots.Add(new Slot(null, element, part));
+                    break;
+                default:
+                    slots.Add(new Slot(null, element));
+                    break;
+            }
+        }
+        return slots;
+    }
+
+    private RenderFragment Render(IReadOnlyList<PageElement> elements, bool arrange) => __builder =>
+    {
+        // Dentro de una fila cada hijo es una celda: se pinta solo, sin juntar grupos.
+        var slots = arrange ? Arrange(elements) : [.. elements.SelectMany(e => Arrange([e]))];
+        foreach (var slot in slots)
+        {
+            if (slot.Groups is { Count: > 0 } run)
+            {
+                @GroupRun?.Invoke(run)
+            }
+            else if (slot.Part is { } part)
+            {
+                @PartView(part.Layout, part.Page)
+            }
+            else if (slot.Element is RepeaterElement)
+            {
+                @Repeater
+            }
+            else if (slot.Element is RowElement row)
+            {
+                <div @key="row.Name" class="grid grid-cols-12 items-start gap-5" data-row="@row.Name">
+                    @foreach (var child in row.Children.Where(c => !c.Hidden))
+                    {
+                        <div @key="child.Name" class="@($"{ElementSpans.Class(child.Span)} flex min-w-0 flex-col gap-5")">
+                            @Render([child], false)
+                        </div>
+                    }
+                </div>
+            }
+            else if (slot.Element is TabsElement tabs && tabs.Tabs.Where(t => !t.Hidden).ToList() is { Count: > 0 } shown)
+            {
+                <BbCard @key="tabs.Name" data-tabs="@tabs.Name">
+                    <BbCardContent Class="pt-6">
+                        <BbTabs DefaultValue="@shown[0].Name">
+                            <BbTabsList Responsive="true">
+                                @foreach (var tab in shown)
+                                {
+                                    <BbTabsTrigger @key="tab.Name" Value="@tab.Name" Label="@Host.Text(tab.Caption)" data-tab="@tab.Name">@Host.Text(tab.Caption)</BbTabsTrigger>
+                                }
+                            </BbTabsList>
+                            @foreach (var tab in shown)
+                            {
+                                <BbTabsContent @key="tab.Name" Value="@tab.Name" Class="pt-4">
+                                    <div class="flex flex-col gap-5">
+                                        @Render(tab.Children, true)
+                                    </div>
+                                </BbTabsContent>
+                            }
+                        </BbTabs>
+                    </BbCardContent>
+                </BbCard>
+            }
+        }
+    };
+
+    private RenderFragment PartView(PagePartLayout layout, PageMetadata page) => __builder =>
+    {
+        if (!ShowParts) return;
+        // El registro que sigue: el de la página o, con FromPart, la fila elegida en otra subpágina.
+        var source = layout.FromPart is { } from ? Selections?.Get(from) : Record;
+        if (Record is not null && layout.VisibleWhen is { } visible && !visible(Record)) return;
+        var caption = Host.TextOrNull(layout.Caption) ?? page.Caption;
+        var fold = $"part:{page.Name}";
+        @* Una subpágina se pliega como un grupo; plegada, su lista no se carga (ForceMount=false en FoldableCard). *@
+        <FoldableCard @key="layout.ElementName" Title="@caption" CardClass="overflow-hidden" ContentClass="@(page.Kind == PageKind.ListPart && source is not null ? "p-0" : null)"
+                      Open="@Folds.IsOpen(Host.Name, fold, true)"
+                      OpenChanged="@(open => Folds.Set(Host.Name, fold, open))"
+                      AdditionalAttributes="@(new Dictionary<string, object> { ["data-part"] = page.Name })">
+            @if (source is null)
+            {
+                <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("{0} follows the selected row.", caption)" />
+            }
+            else if (page.Kind == PageKind.ListPart)
+            {
+                <ListView @key="@($"{page.Name}:{source.SystemId}")" Page="page" FixedFilters="@PartLinks.Filters(layout.Links, source)" Embedded="true"
+                          CurrentChanged="@(row => Selections?.Set(layout.ElementName, row))" />
+            }
+            else
+            {
+                <PartFactBox Page="page" Record="source" RecordTable="@SourceTable(layout)" Links="layout.Links" />
+            }
+        </FoldableCard>
+    };
+
+    /// <summary>La tabla del registro que sigue la subpágina: la de la página o la de la subpágina de FromPart.</summary>
+    private TableMetadata SourceTable(PagePartLayout layout)
+    {
+        if (layout.FromPart is not { } from) return Host.Table;
+        var source = Host.Layout.Parts.FirstOrDefault(p => p.ElementName == from);
+        return source is not null && Models.Current.FindPage(source.PartPageType.FullName!) is { } page ? page.Table : Host.Table;
+    }
+}

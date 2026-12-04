@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>DotFoundry.UI</RootNamespace>
+    <Description>Motor de UI: shell con Command, PageHost y renderizadores de lista y ficha sobre Blazor Blueprint.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="BlazorBlueprint.Components" />
+    <PackageReference Include="Z.Blazor.Diagrams" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Runtime\DotFoundry.Runtime.csproj" />
+    <ProjectReference Include="..\DotFoundry.Security\DotFoundry.Security.csproj" />
+  </ItemGroup>
+  <!--
+    Utilidades de Tailwind de la UI (escenario A de la guía de Blueprint): si tools/tailwind tiene sus paquetes
+    instalados (npm install), cada compilación regenera wwwroot/css/app.css a partir de los .razor; si no (la imagen
+    Docker no tiene Node), se usa el app.css que va en el repositorio. Tras cambiar marcado, el app.css se sube con él.
+  -->
+  <Target Name="BuildTailwind" BeforeTargets="BeforeBuild" Condition="Exists('$(MSBuildProjectDirectory)/../../tools/tailwind/node_modules/.bin/tailwindcss')">
+    <Exec Command="npm run build --silent" WorkingDirectory="$(MSBuildProjectDirectory)/../../tools/tailwind" ContinueOnError="true" StandardOutputImportance="low" />
+  </Target>
+</Project>

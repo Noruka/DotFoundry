@@ -1,0 +1,13 @@
+{
+  "name": "dotfoundry-tailwind",
+  "private": true,
+  "description": "Compila las utilidades de Tailwind que usa la UI (src/DotFoundry.UI). Salida: src/DotFoundry.UI/wwwroot/css/app.css, que va en el repositorio.",
+  "scripts": {
+    "build": "tailwindcss -i app.css -o ../../src/DotFoundry.UI/wwwroot/css/app.css --minify",
+    "watch": "tailwindcss -i app.css -o ../../src/DotFoundry.UI/wwwroot/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.3",
+    "tailwindcss": "4.3.3"
+  }
+}

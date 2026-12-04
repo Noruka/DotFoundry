@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <PackageId>DotFoundry.Data</PackageId>
+    <Version>$(DotFoundryVersion)</Version>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>DotFoundry.Data</RootNamespace>
+    <Description>EF Core sobre PostgreSQL: modelo dinámico desde los metadatos, sincronización de esquema y ganchos de entidad.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Metadata\DotFoundry.Metadata.csproj" />
+  </ItemGroup>
+</Project>

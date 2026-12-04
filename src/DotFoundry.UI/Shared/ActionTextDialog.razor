@@ -1,0 +1,30 @@
+@*
+    Un texto que una acción pidió mostrar (ActionContext.Show): un secreto que solo se enseña una vez,
+    un informe. Se lee entero (varias líneas en un Scroll Area) y se copia con BbCopyText. Se abre con DialogService.
+*@
+<div class="flex flex-col gap-4" data-action-dialog>
+    @if (IsShort)
+    {
+        <BbCopyText Value="@Text" Class="font-mono break-all" data-testid="action-dialog-text">@Text</BbCopyText>
+    }
+    else
+    {
+        <Lines Text="@Text" />
+    }
+    <div class="flex items-center justify-end gap-2">
+        @if (!IsShort)
+        {
+            <BbCopyText Value="@Text">@T("Copy")</BbCopyText>
+        }
+        <BbButton OnClick="() => Dialog.CloseAsync(DialogResult.Ok())">@T("Close")</BbButton>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+    [Parameter] public string Text { get; set; } = string.Empty;
+
+    /// <summary>Una sola línea corta (un secreto, un código): se muestra para copiarla de un clic.</summary>
+    private bool IsShort => !Text.Contains('\n') && Text.Length <= 200;
+}

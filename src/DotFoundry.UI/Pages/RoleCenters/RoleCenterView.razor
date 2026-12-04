@@ -1,0 +1,346 @@
+@using DashboardGridState = BlazorBlueprint.Primitives.DashboardGrid.DashboardGridState
+@using DotFoundry.Extensions
+@using DotFoundry.Runtime.RoleCenters
+@inject RoleCenterService Service
+@inject ICurrentUser User
+@inject IMetadataModelProvider Models
+@inject WidgetDataService Data
+@inject ToastService Toasts
+@inject DialogService Dialogs
+
+@*
+    Un Role Center: la rejilla de widgets (Dashboard Grid de Blueprint, 12 columnas) con la disposición del usuario o la
+    por defecto de la extensión. «Edit layout» abre el modo edición: arrastrar para mover, tirar de un borde para
+    redimensionar, la papelera para quitar y «Add widget» para traer cualquier widget del catálogo (los de todas las
+    extensiones instaladas); «Save» la guarda solo para este usuario y «Restore default» vuelve a la del Role Center.
+    El perfil propio se cambia desde el desplegable de la derecha.
+    Solo se pintan (y se ofrecen) los widgets cuya tabla puede leer quien actúa; los demás no existen para él.
+*@
+<div class="flex flex-col gap-5" data-role-center="@RoleCenter.Name">
+    <PageHeader Title="@RoleCenter.Caption" Eyebrow="@Eyebrow" Description="@Greeting">
+        <Badges>
+            @if (_custom && !_editing)
+            {
+                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="pencil" Size="12" /> @T("Customized")</BbBadge>
+            }
+            @if (_editing)
+            {
+                <BbBadge><LucideIcon Name="layout-dashboard" Size="12" /> @T("Editing layout")</BbBadge>
+            }
+        </Badges>
+    </PageHeader>
+
+    <ActionBar Label="@T("Role center actions")">
+        <ChildContent>
+            @* Las secciones se declaran todas y se ocultan con Visible, para que la barra sepa cuál lleva separador. *@
+            <ActionGroup Name="view" Visible="!_editing">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="StartEdit" Disabled="_busy">
+                    <LucideIcon Name="layout-dashboard" Size="16" />
+                    @T("Edit layout")
+                </BbButton>
+            </ActionGroup>
+            <ActionGroup Name="refresh" Visible="!_editing">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="Refresh" Disabled="_busy">
+                    <LucideIcon Name="refresh-cw" Size="16" />
+                    @T("Refresh")
+                </BbButton>
+            </ActionGroup>
+            <ActionGroup Name="edit" Visible="_editing">
+                <BbDropdownMenu>
+                    <BbDropdownMenuTrigger AsChild="true">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small">
+                            <LucideIcon Name="plus" Size="16" />
+                                @T("Add widget")
+                                <LucideIcon Name="chevron-down" Size="14" Class="opacity-60" />
+                        </BbButton>
+                    </BbDropdownMenuTrigger>
+                    <BbDropdownMenuContent Align="PopoverAlign.Start" Class="w-72">
+                        @{ var available = Available().ToList(); }
+                        @if (available.Count == 0)
+                        {
+                            <BbDropdownMenuLabel>@T("Every widget is already on this page")</BbDropdownMenuLabel>
+                        }
+                        @foreach (var group in available.GroupBy(w => w.Extension).OrderBy(g => g.Key.Name))
+                        {
+                            <BbDropdownMenuLabel>@group.Key.Name</BbDropdownMenuLabel>
+                            @foreach (var widget in group.OrderBy(w => w.Caption))
+                            {
+                                <BbDropdownMenuItem @key="widget.Name" OnClick="() => Add(widget)">
+                                    <Icon><LucideIcon Name="@WidgetHost.IconFor(widget)" Size="16" /></Icon>
+                                    <ChildContent>
+                                        <BbTypographySmall Class="flex-1 font-normal">@widget.Caption</BbTypographySmall>
+                                        <BbDropdownMenuShortcut>@KindText(widget.Kind)</BbDropdownMenuShortcut>
+                                    </ChildContent>
+                                </BbDropdownMenuItem>
+                            }
+                            <BbDropdownMenuSeparator />
+                        }
+                    </BbDropdownMenuContent>
+                </BbDropdownMenu>
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="RestoreDefaultAsync" Disabled="_busy">
+                    <LucideIcon Name="rotate-ccw" Size="16" />
+                    @T("Restore default")
+                </BbButton>
+            </ActionGroup>
+            <ActionGroup Name="save" Visible="_editing">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="_busy">
+                    <LucideIcon Name="save" Size="16" />
+                    @T("Save")
+                </BbButton>
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="CancelEdit" Disabled="_busy">
+                    <LucideIcon Name="x" Size="16" />
+                    @T("Cancel")
+                </BbButton>
+            </ActionGroup>
+        </ChildContent>
+        <Trailing>
+            <BbDropdownMenu>
+                <BbDropdownMenuTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@(_editing || _busy)" AriaLabel="@T("Choose my profile")">
+                        <LucideIcon Name="user-cog" Size="16" />
+                            @(Profile is null ? T("No profile") : Of(Profile.Caption))
+                            <LucideIcon Name="chevron-down" Size="14" Class="opacity-60" />
+                    </BbButton>
+                </BbDropdownMenuTrigger>
+                <BbDropdownMenuContent Align="PopoverAlign.End" Class="w-64">
+                    <BbDropdownMenuLabel>@T("My profile")</BbDropdownMenuLabel>
+                    <BbDropdownMenuSeparator />
+                    @foreach (var profile in Profiles)
+                    {
+                        <BbDropdownMenuItem @key="profile.Code" OnClick="() => ChooseProfileAsync(profile.Code)">
+                            <Icon><LucideIcon Name="@(profile.Code == Profile?.Code ? "check" : "circle-dashed")" Size="16" /></Icon>
+                            <ChildContent>
+                                <BbTypographySmall Class="flex-1 font-normal">@Of(profile.Caption)</BbTypographySmall>
+                                @if (profile.IsDefault)
+                                {
+                                    <BbDropdownMenuShortcut>@T("Default")</BbDropdownMenuShortcut>
+                                }
+                            </ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    @if (IsAssigned)
+                    {
+                        <BbDropdownMenuSeparator />
+                        <BbDropdownMenuItem OnClick="() => ChooseProfileAsync(null)">
+                            <Icon><LucideIcon Name="undo-2" Size="16" /></Icon>
+                            <ChildContent>@T("Use the default profile")</ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                </BbDropdownMenuContent>
+            </BbDropdownMenu>
+        </Trailing>
+    </ActionBar>
+
+    @if (_editing)
+    {
+        <BbAlert Variant="AlertVariant.Info">
+            <BbAlertTitle>@T("You are editing your home page")</BbAlertTitle>
+            <BbAlertDescription>@T("Drag a widget to move it, pull its corner to resize it, hover it to remove it. Save keeps this layout for you only; Restore default brings back the one the role center declares.")</BbAlertDescription>
+        </BbAlert>
+    }
+
+    @if (_error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null">
+            <BbAlertTitle>@T("The layout could not be saved")</BbAlertTitle>
+            <BbAlertDescription>@_error</BbAlertDescription>
+        </BbAlert>
+    }
+
+    <BbDashboardGrid @key="_gridKey" @bind-State="_state" Editable="_editing" Columns="RoleCenterDefaults.Columns" MediumColumns="RoleCenterDefaults.Columns" SmallColumns="2"
+                     RowHeight="RoleCenterDefaults.RowHeight" Gap="RoleCenterDefaults.Gap" Compact="false" ShowGridGuide="true" Background="DashboardBackground.Grid"
+                     AriaLabel="@T("{0} widgets", RoleCenter.Caption)" data-editing="@(_editing ? "true" : "false")">
+        <EmptyContent>
+            <BbCard>
+                <BbCardContent Class="py-12">
+                    <BbEmpty Title="@T("No widgets on this page")" Description="@(_editing ? T("Use Add widget to bring one from the catalog.") : T("Edit the layout to add widgets, or restore the default layout."))">
+                        <Icon><LucideIcon Name="layout-dashboard" Size="28" /></Icon>
+                    </BbEmpty>
+                </BbCardContent>
+            </BbCard>
+        </EmptyContent>
+        <ChildContent>
+            @foreach (var placed in _widgets)
+            {
+                <BbDashboardWidget @key="placed.Widget.Name" Id="@placed.Widget.Name" Column="placed.Column" Row="placed.Row" ColumnSpan="placed.ColumnSpan" RowSpan="placed.RowSpan"
+                                   MinColumnSpan="2" MinRowSpan="2" OnRemove="Remove" data-widget="@placed.Widget.Name">
+                    <Header>
+                        <BbDashboardWidgetHeader>
+                            <BbItemContent Class="flex-row items-center gap-2">
+                                <LucideIcon Name="@WidgetHost.IconFor(placed.Widget)" Size="16" Class="text-muted-foreground" />
+                                <BbItemTitle Class="text-sm">@placed.Widget.Caption</BbItemTitle>
+                            </BbItemContent>
+                        </BbDashboardWidgetHeader>
+                    </Header>
+                    <ChildContent>
+                        <WidgetHost Widget="placed.Widget" Editing="_editing" RowSpan="placed.RowSpan" Version="_version" />
+                    </ChildContent>
+                </BbDashboardWidget>
+            }
+        </ChildContent>
+    </BbDashboardGrid>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RoleCenterMetadata RoleCenter { get; set; } = null!;
+    [Parameter] public Profile? Profile { get; set; }
+    [Parameter] public bool IsAssigned { get; set; }
+    [Parameter] public IReadOnlyList<Profile> Profiles { get; set; } = [];
+    /// <summary>El usuario cambió de perfil: la página de inicio vuelve a resolver su Role Center.</summary>
+    [Parameter] public EventCallback OnProfileChanged { get; set; }
+
+    private DashboardGridState _state = new();
+    private List<RoleCenterWidget> _widgets = [];
+    private List<RoleCenterWidget> _backup = [];
+    private bool _custom;
+    private bool _editing;
+    private bool _busy;
+    private int _version;
+    private int _gridKey;
+    private string? _error;
+
+    private string Eyebrow => Profile is null ? T("Role center") : T("{0} · Role center", Of(Profile.Caption));
+
+    /// <summary>Tipo de widget en el idioma del usuario (atajo del menú «Add widget»).</summary>
+    private static string KindText(WidgetKind kind) => kind switch
+    {
+        WidgetKind.Cue => T("Cue"),
+        WidgetKind.List => T("List"),
+        WidgetKind.Chart => T("Chart"),
+        WidgetKind.Links => T("Links"),
+        WidgetKind.Value => T("Value"),
+        _ => kind.ToString(),
+    };
+
+    private static string Greeting
+    {
+        get
+        {
+            var hour = DateTime.Now.Hour;
+            if (hour < 6) return T("Working late. Here is where things stand.");
+            if (hour < 13) return T("Good morning. Here is where things stand.");
+            if (hour < 20) return T("Good afternoon. Here is where things stand.");
+            return T("Good evening. Here is where things stand.");
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (widgets, custom) = await Service.GetLayoutAsync(User.UserId, RoleCenter);
+        _widgets = [.. widgets.Where(w => Data.CanShow(w.Widget))];
+        _custom = custom;
+        RebuildState();
+    }
+
+    /// <summary>El estado del grid nace de la lista de widgets; al cambiar la lista por fuera del grid se vuelve a crear.</summary>
+    private void RebuildState()
+    {
+        var state = new DashboardGridState();
+        foreach (var w in _widgets)
+            state.RegisterWidget(w.Widget.Name, w.Column, w.Row, w.ColumnSpan, w.RowSpan);
+        _state = state;
+        _gridKey++;
+    }
+
+    /// <summary>Las posiciones que el usuario ha dejado en el grid, con los widgets que siguen en la lista.</summary>
+    private List<RoleCenterWidget> Current()
+    {
+        var layout = _state.GetActiveLayout();
+        return [.. _widgets.Select(w =>
+        {
+            var position = layout.GetPosition(w.Widget.Name);
+            return position is null ? w : w with { Column = position.Column, Row = position.Row, ColumnSpan = position.ColumnSpan, RowSpan = position.RowSpan };
+        })];
+    }
+
+    private IEnumerable<WidgetMetadata> Available() => Models.Current.Widgets.Where(w => Data.CanShow(w) && _widgets.All(p => p.Widget.Name != w.Name));
+
+    private void StartEdit()
+    {
+        _backup = [.. _widgets];
+        _editing = true;
+    }
+
+    private void CancelEdit()
+    {
+        _widgets = [.. _backup];
+        _editing = false;
+        RebuildState();
+    }
+
+    private void Add(WidgetMetadata widget)
+    {
+        var current = Current();
+        var bottom = current.Count == 0 ? 1 : current.Max(w => w.Row + w.RowSpan);
+        var placed = new RoleCenterWidget(widget, 1, bottom, Math.Min(widget.Layout.DefaultColumnSpan, RoleCenterDefaults.Columns), widget.Layout.DefaultRowSpan);
+        _widgets = [.. current, placed];
+        _state.RegisterWidget(widget.Name, placed.Column, placed.Row, placed.ColumnSpan, placed.RowSpan);
+    }
+
+    private void Remove(string widgetId)
+    {
+        _widgets = [.. Current().Where(w => w.Widget.Name != widgetId)];
+        _state.UnregisterWidget(widgetId);
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var current = Current();
+            await Service.SaveLayoutAsync(User.UserId, RoleCenter, [.. current.Select(w => new WidgetSlot(w.Widget.Name, w.Column, w.Row, w.ColumnSpan, w.RowSpan))]);
+            _widgets = current;
+            _custom = true;
+            _editing = false;
+            RebuildState();
+            Toasts.Success(T("Your home page layout was saved."), RoleCenter.Caption);
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RestoreDefaultAsync()
+    {
+        var confirmed = await Dialogs.ConfirmAsync(T("Restore the default layout?"), T("Your own layout for this role center will be forgotten and the one the role center declares comes back."),
+            new ConfirmDialogOptions { ConfirmText = T("Restore"), CancelText = T("Keep mine") });
+        if (!confirmed.Confirmed) return;
+        _busy = true;
+        try
+        {
+            await Service.ResetLayoutAsync(User.UserId, RoleCenter);
+            _widgets = [.. RoleCenter.Widgets];
+            _custom = false;
+            _editing = false;
+            RebuildState();
+            Toasts.Success(T("The default layout is back."), RoleCenter.Caption);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Refresh() => _version++;
+
+    private async Task ChooseProfileAsync(string? code)
+    {
+        _busy = true;
+        try
+        {
+            await Service.SetUserProfileAsync(User.UserId, code);
+            await OnProfileChanged.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

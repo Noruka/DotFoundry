@@ -1,0 +1,46 @@
+@* Red de seguridad de la página (03/12/2026, hallazgo 4 del informe de solidez): un error no previsto al pintar o en un
+   manejador de eventos de lo que hay dentro no cierra el circuito (el usuario no pierde la sesión ni lo demás de la
+   pantalla); se registra con un id corto y se enseña aquí, con «Try again». Al navegar a otra página se recupera solo. *@
+@inherits ErrorBoundaryBase
+@implements IDisposable
+@using Microsoft.Extensions.Logging
+@inject ILogger<PageErrorBoundary> Logger
+@inject NavigationManager Navigation
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <div class="mx-auto max-w-2xl py-16" data-page-error="@_errorId">
+        <BbEmpty Title="@T("Something went wrong on this page")"
+                 Description="@T("The error was recorded with id {0}. Try again, or give the id to your administrator if it keeps happening.", _errorId)">
+            <Icon><LucideIcon Name="triangle-alert" Size="28" /></Icon>
+            <ChildContent>
+                <BbButton OnClick="Recover">@T("Try again")</BbButton>
+            </ChildContent>
+        </BbEmpty>
+    </div>
+}
+
+@code {
+    private string _errorId = string.Empty;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    protected override Task OnErrorAsync(Exception exception)
+    {
+        _errorId = UserErrors.ErrorId();
+        Logger.LogError(exception, "Unexpected error {ErrorId} on {Uri}.", _errorId, Navigation.Uri);
+        return Task.CompletedTask;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (CurrentException is not null)
+            _ = InvokeAsync(Recover);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

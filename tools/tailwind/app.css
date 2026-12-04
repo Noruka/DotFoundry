@@ -1,0 +1,41 @@
+/*
+  Entrada de Tailwind para la UI (escenario A de la guía de Blazor Blueprint: la aplicación tiene su propia compilación
+  de Tailwind y escribe clases normales, sin el prefijo bb: que la librería reserva para sí). Solo se recorren los .razor
+  de DotFoundry.UI; el paquete de Blueprint no se recorre, como pide su guía. Los colores son las variables de theme.css, las
+  mismas que usa Blueprint, para que una clase como bg-background pinte lo mismo que un componente.
+  Compilar: `npm run build` en tools/tailwind. La salida (src/DotFoundry.UI/wwwroot/css/app.css) se guarda en el repositorio.
+*/
+@import "tailwindcss";
+
+@source "../../src/DotFoundry.UI/**/*.razor";
+@source "../../src/DotFoundry.UI/**/*.cs";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}

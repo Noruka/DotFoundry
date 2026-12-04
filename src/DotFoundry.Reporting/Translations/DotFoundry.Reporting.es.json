@@ -1,0 +1,10 @@
+{
+  "Error": "Error",
+  "No rows.": "Sin filas.",
+  "Page {0} of {1}": "Página {0} de {1}",
+  "The file is not an Excel workbook (.xlsx).": "El archivo no es un libro de Excel (.xlsx).",
+  "The first row of the file must have the column headers.": "La primera fila del archivo tiene que tener las cabeceras de las columnas.",
+  "The workbook has no sheet with data.": "El libro no tiene ninguna hoja con datos.",
+  "Total": "Total",
+  "Total {0}": "Total {0}"
+}

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Northwind.Subscriptions</RootNamespace>
+    <PackageId>northwind.subscriptions</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Northwind</Authors>
+    <Description>Extensión de ejemplo SaaS: planes compartidos entre empresas, suscripciones de las cuentas del CRM, consumo y facturación recurrente.</Description>
+    <PackageTags>dotfoundry-extension</PackageTags>
+    <IsPackable>true</IsPackable>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />
+    <!-- La extensión de la que depende: PrivateAssets evita que el .nupkg la declare o la incluya; en el host ya está cargada. -->
+    <ProjectReference Include="..\Northwind.Crm\Northwind.Crm.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

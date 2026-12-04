@@ -1,0 +1,1702 @@
+@using BlazorBlueprint.Primitives
+@using BlazorBlueprint.Primitives.DataGrid
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.UI.Services
+@inject DotFoundry.Runtime.Pages.PageTriggerRunner Triggers
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject DotFoundry.Runtime.Pages.PageRecordsRunner Records
+@inject IPermissions Permissions
+@inject NavigationManager Navigation
+@inject PageNavigation Pages
+@inject ListStates States
+@implements IDisposable
+@inject DialogService Dialogs
+@inject ToastService Toasts
+@inject PagePanes Panes
+@inject CardFolds Folds
+@inject DotFoundry.Runtime.Personalization.PersonalizationService Personalization
+@inject DotFoundry.Extensions.ICurrentUser Me
+@inject PageInspection Inspection
+@inject DotFoundry.Runtime.Excel.ExcelListService Excel
+@inject ActionDownloads Downloads
+@inject DotFoundry.Runtime.Pages.WorksheetService Worksheets
+@using Microsoft.EntityFrameworkCore
+
+@*
+    Lista genérica: el Data Grid de Blazor Blueprint sobre una tabla conocida solo por sus metadatos. Siempre paginada
+    (Shiruka, 10/10/2026): páginas de 10/20/50/100 o desplazamiento infinito virtualizado por lotes de 50, según declare
+    la página. Cada columna ordena y filtra en el servidor (TableService → TableQuery → SQL). Las filas se seleccionan; si
+    la selección cubre lo cargado, «Select all N matching» extiende la acción a todas las filas que cumplen los filtros.
+    De solo lectura por defecto; «Edit list» (con permiso de modificar) pasa a edición en línea
+    (Shiruka, 10/10/2026): pulsar una celda la abre con el editor del campo (validación por campo); el cambio queda en la
+    fila y la fila se escribe al salir de ella (abrir una celda de otra fila, dejar de editar, recargar, ejecutar una
+    acción o salir de la página; Shiruka, 17/10/2026), con la versión comprobada. Las columnas de solo lectura, las claves
+    y los calculados no se editan. En una subpágina, la ficha que la contiene se guarda antes de tocar una línea.
+    Pulsar una fila fuera de edición navega a su ficha; el estado del grid (filtros, orden, página) se recuerda al volver.
+    Inserción en línea (Shiruka, 11/10/2026): en una página con [Page(DelayedInsert = true)], «New» añade una línea vacía
+    arriba del grid en modo edición (con los valores del enlace si es una subpágina); se rellena celda a celda (también la
+    clave, salvo el autoincremental) y se inserta al salir de la línea.
+*@
+@* Recargar o cerrar la pestaña con filas sin escribir: el navegador pregunta antes (lo de dentro de la app lo guarda OnLeavingAsync). *@
+@if (!Picking)
+{
+    <NavigationLock ConfirmExternalNavigation="@(_modified.Count > 0 || _touched.Count > 0)" />
+}
+@if (_personalizing)
+{
+    <PersonalizeSheet Page="Page" Open="_personalizing" OpenChanged="@(open => _personalizing = open)" Saved="LoadPersonalizationAsync" />
+}
+@if (_redirecting)
+{
+    <BbSpinner AriaLabel="@T("Loading")" />
+}
+else if (_openError is not null)
+{
+    @* IOnOpenPage se negó a abrir la página (03/12/2026): su motivo en lugar de la lista. *@
+    <BbEmpty Title="@Page.Caption" Description="@_openError" data-open-refused="@Page.Name">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="@(() => Pages.BackAsync(PageRoutes.Home))">@T("Back")</BbButton>
+    </BbEmpty>
+}
+else
+{
+<div class="@(Embedded ? "flex flex-col gap-3" : "flex flex-col gap-5")" data-list="@Page.Name">
+    @if (!Embedded && !Picking)
+    {
+    <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
+        <Badges>
+            <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums">@(_total < 0 ? "…" : _total == 1 ? T("{0} row", _total.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)) : T("{0} rows", _total.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)))</BbBadge>
+            @if (_filtered)
+            {
+                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="filter" Size="12" /> @T("Filtered")</BbBadge>
+            }
+        </Badges>
+    </PageHeader>
+    }
+
+    @if (!ReadOnly)
+    {
+    <ActionBar Label="@T("{0} actions", Page.Caption)" Class="@(Embedded ? "rounded-none border-x-0 border-t-0" : null)">
+        <ChildContent>
+            @* Lupa y filtros (03/12/2026): la lupa va en la misma sección que «Filters», sin separador, para que la barra
+               siga cabiendo en una fila a 1280 px con filas seleccionadas. Busca lo escrito en las columnas visibles (o en
+               las de SearchIn), sumado a los filtros. En una subpágina no hay ninguno de los dos. Con filas marcadas y la
+               lupa cerrada, el botón se esconde: las herramientas de la selección ocupan su sitio. *@
+            <ActionGroup Name="filters" Position="10" Visible="!Embedded">
+                @if (SearchFields().Count > 0)
+                {
+                    @if (_searchOpen)
+                    {
+                        <BbInputGroup Class="h-9 w-48" data-search-box="">
+                            <BbInputGroupAddon Align="InputGroupAlign.InlineStart">
+                                <LucideIcon Name="search" Size="16" />
+                            </BbInputGroupAddon>
+                            <BbInputGroupInput Class="min-w-0" Value="@_search" ValueChanged="SearchAsync" UpdateTiming="UpdateTiming.Debounced" DebounceInterval="300"
+                                               Placeholder="@T("Search…")" AriaLabel="@T("Search {0}", Page.Caption)" OnInputRef="@(r => _searchInput = r)"
+                                               @onkeydown="SearchKeyAsync" data-search="" />
+                            <BbInputGroupAddon Align="InputGroupAlign.InlineEnd">
+                                <BbInputGroupButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="CloseSearchAsync" AriaLabel="@T("Clear search")" data-search-clear="">
+                                    <LucideIcon Name="x" Size="14" />
+                                </BbInputGroupButton>
+                            </BbInputGroupAddon>
+                        </BbInputGroup>
+                    }
+                    else if (Picking || SelectedCount == 0)
+                    {
+                        <BbTooltip>
+                            <BbTooltipTrigger AsChild="true">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="OpenSearch" AriaLabel="@T("Search")" data-toggle="search">
+                                    <LucideIcon Name="search" Size="16" />
+                                </BbButton>
+                            </BbTooltipTrigger>
+                            <BbTooltipContent>@T("Search")</BbTooltipContent>
+                        </BbTooltip>
+                    }
+                }
+                <BbButton Variant="@(_filtersOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.Small" OnClick="ToggleFilters" aria-pressed="@(_filtersOpen ? "true" : "false")" data-toggle="filters">
+                    <LucideIcon Name="filter" Size="16" />
+                    @T("Filters")@(_filterState.Filtering.ActiveFilterCount > 0 ? $" ({_filterState.Filtering.ActiveFilterCount})" : null)
+                </BbButton>
+                @if (Worksheet && Page.Layout.Worksheet!.BatchField is not null && !Embedded)
+                {
+                    @* El lote del diario (03/12/2026): elegir otro navega a su dirección (?Lote=…) y se recuerda para la próxima vez. *@
+                    <BbSelect TValue="string" Value="_batch" ValueChanged="ChangeBatchAsync" Options="@(_batches.Select(b => new SelectOption<string>(b, b)))"
+                              Placeholder="@T("Batch")" AriaLabel="@T("Batch")" Disabled="_busy" Class="w-40" data-batch="@_batch" />
+                }
+            </ActionGroup>
+            @* Sin permiso de insertar o borrar, el botón no aparece; TableService lo comprobaría igualmente. *@
+            <ActionGroup Name="new" Position="20" Visible="@((_card is not null || InlineInsert) && CanInsert)">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="NewAsync" Disabled="_busy" data-action="new">
+                    <LucideIcon Name="plus" Size="16" />
+                    @T("New")
+                </BbButton>
+            </ActionGroup>
+            <ActionGroup Name="selection" Position="30" Visible="@(!Picking && (CanDelete || SelectedCount > 0))">
+                @if (CanDelete)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelectedAsync" Disabled="@(_busy || SelectedCount == 0)" Class="text-destructive hover:text-destructive">
+                        <LucideIcon Name="trash-2" Size="16" />
+                        @T("Delete")@(SelectedCount > 0 ? $" {(_allMatching ? _total : SelectedCount)}" : null)
+                    </BbButton>
+                }
+                @if (SelectedCount > 0 && !_allMatching && _total > SelectedCount)
+                {
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="SelectAllMatching" AriaLabel="@T("Select all {0}", _total)" data-action="select-all">
+                                <LucideIcon Name="list-checks" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>@T("Select all {0} matching rows", _total)</BbTooltipContent>
+                    </BbTooltip>
+                }
+                @if (SelectedCount > 0)
+                {
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="ClearSelection" AriaLabel="@T("Clear selection")" data-action="clear-selection">
+                                <LucideIcon Name="x" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>@T("Clear selection")</BbTooltipContent>
+                    </BbTooltip>
+                }
+            </ActionGroup>
+            @if (!Picking)
+            {
+            <PageActions Page="Page" Position="40" Target="CurrentTarget()" Record="ActionRecord()" Disabled="_busy" BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+            }
+        </ChildContent>
+        <Trailing>
+            @* A la derecha: editar la lista, Excel, personalizar, recargar y los paneles. *@
+            @* Detalle: con una línea seleccionada, abre su ficha (la ficha también se edita en sitio). *@
+            @if (Opens)
+            {
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="OpenSelected" Disabled="@(SelectedCount != 1)" AriaLabel="@T("Detail")" data-action="detail">
+                            <LucideIcon Name="file-text" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@T("Detail (select one row)")</BbTooltipContent>
+                </BbTooltip>
+            }
+            @if (!Picking && !Worksheet && (_editing || (CanModify && _editableColumns)))
+            {
+                @* Modo edición en línea: solo con permiso de modificar y alguna columna editable. *@
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="@(_editing ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleEditingAsync" Disabled="_busy" aria-pressed="@(_editing ? "true" : "false")" AriaLabel="@T("Edit list")" data-toggle="edit">
+                            <LucideIcon Name="@(_editing ? "eye" : "pencil")" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@(_editing ? T("View (stop editing)") : T("Edit list"))</BbTooltipContent>
+                </BbTooltip>
+            }
+            @if (!Picking && (Excel.CanExport(Page) || Excel.CanImport(Page)))
+            {
+                @* Excel (20/11/2026): exportar la vista e importar un libro. Va a la derecha como icono con menú
+                   (03/12/2026): con texto en el centro, a 1280 px y con filas seleccionadas la barra se partía en dos filas.
+                   El BbTooltip va dentro del disparador del menú, como en la guía de Blueprint con un diálogo. *@
+                <BbDropdownMenu>
+                    <BbDropdownMenuTrigger>
+                        <BbTooltip>
+                            <BbTooltipTrigger AsChild="true">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Disabled="_busy" AriaLabel="@T("Excel")" data-action="excel">
+                                    <LucideIcon Name="file-spreadsheet" Size="16" />
+                                </BbButton>
+                            </BbTooltipTrigger>
+                            <BbTooltipContent>@T("Excel")</BbTooltipContent>
+                        </BbTooltip>
+                    </BbDropdownMenuTrigger>
+                    <BbDropdownMenuContent Class="min-w-48" Align="PopoverAlign.End">
+                        @if (Excel.CanExport(Page))
+                        {
+                            <BbDropdownMenuItem OnClick="ExportToExcelAsync" data-action="excel-export">
+                                <Icon><LucideIcon Name="file-down" Size="16" /></Icon>
+                                <ChildContent>@T("Export to Excel")</ChildContent>
+                            </BbDropdownMenuItem>
+                        }
+                        @if (Excel.CanImport(Page))
+                        {
+                            <BbDropdownMenuItem OnClick="ImportFromExcelAsync" data-action="excel-import">
+                                <Icon><LucideIcon Name="file-up" Size="16" /></Icon>
+                                <ChildContent>@T("Import from Excel")</ChildContent>
+                            </BbDropdownMenuItem>
+                        }
+                    </BbDropdownMenuContent>
+                </BbDropdownMenu>
+            }
+            @if (!Picking && Page.Personalizable)
+            {
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => _personalizing = true)" AriaLabel="@T("Personalize")" data-action="personalize">
+                            <LucideIcon Name="sliders-horizontal" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@T("Personalize")</BbTooltipContent>
+                </BbTooltip>
+            }
+            <BbTooltip>
+                <BbTooltipTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="RefreshAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-refresh>
+                        <LucideIcon Name="refresh-cw" Size="16" />
+                    </BbButton>
+                </BbTooltipTrigger>
+                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
+            </BbTooltip>
+            @if (HasStart)
+            {
+                @* Plegar o desplegar el panel izquierdo de la página (page.Start(...)). *@
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="@(_startOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleStart" aria-pressed="@(_startOpen ? "true" : "false")" AriaLabel="@T("Side panel")" data-toggle="start">
+                            <LucideIcon Name="@(_startOpen ? "panel-left-close" : "panel-left-open")" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@(_startOpen ? T("Hide side panel") : T("Show side panel"))</BbTooltipContent>
+                </BbTooltip>
+            }
+            @if (HasFactBoxes)
+            {
+                @* Plegar o desplegar el panel de FactBoxes (derecha). *@
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
+                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
+                </BbTooltip>
+            }
+        </Trailing>
+    </ActionBar>
+    }
+
+    @if (_error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null">
+            <BbAlertTitle>@T("The action could not be completed")</BbAlertTitle>
+            <BbAlertDescription>@_error</BbAlertDescription>
+        </BbAlert>
+    }
+
+    @* Las zonas: panel de filtros, el panel izquierdo de la página, el contenido (el grid y lo que la página ponga
+       alrededor, que sigue a la fila seleccionada) y el panel de FactBoxes; los laterales, plegables. *@
+    <div class="flex items-start gap-5">
+    @if (!Embedded)
+    {
+        <SidePane Open="_filtersOpen" Width="w-72" Side="PaneSide.Filters">
+            <FilterPane Page="Page" State="_filterState" Changed="RefreshAsync" />
+        </SidePane>
+    }
+    @if (HasStart)
+    {
+        <SidePane Open="_startOpen" Width="w-80" Side="PaneSide.Start">
+            <FactBoxArea Host="Page" Record="_current" Area="PartArea.Start" Selections="_selections" Personalized="_personalization.FactBoxes" />
+        </SidePane>
+    }
+    @if (HasContent)
+    {
+        <div class="flex min-w-0 flex-1 flex-col gap-5">
+            <PageElementsView Host="Page" Elements="Page.Layout.Content" Record="_current" Selections="_selections"
+                              Groups="_groups" PartOrder="_personalization.Parts" GroupRun="ReadOnlyGroups" Repeater="Grid" />
+        </div>
+    }
+    else
+    {
+        @Grid
+    }
+    @if (HasFactBoxes)
+    {
+        <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
+            <FactBoxArea Host="Page" Record="_current" Selections="_selections" Personalized="_personalization.FactBoxes" />
+        </SidePane>
+    }
+    </div>
+</div>
+}
+
+@code {
+    /// <summary>La tabla de la lista con su barra de totales (el elemento Repeater del árbol).</summary>
+    private RenderFragment Grid => __builder =>
+    {
+    <BbCard Class="@(Embedded ? "min-w-0 flex-1 overflow-hidden rounded-none border-0 shadow-none" : HasContent ? "min-w-0 overflow-hidden" : "min-w-0 flex-1 overflow-hidden")">
+    @if (_columns is not null)
+    {
+    @* Personalización (13/11/2026): arrastrar una cabecera la mueve y su borde la ensancha; se guarda para el usuario. *@
+    <BlazorBlueprint.Components.BbDataGrid @ref="_grid" TData="TableEntity" ItemsProvider="ProvideAsync" State="_state" ItemKey="@(e => e.SystemId)"
+                Reorderable="@(Page.Personalizable && !_editing && !Picking)" Resizable="@(Page.Personalizable && !Picking)" OnColumnReorder="ColumnMovedAsync" OnColumnResize="ColumnResizedAsync"
+                SelectionMode="@(Picking ? DataTableSelectionMode.Single : DataTableSelectionMode.Multiple)" SelectedItemsChanged="SelectionChanged"
+                SelectionBehavior="@(!Opens && !Picking ? DataGridSelectionBehavior.Toggle : DataGridSelectionBehavior.Replace)" OnRowClick="RowClickedAsync"
+                @onmousedown="RememberGesture" @ondblclick="PickAsync"
+                EditMode="@(_editing ? DataGridEditMode.Cell : DataGridEditMode.None)" EditItemFactory="@(row => row.Clone())" OnRowCommit="CommitCellAsync" OnRowCancel="CancelCell"
+                ShowPagination="@(!Infinite)" PageSizes="ListBuilderDefaults.PageSizes" InitialPageSize="@PageSize"
+                Virtualize="@Infinite" ItemSize="44" VirtualScrollHeight="@(Embedded ? "20rem" : "calc(100vh - 16rem)")" StickyHeader="@Infinite"
+                AriaLabel="@Page.Caption" Class="whitespace-nowrap border-0 rounded-none shadow-none">
+        <Columns>
+            @if (!Picking)
+            {
+                <BbDataGridSelectColumn TData="TableEntity" SelectAllScope="DataGridSelectAllScope.CurrentPage" />
+            }
+            @foreach (var (personalized, order) in _columns.Select((c, i) => (c, i)))
+            {
+                var column = personalized.Item;
+                var fieldMeta = Page.Field(column.Property);
+                var accessor = TableQuery.Accessor(Page.Table, fieldMeta);
+                @* PropertyColumn (no TemplateColumn) porque es la que admite EditTemplate; el valor se pinta con FieldValue. *@
+                <BbDataGridPropertyColumn TData="TableEntity" TProp="object" @key="fieldMeta.Key" Id="@fieldMeta.Key" Title="@(Page.TextOrNull(column.Caption) ?? fieldMeta.Caption)" Property="accessor"
+                                          Sortable="@(!fieldMeta.IsInMemory)" Filterable="@(!fieldMeta.IsInMemory && !Infinite)"
+                                          FilterType="FieldDisplay.FilterType(fieldMeta)" FilterOptions="FieldDisplay.Options(fieldMeta)"
+                                          Visible="@(!personalized.Hidden)" Order="order" Hideable="@(!personalized.Locked)"
+                                          Width="@(personalized.Width ?? (column.Width is { } width ? $"{width}px" : null))"
+                                          CellClass="@(AlignRight(fieldMeta, column) ? "text-right tabular-nums" : null)"
+                                          EditTemplate="@(_editing && ColumnEditable(fieldMeta, column) ? CellEditor(fieldMeta, column) : null)">
+                    <CellTemplate>
+                        @if (column.VisibleWhen is { } visible && !visible(context))
+                        {
+                            @* Visible por fila (con una expresión): la celda queda vacía. *@
+                        }
+                        else if (CanEditCell(context, fieldMeta, column))
+                        {
+                            @* Pulsar la celda la abre para editar (sin pasar por la fila, que conmuta la selección). *@
+                            <div class="inline-flex min-h-6 min-w-16 cursor-text items-center" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true">
+                                <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
+                            </div>
+                        }
+                        else if ((_opens is not null || _drill is not null ? fieldMeta == _opensLink : fieldMeta.IsKey && _card is not null) && !_pending.Contains(context.SystemId))
+                        {
+                            @* La clave abre la ficha (la clave de la lista es el enlace). El contenedor corta el clic para que no seleccione la línea. *@
+                            <div @onclick="() => OpenRow(context)" @onclick:stopPropagation="true">
+                                <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 font-medium">
+                                    <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
+                                </BbButton>
+                            </div>
+                        }
+                        else
+                        {
+                            @* Un calculado sobre otra tabla abre su lista filtrada (drill-down, 03/12/2026). *@
+                            <DrillDownValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" Scope="_flowScope" Links="!Picking" />
+                        }
+                    </CellTemplate>
+                </BbDataGridPropertyColumn>
+            }
+        </Columns>
+        <EmptyTemplate>
+            <div class="whitespace-normal">
+                @if (_filtered)
+                {
+                    <BbEmpty Size="EmptySize.Small" Title="@T("No rows match")" Description="@T("Change or clear the column filters.")" />
+                }
+                else
+                {
+                    <BbEmpty Size="EmptySize.Small" Title="@T("No {0} yet", Page.Table.Caption.ToLowerInvariant())" Description="@((_card is not null || InlineInsert) && CanInsert ? T("Create the first one with New.") : T("This table has no rows."))" />
+                }
+            </div>
+        </EmptyTemplate>
+    </BlazorBlueprint.Components.BbDataGrid>
+    }
+    <ListTotals Totals="_totals" Values="_totalValues" Selection="_selectionTotals" Loading="_totalsLoading"
+                Count="@(Page.Layout.ShowCount ? _total : null)" SelectedCount="@(Page.Layout.ShowCount && SelectedCount > 0 && !_allMatching ? SelectedCount : null)" />
+    </BbCard>
+    };
+
+    /// <summary>
+    /// Grupos de la lista (25/11/2026): los campos de la fila seleccionada, de solo lectura, en tarjetas plegables como las
+    /// de la ficha. Sin fila, piden que se seleccione una.
+    /// </summary>
+    private RenderFragment<IReadOnlyList<PageGroupLayout>> ReadOnlyGroups => groups => __builder =>
+    {
+        foreach (var group in groups.Where(g => _current is null || g.VisibleWhen is null || g.VisibleWhen(_current)))
+        {
+            <FoldableCard @key="group.Caption" Title="@Page.Text(group.Caption)" Description="@(group.Description is null ? null : Page.Text(group.Description))"
+                          Open="@Folds.IsOpen(Page.Name, group.Caption, !group.Collapsed)"
+                          OpenChanged="@(open => Folds.Set(Page.Name, group.Caption, open))"
+                          AdditionalAttributes="@(new Dictionary<string, object> { ["data-group"] = group.Caption })">
+                @if (_current is null)
+                {
+                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("{0} follows the selected row.", Page.Text(group.Caption))" />
+                }
+                else
+                {
+                    <div class="@(group.Columns == 1 ? "grid gap-x-4" : "grid gap-x-4 sm:grid-cols-2 2xl:grid-cols-3")">
+                        @foreach (var item in group.Fields.Where(f => f.VisibleWhen is null || f.VisibleWhen(_current)))
+                        {
+                            var fieldMeta = Page.Field(item.Property);
+                            <BbItem @key="fieldMeta.Key" Size="ItemSize.Sm" Class="px-0 py-1.5">
+                                <BbItemContent>
+                                    <BbItemDescription>@(Page.TextOrNull(item.Caption) ?? fieldMeta.Caption)</BbItemDescription>
+                                    <BbItemTitle Class="@(FieldDisplay.IsNumeric(FieldDisplay.Underlying(fieldMeta)) ? "tabular-nums" : null)">
+                                        <DrillDownValue Field="fieldMeta" Layout="item" Entity="_current" Compact="true" Placeholder="—" Scope="_flowScope" />
+                                    </BbItemTitle>
+                                </BbItemContent>
+                            </BbItem>
+                        }
+                    </div>
+                }
+            </FoldableCard>
+        }
+    };
+
+    /// <summary>Los números se alinean a la derecha, salvo cuando se pintan como barra, estrellas o insignia.</summary>
+    private static bool AlignRight(FieldMetadata field, PageFieldLayout column)
+        => FieldDisplay.IsNumeric(FieldDisplay.Underlying(field))
+           && FieldControls.Resolve(field, column) is FieldControl.Number or FieldControl.Currency or FieldControl.Stepper or FieldControl.Slider or FieldControl.Text or FieldControl.Default;
+
+    private DataGridState<TableEntity> _state = new();
+    /// <summary>
+    /// Dónde están los filtros de la lista. Paginada, es el propio estado del grid (los filtros de columna y el panel
+    /// comparten). Con desplazamiento infinito es otro: Blueprint 4.1.0, virtualizado con ItemsProvider y algún filtro en su
+    /// estado, pinta «No results» sin pedir datos (sus filas viven en Virtualize y comprueba las procesadas, que están
+    /// vacías); por eso ahí se filtra solo desde el panel y ProvideAsync añade estos filtros a la consulta.
+    /// </summary>
+    private DataGridState<TableEntity> _filterState = null!;
+    private BlazorBlueprint.Components.BbDataGrid<TableEntity>? _grid;
+    private PageMetadata? _card;
+
+    /// <summary>La ficha de otra tabla que abre una fila (<c>OpensCard</c>) y el campo de la fila con su clave.</summary>
+    private PageMetadata? _opens;
+    private FieldMetadata? _opensKey;
+    private FieldMetadata? _opensLink;
+
+    /// <summary>¿Abre una ficha la fila (la suya o la de otra tabla)?</summary>
+    private bool Opens => _card is not null || _opens is not null || _drill is not null;
+
+    /// <summary>La lista que abre una fila filtrada por sus valores (<c>DrillDown</c>, 03/12/2026) y los pares de campos (destino, fila).</summary>
+    private PageMetadata? _drill;
+    private IReadOnlyList<(FieldMetadata Target, FieldMetadata Row)> _drillLinks = [];
+    private IReadOnlyList<ListFilter> _filters = [];
+    /// <summary>Los «Filter totals by» de la última lectura: el drill-down de un calculado los lleva como su total.</summary>
+    private FlowScope? _flowScope;
+    private string _countSignature = string.Empty;
+    private int _total = -1;
+    private bool _filtered;
+    private bool _allMatching;
+    private bool _busy;
+    private string? _error;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    /// <summary>Filtros con los que se abre la lista (desde un indicador del inicio); el usuario los ve en las columnas y puede quitarlos.</summary>
+    [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
+    /// <summary>
+    /// Subpágina dentro de otra página (un ListPart en una ficha o en un FactBox): sin cabecera ni paneles laterales, con el
+    /// grid pegado a la tarjeta que la contiene. La ficha nueva abierta desde ella hereda los <see cref="Filters"/> del enlace.
+    /// </summary>
+    [Parameter] public bool Embedded { get; set; }
+    /// <summary>
+    /// Solo para mirar (una página incrustada, 13/11/2026): sin barra de acciones y sin abrir filas, porque fuera de la
+    /// aplicación no hay a dónde navegar. Los permisos del circuito ya impiden escribir.
+    /// </summary>
+    [Parameter] public bool ReadOnly { get; set; }
+    /// <summary>
+    /// Para elegir una fila (el diálogo «Select from full list» de un lookup, 03/12/2026): una sola fila, pulsarla la marca
+    /// (<see cref="Marked"/>) y el doble clic la elige (<see cref="Picked"/>); con la lupa y los filtros, sin «Edit list», sin
+    /// acciones ni paneles, sin recordar su estado y sin el manejador de salida (la ficha de detrás guarda lo suyo).
+    /// </summary>
+    [Parameter] public bool Picking { get; set; }
+    /// <summary>La fila marcada cambió (null: ninguna).</summary>
+    [Parameter] public EventCallback<TableEntity?> Marked { get; set; }
+    /// <summary>Doble clic en una fila: la elige.</summary>
+    [Parameter] public EventCallback<TableEntity> Picked { get; set; }
+    /// <summary>
+    /// Filtros fijos que el usuario no ve ni puede quitar (el enlace de una subpágina con su
+    /// registro anfitrión): se suman a los de las columnas en cada petición y los hereda la ficha nueva abierta desde aquí.
+    /// </summary>
+    [Parameter] public IReadOnlyList<ListFilter>? FixedFilters { get; set; }
+    /// <summary>La ficha que contiene esta subpágina: se guarda (o se inserta) antes de tocar una línea.</summary>
+    [CascadingParameter] public RecordHost? Host { get; set; }
+    private bool _filtersOpen;
+    private bool _factBoxOpen;
+    private bool _startOpen;
+    /// <summary>La fila a la que siguen los FactBoxes y el contenido: la última seleccionada o pulsada.</summary>
+    private TableEntity? _current
+    {
+        get => _currentRow;
+        set
+        {
+            if (ReferenceEquals(_currentRow, value)) return;
+            _currentRow = value;
+            // Una subpágina que sigue a esta (FromPart) se entera.
+            if (CurrentChanged.HasDelegate) _ = InvokeAsync(() => CurrentChanged.InvokeAsync(value));
+        }
+    }
+    private TableEntity? _currentRow;
+
+    /// <summary>La fila a la que siguen las subpáginas con FromPart cambió (en un ListPart, 25/11/2026).</summary>
+    [Parameter] public EventCallback<TableEntity?> CurrentChanged { get; set; }
+
+    /// <summary>Las filas elegidas en las subpáginas de esta lista, para las que siguen a otra (FromPart).</summary>
+    private readonly PartSelections _selections = new();
+    /// <summary>Los grupos personalizados del contenido de la lista (25/11/2026).</summary>
+    private IReadOnlyList<PageGroupLayout> _groups = [];
+
+    /// <summary>Si la lista pone algo más que la tabla en el contenido (grupos, subpáginas, filas, pestañas).</summary>
+    private bool HasContent => !Embedded && !Picking && Page.Layout.Content.Any(e => e is not RepeaterElement && !e.Hidden);
+    /// <summary>Si la lista tiene panel izquierdo con alguna subpágina que quien actúa puede ver.</summary>
+    private bool HasStart => !Embedded && !Picking && PageParts.Any(Page, PartArea.Start, Models.Current, Permissions);
+
+    private void ToggleStart()
+    {
+        _startOpen = !_startOpen;
+        Panes.Set(Page.Name, PaneSide.Start, _startOpen);
+    }
+
+    /// <summary>Solo cuentan los FactBoxes que quien actúa puede ver (página ejecutable y tabla legible).</summary>
+    private bool CanInsert => Tables.Can(Page.Table, TablePermission.Insert);
+    private bool CanModify => Tables.Can(Page.Table, TablePermission.Modify);
+    private bool CanDelete => Tables.Can(Page.Table, TablePermission.Delete);
+    private bool HasFactBoxes => !Picking && (!Embedded && PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions)
+        || (!Embedded && (Page.Layout.Attachments || Page.Layout.Preview is not null || (Page.Layout.ChangeLog && ChangeLogFactBox.Allowed(Models.Current, Permissions))) && Tables.Can(Page.Table, TablePermission.Read)));
+
+    private void ToggleFilters()
+    {
+        _filtersOpen = !_filtersOpen;
+        Panes.Set(Page.Name, PaneSide.Filters, _filtersOpen);
+    }
+
+    private void ToggleFactBox()
+    {
+        _factBoxOpen = !_factBoxOpen;
+        Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
+    }
+
+    public void Dispose()
+    {
+        Inspection.Release(this);
+        _leaving?.Dispose();
+        _poll.Cancel();
+        _poll.Dispose();
+    }
+
+    // ---- Relectura sola (RefreshWhile) ----
+
+    private readonly CancellationTokenSource _poll = new();
+    private bool _polling;
+
+    /// <summary>Si alguna fila mostrada cumple el RefreshWhile de la página, la lista se relee dentro de un rato (sin pisar una edición).</summary>
+    private void SchedulePoll(IReadOnlyList<TableEntity> items)
+    {
+        if (_polling || Page.Layout.RefreshWhen is not { } when || !items.Any(i => when(i)))
+            return;
+        _polling = true;
+        _ = PollAsync();
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            await Task.Delay(PageLayout.RefreshInterval, _poll.Token);
+            await InvokeAsync(async () =>
+            {
+                _polling = false;
+                if (_editing || _pending.Count > 0 || _modified.Count > 0 || _grid is null) return;
+                _total = -1;
+                await _grid.RefreshDataAsync();
+            });
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    // ---- La lupa (03/12/2026, punto 4.1 del repaso) ----
+
+    private bool _searchOpen;
+    private string? _search;
+    private ElementReference? _searchInput;
+    private bool _focusSearch;
+    private IReadOnlyList<string>? _searchFields;
+
+    /// <summary>
+    /// Dónde busca la lupa: los campos de <c>SearchIn</c> o las columnas que se ven (con las de las extensiones de página),
+    /// solo las que se pueden buscar. Vacío si la lista no tiene lupa (<c>Searchable(false)</c>).
+    /// </summary>
+    private IReadOnlyList<string> SearchFields()
+    {
+        if (!Page.Layout.Searchable)
+            return [];
+        if (Page.Layout.SearchIn is { } declared)
+            return _searchFields ??= [.. declared.Select(p => Page.Table.Field(p).Key)];
+        var columns = _columns is null ? Page.Layout.Columns : _columns.Where(c => !c.Hidden).Select(c => c.Item);
+        return [.. columns.Select(c => Page.Field(c.Property)).Where(f => f.IsSearchable).Select(f => f.Key).Distinct()];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusSearch && _searchInput is { } input)
+        {
+            _focusSearch = false;
+            try { await input.FocusAsync(); } catch (Microsoft.JSInterop.JSException) { } catch (InvalidOperationException) { }
+        }
+    }
+
+    private void OpenSearch()
+    {
+        _searchOpen = true;
+        _focusSearch = true;
+    }
+
+    private async Task SearchAsync(string? text)
+    {
+        if (string.Equals(text?.Trim(), _search?.Trim(), StringComparison.Ordinal)) return;
+        _search = string.IsNullOrWhiteSpace(text) ? null : text;
+        if (!Embedded && !Picking) States.KeepSearch(Page.Name, _search);
+        // Otra búsqueda: desde la primera página, con el recuento nuevo y sin «todas las que coinciden».
+        _state.Pagination.CurrentPage = 1;
+        _allMatching = false;
+        await RefreshAsync();
+    }
+
+    private async Task SearchKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            await CloseSearchAsync();
+    }
+
+    /// <summary>Escape o la X: vacía la búsqueda y cierra el cuadro.</summary>
+    private async Task CloseSearchAsync()
+    {
+        _searchOpen = false;
+        await SearchAsync(null);
+    }
+
+    private bool Infinite => Page.Layout.Paging == PagingMode.InfiniteScroll;
+    private int PageSize => Infinite ? ListBuilderDefaults.InfiniteScrollBatch : Page.Layout.PageSize;
+    private int SelectedCount => _state.Selection.SelectedCount;
+
+    protected override void OnInitialized()
+    {
+        // Un diario (03/12/2026): el lote viene en la dirección como filtro de su campo, pero es un filtro fijo, no del panel.
+        if (Worksheet)
+        {
+            var batchKey = DotFoundry.Runtime.Pages.WorksheetService.BatchField(Page)?.Key;
+            var batch = batchKey is null ? null : Filters?.FirstOrDefault(f => f.Property == batchKey);
+            _batch = batch?.Value?.ToString();
+            _gridFilters = batch is null ? Filters : [.. Filters!.Where(f => !ReferenceEquals(f, batch))];
+            // Siempre en edición (sin «Edit list»): las celdas se escriben al pulsarlas.
+            _editing = CanModify || CanInsert;
+        }
+        else
+            _gridFilters = Filters;
+        // La lista de la ruta vuelve como se dejó (filtros, orden, página), salvo que la dirección traiga filtros.
+        _fresh = true;
+        if (!Embedded && !Picking && _gridFilters is not { Count: > 0 } && States.Find(Page.Name) is { } kept)
+        {
+            _fresh = false;
+            (_state, _filterState) = kept;
+            _state.Selection.Clear();
+        }
+        else
+        {
+            _filterState = Infinite ? new() : _state;
+            _state.SetItemKey(e => e.SystemId);
+            _state.Pagination.PageSize = PageSize;
+            if (Page.Layout.OrderBy is { } orderBy)
+                _state.Sorting.SetSort(orderBy.Name, Page.Layout.OrderDescending ? BlazorBlueprint.Primitives.SortDirection.Descending : BlazorBlueprint.Primitives.SortDirection.Ascending);
+            foreach (var filter in _gridFilters ?? [])
+                _filterState.Filtering.SetFilter(filter.Property, GridRequests.ToCondition(filter));
+            _fresh = _gridFilters is not { Count: > 0 };
+            if (!Embedded && !Picking)
+                States.Keep(Page.Name, _state, _filterState);
+        }
+        if (!Embedded && !Picking && !_fresh && States.SearchOf(Page.Name) is { } searched)
+        {
+            _search = searched;
+            _searchOpen = true;
+        }
+        _card = PageRoutes.CardFor(Models.Current, Page);
+        // Una ficha de otra tabla (OpensCard): la fila la abre por su campo con la clave; «New» no la ofrece.
+        _opens = Page.Layout.OpensCard is { } opens ? Models.Current.FindPage(opens.FullName!) : null;
+        _opensKey = _opens is not null && Page.Layout.OpensCardKey is { } key ? Page.Table.Field(key) : null;
+        if (_opens is not null) _card = null;
+        // Profundizar (03/12/2026): la fila abre otra lista filtrada por sus valores, si quien actúa puede abrirla.
+        _drill = Page.Layout.DrillDown is { } drill && Models.Current.FindPage(drill.Page.FullName!) is { } target && Tables.CanOpen(target) ? target : null;
+        _drillLinks = _drill is null ? [] : [.. Page.Layout.DrillDown!.Links.Select(l => (_drill.Table.Field(l.Target), Page.Table.Field(l.Row)))];
+        if (_drill is not null) _card = null;
+        // Solo para mirar, o para elegir una fila (el diálogo de un lookup): pulsar una fila no abre nada.
+        if (ReadOnly || Picking) { _card = _opens = _drill = null; _opensKey = null; }
+        // El enlace va en la columna de la clave si está; si no, en la primera (también la de un drill-down).
+        _opensLink = _drill is not null ? Page.Layout.Columns.Select(c => Page.Field(c.Property)).FirstOrDefault()
+            : _opensKey is null ? null : Page.Layout.Columns.Select(c => Page.Field(c.Property)).FirstOrDefault(f => f == _opensKey)
+            ?? Page.Layout.Columns.Select(c => Page.Field(c.Property)).FirstOrDefault();
+        _editableColumns = Page.Layout.Columns.Any(c => IsEditable(Page.Field(c.Property), c));
+        _totals = [.. Page.Layout.Columns.Where(c => c.Total is not null)
+            .Select(c => (Column: c, Field: Page.Field(c.Property)))
+            .Select(c => new ListTotals.Total(c.Field, c.Column, Page.TextOrNull(c.Column.Caption) ?? c.Field.Caption))];
+        _filtersOpen = !Embedded && !Picking && Panes.IsOpen(Page.Name, PaneSide.Filters);
+        _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
+        _startOpen = HasStart && Panes.IsOpen(Page.Name, PaneSide.Start);
+        // Al salir de la página, la fila en edición se guarda; si no se puede, no se sale.
+        // El diálogo de un lookup no: vive dentro de una ficha con su propio guardado al salir.
+        if (!Picking)
+            _leaving = Navigation.RegisterLocationChangingHandler(OnLeavingAsync);
+        // La inspección de página (Ctrl+Alt+F1): la fila seleccionada (si es una) y los filtros de la última lectura.
+        if (!Embedded && !Picking)
+            Inspection.Track(this, Page, ActionRecord, () => _filters);
+    }
+
+    // ---- Personalización (13/11/2026) ----
+
+    /// <summary>Las columnas en el orden personalizado, con si se ven y su ancho; null hasta leer la personalización.</summary>
+    private IReadOnlyList<DotFoundry.Runtime.Personalization.Personalized<PageFieldLayout>>? _columns;
+    private DotFoundry.Runtime.Personalization.PagePersonalization _personalization = DotFoundry.Runtime.Personalization.PagePersonalization.Empty;
+    private bool _personalizing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Worksheet && !await OpenBatchAsync())
+            return;
+        // Al abrir la página, antes de leer filas (03/12/2026): IOnOpenPage fija filtros o se niega a abrirla. Una subpágina
+        // no: la abre su anfitriona.
+        if (!Embedded)
+        {
+            try
+            {
+                foreach (var filter in await Triggers.OpenAsync(Page))
+                {
+                    var key = Page.Table.FindField(filter.Field)?.Key ?? filter.Field;
+                    if (filter.Hidden)
+                        _openFilters.Add(ListFilter.Of(key, filter.Filter));
+                    else if (_fresh)
+                        _filterState.Filtering.SetFilter(key, GridRequests.ToCondition(ListFilter.Of(key, filter.Filter)));
+                }
+            }
+            catch (PlatformException ex)
+            {
+                _openError = ex.Message;
+                return;
+            }
+        }
+        await LoadPersonalizationAsync();
+    }
+
+    // ---- Diarios (WorksheetPage, 03/12/2026) ----
+
+    /// <summary>Si la página es un diario: siempre en edición, líneas nuevas al final, lote arriba y acciones con todo el lote.</summary>
+    private bool Worksheet => Page.Kind == PageKind.Worksheet;
+
+    /// <summary>Si «New» añade una línea en el grid en lugar de abrir una ficha: con DelayedInsert y en un diario.</summary>
+    private bool InlineInsert => Page.DelayedInsert || Worksheet;
+
+    /// <summary>Los filtros de la dirección que van al grid: todos salvo, en un diario, el del lote.</summary>
+    private IReadOnlyList<ListFilter>? _gridFilters;
+
+    /// <summary>El lote abierto del diario y los que se pueden elegir.</summary>
+    private string? _batch;
+    private IReadOnlyList<string> _batches = [];
+
+    /// <summary>Sin lote en la dirección: se va a la del lote que toca y no se pinta nada mientras.</summary>
+    private bool _redirecting;
+
+    /// <summary>Los filtros fijos del diario: el lote abierto y, con PerUser, las líneas de quien lo abre.</summary>
+    private IReadOnlyList<ListFilter> WorksheetFilters => Worksheet ? DotFoundry.Runtime.Pages.WorksheetService.Filters(Page, _batch) : [];
+
+    /// <summary>
+    /// Los lotes del diario y el que se abre: el de la dirección; sin él, el último que abrió el usuario o el primero, y
+    /// entonces se va a su dirección (devuelve false: la página se vuelve a montar con el lote). Sin lotes que elegir, el
+    /// diario no se puede usar.
+    /// </summary>
+    private async Task<bool> OpenBatchAsync()
+    {
+        if (DotFoundry.Runtime.Pages.WorksheetService.BatchField(Page) is not { } field)
+            return true;
+        try
+        {
+            _batches = await Worksheets.BatchesAsync(Page, Models.Current);
+            if (_batch is not null && _batches.Contains(_batch, StringComparer.Ordinal))
+            {
+                if (!Embedded) await Worksheets.RememberAsync(Page, _batch);
+                return true;
+            }
+            if (_batches.Count == 0)
+            {
+                _openError = T("There are no batches to open. Create one in {0} first.", field.Relation!.Table.Caption);
+                return false;
+            }
+            var last = await Worksheets.LastBatchAsync(Page);
+            var batch = last is not null && _batches.Contains(last, StringComparer.Ordinal) ? last : _batches[0];
+            _redirecting = true;
+            Pages.Replace(PageRoutes.For(Models.Current, Page, [ListFilter.Of(field.Key, batch), .. _gridFilters ?? []]));
+            return false;
+        }
+        catch (PlatformException ex)
+        {
+            _openError = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Otro lote: se escriben las líneas en curso y se navega a la dirección del lote elegido.</summary>
+    private async Task ChangeBatchAsync(string? batch)
+    {
+        if (batch is null || batch == _batch || DotFoundry.Runtime.Pages.WorksheetService.BatchField(Page) is not { } field)
+            return;
+        if (!await LeaveLinesAsync(except: null))
+            return;
+        Pages.OpenList(Page, [ListFilter.Of(field.Key, batch), .. _gridFilters ?? []]);
+    }
+
+    /// <summary>La lista se crea ahora, sin el estado en que se dejó ni filtros en la dirección: valen los filtros por defecto de IOnOpenPage.</summary>
+    private bool _fresh;
+
+    /// <summary>Los filtros ocultos de IOnOpenPage (03/12/2026): como los fijos, el usuario no los ve ni los quita.</summary>
+    private readonly List<ListFilter> _openFilters = [];
+
+    /// <summary>Por qué IOnOpenPage no dejó abrir la página, o null.</summary>
+    private string? _openError;
+
+    private async Task LoadPersonalizationAsync()
+    {
+        try
+        {
+            _personalization = await Personalization.LoadAsync(Page, Me.UserId);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            _personalization = DotFoundry.Runtime.Personalization.PagePersonalization.Empty; // sin personalización, como en el código
+        }
+        _columns = DotFoundry.Runtime.Personalization.PersonalizedLayout.Columns(Page, _personalization);
+        _groups = DotFoundry.Runtime.Personalization.PersonalizedLayout.VisibleGroups(Page, _personalization);
+        ApplyColumnState();
+    }
+
+    /// <summary>
+    /// Lleva lo personalizado al estado de columnas del grid: Blueprint lee <c>Visible</c>, <c>Order</c> y <c>Width</c> de una
+    /// columna solo al registrarla, y el estado (también el que ListStates recuerda) manda después.
+    /// </summary>
+    private void ApplyColumnState()
+    {
+        if (_columns is null) return;
+        var columns = _state.Columns;
+        columns.SyncColumns(_columns.Select(c => (c.Key, !c.Hidden)));
+        for (var i = 0; i < _columns.Count; i++)
+        {
+            var column = _columns[i];
+            columns.SetVisibility(column.Key, !column.Hidden);
+            if (column.Width is { } width) columns.SetWidth(column.Key, width);
+            columns.ReorderColumn(column.Key, i);
+        }
+    }
+
+    /// <summary>Una cabecera arrastrada a otro sitio: el nuevo orden se guarda como personalización del usuario.</summary>
+    private async Task ColumnMovedAsync((string ColumnId, int NewIndex) move)
+    {
+        if (_columns is null) return;
+        var list = _columns.ToList();
+        var moved = list.FindIndex(c => c.Key == move.ColumnId);
+        if (moved < 0) return;
+        var item = list[moved];
+        list.RemoveAt(moved);
+        list.Insert(Math.Clamp(move.NewIndex, 0, list.Count), item);
+        _columns = list;
+        await SaveColumnsAsync();
+    }
+
+    /// <summary>Un borde de cabecera arrastrado: el ancho se guarda como personalización del usuario.</summary>
+    private async Task ColumnResizedAsync((string ColumnId, string Width) resize)
+    {
+        if (_columns is null) return;
+        _columns = [.. _columns.Select(c => c.Key == resize.ColumnId ? c with { Width = resize.Width } : c)];
+        await SaveColumnsAsync();
+    }
+
+    private async Task SaveColumnsAsync()
+    {
+        if (_columns is null || Me.UserId == Guid.Empty) return;
+        try
+        {
+            var mine = await Personalization.ReadAsync(Page, DotFoundry.Runtime.Personalization.PersonalizationScope.User, Me.UserId.ToString());
+            mine = mine with { Columns = [.. _columns.Select(c => new DotFoundry.Runtime.Personalization.PersonalizedItem(c.Key, c.Hidden, c.Width))] };
+            await Personalization.SaveAsync(Page, DotFoundry.Runtime.Personalization.PersonalizationScope.User, Me.UserId.ToString(), mine);
+        }
+        catch (Exception ex) when (ex is PlatformException or DbUpdateException)
+        {
+            Toasts.Error(ex.Message, T("Personalization not saved"));
+        }
+    }
+
+    // ---- Edición en línea ----
+
+    private bool _editing;
+    private bool _editableColumns;
+    private IDisposable? _leaving;
+    /// <summary>Errores de validación por fila y campo mientras se edita en línea.</summary>
+    private readonly Dictionary<(Guid Row, string Field), string> _rowErrors = [];
+
+    /// <summary>Qué columnas se editan en línea: ni las de solo lectura, ni la clave, ni los calculados, ni las variables, ni los campos de sistema.</summary>
+    private static bool IsEditable(FieldMetadata field, PageFieldLayout column)
+        => !column.ReadOnly && !field.IsKey && !field.IsCalculated && !field.IsVariable && !field.IsSystem;
+
+    /// <summary>Las reglas Editable de la página y de la columna para una fila guardada (el servidor las vuelve a comprobar).</summary>
+    private bool RowEditable(TableEntity row, PageFieldLayout column)
+        => (Page.Layout.EditableWhen?.Invoke(row) ?? true) && (column.EditableWhen?.Invoke(row) ?? true);
+
+    /// <summary>
+    /// Las columnas que llevan editor: las editables y, con inserción en línea, también la clave que el usuario escribe
+    /// (no la autoincremental), que solo se abre en las líneas nuevas (<see cref="CanEditCell"/>).
+    /// </summary>
+    private bool ColumnEditable(FieldMetadata field, PageFieldLayout column)
+        => IsEditable(field, column) || (InlineInsert && field.IsKey && !field.AutoIncrement && !field.IsSystem && !column.ReadOnly);
+
+    /// <summary>Si la celda se abre al pulsarla: en una línea nueva, toda columna con editor; en una fila guardada, las no clave con permiso de modificar.</summary>
+    private bool CanEditCell(TableEntity row, FieldMetadata field, PageFieldLayout column)
+        => _editing && ColumnEditable(field, column) && (_pending.Contains(row.SystemId) || (CanModify && IsEditable(field, column) && RowEditable(row, column)));
+
+    /// <summary>Una columna que se pinta como insignia, barra o código (controles de solo lectura) se edita con el control por defecto de su tipo.</summary>
+    private static PageFieldLayout EditLayout(FieldMetadata field, PageFieldLayout column)
+        => FieldControls.IsReadOnlyControl(FieldControls.Resolve(field, column)) ? column with { Control = FieldControl.Default, Style = null, StyleSelector = null } : column;
+
+    /// <summary>El editor de la celda trabaja sobre el borrador que crea el grid (<c>Clone</c>), no sobre la fila de la lista.</summary>
+    private RenderFragment<TableEntity> CellEditor(FieldMetadata field, PageFieldLayout column) => draft =>
+        @<FieldEditor Entity="draft" Field="field" Layout="@EditLayout(field, column)" Compact="true" ReadOnly="@(!CanEditCell(draft, field, column))"
+                      Error="@_rowErrors.GetValueOrDefault((draft.SystemId, field.Key))"
+                      Validated="@(error => RowValidated(draft, field, error))"
+                      Assist="@(column.AssistEdit is null ? null : () => AssistAsync(column, draft))" />;
+
+    /// <summary>
+    /// Abre la celda pulsada; si otra estaba en edición, el grid acepta su valor antes (y no se mueve si falla). Pasar a otra
+    /// fila es salir de la fila en curso: se escribe antes (o se inserta, si es nueva), y si no se puede, la celda no se abre.
+    /// </summary>
+    private async Task EditCellAsync(TableEntity row, FieldMetadata field)
+    {
+        _current = row;
+        if (_grid is null || !await HostSavedAsync()) return;
+        if ((_pending.Any(id => id != row.SystemId) || _modified.Any(id => id != row.SystemId)) && !await LeaveLinesAsync(except: row))
+            return;
+        await _grid.StartCellEditAsync(row, field.Key);
+    }
+
+    /// <summary>En una subpágina, la ficha que la contiene escribe sus cambios (o se inserta) antes; false si no pudo.</summary>
+    private async Task<bool> HostSavedAsync() => Host is null || await Host.EnsureSavedAsync();
+
+    /// <summary>Antes de una acción, se escriben la cabecera (en una subpágina) y las filas cambiadas o nuevas.</summary>
+    private async Task<bool> SaveBeforeActionAsync() => await HostSavedAsync() && await LeaveLinesAsync(except: null);
+
+    // ---- Inserción en línea (DelayedInsert) ----
+
+    /// <summary>Filas creadas en línea mientras se edita, arriba del grid en el orden en que se crearon (la última, primera).</summary>
+    private readonly List<TableEntity> _lines = [];
+    /// <summary>Las de <see cref="_lines"/> que aún no se han insertado.</summary>
+    private readonly HashSet<Guid> _pending = [];
+    /// <summary>Las pendientes con algún valor aceptado; una línea nueva que no se tocó se descarta al salir de ella.</summary>
+    private readonly HashSet<Guid> _touched = [];
+    /// <summary>Filas ya guardadas con cambios aceptados en sus celdas que aún no se han escrito (se escriben al salir de ellas).</summary>
+    private readonly HashSet<Guid> _modified = [];
+
+    /// <summary>«New»: con inserción en línea añade una línea al grid; si no, abre la ficha nueva (con los valores del enlace).</summary>
+    private async Task NewAsync()
+    {
+        // En una subpágina, la cabecera se guarda antes de crear una línea (y se inserta si es nueva).
+        if (!await HostSavedAsync())
+            return;
+        if (!InlineInsert)
+        {
+            Pages.OpenNew(_card!, [.. FixedFilters ?? [], .. Filters ?? []]);
+            return;
+        }
+        if (_grid is null || !await LeaveLinesAsync(except: null))
+            return;
+        var row = EntityTools.New(Page.Table);
+        // La SystemId se fija ya para que el grid distinga cada línea nueva (es su ItemKey); el interceptor la respeta.
+        row.SystemId = Guid.CreateVersion7();
+        PartLinks.ApplyDefaults(row, [.. FixedFilters ?? [], .. _gridFilters ?? []]);
+        // En un diario: el lote, el usuario y los valores de NewLine.
+        if (Worksheet)
+            Worksheets.Prepare(Page, row, _batch);
+        // IOnNewRecord de la página (03/12/2026), con la fila en la que estaba el usuario como la anterior.
+        try
+        {
+            await Triggers.NewRecordAsync(Page, row, _current);
+        }
+        catch (PlatformException ex)
+        {
+            Toasts.Error(ex.Message, Page.Caption);
+        }
+        _pending.Add(row.SystemId);
+        _current = row;
+        _editing = true;
+        if (Worksheet)
+        {
+            // En un diario la línea nueva va al final: se pasa a la última página para verla.
+            _lines.Add(row);
+            if (!Infinite && _total >= 0)
+                _state.Pagination.CurrentPage = Math.Max(1, (int)Math.Ceiling((_total + _pending.Count) / (double)PageSize));
+        }
+        else
+            _lines.Insert(0, row);
+        StateHasChanged();
+        await _grid.RefreshDataAsync();
+        // La primera celda que el usuario rellena (la clave, si la escribe él) se abre sola, con el cursor dentro.
+        var first = Page.Layout.Columns.Select(c => (Column: c, Field: Page.Field(c.Property))).FirstOrDefault(c => ColumnEditable(c.Field, c.Column));
+        if (first.Field is not null)
+        {
+            await Task.Yield();
+            await _grid.StartCellEditAsync(row, first.Field.Key);
+        }
+    }
+
+    /// <summary>
+    /// Sale de las filas en curso (menos <paramref name="except"/>, la fila a la que se pasa): cierra la celda abierta,
+    /// escribe las filas cambiadas e inserta las líneas nuevas; una línea nueva que no se tocó se descarta. Si una no se puede
+    /// escribir (falta la clave, la rechaza OnInsert u OnModify, ya existe o alguien la cambió) se avisa, la fila sigue con
+    /// sus cambios y devuelve false para que el usuario no los pierda.
+    /// </summary>
+    private async Task<bool> LeaveLinesAsync(TableEntity? except)
+    {
+        if (_pending.Count == 0 && _modified.Count == 0 && _grid?.EditingItem is null) return true;
+        if (_grid is not null && _grid.EditingItem is not null && !await _grid.CommitEditAsync())
+            return false;
+        foreach (var id in _modified.Where(id => id != except?.SystemId).ToList())
+        {
+            if (_shownRows.GetValueOrDefault(id) is not { } row)
+            {
+                _modified.Remove(id);
+                continue;
+            }
+            if (!await ModifyRowAsync(row))
+                return false;
+        }
+        foreach (var line in _lines.Where(l => _pending.Contains(l.SystemId) && l.SystemId != except?.SystemId).ToList())
+        {
+            if (!_touched.Contains(line.SystemId))
+            {
+                _lines.Remove(line);
+                _pending.Remove(line.SystemId);
+                continue;
+            }
+            if (!await InsertLineAsync(line))
+                return false;
+        }
+        // Lo escrito cambia el recuento y los totales: se vuelven a calcular con la relectura.
+        _total = -1;
+        if (_grid is not null)
+            await _grid.RefreshDataAsync();
+        return true;
+    }
+
+    private async Task<bool> InsertLineAsync(TableEntity line)
+    {
+        if (!Page.Table.IsKeyComplete(line))
+        {
+            var missing = Page.Table.KeyToFill.Where(k => k.GetValue(line) is null or "").Select(k => k.Caption);
+            Toasts.Error(T("Fill in {0} before leaving the new line.", string.Join(", ", missing)), T("Line not inserted"));
+            return false;
+        }
+        _busy = true;
+        try
+        {
+            var id = line.SystemId;
+            // En una tabla virtual la SystemId sale de la clave: el servicio la deja en la línea al guardarla.
+            await Tables.SaveAsync(Page.Table, line, null);
+            // Se relee para tener los valores de la base (el autoincremental, las marcas de sistema con la precisión de
+            // PostgreSQL y los calculados): la siguiente edición de la fila compara SystemModifiedAt con la base.
+            if (!Page.Table.IsVirtual && await Tables.FindAsync(Page.Table, line.SystemId) is { } saved)
+                foreach (var field in Page.Table.AllFields)
+                    field.SetValue(line, field.GetValue(saved.Entity));
+            _pending.Remove(id);
+            _touched.Remove(id);
+            // En un diario la línea insertada ya está en su sitio de la base (al final): deja de ser de memoria.
+            if (Worksheet) _lines.Remove(line);
+            if (_total >= 0) _total++;
+            return true;
+        }
+        catch (Exception ex) when (ex is PlatformException or DbUpdateException)
+        {
+            var message = ex is DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            Toasts.Error(message, T("Line not inserted"));
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Escribe una fila cambiada en línea con la versión actual de la base: si alguien la cambió desde que se cargó la
+    /// lista, se rechaza. Después se relee para seguir con sus valores de la base (marcas de sistema, calculados).
+    /// </summary>
+    private async Task<bool> ModifyRowAsync(TableEntity row)
+    {
+        _busy = true;
+        try
+        {
+            var current = await Tables.FindAsync(Page.Table, row.SystemId);
+            if (current is null)
+                throw new PlatformException(T("The row no longer exists."));
+            if (current.Entity.SystemModifiedAt != row.SystemModifiedAt)
+                throw new PlatformException(T("Someone else changed this row after the list was loaded. Refresh to see the current values."));
+            var draft = row.Clone();
+            await Tables.SaveAsync(Page, draft, current.Version);
+            if (!Page.Table.IsVirtual && await Tables.FindAsync(Page.Table, row.SystemId) is { } saved)
+                foreach (var field in Page.Table.AllFields)
+                    field.SetValue(row, field.GetValue(saved.Entity));
+            await Records.ApplyAsync(Page, [row]);
+            _modified.Remove(row.SystemId);
+            _error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is PlatformException or DbUpdateException)
+        {
+            var message = ex is DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            Toasts.Error(message, T("Row not saved"));
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void RowValidated(TableEntity row, FieldMetadata field, string? error)
+    {
+        if (error is null) _rowErrors.Remove((row.SystemId, field.Key)); else _rowErrors[(row.SystemId, field.Key)] = error;
+    }
+
+    private async Task ToggleEditingAsync()
+    {
+        if (_editing && _grid is not null && !await _grid.CommitEditAsync())
+            return; // la fila en edición no se pudo guardar: se sigue editando
+        if (_editing && !await LeaveLinesAsync(except: null))
+            return; // una línea nueva no se pudo insertar: se sigue editando
+        _editing = !_editing;
+        _rowErrors.Clear();
+        if (!_editing && _lines.Count > 0)
+        {
+            // Las líneas insertadas pasan a su sitio según el orden de la lista.
+            _lines.Clear();
+            if (_grid is not null) await _grid.RefreshDataAsync();
+        }
+    }
+
+    private async ValueTask OnLeavingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    {
+        if (!await LeaveLinesAsync(except: null))
+        {
+            Pages.ChildCancelled();
+            context.PreventNavigation();
+            return;
+        }
+        // Escrito lo pendiente, la lista puede pedir quedarse (IOnQueryClosePage, 03/12/2026); no al abrir una hija.
+        if (Embedded || _openError is not null || Pages.OpeningChild || Pages.IsReplacing(context.TargetLocation) || !Page.OnQueryClosePage) return;
+        bool close;
+        try
+        {
+            close = await Triggers.QueryCloseAsync(Page, _current);
+        }
+        catch (PlatformException ex)
+        {
+            Toasts.Error(ex.Message, Page.Caption);
+            close = false;
+        }
+        if (!close) context.PreventNavigation();
+    }
+
+    /// <summary>
+    /// Al aceptar la celda (Enter, el icono o pasar a otra celda) el valor pasa del borrador a la fila de la lista (con un
+    /// ItemsProvider el grid no lo hace, y los campos de extensión viven en objetos anidados) y la fila queda pendiente de
+    /// escribir: se escribe al salir de ella (<see cref="LeaveLinesAsync"/>). Con un error de validación la
+    /// celda sigue abierta con el aviso.
+    /// </summary>
+    private async Task CommitCellAsync(DataGridRowCommitContext<TableEntity> context)
+    {
+        var draft = context.Item;
+        if (_rowErrors.Keys.Any(k => k.Row == draft.SystemId))
+        {
+            context.Cancel = true;
+            return;
+        }
+        if (_pending.Contains(draft.SystemId))
+        {
+            // Una línea nueva no se guarda celda a celda: el valor pasa del borrador a la fila (con un ItemsProvider el grid
+            // no lo hace) y la fila se inserta al salir de la línea.
+            _touched.Add(draft.SystemId);
+            if (context.OriginalItem is { } line)
+                foreach (var field in Page.Table.AllFields.Where(f => !f.IsSystem && !f.IsCalculated))
+                    field.SetValue(line, field.GetValue(draft));
+            return;
+        }
+        if (context.OriginalItem is { } original && Page.Table.BusinessKey.Any(k => !Equals(k.GetValue(original), k.GetValue(draft))))
+        {
+            // La clave de una fila ya guardada no se cambia en línea (solo tiene editor por las líneas nuevas).
+            context.Cancel = true;
+            return;
+        }
+        if (context.OriginalItem is { } source)
+        {
+            var changed = false;
+            foreach (var field in Page.Table.AllFields.Where(f => !f.IsSystem && !f.IsCalculated && !f.IsVariable))
+            {
+                if (Equals(field.GetValue(source), field.GetValue(draft))) continue;
+                field.SetValue(source, field.GetValue(draft));
+                changed = true;
+            }
+            if (changed)
+            {
+                _modified.Add(source.SystemId);
+                _shownRows[source.SystemId] = source;
+                // Las variables de la página siguen a la fila en memoria tras validar un campo.
+                try { await Records.ApplyAsync(Page, [source]); }
+                catch (PlatformException ex) { Toasts.Error(ex.Message, T("Page variables not calculated")); }
+            }
+        }
+    }
+
+    /// <summary>El botón «…» de una celda (AssistEdit, 03/12/2026): el método de la página con la fila en edición.</summary>
+    private async Task<string?> AssistAsync(PageFieldLayout column, TableEntity draft)
+    {
+        try
+        {
+            await Triggers.AssistEditAsync(Page, column, draft);
+            return null;
+        }
+        catch (PlatformException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private void CancelCell(TableEntity row)
+    {
+        foreach (var key in _rowErrors.Keys.Where(k => k.Row == row.SystemId).ToList())
+            _rowErrors.Remove(key);
+    }
+
+    private async ValueTask<DataGridResult<TableEntity>> ProvideAsync(DataGridRequest request)
+    {
+        // Las líneas creadas en línea ocupan las primeras posiciones; la base rellena el resto del tramo pedido. En un diario
+        // van al final, detrás de las de la base (se añaden después de leer, cuando se sabe cuántas hay).
+        var head = Worksheet ? [] : _lines.Skip(request.StartIndex).Take(request.Count ?? int.MaxValue).ToList();
+        var dbStart = Worksheet ? request.StartIndex : Math.Max(0, request.StartIndex - _lines.Count);
+        var dbCount = request.Count is { } requested ? requested - head.Count : (int?)null;
+        var query = GridRequests.ToQuery(request) with { Skip = dbStart, Take = dbCount };
+        if (!ReferenceEquals(_filterState, _state))
+            query = query with { Filters = GridRequests.ToFilters(_filterState.Filtering.Filters) };
+        var filtered = query.HasFilters;
+        // La lupa: un filtro más (con O entre sus campos), así contar, borrar «todas», las acciones y Excel ven lo mismo.
+        if (!string.IsNullOrWhiteSpace(_search) && SearchFields() is { Count: > 0 } searchIn)
+        {
+            query = query with { Filters = [.. query.Filters, ListFilter.Search(searchIn, _search)] };
+            filtered = true;
+        }
+        if (FixedFilters is { Count: > 0 })
+            query = query with { Filters = [.. FixedFilters, .. query.Filters] };
+        if (_openFilters.Count > 0)
+            query = query with { Filters = [.. _openFilters, .. query.Filters] };
+        if (WorksheetFilters is { Count: > 0 } sheet)
+            query = query with { Filters = [.. sheet, .. query.Filters] };
+        // El SourceTableView de la página: siempre, delante de lo demás.
+        if (Page.Layout.TableView.Count > 0)
+            query = query with { Filters = [.. PageRoutes.TableView(Page), .. query.Filters] };
+        if (Infinite)
+        {
+            // Lotes de 50 alineados: la virtualización pide tramos arbitrarios y la base recibe siempre bloques enteros.
+            var batch = ListBuilderDefaults.InfiniteScrollBatch;
+            var start = dbStart / batch * batch;
+            var end = (dbStart + (dbCount ?? batch) + batch - 1) / batch * batch;
+            query = query with { Skip = start, Take = end - start };
+        }
+
+        // La vista entera (filtros, orden y búsqueda, sin el tramo): lo que exporta «Export to Excel».
+        _view = query with { Skip = 0, Take = null };
+        var signature = string.Join("|", query.Filters.Select(f => $"{f.Property}:{f.Operator}:{f.Value}:{f.ValueEnd}"));
+        var recount = signature != _countSignature || _total < 0;
+        try
+        {
+            var page = await Tables.ListAsync(Page.Table, query, count: recount, request.CancellationToken);
+            if (recount)
+            {
+                _total = page.Total;
+                _countSignature = signature;
+                // Los totales se recalculan cuando cambia lo que cuenta (filtros, búsqueda o una relectura tras escribir).
+                _ = InvokeAsync(async () => { await RefreshTotalsAsync(query); StateHasChanged(); });
+            }
+            if (!signature.Equals(string.Join("|", _filters.Select(f => $"{f.Property}:{f.Operator}:{f.Value}:{f.ValueEnd}")), StringComparison.Ordinal))
+                _allMatching = false;
+            _filters = query.Filters;
+            _flowScope = FlowScope.From(Page.Table, query.Filters, DateTimeOffset.UtcNow);
+            _filtered = filtered;
+
+            var items = page.Items;
+            // Un computed de memoria que falla se queda vacío: se avisa una vez por tramo (03/12/2026).
+            if (page.Warnings.Count > 0)
+                Toasts.Error(string.Join(" ", page.Warnings), T("Some fields were not calculated"));
+            try
+            {
+                await Records.ApplyAsync(Page, items, request.CancellationToken);
+            }
+            catch (PlatformException ex)
+            {
+                Toasts.Error(ex.Message, T("Page variables not calculated"));
+            }
+            if (_current is not null && !_pending.Contains(_current.SystemId) && items.FirstOrDefault(i => i.SystemId == _current.SystemId) is { } current)
+                _current = current;
+            if (Infinite)
+                items = [.. items.Skip(dbStart - query.Skip).Take(dbCount ?? items.Count)];
+            if (Worksheet && _lines.Count > 0 && _total >= 0)
+            {
+                // Las líneas nuevas del diario, en las posiciones que siguen a las de la base.
+                var from = Math.Max(0, request.StartIndex - _total);
+                var room = (request.Count ?? int.MaxValue) - items.Count;
+                if (room > 0)
+                    items = [.. items, .. _lines.Skip(from).Take(room)];
+            }
+            else if (_lines.Count > 0)
+            {
+                // Una línea ya insertada sigue arriba hasta dejar de editar: no se repite en su sitio.
+                var shown = _lines.Select(l => l.SystemId).ToHashSet();
+                items = [.. head, .. items.Where(i => !shown.Contains(i.SystemId))];
+            }
+            // Una fila con cambios sin escribir sigue siendo la de memoria (al cambiar de página u ordenar no se pierden).
+            items = [.. items.Select(i => _modified.Contains(i.SystemId) && _shownRows.GetValueOrDefault(i.SystemId) is { } kept ? kept : i)];
+            foreach (var item in items)
+                _shownRows[item.SystemId] = item;
+            SchedulePoll(items);
+            return new DataGridResult<TableEntity> { Items = [.. items], TotalItemCount = _total < 0 ? _total : _total + _pending.Count };
+        }
+        catch (ListQueryException ex)
+        {
+            Toasts.Error(ex.Message, T("Filter not applied"));
+            return new DataGridResult<TableEntity> { Items = [], TotalItemCount = 0 };
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+
+    // ---- Totales (Total(), ShowCount(); 13/11/2026) ----
+
+    /// <summary>Las columnas con total, en el orden de la lista.</summary>
+    private IReadOnlyList<ListTotals.Total> _totals = [];
+    private IReadOnlyList<decimal?> _totalValues = [];
+    private IReadOnlyList<decimal?>? _selectionTotals;
+    private bool _totalsLoading;
+    /// <summary>La consulta de la última lectura sin orden ni tramo: los totales se calculan sobre lo mismo que se ve.</summary>
+    private ListQuery? _totalsQuery;
+    private int _totalsVersion;
+
+    /// <summary>Vuelve a calcular los totales del filtro (y los de la selección, si hay filas marcadas) en segundo plano.</summary>
+    private async Task RefreshTotalsAsync(ListQuery query)
+    {
+        if (_totals.Count == 0) return;
+        _totalsQuery = query with { Skip = 0, Take = null, Sort = [] };
+        var version = ++_totalsVersion;
+        _totalsLoading = true;
+        try
+        {
+            var values = await Tables.TotalsAsync(Page.Table, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))]);
+            if (version != _totalsVersion) return;
+            _totalValues = values;
+        }
+        catch (Exception ex) when (ex is PlatformException or ListQueryException)
+        {
+            _totalValues = [];
+        }
+        finally
+        {
+            if (version == _totalsVersion) _totalsLoading = false;
+        }
+        await RefreshSelectionTotalsAsync();
+    }
+
+    /// <summary>Los totales de las filas marcadas; con «todas las que coinciden» o sin selección no hay (son los del filtro).</summary>
+    private async Task RefreshSelectionTotalsAsync()
+    {
+        if (_totals.Count == 0 || _totalsQuery is null) return;
+        if (_allMatching || _selection.Count == 0)
+        {
+            _selectionTotals = null;
+            return;
+        }
+        var ids = _selection.Where(id => !_pending.Contains(id)).ToList();
+        try
+        {
+            _selectionTotals = await Tables.TotalsAsync(Page.Table, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))], ids);
+        }
+        catch (Exception ex) when (ex is PlatformException or ListQueryException)
+        {
+            _selectionTotals = null;
+        }
+    }
+
+    private HashSet<Guid> _selection = [];
+    private HashSet<Guid> _previousSelection = [];
+
+    private void SelectionChanged(IReadOnlyCollection<TableEntity> selected)
+    {
+        _previousSelection = _selection;
+        _selection = selected.Select(e => e.SystemId).ToHashSet();
+        if (selected.Count == 0)
+            _allMatching = false;
+        // La fila recién marcada pasa a ser la fila en curso; si se desmarca, la última que siga marcada.
+        _current = selected.FirstOrDefault(e => !_previousSelection.Contains(e.SystemId)) ?? selected.LastOrDefault() ?? _current;
+        if (Picking)
+            _ = InvokeAsync(() => Marked.InvokeAsync(selected.FirstOrDefault()));
+        if (_totals.Count > 0)
+            _ = InvokeAsync(async () => { await RefreshSelectionTotalsAsync(); StateHasChanged(); });
+    }
+
+    private void SelectAllMatching()
+    {
+        _allMatching = true;
+        _selectionTotals = null;
+    }
+
+    /// <summary>Las filas leídas por id: la selección del grid guarda la instancia de cuando se marcó y no ve la relectura.</summary>
+    private readonly Dictionary<Guid, TableEntity> _shownRows = [];
+
+    /// <summary>La fila sobre la que se evalúan Enabled/Visible de las acciones: la única seleccionada, tal como se leyó por última vez.</summary>
+    private TableEntity? ActionRecord()
+    {
+        if (_allMatching || _state.Selection.SelectedCount != 1)
+            return null;
+        var selected = _state.Selection.SelectedItems.First();
+        return _shownRows.GetValueOrDefault(selected.SystemId) ?? selected;
+    }
+
+    /// <summary>Sobre qué corre una acción de la página: toda la selección (por filtros si es «todas las que coinciden») o nada.</summary>
+    private ActionTarget CurrentTarget() => (_allMatching
+        ? new ActionTarget(_filters, _total)
+        : ActionTarget.Rows(Page.Table, _state.Selection.SelectedItems.Select(e => e.SystemId).ToList())) with
+        {
+            // En un diario, todas las líneas del lote (y del usuario) van en ActionContext.Batch.
+            Batch = Worksheet ? [.. FixedFilters ?? [], .. WorksheetFilters] : [],
+            BatchKey = _batch,
+        };
+
+    /// <summary>Tras una acción, la lista se recarga: la selección se mantiene por id y el total se vuelve a contar.</summary>
+    private async Task OnActionExecuted(ActionOutcome outcome)
+    {
+        _error = null;
+        await RefreshAsync();
+    }
+
+    // ---- Excel (20/11/2026) ----
+
+    /// <summary>La consulta de lo que muestra la lista ahora, sin tramo; la guarda cada lectura del grid.</summary>
+    private ListQuery _view = new();
+
+    /// <summary>
+    /// Exporta la vista: las columnas visibles en su orden y todas las filas que cumplen los filtros (o solo las
+    /// seleccionadas, si el usuario lo prefiere). Por encima del límite, ofrece hacerlo en segundo plano (bandeja de informes).
+    /// </summary>
+    private async Task ExportToExcelAsync()
+    {
+        if (_busy || !await LeaveLinesAsync(except: null)) return;
+        var query = _view;
+        if (SelectedCount > 0 && !_allMatching)
+        {
+            var only = await Dialogs.ConfirmAsync(T("Export to Excel"), T("Export only the {0} selected rows? Otherwise every row that matches the filters is exported.", SelectedCount),
+                new ConfirmDialogOptions { ConfirmText = T("Selected rows"), CancelText = T("All rows") });
+            if (only.Confirmed)
+                query = query with { Filters = [.. query.Filters, TableService.BySystemId(Page.Table, _state.Selection.SelectedItems.Select(e => e.SystemId).ToList())] };
+        }
+        var columns = (_columns ?? []).Where(c => !c.Hidden).Select(c => (Layout: c.Item, Field: Page.Field(c.Item.Property)))
+            .Where(c => DotFoundry.Runtime.Excel.ExcelListService.Exportable(c.Field))
+            .Select(c => new DotFoundry.Runtime.Excel.ExcelColumn(c.Field, Page.TextOrNull(c.Layout.Caption) ?? c.Field.Caption)).ToList();
+        _busy = true;
+        try
+        {
+            var file = await Excel.ExportAsync(Page, columns, query);
+            Navigation.NavigateTo(Downloads.Issue(new ActionFile(file.FileName, file.ContentType, file.Content), Me.UserId), forceLoad: true);
+        }
+        catch (DotFoundry.Runtime.Excel.ExcelExportTooLargeException ex)
+        {
+            _busy = false;
+            var background = await Dialogs.ConfirmAsync(T("Export to Excel"), T("{0} Export them in the background? The file will be in the Report Inbox.", ex.Message),
+                new ConfirmDialogOptions { ConfirmText = T("Export in the background"), CancelText = T("Cancel") });
+            if (!background.Confirmed) return;
+            try
+            {
+                await Excel.EnqueueExportAsync(Page, columns, query);
+                Toasts.Success(T("The export is running in the background. The file will be in the Report Inbox."), Page.Caption);
+            }
+            catch (PlatformException failed)
+            {
+                _error = failed.Message;
+            }
+        }
+        catch (Exception ex) when (ex is PlatformException or ListQueryException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Importa un libro: pide el archivo y luego el modo (añadir y actualizar, o solo añadir) y si solo se comprueba. Todo o
+    /// nada: con errores no se escribe ninguna fila y se ofrece el mismo libro con una columna «Error».
+    /// </summary>
+    private async Task ImportFromExcelAsync()
+    {
+        if (_busy) return;
+        var chosen = await Dialogs.OpenAsync<ActionFileDialog>(
+            new Dictionary<string, object?> { [nameof(ActionFileDialog.Action)] = "excel-import", [nameof(ActionFileDialog.Accept)] = ".xlsx", [nameof(ActionFileDialog.MaxFileSize)] = 10L * 1024 * 1024 },
+            new DialogOpenOptions { Title = T("Import from Excel"), Description = T("Choose the .xlsx file. A file exported from this list is a ready-made template."), Size = DialogSize.Default });
+        var file = chosen.Cancelled ? null : chosen.GetData<ActionFile>();
+        if (file is null || !await LeaveLinesAsync(except: null)) return;
+        var table = Models.Current.FindTable(typeof(DotFoundry.Runtime.Excel.ExcelImportOptions));
+        if (table is null) return;
+        DotFoundry.Runtime.Excel.ExcelImportResult? result = null;
+        await Dialogs.OpenAsync<ActionOptionsDialog>(new Dictionary<string, object?>
+        {
+            [nameof(ActionOptionsDialog.Action)] = "excel-import",
+            [nameof(ActionOptionsDialog.Caption)] = T("Import"),
+            [nameof(ActionOptionsDialog.Table)] = table,
+            [nameof(ActionOptionsDialog.Options)] = new DotFoundry.Runtime.Excel.ExcelImportOptions(),
+            [nameof(ActionOptionsDialog.Submit)] = (Func<TableEntity, Task<string?>>)(async options =>
+            {
+                var chosenOptions = (DotFoundry.Runtime.Excel.ExcelImportOptions)options;
+                try
+                {
+                    result = await Excel.ImportAsync(Page, file.Content, chosenOptions.Mode, chosenOptions.ValidateOnly, Worksheet ? [.. FixedFilters ?? [], .. WorksheetFilters.Where(f => f.Operator == ListOperator.Equals)] : FixedFilters);
+                    return null;
+                }
+                catch (PlatformException ex)
+                {
+                    return ex.Message;
+                }
+            }),
+        }, new DialogOpenOptions { Title = T("Import from Excel"), Description = file.Name, Size = DialogSize.Default });
+        if (result is null) return;
+        if (result.Errors.Count > 0)
+        {
+            var rows = result.Errors.Select(e => e.Row).Distinct().Count();
+            var first = string.Join(" ", result.Errors.Take(3).Select(e => T("Row {0}: {1}", e.Row, e.Column is null ? e.Message : $"{e.Column}: {e.Message}")));
+            // Un valor largo sin espacios (el que se rechazó) no se partiría en el diálogo: se le dan puntos de corte.
+            first = System.Text.RegularExpressions.Regex.Replace(first, @"\S{30}", m => m.Value + "\u200B");
+            var download = await Dialogs.ConfirmAsync(T("Nothing was imported"), $"{(rows == 1 ? T("1 row has errors.") : T("{0} rows have errors.", rows))} {first}",
+                new ConfirmDialogOptions { ConfirmText = T("Download the file with errors"), CancelText = T("Close") });
+            if (download.Confirmed && result.ErrorFile is { } errors)
+                Navigation.NavigateTo(Downloads.Issue(errors, Me.UserId), forceLoad: true);
+            return;
+        }
+        if (!result.Written)
+        {
+            Toasts.Success(T("The file is correct: {0} rows would be added, {1} updated and {2} left unchanged.", result.Added, result.Modified, result.Unchanged), T("Import from Excel"));
+            return;
+        }
+        Toasts.Success(T("{0} added, {1} updated, {2} unchanged.", result.Added, result.Modified, result.Unchanged), T("Import from Excel"));
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        // Recargar es salir de las filas en curso: se escriben antes; las líneas ya insertadas vuelven a su sitio.
+        if (!await LeaveLinesAsync(except: null))
+            return;
+        _lines.Clear();
+        _total = -1;
+        if (_grid is not null)
+            await _grid.RefreshDataAsync();
+    }
+
+    private void ClearSelection()
+    {
+        _state.Selection.Clear();
+        _allMatching = false;
+        _selection = [];
+        _selectionTotals = null;
+    }
+
+    /// <summary>Abre la ficha de una fila (desde su clave o desde Detalle); la selección no cambia.</summary>
+    private async Task OpenRow(TableEntity row)
+    {
+        _current = row;
+        // En una subpágina, la cabecera se escribe antes de abrir la línea (salir de la página también lo haría, pero así
+        // una cabecera nueva pasa antes a su dirección y atrás vuelve a ella).
+        if (_drill is not null)
+        {
+            Pages.OpenList(_drill, [.. _drillLinks.Select(l => l.Row.GetValue(row) is { } value
+                ? new ListFilter(l.Target.Key, ListOperator.Equals, value)
+                : ListFilter.Of(l.Target.Key, "''"))]);
+        }
+        else if (_opens is not null && _opensKey is not null && await HostSavedAsync())
+        {
+            if (_opensKey.GetValue(row) is { } key and not "")
+                Pages.OpenKey(_opens, key);
+        }
+        else if (_card is not null && await HostSavedAsync())
+            Pages.OpenRecord(_card, row);
+    }
+
+    /// <summary>
+    /// El gesto del último pulsado en el grid, antes de que llegue el clic a la fila: el clic de una fila no trae las teclas
+    /// (<c>OnRowClick</c> no las da), y el mousedown sí, porque se produce antes y sube por el mismo grid.
+    /// </summary>
+    private MouseEventArgs _gesture = new();
+
+    private void RememberGesture(MouseEventArgs e) => _gesture = e;
+
+    /// <summary>
+    /// Un clic sin tecla en una lista con ficha abre la ficha de la fila. Con Mayús o Ctrl el clic es de la
+    /// selección (rango o añadir una fila) y no abre nada. Las listas sin ficha siguen seleccionando con el clic.
+    /// </summary>
+    /// <summary>El doble clic de un lookup: la fila pulsada (la primera vez la marcó) es la elegida.</summary>
+    private async Task PickAsync()
+    {
+        if (Picking && _state.Selection.SelectedItems.FirstOrDefault() is { } row)
+            await Picked.InvokeAsync(row);
+    }
+
+    private async Task RowClickedAsync(TableEntity row)
+    {
+        if (!Opens || _editing || _gesture.ShiftKey || _gesture.CtrlKey || _gesture.MetaKey) return;
+        await OpenRow(row);
+    }
+
+    /// <summary>Detalle: abre la ficha de la línea seleccionada (solo cuando hay exactamente una).</summary>
+    private async Task OpenSelected()
+    {
+        if (_state.Selection.SelectedItems.FirstOrDefault() is { } row && _state.Selection.SelectedCount == 1)
+            await OpenRow(row);
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        var count = _allMatching ? _total : SelectedCount;
+        var confirmed = await Dialogs.ConfirmAsync(count == 1 ? T("Delete {0} row?", count) : T("Delete {0} rows?", count),
+            _allMatching ? T("Every row that matches the current filters will be deleted, not only the ones on screen.") : T("The selected rows will be deleted."),
+            new ConfirmDialogOptions { ConfirmText = T("Delete"), CancelText = T("Cancel"), Destructive = true });
+        if (!confirmed.Confirmed)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var deleted = _allMatching
+                ? await Tables.DeleteAsync(Page.Table, _filters)
+                : await Tables.DeleteAsync(Page.Table, _state.Selection.SelectedItems.Select(e => e.SystemId).ToList());
+            // Las líneas nuevas seleccionadas aún no existen en la base: se quitan sin más.
+            foreach (var line in _lines.Where(l => _state.Selection.SelectedItems.Any(s => s.SystemId == l.SystemId)).ToList())
+            {
+                _lines.Remove(line);
+                _pending.Remove(line.SystemId);
+                _touched.Remove(line.SystemId);
+            }
+            foreach (var row in _state.Selection.SelectedItems)
+                _modified.Remove(row.SystemId);
+            if (_allMatching)
+                _modified.Clear();
+            ClearSelection();
+            _total = -1;
+            Toasts.Success(deleted == 1 ? T("{0} row deleted.", deleted) : T("{0} rows deleted.", deleted), Page.Table.Caption);
+            if (_grid is not null)
+                await _grid.RefreshDataAsync();
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

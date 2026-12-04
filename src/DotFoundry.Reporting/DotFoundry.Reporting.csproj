@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DotFoundry.Reporting</RootNamespace>
+    <Description>Los motores de informes: PDF con PDFsharp-MigraDoc y Excel con ClosedXML, con la fuente Inter incrustada.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Runtime\DotFoundry.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Inter 4.1 (SIL Open Font License 1.1, ver Fonts/Inter-LICENSE.txt): la imagen de Docker no trae fuentes. -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="DotFoundry.Reporting.Fonts.%(Filename)%(Extension)" />
+    <None Include="Fonts\Inter-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,207 @@
+@inherits LayoutComponentBase
+@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@using DotFoundry.Extensions
+@using DotFoundry.Runtime.Environments
+@using DotFoundry.Security.Endpoints
+@using Microsoft.AspNetCore.Components.Routing
+@inject ICurrentUser User
+@inject LoginTickets Tickets
+@inject DotFoundry.Security.PlatformIdentityOptions Identity
+@inject EnvironmentRegistry Registry
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject NavigationManager Navigation
+@inject IAdminCenterAccess Access
+@inject DotFoundry.Runtime.Licensing.IEnvironmentMembership Membership
+
+@*
+    Shell del centro de administración (26/11/2026): el plano de control bajo /admin, con una barra lateral (BbSidebar) en
+    lugar de la App Bar de los entornos. Las secciones son las páginas del centro que quien entra puede abrir
+    (Tables.CanOpen: los usuarios de la plataforma, solo su personal); Ctrl+K busca entre ellas. Abajo, los entornos en los
+    que es miembro (abrir uno es otra dirección, con recarga) y su menú de usuario.
+*@
+<BbSidebarProvider DefaultOpen="true">
+    <BbSidebar>
+        <BbSidebarHeader>
+            <BbSidebarHeaderContent>
+                <BbAvatar Size="AvatarSize.Small">
+                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="shield" Size="18" /></BbAvatarFallback>
+                </BbAvatar>
+                <BbSidebarHeaderInfo>
+                    <BbItemTitle Class="truncate text-sm font-semibold">@T("Admin center")</BbItemTitle>
+                    <BbItemDescription Class="truncate text-xs">@Branding.Value.AppName</BbItemDescription>
+                </BbSidebarHeaderInfo>
+            </BbSidebarHeaderContent>
+        </BbSidebarHeader>
+        <BbSidebarContent>
+            <BbSidebarGroup>
+                <BbSidebarGroupLabel>@T("Manage")</BbSidebarGroupLabel>
+                <BbSidebarGroupContent>
+                    <BbSidebarMenu>
+                        @foreach (var item in _sections)
+                        {
+                            <BbSidebarMenuItem>
+                                <BbSidebarMenuButton Href="@item.Href" Tooltip="@item.Caption" data-admin-section="@item.Href">
+                                    <LucideIcon Name="@item.Icon" />
+                                    <span>@item.Caption</span>
+                                </BbSidebarMenuButton>
+                            </BbSidebarMenuItem>
+                        }
+                    </BbSidebarMenu>
+                </BbSidebarGroupContent>
+            </BbSidebarGroup>
+            @if (_environments.Count > 0)
+            {
+                <BbSidebarGroup>
+                    <BbSidebarGroupLabel>@T("Open environment")</BbSidebarGroupLabel>
+                    <BbSidebarGroupContent>
+                        <BbSidebarMenu>
+                            @foreach (var environment in _environments)
+                            {
+                                <BbSidebarMenuItem>
+                                    <BbSidebarMenuButton Href="@EnvironmentAddress.Home(environment)" Tooltip="@environment.Name" IsActive="false">
+                                        <LucideIcon Name="@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? "server" : "flask-conical")" />
+                                        <span>@environment.CustomerCode / @environment.Name</span>
+                                    </BbSidebarMenuButton>
+                                </BbSidebarMenuItem>
+                            }
+                        </BbSidebarMenu>
+                    </BbSidebarGroupContent>
+                </BbSidebarGroup>
+            }
+        </BbSidebarContent>
+        <BbSidebarFooter>
+            <BbDropdownMenu>
+                <BbDropdownMenuTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Class="h-12 w-full justify-start gap-2 px-2" AriaLabel="@T("Account")">
+                        <BbAvatar Size="AvatarSize.Small">
+                            <BbAvatarFallback Class="bg-primary/10 text-primary text-xs font-semibold">@Initials(User.DisplayName)</BbAvatarFallback>
+                        </BbAvatar>
+                        <BbItemContent Class="min-w-0 flex-1 gap-0 text-start">
+                            <BbItemTitle Class="truncate text-sm">@User.DisplayName</BbItemTitle>
+                            <BbItemDescription Class="truncate text-xs">@LevelText</BbItemDescription>
+                        </BbItemContent>
+                        <LucideIcon Name="chevrons-up-down" Size="16" />
+                    </BbButton>
+                </BbDropdownMenuTrigger>
+                <BbDropdownMenuContent Side="PopoverSide.Top" Align="PopoverAlign.Start" Class="w-60">
+                    <BbDropdownMenuItem Href="/my-settings">
+                        <Icon><LucideIcon Name="languages" Size="16" /></Icon>
+                        <ChildContent>@T("My settings")</ChildContent>
+                    </BbDropdownMenuItem>
+                    <BbDropdownMenuItem OnClick="ShowPaletteAsync">
+                        <Icon><LucideIcon Name="search" Size="16" /></Icon>
+                        <ChildContent>
+                            <BbTypographySmall Class="flex-1 font-normal">@T("Search pages")</BbTypographySmall>
+                            <BbDropdownMenuShortcut>Ctrl K</BbDropdownMenuShortcut>
+                        </ChildContent>
+                    </BbDropdownMenuItem>
+                    <BbDropdownMenuSeparator />
+                    @if (Identity.ExternalSignIn)
+                    {
+                        <BbDropdownMenuItem OnClick="SwitchAccount">
+                            <Icon><LucideIcon Name="users" Size="16" /></Icon>
+                            <ChildContent>@T("Switch account")</ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    <BbDropdownMenuItem OnClick="SignOut">
+                        <Icon><LucideIcon Name="log-out" Size="16" /></Icon>
+                        <ChildContent>@T("Sign out")</ChildContent>
+                    </BbDropdownMenuItem>
+                </BbDropdownMenuContent>
+            </BbDropdownMenu>
+        </BbSidebarFooter>
+        <BbSidebarRail />
+    </BbSidebar>
+    <BbSidebarInset Class="min-w-0">
+        <BbAppBar Sticky="true" Class="border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+            <LeadingContent>
+                <BbSidebarTrigger />
+            </LeadingContent>
+            <TitleContent>
+                <div class="flex justify-center">
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
+                              Class="w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground">
+                        <LucideIcon Name="search" Size="16" />
+                        <BbTypographySmall Class="flex-1 truncate text-start font-normal leading-normal">@T("Search pages…")</BbTypographySmall>
+                        <BbKbd Size="KbdSize.Small" Class="hidden sm:inline-flex">Ctrl K</BbKbd>
+                    </BbButton>
+                </div>
+            </TitleContent>
+            <Actions>
+                <BbDarkModeToggle />
+            </Actions>
+        </BbAppBar>
+        <div class="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8" data-admin-center>
+            <PageErrorBoundary>@Body</PageErrorBoundary>
+        </div>
+    </BbSidebarInset>
+</BbSidebarProvider>
+
+<CommandPalette @ref="_palette" />
+
+<BbPortalHost />
+<BbDialogProvider />
+<BbToastProvider Position="ToastPosition.BottomRight" />
+
+@code {
+    /// <summary>Una sección de la barra lateral: una página del centro, su dirección relativa a <c>/admin/</c> y su icono.</summary>
+    private sealed record Section(string Href, string Caption, string Icon);
+
+    /// <summary>Las páginas de la barra, en este orden, con su icono.</summary>
+    private static readonly (Type Page, string Icon)[] Pages =
+    [
+        (typeof(DotFoundry.Runtime.Platform.PlatformEnvironmentList), "server"),
+        (typeof(DotFoundry.Runtime.Platform.PlatformCustomerList), "building"),
+        (typeof(DotFoundry.Security.Platform.OrganizationMemberList), "users"),
+        (typeof(DotFoundry.Security.Platform.PlatformApiClientList), "key-round"),
+        (typeof(DotFoundry.Runtime.Platform.PlatformPackageFeedList), "rss"),
+        (typeof(DotFoundry.Runtime.Platform.PlatformBackgroundJobList), "activity"),
+        (typeof(DotFoundry.Security.Platform.CenterUserList), "user-cog"),
+    ];
+
+    private CommandPalette? _palette;
+    private IReadOnlyList<Section> _sections = [];
+    private IReadOnlyList<EnvironmentRuntime> _environments = [];
+    private AdminCenterScope _scope = AdminCenterScope.None;
+
+    protected override void OnInitialized()
+    {
+        _scope = Access.Scope(User);
+        var model = Models.Current;
+        _sections = [.. Pages
+            .Select(p => (Meta: model.Pages.FirstOrDefault(m => m.ClrType == p.Page), p.Icon))
+            .Where(p => p.Meta is not null && Tables.CanOpen(p.Meta))
+            .Select(p => new Section(PageRoutes.For(model, p.Meta!), p.Meta!.Caption, p.Icon))];
+        _environments = [.. Registry.Environments.Where(e => Membership.IsMember(User.Principal, e))
+            .OrderBy(e => e.CustomerCode, StringComparer.Ordinal).ThenBy(e => e.Name, StringComparer.Ordinal)];
+    }
+
+    private string LevelText => _scope.Level switch
+    {
+        AdminCenterLevel.Super => T("Super administrator"),
+        AdminCenterLevel.Technician => T("Technician"),
+        AdminCenterLevel.Owner => T("Organization owner"),
+        _ => T("No access"),
+    };
+
+    private Task ShowPaletteAsync() => _palette?.Show() ?? Task.CompletedTask;
+
+    /// <summary>«Cambiar de cuenta» con un proveedor externo (26/11/2026): el selector de cuentas del proveedor y vuelta aquí.</summary>
+    private void SwitchAccount()
+        => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?prompt={SecurityEndpoints.SelectAccountPrompt}&returnUrl={Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery)}", forceLoad: true);
+
+    private void SignOut()
+        => Navigation.NavigateTo($"{SecurityEndpoints.SignOutPath}?ticket={Uri.EscapeDataString(Tickets.Issue(LoginTickets.SignOut, User.UserId))}", forceLoad: true);
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(),
+            _ => string.Concat(parts[0][0], parts[^1][0]).ToUpperInvariant(),
+        };
+    }
+}

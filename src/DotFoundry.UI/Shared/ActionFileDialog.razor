@@ -1,0 +1,53 @@
+@*
+    El archivo de una acción que lo recibe (ActionFile): se abre con DialogService antes de
+    ejecutarla, el usuario elige o arrastra el archivo y el diálogo se cierra con su contenido en memoria. Cancelar no ejecuta
+    la acción. Solo Blueprint: BbFileUpload con UploadHandler, que lee el archivo y cierra el diálogo.
+*@
+<div class="flex flex-col gap-4" data-action-file="@Action">
+    <BbFileUpload Accept="@Accept" MaxFileSize="MaxFileSize" AutoUpload="true" ShowPreview="false" UploadHandler="ReadAsync" OnUploadFinished="FinishedAsync"
+                  OnValidationError="Invalid" AriaLabel="@T("Choose a file")" />
+    @if (_error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger">
+            <BbAlertDescription>@_error</BbAlertDescription>
+        </BbAlert>
+    }
+    <div class="flex justify-end">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CancelAsync()">@T("Cancel")</BbButton>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+    /// <summary>El nombre de la acción (para los recorridos e2e).</summary>
+    [Parameter] public string? Action { get; set; }
+    [Parameter] public string? Accept { get; set; }
+    [Parameter] public long MaxFileSize { get; set; } = PageActionAttribute.DefaultMaxFileSize;
+
+    private ActionFile? _file;
+    private string? _error;
+
+    private async Task ReadAsync(FileUploadContext upload, CancellationToken cancellationToken)
+    {
+        await using var stream = upload.OpenReadStream();
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken);
+        _file = new ActionFile(upload.Item.Name, upload.Item.ContentType, buffer.ToArray());
+    }
+
+    private async Task FinishedAsync(FileUploadItem item)
+    {
+        if (item.Status == FileUploadStatus.Succeeded && _file is not null)
+            await Dialog.CloseAsync(DialogResult.Ok(_file));
+        else if (item.Status == FileUploadStatus.Failed)
+            _error = item.UploadError?.Message ?? T("The upload failed.");
+    }
+
+    private void Invalid(FileValidationError error) => _error = error.ErrorType switch
+    {
+        FileValidationErrorType.FileTooLarge => T("The file {0} is larger than {1} MB.", error.FileName, Math.Max(1, MaxFileSize / 1024 / 1024)),
+        FileValidationErrorType.InvalidType => T("The file {0} is not of an accepted type ({1}).", error.FileName, Accept ?? "*"),
+        _ => error.Message,
+    };
+}

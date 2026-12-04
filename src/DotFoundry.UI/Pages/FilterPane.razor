@@ -1,0 +1,233 @@
+@using BlazorBlueprint.Primitives.DataGrid
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject NavigationManager Navigation
+@inject TableService Tables
+
+@*
+    Panel de filtros de una lista (Shiruka, 10/10/2026): plegable a la izquierda del grid, un
+    cuadro por campo con la sintaxis de filtros (a..b, a*, <>a, a|b, ''). Escribe en el mismo estado de filtros que
+    las cabeceras del DataGrid, así que lo puesto aquí se ve en la columna y al revés. Un texto que no se entiende se
+    señala bajo el campo y no toca el filtro.
+*@
+<BbCard Class="w-72 shrink-0" data-filter-pane>
+    <BbCardHeader Class="flex flex-row items-center justify-between gap-2">
+        <BbCardTitle Class="text-sm">@T("Filter list by")</BbCardTitle>
+        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ClearAllAsync" Disabled="@(!State.Filtering.HasFilters)">@T("Clear")</BbButton>
+    </BbCardHeader>
+    <BbCardContent Class="flex flex-col gap-6">
+        @if (Page.Layout.Views.Count > 0)
+        {
+            @* Vistas de la lista: cada una abre la lista con sus filtros en la dirección. *@
+            <BbFieldSet data-views>
+                <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Views")</BbFieldLegend>
+                <div class="flex flex-col gap-1">
+                    <BbButton Variant="@(ActiveView is null && !State.Filtering.HasFilters ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.Small" Class="justify-start"
+                              OnClick="@(() => OpenView(null))" data-view="all">@T("All")</BbButton>
+                    @foreach (var view in Page.Layout.Views)
+                    {
+                        <BbButton @key="view.Caption" Variant="@(ActiveView == view ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.Small" Class="justify-start"
+                                  OnClick="@(() => OpenView(view))" data-view="@view.Caption">@Page.Text(view.Caption)</BbButton>
+                    }
+                </div>
+            </BbFieldSet>
+        }
+        <BbFieldGroup>
+            @foreach (var entry in _fields.Where(Shown))
+            {
+                @FilterBox(entry)
+            }
+        </BbFieldGroup>
+        @if (Hidden().Count > 0)
+        {
+            @* El panel empieza solo con los filtros puestos y se añaden los que hagan falta. *@
+            <BbFieldSet data-add-filter>
+                <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Add filter")</BbFieldLegend>
+                <BbSelect TValue="string" Value="@_newField" ValueChanged="AddAsync" Options="Hidden()" AriaLabel="@T("Add filter")" Class="w-full" />
+            </BbFieldSet>
+        }
+        @if (_totals.Any(Shown))
+        {
+            @* Campos FlowFilter: no filtran filas, cambian los totales de los campos calculados que los usan. *@
+            <BbFieldSet data-filter-totals>
+                <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Filter totals by")</BbFieldLegend>
+                <BbFieldGroup>
+                    @foreach (var entry in _totals.Where(Shown))
+                    {
+                        @FilterBox(entry)
+                    }
+                </BbFieldGroup>
+            </BbFieldSet>
+        }
+        <BbFieldDescription>@T("a..b ranges, a|b either, a&b both, <>a not, a* or a?c wildcards, '' empty. Dates: t (today), -7D, -CM..CM (this month), ..t-1D.")</BbFieldDescription>
+    </BbCardContent>
+</BbCard>
+
+@code {
+    private readonly Dictionary<string, string> _errors = [];
+    private readonly Dictionary<string, string> _drafts = [];
+    private List<(FieldMetadata Field, string Caption)> _fields = [];
+    private List<(FieldMetadata Field, string Caption)> _totals = [];
+    /// <summary>Los campos que el usuario añadió desde el selector, además de los que ya tienen filtro.</summary>
+    private readonly HashSet<string> _added = new(StringComparer.Ordinal);
+    private string _newField = string.Empty;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter, EditorRequired] public DataGridState<TableEntity> State { get; set; } = null!;
+    /// <summary>Se dispara cuando el panel cambia un filtro; la lista vuelve a pedir datos.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // Las columnas, y después los campos de filtro declarados que no son columnas.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        _fields = [];
+        _totals = [];
+        foreach (var layout in Page.Layout.Columns.Concat(Page.Layout.FilterFields))
+        {
+            // Una variable de página o un computed de memoria no están en la base de datos: no se filtran.
+            if (layout.IsVariable || Page.Table.FindField(layout.Property)?.IsInMemory == true) continue;
+            var field = Page.Table.Field(layout.Property);
+            if (!seen.Add(field.Key)) continue;
+            (field.IsFlowFilter ? _totals : _fields).Add((field, Page.TextOrNull(layout.Caption) ?? field.Caption));
+        }
+        // Todos los campos FlowFilter de la tabla se ofrecen bajo «Filter totals by», aunque la página no los declare.
+        foreach (var field in Page.Table.FlowFilterFields)
+        {
+            if (seen.Add(field.Key))
+                _totals.Add((field, field.Caption));
+        }
+    }
+
+    private RenderFragment FilterBox((FieldMetadata Field, string Caption) entry) => __builder =>
+    {
+        var field = entry.Field;
+        var error = _errors.GetValueOrDefault(field.Key);
+        // El selector múltiple solo si el filtro es una lista de claves o nombres (A|B) o no hay filtro; cualquier otra
+        // expresión (<>A, comodines, fechas) se escribe en la caja de texto, para que se vea y se pueda cambiar.
+        var listed = IsList(field);
+        var lookup = listed && field.Relation is not null && Tables.CanLookup(field);
+        var enumType = listed && field.Enum is { } values ? values.ClrType : null;
+        <BbField @key="field.Key" IsInvalid="@(error is not null)">
+            <div class="flex items-center justify-between gap-2">
+                <BbFieldLabel For="@(lookup || enumType is not null ? null : Id(field))">@entry.Caption</BbFieldLabel>
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => RemoveAsync(field))" AriaLabel="@T("Remove filter {0}", entry.Caption)" data-action="remove-filter">@T("Remove")</BbButton>
+            </div>
+            @if (lookup)
+            {
+                @* Una tabla relacionada: autocompletar con las claves de esa tabla. *@
+                <FilterLookup Field="field" Values="SelectedValues(field)" ValuesChanged="@(v => ApplyValuesAsync(field, v))" AriaLabel="@entry.Caption" />
+            }
+            else if (enumType is not null)
+            {
+                @* Un enumerado: desplegable con varias opciones; las elegidas van a la expresión como «A|B». *@
+                <BbMultiSelect TValue="string" Values="@SelectedValues(field)" ValuesChanged="@(v => ApplyValuesAsync(field, v))" Options="FieldDisplay.Options(field)"
+                               AriaLabel="@entry.Caption" MatchTriggerWidth="true" Class="w-full" data-filter-enum="@field.Key" />
+            }
+            else
+            {
+                <BbInput Id="@Id(field)" Value="@Text(field)" ValueChanged="@(text => ApplyAsync(field, text))" UpdateTiming="UpdateTiming.OnChange"
+                         AriaLabel="@T("Filter by {0}", entry.Caption)" AriaInvalid="@(error is not null)" />
+            }
+            @if (error is not null)
+            {
+                <BbFieldError>@error</BbFieldError>
+            }
+        </BbField>
+    };
+
+    /// <summary>La vista cuyos filtros son exactamente los puestos ahora, o null.</summary>
+    private ListViewLayout? ActiveView => Page.Layout.Views.FirstOrDefault(view =>
+        view.Filters.Count == State.Filtering.ActiveFilterCount
+        && view.Filters.All(f => Page.Table.FindField(f.Property) is { } target && ListFilterSyntax.Matches(target, State.Filtering.GetFilter(target.Key), f.Value as string ?? string.Empty)));
+
+    /// <summary>Abre la lista con los filtros de la vista (o sin filtros) en la dirección, como un enlace: atrás vuelve a la anterior.</summary>
+    private void OpenView(ListViewLayout? view)
+    {
+        var filters = view?.Filters.Select(f => ListFilter.Of(Page.Table.Field(f.Property).Key, (string)f.Value!)).ToList();
+        Navigation.NavigateTo(PageRoutes.For(Models.Current, Page, filters));
+    }
+
+    private static string Id(FieldMetadata field) => $"filter-{field.Key.Replace('.', '-')}";
+
+    /// <summary>Lo que el usuario escribió si no se entendió; si no, el filtro vigente en la columna.</summary>
+    private string Text(FieldMetadata field) => _drafts.TryGetValue(field.Key, out var draft) ? draft : ListFilterSyntax.Format(field, State.Filtering.GetFilter(field.Key));
+
+    /// <summary>Un campo se muestra si tiene filtro puesto o el usuario lo añadió; el resto se ofrece en el selector.</summary>
+    private bool Shown((FieldMetadata Field, string Caption) entry) => _added.Contains(entry.Field.Key) || State.Filtering.GetFilter(entry.Field.Key) is not null;
+
+    private List<BlazorBlueprint.Primitives.SelectOption<string>> Hidden()
+        => [.. _fields.Concat(_totals).Where(e => !Shown(e)).Select(e => new BlazorBlueprint.Primitives.SelectOption<string>(e.Field.Key, e.Caption))];
+
+    private Task AddAsync(string key)
+    {
+        _newField = string.Empty;
+        _added.Add(key);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Quita el campo del panel y su filtro.</summary>
+    private async Task RemoveAsync(FieldMetadata field)
+    {
+        _added.Remove(field.Key);
+        _errors.Remove(field.Key);
+        _drafts.Remove(field.Key);
+        State.Filtering.SetFilter(field.Key, null);
+        await Changed.InvokeAsync();
+    }
+
+    /// <summary>Si el filtro puesto es una lista simple (<c>A|B</c>) o ninguno: lo que el selector múltiple sabe mostrar.</summary>
+    private bool IsList(FieldMetadata field)
+    {
+        var condition = State.Filtering.GetFilter(field.Key);
+        return condition is null || (condition.Value is not FilterText && condition.Operator is BlazorBlueprint.Primitives.Filtering.FilterOperator.Equals or BlazorBlueprint.Primitives.Filtering.FilterOperator.In);
+    }
+
+    /// <summary>Las claves o los nombres de enumerado que tiene puestos el filtro, si es una lista simple (<c>A|B</c>).</summary>
+    private IReadOnlyList<string> SelectedValues(FieldMetadata field)
+    {
+        var condition = State.Filtering.GetFilter(field.Key);
+        // Una expresión que no es una lista (<>A, fechas, comodines) no se puede mostrar como selección: se queda como está.
+        if (condition is null || condition.Value is FilterText) return [];
+        if (condition.Operator is not (BlazorBlueprint.Primitives.Filtering.FilterOperator.Equals or BlazorBlueprint.Primitives.Filtering.FilterOperator.In)) return [];
+        IEnumerable<object?> values = condition.Value is System.Collections.IEnumerable list and not string ? list.Cast<object?>() : [condition.Value];
+        return [.. values.Select(Plain).Where(v => v is { Length: > 0 })!];
+    }
+
+    private static string? Plain(object? value) => value switch
+    {
+        null => null,
+        Enum e => e.ToString(),
+        IExtensibleEnum e => e.Name,
+        _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>Un selector múltiple escribe la lista de claves o nombres como «A|B»; vacío quita el filtro.</summary>
+    private Task ApplyValuesAsync(FieldMetadata field, IEnumerable<string>? values)
+        => ApplyAsync(field, values is null ? null : string.Join("|", values));
+
+    private async Task ApplyAsync(FieldMetadata field, string? text)
+    {
+        var name = field.Key;
+        var filter = ListFilterSyntax.Parse(field, text, out var error);
+        if (error is not null)
+        {
+            _errors[name] = error;
+            _drafts[name] = text ?? string.Empty;
+            return;
+        }
+        _errors.Remove(name);
+        _drafts.Remove(name);
+        State.Filtering.SetFilter(name, filter is null ? null : GridRequests.ToCondition(filter));
+        await Changed.InvokeAsync();
+    }
+
+    private async Task ClearAllAsync()
+    {
+        _errors.Clear();
+        _drafts.Clear();
+        State.Filtering.ClearAll();
+        await Changed.InvokeAsync();
+    }
+}

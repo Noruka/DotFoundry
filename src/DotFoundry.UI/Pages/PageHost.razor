@@ -1,0 +1,200 @@
+@page "/{*Path}"
+@page "/page/{Name}"
+@page "/page/{Name}/{Record}"
+@using DotFoundry.Data.Querying
+@inject IMetadataModelProvider Models
+@inject IPermissions Permissions
+@inject TableService Tables
+@inject NavigationManager Navigation
+@inject DotFoundry.UI.Services.PageNavigation PageNav
+@inject DotFoundry.UI.Services.PageInspection Inspection
+@inject DotFoundry.Runtime.Environments.EnvironmentAccessor Session
+@implements IDisposable
+
+@*
+    Punto de entrada de toda página por su dirección legible (PageRoutes: /customers, /customers/C0001, /customers/new,
+    con los filtros en la query) y lo pinta con el renderizador de su tipo: ListView (Data Grid paginado con filtros,
+    orden y selección) o CardView (formulario). Las direcciones antiguas (/page/{tipo}[/{systemId}|new]) redirigen a la
+    legible. Una ficha pedida por SystemId también redirige a su clave.
+*@
+<PageTitle>@(_page?.Caption ?? T("Page"))</PageTitle>
+
+@if (_page is null)
+{
+    <BbEmpty Title="@T("Page not found")" Description="@T("No installed extension declares a page at '{0}'.", Navigation.ToBaseRelativePath(Navigation.Uri))" />
+}
+else if (!Tables.CanOpen(_page))
+{
+    <PageDenied Page="_page" />
+}
+else if (_page.Kind is PageKind.List or PageKind.ListPart or PageKind.Worksheet)
+{
+    <ListView @key="@($"{_page.Name}?{_query}")" Page="_page" Filters="_filters" />
+}
+else if (_page.Kind == PageKind.Wizard)
+{
+    <WizardView @key="@($"{_page.Name}?{_query}")" Page="_page" Defaults="_filters" />
+}
+else if (_page.Kind == PageKind.Diagram)
+{
+    <DiagramView @key="@($"{_page.Name}?{_query}")" Page="_page" Filters="_filters" />
+}
+else if (_page.Kind == PageKind.Calendar)
+{
+    <CalendarView @key="@($"{_page.Name}?{_query}")" Page="_page" Filters="_filters" />
+}
+else if (_page.Kind == PageKind.Kanban)
+{
+    <KanbanView @key="@($"{_page.Name}?{_query}")" Page="_page" Filters="_filters" />
+}
+else if (_page.Kind == PageKind.Gantt)
+{
+    <GanttView @key="@($"{_page.Name}?{_query}")" Page="_page" Filters="_filters" />
+}
+else if (_page.Kind == PageKind.FactBox)
+{
+    <BbEmpty Title="@_page.Caption" Description="@T("This page is a FactBox: it shows inside the pages that place it, not on its own.")" />
+}
+else if (_notFound)
+{
+    <BbEmpty Title="@T("Row not found")" Description="@T("It may have been deleted, or the address is wrong.")">
+        <BbButton Variant="ButtonVariant.Outline" Href="@(PageRoutes.ListFor(Models.Current, _page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home)">@T("Back to list")</BbButton>
+    </BbEmpty>
+}
+else if (_record is null)
+{
+    <BbSpinner AriaLabel="@T("Loading")" />
+}
+else
+{
+    @* Clave solo por página: al pasar de «new» a la clave recién guardada la ficha sigue montada y no pierde el foco. *@
+    <CardView @key="_page.Name" Page="_page" Record="@_record" Defaults="_filters" />
+}
+
+@code {
+    /// <summary>La dirección legible (todo lo que no sea otra ruta de la app).</summary>
+    [Parameter] public string? Path { get; set; }
+    /// <summary>Dirección antigua: el nombre completo del tipo de la página.</summary>
+    [Parameter] public string? Name { get; set; }
+    /// <summary>Dirección antigua: el SystemId de la fila o «new».</summary>
+    [Parameter] public string? Record { get; set; }
+
+    private PageMetadata? _page;
+    private string? _record;
+    private string _query = string.Empty;
+    private IReadOnlyList<ListFilter> _filters = [];
+    private bool _notFound;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    /// <summary>
+    /// Cambiar solo la query (elegir una vista, atrás entre dos filtros) no cambia los parámetros de la ruta y Blazor no
+    /// vuelve a pasarlos: se resuelve aquí la dirección otra vez para que la lista se monte con los filtros nuevos.
+    /// </summary>
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var relative = Navigation.ToBaseRelativePath(e.Location);
+        var at = relative.IndexOf('?');
+        var path = at < 0 ? relative : relative[..at];
+        var query = at < 0 ? string.Empty : relative[(at + 1)..];
+        if (Name is not null || !string.Equals(path, Path ?? string.Empty, StringComparison.Ordinal) || query == _query)
+            return;
+        _ = InvokeAsync(async () =>
+        {
+            await OnParametersSetAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var model = Models.Current;
+        _query = Navigation.Uri.Contains('?') ? Navigation.Uri[(Navigation.Uri.IndexOf('?') + 1)..] : string.Empty;
+
+        if (Name is not null)
+        {
+            await RedirectLegacyAsync(model);
+            return;
+        }
+
+        if (PageRoutes.MovedTo(model, Path) is { } moved)
+        {
+            PageNav.Replace(moved + (_query.Length > 0 ? "?" + _query : string.Empty));
+            return;
+        }
+
+        var match = PageRoutes.Resolve(model, Path ?? string.Empty);
+        if (match is null)
+        {
+            Inspection.Show(null);
+            _page = null;
+            _record = null;
+            return;
+        }
+        // Una página del centro de administración pedida en un entorno (un enlace antiguo) se abre en /admin, y al revés no hay atajo: se deniega.
+        if (DotFoundry.Runtime.Environments.AdminCenter.IsCenterPage(match.Page.ClrType) && !Session.Current.IsControlPlane)
+        {
+            Navigation.NavigateTo(EnvironmentAddress.Admin((Path ?? string.Empty).TrimStart('/') + (_query.Length > 0 ? "?" + _query : string.Empty)), forceLoad: true);
+            return;
+        }
+        // La ficha que ya se muestra no se desmonta mientras se resuelve la clave (al guardar una fila nueva la dirección cambia).
+        if (!ReferenceEquals(match.Page, _page))
+            _record = null;
+        // La inspección de página ve esta página; la ficha o la lista que se monta debajo añade su registro y sus filtros.
+        if (!ReferenceEquals(match.Page, Inspection.Page))
+            Inspection.Show(match.Page);
+        _page = match.Page;
+        _notFound = false;
+        _filters = PageRoutes.FiltersFrom(_page, Navigation.Uri);
+        if (match.IsNew)
+            _record = PageRoutes.New;
+        else if (match.IsRecord)
+            _record = await ResolveRecordAsync(model, match);
+    }
+
+    /// <summary>La fila que nombra la clave de la dirección; por SystemId (sin clave propia o dirección antigua) se redirige a la clave legible.</summary>
+    private async Task<string?> ResolveRecordAsync(MetadataModel model, PageRoutes.Match match)
+    {
+        if (!Permissions.CanRun(_page!.ClrType) || !Tables.Can(_page.Table, TablePermission.Read))
+            return null;
+        if (PageRoutes.KeyFilters(_page.Table, match.Key) is { } filters)
+        {
+            var page = await Tables.ListAsync(_page.Table, new ListQuery { Filters = filters, Take = 1 }, count: false);
+            if (page.Items.Count > 0)
+                return page.Items[0].SystemId.ToString();
+        }
+        // La fila de una tabla de configuración se crea al abrir su página por primera vez.
+        if (_page.Table.IsSetup && Tables.Can(_page.Table, TablePermission.Insert))
+            return (await Tables.SaveAsync(_page.Table, EntityTools.New(_page.Table), null)).Entity.SystemId.ToString();
+        if (match.Key.Count == 1 && Guid.TryParse(match.Key[0], out var systemId) && await Tables.FindAsync(_page.Table, systemId) is { } record)
+        {
+            if (_page.Table.BusinessKey.Any())
+            {
+                PageNav.Replace(PageRoutes.For(model, _page, record.Entity));
+                return _record;
+            }
+            return systemId.ToString();
+        }
+        _notFound = true;
+        return null;
+    }
+
+    private async Task RedirectLegacyAsync(MetadataModel model)
+    {
+        var page = model.FindPage(Name!);
+        if (page is null)
+            return;
+        _page = page;
+        if (page.Kind != PageKind.Card || Record is null or PageRoutes.New)
+        {
+            PageNav.Replace(PageRoutes.For(model, page));
+            return;
+        }
+        if (Guid.TryParse(Record, out var systemId) && Tables.Can(page.Table, TablePermission.Read) && await Tables.FindAsync(page.Table, systemId) is { } record)
+            PageNav.Replace(PageRoutes.For(model, page, record.Entity));
+        else
+            _notFound = true;
+    }
+}

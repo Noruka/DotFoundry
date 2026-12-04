@@ -1,0 +1,515 @@
+@using Blazor.Diagrams
+@using Blazor.Diagrams.Core.Controls.Default
+@using Blazor.Diagrams.Core.Extensions
+@using Blazor.Diagrams.Core.Geometry
+@using Blazor.Diagrams.Core.Models
+@using Blazor.Diagrams.Core.Models.Base
+@using Blazor.Diagrams.Core.PathGenerators
+@using Blazor.Diagrams.Core.Routers
+@using Blazor.Diagrams.Components
+@using Blazor.Diagrams.Components.Widgets
+@using Blazor.Diagrams.Options
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.Runtime.Diagrams
+@using DotFoundry.UI.Pages.Diagrams
+@using DotFoundry.UI.Services
+@implements IAsyncDisposable
+@inject IMetadataModelProvider Models
+@inject DiagramService Diagrams
+@inject IPermissions Permissions
+@inject PageNavigation Pages
+@inject ToastService Toasts
+@inject PagePanes Panes
+
+@*
+    Página de diagrama (Shiruka, 10/10/2026): las filas de la tabla como nodos de Z.Blazor.Diagrams, cada nodo pintado con
+    Blueprint (EntityNodeWidget) y los enlaces leídos de la tabla de enlaces o del campo padre que declara la DiagramPage.
+    Arrastrar un nodo guarda su posición (por empresa, en dotfoundry.diagram_layout); doble clic navega a su ficha; con
+    Editable() y una tabla de enlaces, arrastrar desde el asa de un nodo seleccionado crea un enlace y Suprimir lo borra.
+    Los FactBoxes siguen al nodo seleccionado. Z.Blazor.Diagrams pone su propia hoja de estilos (style.min.css) para el
+    lienzo y las capas: es la excepción asumida a «solo Blueprint», porque Blueprint no trae diagramas.
+*@
+<div class="flex flex-col gap-5" data-diagram="@Page.Name">
+    @if (!ReadOnly)
+    {
+    <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
+        <Badges>
+            @if (_data is not null)
+            {
+                <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums">@(_data.Nodes.Count == 1 ? T("{0} node", _data.Nodes.Count) : T("{0} nodes", _data.Nodes.Count)) · @(_data.Links.Count == 1 ? T("{0} link", _data.Links.Count) : T("{0} links", _data.Links.Count))</BbBadge>
+                @if (_data.Truncated)
+                {
+                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Nodes.Count, _data.Total)</BbBadge>
+                }
+            }
+        </Badges>
+    </PageHeader>
+
+    <ActionBar Label="@T("{0} actions", Page.Caption)">
+        <ChildContent>
+            <ActionGroup Name="node" Position="10" Visible="@(_card is not null || _canDelete)">
+                @if (_card is not null)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open-node">
+                        <LucideIcon Name="file-text" Size="16" />
+                        @T("Open")
+                    </BbButton>
+                }
+                @if (_canDelete)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelectedLinksAsync" Disabled="@(_busy || !_diagram.Links.Any(l => l.Selected))" Class="text-destructive hover:text-destructive" data-action="delete-link">
+                        <LucideIcon Name="unlink" Size="16" />
+                        @T("Delete link")
+                    </BbButton>
+                }
+            </ActionGroup>
+            <ActionGroup Name="canvas" Position="20">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="FitAll" Disabled="@(_busy || _data is null || _data.Nodes.Count == 0)" data-action="fit">
+                    <LucideIcon Name="maximize" Size="16" />
+                    @T("Fit")
+                </BbButton>
+                @if (Diagram.Canvas.Movable)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ArrangeAsync" Disabled="@(_busy || _data is null || _data.Nodes.Count == 0)" data-action="arrange">
+                        <LucideIcon Name="layout-grid" Size="16" />
+                        @T("Arrange")
+                    </BbButton>
+                }
+            </ActionGroup>
+            <PageActions Page="Page" Position="30" Target="@CurrentTarget()" Disabled="_busy" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+        </ChildContent>
+        <Trailing>
+            @if (_current is not null)
+            {
+                <BbBadge Variant="BadgeVariant.Secondary" data-current-node>@FieldDisplay.Key(Page.Table, _current)</BbBadge>
+            }
+            @if (_data?.CanEditLinks == true || _canDelete)
+            {
+                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="pencil" Size="12" /> @T("Links editable")</BbBadge>
+            }
+            <BbTooltip>
+                <BbTooltipTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
+                        <LucideIcon Name="refresh-cw" Size="16" />
+                    </BbButton>
+                </BbTooltipTrigger>
+                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
+            </BbTooltip>
+            @if (HasFactBoxes)
+            {
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
+                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
+                </BbTooltip>
+            }
+        </Trailing>
+    </ActionBar>
+    }
+
+    @if (_error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null">
+            <BbAlertTitle>@T("The diagram could not be updated")</BbAlertTitle>
+            <BbAlertDescription>@_error</BbAlertDescription>
+        </BbAlert>
+    }
+
+    <div class="flex items-start gap-5">
+        <BbCard Class="min-w-0 flex-1 overflow-hidden">
+            @if (_data is null)
+            {
+                <BbCardContent Class="flex h-[calc(100vh-18rem)] min-h-96 items-center justify-center">
+                    <BbSpinner AriaLabel="@T("Loading")" />
+                </BbCardContent>
+            }
+            else if (_data.Nodes.Count == 0)
+            {
+                <BbCardContent Class="flex h-[calc(100vh-18rem)] min-h-96 items-center justify-center">
+                    <BbEmpty Size="EmptySize.Small" Title="@T("No {0} yet", Page.Table.Caption.ToLower(System.Globalization.CultureInfo.CurrentCulture))" Description="@T("The diagram shows the rows of the table as nodes; there are none to show.")" />
+                </BbCardContent>
+            }
+            else
+            {
+                @* El lienzo ocupa el alto disponible; Z.Blazor.Diagrams lo llena (width/height 100% en su hoja de estilos). *@
+                <BbCardContent Class="@(ReadOnly ? "h-[calc(100vh-2rem)] min-h-96 p-0" : "h-[calc(100vh-18rem)] min-h-96 p-0")">
+                    <CascadingValue Value="_diagram" IsFixed="true">
+                        <DiagramCanvas>
+                            <Widgets>
+                                @if (Diagram.Canvas.MultiSelect)
+                                {
+                                    <SelectionBoxWidget />
+                                }
+                            </Widgets>
+                        </DiagramCanvas>
+                    </CascadingValue>
+                </BbCardContent>
+            }
+        </BbCard>
+        @if (HasFactBoxes)
+        {
+            <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
+                <FactBoxArea Host="Page" Record="_current" />
+            </SidePane>
+        }
+    </div>
+</div>
+
+@code {
+    private BlazorDiagram _diagram = null!;
+
+    private DiagramData? _data;
+    private PageMetadata? _card;
+    private PageMetadata? _linkCard;
+    private TableEntity? _current;
+    private bool _busy;
+    private string? _error;
+    private bool _factBoxOpen;
+    private bool _fitted;
+    /// <summary>Si el usuario puede borrar enlaces (la página lo permite y tiene permiso de borrar en la tabla de enlaces).</summary>
+    private bool _canDelete;
+
+    /// <summary>Posiciones cambiadas por el usuario pendientes de guardar; se escriben juntas medio segundo después del último movimiento.</summary>
+    private readonly Dictionary<Guid, DiagramPoint> _dirty = [];
+    private CancellationTokenSource? _saveDelay;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    /// <summary>Filtros con los que se abre el diagrama (desde una acción); se suman a los fijos de la página.</summary>
+    [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
+
+    private DiagramLayout Diagram => Page.Layout.Diagram!;
+    private bool HasFactBoxes => !ReadOnly && PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions);
+
+    /// <summary>
+    /// Solo para mirar (incrustado, 13/11/2026): sin cabecera ni barra de acciones, los nodos no se mueven y el doble clic
+    /// no navega. Los permisos del circuito ya impiden crear o borrar enlaces.
+    /// </summary>
+    [Parameter] public bool ReadOnly { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _card = PageRoutes.CardFor(Models.Current, Page);
+        _linkCard = Diagram.Links?.CardPageType is { } linkCardType ? Models.Current.FindPage(linkCardType.FullName!) : null;
+        _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
+
+        var canvas = Diagram.Canvas;
+        _diagram = new BlazorDiagram(new BlazorDiagramOptions
+        {
+            AllowMultiSelection = canvas.MultiSelect,
+            Zoom = { Enabled = canvas.Zoomable, Minimum = canvas.MinZoom, Maximum = canvas.MaxZoom },
+            // Los colores salen de las variables del tema (theme.css), así el diagrama sigue al modo claro y oscuro.
+            Links = { DefaultColor = "var(--muted-foreground)", DefaultSelectedColor = "var(--primary)", RequireTarget = true },
+        });
+        _diagram.RegisterComponent<EntityNodeModel, EntityNodeWidget>();
+        _diagram.RegisterComponent<LinkLabelModel, LinkLabelWidget>();
+        _diagram.Options.Links.Factory = (diagram, source, target) => new EntityLinkModel(new Blazor.Diagrams.Core.Anchors.ShapeIntersectionAnchor((NodeModel)source), target);
+        // Suprimir nunca borra un nodo (sería borrar la fila); un enlace solo si el diagrama es editable, y se borra antes en la tabla.
+        _diagram.Options.Constraints.ShouldDeleteNode = _ => ValueTask.FromResult(false);
+        _diagram.Options.Constraints.ShouldDeleteLink = link => new ValueTask<bool>(TryRemoveLinkAsync(link));
+        _diagram.SelectionChanged += OnSelectionChanged;
+        _diagram.PointerDoubleClick += OnDoubleClick;
+        _diagram.ContainerChanged += TryFit;
+        _diagram.Links.Added += OnLinkAdded;
+    }
+
+    protected override Task OnParametersSetAsync() => _data is null ? LoadAsync() : Task.CompletedTask;
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var data = await Diagrams.LoadAsync(Page, Filters);
+            Build(data);
+            _data = data;
+        }
+        catch (Exception ex) when (ex is PlatformException or ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex.Message;
+            _data ??= new DiagramData([], [], 0, false, false);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Vuelca los datos en el modelo del diagrama: un nodo por fila (en su posición guardada o la calculada) y un enlace por
+    /// fila de enlace. Los nodos que ya existían se actualizan en su sitio (quitarlos y volverlos a crear dejaba observadores
+    /// de tamaño huérfanos en el navegador y perdía la selección); solo se crean los nuevos y se quitan los que ya no están.
+    /// </summary>
+    private void Build(DiagramData data)
+    {
+        var existing = _diagram.Nodes.OfType<EntityNodeModel>().ToDictionary(n => n.Entity.SystemId);
+        var nodes = new Dictionary<Guid, EntityNodeModel>();
+        var changed = false;
+        _diagram.Batch(() =>
+        {
+            _diagram.Links.Clear();
+            foreach (var node in data.Nodes)
+            {
+                var point = data.Positions[node.Entity.SystemId];
+                var position = new Point(node.Saved?.X ?? point.X, node.Saved?.Y ?? point.Y);
+                if (existing.Remove(node.Entity.SystemId, out var model))
+                {
+                    model.Update(node.Entity, position);
+                }
+                else
+                {
+                    changed = true;
+                    model = new EntityNodeModel(Page, node.Entity, position) { Locked = ReadOnly || !Diagram.Canvas.Movable };
+                    model.Moved += OnMoved;
+                    model.SizeChanged += _ => TryFit();
+                    _diagram.Nodes.Add(model);
+                    if (data.CanEditLinks)
+                        _diagram.Controls.AddFor(model).Add(new DragNewLinkControl(1, 0.5, offsetX: 10));
+                }
+                nodes[node.Entity.SystemId] = model;
+            }
+            if (existing.Count > 0)
+            {
+                changed = true;
+                _diagram.Nodes.Remove(existing.Values.ToList());
+            }
+            foreach (var link in data.Links)
+            {
+                if (!nodes.TryGetValue(link.From, out var from) || !nodes.TryGetValue(link.To, out var to)) continue;
+                _diagram.Links.Add(Decorate(new EntityLinkModel(from, to, link.Entity), link.Label));
+            }
+        });
+        _canDelete = data.CanDeleteLinks;
+        _current = _current is { } current && nodes.TryGetValue(current.SystemId, out var keep) ? keep.Entity : null;
+        if (changed) _fitted = false;
+        TryFit();
+    }
+
+    /// <summary>Aspecto de una flecha según la declaración de la página: trazado, puntas, grosor, etiqueta y color por el estilo de un campo.</summary>
+    private EntityLinkModel Decorate(EntityLinkModel link, string? label)
+    {
+        var layout = Diagram.Links;
+        var line = layout?.Line ?? DiagramLine.Orthogonal;
+        link.Router = line == DiagramLine.Orthogonal ? new OrthogonalRouter() : new NormalRouter();
+        link.PathGenerator = line == DiagramLine.Curved ? new SmoothPathGenerator() : new StraightPathGenerator();
+        var arrows = layout?.Arrows ?? DiagramArrows.Forward;
+        link.TargetMarker = arrows != DiagramArrows.None ? LinkMarker.Arrow : null;
+        link.SourceMarker = arrows == DiagramArrows.Both ? LinkMarker.Arrow : null;
+        link.Width = layout?.Width ?? 2;
+        if (layout?.Style is { } styleProperty && link.Entity is { } row && Diagrams.LinkTable(Page) is { } linkTable)
+            link.Color = DiagramStyles.Color(DiagramStyles.StyleOf(linkTable.Field(styleProperty).GetValue(row)));
+        link.Labels.Clear();
+        if (!string.IsNullOrEmpty(label) && (layout?.ShowLabels ?? true))
+            link.AddLabel(label);
+        return link;
+    }
+
+    /// <summary>Encuadra el diagrama una vez, cuando el lienzo y los nodos ya tienen tamaño (llega por JS tras el primer pintado).</summary>
+    private void TryFit()
+    {
+        if (_fitted || _diagram.Container is null || _diagram.Nodes.Count == 0 || _diagram.Nodes.Any(n => n.Size is null)) return;
+        _fitted = true;
+        FitAll();
+    }
+
+    /// <summary>
+    /// Encuadra todos los nodos (no solo los seleccionados, como hace <c>ZoomToFit</c> de la librería) sin ampliar por encima
+    /// del tamaño natural: reduce el zoom si no caben y centra el conjunto en el lienzo.
+    /// </summary>
+    private void FitAll()
+    {
+        if (_diagram.Container is not { } container || _diagram.Nodes.Count == 0) return;
+        var bounds = _diagram.Nodes.GetBounds();
+        var margin = Diagram.Canvas.Margin;
+        var zoom = Diagram.Canvas.Zoom == DiagramZoom.Natural || !Diagram.Canvas.Zoomable
+            ? 1
+            : Math.Max(_diagram.Options.Zoom.Minimum, Math.Min(1, Math.Min(container.Width / (bounds.Width + 2 * margin), container.Height / (bounds.Height + 2 * margin))));
+        _diagram.Batch(() =>
+        {
+            _diagram.SetZoom(zoom);
+            _diagram.SetPan((container.Width - bounds.Width * zoom) / 2 - bounds.Left * zoom, (container.Height - bounds.Height * zoom) / 2 - bounds.Top * zoom);
+        });
+    }
+
+    // ---- Selección, apertura y FactBoxes ----
+
+    private void OnSelectionChanged(SelectableModel model)
+    {
+        if (model is EntityNodeModel node && node.Selected)
+            _current = node.Entity;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnDoubleClick(Model? model, Blazor.Diagrams.Core.Events.PointerEventArgs e)
+    {
+        if (ReadOnly) return;
+        switch (model)
+        {
+            case EntityNodeModel node when _card is not null:
+                _current = node.Entity;
+                Pages.OpenRecord(_card, node.Entity);
+                break;
+            case EntityLinkModel { Entity: { } row } when _linkCard is not null:
+                Pages.OpenRecord(_linkCard, row);
+                break;
+        }
+    }
+
+    private void OpenCurrent()
+    {
+        if (_current is not null && _card is not null)
+            Pages.OpenRecord(_card, _current);
+    }
+
+    private void ToggleFactBox()
+    {
+        _factBoxOpen = !_factBoxOpen;
+        Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
+    }
+
+    /// <summary>Las acciones de la página corren sobre los nodos seleccionados (o sobre el nodo en curso).</summary>
+    private ActionTarget CurrentTarget()
+    {
+        var ids = _diagram.Nodes.OfType<EntityNodeModel>().Where(n => n.Selected).Select(n => n.Entity.SystemId).ToList();
+        if (ids.Count == 0 && _current is not null) ids.Add(_current.SystemId);
+        return ActionTarget.Rows(Page.Table, ids);
+    }
+
+    private async Task OnActionExecuted(ActionOutcome outcome)
+    {
+        _error = null;
+        await LoadAsync();
+    }
+
+    // ---- Posiciones ----
+
+    private void OnMoved(MovableModel model)
+    {
+        if (model is not EntityNodeModel node) return;
+        _dirty[node.Entity.SystemId] = new DiagramPoint(Math.Round(node.Position.X), Math.Round(node.Position.Y));
+        _saveDelay?.Cancel();
+        _saveDelay = new CancellationTokenSource();
+        var token = _saveDelay.Token;
+        _ = Task.Delay(500, token).ContinueWith(_ => InvokeAsync(SavePositionsAsync), TaskContinuationOptions.OnlyOnRanToCompletion);
+    }
+
+    private async Task SavePositionsAsync()
+    {
+        if (_dirty.Count == 0) return;
+        var pending = new Dictionary<Guid, DiagramPoint>(_dirty);
+        _dirty.Clear();
+        try
+        {
+            await Diagrams.SavePositionsAsync(Page, pending);
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex.Message;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Olvida las posiciones guardadas y vuelve a colocar los nodos con el algoritmo de la página.</summary>
+    private async Task ArrangeAsync()
+    {
+        _busy = true;
+        try
+        {
+            _saveDelay?.Cancel();
+            _dirty.Clear();
+            await Diagrams.ResetPositionsAsync(Page);
+            var data = await Diagrams.LoadAsync(Page, Filters);
+            _fitted = false;
+            Build(data);
+            _data = data;
+            Toasts.Success(T("The nodes were arranged again."), Page.Caption);
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // ---- Enlaces editables ----
+
+    /// <summary>Un enlace que el usuario empieza a arrastrar: cuando suelta sobre otro nodo se guarda en la tabla de enlaces.</summary>
+    private void OnLinkAdded(BaseLinkModel link)
+    {
+        if (link is EntityLinkModel { Entity: null } pending && pending.SourceNode is not null)
+            link.TargetAttached += l => _ = InvokeAsync(() => CommitLinkAsync((EntityLinkModel)l));
+    }
+
+    private async Task CommitLinkAsync(EntityLinkModel link)
+    {
+        var from = link.SourceNode;
+        var to = link.TargetNode;
+        if (from is null || to is null || from == to || _data?.CanEditLinks != true)
+        {
+            _diagram.Links.Remove(link);
+            return;
+        }
+        try
+        {
+            var row = await Diagrams.AddLinkAsync(Page, from.Entity, to.Entity);
+            _diagram.Links.Remove(link);
+            var label = Diagram.Links?.Label is { } labelProperty ? FieldDisplay.Text(Diagrams.LinkTable(Page)!.Field(labelProperty).GetValue(row)) : null;
+            _diagram.Links.Add(Decorate(new EntityLinkModel(from, to, row), label));
+            _data = _data! with { Links = [.. _data.Links, new DiagramLink(row, from.Entity.SystemId, to.Entity.SystemId, label)] };
+            Toasts.Success(T("Link created."), Page.Caption);
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _diagram.Links.Remove(link);
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>Borra la fila de enlace antes de quitar la flecha; si no se puede, la flecha se queda y el error se muestra.</summary>
+    private async Task<bool> TryRemoveLinkAsync(BaseLinkModel link)
+    {
+        if (link is not EntityLinkModel { Entity: { } row } || !_canDelete || _data is null) return false;
+        try
+        {
+            await Diagrams.RemoveLinkAsync(Page, row.SystemId);
+            _data = _data with { Links = [.. _data.Links.Where(l => l.Entity?.SystemId != row.SystemId)] };
+            await InvokeAsync(StateHasChanged);
+            return true;
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            await InvokeAsync(StateHasChanged);
+            return false;
+        }
+    }
+
+    private async Task DeleteSelectedLinksAsync()
+    {
+        foreach (var link in _diagram.Links.Where(l => l.Selected).ToList())
+        {
+            if (await TryRemoveLinkAsync(link))
+                _diagram.Links.Remove(link);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _diagram.SelectionChanged -= OnSelectionChanged;
+        _diagram.PointerDoubleClick -= OnDoubleClick;
+        _diagram.ContainerChanged -= TryFit;
+        _diagram.Links.Added -= OnLinkAdded;
+        _saveDelay?.Cancel();
+        // Lo movido en el último medio segundo se guarda al salir.
+        if (_dirty.Count > 0)
+            await SavePositionsAsync();
+    }
+}

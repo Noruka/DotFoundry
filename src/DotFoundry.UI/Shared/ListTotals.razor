@@ -1,0 +1,75 @@
+@using System.Globalization
+@*
+    Barra de totales bajo una lista (13/11/2026): un
+    BbItem por columna con Total() (la suma, la media, el mínimo o el máximo de todas las filas que cumplen los filtros,
+    calculados en SQL) y, si la página lo pide con ShowCount(), el recuento. Con filas marcadas, debajo de cada total va el
+    de la selección. Solo se pinta si la página declara algún total.
+*@
+@if (Totals.Count > 0 || Count is not null)
+{
+    <div class="flex flex-wrap items-center justify-end gap-x-8 gap-y-1 border-t px-4 py-2" data-totals>
+        @if (Count is { } count)
+        {
+            <BbItem Size="ItemSize.Sm" Class="p-0" data-total="count">
+                <BbItemContent Class="items-end gap-0">
+                    <BbItemDescription>@T("Rows")</BbItemDescription>
+                    <BbItemTitle Class="tabular-nums">@(count < 0 ? "…" : count.ToString("N0", CultureInfo.CurrentCulture))</BbItemTitle>
+                    @if (SelectedCount is { } selected)
+                    {
+                        <BbItemDescription Class="tabular-nums" data-selected>@T("Selected: {0}", selected.ToString("N0", CultureInfo.CurrentCulture))</BbItemDescription>
+                    }
+                </BbItemContent>
+            </BbItem>
+        }
+        @for (var i = 0; i < Totals.Count; i++)
+        {
+            var total = Totals[i];
+            var value = i < Values.Count ? Values[i] : null;
+            var selected = Selection is not null && i < Selection.Count ? Selection[i] : null;
+            <BbItem @key="total.Field.Key" Size="ItemSize.Sm" Class="p-0" data-total="@total.Field.Key">
+                <BbItemContent Class="items-end gap-0">
+                    <BbItemDescription>@Label(total)</BbItemDescription>
+                    <BbItemTitle Class="tabular-nums">@(Loading ? "…" : Format(total, value))</BbItemTitle>
+                    @if (Selection is not null)
+                    {
+                        <BbItemDescription Class="tabular-nums" data-selected>@T("Selected: {0}", Format(total, selected))</BbItemDescription>
+                    }
+                </BbItemContent>
+            </BbItem>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Una columna con total: su campo, cómo se resume y cómo se pinta.</summary>
+    public sealed record Total(FieldMetadata Field, PageFieldLayout Column, string Caption)
+    {
+        public TotalKind Kind => Column.Total ?? TotalKind.Sum;
+    }
+
+    [Parameter, EditorRequired] public IReadOnlyList<Total> Totals { get; set; } = [];
+    /// <summary>Los totales del filtro, en el orden de <see cref="Totals"/>.</summary>
+    [Parameter] public IReadOnlyList<decimal?> Values { get; set; } = [];
+    /// <summary>Los de las filas marcadas, o null si no hay selección (o es «todas las que coinciden», que es el filtro).</summary>
+    [Parameter] public IReadOnlyList<decimal?>? Selection { get; set; }
+    /// <summary>El recuento (ShowCount); null, no se muestra; negativo, aún contando.</summary>
+    [Parameter] public int? Count { get; set; }
+    [Parameter] public int? SelectedCount { get; set; }
+    [Parameter] public bool Loading { get; set; }
+
+    private string Label(Total total) => total.Kind switch
+    {
+        TotalKind.Average => T("Average {0}", total.Caption),
+        TotalKind.Min => T("Minimum {0}", total.Caption),
+        TotalKind.Max => T("Maximum {0}", total.Caption),
+        _ => total.Caption,
+    };
+
+    /// <summary>Con el formato de la columna; si no tiene, enteros sin decimales (salvo la media) y el resto con dos.</summary>
+    private static string Format(Total total, decimal? value)
+    {
+        if (value is null) return "—";
+        var integer = FieldControls.IsInteger(FieldControls.Underlying(total.Field.ClrType)) && total.Kind != TotalKind.Average;
+        return value.Value.ToString(total.Column.Format ?? (integer ? "N0" : "N2"), CultureInfo.CurrentCulture);
+    }
+}

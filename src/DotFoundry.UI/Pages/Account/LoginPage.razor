@@ -1,0 +1,264 @@
+@page "/account/login"
+@attribute [PlatformPage]
+@attribute [AllowAnonymous]
+@layout AccountLayout
+@using Microsoft.AspNetCore.Identity
+@using DotFoundry.Security.Model
+@using DotFoundry.Security.Endpoints
+@using DotFoundry.Security.Services
+@inject SignInManager<AppUser> SignIn
+@inject UserManager<AppUser> Users
+@inject LoginTickets Tickets
+@inject NavigationManager Navigation
+@inject DotFoundry.Security.PlatformIdentityOptions Identity
+@inject AccountSecurity Accounts
+@inject LoginThrottle Throttle
+@inject DotFoundry.UI.Services.VisitorAddress Visitor
+
+@*
+    Inicio de sesión con usuario y contraseña locales (ASP.NET Core Identity). La pantalla es interactiva, así que no
+    puede escribir la cookie: comprueba la contraseña, pide un ticket de un solo uso y navega con recarga completa a
+    /account/signin, que emite la cookie y vuelve a la página pedida (returnUrl). Diez intentos fallidos bloquean la
+    cuenta cinco minutos.
+    Con inicio de sesión externo (el Hub o el modo Oidc, 26/11/2026) no hay contraseñas: la pantalla solo se ve al salir o
+    cuando no se pudo entrar (failed=DF0361…), con el motivo y el botón para volver a intentarlo en el proveedor.
+*@
+<PageTitle>@T("Sign in")</PageTitle>
+
+@if (Identity.ExternalSignIn)
+{
+    <BbCard>
+        <BbCardHeader>
+            <BbCardTitle>@T("Sign in")</BbCardTitle>
+            <BbCardDescription>@T("You sign in with {0}.", Identity.ProviderName)</BbCardDescription>
+        </BbCardHeader>
+        @if (Failed is not null)
+        {
+            <BbCardContent>
+                <BbAlert Variant="AlertVariant.Danger">
+                    <BbAlertTitle>@T("Could not sign in")</BbAlertTitle>
+                    <BbAlertDescription>@FailureText</BbAlertDescription>
+                </BbAlert>
+            </BbCardContent>
+        }
+        <BbCardFooter>
+            <BbButton OnClick="ChallengeExternal" Class="w-full">
+                <LucideIcon Name="log-in" Size="16" />
+                @(Failed is null ? T("Sign in with {0}", Identity.ProviderName) : T("Try again"))
+            </BbButton>
+        </BbCardFooter>
+    </BbCard>
+}
+else
+{
+    <BbCard>
+        <BbCardHeader>
+            <BbCardTitle>@T("Sign in")</BbCardTitle>
+            <BbCardDescription>@T("Use the email and password an administrator gave you.")</BbCardDescription>
+        </BbCardHeader>
+        <BbCardContent>
+            <div class="flex flex-col gap-4">
+                @if (_error is not null)
+                {
+                    <BbAlert Variant="AlertVariant.Danger">
+                        <BbAlertTitle>@T("Could not sign in")</BbAlertTitle>
+                        <BbAlertDescription>@_error</BbAlertDescription>
+                    </BbAlert>
+                }
+                @if (Expired is not null && _error is null)
+                {
+                    <BbAlert Variant="AlertVariant.Warning">
+                        <BbAlertTitle>@T("Please sign in again")</BbAlertTitle>
+                        <BbAlertDescription>@T("The sign-in link expired before it could be used.")</BbAlertDescription>
+                    </BbAlert>
+                }
+                @if (_step == Step.Credentials)
+                {
+                    <BbFormFieldInput TValue="string" @bind-Value="_email" Label="@T("Email")" Type="InputType.Email" Placeholder="you@example.com" Name="email" UpdateTiming="UpdateTiming.Immediate" autocomplete="username" data-autofocus />
+                    <BbFormFieldInput TValue="string" @bind-Value="_password" Label="@T("Password")" Type="InputType.Password" Name="password" UpdateTiming="UpdateTiming.Immediate" autocomplete="current-password" @onkeydown="OnKeyDown" />
+                    <BbFormFieldCheckbox @bind-Checked="_remember" Label="@T("Keep me signed in on this device")" />
+                }
+                else if (_step == Step.TwoFactor)
+                {
+                    <BbFormFieldInput TValue="string" @bind-Value="_code" Label="@T("Verification code")" Name="code" UpdateTiming="UpdateTiming.Immediate"
+                                      HelperText="@T("The 6-digit code of your authenticator app, or one of your recovery codes.")"
+                                      autocomplete="one-time-code" inputmode="numeric" data-autofocus @onkeydown="OnKeyDown" />
+                }
+                else
+                {
+                    <BbAlert>
+                        <BbAlertTitle>@T("Choose your own password")</BbAlertTitle>
+                        <BbAlertDescription>@T("An administrator set your current password. Choose a new one of at least {0} characters to continue.", 12)</BbAlertDescription>
+                    </BbAlert>
+                    <BbFormFieldInput TValue="string" @bind-Value="_newPassword" Label="@T("New password")" Type="InputType.Password" Name="new-password" UpdateTiming="UpdateTiming.Immediate" autocomplete="new-password" data-autofocus />
+                    <BbFormFieldInput TValue="string" @bind-Value="_confirm" Label="@T("Repeat the new password")" Type="InputType.Password" Name="confirm-password" UpdateTiming="UpdateTiming.Immediate" autocomplete="new-password" @onkeydown="OnKeyDown" />
+                }
+            </div>
+        </BbCardContent>
+        <BbCardFooter>
+            <BbButton OnClick="SubmitAsync" Disabled="_busy" Class="w-full">
+                @if (_busy)
+                {
+                    <BbSpinner Size="SpinnerSize.Small" />
+                }
+                else
+                {
+                    <LucideIcon Name="log-in" Size="16" />
+                }
+                @(_step == Step.NewPassword ? T("Change password and sign in") : _step == Step.TwoFactor ? T("Verify") : T("Sign in"))
+            </BbButton>
+        </BbCardFooter>
+    </BbCard>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "expired")] public string? Expired { get; set; }
+    [SupplyParameterFromQuery(Name = "failed")] public string? Failed { get; set; }
+
+    /// <summary>Por qué no se pudo entrar con el proveedor externo.</summary>
+    private string FailureText => Failed switch
+    {
+        IdentityErrors.UserNotAllowed => T("Your account cannot use this platform yet: ask an administrator to add you with this e-mail. ({0})", Failed),
+        IdentityErrors.SubjectConflict => T("Your e-mail is linked to another sign-in, or the provider did not send an identifier and a verified e-mail. Ask an administrator. ({0})", Failed),
+        IdentityErrors.ProviderUnavailable => T("{0} did not answer or the sign-in could not be completed. Try again in a moment. ({1})", Identity.ProviderName, Failed),
+        _ => T("The sign-in could not be completed. Try again in a moment."),
+    };
+
+    private void ChallengeExternal()
+        => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?returnUrl={Uri.EscapeDataString(SecurityEndpoints.Local(ReturnUrl))}", forceLoad: true);
+
+    private enum Step { Credentials, TwoFactor, NewPassword }
+
+    private string? _email;
+    private string? _password;
+    private string? _code;
+    private string? _newPassword;
+    private string? _confirm;
+    private bool _remember;
+    private bool _busy;
+    private string? _error;
+    private Step _step;
+    private AppUser? _user;
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Enter" ? SubmitAsync() : Task.CompletedTask;
+
+    private async Task SubmitAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (!Throttle.IsAllowed(Visitor.Address))
+            {
+                _error = T("Too many failed attempts from this address. Try again in a few minutes. ({0})", AuthenticationErrors.TooManyAttempts);
+                return;
+            }
+            switch (_step)
+            {
+                case Step.Credentials: await CredentialsAsync(); break;
+                case Step.TwoFactor: await TwoFactorAsync(); break;
+                default: await NewPasswordAsync(); break;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CredentialsAsync()
+    {
+        var user = string.IsNullOrWhiteSpace(_email) ? null : await Users.FindByEmailAsync(_email.Trim());
+        var result = user is null ? Microsoft.AspNetCore.Identity.SignInResult.Failed : await SignIn.CheckPasswordSignInAsync(user, _password ?? string.Empty, lockoutOnFailure: true);
+        if (result.IsLockedOut)
+        {
+            Throttle.Failed(Visitor.Address);
+            _error = T("Too many failed attempts. The account is locked for a few minutes.");
+            return;
+        }
+        if (!result.Succeeded)
+        {
+            Throttle.Failed(Visitor.Address);
+            _error = T("The email or the password is not right.");
+            return;
+        }
+        _user = user!;
+        await NextAsync();
+    }
+
+    private async Task TwoFactorAsync()
+    {
+        if (_user is null || await Users.IsLockedOutAsync(_user))
+        {
+            Restart();
+            return;
+        }
+        if (!await Accounts.VerifyTwoFactorAsync(_user, _code))
+        {
+            Throttle.Failed(Visitor.Address);
+            await Users.AccessFailedAsync(_user);
+            _error = T("The code is not right. ({0})", AuthenticationErrors.InvalidTwoFactorCode);
+            return;
+        }
+        await Users.ResetAccessFailedCountAsync(_user);
+        await NextAsync(twoFactorDone: true);
+    }
+
+    private async Task NewPasswordAsync()
+    {
+        if (_user is null)
+        {
+            Restart();
+            return;
+        }
+        if (_newPassword != _confirm)
+        {
+            _error = T("The two passwords are not the same.");
+            return;
+        }
+        if (_newPassword == _password)
+        {
+            _error = T("The new password has to be different from the one an administrator set.");
+            return;
+        }
+        var changed = await Users.ChangePasswordAsync(_user, _password ?? string.Empty, _newPassword ?? string.Empty);
+        if (!changed.Succeeded)
+        {
+            _error = string.Join(" ", changed.Errors.Select(e => e.Description));
+            return;
+        }
+        await Accounts.PasswordChangedAsync(_user);
+        Finish();
+    }
+
+    /// <summary>Lo que falta después de la contraseña: el código, la contraseña nueva o, si nada, entrar.</summary>
+    private async Task NextAsync(bool twoFactorDone = false)
+    {
+        if (!twoFactorDone && await Users.GetTwoFactorEnabledAsync(_user!))
+        {
+            _step = Step.TwoFactor;
+            return;
+        }
+        if (await Accounts.MustChangePasswordAsync(_user!))
+        {
+            _step = Step.NewPassword;
+            return;
+        }
+        Finish();
+    }
+
+    private void Restart()
+    {
+        _step = Step.Credentials;
+        _user = null;
+        _error = T("Please sign in again.");
+    }
+
+    private void Finish()
+    {
+        var ticket = Tickets.Issue(LoginTickets.SignIn, _user!.Id, _remember);
+        Navigation.NavigateTo($"{SecurityEndpoints.SignInPath}?ticket={Uri.EscapeDataString(ticket)}&returnUrl={Uri.EscapeDataString(SecurityEndpoints.Local(ReturnUrl))}", forceLoad: true);
+    }
+}

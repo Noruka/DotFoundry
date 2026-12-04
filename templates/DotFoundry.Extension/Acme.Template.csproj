@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- El id del paquete es el id de la extensión: la plataforma los compara al validar. -->
+    <PackageId>acme.template</PackageId>
+    <Version>EXTENSION_VERSION</Version>
+    <Authors>EXTENSION_PUBLISHER</Authors>
+    <Description>EXTENSION_DESCRIPTION</Description>
+    <!-- La etiqueta con la que las galerías públicas (nuget.org) listan las extensiones: Extension gallery busca tags:dotfoundry-extension. -->
+    <PackageTags>dotfoundry-extension</PackageTags>
+    <IsPackable>true</IsPackable>
+    <!-- dotnet build deja también el .nupkg en bin/<configuración> (las pruebas del paquete lo buscan ahí); dotnet pack sigue funcionando. -->
+    <GeneratePackageOnBuild Condition="'$(_IsPacking)' != 'true'">true</GeneratePackageOnBuild>
+    <!--#if (tests) -->
+    <!-- El proyecto de pruebas vive dentro de esta carpeta, pero no es parte de la extensión. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Acme.Template.Tests/**</DefaultItemExcludes>
+    <!--#endif -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DotFoundry.Sdk" Version="DOTFOUNDRY_VERSION" />
+  </ItemGroup>
+</Project>

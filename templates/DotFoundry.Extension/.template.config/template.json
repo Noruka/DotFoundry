@@ -1,0 +1,107 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "DotFoundry",
+  "classifications": [ "DotFoundry", "Extension", "Library" ],
+  "identity": "DotFoundry.Extension",
+  "name": "DotFoundry extension",
+  "shortName": "dotfoundry-extension",
+  "description": "Una extensión de DotFoundry: dos tablas relacionadas con un campo calculado, sus listas y sus fichas (--sample false para empezar vacía). dotnet pack produce el .nupkg que se sube en Extensions; con su proyecto de pruebas sobre DotFoundry.Testing (--tests false para quitarlo). El asistente dotnet dotfoundry new pregunta todo esto.",
+  "tags": { "language": "C#", "type": "project" },
+  "sourceName": "Acme.Template",
+  "preferNameDirectory": true,
+  "symbols": {
+    "id": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "",
+      "description": "Id de la extensión y del paquete (minúsculas). Por defecto, el nombre en minúsculas."
+    },
+    "defaultId": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": { "source": "name", "toLower": true }
+    },
+    "extensionId": {
+      "type": "generated",
+      "generator": "coalesce",
+      "parameters": { "sourceVariableName": "id", "fallbackVariableName": "defaultId" },
+      "replaces": "acme.template"
+    },
+    "displayName": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "",
+      "description": "Nombre visible de la extensión. Por defecto, el nombre del proyecto."
+    },
+    "extensionName": {
+      "type": "generated",
+      "generator": "coalesce",
+      "parameters": { "sourceVariableName": "displayName", "fallbackVariableName": "name" },
+      "replaces": "EXTENSION_DISPLAY_NAME"
+    },
+    "publisher": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "",
+      "description": "Editor de la extensión (Authors del paquete). Por defecto, la primera parte del nombre (Acme en Acme.Sales)."
+    },
+    "defaultPublisher": {
+      "type": "generated",
+      "generator": "regex",
+      "parameters": {
+        "source": "name",
+        "steps": [ { "regex": "^([^.]+).*$", "replacement": "$1" } ]
+      }
+    },
+    "extensionPublisher": {
+      "type": "generated",
+      "generator": "coalesce",
+      "parameters": { "sourceVariableName": "publisher", "fallbackVariableName": "defaultPublisher" },
+      "replaces": "EXTENSION_PUBLISHER"
+    },
+    "extensionVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "1.0.0",
+      "description": "Versión de la extensión (mayor.menor.revisión).",
+      "replaces": "EXTENSION_VERSION"
+    },
+    "description": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "Extensión de DotFoundry.",
+      "description": "Descripción del paquete.",
+      "replaces": "EXTENSION_DESCRIPTION"
+    },
+    "dotfoundryVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "0.1.0",
+      "description": "Versión del paquete DotFoundry.Sdk que se referencia.",
+      "replaces": "DOTFOUNDRY_VERSION"
+    },
+    "sample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Añade las tablas y páginas de ejemplo (productos y categorías). Con false, la extensión empieza vacía."
+    },
+    "tests": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Añade el proyecto de pruebas (DotFoundry.Testing + xUnit v3) en la carpeta <nombre>.Tests."
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        { "condition": "(!tests)", "exclude": [ "Acme.Template.Tests/**", "global.json" ] },
+        {
+          "condition": "(!sample)",
+          "exclude": [ "Item.cs", "ItemCategory.cs", "ItemPages.cs", "Translations/**", "Acme.Template.Tests/ItemTests.cs" ]
+        }
+      ]
+    }
+  ]
+}

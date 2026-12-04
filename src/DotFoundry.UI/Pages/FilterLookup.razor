@@ -1,0 +1,96 @@
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject TableService Tables
+
+@*
+    Filtro de un campo con [TableRelation] en el panel de filtros: un selector múltiple que busca en la tabla relacionada en
+    el servidor (lotes de 50, desplazamiento infinito). Elegir varias claves deja «A|B», la sintaxis de filtros. Las claves
+    elegidas se muestran aunque no estén en el lote cargado.
+*@
+<BbMultiSelect TValue="string" Values="@Values" ValuesChanged="@(v => ValuesChanged.InvokeAsync(v?.ToList() ?? []))" Options="_options"
+               SearchQueryChanged="SearchAsync" OnLoadMore="LoadMoreAsync" IsLoading="_loading"
+               EndOfListMessage="@(_end && _options.Count > 0 ? T("All rows loaded") : null)" EmptyMessage="@T("No {0} found", Noun)"
+               AriaLabel="@AriaLabel" SearchPlaceholder="@T("Search…")" MatchTriggerWidth="true" Class="w-full" data-filter-lookup="@Field.Key" />
+
+@code {
+    private List<BlazorBlueprint.Primitives.SelectOption<string>> _options = [];
+    private string _query = string.Empty;
+    private bool _loading;
+    private bool _end;
+    private bool _started;
+    private int _rows;
+    private int _generation;
+
+    [Parameter, EditorRequired] public FieldMetadata Field { get; set; } = null!;
+    /// <summary>Las claves elegidas.</summary>
+    [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValuesChanged { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
+
+    private string Noun => Field.Relation is { } relation ? relation.Table.Caption.ToLowerInvariant() : string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_started)
+        {
+            _started = true;
+            await LoadAsync(reset: true);
+        }
+    }
+
+    private Task SearchAsync(string query)
+    {
+        _query = query;
+        return LoadAsync(reset: true);
+    }
+
+    private Task LoadMoreAsync() => _end || _loading ? Task.CompletedTask : LoadAsync(reset: false);
+
+    private async Task LoadAsync(bool reset)
+    {
+        var relation = Field.Relation!;
+        var generation = reset ? ++_generation : _generation;
+        var loaded = reset ? new List<BlazorBlueprint.Primitives.SelectOption<string>>() : new List<BlazorBlueprint.Primitives.SelectOption<string>>(_options);
+        if (reset)
+        {
+            _rows = 0;
+            _end = false;
+            // Las elegidas primero: si no están en el lote, se buscan por clave.
+            foreach (var value in Values)
+            {
+                if (await Tables.FindRelatedAsync(Field, TableQuery.Convert(value, FieldDisplay.Underlying(Field), Field.Enum)) is { } chosen && loaded.All(o => o.Value != value))
+                    loaded.Add(Option(chosen));
+            }
+        }
+        _loading = true;
+        try
+        {
+            var searchIn = new List<string> { relation.Field.Key };
+            if (relation.DisplayField is { } display) searchIn.Add(display.Key);
+            var query = new ListQuery { Search = _query, SearchIn = searchIn, Skip = _rows, Take = ListBuilderDefaults.InfiniteScrollBatch };
+            var page = await Tables.ListAsync(relation.Table, query, count: false);
+            if (generation != _generation) return; // otra búsqueda empezó mientras tanto; su resultado manda
+            foreach (var row in page.Items)
+            {
+                var option = Option(row);
+                if (loaded.All(o => o.Value != option.Value)) loaded.Add(option);
+            }
+            _rows += page.Items.Count;
+            _end = page.Items.Count < ListBuilderDefaults.InfiniteScrollBatch;
+            _options = loaded;
+        }
+        finally
+        {
+            if (generation == _generation) _loading = false;
+        }
+    }
+
+    /// <summary>La clave y, si la tabla tiene campo visible, su texto: «C0001 · Acme».</summary>
+    private BlazorBlueprint.Primitives.SelectOption<string> Option(TableEntity row)
+    {
+        var relation = Field.Relation!;
+        var key = FieldDisplay.Text(relation.Field.GetValue(row));
+        var text = relation.DisplayField is { } display && FieldDisplay.Text(display.GetValue(row)) is { Length: > 0 } shown ? $"{key} · {shown}" : key;
+        return new(key, text);
+    }
+}

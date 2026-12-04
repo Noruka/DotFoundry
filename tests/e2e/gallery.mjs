@@ -1,0 +1,114 @@
+// Recorrido de las galerías de extensiones (03/12/2026): una galería NuGet privada con token en /admin/package-feeds,
+// «Test connection», la galería de extensiones del entorno con sus versiones, instalar desde ella (validación e instalación
+// solas), publicar una versión nueva, «Check for updates» y «Update».
+// Antes: `FEED_PASSWORD=secreto node fake-feed.mjs <carpeta> 8098` con acme.customers.1.0.0.nupkg en la carpeta, y
+// NEXT=<acme.customers.1.1.0.nupkg> con la versión que el recorrido publica (se copia a FEED=<carpeta>; se hace cambiando
+// <Version> en el proyecto de la muestra, no con -p:Version, que también subiría la dependencia de DotFoundry.Sdk). Parte de un
+// entorno sin acme.customers ni la galería «e2e-feed», y de una carpeta con solo la 1.0.0. Capturas en claro.
+import { copyFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { chromium } from 'playwright';
+import { signIn } from './signin.mjs';
+const base = process.env.BASE ?? 'https://localhost:7501';
+const out = process.env.OUT ?? 'out';
+const feedUrl = process.env.FEED_URL ?? 'http://localhost:8098/v3/index.json';
+const browser = await chromium.launch();
+const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } });
+page.setDefaultTimeout(15000);
+const errors = [];
+page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+page.on('response', r => { if (r.status() >= 500) errors.push(`http ${r.status()} ${r.url()}`); });
+let failed = 0;
+const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
+const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
+const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
+const action = (name) => page.locator(`[data-page-action="${name}"]`).first();
+const row = (text) => page.locator('tbody tr').filter({ hasText: text }).first();
+const select = async (r) => { const box = r.getByRole('checkbox'); if ((await box.getAttribute('aria-checked')) !== 'true') await box.click(); };
+
+await signIn(page, base);
+
+await step('the admin center has the package feeds section', async () => {
+  await page.goto(base + '/admin/package-feeds');
+  await page.getByRole('heading', { level: 1, name: 'Package feeds' }).waitFor();
+  await page.locator('[data-admin-section="package-feeds"]').waitFor();
+});
+
+await step('add a private feed with a token', async () => {
+  await page.goto(base + '/admin/package-feeds/new');
+  await page.waitForTimeout(600);
+  await fillField('Url', feedUrl);
+  await fillField('UserName', 'pat');
+  await fillField('Password', 'wrong-token');
+  await fillField('Name', 'e2e-feed');
+  await page.getByText('Row created.').waitFor();
+  await shot('gallery-feed-card');
+});
+
+await step('a wrong token is explained, the right one is accepted', async () => {
+  await action('Test').click();
+  await page.getByText(/rejected the credentials.*DF0372/).waitFor();
+  await fillField('Password', 'secreto');
+  await page.waitForTimeout(800);
+  await action('Test').click();
+  await page.getByText('e2e-feed answers and accepts the credentials.').waitFor();
+  await page.goto(base + '/admin/package-feeds');
+  await row('e2e-feed').waitFor();
+  if (await page.getByText('secreto').count()) throw new Error('the token is shown');
+  await shot('gallery-feeds');
+});
+
+await step('the environment gallery lists the extension of the feed', async () => {
+  await page.goto(base + '/default/production/extension-gallery');
+  await page.getByRole('heading', { level: 1, name: 'Extension gallery' }).waitFor();
+  await row('acme.customers').getByText('Available', { exact: true }).waitFor();
+  await shot('gallery-list');
+});
+
+await step('the card lists the versions', async () => {
+  await page.goto(base + '/default/production/extension-gallery/e2e-feed/acme.customers');
+  await page.locator('[data-card]').waitFor();
+  await row('1.0.0').waitFor();
+  await page.waitForTimeout(400);
+  await shot('gallery-card');
+});
+
+await step('install from the gallery: validated and installed alone', async () => {
+  await page.goto(base + '/default/production/extension-gallery');
+  await select(row('acme.customers'));
+  await action('Install').click();
+  await page.getByText(/acme\.customers 1\.0\.0 downloaded from e2e-feed/).waitFor({ timeout: 30000 });
+  await page.goto(base + '/default/production/extensions');
+  await row('acme.customers').getByText('Installed', { exact: true }).waitFor({ timeout: 90000 });
+  await row('acme.customers').getByText('e2e-feed').waitFor();
+  await page.goto(base + '/default/production/extension-gallery');
+  await row('acme.customers').getByText('Installed', { exact: true }).first().waitFor();
+});
+
+await step('a new version in the feed is found and installed with Update', async () => {
+  copyFileSync(process.env.NEXT, join(process.env.FEED, basename(process.env.NEXT)));
+  await page.goto(base + '/default/production/extension-gallery');
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Refresh gallery' }).click();
+  await page.getByText('e2e-feed: 1 extension(s).').waitFor();
+  await page.keyboard.press('Escape');
+  await page.goto(base + '/default/production/extensions');
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Check for updates' }).click();
+  await page.getByText(/Updates available: acme\.customers 1\.0\.0 → 1\.1\.0/).waitFor({ timeout: 30000 });
+  await page.goto(base + '/default/production/extensions');
+  await row('1.1.0').waitFor();
+  await page.waitForTimeout(400);
+  await shot('gallery-update-available');
+  await select(row('acme.customers'));
+  await action('Update').click();
+  await page.getByText(/acme\.customers 1\.1\.0 downloaded from e2e-feed/).waitFor({ timeout: 30000 });
+  await page.locator('tbody tr').filter({ hasText: '1.1.0' }).filter({ hasText: 'Installed' }).first().waitFor({ timeout: 90000 });
+  await page.locator('tbody tr').filter({ hasText: '1.0.0' }).filter({ hasText: 'Uninstalled' }).first().waitFor();
+  await shot('gallery-updated');
+});
+
+await browser.close();
+for (const e of errors) console.log('ERR ', e);
+if (failed || errors.length) process.exit(1);

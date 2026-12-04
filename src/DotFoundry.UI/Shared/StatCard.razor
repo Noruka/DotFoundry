@@ -1,0 +1,22 @@
+@* Indicador del inicio: una tarjeta de Blueprint con título, icono (en el hueco de acción de la cabecera), cifra y pista. *@
+<BbCard>
+    <BbCardHeader Class="flex flex-row items-center justify-between space-y-0 pb-2">
+        <BbCardDescription>@Title</BbCardDescription>
+        <BbCardAction>
+            <BbAvatar Size="AvatarSize.Small">
+                <BbAvatarFallback Class="rounded-md bg-primary/10 text-primary"><LucideIcon Name="@Icon" Size="16" /></BbAvatarFallback>
+            </BbAvatar>
+        </BbCardAction>
+    </BbCardHeader>
+    <BbCardContent>
+        <BbTypographyLarge Class="text-3xl tabular-nums tracking-tight">@Value.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)</BbTypographyLarge>
+        <BbTypographyMuted Class="mt-1 text-xs">@Hint</BbTypographyMuted>
+    </BbCardContent>
+</BbCard>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public int Value { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string Icon { get; set; } = "activity";
+}

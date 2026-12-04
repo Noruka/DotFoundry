@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/node_modules/
+tests/e2e/out/
+.git/
+.vs/
+.idea/
+TestResults/
+
+# Variables y contraseñas de una instancia
+.env

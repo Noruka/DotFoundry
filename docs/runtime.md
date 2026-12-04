@@ -1,0 +1,415 @@
+# Runtime
+
+Lo que pasa dentro del servidor: de los ensamblados de las extensiones al modelo de metadatos, y de una acción de usuario a
+una transacción en PostgreSQL. La guía para quien *escribe* extensiones es [extensiones.md](extensiones.md); aquí se
+explica cómo funciona por dentro.
+
+## Metadatos
+
+`DotFoundry.Metadata/MetadataCompiler.Compile(assemblies)` recorre los ensamblados de las extensiones y produce un
+`MetadataModel` inmutable. Se ejecuta al arrancar cada entorno, al instalar o desinstalar una extensión y al validar un
+paquete (para rechazarlo antes de cargarlo).
+
+Orden de compilación (importa, porque una extensión puede apuntar a objetos de otra):
+
+1. Las extensiones, en orden de dependencias (`[assembly: Extension(..., Dependencies = ...)]`, cada una `id` o
+   `id>=X.Y`, ver [Dependencias y versiones](extensiones.md#dependencias-y-versiones)) y por nombre entre las
+   independientes. Una dependencia mal escrita es `DF0290`, una que falta o es más antigua que la mínima `DF0291` y un
+   ciclo `DF0292`. El esquema de una extensión es su `Schema` o, si no lo da, su id en snake_case (`acme.customers` →
+   `acme_customers`).
+2. Las tablas y sus campos (`TableMetadata`, `FieldMetadata`), con sus nombres físicos validados (`Identifiers`).
+3. Las extensiones de tabla, cuando ya existen todas las tablas.
+4. Las relaciones (`[TableRelation]`) y los campos calculados (`[FlowField]`), en una segunda pasada.
+5. Las páginas (`PageMetadata`), widgets y Role Centers.
+6. Las acciones (`[PageAction]`) y las extensiones de página (`[ExtendsPage]`, `PageExtension<T>`), al final.
+7. Suscriptores de eventos, pasos de ciclo de vida, jobs, conjuntos de permisos y servicios (`IExtensionStartup`).
+
+Si algo no es válido, el compilador junta todos los errores y lanza `MetadataException` con la lista; cada error lleva un
+código del [catálogo `DF`](errores.md).
+
+`MetadataModel` expone `Extensions`, `Tables`, `Pages`, `Widgets`, `RoleCenters`, `Subscribers`, `Lifecycles`, `Jobs`,
+`PermissionSets`, `Startups`, `RemovedTables` (las marcadas `[Obsoleted(Removed)]`) y `Fingerprint`, la huella que
+identifica la combinación de ensamblados cargados (incluida la instancia del ensamblado, para que EF Core no reutilice un
+modelo con tipos de un contexto ya descargado).
+
+Puntos importantes de `TableMetadata` y `FieldMetadata`:
+
+- `FieldMetadata.Key` es el nombre del campo en filtros y orden: el de la propiedad, o `Clase.Propiedad` en un campo de
+  extensión de tabla. La UI y las consultas usan siempre `Key`, `GetValue`/`SetValue` (que saltan a la tabla compañera)
+  y nunca `Property.Name`/`Property.GetValue` directamente.
+- `TableMetadata.BusinessKey` es la clave sin la empresa; `KeyToFill` e `IsKeyComplete` excluyen el autoincremental y
+  `SystemId`.
+- `FieldMetadata.Relation`, `Flow` (`IsCalculated`), `AutoIncrement`, `Control` y sus opciones vienen resueltos.
+- `ExtensionMetadata.Dependencies` son `ExtensionDependency` (id y versión mínima opcional) y `PageMetadata.ExtendedBy`
+  los tipos que extienden la página (`[ExtendsPage]`), en orden de dependencias.
+
+`IMetadataModelProvider` (en `DotFoundry.Data`) da el modelo vigente de un entorno; `Replace` lo intercambia de forma atómica.
+Los `DbContext` ya creados siguen con el suyo.
+
+## Unidad de trabajo
+
+`DotFoundry.Runtime/UnitOfWorkScope` es la transacción de una acción de usuario:
+
+- `BeginAsync(factory)` crea un `PlatformDbContext` nuevo de la factoría y abre una transacción. Nunca hay un
+  `DbContext` por circuito.
+- Dentro se llama a `SaveChanges` las veces que haga falta; `CommitAsync` confirma lo hecho y abre otra transacción.
+- `CompleteAsync` hace el `SaveChanges` final y confirma. Si el ámbito se cierra sin completar (una excepción), se
+  revierte y la excepción sigue hasta la UI, que la muestra.
+- `RunAsync(factory, action)` envuelve los tres pasos.
+- El ámbito es el `ITransactionOwner` de su contexto (`PlatformDbContext.TransactionOwner`): por él confirma a mitad el
+  código de una extensión (`IDataContext.CommitAsync`, 03/12/2026), que además vacía las tablas de `LockTable` y marca
+  `PlatformDbContext.Committed`. `TableService.InTransactionAsync` pone `CommitDenied` en la transacción compartida, y
+  `SavingDepth`/`ValidatingDepth` lo niegan dentro de un guardado o de una validación.
+- Cada transacción abre con `SET LOCAL lock_timeout` (`LockingInterceptor`, `PlatformOptions.LockTimeout`,
+  `DotFoundry:Data:LockTimeout`, 10 s). `UserErrors` y `TableService` traducen `55P03` y `40P01` al mensaje de registro
+  bloqueado por otra sesión.
+
+Lo usan `TableService` (cada escritura), `PageActionRunner`, los jobs de extensión, el ciclo de vida, `DiagramService`,
+`RoleCenterService`, `CompanyService` y el aprovisionamiento de entornos.
+
+## TableService y consultas
+
+`DotFoundry.Runtime/TableService` es la API genérica de datos que usan la lista, la ficha, los FactBoxes y las páginas API
+de OData. Todas sus operaciones comprueban antes el permiso de tabla con `IPermissions` (`PermissionDeniedException`).
+
+| Método | Qué hace |
+| --- | --- |
+| `ListAsync(table, query, count)` | Un tramo de filas con filtros, búsqueda, orden y campos calculados, y opcionalmente el total. Sin seguimiento de cambios. |
+| `CountAsync(table, filters)` | Cuántas filas cumplen los filtros («seleccionar todas las que coinciden»). |
+| `FindAsync(table, systemId)` | Una fila con su versión `xmin` (`TableRecord`). |
+| `FindRelatedAsync(field, value)` | La fila a la que apunta una relación (para mostrar su `DisplayField`). |
+| `SaveAsync(table, entity, version)` | Inserta o actualiza en su `UnitOfWorkScope`, comprobando la versión. Traduce la violación de clave foránea (23503) a `FieldValidationException` y el texto demasiado largo (22001) al campo que se pasa de su `[MaxLength]` (`TableService.TooLong`). En una tabla virtual aplica antes las [propiedades de campo](datos.md#propiedades-de-campo). |
+| `SaveAsync(page, entity, version)` | Igual, comprobando antes sobre la fila guardada las reglas `Editable` de la página y de sus campos (`CheckEditable`); lo usan la ficha y «Edit list». |
+| `DeleteAsync(table, filters)` / `DeleteAsync(table, systemIds)` | Borra por filtros o por ids pasando por `OnDelete`; la violación de clave foránea llega como `PlatformException`. |
+
+Campos computed (03/12/2026): después de leer, `ListAsync` y `FindAsync` (también en tablas virtuales) pasan las filas por
+`Extensibility/ComputedFieldsRunner`, que calcula los computed de memoria (`Value`, `ValueAsync`, `Batch`) en el orden de la
+tabla, como código de extensión en la transacción de `InTransactionAsync` o en una unidad de trabajo que no se confirma
+(solo `Value`: sin abrir nada). Un campo que falla queda con su valor por defecto y su mensaje va a `TablePage.Warnings` /
+`TableRecord.Warnings` (la lista lo enseña como aviso, la ficha como error). `CanCalculate` mira todas las tablas que el
+campo necesita leer (`FieldMetadata.CalculationSources`: la origen de un FlowField y las de los que usa un computed `Sql`).
+`CardSession` vuelve a calcular los `Value` cada vez que se acepta un campo (`ComputedFieldsRunner.ApplyValues`).
+
+Orígenes de tabla (15/10/2026): si la tabla es virtual o tiene un `TableSource<T>` registrado
+([extensiones.md](extensiones.md#tablas-virtuales-y-orígenes)), `TableService` pasa por `TableSources` (scoped, un origen
+a la vez por ámbito con un semáforo, porque los orígenes de la plataforma comparten el `DbContext` del circuito de
+Identity y OpenIddict). En una tabla virtual `ListAsync`/`CountAsync`/`FindAsync` leen del origen y filtran, ordenan y
+paginan en memoria con los mismos filtros (`TableQuery.Condition`), con un `SystemId` determinista
+(`TableSources.VirtualId`) y la versión fija `VirtualVersion`; `SaveAsync` y `DeleteAsync` llaman al origen (en una
+tabla normal, solo las escrituras que sobrescribe). `Can(table, permiso)` combina el permiso de tabla con el `CanAccess`
+y las `Operations` del origen: es lo que decide si la UI pinta «New», «Delete», «Edit list» o la ficha editable;
+`CanOpen(page)` añade ejecutar la página y es lo que filtran Ctrl+K, los enlaces del inicio y `PageHost`.
+
+Debajo, en `DotFoundry.Data/Querying`:
+
+- `ListQuery` y `ListFilter`: la petición (filtros con `ListOperator`, los mismos nombres que el Data Grid de Blueprint;
+  orden; `Skip`/`Take`; `Search`/`SearchIn` para la búsqueda con O del lookup).
+- `TableQuery`: construye en tiempo de ejecución los `Where`, `OrderBy`, `Skip` y `Take` como árboles de expresión sobre
+  el tipo CLR de la tabla. Texto con `ILIKE`, fechas en UTC. `ValueOf` resuelve también campos de extensión y calculados.
+  `ListOperator.Matches` lleva un filtro entero; `Condition` traduce el árbol de `FilterExpression` (O, Y, rangos,
+  comodines con `Wildcards`, fechas relativas resueltas con el reloj del `FlowScope`) y sirve también en memoria. Los
+  filtros sobre campos `[FlowFilterField]` no filtran filas: `FlowScope.From` los recoge y llegan a los campos calculados.
+  Un calculado de una extensión de tabla se construye sobre la fila extendida (`ValueOf` no pasa por la compañera) y sus
+  `FlowFilter` leen el campo de esa fila o, por `SystemId`, el de la compañera.
+- `FlowFields`: cada campo calculado es una subconsulta correlacionada (`Sum`, `Count`, `Exist`, `Lookup`, `Min`, `Max`, `Average`, con sus
+  `FlowFilter`) o la expresión de un computed `Sql`; `LoadAsync` la proyecta junto a la fila en la misma consulta. Sin permiso de lectura sobre la tabla origen
+  el campo queda sin calcular (`CanCalculate`).
+- `TableAggregates`: sumas y agrupaciones en SQL para los widgets del Role Center.
+
+## Validación y ganchos
+
+- `EventDispatcher.ValidateAsync(entity, field, value)` es lo que llama la UI: `EntityTools.ValidateAsync` asigna el valor
+  y llama a `OnValidateAsync` de la entidad (o de su fila de extensión de tabla, que restaura el valor si lo rechaza) y
+  después publica `OnAfterValidate` a los suscriptores. Antes de todo aplica las [propiedades de campo](datos.md#propiedades-de-campo)
+  de la tabla (`FieldRules.Apply`: longitud, `NotBlank`, mínimo y máximo, redondeo de decimales). Si la tabla sobrescribe `OnValidateAsync`
+  (`EntityTools.ValidatesWithData`) o hay suscriptores, todo corre en un `UnitOfWorkScope` corto con su `IDataContext`; si
+  no, no se abre conexión. `EntityTools.Validate` es la versión sin datos (pruebas).
+- Renombrar (03/12/2026): `TableService.RenameAsync(tabla, systemId, versión, clave)` lee la fila en su unidad de trabajo y
+  llama a `IDataContext.RenameAsync`, que hace `EntityHooksInterceptor.RenameAsync`: guarda lo pendiente, suelta la fila del
+  rastreo, pone la clave nueva, publica `OnBeforeRename`, llama a `OnRenameAsync` (con la foto de antes en
+  `PlatformDbContext.Originals` para `OriginalAsync`), hace el `UPDATE … WHERE system_id AND xmin RETURNING xmin`, actualiza
+  las relaciones condicionales que apuntan a la fila (`ExecuteUpdate` en su empresa), vuelve a rastrearla con la versión
+  nueva, publica `OnAfterRename` y apunta el registro de cambios. Las claves foráneas cambian por `ON UPDATE CASCADE`.
+- `EntityHooksInterceptor` (un `SaveChangesInterceptor` de EF Core) corre en cada `SaveChanges`: llama a `OnInsertAsync`,
+  `OnModifyAsync` u `OnDeleteAsync` con el `IDataContext` del contexto (`PlatformDbContext.Data`), rellena `SystemCreatedAt/By`, `SystemModifiedAt/By` y `SystemId`, asigna la empresa actual a
+  las filas nuevas, guarda las filas de extensión de tabla que acompañan a la fila y publica los eventos de tabla antes y
+  después de escribir, dentro de la misma transacción. Mientras corren ganchos y suscriptores sube
+  `PlatformDbContext.SavingDepth`, para que sus consultas no vuelvan a guardar. Al final aplica las
+  [propiedades de campo](datos.md#propiedades-de-campo) (filas nuevas en todos sus campos, modificadas en los que cambian).
+- `DotFoundry.Data/DataContext` es el `IDataContext` de un contexto: sus consultas pasan por `PendingChangesQueryProvider` (un
+  `EntityQueryProvider` de EF Core) que, antes de ejecutar, guarda lo pendiente si hay cambios y no se está guardando ya
+  (síncrono o asíncrono, también con `AsNoTracking`); `GetAsync`/`FindAsync` leen por la clave de negocio con
+  `TableQuery.Where`, buscando antes en el `ChangeTracker`. Solo afecta al código de extensión: `TableService` y las
+  consultas genéricas usan el contexto directamente.
+
+## Series numéricas
+
+`DotFoundry.Runtime/NumberSeries` (15/10/2026): las tablas de sistema `no_series`, `no_series_line` y
+`no_series_relationship` con sus páginas (`/no-series`, ficha con tramos y relaciones), `NumberText` (incrementa la parte
+numérica del texto) y `NumberSeriesService` (`INumberSeries` sobre una unidad de trabajo): elige el tramo abierto para la
+fecha, bloquea su fila con `SELECT … FOR UPDATE` y deja el último número usado como cambio pendiente de la transacción
+(sin huecos; una segunda transacción espera); un tramo con «Allow Gaps» se numera en una conexión propia que confirma en
+el acto. `NumberSeriesKeys` es el `IKeyNumbering` que la factoría fija en cada `PlatformDbContext`
+(`EnvironmentRuntime.CreateContext`): numera los campos `[NumberSeries]` vacíos al añadir con `IDataContext.Add` y, desde
+el interceptor, al insertar por `TableService`, antes de `OnInsertAsync`; un número escrito a mano exige «Manual Nos.».
+El código de una extensión recibe `INumberSeries` por inyección (`ExtensionServiceProvider`).
+
+## Archivos
+
+`DotFoundry.Runtime/Storage` (15/10/2026, punto 9 del plan SaaS):
+
+- `IBlobStore`: el almacén de bytes, sin saber de entornos ni de tablas (claves con `/`). `LocalDiskBlobStore` (una
+  carpeta; escribe aparte y mueve, rechaza claves con `..`) y `S3BlobStore` (AWSSDK.S3 4, `ForcePathStyle`, sumas de
+  verificación solo cuando hacen falta para que los compatibles no fallen, copia de prefijo con `CopyObject` y borrado por
+  lotes de 1000, enlaces firmados con el nombre original). Lo elige `StorageOptions.Provider` (sección `Storage`, ver
+  [despliegue](despliegue.md#archivos-disco-local-o-s3)); un singleton para toda la plataforma.
+- `FileStorage` (scoped, `IFileStorage` del SDK): sube el contenido a un temporal calculando tamaño y SHA-256 (límite
+  `MaxFileSize`), lo pone en `env/<base de datos del entorno>/files/<id>` y guarda la fila `stored_file` de la empresa de la
+  sesión; dentro de código de extensión (`ExtensionExecution.Current`) la fila va en su transacción. Permisos sobre la
+  tabla del archivo: `Read` para listar y descargar, `Modify` (o `Insert` para un campo) para subir y borrar; un archivo de
+  una tabla ya desinstalada solo lo toca quien es SUPER. `DownloadAsync` devuelve un enlace firmado (S3 con
+  `PresignedDownloads`) o el contenido.
+- `StoredFileAttachments` (`IRecordAttachments`): el interceptor le pasa las filas borradas de cada guardado y marca para
+  borrar sus adjuntos (sin filtro de empresa) en la misma transacción.
+- `StorageCleanup`: job recurrente diario `dotfoundry:storage-cleanup` (cola `default`, 03:00 UTC, registrado al arrancar) que
+  recorre los entornos y borra, con `OrphanGraceHours` de margen, los adjuntos cuyo registro ya no existe, los archivos
+  `[Media]` que no referencia ninguna fila (también en tablas compañeras) y los objetos sin fila.
+- `EnvironmentProvisioner` copia el prefijo del entorno al copiarlo (antes de dejarlo `Active`; el mensaje dice cuántos
+  archivos) y lo vacía al borrarlo.
+
+## Registro de cambios
+
+`DotFoundry.Data` + `DotFoundry.Runtime/ChangeLog` (20/11/2026, punto 3.6 del repaso; guía en
+[extensiones](extensiones.md#registro-de-cambios)):
+
+- **Captura** (`DotFoundry.Data/ChangeLogCapture`): al final de `SavingChanges`, después de ganchos y reglas de campo,
+  `EntityHooksInterceptor` compara los valores originales y actuales de cada fila con `TableMetadata.IsChangeLogged` y deja
+  las entradas en `PlatformDbContext.ChangeLogBuffer.Staged` (sin consultar nada). En `SavedChanges` pasan a `Pending` con
+  la clave ya conocida (la de una fila nueva la pone PostgreSQL) y, si no hay transacción abierta, se entregan; si la hay,
+  las entrega `ChangeLogTransactionInterceptor` (un `DbTransactionInterceptor` que `EnvironmentRuntime.CreateContext`
+  añade a todo contexto) al confirmarse y las descarta al revertirse. Un guardado que falla descarta lo suyo.
+- **Cola** (`ChangeLogQueue`, singleton, `IChangeLogSink` en `PlatformDbContext.ChangeLog`): un `Channel` acotado
+  (`ChangeLogOptions.Capacity`, 10.000 guardados). Con la cola llena el guardado espera hasta un segundo y después el lote
+  va al log de la aplicación como error. `FlushAsync` agrupa por base de datos y escribe con `COPY … FROM STDIN (FORMAT
+  BINARY)` en `"dotfoundry"."change_log_entry"`, en su propia conexión y transacción; si la base o la tabla ya no existen
+  (`3D000`, `42P01`) descarta con aviso, y otro error se reintenta hasta `MaxAttempts` (5) antes de ir al log. Los
+  valores de más de 8.000 caracteres se cortan.
+- **Escritor** (`ChangeLogWriter`, `BackgroundService` del host): espera a que haya algo, junta un segundo y vacía la
+  cola; al parar, vacía lo que quede. Sin él (kit de pruebas), escribe quien llama a `IChangeLog.FlushAsync`.
+- **Lectura** (`ChangeLogService`, scoped, `IChangeLog`): `HistoryAsync` por tabla y `SystemId`, con el caption del campo si
+  sigue existiendo. El FactBox `DotFoundry.UI/Pages/ChangeLogBox` vacía la cola antes de leer y usa `TableService` (permisos).
+- **Retención** (`ChangeLogRetention`): job recurrente diario `dotfoundry:change-log-retention` (cola `default`, 02:00 UTC) que
+  borra por lotes de 10.000, con SQL directo, lo anterior a `change_log_setup.retention_days` en cada entorno.
+- `AddDotFoundryChangeLog(runWriter)` registra todo; lo llaman `AddDotFoundryPlatform` (con escritor) y `AddDotFoundryTestPlatform`
+  (sin él).
+
+## Enumerados extensibles
+
+`MetadataCompiler.CompileEnums` (`MetadataCompiler.Enums.cs`) reúne cada `ExtensibleEnum<T>` de las extensiones del modelo
+(y los de los campos que vienen de una librería común) con los valores de las clases `[ExtendsEnum]` instaladas, comprueba
+`DF0170`–`DF0174` y deja el resultado en `MetadataModel.Enums`/`Enum(tipo)` y en `FieldMetadata.Enum` (también los `enum`
+de C# de los campos y de las variables de página). Las páginas que nombran valores (las columnas de un kanban) se
+comprueban contra él (`DF0175`). Los servicios del SDK los da `DotFoundry.Runtime/Extensibility/EnumServices`: `EnumValues`
+(`IEnumValues`, singleton del contenedor de las extensiones) y `EnumImplementations` (`IEnumImplementations`, por ámbito),
+que crea la implementación con `ExtensionExecution.CreateInstance` cuando hay una ejecución en curso. Ver
+[extensiones.md](extensiones.md#enumerados-extensibles) y [datos.md](datos.md#enumerados).
+
+## API OData
+
+`DotFoundry.Runtime/Api` publica las páginas API ([guía](extensiones.md#páginas-api-odata-v4)) en
+`/{tenant}/{entorno}/api/{publisher}/{group}/{version}/{**path}` (`ApiEndpoints.MapDotFoundryApi`, que el host protege con
+`SecurityDefaults.ApiPolicy`):
+
+- `ApiModel`: el modelo EDM de una ruta (Microsoft.OData.Edm), con `company`/`companies`, un tipo y un conjunto por
+  página, enumerados, navegaciones a las partes y acciones enlazadas; se guarda por `MetadataModel` y se rehace al
+  instalar una extensión. `Csdl()` es el `$metadata`.
+- `ApiQuery`: analiza `$filter`, `$orderby`, `$select`, `$expand`, `$top`, `$skip` y `$count` con
+  `ODataQueryOptionParser` y los traduce a un `ListQuery`; el filtro es una `ListQuery.Condition` (expresión sobre la
+  entidad, con los campos leídos por `TableQuery.ValueOf` y las comparaciones de `TableQuery.Condition`), así que
+  calculados y campos de extensión filtran igual que en la lista.
+- `ApiService`: resuelve el entorno (`tenant` = código del cliente) y la empresa por su `SystemId`, fija la sesión y
+  atiende la petición con `TableService` (lectura, guardado con la versión `xmin` como etag, borrado),
+  `EventDispatcher.ValidateAsync` por propiedad y `PageActionRunner` para las acciones `[ServiceEnabled]`. Escribe el
+  JSON de OData con `Utf8JsonWriter` (`ApiJson` convierte los valores) y traduce las excepciones a errores de OData:
+  400 (`ApiRequestException`, `FieldValidationException` con `target`, `PlatformException`), 403 (permisos), 404, 405,
+  412 (etag), 428 (sin `If-Match`).
+- `ApiBatch` (13/11/2026): el `$batch` JSON. Valida el lote (ids, grupos seguidos, `dependsOn` hacia atrás, 100 como
+  mucho) y pasa cada operación por `ApiService.HandleAsync` con un `HttpContext` propio (mismos servicios, usuario y
+  cancelación; respuesta en memoria), sustituyendo `$<id>` por la `Location` de la operación anterior. Un grupo atómico
+  corre dentro de `TableService.InTransactionAsync`: guardar, borrar (`TableService.DeleteAsync` por filtros) y las
+  acciones (`PageActionRunner.RunAsync`) se unen a la transacción compartida (`TableService.CurrentTransaction`) en vez
+  de abrir la suya, y `ApiService` le fija la empresa de cada operación.
+- `Webhooks/` (13/11/2026): las suscripciones. `SubscriptionService` (scoped) atiende `/{tenant}/{entorno}/api/v1.0/
+  subscriptions` (ruta aparte en `ApiEndpoints`), comprueba la dirección con `WebhookAddresses.Problem`, hace el
+  *handshake* y guarda en `api_subscription` sin pasar por la página (`ApiSubscription.OnInsert` rechaza las altas que no
+  vienen de ahí). `ApiChangeRecorder` (singleton) apunta en `api_change`, desde `EventDispatcher.AfterSaveAsync` y en la
+  misma transacción, cada fila guardada de una tabla con suscripciones activas (las tablas suscritas de cada base, en
+  memoria 15 s; `Invalidate` al crear o borrar una). `WebhookDispatcher` es un `BackgroundService` (solo con
+  `RunJobServer`) que cada `Interval` recorre los entornos con un bloqueo consultivo de PostgreSQL por base
+  (`pg_try_advisory_lock`), funde los cambios de cada fila, envía en paralelo con el `HttpClient` `dotfoundry-webhooks`
+  (sin redirecciones; su `ConnectCallback` resuelve el nombre y rechaza las direcciones privadas, también si cambian
+  después del alta), avanza `last_entry_no` o programa el reintento, desactiva tras `DisableAfter` y borra los cambios ya
+  avisados y las suscripciones caducadas. `RunOnceAsync` es una pasada, la que llaman las pruebas. Opciones en
+  `WebhookOptions` (sección `DotFoundry:Api:Webhooks`, [despliegue](despliegue.md#variables-de-entorno)).
+
+## Acciones de página
+
+`DotFoundry.Runtime/Actions/PageActionRunner` ejecuta un método `[PageAction]`: comprueba el permiso con
+`IPageActionAuthorizer` (`AllowAllActions` sin seguridad; `PermissionActionAuthorizer` con ella), abre un
+`UnitOfWorkScope`, carga la fila o la selección rastreadas (`ActionTarget`: por ids o por los filtros de la lista,
+también «todas las que coinciden»), instancia la clase que declara la acción, resuelve sus parámetros (`ActionContext<T>`,
+la entidad, `IQueryable<T>`, `IDataContext`, `ICurrentUser`, servicios de la extensión, `CancellationToken`) y confirma.
+Devuelve un `ActionOutcome` con las notificaciones, las páginas que la UI debe abrir (también una ficha nueva con
+valores, `OpenNew`), los diálogos de texto (`Show`) y la dirección a la que navegar (`Hyperlink`). Un parámetro
+`ActionFile` lo pide la UI antes de ejecutar y llega a `RunAsync(…, file)`. Guía de uso:
+[extensiones.md, «Acciones en las páginas»](extensiones.md#acciones-en-las-páginas). `Availability(acción, fila)` evalúa
+`Enabled`/`Visible` (`PageActionMetadata.EnabledWhen`/`VisibleWhen`) para la UI, y `RunAsync` se niega a ejecutar una acción
+no disponible para la fila.
+
+Orden de una acción (03/12/2026): permiso, disponibilidad, suscriptores `ActionEvent.OnBefore` (el primero que marca
+`PageActionEvent.Handled` corta y el método no corre), el método, suscriptores `ActionEvent.OnAfter` y la confirmación. Si
+falla después de un `CommitAsync`, lanza `PartlyCommittedException` y `PageActions` recarga la página además de mostrar el
+error.
+
+`DotFoundry.Runtime/Pages/PageRecordsRunner` calcula las variables de página: instancia la página en una
+`ExtensionExecution` dentro de un `UnitOfWorkScope` que nunca se confirma, llama a `IAfterGetRecords<T>` con el tramo y a
+`IAfterGetRecord<T>` con cada fila (restaurando antes los valores iniciales) y guarda el valor de cada `[PageVariable]`
+con la fila (`TableEntity.SetPageVariable`); antes pone en la instancia el estado de la página (`[PageState]`) y deja
+ese estado junto a cada fila para las condiciones por método. En el modelo, cada variable es un `FieldMetadata` con `IsVariable`
+(`PageMetadata.Variables`, `PageMetadata.Field(propiedad)` resuelve campo o variable) cuyo `GetValue` lee ese valor.
+
+### Triggers de página y preguntas al usuario
+
+`DotFoundry.Runtime/Pages/PageTriggerRunner` (por ámbito) ejecuta `IOnOpenPage`, `IOnNewRecord<T>` (revierte),
+`IOnQueryClosePage<T>` y los `AssistEdit`, cada uno con una instancia nueva de la página en su `UnitOfWorkScope` y su
+`ExtensionExecution`. `PageStateStore` (por circuito) guarda el `[PageState]`; `PageActionRunner` lo restaura y lo guarda
+alrededor de cada acción. Las preguntas (`IUserDialogs`) salen de `ExtensionExecution.GetService`: `RuntimeUserDialogs`
+sobre el `DialogPresenter` del ámbito, con `PlatformDbContext.WroteInTransaction` (de `WriteTrackingInterceptor`) para
+no preguntar después de escribir. Detalle en [dialogos-triggers.md](dialogos-triggers.md).
+
+## Extensibilidad entre extensiones
+
+En `DotFoundry.Runtime/Extensibility`:
+
+- **`EventDispatcher`**: implementa `IEntityEventDispatcher` (eventos de tabla desde el interceptor) e `IEventPublisher`
+  (eventos de integración `IIntegrationEvent`). Los suscriptores (`[EventSubscriber]`) se ejecutan en el orden de
+  dependencias de las extensiones y dentro de la transacción de quien dispara el evento. Con un `HandledEvent`,
+  `PublishAsync` para en el primero que lo marca. `ValidateAsync` corre `OnBeforeValidate`, `OnValidateAsync` y
+  `OnAfterValidate` (`RunValidationAsync`, que restaura el valor si algo lanza); `CodeFieldValidation` es el mismo camino
+  para `IDataContext.ValidateAsync`, en la transacción de quien llama. Antes de asignar, un campo con relación condicional
+  o con `Filter` se comprueba con `RelationChecks.ProblemAsync` (03/12/2026). `RenameAsync` publica `OnBeforeRename` y
+  `OnAfterRename` para `EntityHooksInterceptor.RenameAsync`.
+- **`ExtensionExecution`** (AsyncLocal): todo código de extensión corre dentro de una, que resuelve servicios del
+  `ExtensionServiceProvider` del modelo (lo registrado en `IExtensionStartup.ConfigureServices`) y reenvía los de la
+  plataforma.
+- **`ExtensionLifecycleRunner.ReconcileAsync`**: ejecuta los pasos `ExtensionLifecycle` (install/upgrade por entorno y
+  por empresa) según `dotfoundry.installed_extension` y las etiquetas de `dotfoundry.upgrade_tag`. Se llama al iniciar el
+  entorno, al instalar o desinstalar y al crear una empresa.
+- **Jobs** (03/12/2026): la [cola de trabajos](cola-trabajos.md) del entorno (`Runtime/JobQueue`, tabla
+  `job_queue_entry`) dice qué corre y cuándo. `JobQueueDispatcher` (`BackgroundService`, solo con `RunJobServer`; se
+  despierta al confirmar una entrada preparada) recupera las entradas caídas y toma las que tocan con `FOR UPDATE SKIP
+  LOCKED`, una por categoría; las encola en la cola `extensions` de Hangfire como `ExtensionJobRunner.RunEntryAsync`, que
+  ejecuta el job, escribe `job_queue_log_entry`, reprograma, borra o reintenta y publica los eventos de la cola.
+  `JobQueueSeeder` crea las entradas de los `[Job(Cron)]` desde `ReconcileAsync`; `IJobScheduler` (entradas de un solo
+  uso) e `IJobQueue` las crean desde código; `NextRunCalculator` calcula la próxima ejecución (Cronos).
+- **Conjuntos de permisos en código**: `IPermissionSetSync` (real en `DotFoundry.Security/Services/PermissionSetSync`) los
+  copia a `dotfoundry_security.permission_set` como del sistema.
+
+## Extensiones instalables
+
+En `DotFoundry.Runtime/Extensions`, un catálogo por entorno:
+
+1. **Subir**: `ExtensionPackageService` guarda el `.nupkg` en `dotfoundry.extension_package` (estado `Uploaded`). El
+   paquete llega de la acción «Upload» o descargado de una galería NuGet por `ExtensionGalleryService.InstallAsync`
+   (`Extensions/Gallery`, ver [galerias.md](galerias.md)), que lo guarda con su origen (`source`) y `auto_install`: con
+   esa marca, el job de validación lo instala en cuanto lo da por válido.
+   `ExtensionPackageReader` lo abre: el id del paquete es el id de la extensión y el ensamblado está en `lib/net10.0`.
+2. **Validar**: `ExtensionValidationJob` (cola `validation`) llama a `ExtensionValidator.ValidateAsync` con lo instalado
+   (`ExtensionValidationOptions`: las extensiones del host, el contenido de los paquetes instalados y el plan de esquema
+   del entorno). Compila el paquete en un `ExtensionLoadContext` aparte; si es una versión nueva de una extensión de la
+   que dependen paquetes instalados, los vuelve a cargar en contextos propios contra ella, para comprobar que siguen
+   compilando. Comprueba las versiones (`CheckVersions`, ver [Dependencias y versiones](extensiones.md#dependencias-y-versiones)),
+   compila los metadatos y pide a `EnvironmentRuntime.PlanSchemaAsync` el plan de esquema que se aplicaría
+   (`SchemaSynchronizer.PlanAsync`, sin ejecutar nada; ver [datos.md](datos.md#sincronización-del-esquema)). Descarga
+   todo y deja el informe (estado `Valid` o `Invalid`; los estados van de `Uploaded` y `Validating` a `Installed`,
+   `Failed` o `Uninstalled`).
+3. **Instalar**: `ExtensionCatalog.InstallAsync` descarga los paquetes que dependen de la extensión, carga el paquete en
+   un `AssemblyLoadContext` recolectable, vuelve a comprobar las versiones (`ExtensionVersionException` si no se puede:
+   bajada de versión, dependencia ausente o más antigua, o un dependiente que necesita otra versión), recarga los
+   dependientes, recompila el modelo, lo publica con los servicios de las extensiones y sincroniza el esquema (si algo
+   falla, vuelve a los contextos y al modelo anteriores); después corren el ciclo de vida, los jobs y los conjuntos de
+   permisos. Sin reiniciar. En un entorno de producción, si ya había algo instalado, antes de tocar el esquema copia la
+   base (`EnvironmentSnapshots.BackupAsync`, ver [entornos](entornos.md#papelera-y-copias)). El contenedor de servicios del
+   modelo anterior se libera dos minutos después, para que terminen las peticiones que lo usaban, y el evento
+   `EnvironmentRuntime.ModelReplaced` avisa a los circuitos abiertos.
+
+Solo el personal de la plataforma sube, valida, instala o desinstala (`DF0120`). La validación también examina el IL del
+paquete (`AssemblyInspector`): rechaza las API prohibidas (`DF0121`) y las referencias a tipos o miembros que no
+existen (`DF0122`); en ejecución, el contenedor de la extensión no entrega servicios internos de la plataforma (`DF0123`).
+Ver [seguridad](seguridad.md#extensiones-código-de-confianza).
+4. **Desinstalar**: `UninstallAsync(id, withDependents)` quita la extensión del modelo; sus tablas y datos se quedan.
+   Si otra instalada depende de ella se rechaza, salvo con `withDependents`, que quita también los dependientes
+   (`ExtensionGraph.DependentsOf`) en un solo cambio de modelo; un dependiente compilado en el host la impide siempre.
+
+Al arrancar, `ExtensionCatalog.LoadInstalledAsync` carga lo que está `Installed`; un paquete cuya dependencia falta o es
+más antigua que la mínima no se carga y queda *Failed* con el motivo, sin impedir que arranque el resto.
+
+Cómo resuelve ensamblados `ExtensionLoadContext`: los de la plataforma que el host ya cargó (`DotFoundry.Sdk`, la
+BCL, EF Core…) se comparten con el contexto por defecto; un ensamblado de extensión (con `[assembly: Extension]`) nunca
+se comparte por nombre, porque un host puede referenciar extensiones compiladas con él (y las pruebas referencian las muestras).
+Una dependencia (otra extensión) se resuelve con el ensamblado que ya está en el modelo, salvo la propia extensión del
+paquete, que es la versión que se sustituye; lo demás sale del paquete. Una extensión compilada con el host
+(`PlatformOptions.Extensions`, `ExtensionCatalog.BuiltInExtensions`) no se puede instalar además como paquete: la
+validación lo rechaza («is compiled into the host»), `InstallAsync` también, y al arrancar se salta con un aviso el
+paquete instalado de una extensión que ahora compila el host. La extensión de sistema
+(`dotfoundry.system`, esquema `dotfoundry`) es la propia plataforma: sus tablas pasan por el mismo compilador y sincronizador.
+
+## Entornos
+
+`EnvironmentRegistry` (singleton) tiene un `EnvironmentRuntime` por entorno activo, más el del plano de control
+(`admin`). Cada runtime tiene su cadena de conexión, su `MetadataModelProvider`, su `ExtensionCatalog` y crea sus
+ámbitos (`CreateScope`). `EnvironmentAccessor` (scoped) es la sesión; lo que depende del entorno
+(`IMetadataModelProvider`, `ExtensionCatalog`, `IDbContextFactory<PlatformDbContext>`, `SchemaSynchronizer`) se resuelve a
+través de él. Detalle en [entornos.md](entornos.md).
+
+## Hangfire
+
+Hangfire guarda sus tablas en la base `dotfoundry` (plano de control). Colas del servidor de jobs:
+
+| Cola | Para qué |
+| --- | --- |
+| `default` | Lo que no declara cola |
+| `validation` | Validar paquetes de extensión (`ExtensionValidationJob`) |
+| `environments` | Crear, copiar y borrar entornos (`EnvironmentJobs`), copiar empresas y purgar la papelera (`dotfoundry:environment-snapshots`) |
+| `extensions` | Jobs declarados por las extensiones: cada entrada de la cola de trabajos que toma el despachador (`ExtensionJobRunner.RunEntryAsync`) |
+| `reports` | Informes en segundo plano (`ReportJobs`), que actúan como el usuario que los pidió; ver [informes](informes.md#segundo-plano-y-bandeja) |
+
+Los jobs reciben el entorno por parámetro y abren su ámbito con `EnvironmentRuntime.CreateScope`; actúan como usuario del
+sistema, salvo los informes y los jobs que encola una extensión (como quien los encoló; ver
+[extensiones](extensiones.md#servicios-y-jobs)), que fijan su identidad con `IUserImpersonation` (`ScopeIdentity`, que `PrincipalCurrentUser`
+consulta antes que la cookie o el token). El panel es `/jobs` (solo `Administrator`, de solo lectura fuera de desarrollo).
+
+## Servicios sustituibles
+
+`AddDotFoundryPlatform` registra con `TryAdd` unas implementaciones por defecto que la seguridad (u otro host) sustituye:
+
+| Contrato | Por defecto | Con `DotFoundry.Security` |
+| --- | --- | --- |
+| `ICurrentUser` | `DevelopmentUser` | `PrincipalCurrentUser` (cookie, token o sistema) |
+| `IPermissions` | Sin registrar: quien lo usa cae en `AllowAllPermissions` | `PrincipalPermissions` (RBAC, con `PermissionCache`) |
+| `IPageActionAuthorizer` | `AllowAllActions` | `PermissionActionAuthorizer` |
+| `IAdminCenterAccess` | `AllowAllAdminCenterAccess` (superadministrador) | `PlatformAdminCenterAccess` (superadministrador, técnico o propietario; [centro de administración](centro-administracion.md)) |
+| `IEnvironmentMembership` | todos son miembros | `OrganizationEnvironmentMembership` (Local, por `customer_member`) o `ClaimEnvironmentMembership` (Hub) |
+| `IPermissionSetSync` | `NoPermissionSetSync` | `PermissionSetSync` |
+| `IUserImpersonation` | `NoUserImpersonation` (sigue como el usuario del ámbito) | `UserImpersonation` (principal del usuario con Identity; rechaza los borrados o bloqueados) |
+| `ReportLimits` | 100.000 filas, lotes de 1.000 y de 500 padres | — |
+| `IReportRenderer` | Ninguno: sin motores, un informe no se puede generar | `AddDotFoundryReporting()` (proyecto `DotFoundry.Reporting`) registra el PDF y el Excel |
+| `ChangeLogOptions` | Cola de 10.000 guardados, un segundo de espera y de intervalo, 5 intentos | — |
+| `TimeProvider` | `TimeProvider.System` | — (las pruebas usan `FakeTimeProvider`; el código de extensión recibe el mismo reloj del host, `EnvironmentRuntime` se lo pasa a `ExtensionServiceProvider`) |
+
+`PlatformOptions.ExtensionServiceOverrides` se aplica después de los `IExtensionStartup` al construir el
+`ExtensionServiceProvider` de cada modelo: es como el [kit de pruebas](pruebas-extensiones.md) sustituye un servicio de
+una extensión (`DotFoundryTestOptions.ReplaceService`). `AddDotFoundryTestPlatform` (en `DotFoundry.Testing`) registra la plataforma
+para pruebas con los mismos servicios que el host, la identidad de la sesión de prueba en `ICurrentUser`/`IPermissions`,
+`PermissionActionAuthorizer` sobre esos permisos y, si se le pasa, un `IJobScheduler` que anota en vez de encolar; lo
+usan tanto el kit como `tests/DotFoundry.Tests`.

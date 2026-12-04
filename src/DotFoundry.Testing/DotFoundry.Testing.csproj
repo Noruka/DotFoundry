@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DotFoundry.Testing</RootNamespace>
+    <Description>Kit de pruebas para extensiones de DotFoundry: entorno con PostgreSQL desechable, sesiones con usuario y permisos, TestPage para fichas y listas, y comprobaciones de modelo y paquete.</Description>
+    <PackageId>DotFoundry.Testing</PackageId>
+    <Version>$(DotFoundryVersion)</Version>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.extensibility.core" />
+    <PackageReference Include="xunit.v3.assert" />
+    <!-- Data Protection (por OpenIddict, vía DotFoundry.Security) arrastra versiones con avisos de seguridad; se fijan las corregidas. -->
+    <PackageReference Include="System.Security.Cryptography.Xml" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Runtime\DotFoundry.Runtime.csproj" />
+    <ProjectReference Include="..\DotFoundry.Security\DotFoundry.Security.csproj" />
+  </ItemGroup>
+</Project>

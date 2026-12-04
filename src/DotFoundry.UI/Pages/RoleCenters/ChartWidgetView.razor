@@ -1,0 +1,184 @@
+@using DotFoundry.Runtime.RoleCenters
+@using DotFoundry.UI.Services
+@using DotFoundry.Data.Querying
+@inject WidgetDataService Data
+@inject WidgetNavigation Navigation
+
+@*
+    Gráfico: los grupos de la tabla (contados o sumados) en un gráfico de barras (apiladas o no), barras horizontales,
+    línea, área, tarta o anillo de Blueprint; los grupos pueden ser periodos de una fecha (13/11/2026) y llevar series.
+    Pulsar un tramo abre la lista filtrada por ese grupo o periodo y su serie (además de los filtros fijos del widget). El
+    alto sigue al tamaño del widget en la rejilla.
+*@
+@if (_error is not null)
+{
+    <BbTypographySmall Class="text-destructive font-normal">@_error</BbTypographySmall>
+}
+else if (_points is null)
+{
+    <BbSkeleton Class="h-full min-h-24 w-full" />
+}
+else if (_points.Count == 0)
+{
+    <BbEmpty Size="EmptySize.Small" Title="@T("Nothing to chart")" Description="@T("No rows match this widget.")" />
+}
+else if (Widget.Layout.Chart is ChartKind.Pie or ChartKind.Donut)
+{
+    <BbPieChart Data="_points" Height="@Height" Config="_config" OnDataPointClick="Open" EnableAnimations="false">
+        <BbChartTooltip />
+        <BbChartLegend Position="LegendPosition.Bottom" />
+        <BbPie DataKey="Value" NameKey="Name" InnerRadius="@(Widget.Layout.Chart == ChartKind.Donut ? 55 : 0)" OuterRadius="80" />
+    </BbPieChart>
+}
+else if (Widget.Layout.Chart == ChartKind.Line)
+{
+    <BbLineChart Data="_points" Height="@Height" Config="_config" OnDataPointClick="Open" EnableAnimations="false">
+        <BbXAxis DataKey="Name" />
+        <BbYAxis />
+        <BbChartTooltip />
+        @if (_series.Count > 1) { <BbChartLegend Position="LegendPosition.Bottom" /> }
+        @for (var i = 0; i < _series.Count; i++)
+        {
+            <BbLine DataKey="@($"S{i}")" Name="@_series[i]" ShowDots="true" />
+        }
+    </BbLineChart>
+}
+else if (Widget.Layout.Chart == ChartKind.Area)
+{
+    <BbAreaChart Data="_points" Height="@Height" Config="_config" OnDataPointClick="Open" EnableAnimations="false">
+        <BbXAxis DataKey="Name" />
+        <BbYAxis />
+        <BbChartTooltip />
+        @if (_series.Count > 1) { <BbChartLegend Position="LegendPosition.Bottom" /> }
+        @for (var i = 0; i < _series.Count; i++)
+        {
+            <BbArea DataKey="@($"S{i}")" Name="@_series[i]" Stacked="@(_series.Count > 1)" />
+        }
+    </BbAreaChart>
+}
+else
+{
+    <BbBarChart Data="_points" Height="@Height" Config="_config" Horizontal="@(Widget.Layout.Chart == ChartKind.HorizontalBar)" OnDataPointClick="Open" EnableAnimations="false">
+        <BbXAxis DataKey="Name" />
+        <BbYAxis />
+        <BbChartTooltip />
+        @if (_series.Count > 1) { <BbChartLegend Position="LegendPosition.Bottom" /> }
+        @for (var i = 0; i < _series.Count; i++)
+        {
+            <BbBar DataKey="@($"S{i}")" Name="@_series[i]" BorderRadius="4" Stacked="@(Widget.Layout.Chart == ChartKind.StackedBar)" />
+        }
+    </BbBarChart>
+}
+
+@code {
+    /// <summary>
+    /// Un punto del gráfico con los nombres de propiedad que leen las series (DataKey y NameKey). Blueprint lee las
+    /// propiedades por reflexión (un diccionario no le vale), así que cada serie es una propiedad fija: S0…S7.
+    /// </summary>
+    public sealed class ChartPoint
+    {
+        public string Name { get; init; } = string.Empty;
+        public double Value { get; init; }
+        public double S0 { get; set; }
+        public double S1 { get; set; }
+        public double S2 { get; set; }
+        public double S3 { get; set; }
+        public double S4 { get; set; }
+        public double S5 { get; set; }
+        public double S6 { get; set; }
+        public double S7 { get; set; }
+
+        public void Set(int series, double value)
+        {
+            switch (series)
+            {
+                case 0: S0 = value; break;
+                case 1: S1 = value; break;
+                case 2: S2 = value; break;
+                case 3: S3 = value; break;
+                case 4: S4 = value; break;
+                case 5: S5 = value; break;
+                case 6: S6 = value; break;
+                case 7: S7 = value; break;
+            }
+        }
+    }
+
+    [Parameter, EditorRequired] public WidgetMetadata Widget { get; set; } = null!;
+    [Parameter] public bool Editing { get; set; }
+    [Parameter] public int RowSpan { get; set; } = 7;
+
+    private IReadOnlyList<ChartGroup>? _groups;
+    private ChartData? _data;
+    private List<ChartPoint>? _points;
+    private List<string> _series = [];
+    private ChartConfig? _config;
+    private string? _error;
+
+    private string Height => $"{WidgetHost.ContentHeight(RowSpan)}px";
+
+    private bool IsPie => Widget.Layout.Chart is ChartKind.Pie or ChartKind.Donut;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var valueLabel = Widget.Layout.Aggregate == WidgetAggregate.Sum && Widget.Layout.ValueProperty is { } value && Widget.Table is { } table
+                ? (table.FindField(value) ?? table.Field(value.Name)).Caption
+                : T("Count");
+            if (IsPie)
+            {
+                _groups = await Data.ChartAsync(Widget);
+                _points = [.. _groups.Select(g => new ChartPoint { Name = Label(g.Key), Value = (double)g.Value })];
+                _config = ChartConfig.Create(("Value", new ChartSeriesConfig { Label = valueLabel, Color = "" }));
+                return;
+            }
+            _data = await Data.ChartDataAsync(Widget);
+            // Sin filas en ningún tramo no hay nada que dibujar; por periodo, en cambio, los tramos vacíos son la gráfica.
+            if (Widget.Layout.GroupPeriod is null && _data.Categories.Count == 0)
+            {
+                _points = [];
+                return;
+            }
+            _series = [.. _data.Series.Select(s => s.Other ? T("Other") : _data.Series.Count == 1 && s.Key is null ? valueLabel : Label(s.Key))];
+            _points = [.. _data.Categories.Select(c => new ChartPoint { Name = c.Period is { } period ? DatePeriods.Label(period) : Label(c.Key) })];
+            for (var i = 0; i < _data.Series.Count; i++)
+                for (var j = 0; j < _points.Count; j++)
+                    _points[j].Set(i, (double)_data.Values[i][j]);
+            _config = ChartConfig.Create([.. _series.Select((label, i) => ($"S{i}", new ChartSeriesConfig { Label = label, Color = $"var(--chart-{i % 5 + 1})" }))]);
+        }
+        catch (Exception ex) when (ex is DotFoundry.Data.Querying.ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string Label(object? key) => key is null ? T("(empty)") : FieldDisplay.Text(key);
+
+    /// <summary>Pulsar un tramo abre la lista filtrada por su grupo (o su periodo) y, con series, por la serie pulsada.</summary>
+    private void Open(ChartClickEventArgs e)
+    {
+        if (Editing || Widget.Layout.GroupBy is not { } groupBy || e.DataIndex < 0)
+            return;
+        var filters = new List<ListFilter>();
+        if (IsPie)
+        {
+            if (_groups is null || e.DataIndex >= _groups.Count) return;
+            filters.Add(GroupFilter(groupBy.Name, _groups[e.DataIndex].Key));
+        }
+        else
+        {
+            if (_data is null || e.DataIndex >= _data.Categories.Count) return;
+            var category = _data.Categories[e.DataIndex];
+            filters.Add(category.Period is { } period
+                ? new ListFilter(groupBy.Name, ListOperator.Matches, DatePeriods.Filter(period))
+                : GroupFilter(groupBy.Name, category.Key));
+            if (Widget.Layout.SeriesBy is { } seriesBy && e.SeriesIndex >= 0 && e.SeriesIndex < _data.Series.Count && !_data.Series[e.SeriesIndex].Other)
+                filters.Add(GroupFilter(seriesBy.Name, _data.Series[e.SeriesIndex].Key));
+        }
+        Navigation.Open(Widget, filters);
+    }
+
+    private static ListFilter GroupFilter(string field, object? key)
+        => key is null ? new ListFilter(field, ListOperator.IsEmpty) : new ListFilter(field, ListOperator.Equals, key);
+}

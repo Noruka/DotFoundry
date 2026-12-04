@@ -1,0 +1,28 @@
+@inherits LayoutComponentBase
+@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+
+@*
+    Marco de las pantallas de cuenta (inicio de sesión): sin App Bar ni buscador, una tarjeta centrada con la marca
+    arriba. Solo componentes de Blueprint y utilidades de reparto de Tailwind, como el shell principal.
+*@
+<div class="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
+    <div class="flex items-center gap-2.5">
+        <BbAvatar Size="AvatarSize.Default">
+            <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Value.Icon" Size="20" /></BbAvatarFallback>
+        </BbAvatar>
+        <BbItemContent Class="gap-0">
+            <BbItemTitle Class="text-base font-semibold tracking-tight">@Branding.Value.AppName</BbItemTitle>
+            @if (Branding.Value.Subtitle != "")
+            {
+                <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Value.Subtitle ?? T("Platform"))</BbItemDescription>
+            }
+        </BbItemContent>
+    </div>
+    <main class="w-full max-w-md">
+        @Body
+    </main>
+    <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry")</BbTypographyMuted>
+</div>
+
+<BbPortalHost />
+<BbToastProvider Position="ToastPosition.BottomRight" />

@@ -1,0 +1,36 @@
+@*
+    «Select from full list» (03/12/2026, punto 4.3 del repaso): la lista de la tabla relacionada en un diálogo, con su lupa,
+    sus filtros, su orden y su paginación, para elegir una fila. Pulsar una fila la marca y «OK» (o el doble clic) la elige;
+    «Cancel» o Escape cierran sin tocar nada. Los filtros de la relación van fijos (no se ven ni se quitan).
+*@
+<div class="flex min-w-0 flex-col gap-4" data-lookup-dialog="@Page.Name">
+    <ListView Page="Page" FixedFilters="FixedFilters" Picking="true" Marked="Mark" Picked="PickAsync" />
+    <div class="flex justify-end gap-2">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CancelAsync()" data-lookup-cancel="">@T("Cancel")</BbButton>
+        <BbButton OnClick="() => PickAsync(_marked)" Disabled="@(_marked is null)" data-lookup-ok="">@T("OK")</BbButton>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+    /// <summary>La lista en la que se elige (<c>LookupPage</c>, <c>DrillDownPage</c> o la primera de la tabla).</summary>
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+
+    /// <summary>Los filtros de la relación (su <c>Filter</c>, con los valores de la fila que se edita).</summary>
+    [Parameter] public IReadOnlyList<DotFoundry.Data.Querying.ListFilter>? FixedFilters { get; set; }
+
+    private TableEntity? _marked;
+
+    private void Mark(TableEntity? row)
+    {
+        _marked = row;
+        StateHasChanged();
+    }
+
+    private async Task PickAsync(TableEntity? row)
+    {
+        if (row is not null)
+            await Dialog.CloseAsync(DialogResult.Ok(row));
+    }
+}

@@ -1,0 +1,250 @@
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Pages
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.UI.Services
+@using Microsoft.AspNetCore.Components.Routing
+@inject WizardRunner Runner
+@inject PageNavigation Pages
+@inject DialogService Dialogs
+@inject ActionOutcomes Outcomes
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@*
+    Página asistente (03/12/2026, punto 4.5 del repaso): un BbStepper con los pasos que se muestran con el estado actual
+    (los de When que no se cumplen, fuera) y los botones propios Back, Skip, Next y Finish, porque el estado es una fila de
+    una tabla virtual que vive en el circuito (WizardRunner) y no un formulario de Blueprint. Cada campo se edita con
+    FieldEditor como en la ficha. Next valida el paso y corre OnNextAsync; Finish corre FinishAsync en su transacción y
+    entrega lo que pidió (sin páginas que abrir, vuelve atrás). Salir con cambios pregunta antes.
+*@
+<NavigationLock ConfirmExternalNavigation="@(_dirty && !_finished)" />
+<div class="flex flex-col gap-5" data-wizard="@Page.Name">
+    <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])" />
+
+    @if (_state is null)
+    {
+        @if (_error is not null)
+        {
+            <BbAlert Variant="AlertVariant.Danger">
+                <BbAlertDescription>@_error</BbAlertDescription>
+            </BbAlert>
+        }
+        else
+        {
+            <BbSpinner AriaLabel="@T("Loading")" />
+        }
+    }
+    else
+    {
+        var steps = WizardRunner.Steps(Page, _state);
+        var index = Math.Clamp(_index, 0, Math.Max(0, steps.Count - 1));
+        <BbCard>
+            <BbCardContent Class="flex flex-col gap-6 pt-6">
+                <BbStepper ActiveStep="index" ActiveStepChanged="@((int i) => _index = i)" Orientation="@(Layout.Vertical ? StepperOrientation.Vertical : StepperOrientation.Horizontal)">
+                    @foreach (var step in steps)
+                    {
+                        <BbStep @key="step.Caption" Title="@Page.Text(step.Caption)" Description="@(step.Description is { } d ? Page.Text(d) : null)"
+                                Icon="@step.Icon" Optional="step.Optional" State="@StateOf(step)">
+                            <div class="flex max-w-2xl flex-col gap-4" data-wizard-step="@step.Caption">
+                                @foreach (var text in step.Texts)
+                                {
+                                    <BbTypographyP>@Page.Text(text)</BbTypographyP>
+                                }
+                                @foreach (var layout in step.Fields)
+                                {
+                                    var field = Page.Table.Field(layout.Property);
+                                    <FieldEditor @key="field.Key" Entity="_state" Field="field" Layout="layout" ReadOnly="_running"
+                                                 Error="@_errors.GetValueOrDefault(field.Key)" Changing="Changing" Validated="@(error => Validated(field, error))" />
+                                }
+                            </div>
+                        </BbStep>
+                    }
+                </BbStepper>
+
+                @if (_error is not null)
+                {
+                    <BbAlert Variant="AlertVariant.Danger" data-wizard-error>
+                        <BbAlertDescription>@_error</BbAlertDescription>
+                    </BbAlert>
+                }
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <BbButton Variant="ButtonVariant.Ghost" Disabled="_running" OnClick="CancelAsync" data-wizard-action="cancel">@T("Cancel")</BbButton>
+                    <div class="flex flex-wrap gap-2">
+                        @if (index > 0)
+                        {
+                            <BbButton Variant="ButtonVariant.Outline" Disabled="_running" OnClick="Back" data-wizard-action="back">
+                                <LucideIcon Name="arrow-left" Size="16" />
+                                @T("Back")
+                            </BbButton>
+                        }
+                        @if (index < steps.Count - 1)
+                        {
+                            @if (steps[index].Optional)
+                            {
+                                <BbButton Variant="ButtonVariant.Outline" Disabled="@(_running || _changing > 0)" OnClick="() => Skip(steps[index])" data-wizard-action="skip">@T("Skip")</BbButton>
+                            }
+                            <BbButton Disabled="@(_running || _changing > 0)" OnClick="() => NextAsync(steps[index])" data-wizard-action="next">
+                                @T("Next")
+                                <LucideIcon Name="arrow-right" Size="16" />
+                            </BbButton>
+                        }
+                        else
+                        {
+                            <BbButton Disabled="@(_running || _changing > 0)" OnClick="FinishAsync" data-wizard-action="finish">
+                                <LucideIcon Name="check" Size="16" />
+                                @(Layout.FinishCaption is { } finish ? Page.Text(finish) : T("Finish"))
+                            </BbButton>
+                        }
+                    </div>
+                </div>
+            </BbCardContent>
+        </BbCard>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+
+    /// <summary>Los valores con que nace el estado: los filtros de igualdad de la dirección (lo que pidió <c>OpenNew</c>).</summary>
+    [Parameter] public IReadOnlyList<ListFilter> Defaults { get; set; } = [];
+
+    private DotFoundry.Pages.WizardLayout Layout => Page.Layout.Wizard!;
+
+    private TableEntity? _state;
+    private int _index;
+    private readonly HashSet<string> _skipped = [];
+    private readonly Dictionary<string, string> _errors = [];
+    private string? _error;
+    private bool _running;
+    private bool _dirty;
+    private bool _finished;
+    private int _changing;
+    private IDisposable? _leaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _leaving = Navigation.RegisterLocationChangingHandler(OnLeavingAsync);
+        try
+        {
+            _state = await Runner.OpenAsync(Page, Defaults);
+        }
+        catch (PlatformException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    public void Dispose() => _leaving?.Dispose();
+
+    private StepState? StateOf(WizardStepLayout step) => _skipped.Contains(step.Caption) ? StepState.Skipped : null;
+
+    private void Changing()
+    {
+        _changing++;
+        _dirty = true;
+    }
+
+    private void Validated(FieldMetadata field, string? error)
+    {
+        _changing = Math.Max(0, _changing - 1);
+        _error = null;
+        if (error is null) _errors.Remove(field.Key);
+        else _errors[field.Key] = error;
+    }
+
+    /// <summary>Los errores de campo del paso: con alguno no se avanza.</summary>
+    private bool HasErrors(WizardStepLayout step)
+    {
+        if (!step.Fields.Any(f => _errors.ContainsKey(Page.Table.Field(f.Property).Key)))
+            return false;
+        _error = T("Correct the highlighted fields first.");
+        return true;
+    }
+
+    private async Task NextAsync(WizardStepLayout step)
+    {
+        if (HasErrors(step)) return;
+        if (await RunAsync(() => Runner.NextAsync(Page, step, _state!)))
+        {
+            _skipped.Remove(step.Caption);
+            MoveFrom(step, +1);
+        }
+    }
+
+    private void Skip(WizardStepLayout step)
+    {
+        _error = null;
+        _skipped.Add(step.Caption);
+        MoveFrom(step, +1);
+    }
+
+    private void Back()
+    {
+        _error = null;
+        var steps = WizardRunner.Steps(Page, _state!);
+        MoveFrom(steps[Math.Clamp(_index, 0, steps.Count - 1)], -1);
+    }
+
+    /// <summary>
+    /// Al paso siguiente o al anterior de los que se muestran ahora: un cambio en el paso puede haber mostrado u ocultado
+    /// los de después (When), así que se busca el paso de partida en la lista recalculada.
+    /// </summary>
+    private void MoveFrom(WizardStepLayout step, int delta)
+    {
+        var steps = WizardRunner.Steps(Page, _state!);
+        var at = steps.ToList().FindIndex(s => s.Caption == step.Caption);
+        _index = Math.Clamp((at < 0 ? _index : at) + delta, 0, Math.Max(0, steps.Count - 1));
+    }
+
+    private async Task FinishAsync()
+    {
+        var steps = WizardRunner.Steps(Page, _state!);
+        if (steps.Count > 0 && HasErrors(steps[^1])) return;
+        ActionOutcome? outcome = null;
+        if (!await RunAsync(async () => outcome = await Runner.FinishAsync(Page, _state!)))
+            return;
+        _finished = true;
+        if (outcome!.Messages.Count == 0 && outcome.Opens.Count == 0 && outcome.Link is null && outcome.Download is null)
+            Toasts.Success(T("{0} done.", Page.Caption), Page.Caption);
+        // Sin páginas que abrir ni dirección, se vuelve a donde se estaba.
+        if (outcome.Opens.Count == 0 && outcome.Link is null)
+            await Pages.BackAsync(PageRoutes.Home);
+        await Outcomes.DeliverAsync(outcome, Page.Caption);
+    }
+
+    private async Task<bool> RunAsync(Func<Task> body)
+    {
+        _running = true;
+        _error = null;
+        try
+        {
+            await body();
+            return true;
+        }
+        catch (PlatformException ex)
+        {
+            _error = ex.Message;
+            return false;
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
+    private Task CancelAsync() => Pages.BackAsync(PageRoutes.Home);
+
+    /// <summary>Salir con algo escrito y sin terminar pregunta antes: lo escrito se pierde.</summary>
+    private async ValueTask OnLeavingAsync(LocationChangingContext context)
+    {
+        if (!_dirty || _finished) return;
+        var confirmed = await Dialogs.ConfirmAsync(Page.Caption, T("Leave the wizard? What you entered will be lost."),
+            new ConfirmDialogOptions { ConfirmText = T("Leave"), CancelText = T("Stay"), Destructive = true });
+        if (!confirmed.Confirmed)
+            context.PreventNavigation();
+        else
+            _finished = true;
+    }
+}

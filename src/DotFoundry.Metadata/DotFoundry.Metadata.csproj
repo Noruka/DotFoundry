@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <PackageId>DotFoundry.Metadata</PackageId>
+    <Version>$(DotFoundryVersion)</Version>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>DotFoundry.Metadata</RootNamespace>
+    <Description>Compila los atributos de los ensamblados en un MetadataModel inmutable y valida ids y objetos.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />
+  </ItemGroup>
+</Project>

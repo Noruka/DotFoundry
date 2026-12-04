@@ -1,0 +1,38 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DotFoundry.Sdk/DotFoundry.Sdk.csproj" />
+    <Project Path="src/DotFoundry.Metadata/DotFoundry.Metadata.csproj" />
+    <Project Path="src/DotFoundry.Data/DotFoundry.Data.csproj" />
+    <Project Path="src/DotFoundry.ControlPlane/DotFoundry.ControlPlane.csproj" />
+    <Project Path="src/DotFoundry.Runtime/DotFoundry.Runtime.csproj" />
+    <Project Path="src/DotFoundry.Security/DotFoundry.Security.csproj" />
+    <Project Path="src/DotFoundry.Hub/DotFoundry.Hub.csproj" />
+    <Project Path="src/DotFoundry.Reporting/DotFoundry.Reporting.csproj" />
+    <Project Path="src/DotFoundry.Testing/DotFoundry.Testing.csproj" />
+    <Project Path="src/DotFoundry.UI/DotFoundry.UI.csproj" />
+    <Project Path="src/DotFoundry.Sdk.Analyzers/DotFoundry.Sdk.Analyzers.csproj" />
+    <Project Path="src/DotFoundry.Sdk.CodeFixes/DotFoundry.Sdk.CodeFixes.csproj" />
+    <Project Path="src/DotFoundry.ServiceDefaults/DotFoundry.ServiceDefaults.csproj" />
+    <Project Path="src/DotFoundry.Host.Web/DotFoundry.Host.Web.csproj" />
+    <Project Path="src/DotFoundry.Host.AppHost/DotFoundry.Host.AppHost.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Acme.Customers/Acme.Customers.csproj" />
+    <Project Path="samples/Fabrikam.Vehicles/Fabrikam.Vehicles.csproj" />
+    <Project Path="samples/Northwind.Crm/Northwind.Crm.csproj" />
+    <Project Path="samples/Northwind.Helpdesk/Northwind.Helpdesk.csproj" />
+    <Project Path="samples/Northwind.Projects/Northwind.Projects.csproj" />
+    <Project Path="samples/Northwind.Bookings/Northwind.Bookings.csproj" />
+    <Project Path="samples/Northwind.Subscriptions/Northwind.Subscriptions.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/DotFoundry.Translations/DotFoundry.Translations.csproj" />
+    <Project Path="tools/DotFoundry.Cli/DotFoundry.Cli.csproj" />
+  </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/DotFoundry.Templates.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DotFoundry.Tests/DotFoundry.Tests.csproj" />
+  </Folder>
+</Solution>

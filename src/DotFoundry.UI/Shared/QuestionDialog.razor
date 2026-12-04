@@ -1,0 +1,60 @@
+@*
+    Una pregunta del código al usuario (03/12/2026, Dialog.ConfirmAsync y StrMenuAsync): sí o no, o elegir una opción.
+    La abre BlazorDialogSurface con DialogService; el botón por defecto tiene el foco. Escape o cerrar es «No» en una
+    confirmación y cancelar en un menú.
+*@
+<div class="flex flex-col gap-4" data-question="@(Options is null ? "confirm" : "menu")">
+    @if (Options is not null)
+    {
+        @if (Instruction is not null)
+        {
+            <p class="text-sm text-muted-foreground">@Instruction</p>
+        }
+        <BbRadioGroup TValue="int" @bind-Value="_chosen" AriaLabel="@(Instruction ?? T("Options"))">
+            @for (var i = 0; i < Options.Count; i++)
+            {
+                var index = i;
+                <BbRadioGroupItem TValue="int" Value="index" Label="@Options[index]" data-option="@index" />
+            }
+        </BbRadioGroup>
+        <div class="flex justify-end gap-2">
+            <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CancelAsync()" data-question-cancel>@T("Cancel")</BbButton>
+            <BbButton OnClick="() => Dialog.CloseAsync(DialogResult.Ok(_chosen))" data-autofocus data-question-ok>@T("OK")</BbButton>
+        </div>
+    }
+    else
+    {
+        <div class="flex justify-end gap-2">
+            @if (DefaultAnswer)
+            {
+                <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CloseAsync(DialogResult.Ok(false))" data-question-no>@T("No")</BbButton>
+                <BbButton OnClick="() => Dialog.CloseAsync(DialogResult.Ok(true))" data-autofocus data-question-yes>@T("Yes")</BbButton>
+            }
+            else
+            {
+                <BbButton OnClick="() => Dialog.CloseAsync(DialogResult.Ok(false))" data-autofocus data-question-no>@T("No")</BbButton>
+                <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CloseAsync(DialogResult.Ok(true))" data-question-yes>@T("Yes")</BbButton>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+    /// <summary>Las opciones de un menú; null en una pregunta de sí o no.</summary>
+    [Parameter] public IReadOnlyList<string>? Options { get; set; }
+
+    /// <summary>La opción marcada al abrir.</summary>
+    [Parameter] public int DefaultOption { get; set; }
+
+    /// <summary>El texto sobre las opciones de un menú.</summary>
+    [Parameter] public string? Instruction { get; set; }
+
+    /// <summary>El botón con el foco en una pregunta de sí o no.</summary>
+    [Parameter] public bool DefaultAnswer { get; set; } = true;
+
+    private int _chosen;
+
+    protected override void OnInitialized() => _chosen = DefaultOption;
+}

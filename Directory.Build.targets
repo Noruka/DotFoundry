@@ -1,0 +1,49 @@
+<Project>
+  <!-- Las traducciones incrustadas de cada proyecto, como en una extensión que referencia el paquete DotFoundry.Sdk. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/DotFoundry.Sdk/build/DotFoundry.Sdk.targets" />
+
+  <!--
+    Metadatos comunes de los paquetes NuGet (03/12/2026, publicación como código abierto; ver docs/desarrollo.md,
+    «Publicar los paquetes»). Se ponen aquí, después del proyecto, para ver su IsPackable y su PackageId.
+    - Paquetes de la plataforma (DotFoundry.*): licencia MPL-2.0, icono y README propios de packaging/.
+    - Extensiones de ejemplo (samples/): MIT-0, como su carpeta, para que se copien sin condiciones.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <_DotFoundryPlatformPackage Condition="$(PackageId.StartsWith('DotFoundry.'))">true</_DotFoundryPlatformPackage>
+    <_DotFoundrySamplePackage Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/samples/'))">true</_DotFoundrySamplePackage>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_DotFoundryPlatformPackage)' == 'true' Or '$(_DotFoundrySamplePackage)' == 'true'">
+    <PackageProjectUrl>$(DotFoundryRepositoryUrl)</PackageProjectUrl>
+    <RepositoryUrl>$(DotFoundryRepositoryUrl)</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- Source Link (incluido en el SDK de .NET): el depurador baja el código de GitHub en el commit exacto del paquete. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' Or '$(DotFoundryRelease)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_DotFoundryPlatformPackage)' == 'true'">
+    <Authors>DotFoundry contributors</Authors>
+    <Company>DotFoundry</Company>
+    <Product>DotFoundry</Product>
+    <Copyright>Copyright © 2026 DotFoundry contributors</Copyright>
+    <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags Condition="'$(PackageTags)' == ''">dotfoundry;dotnet;blazor;postgresql;efcore;low-code;business-apps</PackageTags>
+    <PackageReleaseNotes>$(DotFoundryRepositoryUrl)/releases</PackageReleaseNotes>
+    <!-- Símbolos aparte (.snupkg) para el servidor de símbolos de nuget.org. La plantilla no lleva código compilado. -->
+    <IncludeSymbols Condition="'$(PackageType)' != 'Template'">true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_DotFoundrySamplePackage)' == 'true'">
+    <PackageLicenseExpression>MIT-0</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_DotFoundryPlatformPackage)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)packaging/icon.png" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)packaging/readmes/$(PackageId).md" Pack="true" PackagePath="\README.md" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,49 @@
+@inject PageBookmarkService Bookmarks
+@inject DotFoundry.Extensions.ICurrentUser Me
+
+@*
+    Marcar una página como favorita (13/11/2026), junto a su título: la estrella la añade o la quita del grupo «Favorites»
+    del buscador (Ctrl+K). Abrir la página la apunta en «Recent». Solo en las páginas que salen en el buscador (con
+    categoría de uso); un usuario sin identidad (el del sistema) no guarda nada.
+*@
+@if (Page.Searchable && Me.UserId != Guid.Empty)
+{
+    <BbTooltip>
+        <BbTooltipTrigger AsChild="true">
+            <BbButton Variant="@(_favorite ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleAsync"
+                      aria-pressed="@(_favorite ? "true" : "false")" AriaLabel="@(_favorite ? T("Remove from favorites") : T("Add to favorites"))" data-action="favorite">
+                <LucideIcon Name="@(_favorite ? "star-off" : "star")" Size="16" />
+            </BbButton>
+        </BbTooltipTrigger>
+        <BbTooltipContent>@(_favorite ? T("Remove from favorites") : T("Add to favorites"))</BbTooltipContent>
+    </BbTooltip>
+}
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+
+    private bool _favorite;
+    private string? _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Page.Searchable || Me.UserId == Guid.Empty || _loadedFor == Page.Name) return;
+        _loadedFor = Page.Name;
+        try
+        {
+            await Bookmarks.TouchAsync(Me.UserId, Page.Name);
+            _favorite = await Bookmarks.IsFavoriteAsync(Me.UserId, Page.Name);
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            // Sin poder apuntarla, la página se usa igual: favoritos y recientes son una ayuda.
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        var favorite = !_favorite;
+        await Bookmarks.SetFavoriteAsync(Me.UserId, Page.Name, favorite);
+        _favorite = favorite;
+    }
+}

@@ -1,0 +1,11 @@
+@inject NavigationManager Navigation
+
+@* Sin sesión: a iniciar sesión por OpenID Connect (y, si hace falta, a la pantalla de inicio de sesión), con recarga completa para que la cookie, cuando exista, la lea un circuito nuevo. *@
+@code {
+    protected override void OnInitialized()
+    {
+        // La vuelta es la dirección completa (con el prefijo del entorno), no la relativa a la base.
+        var returnUrl = new Uri(Navigation.Uri).PathAndQuery;
+        Navigation.NavigateTo($"{DotFoundry.Security.Endpoints.SecurityEndpoints.ChallengePath}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

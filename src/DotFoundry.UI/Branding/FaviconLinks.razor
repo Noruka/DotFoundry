@@ -1,0 +1,27 @@
+@using DotFoundry.UI.Services
+@inject Microsoft.Extensions.Options.IOptions<BrandingOptions> Branding
+@*
+    Los enlaces del icono de la pestaña en el <head> de la página anfitriona (25/11/2026; ver Favicon). Van con barra delante
+    porque la <base> de la página es el prefijo del entorno. Con un Favicon propio se usa solo ese (y su AppleTouchIcon);
+    sin él, el SVG dibujado con el icono de la marca y, para los navegadores que no leen SVG, el .ico y los PNG por defecto,
+    que solo se anuncian si el icono es el de DotFoundry (con otro icono no coincidirían).
+*@
+@if (Branding.Value.Favicon is { Length: > 0 } own)
+{
+    <link rel="icon" href="@own" />
+    <link rel="apple-touch-icon" href="@(Branding.Value.AppleTouchIcon is { Length: > 0 } touch ? touch : own)" />
+}
+else
+{
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    @if (Branding.Value.UsesDefaultIcon)
+    {
+        <link rel="icon" href="@(Favicon.StaticFolder)favicon.ico" sizes="48x48" />
+        <link rel="apple-touch-icon" href="@(Branding.Value.AppleTouchIcon is { Length: > 0 } touch ? touch : Favicon.StaticFolder + "apple-touch-icon.png")" />
+    }
+    else if (Branding.Value.AppleTouchIcon is { Length: > 0 } touch)
+    {
+        <link rel="apple-touch-icon" href="@touch" />
+    }
+}
+<meta name="theme-color" content="@Branding.Value.IconBackground" />

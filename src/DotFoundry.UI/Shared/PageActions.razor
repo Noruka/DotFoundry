@@ -1,0 +1,306 @@
+@using Microsoft.EntityFrameworkCore
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.UI.Services
+@using DotFoundry.Data.Querying
+@inject IMetadataModelProvider Models
+@inject PageActionRunner Runner
+@inject PageNavigation Pages
+@inject DialogService Dialogs
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+@inject ActionDownloads Downloads
+@inject DotFoundry.Extensions.ICurrentUser CurrentUser
+@inject DotFoundry.Runtime.Reports.ReportRunner Reports
+@inject ReportLaunches Launches
+@inject TableService Tables
+@inject ActionOutcomes Outcomes
+
+@*
+    Las acciones declaradas por la página ([PageAction]), dentro de la barra de acciones:
+    las promocionadas son botones propios (sección «promoted»); las demás van en un menú desplegable por área (Actions,
+    Navigate, Reports, Related; sección «menus»), con un submenú por grupo. Una acción se habilita según su ámbito (una
+    fila, una selección, siempre) y se oculta si el autorizador de acciones (el enganche de permisos) la niega; un área
+    o una sección que se queda sin acciones permitidas no se pinta, ni su separador. Al pulsarla: confirmación si la declara,
+    ejecución en su unidad de trabajo, notificaciones, páginas apiladas que pidió y aviso al padre para que recargue.
+    Los informes colocados en la página ([PageReport], 13/11/2026) van con ellas, en su área (Reports por defecto) o como
+    botón propio: abren la petición del informe con la fila de la ficha o la selección de la lista.
+*@
+<ActionGroup Name="promoted" Position="Position" Visible="@(_shown.Any(a => a.Promoted) || _reports.Any(r => r.Promoted))">
+    @foreach (var action in _shown.Where(a => a.Promoted))
+    {
+        @if (action.Tooltip is not null)
+        {
+            @* Con Tooltip, el botón va dentro de un BbTooltip (AsChild: el propio botón es el disparador). *@
+            <BbTooltip @key="action.Name">
+                <BbTooltipTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => RunAsync(action)"
+                              Disabled="@(Busy || !Enabled(action))" Class="@(action.Destructive ? "text-destructive hover:text-destructive" : null)" data-page-action="@action.Name">
+                        @ActionIcon(action.Icon)
+                        @action.Caption
+                    </BbButton>
+                </BbTooltipTrigger>
+                <BbTooltipContent>@action.TooltipText</BbTooltipContent>
+            </BbTooltip>
+        }
+        else
+        {
+            <BbButton @key="action.Name" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => RunAsync(action)"
+                      Disabled="@(Busy || !Enabled(action))" Class="@(action.Destructive ? "text-destructive hover:text-destructive" : null)" data-page-action="@action.Name">
+                @ActionIcon(action.Icon)
+                @action.Caption
+            </BbButton>
+        }
+    }
+    @foreach (var report in _reports.Where(r => r.Promoted))
+    {
+        <BbButton @key="@($"report:{report.Report.Name}")" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenReportAsync(report)"
+                  Disabled="@Busy" data-page-report="@report.Report.Name">
+            <LucideIcon Name="@report.Icon" Size="16" />
+            @report.Caption
+        </BbButton>
+    }
+</ActionGroup>
+<ActionGroup Name="menus" Position="Position + 1" Visible="@(_shown.Any(a => !a.Promoted) || _reports.Any(r => !r.Promoted))">
+    @foreach (var area in Areas.Where(a => _shown.Any(x => !x.Promoted && x.Area == a.Area) || _reports.Any(r => !r.Promoted && r.Area == a.Area)))
+    {
+        <BbDropdownMenu @key="area.Area">
+            <BbDropdownMenuTrigger>
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="Busy" data-page-action-menu="@area.Area">
+                    <LucideIcon Name="@area.Icon" Size="16" />
+                        @area.Caption
+                        <LucideIcon Name="chevron-down" Size="14" Class="opacity-60" />
+                </BbButton>
+            </BbDropdownMenuTrigger>
+            <BbDropdownMenuContent Class="min-w-48">
+                @foreach (var action in _shown.Where(x => !x.Promoted && x.Area == area.Area && x.Group is null))
+                {
+                    @Item(action)
+                }
+                @foreach (var group in _shown.Where(x => !x.Promoted && x.Area == area.Area && x.Group is not null).GroupBy(x => x.Group!))
+                {
+                    <BbDropdownMenuSub>
+                        <BbDropdownMenuSubTrigger Inset="true">@group.First().GroupText</BbDropdownMenuSubTrigger>
+                        <BbDropdownMenuSubContent Class="min-w-48">
+                            @foreach (var action in group)
+                            {
+                                @Item(action)
+                            }
+                        </BbDropdownMenuSubContent>
+                    </BbDropdownMenuSub>
+                }
+                @foreach (var report in _reports.Where(r => !r.Promoted && r.Area == area.Area))
+                {
+                    <BbDropdownMenuItem @key="@($"report:{report.Report.Name}")" OnClick="() => OpenReportAsync(report)" data-page-report="@report.Report.Name">
+                        <Icon><LucideIcon Name="@report.Icon" Size="16" /></Icon>
+                        <ChildContent>@report.Caption</ChildContent>
+                    </BbDropdownMenuItem>
+                }
+            </BbDropdownMenuContent>
+        </BbDropdownMenu>
+    }
+</ActionGroup>
+
+@code {
+    // Se construyen en cada pintado: el caption de cada área sale en el idioma del usuario del circuito.
+    private static (ActionArea Area, string Caption, string Icon)[] Areas =>
+    [
+        (ActionArea.Process, T("Actions"), "zap"),
+        (ActionArea.Navigation, T("Navigate"), "compass"),
+        (ActionArea.Reports, T("Reports"), "chart-bar"),
+        (ActionArea.Related, T("Related"), "link"),
+    ];
+
+    private IReadOnlyList<PageActionMetadata> _allowed = [];
+    private IReadOnlyList<PageReportMetadata> _reports = [];
+    private bool _running;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+
+    /// <summary>Posición de las dos secciones (promocionadas y menús) en la ActionBar, entre las de la página.</summary>
+    [Parameter] public int Position { get; set; }
+
+    /// <summary>Sobre qué filas corre una acción ahora mismo: la selección de la lista o la fila de la ficha.</summary>
+    [Parameter, EditorRequired] public ActionTarget Target { get; set; } = ActionTarget.None;
+
+    /// <summary>La fila sobre la que se evalúan los Enabled/Visible de las acciones: la de la ficha o la única seleccionada.</summary>
+    [Parameter] public TableEntity? Record { get; set; }
+
+    /// <summary>El padre está ocupado (guardando, borrando): las acciones se deshabilitan mientras tanto.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Antes de ejecutar: la ficha guarda sus cambios. Devuelve false para no seguir.</summary>
+    [Parameter] public Func<Task<bool>>? BeforeRun { get; set; }
+
+    /// <summary>Tras ejecutar bien (o fallar tras cambiar algo): el padre recarga la lista o la ficha.</summary>
+    [Parameter] public EventCallback<ActionOutcome> Executed { get; set; }
+
+    /// <summary>Un error de negocio de la acción, para que el padre lo muestre en su alerta.</summary>
+    [Parameter] public EventCallback<string> Failed { get; set; }
+
+    private bool Busy => Disabled || _running;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var allowed = new List<PageActionMetadata>();
+        foreach (var action in Page.Actions)
+        {
+            if (await Runner.IsAllowedAsync(Page, action))
+                allowed.Add(action);
+        }
+        _allowed = allowed;
+        // Visible/Enabled por fila: sin fila, las acciones de una fila ya están apagadas por su ámbito.
+        _availability.Clear();
+        foreach (var action in _allowed)
+            _availability[action.Name] = Runner.Availability(action, Record);
+        _shown = [.. _allowed.Where(a => _availability[a.Name].Visible)];
+        _reports = [.. Page.Reports.Where(r => Reports.CanRun(r.Report))];
+    }
+
+    /// <summary>
+    /// Abre la petición del informe con la fila de la ficha (en la dirección, que se puede compartir) o con la selección de la
+    /// lista (en el circuito, con un vale). Sin selección, el informe se abre sin filas fijas y se filtra en su petición.
+    /// </summary>
+    private async Task OpenReportAsync(PageReportMetadata report)
+    {
+        if (Busy) return;
+        if (BeforeRun is not null && !await BeforeRun()) return;
+        if (Record is not null && Target.Count == 1)
+        {
+            Navigation.NavigateTo(PageRoutes.ForReport(report.Report, Record.SystemId));
+            return;
+        }
+        if (Target.Count == 0)
+        {
+            Navigation.NavigateTo(PageRoutes.ForReport(report.Report));
+            return;
+        }
+        if (Target.Count > ReportLaunches.MaxRecords)
+        {
+            Toasts.Warning(T("More than {0} records are selected: filter the report in its request instead.", ReportLaunches.MaxRecords.ToString("N0")), report.Caption);
+            Navigation.NavigateTo(PageRoutes.ForReport(report.Report));
+            return;
+        }
+        var rows = await Tables.ListAsync(Page.Table, new ListQuery { Filters = Target.Filters, Take = ReportLaunches.MaxRecords }, count: false);
+        var ids = rows.Items.Select(r => r.SystemId).ToList();
+        Navigation.NavigateTo(ids.Count == 1 ? PageRoutes.ForReport(report.Report, ids[0]) : $"{PageRoutes.ForReport(report.Report)}?records={Launches.Put(ids)}");
+    }
+
+    private IReadOnlyList<PageActionMetadata> _shown = [];
+    private readonly Dictionary<string, (bool Visible, bool Enabled)> _availability = [];
+
+    private bool Enabled(PageActionMetadata action)
+        => PageActionRunner.IsEnabled(action, Target) && (!_availability.TryGetValue(action.Name, out var availability) || availability.Enabled);
+
+    /// <summary>El icono de una acción, si declara uno.</summary>
+    private static RenderFragment ActionIcon(string? icon) => __builder =>
+    {
+        @if (icon is not null)
+        {
+            <LucideIcon Name="@icon" Size="16" />
+        }
+    };
+
+    private RenderFragment Item(PageActionMetadata action) => __builder =>
+    {
+        <BbDropdownMenuItem @key="action.Name" OnClick="() => RunAsync(action)" Disabled="@(!Enabled(action))"
+                            Class="@(action.Destructive ? "text-destructive" : null)" data-page-action="@action.Name">
+            <Icon>
+                @if (action.Icon is not null)
+                {
+                    <LucideIcon Name="@action.Icon" Size="16" />
+                }
+            </Icon>
+            <ChildContent>@action.Caption</ChildContent>
+        </BbDropdownMenuItem>
+    };
+
+    private async Task RunAsync(PageActionMetadata action)
+    {
+        if (Busy || !Enabled(action)) return;
+        if (action.ConfirmText is { } confirm)
+        {
+            var confirmed = await Dialogs.ConfirmAsync(action.Caption, confirm.Replace("{count}", Target.Count.ToString("N0")),
+                new ConfirmDialogOptions { ConfirmText = action.Caption, CancelText = T("Cancel"), Destructive = action.Destructive });
+            if (!confirmed.Confirmed) return;
+        }
+        // Una acción que recibe un archivo lo pide antes (como UploadIntoStream): sin archivo no se ejecuta.
+        ActionFile? file = null;
+        if (action.NeedsFile)
+        {
+            var chosen = await Dialogs.OpenAsync<ActionFileDialog>(
+                new Dictionary<string, object?> { [nameof(ActionFileDialog.Action)] = action.Name, [nameof(ActionFileDialog.Accept)] = action.Accept, [nameof(ActionFileDialog.MaxFileSize)] = action.MaxFileSize },
+                new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText ?? T("Choose or drop the file."), Size = DialogSize.Default });
+            file = chosen.Cancelled ? null : chosen.GetData<ActionFile>();
+            if (file is null) return;
+        }
+        if (BeforeRun is not null && !await BeforeRun()) return;
+
+        // Una acción con opciones las pide en un diálogo, que la ejecuta: un error se queda allí.
+        if (action.Options is { } table)
+        {
+            ActionOutcome? done = null;
+            _running = true;
+            try
+            {
+                await Dialogs.OpenAsync<ActionOptionsDialog>(new Dictionary<string, object?>
+                {
+                    [nameof(ActionOptionsDialog.Action)] = action.Name,
+                    [nameof(ActionOptionsDialog.Caption)] = action.Caption,
+                    [nameof(ActionOptionsDialog.Table)] = table,
+                    [nameof(ActionOptionsDialog.Options)] = PageActionRunner.NewOptions(table),
+                    [nameof(ActionOptionsDialog.Submit)] = (Func<TableEntity, Task<string?>>)(async options =>
+                    {
+                        try
+                        {
+                            done = await Runner.RunAsync(Page, action, Target, file: file, options: options);
+                            return null;
+                        }
+                        catch (PlatformException ex)
+                        {
+                            // El ejecutor ya traduce todo error (03/12/2026): nunca el texto interno de PostgreSQL.
+                            return ex.Message;
+                        }
+                    }),
+                }, new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText, Size = DialogSize.Default });
+                if (done is not null)
+                    await DeliverAsync(action, done);
+            }
+            finally
+            {
+                _running = false;
+            }
+            return;
+        }
+
+        _running = true;
+        try
+        {
+            await DeliverAsync(action, await Runner.RunAsync(Page, action, Target, file: file));
+        }
+        catch (PartlyCommittedException ex)
+        {
+            // Lo confirmado antes del error queda (03/12/2026): se recarga la página para no enseñar datos viejos.
+            await Executed.InvokeAsync(new ActionOutcome([], []));
+            await Failed.InvokeAsync(ex.Message);
+        }
+        catch (PlatformException ex)
+        {
+            await Failed.InvokeAsync(ex.Message);
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
+    /// <summary>Lo que la acción pidió al terminar: notificaciones, recarga del padre y lo demás (<see cref="ActionOutcomes"/>).</summary>
+    private async Task DeliverAsync(PageActionMetadata action, ActionOutcome outcome)
+    {
+        if (outcome.Messages.Count == 0 && outcome.Opens.Count == 0 && outcome.Dialogs.Count == 0 && outcome.Link is null && outcome.Download is null)
+            Toasts.Success(T("{0} done.", action.Caption), Page.Caption);
+        await Executed.InvokeAsync(outcome);
+        await Outcomes.DeliverAsync(outcome, action.Caption);
+    }
+}

@@ -1,0 +1,40 @@
+@implements IDisposable
+
+@*
+    Una sección de la ActionBar (CRUD, acciones promocionadas, menús, navegación…). Se declara siempre, y se oculta con
+    Visible="false" en vez de con un @if, para que la barra conozca todas las secciones y pinte el separador solo entre
+    dos visibles. Las secciones se ordenan por Position (las de un componente hijo, como PageActions, se registran más
+    tarde que las de la página; con Position quedan donde se declaran). El contenedor es de reparto (Tailwind), como en
+    los ejemplos de la guía de Blueprint.
+*@
+@if (Visible)
+{
+    @if (Bar?.Sections.NeedsSeparator(this) == true)
+    {
+        <BbButtonGroupSeparator Class="h-6" />
+    }
+    <div class="flex items-center gap-1" data-action-group="@Name">@ChildContent</div>
+}
+
+@code {
+    [CascadingParameter] private ActionBar? Bar { get; set; }
+
+    /// <summary>Nombre para localizar la sección (pruebas, recorridos); sin más efecto.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>Si la sección se pinta. Una sección sin nada que ofrecer (sin permiso, sin selección) se declara con false.</summary>
+    [Parameter] public bool Visible { get; set; } = true;
+
+    /// <summary>Posición en la barra; a igual posición, el orden de registro. Las páginas usan decenas: 10, 20…</summary>
+    [Parameter] public int Position { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized() => Bar?.Register(this, Visible, Position);
+
+    protected override void OnParametersSet() => Bar?.SetVisible(this, Visible, Position);
+
+    internal void Refresh() => StateHasChanged();
+
+    public void Dispose() => Bar?.Unregister(this);
+}

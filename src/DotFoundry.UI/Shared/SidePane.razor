@@ -1,0 +1,73 @@
+@using DotFoundry.UI.Services
+@implements IDisposable
+
+@*
+    Panel lateral plegable (filtros y el panel izquierdo de la página a la izquierda, FactBoxes a la derecha) con animación de anchura al mostrarse y
+    ocultarse. Blueprint solo anima el plegado en vertical (BbCollapsible), así que el panel es un contenedor de reparto
+    con utilidades de transición de Tailwind: al abrir, el contenido se monta y la anchura crece; al cerrar, la anchura
+    baja a cero y el contenido se desmonta pasada la duración de la transición (Blazor no expone transitionend), para
+    que un panel cerrado no siga consultando datos ni ocupando el hueco del flex.
+*@
+<div class="@Classes" data-side-pane="@(Open ? "open" : "closed")">
+    @if (_mounted)
+    {
+        @ChildContent
+    }
+</div>
+
+@code {
+    private const int DurationMs = 300;
+    private bool _mounted;
+    private CancellationTokenSource? _unmount;
+
+    /// <summary>Si el panel está desplegado.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Anchura del panel abierto (una clase de Tailwind, la misma que lleve su contenido).</summary>
+    [Parameter] public string Width { get; set; } = "w-72";
+
+    /// <summary>Lado en el que va el panel; cerrado, su margen anula el hueco (gap-5) del contenedor flex.</summary>
+    [Parameter] public PaneSide Side { get; set; } = PaneSide.Filters;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string Classes => Open
+        ? $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none {Width}"
+        : $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none w-0 {(Side == PaneSide.FactBox ? "-ms-5" : "-me-5")}";
+
+    protected override void OnParametersSet()
+    {
+        if (Open)
+        {
+            _unmount?.Cancel();
+            _unmount = null;
+            _mounted = true;
+        }
+        else if (_mounted && _unmount is null)
+        {
+            _unmount = new CancellationTokenSource();
+            _ = UnmountLaterAsync(_unmount.Token);
+        }
+    }
+
+    private async Task UnmountLaterAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            await Task.Delay(DurationMs + 50, cancellation);
+            await InvokeAsync(Unmount);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Unmount()
+    {
+        if (Open || !_mounted) return;
+        _unmount?.Cancel();
+        _unmount = null;
+        _mounted = false;
+        StateHasChanged();
+    }
+
+    public void Dispose() => _unmount?.Cancel();
+}

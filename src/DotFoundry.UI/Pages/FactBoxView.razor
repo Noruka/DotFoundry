@@ -1,0 +1,61 @@
+@using DotFoundry.UI.Services
+@inject DotFoundry.Runtime.Pages.PageRecordsRunner Records
+
+@*
+    Un FactBox (CardPart): los campos de solo lectura de un registro, en una lista de Blueprint con el caption arriba y el
+    valor debajo, una ficha resumida en el panel derecho. Sin registro, un aviso.
+*@
+@if (_shown is null)
+{
+    <BbEmpty Size="EmptySize.Small" Title="@(Empty ?? T("Nothing to show"))" />
+}
+else
+{
+    <BbItemGroup Class="gap-0">
+        @foreach (var item in Page.Layout.Groups.SelectMany(g => g.Fields))
+        {
+            var field = Page.Field(item.Property);
+            if (item.VisibleWhen is { } visible && !visible(_shown)) continue;
+            <BbItem @key="field.Key" Size="ItemSize.Sm" Class="px-0 py-1.5">
+                <BbItemContent>
+                    <BbItemDescription>@(Page.TextOrNull(item.Caption) ?? field.Caption)</BbItemDescription>
+                    <BbItemTitle Class="@(FieldDisplay.IsNumeric(FieldDisplay.Underlying(field)) ? "tabular-nums" : null)">
+                        <DrillDownValue Field="field" Layout="item" Entity="_shown" Compact="true" Placeholder="—" />
+                    </BbItemTitle>
+                </BbItemContent>
+            </BbItem>
+        }
+    </BbItemGroup>
+}
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter] public TableEntity? Entity { get; set; }
+    /// <summary>Texto cuando no hay registro (en una lista sin fila seleccionada, por ejemplo).</summary>
+    [Parameter] public string? Empty { get; set; }
+
+    private TableEntity? _shown;
+    private TableEntity? _source;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(Entity, _source)) return;
+        _source = Entity;
+        if (Entity is null || !Page.HandlesRecords)
+        {
+            _shown = Entity;
+            return;
+        }
+        // Las variables del FactBox se calculan sobre una copia: la fila es de la página anfitriona, que tiene las suyas.
+        var copy = Entity.Clone();
+        try
+        {
+            await Records.ApplyAsync(Page, [copy]);
+        }
+        catch (PlatformException)
+        {
+            // Sin variables: el FactBox pinta los campos de la tabla igualmente.
+        }
+        _shown = copy;
+    }
+}

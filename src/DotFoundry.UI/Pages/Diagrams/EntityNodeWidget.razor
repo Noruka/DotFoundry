@@ -1,0 +1,63 @@
+@using DotFoundry.UI.Services
+
+@*
+    Un nodo del diagrama, pintado con el Item de Blazor Blueprint: icono, título (el campo Title de la página), subtítulo e
+    insignias de cabecera si la página los declara, y los campos declarados con Field(...) debajo, cada uno con su control
+    de solo lectura (FieldValue). Tamaño, forma y color (Accent, por el estilo del valor) salen de la declaración; el nodo
+    seleccionado se resalta con el anillo del tema. Z.Blazor.Diagrams pone el contenedor arrastrable alrededor; aquí no
+    hay HTML propio.
+*@
+@{
+    var diagram = Node.Page.Layout.Diagram!;
+    var table = Node.Page.Table;
+    var title = table.Field(diagram.Title);
+    var accent = diagram.Node.Accent is { } accentProperty ? DiagramStyles.StyleOf(table.Field(accentProperty).GetValue(Node.Entity)) : FieldStyle.Standard;
+    var classes = string.Join(' ', new[]
+    {
+        DiagramStyles.Width(diagram.Node.Size),
+        DiagramStyles.Shape(diagram.Node.Shape),
+        DiagramStyles.AccentBorder(accent),
+        Node.Selected ? "ring-2 ring-primary border-primary" : null,
+    }.Where(c => c is not null));
+}
+<BbItem Variant="@(diagram.Node.Shape == DiagramNodeShape.Plain ? ItemVariant.Muted : ItemVariant.Outline)" Size="ItemSize.Sm" Class="@classes"
+        data-diagram-node="@Node.Entity.SystemId" data-selected="@(Node.Selected ? "true" : "false")" data-accent="@accent">
+    @if (diagram.Icon is not null)
+    {
+        <BbItemMedia Variant="ItemMediaVariant.Icon" Class="@DiagramStyles.AccentIcon(accent)">
+            <LucideIcon Name="@diagram.Icon" Size="16" />
+        </BbItemMedia>
+    }
+    <BbItemContent Class="min-w-0">
+        <BbItemTitle Class="line-clamp-2">@(FieldDisplay.Text(title.GetValue(Node.Entity)) is { Length: > 0 } text ? text : "—")</BbItemTitle>
+        @if (diagram.Node.Subtitle is { } subtitleProperty)
+        {
+            var subtitle = table.Field(subtitleProperty);
+            <BbItemDescription Class="truncate" data-field="@subtitle.Key">@(FieldDisplay.Text(subtitle.GetValue(Node.Entity)) is { Length: > 0 } sub ? sub : "—")</BbItemDescription>
+        }
+        @foreach (var item in diagram.Fields)
+        {
+            var field = table.Field(item.Property);
+            <BbItemDescription @key="field.Key" Class="line-clamp-1 flex items-center gap-1.5" data-field="@field.Key">
+                <span>@(Node.Page.TextOrNull(item.Caption) ?? field.Caption):</span>
+                <FieldValue Field="field" Layout="item" Entity="Node.Entity" Compact="true" Placeholder="—" />
+            </BbItemDescription>
+        }
+    </BbItemContent>
+    @if (diagram.Node.Badges.Count > 0)
+    {
+        <BbItemActions Class="flex flex-col items-end gap-1">
+            @foreach (var item in diagram.Node.Badges)
+            {
+                var field = table.Field(item.Property);
+                <div @key="field.Key" class="flex" data-badge="@field.Key">
+                    <FieldValue Field="field" Layout="item" Entity="Node.Entity" Compact="true" Placeholder="—" />
+                </div>
+            }
+        </BbItemActions>
+    }
+</BbItem>
+
+@code {
+    [Parameter, EditorRequired] public EntityNodeModel Node { get; set; } = null!;
+}

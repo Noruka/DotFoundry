@@ -1,0 +1,299 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@using DotFoundry.Extensions
+@using DotFoundry.Runtime.Environments
+@using DotFoundry.Security.Endpoints
+@inject ICurrentUser User
+@inject IPermissions Permissions
+@inject LoginTickets Tickets
+@inject DotFoundry.Security.PlatformIdentityOptions Identity
+@inject EnvironmentAccessor Session
+@inject EnvironmentRegistry Registry
+@inject CompanyService Companies
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject NavigationManager Navigation
+@inject DotFoundry.Runtime.Licensing.LicensingState Licensing
+@inject DotFoundry.Runtime.Licensing.IEnvironmentMembership Membership
+@inject IAdminCenterAccess CenterAccess
+@inject IServiceProvider Services
+@inject DotFoundry.Runtime.Dialogs.DialogPresenter Questions
+@inject DialogService QuestionDialogs
+
+@*
+    Shell de los entornos (el centro de administración tiene el suyo, AdminCenterLayout): una App Bar fija con la marca, el buscador de páginas (Command,
+    Ctrl+K), el cambio de tema y el menú de usuario. Sin menú lateral (Shiruka, 10/10/2026): las páginas
+    instaladas se encuentran escribiendo su nombre. Cada página tiene su dirección (PageRoutes): abrir una fila navega a su ficha y el botón atrás vuelve. Los colores vienen del tema (wwwroot/css/theme.css) a través de las
+    variables de Blazor Blueprint; aquí solo hay componentes Bb* y utilidades de Tailwind compiladas en tools/tailwind.
+*@
+<div class="flex min-h-screen flex-col bg-background text-foreground">
+    <BbAppBar Sticky="true" Class="border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+        <LeadingContent>
+            <BbLink Href="@PageRoutes.Home" Underline="LinkUnderline.None" Class="flex items-center gap-2.5 ps-1 pe-2 text-foreground">
+                <BbAvatar Size="AvatarSize.Small">
+                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Value.Icon" Size="18" /></BbAvatarFallback>
+                </BbAvatar>
+                <BbItemContent Class="gap-0">
+                    <BbItemTitle Class="text-sm font-semibold tracking-tight">@Branding.Value.AppName</BbItemTitle>
+                    @if (Branding.Value.Subtitle != "")
+                    {
+                        <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Value.Subtitle ?? T("Platform"))</BbItemDescription>
+                    }
+                </BbItemContent>
+            </BbLink>
+        </LeadingContent>
+        <TitleContent>
+            <div class="flex justify-center">
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
+                          Class="w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground">
+                    <LucideIcon Name="search" Size="16" />
+                    @* leading-normal: BbTypographySmall trae leading-none y, con truncate (overflow oculto), recortaba los descendentes de «pages». *@
+                    <BbTypographySmall Class="flex-1 truncate text-start font-normal leading-normal">@T("Search pages…")</BbTypographySmall>
+                    <BbKbd Size="KbdSize.Small" Class="hidden sm:inline-flex">Ctrl K</BbKbd>
+                </BbButton>
+            </div>
+        </TitleContent>
+        <Actions>
+            @if (!Session.Current.IsControlPlane)
+            {
+                @* Selector de empresa (26/11/2026, Shiruka): solo las empresas del entorno; el entorno se cambia en el menú de usuario. *@
+                <BbDropdownMenu>
+                    <BbDropdownMenuTrigger AsChild="true">
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" AriaLabel="@T("Company")" Class="gap-2 font-normal" data-session-switcher>
+                            <LucideIcon Name="building-2" Size="16" />
+                            <BbTypographySmall Class="hidden text-xs font-medium sm:inline">@(Session.CompanyName ?? T("No company"))</BbTypographySmall>
+                            <LucideIcon Name="chevron-down" Size="14" />
+                        </BbButton>
+                    </BbDropdownMenuTrigger>
+                    <BbDropdownMenuContent Align="PopoverAlign.End" Class="w-64">
+                        <BbDropdownMenuLabel>@T("Companies")</BbDropdownMenuLabel>
+                        @foreach (var company in _companies)
+                        {
+                            <BbDropdownMenuCheckboxItem Checked="@(company.Name == Session.CompanyName)" CheckedChanged="@(_ => SelectCompany(company.Name))">@company.DisplayName</BbDropdownMenuCheckboxItem>
+                        }
+                        @if (PageLink(typeof(DotFoundry.Runtime.Platform.CompanyList)) is { } companies)
+                        {
+                            <BbDropdownMenuSeparator />
+                            <BbDropdownMenuItem Href="@companies">
+                                <Icon><LucideIcon Name="settings-2" Size="16" /></Icon>
+                                <ChildContent>@T("Manage companies")</ChildContent>
+                            </BbDropdownMenuItem>
+                        }
+                    </BbDropdownMenuContent>
+                </BbDropdownMenu>
+            }
+            <BbDarkModeToggle />
+            <BbDropdownMenu>
+                <BbDropdownMenuTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@T("Account")" Class="rounded-full">
+                        <BbAvatar Size="AvatarSize.Small">
+                            <BbAvatarFallback Class="bg-primary/10 text-primary text-xs font-semibold">@Initials(User.DisplayName)</BbAvatarFallback>
+                        </BbAvatar>
+                    </BbButton>
+                </BbDropdownMenuTrigger>
+                <BbDropdownMenuContent Align="PopoverAlign.End" Class="w-60">
+                    <BbDropdownMenuLabel>
+                        <BbItemContent Class="gap-0.5">
+                            <BbItemTitle>@User.DisplayName</BbItemTitle>
+                            <BbItemDescription Class="text-xs">@(_roles.Count == 0 ? T("No roles") : string.Join(", ", _roles)) · @Session.Current.Name@(Session.CompanyName is { } c ? $" · {c}" : "")</BbItemDescription>
+                        </BbItemContent>
+                    </BbDropdownMenuLabel>
+                    <BbDropdownMenuSeparator />
+                    @* Entornos (26/11/2026, Shiruka): los que el usuario puede abrir, en el menú de usuario y no en el selector de empresa. *@
+                    <BbDropdownMenuLabel Class="text-xs font-normal text-muted-foreground">@T("Environments")</BbDropdownMenuLabel>
+                    <BbDropdownMenuGroup data-environment-switcher>
+                        @foreach (var environment in _environments)
+                        {
+                            <BbDropdownMenuCheckboxItem Checked="@(environment.Name == Session.Current.Name && environment.CustomerCode == Session.Current.CustomerCode)" CheckedChanged="@(_ => SelectEnvironment(environment))">
+                                @environment.Name <BbBadge Variant="@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? BadgeVariant.Secondary : BadgeVariant.Outline)" Class="ms-auto text-[10px]">@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? T("Production") : T("Sandbox"))</BbBadge>
+                            </BbDropdownMenuCheckboxItem>
+                        }
+                    </BbDropdownMenuGroup>
+                    @if (_center)
+                    {
+                        <BbDropdownMenuItem Href="@EnvironmentAddress.Admin("environments")">
+                            <Icon><LucideIcon Name="server" Size="16" /></Icon>
+                            <ChildContent>@T("Manage environments")</ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    <BbDropdownMenuSeparator />
+                    @if (PageLink(typeof(DotFoundry.Security.Platform.UserSettingsCard)) is { } settings)
+                    {
+                        <BbDropdownMenuItem Href="@settings">
+                            <Icon><LucideIcon Name="languages" Size="16" /></Icon>
+                            <ChildContent>@T("My settings")</ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    @if (_center)
+                    {
+                        <BbDropdownMenuItem Href="@EnvironmentAddress.Admin()" data-admin-center-link>
+                            <Icon><LucideIcon Name="shield" Size="16" /></Icon>
+                            <ChildContent>@T("Admin center")</ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    <BbDropdownMenuItem OnClick="ShowPaletteAsync">
+                        <Icon><LucideIcon Name="search" Size="16" /></Icon>
+                        <ChildContent>
+                            <BbTypographySmall Class="flex-1 font-normal">@T("Search pages")</BbTypographySmall>
+                            <BbDropdownMenuShortcut>Ctrl K</BbDropdownMenuShortcut>
+                        </ChildContent>
+                    </BbDropdownMenuItem>
+                    @if (_inspector?.Allowed == true)
+                    {
+                        <BbDropdownMenuItem OnClick="() => _inspector?.Show()">
+                            <Icon><LucideIcon Name="scan-search" Size="16" /></Icon>
+                            <ChildContent>
+                                <BbTypographySmall Class="flex-1 font-normal">@T("Inspect page")</BbTypographySmall>
+                                <BbDropdownMenuShortcut>Ctrl Alt F1</BbDropdownMenuShortcut>
+                            </ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    <BbDropdownMenuSeparator />
+                    @if (Identity.ExternalSignIn)
+                    {
+                        <BbDropdownMenuItem OnClick="SwitchAccount">
+                            <Icon><LucideIcon Name="users" Size="16" /></Icon>
+                            <ChildContent>@T("Switch account")</ChildContent>
+                        </BbDropdownMenuItem>
+                    }
+                    <BbDropdownMenuItem OnClick="SignOut">
+                        <Icon><LucideIcon Name="log-out" Size="16" /></Icon>
+                        <ChildContent>@T("Sign out")</ChildContent>
+                    </BbDropdownMenuItem>
+                </BbDropdownMenuContent>
+            </BbDropdownMenu>
+        </Actions>
+    </BbAppBar>
+
+    <main class="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        @if (_graceUntil is { } graceUntil)
+        {
+            <BbAlert Variant="AlertVariant.Warning" Class="mb-6" data-license-grace>
+                <BbAlertTitle>@T("This environment has no valid license")</BbAlertTitle>
+                <BbAlertDescription>@T("Renew the subscription before {0:d}: on that date the environment and its data are deleted.", graceUntil.ToLocalTime())</BbAlertDescription>
+            </BbAlert>
+        }
+        @if (_modelReplaced)
+        {
+            @* Se instaló, actualizó o desinstaló una extensión con la página abierta (03/12/2026): lo pintado puede no coincidir. *@
+            <BbAlert Variant="AlertVariant.Info" Class="mb-6" data-model-replaced>
+                <ChildContent>
+                    <BbAlertTitle>@T("The extensions of this environment changed")</BbAlertTitle>
+                    <BbAlertDescription>@T("Reload the page to work with the new version.")</BbAlertDescription>
+                </ChildContent>
+                <Actions>
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="Reload">@T("Reload")</BbButton>
+                </Actions>
+            </BbAlert>
+        }
+        <PageErrorBoundary>@Body</PageErrorBoundary>
+    </main>
+
+    <footer class="border-t border-border">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground sm:px-6 lg:px-8">
+            <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry")</BbTypographyMuted>
+            <BbTypographyMuted Class="flex items-center gap-1 text-xs">@T("Press") <BbKbd Size="KbdSize.Small">Ctrl K</BbKbd> @T("to open any page")</BbTypographyMuted>
+        </div>
+    </footer>
+</div>
+
+<CommandPalette @ref="_palette" />
+<PageInspector @ref="_inspector" />
+
+<BbPortalHost />
+<BbDialogProvider />
+<BbToastProvider Position="ToastPosition.BottomRight" />
+
+@code {
+    private CommandPalette? _palette;
+
+    private Task ShowPaletteAsync() => _palette?.Show() ?? Task.CompletedTask;
+    private PageInspector? _inspector;
+    private IReadOnlyList<Company> _companies = [];
+
+    /// <summary>Los entornos a los que pertenece quien actúa, para el menú de usuario.</summary>
+    private IReadOnlyList<EnvironmentRuntime> _environments = [];
+
+    private DateTimeOffset? _graceUntil;
+
+    /// <summary>Si quien actúa entra en el centro de administración (personal de la plataforma o propietario de una organización).</summary>
+    private bool _center;
+
+    private IReadOnlyList<string> _roles = [];
+
+    private bool _modelReplaced;
+    private EnvironmentRuntime? _watched;
+
+    private void OnModelReplaced() => _ = InvokeAsync(() =>
+    {
+        _modelReplaced = true;
+        StateHasChanged();
+    });
+
+    private void Reload() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+
+    public void Dispose()
+    {
+        if (_watched is not null) _watched.ModelReplaced -= OnModelReplaced;
+        _questions?.Dispose();
+        _surface?.Dispose();
+    }
+
+    /// <summary>Las preguntas del código (Dialog.ConfirmAsync) se enseñan en este circuito mientras el layout está montado.</summary>
+    private DotFoundry.UI.Services.BlazorDialogSurface? _surface;
+    private IDisposable? _questions;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _surface = new DotFoundry.UI.Services.BlazorDialogSurface(QuestionDialogs, work => InvokeAsync(work));
+        _questions = Questions.Attach(_surface);
+        _watched = Session.Current;
+        _watched.ModelReplaced += OnModelReplaced;
+        _center = CenterAccess.Scope(User).IsAllowed;
+        _environments = [.. Registry.Environments.Where(e => Membership.IsMember(User.Principal, e))];
+        // Los roles de la plataforma (en la sesión) y los que tiene en este entorno o en su organización (26/11/2026).
+        IReadOnlyList<string> scoped = Session.Current.IsControlPlane ? [] : Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<DotFoundry.Security.Services.RoleAssignments>(Services)?.RolesIn(User.UserId, Session.Current.CustomerCode, Session.Current.Name) ?? [];
+        _roles = [.. User.Roles.Concat(scoped).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        // Periodo de gracia sin licencia base (24/11/2026): se trabaja con normalidad, con este aviso hasta que se renueve.
+        if (Licensing.Enabled && !Session.Current.IsControlPlane)
+            _graceUntil = Licensing.License(Session.Current.Name).GraceUntil;
+        if (!Session.Current.IsControlPlane)
+            _companies = await Companies.ListAsync();
+    }
+
+    /// <summary>Cambiar de empresa o de entorno reescribe las cookies de sesión y recarga en la misma página (recarga completa).</summary>
+    private void SelectCompany(string company) => Navigation.NavigateTo(SessionEndpoints.SelectUrl(null, company, ReturnUrl()), forceLoad: true);
+
+    /// <summary>Otro entorno es otra dirección: su inicio, con recarga completa (el circuito es de un entorno).</summary>
+    private void SelectEnvironment(EnvironmentRuntime environment)
+        => Navigation.NavigateTo(EnvironmentAddress.Home(environment), forceLoad: true);
+
+    private string ReturnUrl() => new Uri(Navigation.Uri).PathAndQuery;
+
+    /// <summary>
+    /// La dirección de una página de la plataforma (las empresas, los entornos, «My settings») si quien actúa puede abrirla;
+    /// el resto de pantallas de sistema se buscan con Ctrl+K como cualquier página.
+    /// </summary>
+    private string? PageLink(Type pageType)
+        => Models.Current.Pages.FirstOrDefault(p => p.ClrType == pageType) is { } page && Tables.CanOpen(page) ? PageRoutes.For(Models.Current, page) : null;
+
+    /// <summary>Salir: un ticket de un solo uso y recarga completa al endpoint que quita la cookie (un circuito no puede).</summary>
+    /// <summary>«Cambiar de cuenta» con un proveedor externo (26/11/2026): el selector de cuentas del proveedor y vuelta aquí.</summary>
+    private void SwitchAccount()
+        => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?prompt={SecurityEndpoints.SelectAccountPrompt}&returnUrl={Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery)}", forceLoad: true);
+
+    private void SignOut()
+        => Navigation.NavigateTo($"{SecurityEndpoints.SignOutPath}?ticket={Uri.EscapeDataString(Tickets.Issue(LoginTickets.SignOut, User.UserId))}", forceLoad: true);
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(),
+            _ => string.Concat(parts[0][0], parts[^1][0]).ToUpperInvariant(),
+        };
+    }
+}

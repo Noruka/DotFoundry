@@ -1,0 +1,34 @@
+@using DotFoundry.Data.Querying
+@inject TableService Tables
+
+@*
+    Un FactBox (CardPart) colocado en el contenido de una página (25/11/2026): sobre la misma tabla que su registro de
+    origen, muestra ese registro; sobre otra, el primero que cumple el enlace, leído una vez por registro de origen.
+*@
+<FactBoxView Page="Page" Entity="_shown" Empty="@T("No related row")" />
+
+@code {
+    /// <summary>La página del FactBox.</summary>
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    /// <summary>El registro que sigue: el de la página anfitriona o la fila elegida en otra subpágina.</summary>
+    [Parameter, EditorRequired] public TableEntity Record { get; set; } = null!;
+    /// <summary>La tabla de <see cref="Record"/>.</summary>
+    [Parameter, EditorRequired] public TableMetadata RecordTable { get; set; } = null!;
+    [Parameter] public IReadOnlyList<PartLink> Links { get; set; } = [];
+
+    private TableEntity? _shown;
+    private TableEntity? _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(Record, _loadedFor)) return;
+        _loadedFor = Record;
+        if (Links.Count == 0)
+        {
+            _shown = Page.Table == RecordTable ? Record : null;
+            return;
+        }
+        var page = await Tables.ListAsync(Page.Table, new ListQuery { Filters = PartLinks.Filters(Links, Record), Take = 1 }, count: false);
+        _shown = page.Items.FirstOrDefault();
+    }
+}

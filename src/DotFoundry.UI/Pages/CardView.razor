@@ -1,0 +1,776 @@
+@using Microsoft.EntityFrameworkCore
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.UI.Services
+@using DotFoundry.Data.Querying
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject DotFoundry.Runtime.Pages.PageRecordsRunner Records
+@inject IPermissions Permissions
+@inject NavigationManager Navigation
+@inject PageNavigation Pages
+@inject DialogService Dialogs
+@implements IDisposable
+@inject ToastService Toasts
+@inject PagePanes Panes
+@inject CardFolds Folds
+@inject PersonalizationService Personalization
+@inject DotFoundry.Extensions.ICurrentUser Me
+@inject PageInspection Inspection
+@inject DotFoundry.Runtime.Pages.PageTriggerRunner Triggers
+
+@*
+    Ficha genérica: los grupos de campos que declara la CardPage, cada uno en una tarjeta, con Borrar y Volver. Guardado
+    automático (Shiruka, 10/10/2026 y 17/10/2026), sin botón Save: al salir de un campo el valor se valida
+    (OnValidate) y queda en el registro; si no se acepta, el error queda bajo el campo y lo escrito no se pierde. El
+    registro se escribe (Modify) cuando hace falta: al salir de la página (Back, una miga, Ctrl+K, atrás del navegador),
+    antes de ejecutar una acción, al recargar y cuando una subpágina lo necesita (añadir, editar o abrir una línea); si no
+    se puede, no se sale y el motivo se enseña. Una fila nueva («new» en la ruta) nace con los valores por defecto de C# y
+    se inserta en cuanto su clave está completa (al salir del campo clave), o con [Page(DelayedInsert = true)]
+    cuando se sale de ella o la necesita una subpágina; la dirección pasa entonces a la de la fila sin desmontar la ficha.
+    La fila se lee con su versión (xmin); si alguien la cambió entre medias, se avisa y se puede recargar.
+    Personalización (13/11/2026): los grupos, sus campos, las subpáginas y los FactBoxes salen en el orden y con lo oculto
+    que guardaron el perfil y el usuario (PersonalizedLayout); el botón «Personalize» abre el editor.
+*@
+@if (_personalizing)
+{
+    <PersonalizeSheet Page="Page" Open="_personalizing" OpenChanged="@(open => _personalizing = open)" Saved="LoadPersonalizationAsync" />
+}
+@if (_openError is not null)
+{
+    @* IOnOpenPage se negó a abrir la página (03/12/2026): su motivo en lugar de la ficha. *@
+    <BbEmpty Title="@Page.Caption" Description="@_openError" data-open-refused="@Page.Name">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="BackAsync">@T("Back")</BbButton>
+    </BbEmpty>
+}
+else if (_notFound)
+{
+    <BbEmpty Title="@T("Row not found")" Description="@T("It may have been deleted by someone else.")">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="BackAsync">@T("Back to list")</BbButton>
+    </BbEmpty>
+}
+else if (_entity is null)
+{
+    <BbSpinner AriaLabel="@T("Loading")" />
+}
+else
+{
+    @* Recargar o cerrar la pestaña con cambios sin escribir: el navegador pregunta antes (lo de dentro de la app lo guarda OnLeavingAsync). *@
+    <NavigationLock ConfirmExternalNavigation="@_dirty" />
+    <div class="flex flex-col gap-5" data-card="@Page.Name">
+        <PageHeader Title="@RecordTitle()" Bookmark="Page" Eyebrow="@Page.Caption" Crumbs="@Crumbs()">
+            <Badges>
+                @if (IsNew)
+                {
+                    <BbBadge Variant="BadgeVariant.Info">@T("New")</BbBadge>
+                }
+                @* Estado del guardado: guardando, cambios por escribir, guardado o sin guardar por un error. *@
+                @if (_busy)
+                {
+                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="saving"><BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Saving")" /> @T("Saving…")</BbBadge>
+                }
+                else if (_errors.Count > 0 || (_dirty && _error is not null))
+                {
+                    <BbBadge Variant="BadgeVariant.Destructive" Class="gap-1" data-save-state="error"><LucideIcon Name="circle-alert" Size="12" /> @T("Not saved")</BbBadge>
+                }
+                else if (_dirty)
+                {
+                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="pending"><LucideIcon Name="pencil" Size="12" /> @T("Unsaved changes")</BbBadge>
+                }
+                else if (_savedOnce)
+                {
+                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1 text-muted-foreground" data-save-state="saved"><LucideIcon Name="check" Size="12" /> @T("Saved")</BbBadge>
+                }
+            </Badges>
+        </PageHeader>
+
+        <ActionBar Label="@T("{0} actions", Page.Caption)">
+            <ChildContent>
+                @* Sin botón de guardar: la ficha se guarda sola. Sin permiso de borrar no hay Delete. *@
+                <ActionGroup Name="record" Position="20" Visible="@CanDelete">
+                    @if (CanDelete)
+                    {
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteAsync" Disabled="@IsNew" Class="text-destructive hover:text-destructive">
+                            <LucideIcon Name="trash-2" Size="16" />
+                            @T("Delete")
+                        </BbButton>
+                    }
+                </ActionGroup>
+                @* No se deshabilitan mientras se guarda: el clic que sigue al blur de un campo esperaría al guardado (BeforeRun) en vez de perderse. *@
+                <PageActions Page="Page" Position="40" Target="@(IsNew ? ActionTarget.None : ActionTarget.Record(Page.Table, _entity.SystemId))" Record="@(IsNew ? null : _stored)" Disabled="@(_errors.Count > 0)"
+                             BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+                <ActionGroup Name="back" Position="50">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="BackAsync">
+                        <LucideIcon Name="arrow-left" Size="16" />
+                        @T("Back")
+                    </BbButton>
+                </ActionGroup>
+            </ChildContent>
+            <Trailing>
+                @* A la derecha: recargar, personalizar y los paneles. *@
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="ReloadAsync" Disabled="@(_busy || IsNew)" AriaLabel="@T("Reload")" data-refresh>
+                            <LucideIcon Name="refresh-cw" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@T("Reload")</BbTooltipContent>
+                </BbTooltip>
+                @if (Page.Personalizable)
+                {
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => _personalizing = true)" AriaLabel="@T("Personalize")" data-action="personalize">
+                                <LucideIcon Name="sliders-horizontal" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>@T("Personalize")</BbTooltipContent>
+                    </BbTooltip>
+                }
+                @if (HasStart)
+                {
+                    @* Plegar o desplegar el panel izquierdo de la página (page.Start(...)). *@
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="@(_startOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleStart" aria-pressed="@(_startOpen ? "true" : "false")" AriaLabel="@T("Side panel")" data-toggle="start">
+                                <LucideIcon Name="@(_startOpen ? "panel-left-close" : "panel-left-open")" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>@(_startOpen ? T("Hide side panel") : T("Show side panel"))</BbTooltipContent>
+                    </BbTooltip>
+                }
+                @if (HasFactBoxes)
+                {
+                    @* Plegar o desplegar el panel de FactBoxes (derecha). *@
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
+                                <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
+                    </BbTooltip>
+                }
+            </Trailing>
+        </ActionBar>
+
+        @if (LockedByPage)
+        {
+            <BbAlert Variant="AlertVariant.Info" data-read-only>
+                <BbAlertDescription>@(Page.TextOrNull(Page.Layout.ReadOnlyMessage) ?? T("This {0} cannot be changed.", Page.Table.Caption.ToLowerInvariant()))</BbAlertDescription>
+            </BbAlert>
+        }
+
+        @if (_error is not null)
+        {
+            <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null">
+                <ChildContent>
+                    <BbAlertTitle>@(_conflict ? T("Modified by someone else") : T("The row could not be saved"))</BbAlertTitle>
+                    <BbAlertDescription>@_error</BbAlertDescription>
+                </ChildContent>
+                <Actions>
+                    @if (_conflict)
+                    {
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="LoadAsync">@T("Reload")</BbButton>
+                    }
+                </Actions>
+            </BbAlert>
+        }
+
+        @* La ficha entre sus dos paneles plegables: el izquierdo de la página (Start) y el de FactBoxes a la derecha. *@
+        <div class="flex items-start gap-5">
+        @if (HasStart && !IsNew)
+        {
+            <SidePane Open="_startOpen" Width="w-80" Side="PaneSide.Start">
+                <FactBoxArea Host="Page" Record="_entity" Area="PartArea.Start" Selections="_selections" Personalized="_personalization.FactBoxes" />
+            </SidePane>
+        }
+        <div class="flex min-w-0 flex-1 flex-col gap-5">
+        @* El contenido en el orden del árbol (25/11/2026): grupos (los seguidos, como tarjetas, FastTabs o pestañas, según
+           Layout(...)), subpáginas, filas y pestañas. Las subpáginas no se muestran hasta que el registro existe (o, con
+           DelayedInsert, hasta que su clave está completa), porque todavía no hay con qué enlazar. Reciben la ficha en
+           cascada: antes de tocar una línea, la cabecera se guarda. *@
+        <CascadingValue Value="_host" IsFixed="true">
+            <PageElementsView Host="Page" Elements="Page.Layout.Content" Record="_entity" ShowParts="@(!IsNew || (Page.DelayedInsert && KeyComplete))"
+                              Selections="_selections" Groups="_groups" PartOrder="_personalization.Parts" GroupRun="GroupRun" />
+        </CascadingValue>
+
+        @* Una fila virtual sin marcas de sistema (la configuración del usuario, un trabajo) no las enseña. *@
+        @if (!IsNew && _entity.SystemCreatedAt != default)
+        {
+            <BbTypographyMuted>
+                @T("Created {0} · Modified {1}", FieldDisplay.Text(_entity.SystemCreatedAt), FieldDisplay.Text(_entity.SystemModifiedAt)) · <BbTypographyInlineCode>@_entity.SystemId</BbTypographyInlineCode>
+            </BbTypographyMuted>
+        }
+        </div>
+        @* El panel de FactBoxes, solo cuando el registro existe (una ficha nueva aún no tiene con qué enlazar). *@
+        @if (HasFactBoxes && !IsNew)
+        {
+            <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
+                <FactBoxArea Host="Page" Record="_entity" Selections="_selections" Personalized="_personalization.FactBoxes" />
+            </SidePane>
+        }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>La ficha sin interfaz (fila, versión, cambios pendientes, errores y guardado), la misma que usa el kit de pruebas.</summary>
+    private CardSession _card = null!;
+    private TableEntity? _entity => _card.Entity;
+    private TableEntity? _stored => _card.Stored;
+    private bool _notFound => _card.NotFound;
+    private bool _busy => _card.Busy;
+    private bool _conflict => _card.Conflict;
+    private bool _dirty => _card.Dirty;
+    private bool _savedOnce => _card.SavedOnce;
+    private string? _error { get => _card.Error; set => _card.Error = value; }
+    private IReadOnlyDictionary<string, string> _errors => _card.FieldErrors;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter, EditorRequired] public string Record { get; set; } = PageRoutes.New;
+    /// <summary>Filtros de igualdad de la dirección (el enlace de la subpágina desde la que se abrió): rellenan la fila nueva.</summary>
+    [Parameter] public IReadOnlyList<ListFilter>? Defaults { get; set; }
+
+    private bool IsNew => _card.IsNew;
+
+    // ---- Guardado ----
+    private RecordHost _host = null!;
+    private IDisposable? _leaving;
+    private string _loaded = string.Empty;
+
+    private HashSet<string> _openGroups = [];
+
+    /// <summary>
+    /// Una serie de grupos seguidos del contenido: tarjetas apiladas, FastTabs plegables o pestañas, según Layout(...).
+    /// </summary>
+    private RenderFragment<IReadOnlyList<PageGroupLayout>> GroupRun => run => __builder =>
+    {
+        switch (Page.Layout.Layout)
+        {
+            case CardLayout.FastTabs:
+                <BbCard>
+                    <BbCardContent Class="py-0">
+                        <BbAccordion Type="BlazorBlueprint.Primitives.AccordionType.Multiple" Value="_openGroups" ValueChanged="@(open => OnGroupsChanged(run, open))" data-layout="fasttabs">
+                            @foreach (var (group, index) in RunGroups(run))
+                            {
+                                var key = GroupKey(index);
+                                <BbAccordionItem @key="key" Value="@key" data-group="@group.Caption">
+                                    <BbAccordionTrigger Class="hover:no-underline">
+                                        <ChildContent>
+                                            <span class="flex flex-1 flex-wrap items-center gap-x-6 gap-y-1 pr-4">
+                                                <span>@Page.Text(group.Caption)</span>
+                                                @* Plegado, la cabecera resume los campos promovidos. *@
+                                                @if (!_openGroups.Contains(key))
+                                                {
+                                                    foreach (var item in group.Fields.Where(f => f.Importance == Importance.Promoted))
+                                                    {
+                                                        var fieldMeta = Page.Field(item.Property);
+                                                        <span class="flex items-center gap-1.5 text-sm font-normal text-muted-foreground" data-promoted="@fieldMeta.Key">
+                                                            <span>@(Page.TextOrNull(item.Caption) ?? fieldMeta.Caption):</span>
+                                                            <DrillDownValue Field="fieldMeta" Layout="item" Entity="_entity" Compact="true" Placeholder="—" />
+                                                        </span>
+                                                    }
+                                                }
+                                            </span>
+                                        </ChildContent>
+                                    </BbAccordionTrigger>
+                                    @* Sin ForceMount: un grupo plegado no monta sus editores (Quill, subida de archivos…) hasta abrirse. *@
+                                    <BbAccordionContent ForceMount="false" Class="px-1">
+                                        @if (group.Description is not null)
+                                        {
+                                            <BbTypographyMuted Class="pb-3">@Page.Text(group.Description)</BbTypographyMuted>
+                                        }
+                                        @FieldGrid((group, key))
+                                    </BbAccordionContent>
+                                </BbAccordionItem>
+                            }
+                        </BbAccordion>
+                    </BbCardContent>
+                </BbCard>
+                break;
+            case CardLayout.Tabs:
+                <BbCard>
+                    <BbCardContent Class="pt-6">
+                        <BbTabs DefaultValue="@RunGroups(run).Select(g => GroupKey(g.Index)).FirstOrDefault()" data-layout="tabs">
+                            <BbTabsList Responsive="true">
+                                @foreach (var (group, index) in RunGroups(run))
+                                {
+                                    <BbTabsTrigger @key="GroupKey(index)" Value="@GroupKey(index)" Label="@Page.Text(group.Caption)" data-group="@group.Caption">@Page.Text(group.Caption)</BbTabsTrigger>
+                                }
+                            </BbTabsList>
+                            @foreach (var (group, index) in RunGroups(run))
+                            {
+                                <BbTabsContent @key="GroupKey(index)" Value="@GroupKey(index)" Class="px-1 pt-4" data-group="@group.Caption">
+                                    @if (group.Description is not null)
+                                    {
+                                        <BbTypographyMuted Class="pb-3">@Page.Text(group.Description)</BbTypographyMuted>
+                                    }
+                                    @FieldGrid((group, GroupKey(index)))
+                                </BbTabsContent>
+                            }
+                        </BbTabs>
+                    </BbCardContent>
+                </BbCard>
+                break;
+            default:
+                @* Cada grupo se pliega: el estado lo recuerda CardFolds por página. *@
+                foreach (var (group, index) in RunGroups(run))
+                {
+                    <FoldableCard @key="group.Caption" Title="@Page.Text(group.Caption)" Description="@(group.Description is null ? null : Page.Text(group.Description))"
+                                  Open="@Folds.IsOpen(Page.Name, group.Caption, !group.Collapsed)"
+                                  OpenChanged="@(open => Folds.Set(Page.Name, group.Caption, open))"
+                                  AdditionalAttributes="@(new Dictionary<string, object> { ["data-group"] = group.Caption })">
+                        @FieldGrid((group, GroupKey(index)))
+                    </FoldableCard>
+                }
+                break;
+        }
+
+    };
+
+    /// <summary>Los grupos de una serie que se muestran para la fila (Visible del grupo), cada uno con su posición en el código.</summary>
+    private IEnumerable<(PageGroupLayout Group, int Index)> RunGroups(IReadOnlyList<PageGroupLayout> run)
+        => run.Select(g => (g, GroupIndex(g))).Where(g => _entity is null || g.g.VisibleWhen is null || g.g.VisibleWhen(_entity));
+
+    /// <summary>Un FastTab se pliega o despliega: se guarda en CardFolds para que la ficha lo recuerde al volver.</summary>
+    private void OnGroupsChanged(IReadOnlyList<PageGroupLayout> run, HashSet<string> open)
+    {
+        foreach (var (group, index) in RunGroups(run))
+        {
+            var key = GroupKey(index);
+            if (open.Contains(key)) _openGroups.Add(key); else _openGroups.Remove(key);
+            Folds.Set(Page.Name, group.Caption, open.Contains(key));
+        }
+        _openGroups = [.. _openGroups];
+    }
+
+    private readonly HashSet<string> _moreOpen = [];
+
+    private static string GroupKey(int index) => $"group-{index}";
+
+    /// <summary>
+    /// Los campos de un grupo en una rejilla de una o dos columnas. Los de importancia Additional van debajo, plegados
+    /// bajo «Show more»; los editores anchos y los marcados FullWidth ocupan las dos columnas.
+    /// </summary>
+    private RenderFragment<(PageGroupLayout Group, string Key)> FieldGrid => context =>
+        @<div class="flex flex-col gap-4">
+            <div class="@(context.Group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3")">
+                @foreach (var item in context.Group.Fields.Where(f => f.Importance != Importance.Additional && Shown(f)))
+                {
+                    @Editor(item, context.Group)
+                }
+            </div>
+            @if (context.Group.Fields.Any(f => f.Importance == Importance.Additional && Shown(f)))
+            {
+                <BbCollapsible Open="@_moreOpen.Contains(context.Key)" OpenChanged="@(open => ToggleMore(context.Key, open))">
+                    <BbCollapsibleContent ForceMount="false" Class="pb-3">
+                        <div class="@(context.Group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3")">
+                            @foreach (var item in context.Group.Fields.Where(f => f.Importance == Importance.Additional && Shown(f)))
+                            {
+                                @Editor(item, context.Group)
+                            }
+                        </div>
+                    </BbCollapsibleContent>
+                    <BbCollapsibleTrigger>
+                        <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="self-start px-0" data-action="show-more">
+                            <LucideIcon Name="@(_moreOpen.Contains(context.Key) ? "chevron-up" : "chevron-down")" Size="16" />
+                            @(_moreOpen.Contains(context.Key) ? T("Show less") : T("Show more"))
+                        </BbButton>
+                    </BbCollapsibleTrigger>
+                </BbCollapsible>
+            }
+        </div>;
+
+    private RenderFragment Editor(PageFieldLayout item, PageGroupLayout group) => __builder =>
+    {
+        var field = Page.Field(item.Property);
+        var wide = group.Columns == 2 && (item.FullWidth || FieldControls.IsWide(FieldControls.Resolve(field, item)));
+        <FieldEditor @key="field.Key" Entity="_entity!" Field="field" Layout="item"
+                     ReadOnly="@(item.ReadOnly || field.IsVariable || field.AutoIncrement || (field.IsKey && !IsNew && !_card.CanRename) || !Editable(item))"
+                     Error="@_errors.GetValueOrDefault(field.Key)"
+                     Changing="Changing" Validated="@(error => Validated(field, error))"
+                     Assist="@(item.AssistEdit is null ? null : () => AssistAsync(item))"
+                     Class="@(wide ? "sm:col-span-2 2xl:col-span-3" : null)" />
+    };
+
+    /// <summary>
+    /// Los grupos que se muestran para la fila (Visible del grupo), en el orden personalizado y con solo sus campos visibles,
+    /// cada uno con su posición en el código, que da su clave.
+    /// </summary>
+    private IEnumerable<(PageGroupLayout Group, int Index)> VisibleGroups()
+        => _groups.Select(g => (g, GroupIndex(g))).Where(g => _entity is null || g.g.VisibleWhen is null || g.g.VisibleWhen(_entity));
+
+    private int GroupIndex(PageGroupLayout group)
+    {
+        for (var i = 0; i < Page.Layout.Groups.Count; i++)
+            if (Page.Layout.Groups[i].Caption == group.Caption) return i;
+        return -1;
+    }
+
+    // ---- Personalización (13/11/2026) ----
+
+    /// <summary>Lo personalizado de la página (la del perfil con la del usuario encima).</summary>
+    private PagePersonalization _personalization = PagePersonalization.Empty;
+    /// <summary>Los grupos personalizados: ordenados, sin los ocultos y con sus campos visibles.</summary>
+    private IReadOnlyList<PageGroupLayout> _groups = [];
+    private bool _personalizing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Al abrir la página, antes de leer la fila (03/12/2026): IOnOpenPage puede negarse.
+        try
+        {
+            await Triggers.OpenAsync(Page);
+        }
+        catch (PlatformException ex)
+        {
+            _openError = ex.Message;
+            return;
+        }
+        await LoadPersonalizationAsync();
+    }
+
+    /// <summary>Por qué IOnOpenPage no dejó abrir la página, o null.</summary>
+    private string? _openError;
+
+    private async Task LoadPersonalizationAsync()
+    {
+        try
+        {
+            _personalization = await Personalization.LoadAsync(Page, Me.UserId);
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            _personalization = PagePersonalization.Empty; // sin personalización, como en el código
+        }
+        ApplyPersonalization();
+    }
+
+    private void ApplyPersonalization()
+    {
+        _groups = PersonalizedLayout.VisibleGroups(Page, _personalization);
+        // Con FastTabs, los grupos se abren salvo los plegados (en el código o al personalizar); el usuario los pliega y despliega a voluntad.
+        _openGroups = [.. VisibleGroups().Where(x => Folds.IsOpen(Page.Name, x.Group.Caption, !x.Group.Collapsed)).Select(x => GroupKey(x.Index))];
+    }
+
+    private bool Shown(PageFieldLayout item) => _card.Shown(item);
+    private bool Editable(PageFieldLayout item) => _card.Editable(item);
+    private bool LockedByPage => _card.LockedByPage;
+
+    private void ToggleMore(string key, bool open)
+    {
+        if (open) _moreOpen.Add(key); else _moreOpen.Remove(key);
+    }
+
+    private bool _factBoxOpen;
+    private bool _startOpen;
+    /// <summary>Las filas elegidas en las subpáginas de la ficha, para las que siguen a otra (FromPart).</summary>
+    private readonly PartSelections _selections = new();
+
+    /// <summary>Si la ficha tiene panel izquierdo con alguna subpágina que quien actúa puede ver.</summary>
+    private bool HasStart => PageParts.Any(Page, PartArea.Start, Models.Current, Permissions);
+
+    private void ToggleStart()
+    {
+        _startOpen = !_startOpen;
+        Panes.Set(Page.Name, PaneSide.Start, _startOpen);
+    }
+
+    /// <summary>Solo cuentan los FactBoxes que quien actúa puede ver (página ejecutable y tabla legible).</summary>
+    private bool HasFactBoxes => PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions)
+        || ((Page.Layout.Attachments || (Page.Layout.ChangeLog && ChangeLogFactBox.Allowed(Models.Current, Permissions))) && Tables.Can(Page.Table, TablePermission.Read));
+    private bool KeyComplete => _card.KeyComplete;
+    private bool CanDelete => _card.CanDelete;
+
+    private void ToggleFactBox()
+    {
+        _factBoxOpen = !_factBoxOpen;
+        Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
+    }
+
+    protected override void OnInitialized()
+    {
+        _card = new CardSession(Page, Tables, Records, Triggers);
+        _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
+        _startOpen = HasStart && Panes.IsOpen(Page.Name, PaneSide.Start);
+        ApplyPersonalization();
+        // Al salir de la página se guardan los cambios pendientes; si no se puede, la navegación no sigue.
+        _leaving = Navigation.RegisterLocationChangingHandler(OnLeavingAsync);
+        _host = new RecordHost(EnsureSavedAsync);
+        // La inspección de página (Ctrl+Alt+F1) lee el registro de la ficha en el momento de abrirse.
+        Inspection.Track(this, Page, () => _entity);
+    }
+
+    /// <summary>La fila de la dirección; si ya es la que se muestra (una fila nueva recién guardada) no se vuelve a leer y no se pierde lo escrito.</summary>
+    /// <remarks>
+    /// Solo cuenta un cambio de la dirección: mientras PageHost resuelve la clave nueva vuelve a pintar con la anterior
+    /// («new»), y releerla vaciaría la ficha recién insertada (y lo que el origen de una tabla virtual solo da al crearla).
+    /// </remarks>
+    protected override Task OnParametersSetAsync()
+    {
+        if (Record == _parameter) return Task.CompletedTask;
+        _parameter = Record;
+        return Record == _loaded ? Task.CompletedTask : LoadAsync();
+    }
+
+    private string? _parameter;
+
+    private bool _leaveBlocked;
+
+    /// <summary>
+    /// Al salir de la página se escribe lo pendiente. Si no se puede (un error, o una fila nueva con lo escrito pero sin la
+    /// clave completa) se avisa y no se sale; si se insiste sin cambiar nada, se sale y se descarta.
+    /// </summary>
+    private async ValueTask OnLeavingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    {
+        if (_openError is not null || _deleted) return;
+        // Sin cambiar la dirección: una navegación dentro de este manejador cancelaría la que se está haciendo.
+        if (await FlushAsync(updateAddress: false) || _leaveBlocked)
+        {
+            // Escrito lo pendiente, la página puede pedir quedarse (IOnQueryClosePage, 03/12/2026); no al abrir una hija ni
+            // cuando solo cambia la dirección (una fila nueva recién insertada).
+            if (!Pages.OpeningChild && !Pages.IsReplacing(context.TargetLocation) && Page.OnQueryClosePage && !await QueryCloseAsync())
+            {
+                Pages.ChildCancelled();
+                context.PreventNavigation();
+            }
+            return;
+        }
+        Pages.ChildCancelled();
+        if (IsNew && !KeyComplete && _error is null)
+            _error = T("Fill in {0} to save the new {1}, or leave again to discard it.", MissingKey(), Page.Table.Caption.ToLowerInvariant());
+        _leaveBlocked = true;
+        context.PreventNavigation();
+    }
+
+    private string MissingKey() => _card.MissingKey();
+
+    /// <summary>La fila se acaba de borrar: al volver a la lista no queda nada que escribir ni que preguntar.</summary>
+    private bool _deleted;
+
+    /// <summary>IOnQueryClosePage de la página: false si pide quedarse o falla (el error se enseña).</summary>
+    private async Task<bool> QueryCloseAsync()
+    {
+        try
+        {
+            return await Triggers.QueryCloseAsync(Page, IsNew ? null : _entity);
+        }
+        catch (PlatformException ex)
+        {
+            Toasts.Error(ex.Message, Page.Caption);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// El botón «…» de un campo (AssistEdit): el método de la página con la fila en pantalla; lo que deje en ella queda
+    /// pendiente. Devuelve el error que va bajo el campo, o null.
+    /// </summary>
+    private async Task<string?> AssistAsync(PageFieldLayout item)
+    {
+        try
+        {
+            await Triggers.AssistEditAsync(Page, item, _entity!);
+            return null;
+        }
+        catch (PlatformException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Termina el guardado en curso y escribe lo pendiente (<see cref="CardSession.FlushAsync"/>); false si queda algo sin
+    /// escribir. Antes espera al cambio cuya validación aún corre (el blur justo antes del clic).
+    /// </summary>
+    private async Task<bool> FlushAsync(bool updateAddress = true)
+    {
+        for (var waited = 0; _changing > 0 && waited < 200; waited++)
+            await Task.Delay(10);
+        var wasNew = IsNew;
+        var saved = await _card.FlushAsync();
+        AfterSave(wasNew, updateAddress);
+        return saved;
+    }
+
+    /// <summary>
+    /// Una subpágina necesita la cabecera escrita (va a añadir, editar o abrir una línea, o a ejecutar una acción): con
+    /// DelayedInsert y una clave numerada por serie o autoincremental, este es el momento de crearla.
+    /// </summary>
+    private async Task<bool> EnsureSavedAsync()
+    {
+        if (_entity is null) return false;
+        var wasNew = IsNew;
+        var saved = await _card.EnsureSavedAsync();
+        AfterSave(wasNew, updateAddress: true);
+        // La subpágina sigue con los parámetros nuevos (la clave numerada al insertar, que lleva su enlace).
+        StateHasChanged();
+        await Task.Yield();
+        return saved;
+    }
+
+    /// <summary>Una fila recién insertada se anuncia y pasa a su dirección (PageHost resuelve la clave y deja esta ficha montada).</summary>
+    private void AfterSave(bool wasNew, bool updateAddress)
+    {
+        // Dos escrituras seguidas de una fila nueva (elegir un campo y escribir otro enseguida) vieron las dos la fila sin
+        // insertar: solo la primera la anuncia y cambia la dirección.
+        if (!wasNew || IsNew || _entity is null || _loaded == _entity.SystemId.ToString()) return;
+        Toasts.Success(T("Row created."), Page.Table.Caption);
+        _loaded = _entity.SystemId.ToString();
+        if (updateAddress)
+            Pages.Replace(PageRoutes.For(Models.Current, Page, _entity));
+    }
+
+    /// <summary>Recargar desde la barra: primero se escribe lo pendiente (si no se puede, no se recarga y no se pierde).</summary>
+    private async Task ReloadAsync()
+    {
+        if (await FlushAsync())
+            await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        Inspection.Release(this);
+        _leaving?.Dispose();
+        _poll.Cancel();
+        _poll.Dispose();
+    }
+
+    // ---- Relectura sola (RefreshWhile) ----
+
+    private readonly CancellationTokenSource _poll = new();
+    private bool _polling;
+
+    /// <summary>Si la fila cumple el RefreshWhile de la ficha, se relee dentro de un rato; si para entonces hay cambios sin guardar, se espera.</summary>
+    private void SchedulePoll()
+    {
+        if (_polling || IsNew || _stored is null || Page.Layout.RefreshWhen is not { } when || !when(_stored))
+            return;
+        _polling = true;
+        _ = PollAsync();
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            await Task.Delay(PageLayout.RefreshInterval, _poll.Token);
+            await InvokeAsync(async () =>
+            {
+                _polling = false;
+                if (_dirty || _busy || _changing > 0)
+                    SchedulePoll();
+                else
+                {
+                    await LoadAsync();
+                    StateHasChanged();
+                }
+            });
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loaded = Record;
+        if (_openError is not null) return;
+        if (Record == PageRoutes.New)
+        {
+            // Abierta desde una subpágina: el registro nuevo hereda los campos del enlace (CustomerNo = el cliente de la ficha);
+            // después lo rellena IOnNewRecord de la página.
+            await _card.NewAsync(Defaults);
+            return;
+        }
+        if (!Guid.TryParse(Record, out var systemId))
+        {
+            _card.NotFound = true;
+            return;
+        }
+        await _card.LoadAsync(systemId);
+        SchedulePoll();
+    }
+
+    /// <summary>Un cambio en vuelo: el evento de cambio del campo llega antes que el clic en una acción o en Back, pero su validación es asíncrona.</summary>
+    private int _changing;
+
+    private void Changing() => _changing++;
+
+    /// <summary>
+    /// Al salir de un campo, el resultado de su validación pasa a la ficha: aceptado, queda pendiente y una fila nueva con la
+    /// clave completa se inserta (salvo con DelayedInsert).
+    /// </summary>
+    private async Task Validated(FieldMetadata field, string? error)
+    {
+        _changing = Math.Max(0, _changing - 1);
+        _leaveBlocked = false;
+        var wasNew = IsNew;
+        await _card.ValidatedAsync(field, error);
+        AfterSave(wasNew, updateAddress: true);
+        // Cambiar la clave de una fila guardada es renombrarla (03/12/2026): se confirma y se escribe ya, con su dirección nueva.
+        if (error is null && field.IsKey && _card.KeyChanged)
+            await RenameAsync();
+    }
+
+    private async Task RenameAsync()
+    {
+        var confirmed = await Dialogs.ConfirmAsync(T("Do you want to rename the record?"),
+            T("{0} {1} will be renamed to {2}. The records that refer to it will be updated too.", Page.Table.Caption, FieldDisplay.Key(Page.Table, _stored!), FieldDisplay.Key(Page.Table, _entity!)),
+            new ConfirmDialogOptions { ConfirmText = T("Rename"), CancelText = T("Cancel") });
+        if (!confirmed.Confirmed)
+        {
+            _card.CancelRename();
+            StateHasChanged();
+            return;
+        }
+        if (await _card.RenameAsync())
+        {
+            Toasts.Success(T("Record renamed."), Page.Table.Caption);
+            Pages.Replace(PageRoutes.For(Models.Current, Page, _entity!));
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>La ficha guarda sus cambios antes de ejecutar una acción sobre la fila; si no se puede, la acción no corre.</summary>
+    private async Task<bool> SaveBeforeActionAsync()
+    {
+        if (IsNew) return true;
+        return await FlushAsync();
+    }
+
+    /// <summary>Tras una acción, la fila se vuelve a leer: la acción puede haberla cambiado.</summary>
+    private Task OnActionExecuted(ActionOutcome outcome) => IsNew ? Task.CompletedTask : LoadAsync();
+
+    private async Task DeleteAsync()
+    {
+        if (_entity is null) return;
+        var confirmed = await Dialogs.ConfirmAsync(T("Delete {0}?", FieldDisplay.Key(Page.Table, _entity)), T("This row will be deleted."),
+            new ConfirmDialogOptions { ConfirmText = T("Delete"), CancelText = T("Cancel"), Destructive = true });
+        if (!confirmed.Confirmed) return;
+        if (await _card.DeleteAsync())
+        {
+            Toasts.Success(T("Row deleted."), Page.Table.Caption);
+            _deleted = true;
+            Navigation.NavigateTo(ListUrl());
+        }
+    }
+
+    /// <summary>Inicio › extensión › lista (si la hay) › registro.</summary>
+    private IReadOnlyList<PageHeader.Crumb> Crumbs()
+    {
+        var crumbs = new List<PageHeader.Crumb> { new(Page.Extension.Name) };
+        if (PageRoutes.ListFor(Models.Current, Page) is { } list)
+            crumbs.Add(new(list.Caption, PageRoutes.For(Models.Current, list)));
+        crumbs.Add(new(IsNew ? T("New") : RecordTitle()));
+        return crumbs;
+    }
+
+    /// <summary>La clave de la fila; una página de configuración (una sola fila, clave vacía) lleva su caption.</summary>
+    private string RecordTitle() => IsNew ? T("New {0}", Page.Table.Caption.ToLowerInvariant())
+        : Page.Table.IsSetup ? Page.Caption
+        : FieldDisplay.Key(Page.Table, _entity!);
+
+    private string ListUrl() => PageRoutes.ListFor(Models.Current, Page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home;
+
+    /// <summary>Atrás por el historial si se llegó desde la app (la lista, una subpágina, el inicio); por enlace directo, a la lista.</summary>
+    private Task BackAsync() => Pages.BackAsync(ListUrl());
+}

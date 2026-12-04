@@ -1,0 +1,5 @@
+{
+  "Hello {0}, you owe {1:N2}.": "Hola {0}, debe {1:N2}.",
+  "Only in the tests": "Solo en las pruebas",
+  "Untranslated on purpose": ""
+}

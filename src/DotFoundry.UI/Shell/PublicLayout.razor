@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@inject DotFoundry.Runtime.Environments.EnvironmentAccessor Session
+
+@*
+    Marco de las páginas públicas (sin sesión, [Page(Access = PageAccess.Public)]): sin App Bar, buscador ni menús de la
+    aplicación; la marca y la empresa arriba y el contenido centrado. Solo componentes de Blueprint y utilidades de reparto.
+*@
+<div class="flex min-h-screen flex-col items-center gap-6 bg-background px-4 py-10 text-foreground">
+    <div class="flex items-center gap-2.5">
+        <BbAvatar Size="AvatarSize.Default">
+            <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Value.Icon" Size="20" /></BbAvatarFallback>
+        </BbAvatar>
+        <BbItemContent Class="gap-0">
+            <BbItemTitle Class="text-base font-semibold tracking-tight">@(Session.CompanyName ?? Branding.Value.AppName)</BbItemTitle>
+            <BbItemDescription Class="text-[10px] uppercase tracking-wider">@Session.Current.Name</BbItemDescription>
+        </BbItemContent>
+    </div>
+    <main class="w-full max-w-4xl">
+        <PageErrorBoundary>@Body</PageErrorBoundary>
+    </main>
+    <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry")</BbTypographyMuted>
+</div>
+
+<BbPortalHost />
+<BbToastProvider Position="ToastPosition.BottomRight" />

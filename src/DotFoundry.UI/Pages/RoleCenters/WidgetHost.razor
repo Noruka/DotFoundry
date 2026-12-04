@@ -1,0 +1,38 @@
+@*
+    Pinta un widget según su tipo. Version cambia con «Refresh» y vuelve a crear el widget, que recarga sus datos.
+*@
+@switch (Widget.Kind)
+{
+    case WidgetKind.Cue or WidgetKind.Value:
+        <CueWidgetView @key="Version" Widget="Widget" Editing="Editing" />
+        break;
+    case WidgetKind.List:
+        <ListWidgetView @key="Version" Widget="Widget" Editing="Editing" />
+        break;
+    case WidgetKind.Chart:
+        <ChartWidgetView @key="@($"{Version}/{RowSpan}")" Widget="Widget" Editing="Editing" RowSpan="RowSpan" />
+        break;
+    case WidgetKind.Links:
+        <LinksWidgetView Widget="Widget" Editing="Editing" />
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public WidgetMetadata Widget { get; set; } = null!;
+    [Parameter] public bool Editing { get; set; }
+    [Parameter] public int RowSpan { get; set; } = 3;
+    [Parameter] public int Version { get; set; }
+
+    /// <summary>Icono del widget: el declarado o uno por tipo.</summary>
+    public static string IconFor(WidgetMetadata widget) => widget.Layout.Icon ?? widget.Kind switch
+    {
+        WidgetKind.Cue => "gauge",
+        WidgetKind.List => "list",
+        WidgetKind.Chart => widget.Layout.Chart is ChartKind.Line or ChartKind.Area ? "chart-line" : "chart-bar",
+        WidgetKind.Value => "sigma",
+        _ => "link",
+    };
+
+    /// <summary>Alto en píxeles del contenido de un widget de esas filas (sin cabecera ni relleno).</summary>
+    public static int ContentHeight(int rowSpan) => Math.Max(80, rowSpan * RoleCenterDefaults.RowHeight + (rowSpan - 1) * RoleCenterDefaults.Gap - 76);
+}

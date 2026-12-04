@@ -1,0 +1,77 @@
+using System.Globalization;
+
+namespace DotFoundry.Cli;
+
+/// <summary>
+/// Textos de la consola. Como en la plataforma, el texto en inglés es la clave; con la cultura de la interfaz en español
+/// (<c>LANG=es_ES.UTF-8</c>, o Windows en español) sale su traducción. Lo que no está aquí sale en inglés.
+/// </summary>
+public static class Texts
+{
+    private static readonly Dictionary<string, string> Spanish = new(StringComparer.Ordinal)
+    {
+        ["New DotFoundry extension. Press Enter to accept the value in brackets."] = "Extensión nueva de DotFoundry. Pulsa Enter para aceptar el valor entre corchetes.",
+        ["Project name (namespace)"] = "Nombre del proyecto (espacio de nombres)",
+        ["Display name"] = "Nombre visible",
+        ["Extension id (package id)"] = "Id de la extensión (id del paquete)",
+        ["Extension id"] = "Id",
+        ["Publisher"] = "Editor",
+        ["Version"] = "Versión",
+        ["Description"] = "Descripción",
+        ["A DotFoundry extension."] = "Extensión de DotFoundry.",
+        ["Add the sample tables and pages (items and categories)?"] = "¿Añadir las tablas y páginas de ejemplo (productos y categorías)?",
+        ["Add the test project (DotFoundry.Testing)?"] = "¿Añadir el proyecto de pruebas (DotFoundry.Testing)?",
+        ["Folder"] = "Carpeta",
+        ["DotFoundry package source (folder or URL, empty for nuget.org)"] = "Origen de los paquetes de DotFoundry (carpeta o URL, vacío para nuget.org)",
+        ["Summary"] = "Resumen",
+        ["Project"] = "Proyecto",
+        ["Sample content"] = "Ejemplo",
+        ["Test project"] = "Pruebas",
+        ["Package source"] = "Origen",
+        ["yes"] = "sí",
+        ["no"] = "no",
+        ["y"] = "s",
+        ["n"] = "n",
+        ["Answer {0} or {1}."] = "Responde {0} o {1}.",
+        ["Create the extension?"] = "¿Crear la extensión?",
+        ["Cancelled: nothing was created."] = "Cancelado: no se ha creado nada.",
+        ["A value is required."] = "Hace falta un valor.",
+        ["The assembly {0} does not exist: build the extension first."] = "El ensamblado {0} no existe: compila antes la extensión.",
+        ["{0} is not a .NET assembly: {1}"] = "{0} no es un ensamblado de .NET: {1}",
+        ["{0} has no [Extension] attribute: it is not a DotFoundry extension."] = "{0} no tiene el atributo [Extension]: no es una extensión de DotFoundry.",
+        ["{0}: the model compiles without errors ({1} tables, {2} pages)."] = "{0}: el modelo compila sin errores ({1} tablas, {2} páginas).",
+        ["{0}: {1} model error(s)."] = "{0}: {1} error(es) de modelo.",
+        ["The extension needs a name: dotnet dotfoundry new Contoso.Sales."] = "La extensión necesita un nombre: dotnet dotfoundry new Contoso.Sales.",
+        ["'{0}' is not a valid project name: use letters, digits and dots, like Contoso.Sales."] = "«{0}» no es un nombre de proyecto válido: usa letras, dígitos y puntos, como Contoso.Sales.",
+        ["'{0}' is not a valid extension id: lowercase letters and digits separated by '.', '-' or '_', at most {1} characters, like contoso.sales."] = "«{0}» no es un id de extensión válido: letras minúsculas y dígitos separados por «.», «-» o «_», como mucho {1} caracteres, como contoso.sales.",
+        ["The extension id '{0}' is reserved for the platform."] = "El id de extensión «{0}» está reservado a la plataforma.",
+        ["'{0}' is not a valid version: use major.minor.patch, like 1.0.0."] = "«{0}» no es una versión válida: usa mayor.menor.revisión, como 1.0.0.",
+        ["The package source '{0}' is not an http(s) address or an existing folder."] = "El origen de paquetes «{0}» no es una dirección http(s) ni una carpeta que exista.",
+        ["The folder '{0}' already exists and is not empty."] = "La carpeta «{0}» ya existe y no está vacía.",
+        ["The option {0} needs a value."] = "La opción {0} necesita un valor.",
+        ["The option {0} takes true or false, not '{1}'."] = "La opción {0} admite true o false, no «{1}».",
+        ["Unknown option '{0}'."] = "Opción desconocida: «{0}».",
+        ["Unknown command '{0}'."] = "Orden desconocida: «{0}».",
+        ["The extension template is not next to the tool ({0})."] = "La plantilla de extensión no está junto a la herramienta ({0}).",
+        ["dotnet new failed (exit code {0}):"] = "dotnet new ha fallado (código {0}):",
+        ["Could not run dotnet: {0}"] = "No se ha podido ejecutar dotnet: {0}",
+        ["Creating {0}…"] = "Creando {0}…",
+        ["Created {0} in {1}."] = "Creada {0} en {1}.",
+        ["Next steps:"] = "Siguientes pasos:",
+        ["build the extension (also leaves the .nupkg in bin/Debug)"] = "compila la extensión (también deja el .nupkg en bin/Debug)",
+        ["run the tests (with DOTFOUNDRY_TEST_PG, also the database ones)"] = "ejecuta las pruebas (con DOTFOUNDRY_TEST_PG, también las de base de datos)",
+        ["the package to upload in Extensions"] = "el paquete que se sube en Extensions",
+    };
+
+    private static bool IsSpanish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";
+
+    /// <summary>El texto traducido, con <c>{0}</c>… sustituidos por los argumentos.</summary>
+    public static string T(string text, params object?[] args)
+    {
+        var translated = IsSpanish && Spanish.TryGetValue(text, out var es) ? es : text;
+        return args.Length == 0 ? translated : string.Format(CultureInfo.CurrentCulture, translated, args);
+    }
+
+    /// <summary>Los textos que tienen traducción (para las pruebas).</summary>
+    public static IReadOnlyCollection<string> Keys => Spanish.Keys;
+}

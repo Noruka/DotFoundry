@@ -1,0 +1,11 @@
+@* Texto con saltos de línea (un informe de validación): un Scroll Area de Blueprint con una línea de Typography por renglón. *@
+<BbScrollArea MaxHeight="320px" Type="ScrollAreaType.Auto">
+    @foreach (var line in (Text ?? string.Empty).Split('\n'))
+    {
+        <BbTypographySmall Class="@($"block font-mono font-normal leading-6 whitespace-pre-wrap{(line.StartsWith("ERR") ? " text-destructive" : null)}")">@line.TrimEnd('\r')</BbTypographySmall>
+    }
+</BbScrollArea>
+
+@code {
+    [Parameter] public string? Text { get; set; }
+}

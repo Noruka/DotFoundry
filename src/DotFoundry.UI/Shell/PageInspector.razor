@@ -1,0 +1,166 @@
+@implements IAsyncDisposable
+@using BlazorBlueprint.Primitives.Services
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Platform
+@using DotFoundry.UI.Services
+@inject PageInspection Inspection
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject NavigationManager Navigation
+@inject IKeyboardShortcutService Shortcuts
+
+@*
+    Inspección de página (punto 5.4 del repaso, 13/11/2026; Ctrl+Alt+F1):
+    un panel lateral con la página que se está viendo, de qué tabla y extensión es y quién la extiende, los campos del
+    registro en curso con su valor (los de las extensiones de tabla también) y los filtros aplicados. Solo lo abre quien
+    puede leer los metadatos (el conjunto PAGE INSPECTION o SUPER); solo componentes de Blueprint.
+*@
+<BbSheet @bind-Open="_open">
+    <BbSheetContent Class="flex flex-col gap-4 overflow-y-auto" data-page-inspector>
+        <BbSheetHeader>
+            <BbSheetTitle>@T("Page inspection")</BbSheetTitle>
+            <BbSheetDescription>@(_page?.Caption ?? T("This page has no metadata to inspect."))</BbSheetDescription>
+        </BbSheetHeader>
+        @if (_page is { } page)
+        {
+            <div class="flex flex-col gap-4">
+                <BbTypographySmall>@T("Page")</BbTypographySmall>
+                <BbItemGroup Class="gap-0">
+                    @Row(T("Name"), page.Name)
+                    @Row(T("Type"), FieldDisplay.Caption(page.Kind))
+                    @Row(T("Source table"), $"{page.Table.Caption} ({page.Table.Schema}.{page.Table.Name})")
+                    @Row(T("Extension"), $"{page.Extension.Name} {DotFoundry.Extensions.ExtensionVersion.Format(page.Extension.Version)}")
+                    @Row(T("Extended by"), page.ExtendedBy.Count == 0 ? "—" : string.Join(", ", page.ExtendedBy.Select(Extender)))
+                    @Row(T("Table extensions"), page.Table.Extensions.Count == 0 ? "—" : string.Join(", ", page.Table.Extensions.Select(e => $"{e.Extension.Name} ({e.Fields.Count(f => !f.IsSystem)})")))
+                </BbItemGroup>
+
+                <BbSeparator />
+                <BbTypographySmall>@T("Filters")</BbTypographySmall>
+                @if (_filters.Count == 0)
+                {
+                    <BbTypographyMuted Class="text-sm">@T("No filters applied.")</BbTypographyMuted>
+                }
+                else
+                {
+                    <BbItemGroup Class="gap-0">
+                        @foreach (var filter in _filters)
+                        {
+                            var field = page.Table.FindField(filter.Property);
+                            @Row(field?.Caption ?? filter.Property, field is null ? filter.Value?.ToString() ?? string.Empty : ListFilterSyntax.Format(field, GridRequests.ToCondition(filter)))
+                        }
+                    </BbItemGroup>
+                }
+
+                <BbSeparator />
+                <BbTypographySmall>@T("Fields")</BbTypographySmall>
+                @if (_record is null)
+                {
+                    <BbTypographyMuted Class="text-sm">@(page.Kind == PageKind.List ? T("Select a single row to see its fields.") : T("No record to show."))</BbTypographyMuted>
+                }
+                else
+                {
+                    <BbItemGroup Class="gap-0">
+                        @* Los campos del desarrollador primero y los de sistema (empresa, SystemId, auditoría) al final. *@
+                        @foreach (var field in page.Table.AllFields.Where(f => !f.IsVariable).OrderBy(f => f.IsSystem))
+                        {
+                            <BbItem @key="field.Key" Size="ItemSize.Sm" Class="px-0 py-1.5">
+                                <BbItemContent>
+                                    <BbItemDescription>@field.Caption · @field.Key@(FromExtension(page, field) is { } ext ? $" · {ext}" : "")</BbItemDescription>
+                                    <BbItemTitle Class="break-all font-normal">@Value(field)</BbItemTitle>
+                                </BbItemContent>
+                            </BbItem>
+                        }
+                    </BbItemGroup>
+                }
+
+                @if (FieldsLink(page) is { } link)
+                {
+                    <BbSeparator />
+                    <BbLink Href="@link" Class="text-sm" OnClick="() => _open = false">@T("Open the fields of {0}", page.Table.Caption)</BbLink>
+                }
+            </div>
+        }
+    </BbSheetContent>
+</BbSheet>
+
+@code {
+    private bool _open;
+    private PageMetadata? _page;
+    private TableEntity? _record;
+    private IReadOnlyList<ListFilter> _filters = [];
+    private IDisposable? _shortcut;
+
+    /// <summary>Solo con permiso de leer los metadatos de las páginas (PAGE INSPECTION o SUPER).</summary>
+    public bool Allowed => Models.Current.Tables.FirstOrDefault(t => t.ClrType == typeof(PageInformation)) is { } table && Tables.Can(table, TablePermission.Read);
+
+    /// <summary>Abre el panel con lo que se ve ahora: la página, el registro en curso y sus filtros.</summary>
+    public void Show()
+    {
+        if (!Allowed) return;
+        _page = Inspection.Page;
+        _record = Inspection.Record;
+        _filters = Inspection.Filters;
+        _open = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Allowed) return;
+        try
+        {
+            _shortcut = await Shortcuts.RegisterAsync("Ctrl+Alt+F1", () => InvokeAsync(() =>
+            {
+                if (_open) { _open = false; StateHasChanged(); }
+                else Show();
+            }));
+        }
+        catch (ObjectDisposedException)
+        {
+            // El circuito se cerró mientras arrancaba: no hay nada que registrar.
+        }
+    }
+
+    private static RenderFragment Row(string caption, string value) => @<BbItem Size="ItemSize.Sm" Class="px-0 py-1.5">
+        <BbItemContent>
+            <BbItemDescription>@caption</BbItemDescription>
+            <BbItemTitle Class="break-all font-normal">@value</BbItemTitle>
+        </BbItemContent>
+    </BbItem>;
+
+    /// <summary>El valor como lo pinta la lista; un valor que no se puede pintar no rompe el panel.</summary>
+    private string Value(FieldMetadata field)
+    {
+        try
+        {
+            var text = FieldDisplay.Text(field, field.GetValue(_record!));
+            return string.IsNullOrEmpty(text) ? "—" : text;
+        }
+        catch (Exception)
+        {
+            return "—";
+        }
+    }
+
+    /// <summary>La extensión que añade el campo, si no es la de la tabla.</summary>
+    private static string? FromExtension(PageMetadata page, FieldMetadata field)
+        => page.Table.Extensions.FirstOrDefault(e => e.Fields.Contains(field))?.Extension.Name;
+
+    private string Extender(Type type)
+        => $"{Models.Current.Extensions.FirstOrDefault(e => e.Assembly == type.Assembly)?.Name ?? type.Assembly.GetName().Name} ({type.Name})";
+
+    /// <summary>La lista de campos de la tabla de la página, si se puede abrir.</summary>
+    private string? FieldsLink(PageMetadata page)
+    {
+        var model = Models.Current;
+        if (page.Table.IsExtension || model.Pages.FirstOrDefault(p => p.ClrType == typeof(FieldInformationList)) is not { } fields || !Tables.CanOpen(fields))
+            return null;
+        return PageRoutes.For(model, fields, [new ListFilter(nameof(FieldInformation.TableName), ListOperator.Equals, MetadataInformationService.NameOf(page.Table))]);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _shortcut?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

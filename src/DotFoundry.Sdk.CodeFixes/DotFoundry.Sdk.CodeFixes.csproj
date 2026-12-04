@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>DotFoundry.Sdk.Analyzers</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <Description>Corrección con un clic (y «Corregir todo») para DF0001 y DF0002: añade [Table] o [Field] con el nombre en snake_case.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" />
+  </ItemGroup>
+</Project>

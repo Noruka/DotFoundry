@@ -1,0 +1,145 @@
+@page "/embed/{Slug}"
+@page "/{Tenant}/{Environment}/embed/{Slug}"
+@attribute [AllowAnonymous]
+@layout EmbeddedLayout
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Environments
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject IPermissions Permissions
+@inject EmbedLinks Links
+@inject EmbeddedPrincipal Identity
+@inject EnvironmentAccessor Session
+@inject CompanyService Companies
+@inject NavigationManager Navigation
+
+@*
+    Página incrustada (13/11/2026, [Page(Access = PageAccess.Embedded)]): se abre sin sesión en
+    /{tenant}/{entorno}/embed/{página}?t=… dentro del iframe de otra aplicación. El token (EmbedLinks) se canjea al abrir: fija
+    la empresa y la identidad del cliente de la API que pidió el enlace (EmbeddedPrincipal, con permisos de solo lectura) y
+    se quita de la dirección. Una ficha muestra su registro de solo lectura con sus subpáginas (sin abrir filas); un
+    diagrama, sus nodos filtrados, sin moverlos ni navegar. Un enlace caducado, cambiado o de otro entorno no abre nada.
+*@
+<PageTitle>@(_page?.Caption ?? T("Not available"))</PageTitle>
+
+@if (!_ready)
+{
+    <div class="flex min-h-96 items-center justify-center"><BbSpinner AriaLabel="@T("Loading")" /></div>
+}
+else if (_page is null)
+{
+    <BbCard data-embed-invalid>
+        <BbCardContent Class="py-10">
+            <BbEmpty Title="@T("This link is not valid")" Description="@T("It may have expired. Ask for a new one from the application that opened it.")">
+                <Icon><LucideIcon Name="link-2-off" Size="20" /></Icon>
+            </BbEmpty>
+        </BbCardContent>
+    </BbCard>
+}
+else if (_page.Kind == PageKind.Diagram)
+{
+    <DiagramView Page="_page" Filters="_filters" ReadOnly="true" />
+}
+else if (_record is not null)
+{
+    <div class="flex flex-col gap-4" data-embed="@_page.Name">
+        <div class="flex flex-col gap-1">
+            <BbTypographySmall Class="text-xs uppercase tracking-wider text-muted-foreground">@_page.Caption</BbTypographySmall>
+            <BbTypographyH3>@FieldDisplay.Key(_page.Table, _record)</BbTypographyH3>
+        </div>
+        @foreach (var group in _page.Layout.Groups.Where(g => g.VisibleWhen is null || g.VisibleWhen(_record)))
+        {
+            var fields = group.Fields.Where(f => f.VisibleWhen is null || f.VisibleWhen(_record)).ToList();
+            if (fields.Count == 0) continue;
+            <BbCard @key="group.Caption" data-group="@group.Caption">
+                <BbCardHeader Class="pb-2">
+                    <BbCardTitle Class="text-base">@_page.Text(group.Caption)</BbCardTitle>
+                </BbCardHeader>
+                <BbCardContent>
+                    <div class="@(group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3")">
+                        @foreach (var item in fields)
+                        {
+                            var field = _page.Field(item.Property);
+                            <div class="@(item.FullWidth ? "flex flex-col gap-1 sm:col-span-2 2xl:col-span-3" : "flex flex-col gap-1")" data-field="@field.Key">
+                                <BbTypographySmall Class="text-muted-foreground">@(_page.TextOrNull(item.Caption) ?? field.Caption)</BbTypographySmall>
+                                <FieldValue Field="field" Layout="item" Entity="_record" Placeholder="—" />
+                            </div>
+                        }
+                    </div>
+                </BbCardContent>
+            </BbCard>
+        }
+        @foreach (var part in PageParts.Allowed(_page, PartArea.Content, Models.Current, Permissions).Where(p => p.Layout.VisibleWhen is null || p.Layout.VisibleWhen(_record)))
+        {
+            <BbCard @key="part.Page.Name" Class="overflow-hidden" data-part="@part.Page.Name">
+                <BbCardHeader Class="pb-2">
+                    <BbCardTitle Class="text-base">@(_page.TextOrNull(part.Layout.Caption) ?? part.Page.Caption)</BbCardTitle>
+                </BbCardHeader>
+                @if (part.Page.Kind == PageKind.ListPart)
+                {
+                    <BbCardContent Class="p-0">
+                        <ListView Page="part.Page" FixedFilters="@PartLinks.Filters(part.Layout.Links, _record)" Embedded="true" ReadOnly="true" />
+                    </BbCardContent>
+                }
+                else if (part.Layout.FromPart is null)
+                {
+                    @* Un FactBox en el contenido (25/11/2026); uno que sigue a otra subpágina no tiene fila elegida aquí. *@
+                    <BbCardContent>
+                        <PartFactBox Page="part.Page" Record="_record" RecordTable="_page.Table" Links="part.Layout.Links" />
+                    </BbCardContent>
+                }
+            </BbCard>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [Parameter] public string? Tenant { get; set; }
+    [Parameter] public string? Environment { get; set; }
+    [SupplyParameterFromQuery(Name = "t")] public string? Token { get; set; }
+
+    private bool _ready;
+    private PageMetadata? _page;
+    private TableEntity? _record;
+    private IReadOnlyList<ListFilter> _filters = [];
+    private EmbedTicket? _ticket;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Canjeado una vez por circuito: al quitar el token de la dirección la página se vuelve a pintar sin él.
+        if (_ticket is not null) return;
+        _ticket = Links.Read(Token);
+        try
+        {
+            if (_ticket is not null && EmbedLinks.Find(Models.Current, Slug) is { } page && page.Name == _ticket.Page
+                && await Companies.ResolveAsync(_ticket.Company) == _ticket.Company)
+            {
+                Session.Use(Session.Current, _ticket.Company);
+                Identity.Use(_ticket.ClientId, _ticket.Roles);
+                if (Permissions.CanRun(page.ClrType) && Tables.Can(page.Table, TablePermission.Read))
+                {
+                    if (page.Kind == PageKind.Diagram)
+                    {
+                        _filters = EmbedLinks.Filters(page, _ticket);
+                        _page = page;
+                    }
+                    else if (_ticket.Record is { } id && await Tables.FindAsync(page.Table, id) is { } found)
+                    {
+                        _record = found.Entity;
+                        _page = page;
+                    }
+                }
+            }
+        }
+        catch (PlatformException)
+        {
+            _page = null;
+        }
+        _ready = true;
+        // El token no se queda en la dirección (ni en el historial del iframe).
+        if (Token is not null)
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("t", (string?)null), replace: true);
+    }
+}

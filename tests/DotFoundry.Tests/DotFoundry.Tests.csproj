@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DotFoundry.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);DF0001;DF0002;DF0003;xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- Data Protection (por OpenIddict) arrastra una versión con avisos de seguridad; se fija la corregida. -->
+    <PackageReference Include="System.Security.Cryptography.Xml" />
+    <!-- Para leer el texto de los PDF de los informes. -->
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DotFoundry.Runtime\DotFoundry.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\DotFoundry.Security\DotFoundry.Security.csproj" />
+    <ProjectReference Include="..\..\src\DotFoundry.Reporting\DotFoundry.Reporting.csproj" />
+    <ProjectReference Include="..\..\src\DotFoundry.UI\DotFoundry.UI.csproj" />
+    <ProjectReference Include="..\..\src\DotFoundry.Testing\DotFoundry.Testing.csproj" />
+    <ProjectReference Include="..\..\src\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" />
+    <ProjectReference Include="..\..\tools\DotFoundry.Cli\DotFoundry.Cli.csproj" />
+    <ProjectReference Include="..\..\samples\Acme.Customers\Acme.Customers.csproj" />
+    <ProjectReference Include="..\..\samples\Fabrikam.Vehicles\Fabrikam.Vehicles.csproj" />
+    <ProjectReference Include="..\..\samples\Northwind.Crm\Northwind.Crm.csproj" />
+    <ProjectReference Include="..\..\samples\Northwind.Helpdesk\Northwind.Helpdesk.csproj" />
+    <ProjectReference Include="..\..\samples\Northwind.Projects\Northwind.Projects.csproj" />
+    <ProjectReference Include="..\..\samples\Northwind.Bookings\Northwind.Bookings.csproj" />
+    <ProjectReference Include="..\..\samples\Northwind.Subscriptions\Northwind.Subscriptions.csproj" />
+  </ItemGroup>
+  <!-- Dynasoft Hub (24/11/2026): sus pruebas solo cuando se compila con la integración (sin -p:DotFoundryHub=false). -->
+  <PropertyGroup>
+    <DotFoundryHub Condition="'$(DotFoundryHub)' == ''">true</DotFoundryHub>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DotFoundryHub)' == 'true'">
+    <ProjectReference Include="..\..\src\DotFoundry.Hub\DotFoundry.Hub.csproj" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Testing" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DotFoundryHub)' != 'true'">
+    <Compile Remove="HubTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

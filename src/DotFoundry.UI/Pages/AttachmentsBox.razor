@@ -1,0 +1,185 @@
+@using DotFoundry.UI.Services
+@using DotFoundry.Files
+@using DotFoundry.Runtime.Storage
+@inject FileStorage Files
+@inject IPermissions Permissions
+@inject ToastService Toasts
+@inject DialogService Dialogs
+
+@*
+    FactBox «Attachments» (15/10/2026): los adjuntos del registro con
+    su descarga, el borrado y una zona para subir más. Pulsar un nombre abre el visor (13/11/2026) en un BbSheet ancho. Leerlos exige poder leer la tabla; adjuntar y borrar, modificarla.
+    La descarga es un enlace con «download» (el router de Blazor no lo intercepta) a /files/{id}.
+*@
+<div class="flex flex-col gap-3" data-attachments>
+    @if (_items is { Count: > 0 })
+    {
+        <BbItemGroup Class="gap-0">
+            @foreach (var file in _items)
+            {
+                <BbItem @key="file.Id" Size="ItemSize.Sm" Class="px-0 py-1.5" data-attachment="@file.FileName">
+                    <BbItemMedia Variant="ItemMediaVariant.Icon">
+                        <LucideIcon Name="@(file.IsImage ? "image" : "file-text")" Size="16" />
+                    </BbItemMedia>
+                    <BbItemContent>
+                        <BbItemTitle Class="line-clamp-1 break-all">
+                            @* Pulsar el nombre abre el visor (13/11/2026), con anterior y siguiente para recorrer los adjuntos. *@
+                            <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 text-start" OnClick="@(() => _viewing = file.Id)" data-action="preview-attachment">@file.FileName</BbButton>
+                        </BbItemTitle>
+                        <BbItemDescription>@FieldDisplay.Size(file.Size) · @file.CreatedAt.ToLocalTime().ToString("g")</BbItemDescription>
+                    </BbItemContent>
+                    <BbItemActions>
+                        <BbTooltip>
+                            <BbTooltipTrigger AsChild="true">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Href="@Files.DownloadUrl(file.Id)" download="@file.FileName" AriaLabel="@T("Download {0}", file.FileName)" data-action="download-attachment">
+                                    <LucideIcon Name="download" Size="16" />
+                                </BbButton>
+                            </BbTooltipTrigger>
+                            <BbTooltipContent>@T("Download")</BbTooltipContent>
+                        </BbTooltip>
+                        @if (_canModify)
+                        {
+                            <BbTooltip>
+                                <BbTooltipTrigger AsChild="true">
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => DeleteAsync(file))" Disabled="_busy" AriaLabel="@T("Delete {0}", file.FileName)" data-action="delete-attachment">
+                                        <LucideIcon Name="trash-2" Size="16" />
+                                    </BbButton>
+                                </BbTooltipTrigger>
+                                <BbTooltipContent>@T("Delete")</BbTooltipContent>
+                            </BbTooltip>
+                        }
+                    </BbItemActions>
+                </BbItem>
+            }
+        </BbItemGroup>
+    }
+    else if (_items is not null)
+    {
+        <BbTypographyMuted>@T("No attachments.")</BbTypographyMuted>
+    }
+    @if (_items is { Count: > 0 } && Viewing is { } viewing)
+    {
+        var index = _items.ToList().FindIndex(f => f.Id == viewing.Id);
+        <BbSheet Open="true" OpenChanged="@(open => { if (!open) _viewing = null; })">
+            <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 sm:max-w-3xl" data-attachment-viewer>
+                <BbSheetHeader>
+                    <BbSheetTitle>@T("Attachments")</BbSheetTitle>
+                    <BbSheetDescription>@T("{0} of {1}", index + 1, _items.Count)</BbSheetDescription>
+                </BbSheetHeader>
+                <FilePreview FileId="viewing.Id" File="viewing" HeightClass="h-[70vh]" />
+                @if (_items.Count > 1)
+                {
+                    <BbSheetFooter>
+                        <BbButtonGroup>
+                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Step(-1))" data-action="previous-attachment">
+                                <LucideIcon Name="chevron-left" Size="16" />
+                                @T("Previous")
+                            </BbButton>
+                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Step(1))" data-action="next-attachment">
+                                @T("Next")
+                                <LucideIcon Name="chevron-right" Size="16" />
+                            </BbButton>
+                        </BbButtonGroup>
+                    </BbSheetFooter>
+                }
+            </BbSheetContent>
+        </BbSheet>
+    }
+    @if (_canModify)
+    {
+        <BbFileUpload Files="_files" FilesChanged="UploadAsync" Multiple="true" MaxFileSize="@Files.MaxFileSize" ShowPreview="false" Disabled="_busy"
+                      AriaLabel="@T("Attach files")" OnValidationError="@(e => Toasts.Error(e.Message, T("File not attached")))" />
+    }
+</div>
+
+@code {
+    private IReadOnlyList<StoredFileInfo>? _items;
+    private IReadOnlyList<FileUploadItem>? _files;
+    private bool _canModify;
+    private bool _busy;
+    private Guid _loadedFor;
+    private Guid? _viewing;
+
+    private StoredFileInfo? Viewing => _viewing is { } id ? _items?.FirstOrDefault(f => f.Id == id) : null;
+
+    /// <summary>El adjunto anterior o siguiente en el visor, dando la vuelta.</summary>
+    private void Step(int delta)
+    {
+        if (_items is not { Count: > 0 } || _viewing is not { } id) return;
+        var index = _items.ToList().FindIndex(f => f.Id == id);
+        _viewing = _items[((index + delta) % _items.Count + _items.Count) % _items.Count].Id;
+    }
+
+    /// <summary>La tabla de la página (la del registro).</summary>
+    [Parameter, EditorRequired] public TableMetadata Table { get; set; } = null!;
+    /// <summary>El registro, ya guardado.</summary>
+    [Parameter, EditorRequired] public TableEntity Record { get; set; } = null!;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _canModify = Permissions.Can(Table.ClrType, TablePermission.Modify);
+        if (Record.SystemId == _loadedFor) return;
+        _loadedFor = Record.SystemId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await Files.AttachmentsAsync(Record);
+        }
+        catch (PlatformException ex)
+        {
+            _items = [];
+            Toasts.Error(ex.Message, T("Attachments not loaded"));
+        }
+    }
+
+    private async Task UploadAsync(IReadOnlyList<FileUploadItem>? files)
+    {
+        _files = files;
+        if (files is not { Count: > 0 }) return;
+        _busy = true;
+        try
+        {
+            foreach (var item in files)
+            {
+                await using var stream = item.File.OpenReadStream(Files.MaxFileSize);
+                await Files.AttachAsync(Record, item.File.Name, item.File.ContentType, stream);
+            }
+            Toasts.Success(files.Count == 1 ? T("{0} attached.", files[0].File.Name) : T("{0} files attached.", files.Count), T("Attachments"));
+        }
+        catch (Exception ex) when (ex is PlatformException or IOException or StorageException)
+        {
+            Toasts.Error(ex.Message, T("File not attached"));
+        }
+        finally
+        {
+            _files = null; // la zona vuelve a quedar vacía: lo adjuntado se ve en la lista
+            _busy = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(StoredFileInfo file)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(T("Delete {0}?", file.FileName), T("The attachment will be deleted."),
+            new ConfirmDialogOptions { ConfirmText = T("Delete"), CancelText = T("Cancel"), Destructive = true });
+        if (!confirmed.Confirmed) return;
+        _busy = true;
+        try
+        {
+            await Files.DeleteAsync(file.Id);
+        }
+        catch (Exception ex) when (ex is PlatformException or StorageException)
+        {
+            Toasts.Error(ex.Message, T("Attachment not deleted"));
+        }
+        finally
+        {
+            _busy = false;
+            await LoadAsync();
+        }
+    }
+}

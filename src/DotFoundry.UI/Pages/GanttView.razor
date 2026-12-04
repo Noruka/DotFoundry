@@ -1,0 +1,266 @@
+@using BlazorBlueprint.Primitives.Gantt
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.Runtime.Planning
+@using DotFoundry.UI.Pages.Planning
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject PlanningService Planning
+@inject IPermissions Permissions
+@inject PageNavigation Pages
+@inject ToastService Toasts
+@inject PagePanes Panes
+
+@*
+    Página de Gantt (punto 5, 15/10/2026): las filas con fechas como barras del Gantt de Blueprint, en árbol si hay campo
+    Parent y con flechas si hay tabla de dependencias. Mover o estirar una barra, o arrastrar su avance, valida y guarda las
+    fechas (y el avance) como la ficha; si falla, la barra vuelve y el error se muestra. Con Editable(links: true) se crean
+    dependencias arrastrando de una barra a otra y se borran seleccionando la flecha. Clic selecciona (FactBoxes, acciones).
+*@
+<div class="flex flex-col gap-5" data-gantt="@Page.Name">
+    <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
+        <Badges>
+            @if (_data is not null)
+            {
+                <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums" data-count>@(_data.Tasks.Count == 1 ? T("{0} task", _data.Tasks.Count) : T("{0} tasks", _data.Tasks.Count)) · @(_data.Links.Count == 1 ? T("{0} dependency", _data.Links.Count) : T("{0} dependencies", _data.Links.Count))</BbBadge>
+                @if (_data.Truncated)
+                {
+                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Tasks.Count, _data.Total)</BbBadge>
+                }
+            }
+        </Badges>
+    </PageHeader>
+
+    <ActionBar Label="@T("{0} actions", Page.Caption)">
+        <ChildContent>
+            <ActionGroup Name="new" Position="20" Visible="@(_card is not null && _canInsert)">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => Pages.OpenNew(_card!, Filters)" Disabled="_busy" data-action="new">
+                    <LucideIcon Name="plus" Size="16" />
+                    @T("New")
+                </BbButton>
+            </ActionGroup>
+            <ActionGroup Name="record" Position="30" Visible="@(_card is not null || _data?.CanDeleteLinks == true)">
+                @if (_card is not null)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open">
+                        <LucideIcon Name="file-text" Size="16" />
+                        @T("Open")
+                    </BbButton>
+                }
+                @if (_data?.CanDeleteLinks == true)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteDependencyAsync" Disabled="@(_busy || _dependency is null)" Class="text-destructive hover:text-destructive" data-action="delete-dependency">
+                        <LucideIcon Name="unlink" Size="16" />
+                        @T("Delete dependency")
+                    </BbButton>
+                }
+            </ActionGroup>
+            <PageActions Page="Page" Position="40" Target="@CurrentTarget()" Disabled="_busy" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+        </ChildContent>
+        <Trailing>
+            @if (_dependency is not null)
+            {
+                <BbBadge Variant="BadgeVariant.Outline" data-current-dependency>@_dependency.FromId → @_dependency.ToId</BbBadge>
+            }
+            @if (_current is not null)
+            {
+                <BbBadge Variant="BadgeVariant.Secondary" data-current>@FieldDisplay.Key(Page.Table, _current)</BbBadge>
+            }
+            <BbTooltip>
+                <BbTooltipTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
+                        <LucideIcon Name="refresh-cw" Size="16" />
+                    </BbButton>
+                </BbTooltipTrigger>
+                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
+            </BbTooltip>
+            @if (HasFactBoxes)
+            {
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
+                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
+                </BbTooltip>
+            }
+        </Trailing>
+    </ActionBar>
+
+    @if (_error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null" data-planning-error>
+            <BbAlertTitle>@T("The Gantt chart could not be updated")</BbAlertTitle>
+            <BbAlertDescription>@_error</BbAlertDescription>
+        </BbAlert>
+    }
+
+    <div class="flex items-start gap-5">
+        <div class="min-w-0 flex-1">
+            <BbGantt TItem="GanttTask" Data="_data?.Tasks" Loading="@(_data is null)" EmptyMessage="@T("No {0} with dates yet", Page.Table.Caption.ToLower(System.Globalization.CultureInfo.CurrentCulture))"
+                     IdSelector="t => t.Id" TextSelector="TitleOf" StartSelector="t => t.Start" EndSelector="t => t.End"
+                     ParentIdSelector="@(Gantt.Parent is null ? null : t => t.ParentId)" ProgressSelector="@(Gantt.Progress is null ? null : t => t.Progress)"
+                     BarColorSelector="@(Page.Layout.Planning!.Color is null ? null : t => Diagrams.DiagramStyles.Color(PlanningItem.StyleOf(Page, t.Entity)))"
+                     Dependencies="_dependencies" Zoom="_zoom" ZoomChanged="z => _zoom = z" ShowToolbar="true" ShowZoomControls="true"
+                     ShowToday="true" ScrollToToday="true" ShowNonWorkingDays="true" ShowTooltip="true" DefaultExpandAll="true"
+                     AllowDrag="_editable" AllowResize="_editable" AllowProgressDrag="@(_editable && Gantt.Progress is not null)" SnapToSlot="true"
+                     AllowLinking="@(_data?.CanCreateLinks == true)" OnDependencyCreate="OnDependencyCreateAsync" OnDependencyClick="OnDependencyClick"
+                     OnTaskChange="OnTaskChangeAsync" OnTaskClick="t => { _current = t.Entity; _dependency = null; }"
+                     Height="calc(100vh - 18rem)" AriaLabel="@Page.Caption">
+                <Columns>
+                    <BbGanttColumn TItem="GanttTask" Title="@Page.Table.Field(Page.Layout.Planning!.Title).Caption" Width="240" IsTree="true" Value="t => TitleOf(t)" />
+                    @foreach (var item in Page.Layout.Planning!.Fields)
+                    {
+                        var field = Page.Table.Field(item.Property);
+                        <BbGanttColumn TItem="GanttTask" Key="@field.Key" Title="@(Page.TextOrNull(item.Caption) ?? field.Caption)" Width="120" Value="t => FieldDisplay.Text(field, field.GetValue(t.Entity))" />
+                    }
+                </Columns>
+            </BbGantt>
+        </div>
+        @if (HasFactBoxes)
+        {
+            <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
+                <FactBoxArea Host="Page" Record="_current" />
+            </SidePane>
+        }
+    </div>
+</div>
+
+@code {
+    private GanttData? _data;
+    private IReadOnlyList<GanttDependency> _dependencies = [];
+    private PageMetadata? _card;
+    private TableEntity? _current;
+    private GanttDependency? _dependency;
+    private GanttZoom _zoom;
+    private bool _busy;
+    private bool _editable;
+    private bool _canInsert;
+    private bool _factBoxOpen;
+    private string? _error;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
+
+    private GanttLayout Gantt => Page.Layout.Gantt!;
+    private bool HasFactBoxes => PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _card = PageRoutes.CardFor(Models.Current, Page);
+        _zoom = Gantt.Scale switch
+        {
+            GanttScale.Week => GanttZoom.Week,
+            GanttScale.Month => GanttZoom.Month,
+            GanttScale.Quarter => GanttZoom.Quarter,
+            _ => GanttZoom.Day,
+        };
+        _editable = Gantt.Common.Editable && Permissions.Can(Page.Table.ClrType, TablePermission.Modify);
+        _canInsert = Permissions.Can(Page.Table.ClrType, TablePermission.Insert);
+        _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
+        await LoadAsync();
+    }
+
+    private string TitleOf(GanttTask task) => FieldDisplay.Text(Page.Table.Field(Page.Layout.Planning!.Title).GetValue(task.Entity)) is { Length: > 0 } text ? text : task.Id;
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        try
+        {
+            var data = await Planning.GanttAsync(Page, Filters);
+            _dependencies = [.. data.Links.Select(l => new GanttDependency(l.From, l.To))];
+            _current = _current is { } current ? data.Tasks.FirstOrDefault(t => t.Entity.SystemId == current.SystemId)?.Entity : null;
+            if (_dependency is { } selected && !data.Links.Any(l => l.From == selected.FromId && l.To == selected.ToId)) _dependency = null;
+            _data = data;
+        }
+        catch (Exception ex) when (ex is PlatformException or ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex.Message;
+            _data ??= new GanttData([], [], 0, false, false, false);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>El Gantt no cambia sus datos: se guarda la fila y se vuelven a leer las tareas; con error, se cancela.</summary>
+    private async Task OnTaskChangeAsync(GanttChangeContext<GanttTask> change)
+    {
+        _error = null;
+        _current = change.Item.Entity;
+        if (!_editable) { change.Cancel = true; return; }
+        try
+        {
+            await Planning.ChangeTaskAsync(Page, change.Item.Entity.SystemId, change.Start, change.End, change.Kind == GanttChangeKind.Progress ? change.Progress : null);
+        }
+        catch (Exception ex) when (ex is PlatformException or FieldValidationException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            change.Cancel = true;
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            return;
+        }
+        await LoadAsync();
+    }
+
+    private async Task OnDependencyCreateAsync(GanttDependencyContext<GanttTask> link)
+    {
+        _error = null;
+        try
+        {
+            await Planning.AddDependencyAsync(Page, link.From.Item.Entity, link.To.Item.Entity);
+            Toasts.Success(T("Dependency created."), Page.Caption);
+        }
+        catch (Exception ex) when (ex is PlatformException or FieldValidationException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            link.Cancel = true;
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            return;
+        }
+        await LoadAsync();
+    }
+
+    private void OnDependencyClick(GanttDependency dependency) => _dependency = dependency;
+
+    private async Task DeleteDependencyAsync()
+    {
+        if (_dependency is not { } selected || _data is null) return;
+        var row = _data.Links.FirstOrDefault(l => l.From == selected.FromId && l.To == selected.ToId);
+        if (row is null) return;
+        _error = null;
+        try
+        {
+            await Planning.RemoveDependencyAsync(Page, row.Entity.SystemId);
+            _dependency = null;
+            Toasts.Success(T("Dependency deleted."), Page.Caption);
+        }
+        catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+        }
+        await LoadAsync();
+    }
+
+    private void OpenCurrent()
+    {
+        if (_current is not null && _card is not null)
+            Pages.OpenRecord(_card, _current);
+    }
+
+    private void ToggleFactBox()
+    {
+        _factBoxOpen = !_factBoxOpen;
+        Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
+    }
+
+    private ActionTarget CurrentTarget()
+        => ActionTarget.Rows(Page.Table, _current is null ? [] : [_current.SystemId]);
+
+    private async Task OnActionExecuted(ActionOutcome outcome)
+    {
+        _error = null;
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DotFoundry</RootNamespace>
+    <Description>Lo único que referencia una extensión: atributos, clases base y contratos del framework.</Description>
+    <PackageId>DotFoundry.Sdk</PackageId>
+    <Version>$(DotFoundryVersion)</Version>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Solo para fijar lo declarado al entrar en código de extensión (CodeContext.Swap). -->
+    <InternalsVisibleTo Include="DotFoundry.Runtime" />
+    <InternalsVisibleTo Include="DotFoundry.Data" />
+    <InternalsVisibleTo Include="DotFoundry.Metadata" />
+    <InternalsVisibleTo Include="DotFoundry.Tests" />
+  </ItemGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Solo el contrato de inyección de dependencias (IServiceCollection), para que una extensión registre sus servicios. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Incrusta las traducciones (Translations/*.json) de la extensión que referencia el paquete. -->
+    <None Include="build\DotFoundry.Sdk.targets" Pack="true" PackagePath="build;buildTransitive" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- El analizador y sus correcciones viajan dentro del paquete (analyzers/dotnet/cs): quien referencia DotFoundry.Sdk
+         desde NuGet los tiene sin añadir nada. Se compilan antes, pero no son dependencias del paquete ni de la librería. -->
+    <ProjectReference Include="..\DotFoundry.Sdk.Analyzers\DotFoundry.Sdk.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\DotFoundry.Sdk.CodeFixes\DotFoundry.Sdk.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="PackSdkAnalyzers" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="..\DotFoundry.Sdk.Analyzers\bin\$(Configuration)\netstandard2.0\DotFoundry.Sdk.Analyzers.dll;..\DotFoundry.Sdk.CodeFixes\bin\$(Configuration)\netstandard2.0\DotFoundry.Sdk.CodeFixes.dll"
+            Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

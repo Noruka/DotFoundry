@@ -1,0 +1,89 @@
+@using DotFoundry.Runtime.RoleCenters
+@using DotFoundry.UI.Services
+@inject WidgetDataService Data
+@inject WidgetNavigation Navigation
+
+@*
+    Lista resumida: las primeras filas con sus columnas (la primera como título, las demás como descripción); pulsar
+    una abre su ficha como capa, y «View all» la lista completa.
+*@
+<div class="flex h-full flex-col gap-1">
+    @if (_error is not null)
+    {
+        <BbTypographySmall Class="text-destructive font-normal">@_error</BbTypographySmall>
+    }
+    else if (_rows is null)
+    {
+        <BbSkeleton Class="h-8" />
+        <BbSkeleton Class="h-8" />
+        <BbSkeleton Class="h-8" />
+    }
+    else if (_rows.Count == 0)
+    {
+        <BbEmpty Size="EmptySize.Small" Title="@T("Nothing here yet")" Description="@T("No rows match this widget.")" />
+    }
+    else
+    {
+        <BbScrollArea Class="min-h-0 flex-1" Type="ScrollAreaType.Auto">
+            <BbItemGroup>
+                @foreach (var row in _rows)
+                {
+                    var cells = Cells(row);
+                    <BbItem @key="row.SystemId" Size="ItemSize.Sm" Variant="ItemVariant.Default" Class="@(Editing ? null : "cursor-pointer")" role="button" tabindex="0" @onclick="() => Open(row)">
+                        <BbItemContent>
+                            <BbItemTitle>@cells[0]</BbItemTitle>
+                            @if (cells.Count > 1)
+                            {
+                                <BbItemDescription Class="line-clamp-1">@string.Join(" · ", cells.Skip(1).Where(c => c.Length > 0))</BbItemDescription>
+                            }
+                        </BbItemContent>
+                        <BbItemActions>
+                            <LucideIcon Name="chevron-right" Size="14" Class="text-muted-foreground" />
+                        </BbItemActions>
+                    </BbItem>
+                }
+            </BbItemGroup>
+        </BbScrollArea>
+    }
+    @if (Navigation.CanOpen(Widget))
+    {
+        <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="self-end" OnClick="() => Navigation.Open(Widget)" Disabled="Editing">
+            @T("View all")
+            <LucideIcon Name="arrow-right" Size="14" />
+        </BbButton>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WidgetMetadata Widget { get; set; } = null!;
+    [Parameter] public bool Editing { get; set; }
+
+    private IReadOnlyList<TableEntity>? _rows;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _rows = await Data.ListAsync(Widget);
+        }
+        catch (Exception ex) when (ex is DotFoundry.Data.Querying.ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    /// <summary>Los valores de las columnas declaradas o, si no hay ninguna, la clave de la fila.</summary>
+    private List<string> Cells(TableEntity row)
+    {
+        var columns = Widget.Layout.Columns;
+        if (columns.Count == 0 && Widget.Table is { } table)
+            return [FieldDisplay.Key(table, row)];
+        return [.. columns.Select(c => (Widget.Table is { } t ? FieldDisplay.Text(t.Field(c.Property), t.Field(c.Property).GetValue(row), c.Format) : FieldDisplay.Text(c.Property.GetValue(row), c.Format)))];
+    }
+
+    private void Open(TableEntity row)
+    {
+        if (!Editing) Navigation.OpenRecord(Widget, row);
+    }
+}

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DotFoundry.Hub</RootNamespace>
+    <Description>Integración opcional con Dynasoft Hub: licencias, inicio de sesión, organizaciones, asientos, webhooks y eventos de uso. El único proyecto que referencia el SDK del Hub.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Client" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.AspNetCore" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Licensing" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Management" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Webhooks" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Events" />
+    <PackageReference Include="Dynasoft.Hub.Sdk.Events.PostgreSql" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="OpenIddict.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Security\DotFoundry.Security.csproj" />
+  </ItemGroup>
+</Project>

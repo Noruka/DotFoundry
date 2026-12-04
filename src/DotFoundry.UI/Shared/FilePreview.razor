@@ -1,0 +1,116 @@
+@using DotFoundry.Files
+@using DotFoundry.Runtime.Storage
+@inject FileStorage Files
+
+@*
+    Visor de un archivo del almacenamiento (13/11/2026): un PDF en el visor del propio navegador, dentro
+    de un iframe (la única excepción aprobada a «solo Blueprint», Shiruka 18/10/2026), y una imagen con BbImage; lo demás
+    ofrece descargarlo. Se sirve desde /files/{id}?inline=1, con los permisos de la descarga, y solo PDF e imágenes de mapa
+    de bits se muestran en línea (SVG y HTML se descargan siempre). Lo usan el control Preview de un campo [Media], el
+    FactBox «Preview» de una lista y el visor de adjuntos.
+*@
+@if (_file is null)
+{
+    @if (_missing)
+    {
+        <BbEmpty Size="EmptySize.Small" Icon="@EmptyIcon" Title="@T("File not found")" Description="@T("It may have been deleted.")" />
+    }
+    else
+    {
+        <BbSkeleton Class="@($"w-full {HeightClass}")" />
+    }
+}
+else
+{
+    <div class="flex w-full min-w-0 flex-col gap-2" data-preview="@_file.Id" data-preview-kind="@Kind">
+        @if (ShowHeader)
+        {
+            <div class="flex min-w-0 items-center gap-2">
+                <BbTypographySmall Class="min-w-0 flex-1 truncate" title="@_file.FileName">@_file.FileName</BbTypographySmall>
+                <BbButtonGroup>
+                    @if (Kind != "other")
+                    {
+                        <BbTooltip>
+                            <BbTooltipTrigger AsChild="true">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Href="@Files.PreviewUrl(_file.Id)" target="_blank" rel="noopener" AriaLabel="@T("Open in a new tab")" data-action="open-preview">
+                                    <LucideIcon Name="external-link" Size="16" />
+                                </BbButton>
+                            </BbTooltipTrigger>
+                            <BbTooltipContent>@T("Open in a new tab")</BbTooltipContent>
+                        </BbTooltip>
+                    }
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Href="@Files.DownloadUrl(_file.Id)" download="@_file.FileName" AriaLabel="@T("Download {0}", _file.FileName)" data-action="download-preview">
+                                <LucideIcon Name="download" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>@T("Download")</BbTooltipContent>
+                    </BbTooltip>
+                </BbButtonGroup>
+            </div>
+        }
+        @switch (Kind)
+        {
+            case "pdf":
+                @* La excepción aprobada: el visor de PDF del navegador solo existe dentro de un iframe. *@
+                <iframe src="@Files.PreviewUrl(_file.Id)" title="@_file.FileName" class="@($"w-full rounded-md border bg-muted {HeightClass}")" loading="lazy" referrerpolicy="same-origin"></iframe>
+                break;
+            case "image":
+                <BbImage Src="@Files.PreviewUrl(_file.Id)" Alt="@_file.FileName" Fit="ImageFit.Contain" Lazy="true" Class="@($"w-full rounded-md border bg-muted {HeightClass}")" />
+                break;
+            default:
+                <BbEmpty Size="EmptySize.Small" Icon="@EmptyIcon" Title="@T("No preview")" Description="@T("This file cannot be shown here; download it to open it.")">
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="@Files.DownloadUrl(_file.Id)" download="@_file.FileName">
+                        <LucideIcon Name="download" Size="16" />
+                        @T("Download")
+                    </BbButton>
+                </BbEmpty>
+                break;
+        }
+    </div>
+}
+
+@code {
+    private StoredFileInfo? _file;
+    private Guid _loadedFor;
+    private bool _missing;
+
+    /// <summary>El archivo que se muestra.</summary>
+    [Parameter, EditorRequired] public Guid FileId { get; set; }
+    /// <summary>Su información, si quien lo usa ya la tiene (los adjuntos); si no, se lee.</summary>
+    [Parameter] public StoredFileInfo? File { get; set; }
+    /// <summary>Clase de alto del visor (Tailwind), según dónde va: «h-96» en un FactBox, «h-[75vh]» en el visor grande.</summary>
+    [Parameter] public string HeightClass { get; set; } = "h-96";
+    [Parameter] public bool ShowHeader { get; set; } = true;
+
+    private RenderFragment EmptyIcon => @<LucideIcon Name="file" Size="24" />;
+
+    private string Kind => _file is null ? "other"
+        : FilePreviews.IsPdf(_file.ContentType) ? "pdf"
+        : FilePreviews.CanPreview(_file.ContentType) ? "image"
+        : "other";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (File is { } known && known.Id == FileId)
+        {
+            _file = known;
+            _loadedFor = FileId;
+            return;
+        }
+        if (FileId == _loadedFor) return;
+        _loadedFor = FileId;
+        _file = null;
+        _missing = false;
+        try
+        {
+            _file = await Files.FindAsync(FileId);
+        }
+        catch (PermissionDeniedException)
+        {
+            _file = null;
+        }
+        _missing = _file is null;
+    }
+}

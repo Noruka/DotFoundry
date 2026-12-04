@@ -1,0 +1,14 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.0">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>dotfoundry-apphost</UserSecretsId>
+    <!-- Sin el bundle de la CLI de Aspire; dotnet run basta para el desarrollo local. -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Host.Web\DotFoundry.Host.Web.csproj" />
+  </ItemGroup>
+</Project>

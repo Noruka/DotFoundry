@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <PackageId>DotFoundry.Runtime</PackageId>
+    <Version>$(DotFoundryVersion)</Version>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>DotFoundry.Runtime</RootNamespace>
+    <Description>El runtime de la plataforma: registro de la plataforma, sesión, herramientas de sistema sobre entidades y Hangfire.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Hangfire.Core" />
+    <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="Hangfire.PostgreSql" />
+    <PackageReference Include="Cronos" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="NuGet.Versioning" />
+    <PackageReference Include="NuGet.Frameworks" />
+    <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="Microsoft.OData.Core" />
+    <PackageReference Include="Microsoft.OData.Edm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.Data\DotFoundry.Data.csproj" />
+    <ProjectReference Include="..\DotFoundry.ControlPlane\DotFoundry.ControlPlane.csproj" />
+  </ItemGroup>
+</Project>

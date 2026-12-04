@@ -1,0 +1,228 @@
+@using DotFoundry.Runtime.Personalization
+@using DotFoundry.UI.Services
+@inject PersonalizationService Personalization
+@inject IMetadataModelProvider Models
+@inject IPermissions Permissions
+@inject DotFoundry.Extensions.ICurrentUser Me
+@inject ToastService Toasts
+
+@*
+    Personalizar una página (13/11/2026): en una lista, mostrar, ocultar y ordenar
+    columnas; en una ficha, ordenar y ocultar grupos, sus campos y las subpáginas; en las dos, los FactBoxes. Se arrastra
+    con BbSortable y se oculta con un BbSwitch; lo bloqueado (la clave, los obligatorios, Locked()) no se oculta. Se guarda
+    para el usuario o, si quien actúa puede, para un perfil (la base de sus usuarios). «Restore default» borra lo de ese
+    ámbito. El ancho de las columnas se cambia arrastrando el borde de la cabecera en la propia lista.
+*@
+<BbSheet Open="Open" OpenChanged="OpenChanged">
+    <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md" data-personalize="@Page.Name">
+        <BbSheetHeader>
+            <BbSheetTitle>@T("Personalize {0}", Page.Caption)</BbSheetTitle>
+            <BbSheetDescription>@T("Drag to reorder and switch off what you do not need. Changes apply to the page as soon as you save them.")</BbSheetDescription>
+        </BbSheetHeader>
+
+        @if (Personalization.CanPersonalizeProfiles && _profiles.Count > 0)
+        {
+            <div class="flex flex-col gap-1.5">
+                <BbLabel>@T("Personalize for")</BbLabel>
+                <BbSelect TValue="string" Value="@_owner" ValueChanged="ChangeOwnerAsync" Options="Owners()" AriaLabel="@T("Personalize for")" Class="w-full" data-personalize-scope />
+            </div>
+        }
+
+        @if (_columns.Count > 0)
+        {
+            @Section((T("Columns"), _columns, "columns"))
+        }
+        @if (_groups.Count > 0)
+        {
+            @Section((T("Groups"), _groups, "groups"))
+            @foreach (var group in _groups)
+            {
+                if (_fields.TryGetValue(group.Key, out var fields) && fields.Count > 0)
+                {
+                    @Section((T("Fields of {0}", group.Caption), fields, $"fields:{group.Key}"))
+                }
+            }
+        }
+        @if (_parts.Count > 0)
+        {
+            @Section((T("Subpages"), _parts, "parts"))
+        }
+        @if (_factBoxes.Count > 0)
+        {
+            @Section((T("FactBoxes"), _factBoxes, "factboxes"))
+        }
+
+        <BbSheetFooter Class="mt-auto">
+            <BbButtonGroup>
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="RestoreAsync" Disabled="_busy" data-action="restore-personalization">@T("Restore default")</BbButton>
+                <BbButton Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="_busy" data-action="save-personalization">@T("Save")</BbButton>
+            </BbButtonGroup>
+        </BbSheetFooter>
+    </BbSheetContent>
+</BbSheet>
+
+@code {
+    /// <summary>Un elemento en el editor: su clave, su texto, si se ve y si se puede ocultar.</summary>
+    public sealed class Entry
+    {
+        public required string Key { get; init; }
+        public required string Caption { get; init; }
+        public bool Visible { get; set; }
+        public bool Locked { get; init; }
+        public string? Width { get; init; }
+        public bool? Collapsed { get; init; }
+    }
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    /// <summary>Tras guardar o restaurar: la página vuelve a leer su personalización.</summary>
+    [Parameter] public EventCallback Saved { get; set; }
+
+    private const string UserOwner = "user";
+    private string _owner = UserOwner;
+    private List<(string Code, string Caption)> _profiles = [];
+    private List<Entry> _columns = [];
+    private List<Entry> _groups = [];
+    private readonly Dictionary<string, List<Entry>> _fields = [];
+    private List<Entry> _parts = [];
+    private List<Entry> _factBoxes = [];
+    private bool _busy;
+    private bool _loaded;
+
+    private RenderFragment<(string Title, List<Entry> Items, string Id)> Section => context =>
+        @<div class="flex flex-col gap-2" data-personalize-section="@context.Id">
+            <BbTypographySmall Class="text-xs uppercase tracking-wider text-muted-foreground">@context.Title</BbTypographySmall>
+            <BbSortable TItem="Entry" Items="context.Items" Id="@($"personalize-{context.Id}")" Handle=".personalize-handle" Class="flex flex-col gap-1" AriaLabel="@context.Title"
+                        OnUpdate="@(move => Move(context.Items, move))">
+                <ItemTemplate Context="item">
+                    <BbItem Size="ItemSize.Sm" Variant="ItemVariant.Outline" Class="py-1.5" data-personalize-item="@item.Key">
+                        <BbItemMedia Variant="ItemMediaVariant.Icon" Class="personalize-handle cursor-grab">
+                            <LucideIcon Name="grip-vertical" Size="16" />
+                        </BbItemMedia>
+                        <BbItemContent>
+                            <BbItemTitle Class="@(item.Visible ? null : "text-muted-foreground line-through")">@item.Caption</BbItemTitle>
+                        </BbItemContent>
+                        <BbItemActions>
+                            <BbSwitch Checked="item.Visible" CheckedChanged="@(v => item.Visible = v)" Disabled="item.Locked" AriaLabel="@T("Show {0}", item.Caption)" />
+                        </BbItemActions>
+                    </BbItem>
+                </ItemTemplate>
+            </BbSortable>
+        </div>;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Open || _loaded) return;
+        _loaded = true;
+        if (Personalization.CanPersonalizeProfiles)
+            _profiles = [.. await Personalization.ProfilesAsync()];
+        await LoadAsync();
+    }
+
+    private List<BlazorBlueprint.Primitives.SelectOption<string>> Owners()
+        => [new(UserOwner, T("Me")), .. _profiles.Select(p => new BlazorBlueprint.Primitives.SelectOption<string>($"profile:{p.Code}", T("Profile {0}", p.Caption)))];
+
+    private (PersonalizationScope Scope, string Owner) Target()
+        => _owner.StartsWith("profile:", StringComparison.Ordinal) ? (PersonalizationScope.Profile, _owner["profile:".Length..]) : (PersonalizationScope.User, Me.UserId.ToString());
+
+    private async Task ChangeOwnerAsync(string owner)
+    {
+        _owner = owner;
+        await LoadAsync();
+    }
+
+    /// <summary>Lo que se edita: para el usuario, lo vigente (perfil y suyo); para un perfil, lo de ese perfil.</summary>
+    private async Task LoadAsync()
+    {
+        var (scope, owner) = Target();
+        var current = scope == PersonalizationScope.User
+            ? await Personalization.LoadAsync(Page, Me.UserId)
+            : await Personalization.ReadAsync(Page, scope, owner);
+        var model = Models.Current;
+        _columns = Page.Kind is PageKind.List or PageKind.ListPart
+            ? [.. PersonalizedLayout.Columns(Page, current).Select(c => new Entry { Key = c.Key, Caption = Page.TextOrNull(c.Item.Caption) ?? Page.Field(c.Item.Property).Caption, Visible = !c.Hidden, Locked = c.Locked, Width = c.Width })]
+            : [];
+        _groups = [];
+        _fields.Clear();
+        // Los grupos de una ficha y, desde el 25/11/2026, los de una lista (los de la fila seleccionada).
+        if (Page.Kind is PageKind.Card or PageKind.List)
+        {
+            foreach (var group in PersonalizedLayout.Groups(Page, current))
+            {
+                _groups.Add(new Entry { Key = group.Key, Caption = Page.Text(group.Item.Caption), Visible = !group.Hidden, Collapsed = group.Collapsed });
+                _fields[group.Key] = [.. PersonalizedLayout.Fields(Page, group.Item, current)
+                    .Select(f => new Entry { Key = f.Key, Caption = Page.TextOrNull(f.Item.Caption) ?? Page.Field(f.Item.Property).Caption, Visible = !f.Hidden, Locked = f.Locked })];
+            }
+        }
+        _parts = Parts(PartArea.Content, current.Parts, model);
+        _factBoxes = Parts(PartArea.FactBox, current.FactBoxes, model);
+    }
+
+    private List<Entry> Parts(PartArea area, IReadOnlyList<PersonalizedItem> saved, MetadataModel model)
+    {
+        // Los dos paneles laterales se personalizan juntos, en la lista de FactBoxes (cada uno guarda el orden de los suyos).
+        var allowed = area == PartArea.FactBox
+            ? [.. PageParts.Allowed(Page, PartArea.Start, model, Permissions), .. PageParts.Allowed(Page, PartArea.FactBox, model, Permissions)]
+            : PageParts.Allowed(Page, area, model, Permissions);
+        var all = PersonalizedLayout.Order(allowed, p => p.Page.Name, _ => false, _ => false, saved);
+        var entries = all.Select(p => new Entry { Key = p.Key, Caption = Page.TextOrNull(p.Item.Layout.Caption) ?? p.Item.Page.Caption, Visible = !p.Hidden }).ToList();
+        if (area == PartArea.FactBox && Page.Layout.Attachments)
+            entries.Add(new Entry { Key = FactBoxKeys.Attachments, Caption = T("Attachments"), Visible = saved.FirstOrDefault(s => s.Key == FactBoxKeys.Attachments) is not { Hidden: true } });
+        if (area == PartArea.FactBox && Page.Layout.Preview is not null)
+            entries.Add(new Entry { Key = FactBoxKeys.Preview, Caption = T("Preview"), Visible = saved.FirstOrDefault(s => s.Key == FactBoxKeys.Preview) is not { Hidden: true } });
+        if (area == PartArea.FactBox && Page.Layout.ChangeLog)
+            entries.Add(new Entry { Key = FactBoxKeys.ChangeLog, Caption = T("Change Log"), Visible = saved.FirstOrDefault(s => s.Key == FactBoxKeys.ChangeLog) is not { Hidden: true } });
+        // El orden guardado manda también para los FactBoxes del sistema.
+        var order = saved.Select((s, i) => (s.Key, i)).ToDictionary(x => x.Key, x => x.i);
+        return order.Count == 0 ? entries : [.. entries.OrderBy(e => order.TryGetValue(e.Key, out var i) ? i : int.MaxValue)];
+    }
+
+    private static void Move(List<Entry> items, (int OldIndex, int NewIndex) move)
+    {
+        if (move.OldIndex < 0 || move.OldIndex >= items.Count) return;
+        var item = items[move.OldIndex];
+        items.RemoveAt(move.OldIndex);
+        items.Insert(Math.Clamp(move.NewIndex, 0, items.Count), item);
+    }
+
+    private static IReadOnlyList<PersonalizedItem> ToItems(IEnumerable<Entry> entries)
+        => [.. entries.Select(e => new PersonalizedItem(e.Key, Hidden: !e.Visible && !e.Locked, e.Width, e.Collapsed))];
+
+    private async Task SaveAsync()
+    {
+        var personalization = new PagePersonalization
+        {
+            Columns = ToItems(_columns),
+            Groups = ToItems(_groups),
+            Fields = _fields.ToDictionary(f => f.Key, f => ToItems(f.Value)),
+            Parts = ToItems(_parts),
+            FactBoxes = ToItems(_factBoxes),
+        };
+        await StoreAsync(personalization, T("Personalization saved"));
+    }
+
+    private Task RestoreAsync() => StoreAsync(PagePersonalization.Empty, T("Default layout restored"));
+
+    private async Task StoreAsync(PagePersonalization personalization, string message)
+    {
+        _busy = true;
+        try
+        {
+            var (scope, owner) = Target();
+            await Personalization.SaveAsync(Page, scope, owner, personalization);
+            Toasts.Success(message, Page.Caption);
+            _loaded = false;
+            await OpenChanged.InvokeAsync(false);
+            await Saved.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is PlatformException or PermissionDeniedException)
+        {
+            Toasts.Error(ex.Message, T("Personalization not saved"));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

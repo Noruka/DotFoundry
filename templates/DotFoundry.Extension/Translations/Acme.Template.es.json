@@ -1,0 +1,23 @@
+{
+  "All items": "Todos los productos",
+  "Block": "Bloquear",
+  "Block {count} item(s)?": "¿Bloquear {count} producto(s)?",
+  "Blocked": "Bloqueado",
+  "Category Code": "Cód. categoría",
+  "Code": "Código",
+  "Description": "Descripción",
+  "General": "General",
+  "Item": "Producto",
+  "Item Card": "Ficha producto",
+  "Item Categories": "Categorías de producto",
+  "Item Category": "Categoría de producto",
+  "Item Category Card": "Ficha categoría de producto",
+  "Item blocked.": "Producto bloqueado.",
+  "Item unblocked.": "Producto desbloqueado.",
+  "Items": "Productos",
+  "No.": "Nº",
+  "Pricing": "Precios",
+  "The unit price cannot be negative.": "El precio unitario no puede ser negativo.",
+  "Toggle blocked": "Cambiar bloqueo",
+  "Unit Price": "Precio unitario"
+}

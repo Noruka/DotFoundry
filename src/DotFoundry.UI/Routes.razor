@@ -1,0 +1,108 @@
+@using DotFoundry.Runtime.Environments
+@inject EnvironmentRegistry Registry
+@inject EnvironmentAccessor Session
+@inject CompanyService Companies
+@inject DotFoundry.UI.Services.VisitorAddress Visitor
+@inject UserTimeZone TimeZone
+@inject UserService Users
+@inject DotFoundry.Extensions.ICurrentUser Me
+@inject Microsoft.JSInterop.IJSRuntime JS
+
+@*
+    Raíz interactiva de la aplicación. Antes de pintar nada fija la sesión del circuito (DotFoundry.Runtime.Environments.EnvironmentAccessor):
+    el entorno de la dirección (/{tenant}/{entorno}/…, EnvironmentAddress) o, en una página de la plataforma, el de la cookie,
+    y la empresa de su cookie; sin cookie, el entorno por defecto y su primera empresa.
+    Cambiar de entorno es navegar a su dirección; de empresa, /session/select (SessionEndpoints) o ?company=.
+
+    Enrutador con autorización: cada página exige sesión ([Authorize] en _Imports.razor) salvo las de cuenta, que
+    llevan [AllowAnonymous]. Sin sesión se va a /account/login con la ruta de vuelta; sin permiso (una pantalla de
+    administración) se muestra el aviso de acceso denegado dentro del shell.
+*@
+@if (_ready)
+{
+    <Router AppAssembly="typeof(Routes).Assembly">
+        <Found Context="routeData">
+            @if (_reload && EnvironmentAddress.IsEnvironmentPage(routeData.PageType))
+            {
+                @* Una página de entorno abierta desde una de la plataforma (sin prefijo): recarga y el servidor la lleva a su dirección. *@
+                <ReloadAtAddress />
+            }
+            else
+            {
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="@ShellLayout">
+                <NotAuthorized>
+                    @if (context.User.Identity?.IsAuthenticated == true)
+                    {
+                        <LayoutView Layout="@ShellLayout">
+                            <AccessDenied />
+                        </LayoutView>
+                    }
+                    else
+                    {
+                        <RedirectToLogin />
+                    }
+                </NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+            }
+        </Found>
+    </Router>
+}
+
+@code {
+    /// <summary>Entorno pedido por la cookie de la sesión; null o desconocido abre el entorno por defecto.</summary>
+    [Parameter] public string? Environment { get; set; }
+
+    /// <summary>La dirección IP del navegador (para los límites de las páginas públicas): el circuito no tiene HttpContext.</summary>
+    [Parameter] public string? VisitorAddress { get; set; }
+
+    /// <summary>Si el entorno viene de la dirección (<c>/{tenant}/{entorno}/…</c>) y no de la cookie.</summary>
+    [Parameter] public bool FromAddress { get; set; }
+
+    /// <summary>Empresa pedida por la cookie; null o inexistente en el entorno abre la primera.</summary>
+    [Parameter] public string? Company { get; set; }
+
+    private bool _ready;
+
+    /// <summary>El shell: el del centro de administración en el plano de control (<c>/admin</c>), el de los entornos en el resto.</summary>
+    private Type ShellLayout => Session.Current.IsControlPlane ? typeof(AdminCenterLayout) : typeof(MainLayout);
+    /// <summary>Circuito de una página de la plataforma (sin prefijo) con entornos de cliente: las de entorno se recargan.</summary>
+    private bool _reload;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Visitor.Address = VisitorAddress;
+        var runtime = Registry.Find(Environment) ?? Registry.Default;
+        Session.Use(runtime, company: null);
+        var company = runtime.IsControlPlane ? null : await Companies.ResolveAsync(Company);
+        Session.Use(runtime, company);
+        _reload = !FromAddress && EnvironmentAddress.Remembered(Registry, Environment) is not null;
+        await ResolveTimeZoneAsync();
+        _ready = true;
+    }
+
+    /// <summary>
+    /// La zona horaria de la sesión (13/11/2026): la que el usuario eligió en My settings y la de su navegador; si no hay
+    /// ninguna, UserTimeZone usa la del entorno. Nada de esto impide abrir la aplicación.
+    /// </summary>
+    private async Task ResolveTimeZoneAsync()
+    {
+        try
+        {
+            TimeZone.Browser = await JS.InvokeAsync<string>("dotfoundryTimeZone", Array.Empty<object>());
+        }
+        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or InvalidOperationException or TaskCanceledException)
+        {
+            TimeZone.Browser = null;
+        }
+        try
+        {
+            if (Me.UserId != Guid.Empty && await Users.FindAsync(Me.UserId) is { } user)
+                TimeZone.Preferred = user.TimeZone;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Npgsql.NpgsqlException)
+        {
+            TimeZone.Preferred = null;
+        }
+    }
+}

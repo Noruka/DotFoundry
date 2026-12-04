@@ -1,0 +1,187 @@
+@page "/public/{Slug}"
+@page "/{Tenant}/{Environment}/public/{Slug}"
+@attribute [AllowAnonymous]
+@attribute [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(DotFoundry.UI.Services.PublicPages.RatePolicy)]
+@layout PublicLayout
+@using BlazorBlueprint.Primitives.DataGrid
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject IPermissions Permissions
+@inject PublicPages Limits
+@inject VisitorAddress Visitor
+
+@*
+    Página pública (punto 2, [Page(Access = PageAccess.Public)]): se abre sin sesión en /{tenant}/{entorno}/public/{página}
+    con el rol Anonymous. Una ficha es un formulario de alta (se inserta al enviarlo, con límite de envíos por dirección IP);
+    una lista, una tabla paginada de solo lectura con su SourceTableView. Sin acciones, subpáginas ni lookups abiertos: una
+    relación cuya tabla el visitante no puede leer se escribe como texto. La segunda ruta es la que ve el servidor (con el
+    prefijo del entorno) para servirla sin pedir sesión; dentro del circuito la base ya es el prefijo.
+*@
+<PageTitle>@(_page?.Caption ?? T("Not available"))</PageTitle>
+
+@if (_page is null)
+{
+    <BbCard>
+        <BbCardContent Class="py-10">
+            <BbEmpty Title="@T("This page is not available")" Description="@T("The link may be wrong, or the page is not open to the public.")" />
+        </BbCardContent>
+    </BbCard>
+}
+else if (_page.Kind == PageKind.Card)
+{
+    <BbCard data-public-page="@_page.Name">
+        <BbCardHeader>
+            <BbCardTitle>@_page.Caption</BbCardTitle>
+            <BbCardDescription>@_page.Table.Caption</BbCardDescription>
+        </BbCardHeader>
+        <BbCardContent Class="flex flex-col gap-6">
+            @if (_sent is not null)
+            {
+                <BbAlert Variant="AlertVariant.Success" data-public-sent>
+                    <BbAlertTitle>@T("Thank you")</BbAlertTitle>
+                    <BbAlertDescription>@T("We received it. Your reference is {0}.", _sent)</BbAlertDescription>
+                </BbAlert>
+                <BbButton Variant="ButtonVariant.Outline" Class="self-start" OnClick="Reset">@T("Send another")</BbButton>
+            }
+            else
+            {
+                @if (_error is not null)
+                {
+                    <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@_error</BbAlertDescription></BbAlert>
+                }
+                @foreach (var group in _page.Layout.Groups)
+                {
+                    <div class="flex flex-col gap-4">
+                        @if (_page.Layout.Groups.Count > 1)
+                        {
+                            <BbTypographyH4>@_page.TextOrNull(group.Caption)</BbTypographyH4>
+                        }
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            @foreach (var item in group.Fields)
+                            {
+                                var field = _page.Field(item.Property);
+                                if (field.IsVariable || field.IsCalculated || field.IsSystem || field.AutoIncrement || item.ReadOnly) continue;
+                                <FieldEditor @key="field.Key" Entity="_entity!" Field="field" Layout="item" Error="@_errors.GetValueOrDefault(field.Key)"
+                                             Validated="@(error => Validated(field, error))"
+                                             Class="@(item.FullWidth || FieldControls.IsWide(FieldControls.Resolve(field, item)) ? "sm:col-span-2" : null)" />
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </BbCardContent>
+        @if (_sent is null)
+        {
+            <BbCardFooter Class="justify-end">
+                <BbButton OnClick="SubmitAsync" Disabled="_busy" data-public-submit>
+                    <LucideIcon Name="send" Size="16" />@T("Send")
+                </BbButton>
+            </BbCardFooter>
+        }
+    </BbCard>
+}
+else
+{
+    <BbCard data-public-page="@_page.Name">
+        <BbCardHeader>
+            <BbCardTitle>@_page.Caption</BbCardTitle>
+        </BbCardHeader>
+        <BbCardContent Class="p-0">
+            <BlazorBlueprint.Components.BbDataGrid TData="TableEntity" ItemsProvider="ProvideAsync" ItemKey="@(e => e.SystemId)"
+                        ShowPagination="true" PageSizes="ListBuilderDefaults.PageSizes" InitialPageSize="@Math.Min(_page.Layout.PageSize, 50)"
+                        AriaLabel="@_page.Caption" Class="whitespace-nowrap border-0 rounded-none shadow-none">
+                <Columns>
+                    @foreach (var column in _page.Layout.Columns)
+                    {
+                        var field = _page.Field(column.Property);
+                        <BbDataGridPropertyColumn TData="TableEntity" TProp="object" @key="field.Key" Id="@field.Key" Title="@(_page.TextOrNull(column.Caption) ?? field.Caption)"
+                                                  Property="TableQuery.Accessor(_page.Table, field)" Sortable="@(!field.IsInMemory)">
+                            <CellTemplate>
+                                <FieldValue Field="field" Layout="column" Entity="context" Compact="true" />
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+                    }
+                </Columns>
+            </BlazorBlueprint.Components.BbDataGrid>
+        </BbCardContent>
+    </BbCard>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [Parameter] public string? Tenant { get; set; }
+    [Parameter] public string? Environment { get; set; }
+
+    private PageMetadata? _page;
+    private TableEntity? _entity;
+    private readonly Dictionary<string, string> _errors = [];
+    private string? _error;
+    private string? _sent;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        // Una página que no es pública, o que el rol Anonymous no puede abrir, no existe para el visitante.
+        var page = PublicPages.Find(Models.Current, Slug);
+        var allowed = page is not null && Permissions.CanRun(page.ClrType)
+            && Permissions.Can(page.Table.ClrType, page.Kind == PageKind.Card ? TablePermission.Insert : TablePermission.Read);
+        _page = allowed ? page : null;
+        if (_page is { Kind: PageKind.Card } && _entity?.GetType() != _page.Table.ClrType)
+            Reset();
+    }
+
+    private void Reset()
+    {
+        _entity = EntityTools.New(_page!.Table);
+        _errors.Clear();
+        _error = null;
+        _sent = null;
+    }
+
+    private void Validated(FieldMetadata field, string? error)
+    {
+        if (error is null) _errors.Remove(field.Key); else _errors[field.Key] = error;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_page is null || _entity is null || _busy) return;
+        if (!Limits.TryAcquire(Visitor.Address))
+        {
+            _error = T("Too many submissions from your connection. Please try again later.");
+            return;
+        }
+        _busy = true;
+        _error = null;
+        try
+        {
+            var saved = await Tables.SaveAsync(_page, _entity, null);
+            _sent = FieldDisplay.Key(_page.Table, saved.Entity);
+        }
+        catch (FieldValidationException ex)
+        {
+            _errors[_page.Table.FindField(ex.FieldName)?.Key ?? ex.FieldName] = ex.Message;
+            _error = ex.Message;
+        }
+        catch (PlatformException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>La lista: el tramo pedido con el orden del grid y el SourceTableView de la página, sin más filtros.</summary>
+    private async ValueTask<DataGridResult<TableEntity>> ProvideAsync(DataGridRequest request)
+    {
+        var query = GridRequests.ToQuery(request) with { Filters = PageRoutes.TableView(_page!) };
+        if (query.Sort.Count == 0 && _page!.Layout.OrderBy is { } orderBy)
+            query = query with { Sort = [new ListSort(_page.Table.Field(orderBy).Key, _page.Layout.OrderDescending)] };
+        var page = await Tables.ListAsync(_page!.Table, query, count: true, request.CancellationToken);
+        return new DataGridResult<TableEntity> { Items = [.. page.Items], TotalItemCount = page.Total };
+    }
+}

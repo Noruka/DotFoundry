@@ -1,0 +1,23 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using BlazorBlueprint.Components
+@using BlazorBlueprint.Primitives
+@using BlazorBlueprint.Icons.Lucide.Components
+@using DotFoundry.Data
+@using DotFoundry.Metadata
+@using DotFoundry.Pages
+@using DotFoundry.Runtime
+@using DotFoundry.Runtime.Personalization
+@using DotFoundry.Runtime.Pages
+@using DotFoundry.Runtime.ChangeLog
+@using DotFoundry.UI.Shell
+@using DotFoundry.Tables
+@using DotFoundry.UI.Shared
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using DotFoundry.Security
+@using DotFoundry.Security.Services
+@* Textos de la interfaz traducidos (punto 17): @T("Save"), @T("{0} rows", n). *@
+@using static DotFoundry.Globalization.Translations
+@* Toda la UI exige sesión (AuthorizeRouteView en Routes.razor); la pantalla de inicio de sesión lleva [AllowAnonymous]. *@
+@attribute [Authorize]

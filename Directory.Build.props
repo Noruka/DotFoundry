@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Versión común de los paquetes de la plataforma (DotFoundry.Sdk, el runtime y el kit de pruebas): salen juntos. -->
+    <DotFoundryVersion>0.1.0</DotFoundryVersion>
+    <!-- Solo se empaqueta lo que lo pide (IsPackable en su proyecto): los paquetes de la plataforma, las herramientas, la
+         plantilla y las extensiones de ejemplo. El host, la UI y las pruebas no salen como paquete. -->
+    <IsPackable>false</IsPackable>
+    <DotFoundryRepositoryUrl>https://github.com/Noruka/DotFoundry</DotFoundryRepositoryUrl>
+  </PropertyGroup>
+</Project>

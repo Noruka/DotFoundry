@@ -1,0 +1,257 @@
+@using DotFoundry.Data.Querying
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.Runtime.Planning
+@using DotFoundry.UI.Pages.Planning
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject PlanningService Planning
+@inject IPermissions Permissions
+@inject PageNavigation Pages
+@inject PagePanes Panes
+
+@*
+    Página de kanban (punto 5, 15/10/2026): una columna por valor del campo Column (los miembros del enumerado o las filas
+    de la tabla relacionada), cada una una lista de Sortable de Blueprint conectada con las demás. Soltar una tarjeta en
+    otra columna valida y guarda ese campo como la ficha (una columna con Limit llena la rechaza); con Order, el orden
+    dentro de la columna se guarda renumerando 10, 20… Un error devuelve la tarjeta a su sitio. Clic selecciona (FactBoxes
+    y acciones), doble clic abre la ficha.
+*@
+<div class="flex flex-col gap-5" data-kanban="@Page.Name">
+    <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
+        <Badges>
+            @if (_columns is not null)
+            {
+                var total = _columns.Sum(c => c.Total);
+                <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums" data-count>@(total == 1 ? T("{0} card", total) : T("{0} cards", total))</BbBadge>
+            }
+        </Badges>
+    </PageHeader>
+
+    <ActionBar Label="@T("{0} actions", Page.Caption)">
+        <ChildContent>
+            <ActionGroup Name="new" Position="20" Visible="@(_card is not null && _canInsert)">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => Pages.OpenNew(_card!, Filters)" Disabled="_busy" data-action="new">
+                    <LucideIcon Name="plus" Size="16" />
+                    @T("New")
+                </BbButton>
+            </ActionGroup>
+            <ActionGroup Name="record" Position="30" Visible="@(_card is not null)">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open">
+                    <LucideIcon Name="file-text" Size="16" />
+                    @T("Open")
+                </BbButton>
+            </ActionGroup>
+            <PageActions Page="Page" Position="40" Target="@CurrentTarget()" Disabled="_busy" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+        </ChildContent>
+        <Trailing>
+            @if (_current is not null)
+            {
+                <BbBadge Variant="BadgeVariant.Secondary" data-current>@FieldDisplay.Key(Page.Table, _current)</BbBadge>
+            }
+            <BbTooltip>
+                <BbTooltipTrigger AsChild="true">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
+                        <LucideIcon Name="refresh-cw" Size="16" />
+                    </BbButton>
+                </BbTooltipTrigger>
+                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
+            </BbTooltip>
+            @if (HasFactBoxes)
+            {
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
+                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
+                </BbTooltip>
+            }
+        </Trailing>
+    </ActionBar>
+
+    @if (_error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null" data-planning-error>
+            <BbAlertTitle>@T("The board could not be updated")</BbAlertTitle>
+            <BbAlertDescription>@_error</BbAlertDescription>
+        </BbAlert>
+    }
+
+    <div class="flex items-start gap-5">
+        <div class="flex min-w-0 flex-1 items-start gap-4 overflow-x-auto pb-2">
+            @if (_columns is null)
+            {
+                <BbSpinner AriaLabel="@T("Loading")" />
+            }
+            else if (_columns.Count == 0)
+            {
+                <BbEmpty Size="EmptySize.Small" Title="@T("No columns")" Description="@T("The field that makes the columns has no values to show.")" />
+            }
+            else
+            {
+                @foreach (var column in _columns)
+                {
+                    var cards = _cards[column.Id];
+                    <BbCard @key="column.Id" Class="w-72 shrink-0" data-kanban-column="@column.Id">
+                        <BbCardHeader Class="flex flex-row items-center justify-between gap-2 pb-3">
+                            <BbCardTitle Class="@($"truncate text-sm {PlanningStyles.Accent(column.Style)}")">@column.Caption</BbCardTitle>
+                            <BbBadge Variant="@(column.Limit is { } limit && column.Total >= limit ? BadgeVariant.Destructive : BadgeVariant.Secondary)" Class="tabular-nums" data-column-count>
+                                @(column.Limit is { } max ? $"{column.Total} / {max}" : column.Total.ToString())
+                            </BbBadge>
+                        </BbCardHeader>
+                        <BbCardContent Class="pt-0">
+                            <BbSortable TItem="TableEntity" Items="cards" Group="@($"kanban-{Page.Name}")" Sort="@(_editable && Kanban.Order is not null)" Put="_editable"
+                                        CanMove="@(_ => _editable && !_busy)" Class="flex min-h-16 flex-col gap-2" AriaLabel="@column.Caption"
+                                        OnUpdate="@(move => OnUpdateAsync(column, move))" OnRemove="@(move => OnRemove(column, move))" OnAdd="@(move => OnAddAsync(column, move))">
+                                <ItemTemplate Context="row">
+                                    <div class="flex cursor-grab flex-col" @onclick="() => _current = row" @ondblclick="() => Open(row)">
+                                        <PlanningItem Page="Page" Entity="row" Style="PlanningItem.StyleOf(Page, row)" Selected="@(_current?.SystemId == row.SystemId)" />
+                                    </div>
+                                </ItemTemplate>
+                            </BbSortable>
+                            @if (column.Total > cards.Count)
+                            {
+                                <BbTypographyMuted Class="pt-2 text-xs">@T("First {0} of {1}", cards.Count, column.Total)</BbTypographyMuted>
+                            }
+                        </BbCardContent>
+                    </BbCard>
+                }
+            }
+        </div>
+        @if (HasFactBoxes)
+        {
+            <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
+                <FactBoxArea Host="Page" Record="_current" />
+            </SidePane>
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<KanbanColumn>? _columns;
+    /// <summary>Las tarjetas de cada columna como listas que el Sortable reordena; las columnas leídas no cambian.</summary>
+    private Dictionary<string, List<TableEntity>> _cards = [];
+    private PageMetadata? _card;
+    private TableEntity? _current;
+    private bool _busy;
+    private bool _editable;
+    private bool _canInsert;
+    private bool _factBoxOpen;
+    private string? _error;
+    /// <summary>La tarjeta que sale de una columna (OnRemove) a la espera de la columna que la recibe (OnAdd).</summary>
+    private (KanbanColumn Column, TableEntity Row)? _moving;
+
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
+
+    private KanbanLayout Kanban => Page.Layout.Kanban!;
+    private bool HasFactBoxes => PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _card = PageRoutes.CardFor(Models.Current, Page);
+        _editable = Kanban.Common.Editable && Permissions.Can(Page.Table.ClrType, TablePermission.Modify);
+        _canInsert = Permissions.Can(Page.Table.ClrType, TablePermission.Insert);
+        _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _moving = null;
+        try
+        {
+            var columns = await Planning.KanbanAsync(Page, Filters);
+            _cards = columns.ToDictionary(c => c.Id, c => c.Cards.ToList());
+            _columns = columns;
+            _current = _current is { } current ? columns.SelectMany(c => c.Cards).FirstOrDefault(r => r.SystemId == current.SystemId) : null;
+        }
+        catch (Exception ex) when (ex is PlatformException or ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex.Message;
+            _columns ??= [];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Reordenar dentro de la misma columna (solo con campo de orden).</summary>
+    private async Task OnUpdateAsync(KanbanColumn column, (int OldIndex, int NewIndex) move)
+    {
+        var cards = _cards[column.Id];
+        if (move.OldIndex < 0 || move.OldIndex >= cards.Count) return;
+        var row = cards[move.OldIndex];
+        cards.RemoveAt(move.OldIndex);
+        cards.Insert(Math.Clamp(move.NewIndex, 0, cards.Count), row);
+        await SaveAsync(row, column, cards);
+    }
+
+    private void OnRemove(KanbanColumn column, (int OldIndex, int NewIndex) move)
+    {
+        var cards = _cards[column.Id];
+        if (move.OldIndex < 0 || move.OldIndex >= cards.Count) return;
+        _moving = (column, cards[move.OldIndex]);
+        cards.RemoveAt(move.OldIndex);
+    }
+
+    private async Task OnAddAsync(KanbanColumn column, (int OldIndex, int NewIndex) move)
+    {
+        if (_moving is not { } moving) return;
+        _moving = null;
+        var cards = _cards[column.Id];
+        cards.Insert(Math.Clamp(move.NewIndex, 0, cards.Count), moving.Row);
+        _current = moving.Row;
+        await SaveAsync(moving.Row, column, cards);
+    }
+
+    /// <summary>Guarda la columna (y el orden) de la tarjeta; con error, el tablero vuelve a leerse tal como está en la base.</summary>
+    private async Task SaveAsync(TableEntity row, KanbanColumn column, List<TableEntity> cards)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Planning.MoveCardAsync(Page, row.SystemId, column.Value, [.. cards.Select(c => c.SystemId)]);
+        }
+        catch (Exception ex) when (ex is PlatformException or FieldValidationException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await LoadAsync();
+    }
+
+    private void Open(TableEntity row)
+    {
+        if (_card is not null)
+            Pages.OpenRecord(_card, row);
+    }
+
+    private void OpenCurrent()
+    {
+        if (_current is not null)
+            Open(_current);
+    }
+
+    private void ToggleFactBox()
+    {
+        _factBoxOpen = !_factBoxOpen;
+        Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
+    }
+
+    private ActionTarget CurrentTarget()
+        => ActionTarget.Rows(Page.Table, _current is null ? [] : [_current.SystemId]);
+
+    private async Task OnActionExecuted(ActionOutcome outcome)
+    {
+        _error = null;
+        await LoadAsync();
+    }
+}

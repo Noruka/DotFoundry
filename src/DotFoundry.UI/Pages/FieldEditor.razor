@@ -1,0 +1,617 @@
+@using System.Globalization
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject TableService Tables
+@inject DotFoundry.Runtime.Extensibility.EventDispatcher Events
+@inject DotFoundry.Runtime.Storage.FileStorage Files
+@inject IServiceProvider Services
+@inject DrillDowns DrillDowns
+@inject DialogService Dialogs
+@inject IMetadataModelProvider Models
+
+@*
+    Un campo de la ficha: el control de Blazor Blueprint que corresponde al FieldControl (o al tipo .NET) con su etiqueta
+    y su error. Cada cambio pasa por Validate de la entidad (OnValidate); si el gancho rechaza el valor, el error se
+    muestra bajo el campo y el valor anterior se queda. Los números que admiten vacío y las horas se editan como texto. El desplegable devuelve el nombre de la opción como
+    texto y Parse lo convierte al tipo del campo (un enum, por ejemplo); antes se asignaba el texto tal cual y rompía el circuito.
+    Un campo con [TableRelation] se edita con un Combobox de Blueprint que busca en la tabla relacionada en el servidor
+    (lotes de 50, desplazamiento infinito), o como texto si quien actúa no puede leer esa tabla; un campo calculado
+    ([FlowField]) se muestra siempre de solo lectura.
+*@
+<BbField IsInvalid="@(Error is not null)" Class="@Class">
+    @* Compacto (celda de una lista en edición): la etiqueta solo para lectores de pantalla. *@
+    <BbFieldLabel For="@_id" Class="@(Compact ? "sr-only" : null)">@_caption</BbFieldLabel>
+    @* Con AssistEdit (03/12/2026) el botón «…» va a la derecha del control; sin él, los contenedores no cuentan. *@
+    <div class="@(HasAssist ? "flex items-center gap-1" : "contents")">
+    <div class="@(HasAssist ? "flex-1 min-w-0" : "contents")">
+    @switch (_control)
+    {
+        case var shown when FieldControls.IsReadOnlyControl(shown) || Field.AutoIncrement || (_readOnly && _control is FieldControl.Badge or FieldControl.Image or FieldControl.File or FieldControl.Preview or FieldControl.Tags or FieldControl.MultiSelect or FieldControl.Email or FieldControl.Url or FieldControl.Phone)
+                         || (_readOnly && Field.Flow is not null && DrillDowns.Target(Field) is not null):
+            @* Un calculado sobre otra tabla se pinta como enlace a su lista filtrada (drill-down, 03/12/2026). *@
+            <div id="@_id" class="min-h-9 flex items-center" data-readonly="true">
+                <DrillDownValue Field="Field" Layout="Layout" Entity="Entity" Placeholder="—" FileName="@_mediaName" />
+            </div>
+            break;
+        case FieldControl.Switch:
+            <BbSwitch Id="@_id" AriaLabel="@_caption" Checked="@(Value is true)" CheckedChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" />
+            break;
+        case FieldControl.Checkbox:
+            <BbCheckbox Id="@_id" AriaLabel="@_caption" Checked="@(Value is true)" CheckedChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" />
+            break;
+        case FieldControl.Select:
+            <BbSelect TValue="string" Value="@(Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose…"))" Options="Choices()" AriaLabel="@_caption" />
+            break;
+        case FieldControl.Radio:
+            <BbRadioGroup TValue="string" Value="@(Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" AriaLabel="@_caption" Class="pt-1" id="@_id">
+                @foreach (var option in Choices())
+                {
+                    <BbRadioGroupItem TValue="string" @key="option.Value" Value="@option.Value" Label="@option.Text" Id="@($"{_id}-{option.Value}")" />
+                }
+            </BbRadioGroup>
+            break;
+        case FieldControl.ToggleGroup:
+            <BbToggleGroup TValue="string" Value="@(Value?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Type="ToggleGroupType.Single" Variant="ToggleVariant.Outline"
+                           Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" Class="justify-start" aria-label="@_caption" id="@_id">
+                @foreach (var option in Choices().Where(o => o.Value.Length > 0))
+                {
+                    <BbToggleGroupItem TValue="string" @key="option.Value" Value="@option.Value">@option.Text</BbToggleGroupItem>
+                }
+            </BbToggleGroup>
+            break;
+        case FieldControl.MultiSelect:
+            <BbMultiSelect TValue="string" Values="@FieldDisplay.FlagNames(_type, Value as Enum)" ValuesChanged="@(v => ChangeAsync(FieldDisplay.FlagsFrom(_type, v)))" Options="_options" Disabled="@_readOnly"
+                           Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose…"))" AriaLabel="@_caption" MatchTriggerWidth="true" Class="w-full" PopoverWidth="w-full" id="@_id" />
+            break;
+        case FieldControl.Lookup:
+            @* Con la lista completa (03/12/2026): a la derecha del desplegable, el botón que la abre en un diálogo. En una celda
+               (Compact) no: le quitaba al desplegable casi todo el ancho de la columna. *@
+            <div class="flex w-full min-w-0 items-center gap-1">
+            <div class="min-w-0 flex-1">
+            <BbCombobox TValue="string" Value="@LookupValue()" ValueChanged="@(v => ChangeAsync(ParseLookup(v)))" Disabled="@_readOnly" Options="_lookup"
+                        SearchQuery="@_lookupQuery" SearchQueryChanged="SearchLookupAsync" OnLoadMore="LoadMoreLookupAsync" IsLoading="@_lookupLoading"
+                        EndOfListMessage="@(_lookupEnd && _lookup.Count > 0 ? T("All rows loaded") : null)" EmptyMessage="@T("No {0} found", LookupNoun())"
+                        Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose {0}…", LookupNoun()))" SearchPlaceholder="@T("Search…")" AriaLabel="@_caption" Class="w-full" MatchTriggerWidth="true" Required="@Field.IsRequired" />
+            </div>
+            @if (!_readOnly && !Compact && FullList() is not null)
+            {
+                <BbTooltip>
+                    <BbTooltipTrigger AsChild="true">
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="SelectFromFullListAsync" Disabled="@_picking"
+                                  AriaLabel="@T("Select from full list")" data-full-list="@Field.Key">
+                            <LucideIcon Name="list" Size="16" />
+                        </BbButton>
+                    </BbTooltipTrigger>
+                    <BbTooltipContent>@T("Select from full list")</BbTooltipContent>
+                </BbTooltip>
+            }
+            </div>
+            break;
+        case FieldControl.Currency:
+            <BbCurrencyInput Id="@_id" AriaLabel="@_caption" Value="@(Value is null ? 0m : Convert.ToDecimal(Value, CultureInfo.InvariantCulture))" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowSymbol="false" AllowNegative="true" CurrencyCode="@FieldDisplay.InputCurrency" />
+            break;
+        case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(decimal):
+            <BbNumericInput TValue="decimal" Id="@_id" AriaLabel="@_caption" Value="@((decimal)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<decimal>())" Max="@(MaxOf<decimal>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            break;
+        case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(int):
+            <BbNumericInput TValue="int" Id="@_id" AriaLabel="@_caption" Value="@((int)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<int>())" Max="@(MaxOf<int>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            break;
+        case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(long):
+            <BbNumericInput TValue="long" Id="@_id" AriaLabel="@_caption" Value="@((long)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<long>())" Max="@(MaxOf<long>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            break;
+        case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(double):
+            <BbNumericInput TValue="double" Id="@_id" AriaLabel="@_caption" Value="@((double)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<double>())" Max="@(MaxOf<double>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            break;
+        @* Stepper: un numérico con botones de más y menos y los límites de Range; un valor vacío cuenta como 0. *@
+        case FieldControl.Stepper when _type == typeof(int):
+            <BbNumericInput TValue="int" Id="@_id" AriaLabel="@_caption" Value="@ToInt()" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowButtons="true" DisableDebounce="true"
+                            Min="@(MinOf<int>())" Max="@(MaxOf<int>())" Step="@(RangeStep<int>())" AllowNegative="@AllowNegative" Format="@Layout.Format" />
+            break;
+        case FieldControl.Stepper when _type == typeof(long):
+            <BbNumericInput TValue="long" Id="@_id" AriaLabel="@_caption" Value="@((long)ToInt())" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowButtons="true" DisableDebounce="true"
+                            Min="@(MinOf<long>())" Max="@(MaxOf<long>())" Step="@(RangeStep<long>())" AllowNegative="@AllowNegative" Format="@Layout.Format" />
+            break;
+        case FieldControl.Stepper when _type == typeof(decimal):
+            <BbNumericInput TValue="decimal" Id="@_id" AriaLabel="@_caption" Value="@((decimal)ToDouble())" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowButtons="true" DisableDebounce="true"
+                            Min="@(MinOf<decimal>())" Max="@(MaxOf<decimal>())" Step="@(RangeStep<decimal>())" AllowNegative="@AllowNegative" Format="@Layout.Format" />
+            break;
+        case FieldControl.Stepper:
+            <BbNumericInput TValue="double" Id="@_id" AriaLabel="@_caption" Value="@ToDouble()" ValueChanged="@(v => ChangeAsync(Number(v)))" Disabled="@_readOnly" ShowButtons="true" DisableDebounce="true"
+                            Min="@(MinOf<double>())" Max="@(MaxOf<double>())" Step="@Layout.Range?.Step" AllowNegative="@AllowNegative" Format="@Layout.Format" />
+            break;
+        case FieldControl.Slider:
+            <div class="flex items-center gap-3 pt-2" id="@_id" data-control="slider">
+                <BbSlider Value="@ToDouble()" ValueChanged="@(v => ChangeAsync(Number(v)))" Min="@(Layout.Range?.Min ?? 0)" Max="@(Layout.Range?.Max ?? 100)" Step="@(Layout.Range?.Step ?? 1)" Disabled="@_readOnly" Class="flex-1" aria-label="@_caption" />
+                <BbBadge Variant="BadgeVariant.Outline" Class="tabular-nums">@FieldDisplay.Text(Value, Layout.Format)</BbBadge>
+            </div>
+            break;
+        case FieldControl.Rating:
+            <div id="@_id" class="pt-1">
+                <BbRating Value="@ToDouble()" ValueChanged="@(v => ChangeAsync(Number(v)))" Max="@(RangeMax<int>() ?? 5)" ReadOnly="@_readOnly" AriaLabel="@_caption" />
+            </div>
+            break;
+        case FieldControl.Date when _type == typeof(DateOnly):
+            <BbDateInput Id="@_id" AriaLabel="@_caption" Value="@(Value is DateOnly day ? day.ToDateTime(TimeOnly.MinValue) : null)" ValueChanged="@(v => ChangeAsync(v is { } d ? DateOnly.FromDateTime(d) : null))" Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" />
+            break;
+        case FieldControl.Date:
+            <BbDateTimePicker Value="@LocalDateTime()" ValueChanged="@(v => ChangeAsync(FromLocal(v)))" Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" AriaLabel="@_caption" />
+            break;
+        case FieldControl.Time:
+            <BbTimeInput Id="@_id" AriaLabel="@_caption" Value="@(Value is TimeOnly time ? time.ToTimeSpan() : null)" ValueChanged="@(v => ChangeAsync(v is { } span ? TimeOnly.FromTimeSpan(span) : null))" Disabled="@_readOnly" Format="TimeFormat.Hour24" Required="@(!FieldDisplay.IsNullable(Field))" />
+            break;
+        case FieldControl.Textarea:
+            <BbTextarea Id="@_id" AriaLabel="@_caption" Value="@(Value is System.Text.Json.JsonDocument json ? json.RootElement.GetRawText() : Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" MaxLength="@Field.MaxLength" ShowCharacterCount="@(Field.MaxLength is not null)" Placeholder="@LayoutText(Layout.Placeholder)" UpdateTiming="UpdateTiming.OnChange" />
+            break;
+        case FieldControl.RichText:
+            <BbRichTextEditor Id="@_id" AriaLabel="@_caption" Value="@(Value?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" Toolbar="ToolbarPreset.Standard" MinHeight="140px" Placeholder="@LayoutText(Layout.Placeholder)" />
+            break;
+        case FieldControl.Markdown:
+            <BbMarkdownEditor Id="@_id" AriaLabel="@_caption" Value="@(Value?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" MinHeight="140px" Placeholder="@LayoutText(Layout.Placeholder)" />
+            break;
+        case FieldControl.Tags:
+            <BbTagInput Tags="@FieldDisplay.Tags(Value)" TagsChanged="@(v => ChangeAsync(Parse(string.Join(", ", v ?? []))))" Disabled="@_readOnly" AriaLabel="@_caption"
+                        AddTrigger="TagInputTrigger.Enter | TagInputTrigger.Comma | TagInputTrigger.Blur" Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Add…"))" id="@_id" />
+            break;
+        case FieldControl.Color:
+            <div id="@_id" data-control="color">
+                <BbColorPicker Value="@(Value is string hex && hex.StartsWith('#') ? hex : "#000000")" ValueChanged="@(v => ChangeAsync(v))" Format="ColorFormat.Hex" Disabled="@_readOnly" Required="@Field.IsRequired" />
+            </div>
+            break;
+        case FieldControl.Masked:
+            <BbMaskedInput Id="@_id" AriaLabel="@_caption" Value="@(Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Mask="@Layout.Mask" Disabled="@_readOnly" Required="@Field.IsRequired" />
+            break;
+        case FieldControl.Email or FieldControl.Url or FieldControl.Phone or FieldControl.Password:
+            <BbInput Id="@_id" AriaLabel="@_caption" Type="@InputTypeOf(_control)" Value="@Text()" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" UpdateTiming="UpdateTiming.OnChange" Required="@Field.IsRequired" Placeholder="@LayoutText(Layout.Placeholder)" maxlength="@Field.MaxLength" />
+            break;
+        case FieldControl.Image when _type == typeof(string):
+            <div class="flex flex-col gap-2">
+                <BbInput Id="@_id" AriaLabel="@_caption" Type="InputType.Url" Value="@Text()" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" UpdateTiming="UpdateTiming.OnChange" Placeholder="@(LayoutText(Layout.Placeholder) ?? "https://…")" maxlength="@Field.MaxLength" />
+                <FieldValue Field="Field" Layout="Layout" Entity="Entity" />
+            </div>
+            break;
+        case FieldControl.File or FieldControl.Image or FieldControl.Preview when Field.IsMedia:
+            @* Un campo [Media]: el archivo va al almacenamiento del entorno y el campo guarda su identificador. *@
+            <div class="flex flex-col gap-2" data-control="media">
+                @if (Value is Guid previewed && _control == FieldControl.Preview)
+                {
+                    @* Preview (13/11/2026): el visor del archivo (con su nombre, abrir y descargar) y, debajo, quitarlo o cambiarlo. *@
+                    <FilePreview FileId="previewed" HeightClass="h-[60vh]" />
+                    <div class="flex items-center gap-3">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
+                            <LucideIcon Name="x" Size="16" />
+                            @T("Remove")
+                        </BbButton>
+                    </div>
+                }
+                else if (Value is Guid)
+                {
+                    <div class="flex items-center gap-3">
+                        <FieldValue Field="Field" Layout="Layout" Entity="Entity" FileName="@_mediaName" />
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
+                            <LucideIcon Name="x" Size="16" />
+                            @T("Remove")
+                        </BbButton>
+                    </div>
+                }
+                <BbFileUpload Id="@_id" Files="_files" FilesChanged="MediaChangedAsync" Accept="@(_control == FieldControl.Image ? "image/*" : null)" MaxFileSize="@Files.MaxFileSize"
+                              ShowPreview="false" Disabled="@_readOnly" AriaLabel="@_caption" OnValidationError="@(e => _fileError = e.Message)" />
+            </div>
+            break;
+        case FieldControl.File or FieldControl.Image:
+            @* Un archivo o una imagen guardados en la propia fila: el Dropzone de Blueprint lee el archivo elegido y el valor pasa a ser sus bytes. *@
+            <div class="flex flex-col gap-2" data-control="file">
+                @if (Value is byte[] { Length: > 0 })
+                {
+                    <div class="flex items-center gap-3">
+                        <FieldValue Field="Field" Layout="Layout" Entity="Entity" />
+                        @if (_control == FieldControl.Image)
+                        {
+                            <BbTypographyMuted>@FieldDisplay.Size(((byte[])Value!).LongLength)</BbTypographyMuted>
+                        }
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
+                            <LucideIcon Name="x" Size="16" />
+                            @T("Remove")
+                        </BbButton>
+                    </div>
+                }
+                <BbFileUpload Id="@_id" Files="_files" FilesChanged="FilesChangedAsync" Accept="@(_control == FieldControl.Image ? "image/*" : null)" MaxFileSize="@MaxFileSize"
+                              ShowPreview="false" Disabled="@_readOnly" AriaLabel="@_caption" OnValidationError="@(e => _fileError = e.Message)" />
+            </div>
+            break;
+        default:
+            <BbInput Id="@_id" AriaLabel="@_caption" Type="@(FieldDisplay.IsNumeric(_type) ? InputType.Number : InputType.Text)" Value="@Text()" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" UpdateTiming="UpdateTiming.OnChange" Required="@Field.IsRequired" Placeholder="@LayoutText(Layout.Placeholder)" maxlength="@Field.MaxLength" />
+            break;
+    }
+    </div>
+    @if (HasAssist)
+    {
+        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="AssistAsync" Disabled="@_assisting" AriaLabel="@T("Choose a value for {0}", _caption)" data-assist-edit="@Field.Key">
+            <LucideIcon Name="ellipsis" Size="16" />
+        </BbButton>
+    }
+    </div>
+    @if (Layout.Help is not null && !Compact)
+    {
+        <BbFieldDescription Id="@($"{_id}-help")">@LayoutText(Layout.Help)</BbFieldDescription>
+    }
+    @if (Error is not null || _fileError is not null)
+    {
+        <BbFieldError>@(Error ?? _fileError)</BbFieldError>
+    }
+</BbField>
+
+@code {
+    private string _id = string.Empty;
+    private string _caption = string.Empty;
+    private FieldControl _control;
+    private Type _type = typeof(string);
+    private IReadOnlyList<BlazorBlueprint.Primitives.SelectOption<string>> _options = [];
+    private List<BlazorBlueprint.Primitives.SelectOption<string>> _lookup = [];
+    private string _lookupQuery = string.Empty;
+    private bool _lookupLoading;
+    private bool _lookupEnd;
+    private bool _lookupStarted;
+    private TableRelationMetadata? _relation;
+    private string? _lookupScope;
+    private bool _readOnly;
+    private IReadOnlyList<FileUploadItem>? _files;
+    private string? _fileError;
+    private const long MaxFileSize = 10 * 1024 * 1024;
+    private string? _mediaName;
+    private Guid? _mediaFor;
+
+    [Parameter, EditorRequired] public TableEntity Entity { get; set; } = null!;
+    [Parameter, EditorRequired] public FieldMetadata Field { get; set; } = null!;
+    [Parameter, EditorRequired] public PageFieldLayout Layout { get; set; } = null!;
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public string? Error { get; set; }
+    /// <summary>Clases del contenedor del campo (la ficha las usa para que un campo ocupe las dos columnas).</summary>
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Sin etiqueta visible ni ayuda: el editor dentro de una celda de lista en edición.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Se llama en cuanto el usuario cambia el valor, antes de validarlo (la ficha sabe así que hay un cambio en vuelo).</summary>
+    [Parameter] public EventCallback Changing { get; set; }
+    /// <summary>Se llama después de validar: con el error del gancho, o null si el valor se aceptó.</summary>
+    [Parameter] public EventCallback<string?> Validated { get; set; }
+
+    /// <summary>
+    /// El botón «…» del campo (<c>AssistEdit</c>, 03/12/2026): quien pinta el editor ejecuta el método de la página con la
+    /// fila y devuelve el error que mostrar, o null; el valor que deje en la fila se valida como si lo hubiera escrito el usuario.
+    /// </summary>
+    [Parameter] public Func<Task<string?>>? Assist { get; set; }
+
+    private bool HasAssist => Assist is not null && !_readOnly;
+    private bool _assisting;
+
+    private async Task AssistAsync()
+    {
+        if (Assist is null) return;
+        _assisting = true;
+        var before = Value;
+        try
+        {
+            if (await Assist() is { } error)
+            {
+                await Validated.InvokeAsync(error);
+                return;
+            }
+            var after = Value;
+            if (Equals(before, after))
+            {
+                // Solo cambió otros campos de la fila (o nada): la ficha lo da por pendiente igualmente.
+                await Changing.InvokeAsync();
+                await Validated.InvokeAsync(null);
+                return;
+            }
+            // El método dejó un valor: se vuelve a poner por el camino normal (OnValidate, suscriptores y guardado).
+            Field.SetValue(Entity, before);
+            await ChangeAsync(after);
+        }
+        finally
+        {
+            _assisting = false;
+        }
+    }
+
+    private object? Value => Field.GetValue(Entity);
+
+    /// <summary>
+    /// Un texto de la disposición (caption, ayuda, marcador) en el idioma del usuario: el editor no conoce la página que lo
+    /// declaró, así que se busca en el ensamblado de la tabla y, si no, en todo lo cargado.
+    /// </summary>
+    private string? LayoutText(string? text) => text is null ? null : Of(Field.Owner.ClrType.Assembly, text);
+
+    protected override void OnParametersSet()
+    {
+        _id = $"field-{Field.Key.Replace('.', '-')}";
+        _caption = LayoutText(Layout.Caption) ?? Field.Caption;
+        _type = FieldDisplay.Underlying(Field);
+        _control = FieldDisplay.Control(Field, Layout);
+        // Sin permiso de lectura sobre la tabla relacionada no hay desplegable: el campo se edita como texto (el valor lo
+        // comprueba la clave foránea al guardar) y los calculados sin permiso sobre su origen ya llegan sin calcular.
+        // La relación que vale para esta fila (03/12/2026): con relaciones condicionales cambia con otros campos y, sin ninguna
+        // activa, el campo admite cualquier valor y se escribe como texto. El desplegable se recarga si cambia la relación o
+        // el valor de un FIELD(...) de su filtro.
+        var owner = EntityTools.Owner(Entity, Field);
+        _relation = Field.IsUserCode ? null : RelationChecks.RelationFor(Field, owner);
+        if (_control == FieldControl.Lookup && !Field.IsUserCode && (_relation is null || !Tables.CanLookup(Field, Entity)))
+            _control = FieldControl.Text;
+        var scope = _relation is null ? null : $"{_relation.ConstraintName}|{string.Join("|", RelationChecks.TargetFilters(_relation, owner).Select(f => $"{f.Property}{f.Operator}{f.Value}"))}";
+        if (scope != _lookupScope)
+        {
+            _lookupScope = scope;
+            _lookupStarted = false;
+        }
+        // Un campo de usuario busca en los usuarios de la plataforma; sin directorio (pruebas), se escribe el código.
+        _users ??= Field.IsUserCode ? (DotFoundry.Security.IUserDirectory?)Services.GetService(typeof(DotFoundry.Security.IUserDirectory)) : null;
+        if (_control == FieldControl.Lookup && Field.IsUserCode && _users is null)
+            _control = FieldControl.Text;
+        _readOnly = ReadOnly || Field.IsCalculated || Field.AutoIncrement;
+        if (_control is FieldControl.Select or FieldControl.Radio or FieldControl.ToggleGroup or FieldControl.MultiSelect && _options.Count == 0)
+        {
+            var options = FieldDisplay.Options(Field);
+            _options = FieldDisplay.IsNullable(Field) && _control != FieldControl.MultiSelect ? [new BlazorBlueprint.Primitives.SelectOption<string>(string.Empty, "—"), .. options] : options;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_control == FieldControl.Lookup && !_lookupStarted)
+        {
+            _lookupStarted = true;
+            await LoadLookupAsync(reset: true);
+        }
+        await LoadMediaNameAsync();
+    }
+
+    // ---- Lookup: la tabla relacionada, buscada y paginada en el servidor ----
+
+    private string? LookupValue() => Value is null ? null : TableQuery.Convert(Value, typeof(string)) as string;
+
+    private object? ParseLookup(string? text) => string.IsNullOrEmpty(text) ? (_type == typeof(string) ? string.Empty : null) : TableQuery.Convert(text, _type);
+
+    private async Task SearchLookupAsync(string query)
+    {
+        _lookupQuery = query;
+        await LoadLookupAsync(reset: true);
+    }
+
+    private Task LoadMoreLookupAsync() => _lookupEnd || _lookupLoading ? Task.CompletedTask : LoadLookupAsync(reset: false);
+
+    private DotFoundry.Security.IUserDirectory? _users;
+
+    private string LookupNoun() => _relation is { } relation ? relation.Table.Caption.ToLowerInvariant() : T("user");
+
+    private async Task LoadLookupAsync(bool reset)
+    {
+        if (reset)
+        {
+            _lookup = [];
+            _lookupEnd = false;
+        }
+        var into = _lookup;
+        _lookupLoading = true;
+        try
+        {
+            if (Field.IsUserCode && _users is not null)
+            {
+                // Los usuarios de la plataforma: código · nombre, buscados por código, nombre o correo.
+                var found = await _users.SearchAsync(_lookupQuery, _lookup.Count, ListBuilderDefaults.InfiniteScrollBatch);
+                if (!ReferenceEquals(into, _lookup)) return;
+                foreach (var user in found.Where(u => into.All(o => o.Value != u.Code)))
+                    into.Add(new(user.Code, $"{user.Code} · {user.Name}"));
+                _lookupEnd = found.Count < ListBuilderDefaults.InfiniteScrollBatch;
+                if (reset && Value is string { Length: > 0 } code && into.All(o => o.Value != code))
+                    into.Insert(0, await _users.FindAsync(code) is { } user ? new(user.Code, $"{user.Code} · {user.Name}") : new(code, code));
+                return;
+            }
+            var relation = _relation!;
+            var searchIn = new List<string> { relation.Field.Key };
+            if (relation.DisplayField is { } display) searchIn.Add(display.Key);
+            // Solo las filas que admite el Filter de la relación, con los FIELD(...) de esta fila.
+            var query = new ListQuery { Search = _lookupQuery, SearchIn = searchIn, Filters = RelationChecks.TargetFilters(relation, EntityTools.Owner(Entity, Field)), Skip = _lookup.Count, Take = ListBuilderDefaults.InfiniteScrollBatch };
+            var page = await Tables.ListAsync(relation.Table, query, count: false);
+            if (!ReferenceEquals(into, _lookup))
+                return; // otra búsqueda empezó mientras tanto; su resultado manda
+            foreach (var row in page.Items)
+            {
+                var option = Option(row);
+                if (into.All(o => o.Value != option.Value))
+                    into.Add(option);
+            }
+            _lookupEnd = page.Items.Count < ListBuilderDefaults.InfiniteScrollBatch;
+
+            // La fila elegida se muestra aunque no esté en el lote cargado.
+            if (reset && Value is not (null or "") && into.All(o => o.Value != LookupValue()) && await Tables.FindRelatedAsync(Field, Value, Entity) is { } current)
+                into.Insert(0, Option(current));
+        }
+        finally
+        {
+            _lookupLoading = false;
+        }
+    }
+
+    // ---- La lista completa (03/12/2026, punto 4.3 del repaso) ----
+
+    private bool _picking;
+
+    /// <summary>La lista del diálogo «Select from full list», o null si la relación no tiene o quien actúa no la puede abrir.</summary>
+    private PageMetadata? FullList()
+        => _relation is { } relation && Models.Current.LookupPageFor(relation.Table) is { } page && Tables.CanOpen(page) ? page : null;
+
+    /// <summary>Abre la lista en un diálogo; la fila elegida entra en el campo como si se hubiera elegido en el desplegable.</summary>
+    private async Task SelectFromFullListAsync()
+    {
+        if (_relation is not { } relation || FullList() is not { } page) return;
+        _picking = true;
+        try
+        {
+            var parameters = new Dictionary<string, object?>
+            {
+                [nameof(LookupDialog.Page)] = page,
+                [nameof(LookupDialog.FixedFilters)] = RelationChecks.TargetFilters(relation, EntityTools.Owner(Entity, Field)),
+            };
+            var result = await Dialogs.OpenAsync<LookupDialog>(parameters, new DialogOpenOptions { Title = T("Select {0}", relation.Table.Caption.ToLowerInvariant()), Size = DialogSize.ExtraLarge });
+            if (result.Cancelled || result.GetData<TableEntity>() is not { } row) return;
+            // La opción elegida se ve en el desplegable aunque no esté en el lote cargado.
+            var option = Option(row);
+            if (_lookup.All(o => o.Value != option.Value))
+                _lookup = [option, .. _lookup];
+            await ChangeAsync(TableQuery.Convert(relation.Field.GetValue(row), _type));
+        }
+        finally
+        {
+            _picking = false;
+        }
+    }
+
+    private BlazorBlueprint.Primitives.SelectOption<string> Option(TableEntity row)
+    {
+        var relation = _relation!;
+        var key = FieldDisplay.Text(relation.Field.GetValue(row));
+        var text = relation.DisplayField is { } display && FieldDisplay.Text(display.GetValue(row)) is { Length: > 0 } shown ? $"{key} · {shown}" : key;
+        return new(key, text);
+    }
+
+    private string Text() => Value switch
+    {
+        null => string.Empty,
+        IFormattable number when FieldDisplay.IsNumeric(_type) => number.ToString(null, CultureInfo.InvariantCulture),
+        var other => other.ToString() ?? string.Empty,
+    };
+
+    /// <summary>
+    /// Las opciones de un enumerado más, si el valor guardado no está entre ellas (obsoleto, o de una extensión ya
+    /// desinstalada), ese valor: se ve lo que hay, aunque ya no se pueda elegir.
+    /// </summary>
+    private IReadOnlyList<BlazorBlueprint.Primitives.SelectOption<string>> Choices()
+        => Value is IExtensibleEnum current && Field.Enum is { } values && _options.All(o => o.Value != current.Name)
+            ? [.. _options, new BlazorBlueprint.Primitives.SelectOption<string>(current.Name, values.CaptionOf(current))]
+            : _options;
+
+    private object? Parse(string? text) => string.IsNullOrWhiteSpace(text) ? (_type == typeof(string) ? text : null) : TableQuery.Convert(text.Trim(), _type, Field.Enum);
+
+    private double ToDouble() => Value is IConvertible c ? c.ToDouble(CultureInfo.InvariantCulture) : 0;
+
+    private int ToInt() => Value is IConvertible c ? (int)Math.Round(c.ToDouble(CultureInfo.InvariantCulture)) : 0;
+
+    private T? RangeMin<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Min, typeof(T), CultureInfo.InvariantCulture) : null;
+    private T? RangeMax<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Max, typeof(T), CultureInfo.InvariantCulture) : null;
+    // Los límites de un numérico: el Range de la página (control) o, sin él, el MinValue/MaxValue de la tabla (12/11/2026).
+    private T? MinOf<T>() where T : struct => RangeMin<T>() ?? TableLimit<T>(Field.MinValue);
+    private T? MaxOf<T>() where T : struct => RangeMax<T>() ?? TableLimit<T>(Field.MaxValue);
+    private static T? TableLimit<T>(IComparable? limit) where T : struct => limit is null ? null : (T)Convert.ChangeType(limit, typeof(T), CultureInfo.InvariantCulture);
+
+    /// <summary>Sin negativos si la tabla o el Range empiezan en 0 o más.</summary>
+    private bool AllowNegative => !(Layout.Range is { Min: >= 0 } || (Field.MinValue is { } min && Convert.ToDouble(min, CultureInfo.InvariantCulture) >= 0));
+
+    /// <summary>El formato del numérico: el de la página o, si no lo da, el de los decimales de la tabla.</summary>
+    private string? NumberFormat => Layout.Format ?? Field.DecimalPlaces?.InputFormat;
+
+    private T? RangeStep<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Step, typeof(T), CultureInfo.InvariantCulture) : null;
+
+    /// <summary>Un número del control (double) en el tipo del campo.</summary>
+    private object Number(double value) => Convert.ChangeType(value, _type, CultureInfo.InvariantCulture);
+
+    private static InputType InputTypeOf(FieldControl control) => control switch
+    {
+        FieldControl.Email => InputType.Email,
+        FieldControl.Url => InputType.Url,
+        FieldControl.Phone => InputType.Tel,
+        FieldControl.Password => InputType.Password,
+        _ => InputType.Text,
+    };
+
+    /// <summary>El archivo elegido en el Dropzone pasa a ser el valor del campo (sus bytes); al quitarlo, el campo queda vacío.</summary>
+    private async Task FilesChangedAsync(IReadOnlyList<FileUploadItem>? files)
+    {
+        _files = files;
+        _fileError = null;
+        var item = files?.FirstOrDefault();
+        if (item is null)
+            return;
+        try
+        {
+            await using var stream = item.File.OpenReadStream(MaxFileSize);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            await ChangeAsync(buffer.ToArray());
+            _files = null; // el Dropzone vuelve a quedar vacío: lo que se guarda es el valor del campo
+        }
+        catch (IOException ex)
+        {
+            _fileError = ex.Message;
+        }
+    }
+
+    /// <summary>Sube el archivo elegido al almacenamiento como archivo del campo y pone su identificador como valor.</summary>
+    private async Task MediaChangedAsync(IReadOnlyList<FileUploadItem>? files)
+    {
+        _files = files;
+        _fileError = null;
+        var item = files?.FirstOrDefault();
+        if (item is null)
+            return;
+        try
+        {
+            await using var stream = item.File.OpenReadStream(Files.MaxFileSize);
+            var table = Field.Owner.Extends ?? Field.Owner;
+            var stored = await Files.SaveAsync(item.File.Name, item.File.ContentType, stream, table.ClrType, Field.Key);
+            _mediaName = stored.FileName;
+            _mediaFor = stored.Id;
+            await ChangeAsync(stored.Id);
+            _files = null;
+        }
+        catch (Exception ex) when (ex is IOException or PlatformException or DotFoundry.Runtime.Storage.StorageException)
+        {
+            _fileError = ex.Message;
+        }
+    }
+
+    /// <summary>El nombre del archivo de un campo [Media] para el enlace de descarga, leído cuando cambia el valor.</summary>
+    private async Task LoadMediaNameAsync()
+    {
+        if (!Field.IsMedia || Value is not Guid id || id == _mediaFor) return;
+        _mediaFor = id;
+        _mediaName = (await Files.FindAsync(id))?.FileName;
+    }
+
+    private DateTime? LocalDateTime() => Value switch
+    {
+        DateTimeOffset at => at.ToLocalTime().DateTime,
+        DateTime at => at.Kind == DateTimeKind.Utc ? at.ToLocalTime() : at,
+        _ => null,
+    };
+
+    private object? FromLocal(DateTime? local)
+    {
+        if (local is not { } at) return null;
+        var offset = new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Local));
+        return _type == typeof(DateTimeOffset) ? offset : offset.UtcDateTime;
+    }
+
+    private async Task ChangeAsync(object? value)
+    {
+        string? error = null;
+        await Changing.InvokeAsync();
+        try
+        {
+            // OnValidateAsync de la tabla (con acceso a datos si lo usa) y, si lo acepta, los suscriptores OnAfterValidate.
+            await Events.ValidateAsync(Entity, Field, value);
+        }
+        catch (PlatformException ex)
+        {
+            error = ex.Message;
+        }
+        catch (ListQueryException ex)
+        {
+            error = ex.Message;
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException)
+        {
+            error = ex.Message;
+        }
+        await Validated.InvokeAsync(error);
+    }
+}

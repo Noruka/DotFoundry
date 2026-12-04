@@ -1,0 +1,14 @@
+@inherits LayoutComponentBase
+
+@*
+    Marco de las páginas incrustadas (13/11/2026, [Page(Access = PageAccess.Embedded)]): dentro del iframe de otra aplicación,
+    sin App Bar, buscador, menús ni pie; solo el contenido a todo el ancho con un margen pequeño.
+*@
+<div class="min-h-screen bg-background p-4 text-foreground">
+    <main class="flex w-full flex-col gap-4">
+        <PageErrorBoundary>@Body</PageErrorBoundary>
+    </main>
+</div>
+
+<BbPortalHost />
+<BbToastProvider Position="ToastPosition.BottomRight" />

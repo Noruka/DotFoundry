@@ -1,0 +1,71 @@
+@using DotFoundry.UI.Services
+
+@*
+    Una cita, tarjeta o tarea de las páginas de planificación pintada con el Item de Blueprint: el título (Title de la
+    página), el subtítulo y las insignias del kanban si los hay, y los campos declarados con Field(...) con su control de
+    solo lectura (FieldValue). Chip = la versión mínima que cabe dentro de una cita del calendario.
+*@
+@{
+    var common = Page.Layout.Planning!;
+    var table = Page.Table;
+    var title = FieldDisplay.Text(table.Field(common.Title).GetValue(Entity));
+    var kanban = Page.Layout.Kanban;
+}
+@if (Chip)
+{
+    <div class="flex min-w-0 flex-col @PlanningStyles.Accent(Style)" data-planning-item="@Entity.SystemId">
+        <BbTypographySmall Class="truncate">@(title is { Length: > 0 } ? title : "—")</BbTypographySmall>
+        @foreach (var item in common.Fields)
+        {
+            var field = table.Field(item.Property);
+            <BbTypographyMuted @key="field.Key" Class="truncate text-xs" data-field="@field.Key">@FieldDisplay.Text(field, field.GetValue(Entity))</BbTypographyMuted>
+        }
+    </div>
+}
+else
+{
+    <BbItem Variant="ItemVariant.Outline" Size="ItemSize.Sm" Class="@($"bg-card text-card-foreground shadow-sm {PlanningStyles.Accent(Style)} {(Selected ? "ring-2 ring-primary border-primary" : null)}")"
+            data-planning-item="@Entity.SystemId" data-selected="@(Selected ? "true" : "false")" data-accent="@Style">
+        <BbItemContent Class="min-w-0">
+            <BbItemTitle Class="line-clamp-2">@(title is { Length: > 0 } ? title : "—")</BbItemTitle>
+            @if (kanban?.Subtitle is { } subtitleProperty)
+            {
+                var subtitle = table.Field(subtitleProperty);
+                <BbItemDescription Class="truncate" data-field="@subtitle.Key">@(FieldDisplay.Text(subtitle.GetValue(Entity)) is { Length: > 0 } sub ? sub : "—")</BbItemDescription>
+            }
+            @foreach (var item in common.Fields)
+            {
+                var field = table.Field(item.Property);
+                <BbItemDescription @key="field.Key" Class="line-clamp-1 flex items-center gap-1.5" data-field="@field.Key">
+                    <span>@(Page.TextOrNull(item.Caption) ?? field.Caption):</span>
+                    <FieldValue Field="field" Layout="item" Entity="Entity" Compact="true" Placeholder="—" />
+                </BbItemDescription>
+            }
+        </BbItemContent>
+        @if (kanban?.Badges.Count > 0)
+        {
+            <BbItemActions Class="flex flex-col items-end gap-1">
+                @foreach (var item in kanban.Badges)
+                {
+                    var field = table.Field(item.Property);
+                    <div @key="field.Key" class="flex" data-badge="@field.Key">
+                        <FieldValue Field="field" Layout="item" Entity="Entity" Compact="true" Placeholder="—" />
+                    </div>
+                }
+            </BbItemActions>
+        }
+    </BbItem>
+}
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+    [Parameter, EditorRequired] public TableEntity Entity { get; set; } = null!;
+    [Parameter] public FieldStyle Style { get; set; }
+    [Parameter] public bool Selected { get; set; }
+    /// <summary>La versión mínima, dentro de una cita del calendario.</summary>
+    [Parameter] public bool Chip { get; set; }
+
+    /// <summary>El estilo del campo Color de la página para una fila.</summary>
+    public static FieldStyle StyleOf(PageMetadata page, TableEntity entity)
+        => page.Layout.Planning?.Color is { } color ? Diagrams.DiagramStyles.StyleOf(page.Table.Field(color).GetValue(entity)) : FieldStyle.Standard;
+}

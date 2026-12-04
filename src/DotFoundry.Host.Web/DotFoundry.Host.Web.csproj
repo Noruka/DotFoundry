@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>DotFoundry.Host.Web</RootNamespace>
+    <UserSecretsId>dotfoundry-host-web</UserSecretsId>
+    <!-- Dynasoft Hub (24/11/2026): se compila con la integración salvo con -p:DotFoundryHub=false (la versión de código abierto). -->
+    <DotFoundryHub Condition="'$(DotFoundryHub)' == ''">true</DotFoundryHub>
+    <DefineConstants Condition="'$(DotFoundryHub)' == 'true'">$(DefineConstants);DOTFOUNDRY_HUB</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DotFoundryHub)' == 'true'">
+    <ProjectReference Include="..\DotFoundry.Hub\DotFoundry.Hub.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotFoundry.ServiceDefaults\DotFoundry.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\DotFoundry.UI\DotFoundry.UI.csproj" />
+    <ProjectReference Include="..\DotFoundry.Reporting\DotFoundry.Reporting.csproj" />
+  </ItemGroup>
+</Project>

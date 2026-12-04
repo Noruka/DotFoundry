@@ -1,0 +1,259 @@
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+@inject IPermissions Permissions
+@inject DotFoundry.Runtime.Storage.FileStorage Files
+@implements IDisposable
+
+@*
+    Panel lateral derecho de FactBoxes de una lista o una ficha (Shiruka, 10/10/2026): cada
+    subpágina declarada con FactBox<T>() en una tarjeta, enlazada al registro anfitrión por sus Link. Un FactBoxPage sobre
+    la misma tabla muestra el registro en curso; sobre otra tabla, el primer registro que cumple el enlace. Un ListPart se
+    pinta como lista embebida filtrada por el enlace. Solo se pintan los que quien actúa puede ejecutar y leer. Detrás van
+    los adjuntos (Attachments), el visor (Preview, 13/11/2026) del archivo de la fila y su registro de cambios (ChangeLog,
+    20/11/2026). El usuario los ordena y oculta al
+    personalizar la página (13/11/2026, <see cref="Personalized"/>), los del sistema por las claves de FactBoxKeys.
+    Desde el 25/11/2026 pinta también el panel izquierdo (Area = Start, sin los del sistema), y una subpágina con FromPart
+    sigue a la fila elegida en otra subpágina de la página (Selections) en vez de al registro anfitrión.
+*@
+<div class="flex w-80 shrink-0 flex-col gap-4" data-factbox-area>
+    @foreach (var key in Order())
+    {
+        if (key == FactBoxKeys.Attachments)
+        {
+            @Attachments
+        }
+        else if (key == FactBoxKeys.Preview)
+        {
+            @PreviewBox
+        }
+        else if (key == FactBoxKeys.ChangeLog)
+        {
+            @ChangeLogPanel
+        }
+        else if (_parts.FirstOrDefault(p => p.Page.Name == key) is { } part && (Record is null || part.VisibleWhen is null || part.VisibleWhen(Record)))
+        {
+            var source = part.Source;
+            <BbCard @key="part.Name" data-factbox="@part.Page.Name">
+                <BbCardHeader Class="pb-2">
+                    <BbCardTitle Class="text-sm">@part.Caption</BbCardTitle>
+                </BbCardHeader>
+                <BbCardContent Class="@(part.Page.Kind == PageKind.ListPart && source is not null ? "p-0" : null)">
+                    @if (source is null)
+                    {
+                        <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("{0} follows the selected row.", part.Caption)" />
+                    }
+                    else if (part.Page.Kind == PageKind.FactBox)
+                    {
+                        <FactBoxView Page="part.Page" Entity="@(part.Related ?? (part.Links.Count == 0 && part.Page.Table == part.SourceTable ? source : null))" Empty="@T("No related row")" />
+                    }
+                    else
+                    {
+                        <ListView @key="@($"{part.Page.Name}:{source.SystemId}")" Page="part.Page" FixedFilters="part.Filters" Embedded="true"
+                                  CurrentChanged="@(row => Selections?.Set(part.Name, row))" />
+                    }
+                </BbCardContent>
+            </BbCard>
+        }
+    }
+</div>
+
+@code {
+    private RenderFragment Attachments => __builder =>
+    {
+        <BbCard @key="FactBoxKeys.Attachments" data-factbox="attachments">
+            <BbCardHeader Class="pb-2">
+                <BbCardTitle Class="text-sm">@T("Attachments")</BbCardTitle>
+            </BbCardHeader>
+            <BbCardContent>
+                @if (Record is null)
+                {
+                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("Attachments follow the selected row.")" />
+                }
+                else
+                {
+                    <AttachmentsBox Table="Host.Table" Record="Record" />
+                }
+            </BbCardContent>
+        </BbCard>
+    };
+
+    private RenderFragment PreviewBox => __builder =>
+    {
+        <BbCard @key="FactBoxKeys.Preview" data-factbox="preview">
+            <BbCardHeader Class="pb-2">
+                <BbCardTitle Class="text-sm">@T("Preview")</BbCardTitle>
+            </BbCardHeader>
+            <BbCardContent>
+                @if (Record is null)
+                {
+                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("The preview follows the selected row.")" />
+                }
+                else if (_previewFile is { } file)
+                {
+                    <FilePreview @key="file" FileId="file" HeightClass="h-96" />
+                }
+                else
+                {
+                    <BbTypographyMuted>@T("No file to preview.")</BbTypographyMuted>
+                }
+            </BbCardContent>
+        </BbCard>
+    };
+
+    private RenderFragment ChangeLogPanel => __builder =>
+    {
+        <BbCard @key="FactBoxKeys.ChangeLog" data-factbox="change-log">
+            <BbCardHeader Class="pb-2">
+                <BbCardTitle Class="text-sm">@T("Change Log")</BbCardTitle>
+            </BbCardHeader>
+            <BbCardContent>
+                @if (Record is null)
+                {
+                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("The change log follows the selected row.")" />
+                }
+                else
+                {
+                    <ChangeLogBox Table="Host.Table" Record="Record" />
+                }
+            </BbCardContent>
+        </BbCard>
+    };
+
+    /// <summary>Las claves de lo que se pinta, en el orden personalizado y sin lo oculto: los parts por el nombre de su página y los del sistema.</summary>
+    private IEnumerable<string> Order()
+    {
+        var keys = _parts.Select(p => p.Page.Name).ToList();
+        if (Area != PartArea.FactBox) return PersonalizedLayout.Parts(keys, k => k, Personalized);
+        var readable = Permissions.Can(Host.Table.ClrType, TablePermission.Read);
+        if (Host.Layout.Attachments && readable) keys.Add(FactBoxKeys.Attachments);
+        if (Host.Layout.Preview is not null && readable) keys.Add(FactBoxKeys.Preview);
+        if (Host.Layout.ChangeLog && readable && ChangeLogFactBox.Allowed(Models.Current, Permissions)) keys.Add(FactBoxKeys.ChangeLog);
+        return PersonalizedLayout.Parts(keys, k => k, Personalized);
+    }
+
+    /// <summary>El orden y lo oculto de los FactBoxes según la personalización de la página anfitriona.</summary>
+    [Parameter] public IReadOnlyList<PersonalizedItem> Personalized { get; set; } = [];
+    private sealed class Part
+    {
+        /// <summary>Su nombre en el árbol de la página.</summary>
+        public required string Name { get; init; }
+        /// <summary>La subpágina cuya fila sigue (FromPart); null, el registro anfitrión.</summary>
+        public string? FromPart { get; init; }
+        /// <summary>La tabla del registro que sigue.</summary>
+        public required TableMetadata SourceTable { get; init; }
+        /// <summary>El registro que sigue ahora: el anfitrión o la fila elegida en la subpágina de FromPart.</summary>
+        public TableEntity? Source { get; set; }
+        /// <summary>El registro para el que se leyó <see cref="Related"/>.</summary>
+        public TableEntity? LoadedFor { get; set; }
+        public required PageMetadata Page { get; init; }
+        public required string Caption { get; init; }
+        public required IReadOnlyList<PartLink> Links { get; init; }
+        /// <summary>El <c>Visible</c> del part según el registro anfitrión; null, siempre.</summary>
+        public Func<object, bool>? VisibleWhen { get; init; }
+        public IReadOnlyList<ListFilter> Filters { get; set; } = [];
+        /// <summary>Para un FactBox sobre otra tabla: el registro enlazado, leído con el enlace.</summary>
+        public TableEntity? Related { get; set; }
+    }
+
+    private List<Part> _parts = [];
+    private PartSelections? _subscribed;
+    /// <summary>El archivo del FactBox «Preview» para el registro: el de su campo [Media] o su primer adjunto.</summary>
+    private Guid? _previewFile;
+    private string? _loadedFor;
+
+    /// <summary>La página (lista o ficha) que coloca los FactBoxes.</summary>
+    [Parameter, EditorRequired] public PageMetadata Host { get; set; } = null!;
+    /// <summary>El registro anfitrión: la fila seleccionada en una lista o el registro de la ficha; null si no hay.</summary>
+    [Parameter] public TableEntity? Record { get; set; }
+    /// <summary>El panel que se pinta: el derecho (FactBox, con los del sistema) o el izquierdo (Start).</summary>
+    [Parameter] public PartArea Area { get; set; } = PartArea.FactBox;
+    /// <summary>Las filas elegidas en las subpáginas de la página, para las que siguen a otra (FromPart).</summary>
+    [Parameter] public PartSelections? Selections { get; set; }
+
+    private string RecordKey => Record?.SystemId.ToString() ?? "none";
+
+    protected override void OnParametersSet()
+    {
+        if (_parts.Count == 0)
+        {
+            // Un FactBox cuya página no se puede ejecutar o cuya tabla no se puede leer no se pinta.
+            _parts = PageParts.Allowed(Host, Area, Models.Current, Permissions)
+                .Select(p => new Part
+                {
+                    Name = p.Layout.ElementName, FromPart = p.Layout.FromPart, SourceTable = SourceTable(p.Layout),
+                    Page = p.Page, Caption = Host.TextOrNull(p.Layout.Caption) ?? p.Page.Caption, Links = p.Layout.Links, VisibleWhen = p.Layout.VisibleWhen,
+                })
+                .ToList();
+        }
+        if (!ReferenceEquals(_subscribed, Selections))
+        {
+            if (_subscribed is not null) _subscribed.Changed -= SelectionChanged;
+            _subscribed = Selections;
+            if (_subscribed is not null) _subscribed.Changed += SelectionChanged;
+        }
+        Resolve();
+    }
+
+    /// <summary>El registro y los filtros de cada subpágina: los del anfitrión o los de la fila elegida en otra.</summary>
+    private void Resolve()
+    {
+        foreach (var part in _parts)
+        {
+            part.Source = part.FromPart is { } from ? Selections?.Get(from) : Record;
+            part.Filters = PartLinks.Filters(part.Links, part.Source);
+        }
+    }
+
+    private TableMetadata SourceTable(PagePartLayout layout)
+    {
+        if (layout.FromPart is not { } from) return Host.Table;
+        var source = Host.Layout.Parts.FirstOrDefault(p => p.ElementName == from);
+        return source is not null && Models.Current.FindPage(source.PartPageType.FullName!) is { } page ? page.Table : Host.Table;
+    }
+
+    private void SelectionChanged() => _ = InvokeAsync(async () =>
+    {
+        Resolve();
+        await LoadRelatedAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        if (_subscribed is not null) _subscribed.Changed -= SelectionChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = RecordKey;
+        if (key != _loadedFor)
+        {
+            _loadedFor = key;
+            _previewFile = null;
+            if (Area == PartArea.FactBox && Record is not null && Host.Layout.Preview is { } preview)
+            {
+                if (preview.Field is { } property)
+                    _previewFile = (Host.Table.FindField(property) ?? Host.Table.Field(property.Name)).GetValue(Record) as Guid?;
+                else if (Permissions.Can(Host.Table.ClrType, TablePermission.Read))
+                    _previewFile = (await Files.AttachmentsAsync(Record)).FirstOrDefault()?.Id;
+            }
+        }
+        await LoadRelatedAsync();
+    }
+
+    /// <summary>Los FactBox sobre otra tabla leen su registro una vez por registro que siguen.</summary>
+    private async Task LoadRelatedAsync()
+    {
+        foreach (var part in _parts.Where(p => p.Page.Kind == PageKind.FactBox && p.Links.Count > 0))
+        {
+            if (ReferenceEquals(part.LoadedFor, part.Source) && (part.Source is not null || part.Related is null)) continue;
+            part.LoadedFor = part.Source;
+            part.Related = null;
+            if (part.Source is null) continue;
+            var page = await Tables.ListAsync(part.Page.Table, new ListQuery { Filters = part.Filters, Take = 1 }, count: false);
+            part.Related = page.Items.FirstOrDefault();
+        }
+    }
+}

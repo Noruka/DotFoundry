@@ -1,0 +1,40 @@
+@inject IMetadataModelProvider Models
+@inject TableService Tables
+
+@*
+    Enlaces rápidos: una lista de Items de Blueprint; los de página llevan a su ruta (la lista, o la ficha de un registro
+    nuevo) y los de dirección a donde digan. El panel de trabajos y los enlaces externos se abren en otra pestaña.
+    Los enlaces a páginas que quien actúa no puede ejecutar se omiten.
+*@
+<BbScrollArea Class="h-full" Type="ScrollAreaType.Auto">
+    <BbItemGroup>
+        @foreach (var link in Widget.Layout.Links)
+        {
+            var page = link.PageType is { } type ? Models.Current.Pages.FirstOrDefault(p => p.ClrType == type) : null;
+            if (page is not null && !Tables.CanOpen(page)) continue; // un enlace a una página que no puede abrir no se ofrece
+            var href = link.Href ?? (page is null ? null : PageRoutes.For(Models.Current, page));
+            if (href is null) continue;
+            var caption = (link.Caption is { } own ? Of(Widget.ClrType.Assembly, own) : null) ?? page?.Caption ?? href;
+            <BbItem @key="href" AsChild="a" Href="@href" Size="ItemSize.Sm" Variant="ItemVariant.Default" target="@(DotFoundry.UI.Services.WidgetNavigation.IsExternal(href) ? "_blank" : null)" Class="@(Editing ? "pointer-events-none" : null)">
+                <BbItemMedia Variant="ItemMediaVariant.Icon">
+                    <LucideIcon Name="@(link.Icon ?? (page?.Kind == PageKind.Card ? "file-text" : page is null ? "link" : "table"))" Size="16" />
+                </BbItemMedia>
+                <BbItemContent>
+                    <BbItemTitle>@caption</BbItemTitle>
+                    @if (link.Description is not null || page is not null)
+                    {
+                        <BbItemDescription Class="line-clamp-1">@(link.Description is { } description ? Of(Widget.ClrType.Assembly, description) : $"{page!.Extension.Name} · {page.Table.Caption}")</BbItemDescription>
+                    }
+                </BbItemContent>
+                <BbItemActions>
+                    <LucideIcon Name="chevron-right" Size="14" Class="text-muted-foreground" />
+                </BbItemActions>
+            </BbItem>
+        }
+    </BbItemGroup>
+</BbScrollArea>
+
+@code {
+    [Parameter, EditorRequired] public WidgetMetadata Widget { get; set; } = null!;
+    [Parameter] public bool Editing { get; set; }
+}

@@ -1,0 +1,119 @@
+@using DotFoundry.Data.Querying
+@using DotFoundry.UI.Services
+@inject TableService Tables
+@inject IMetadataModelProvider Models
+@inject ChangeLogQueue Queue
+@inject PageNavigation Navigation
+
+@*
+    FactBox «Change Log» (20/11/2026), el registro de cambios de un registro: los últimos
+    cambios de la fila (campo, valor anterior y nuevo, quién y cuándo) y un enlace a la lista completa filtrada por ella. Lo
+    declara la página con ChangeLog(); se pinta si quien actúa puede leer el registro de cambios. Antes de leer escribe la
+    cola del proceso, así lo que se acaba de guardar ya sale.
+*@
+<div class="flex flex-col gap-3" data-change-log>
+    @if (_items is { Count: > 0 })
+    {
+        <BbItemGroup Class="gap-0">
+            @foreach (var entry in _items)
+            {
+                <BbItem @key="entry.EntryId" Size="ItemSize.Sm" Class="px-0 py-1.5" data-change-log-entry="@entry.FieldName">
+                    <BbItemMedia Variant="ItemMediaVariant.Icon">
+                        <LucideIcon Name="@Icon(entry.TypeOfChange)" Size="16" />
+                    </BbItemMedia>
+                    <BbItemContent>
+                        <BbItemTitle Class="line-clamp-1 break-all">@Title(entry)</BbItemTitle>
+                        @if (entry.TypeOfChange == ChangeLogType.Modification)
+                        {
+                            <BbItemDescription Class="line-clamp-2 break-all">@Values(entry)</BbItemDescription>
+                        }
+                        <BbItemDescription>@Who(entry) · @entry.ChangedAt.ToLocalTime().ToString("g")</BbItemDescription>
+                    </BbItemContent>
+                </BbItem>
+            }
+        </BbItemGroup>
+    }
+    else if (_items is not null)
+    {
+        <BbTypographyMuted>@T("No changes logged yet.")</BbTypographyMuted>
+    }
+    @if (_items is { Count: > 0 } && _list is not null)
+    {
+        <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto self-start p-0" OnClick="OpenAll" data-action="change-log-all">@T("Show all changes")</BbButton>
+    }
+</div>
+
+@code {
+    /// <summary>Cuántos cambios enseña el FactBox; el resto, en la lista.</summary>
+    private const int Take = 10;
+
+    /// <summary>La tabla de la página anfitriona.</summary>
+    [Parameter, EditorRequired] public TableMetadata Table { get; set; } = null!;
+    /// <summary>El registro cuyos cambios se enseñan.</summary>
+    [Parameter, EditorRequired] public TableEntity Record { get; set; } = null!;
+
+    private List<ChangeLogEntry>? _items;
+    private PageMetadata? _list;
+    private string? _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Se vuelve a leer al cambiar de fila y después de cada guardado de la fila (cambia su fecha de modificación).
+        var key = $"{Record.SystemId}:{Record.SystemModifiedAt.UtcTicks}";
+        if (key == _loadedFor) return;
+        _loadedFor = key;
+        var model = Models.Current;
+        if (model.FindTable(typeof(ChangeLogEntry)) is not { } entries || !Tables.CanRead(entries))
+        {
+            _items = [];
+            return;
+        }
+        _list = model.Pages.FirstOrDefault(p => p.ClrType == typeof(ChangeLogEntryList)) is { } list && Tables.CanOpen(list) ? list : null;
+        await Queue.FlushAsync();
+        var page = await Tables.ListAsync(entries, new ListQuery
+        {
+            Filters = Filters,
+            Sort = [new ListSort(nameof(ChangeLogEntry.ChangedAt), Descending: true), new ListSort(nameof(ChangeLogEntry.EntryId), Descending: true)],
+            Take = Take,
+        }, count: false);
+        _items = page.Items.Cast<ChangeLogEntry>().ToList();
+    }
+
+    private TableMetadata Target => Table.Extends ?? Table;
+
+    private IReadOnlyList<ListFilter> Filters =>
+    [
+        new(nameof(ChangeLogEntry.TableName), ListOperator.Equals, Target.QualifiedName),
+        new(nameof(ChangeLogEntry.RecordId), ListOperator.Equals, Record.SystemId),
+    ];
+
+    private void OpenAll()
+    {
+        if (_list is not null) Navigation.OpenList(_list, Filters);
+    }
+
+    private static string Icon(ChangeLogType type) => type switch
+    {
+        ChangeLogType.Insertion => "plus",
+        ChangeLogType.Deletion => "trash-2",
+        _ => "pencil",
+    };
+
+    private string Title(ChangeLogEntry entry) => entry.TypeOfChange switch
+    {
+        ChangeLogType.Insertion => T("Created"),
+        ChangeLogType.Deletion => T("Deleted"),
+        _ => ChangeLogValues.FindField(Target, entry.FieldName)?.Caption ?? entry.FieldName,
+    };
+
+    private string Values(ChangeLogEntry entry) => T("{0} → {1}", Blank(entry.OldValue), Blank(entry.NewValue));
+
+    private string Blank(string? value) => string.IsNullOrEmpty(value) ? T("(blank)") : value;
+
+    private string Who(ChangeLogEntry entry) => entry.Origin switch
+    {
+        ChangeLogOrigin.System => T("System"),
+        _ when entry.UserCode.Length > 0 => entry.UserCode,
+        _ => T("Unknown user"),
+    };
+}

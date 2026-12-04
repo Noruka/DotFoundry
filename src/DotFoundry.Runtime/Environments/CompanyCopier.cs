@@ -101,6 +101,7 @@ public sealed class CompanyCopier(
         await context.Set<Company>().Where(c => c.Name == target).ExecuteUpdateAsync(s => s
             .SetProperty(c => c.Status, status)
             .SetProperty(c => c.StatusMessage, message), CancellationToken.None);
+        session.Current.NotifyCompaniesChanged();
     }
 
     /// <summary>The tables "Copy company" copies, in order: each after the ones it references (companions after their table).</summary>

@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService BrandingService
 
 @*
     Layout for account screens (sign-in): no App Bar or search, a centered card with the brand on top.
@@ -7,13 +7,13 @@
 <div class="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
     <div class="flex items-center gap-2.5">
         <BbAvatar Size="AvatarSize.Default">
-            <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Value.Icon" Size="20" /></BbAvatarFallback>
+            <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Icon" Size="20" /></BbAvatarFallback>
         </BbAvatar>
         <BbItemContent Class="gap-0">
-            <BbItemTitle Class="text-base font-semibold tracking-tight">@Branding.Value.AppName</BbItemTitle>
-            @if (Branding.Value.Subtitle != "")
+            <BbItemTitle Class="text-base font-semibold tracking-tight">@Branding.AppName</BbItemTitle>
+            @if (Branding.Subtitle != "")
             {
-                <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Value.Subtitle ?? T("Platform"))</BbItemDescription>
+                <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Subtitle ?? T("Platform"))</BbItemDescription>
             }
         </BbItemContent>
     </div>
@@ -25,3 +25,7 @@
 
 <BbPortalHost />
 <BbToastProvider Position="ToastPosition.BottomRight" />
+
+@code {
+    private DotFoundry.Runtime.Branding.EffectiveBranding Branding => BrandingService.Current;
+}

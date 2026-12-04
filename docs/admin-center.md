@@ -46,6 +46,8 @@ What each level can do:
   and their organizations. *External sign-in* says whether they are linked to a provider identity (Hub or Oidc); the
   **Unlink sign-in** action forgets it (it closes their sessions and the next sign-in links again by email, for example
   when changing provider).
+- **Branding** (`branding`): staff only. Name, icon and theme colors of the whole instance, over the host configuration
+  ([ui.md](ui.md#branding-from-the-admin-center)).
 
 Extensions are installed **per environment**: they remain on each environment's *Extensions* page, which platform staff
 and the owners of its organization open (`PlatformErrors.ManagesEnvironment`), just like *Extension gallery*, which
@@ -71,6 +73,7 @@ reject what is outside their scope (`scope.Require(organization)`, `scope.Requir
 | `OrganizationMemberList` / `OrganizationMemberCard` (and the `OrganizationMemberPart` part on the organization card) | `/admin/members` | Security |
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
+| `PlatformBrandingCard` | `/admin/branding` | Runtime |
 
 The old addresses inside an environment (`environments`, `platform-customers`, `platform-background-jobs`,
 `api-clients`, `admin`) lead to their center page with a reload (`PageHost`, `PageRoutes.MovedTo`).

@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@inject Microsoft.Extensions.Options.IOptions<DotFoundry.UI.Services.BrandingOptions> Branding
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService BrandingService
 @using DotFoundry.Extensions
 @using DotFoundry.Runtime.Environments
 @using DotFoundry.Security.Endpoints
@@ -29,7 +29,7 @@
                 </BbAvatar>
                 <BbSidebarHeaderInfo>
                     <BbItemTitle Class="truncate text-sm font-semibold">@T("Admin center")</BbItemTitle>
-                    <BbItemDescription Class="truncate text-xs">@Branding.Value.AppName</BbItemDescription>
+                    <BbItemDescription Class="truncate text-xs">@Branding.AppName</BbItemDescription>
                 </BbSidebarHeaderInfo>
             </BbSidebarHeaderContent>
         </BbSidebarHeader>
@@ -145,6 +145,8 @@
 <BbToastProvider Position="ToastPosition.BottomRight" />
 
 @code {
+    private DotFoundry.Runtime.Branding.EffectiveBranding Branding => BrandingService.Current;
+
     /// <summary>A sidebar section: an admin center page, its address relative to <c>/admin/</c> and its icon.</summary>
     private sealed record Section(string Href, string Caption, string Icon);
 
@@ -158,6 +160,7 @@
         (typeof(DotFoundry.Runtime.Platform.PlatformPackageFeedList), "rss"),
         (typeof(DotFoundry.Runtime.Platform.PlatformBackgroundJobList), "activity"),
         (typeof(DotFoundry.Security.Platform.CenterUserList), "user-cog"),
+        (typeof(DotFoundry.Runtime.Platform.PlatformBrandingCard), "palette"),
     ];
 
     private CommandPalette? _palette;

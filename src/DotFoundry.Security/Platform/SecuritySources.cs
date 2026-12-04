@@ -816,7 +816,7 @@ public sealed class PlatformRegionSource : TableSource<PlatformRegion>
 
 /// <summary>The settings of whoever opens it: a single row, their own. Anyone signed in.</summary>
 public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFoundry.Runtime.UserTimeZone zone, AccountSecurity accounts,
-    Microsoft.Extensions.Configuration.IConfiguration configuration, RoleCenterService roleCenters, EnvironmentAccessor session) : TableSource<UserSettings>
+    DotFoundry.Runtime.Branding.InstanceBrandingService branding, RoleCenterService roleCenters, EnvironmentAccessor session) : TableSource<UserSettings>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Modify;
 
@@ -824,7 +824,7 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
     {
         var user = await users.FindAsync(me.UserId);
         // The key is only shown during setup: once enabled it is no longer needed and is not shown again.
-        var pending = user is { TwoFactorEnabled: false } ? await accounts.AuthenticatorAsync(user, UserSettingsCard.Issuer(configuration)) : null;
+        var pending = user is { TwoFactorEnabled: false } ? await accounts.AuthenticatorAsync(user, UserSettingsCard.Issuer(branding)) : null;
         var inEnvironment = !session.Current.IsControlPlane;
         var profile = inEnvironment ? (await roleCenters.ListUserProfilesAsync(cancellationToken)).GetValueOrDefault(me.UserId) : null;
         return [new UserSettings

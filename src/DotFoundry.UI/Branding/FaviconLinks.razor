@@ -1,27 +1,33 @@
-@using DotFoundry.UI.Services
-@inject Microsoft.Extensions.Options.IOptions<BrandingOptions> Branding
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService Service
 @*
     The tab icon links in the host page's <head> (see Favicon). They start with a slash because the page's <base> is
     the environment prefix. With a custom Favicon only that one is used (and its AppleTouchIcon); without it, the SVG
     drawn with the brand icon and, for browsers that do not read SVG, the default .ico and PNGs, which are only
-    announced if the icon is DotFoundry's (with another icon they would not match).
+    announced if the icon is DotFoundry's (with another icon they would not match). The drawn icon carries the branding
+    version, so a change in the Admin center reaches the tab on the next load.
 *@
-@if (Branding.Value.Favicon is { Length: > 0 } own)
+@if (_branding.Favicon is { Length: > 0 } own)
 {
     <link rel="icon" href="@own" />
-    <link rel="apple-touch-icon" href="@(Branding.Value.AppleTouchIcon is { Length: > 0 } touch ? touch : own)" />
+    <link rel="apple-touch-icon" href="@(_branding.AppleTouchIcon is { Length: > 0 } touch ? touch : own)" />
 }
 else
 {
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    @if (Branding.Value.UsesDefaultIcon)
+    <link rel="icon" href="/favicon.svg?v=@_branding.Version" type="image/svg+xml" />
+    @if (_branding.UsesDefaultIcon)
     {
         <link rel="icon" href="@(Favicon.StaticFolder)favicon.ico" sizes="48x48" />
-        <link rel="apple-touch-icon" href="@(Branding.Value.AppleTouchIcon is { Length: > 0 } touch ? touch : Favicon.StaticFolder + "apple-touch-icon.png")" />
+        <link rel="apple-touch-icon" href="@(_branding.AppleTouchIcon is { Length: > 0 } touch ? touch : Favicon.StaticFolder + "apple-touch-icon.png")" />
     }
-    else if (Branding.Value.AppleTouchIcon is { Length: > 0 } touch)
+    else if (_branding.AppleTouchIcon is { Length: > 0 } touch)
     {
         <link rel="apple-touch-icon" href="@touch" />
     }
 }
-<meta name="theme-color" content="@Branding.Value.IconBackground" />
+<meta name="theme-color" content="@_branding.IconBackground" />
+
+@code {
+    private DotFoundry.Runtime.Branding.EffectiveBranding _branding = default!;
+
+    protected override void OnInitialized() => _branding = Service.Current;
+}

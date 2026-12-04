@@ -4,6 +4,7 @@
     <Description>UI engine: shell with Command, PageHost and list and card renderers on Blazor Blueprint.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" VersionOverride="11.0.0" />
     <SupportedPlatform Include="browser" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BlazorBlueprint.Components" />

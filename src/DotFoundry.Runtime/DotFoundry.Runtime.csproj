@@ -8,6 +8,7 @@
     <Description>The platform runtime: platform registration, session, system tools over entities and Hangfire.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" VersionOverride="11.0.0" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="Hangfire.AspNetCore" />

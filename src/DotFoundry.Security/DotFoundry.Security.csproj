@@ -8,6 +8,7 @@
     <Description>Built-in authentication (Identity on PostgreSQL), OpenIddict token server (M2M clients and authorization code with PKCE) and RBAC through permission sets.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" VersionOverride="11.0.0" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="OpenIddict.AspNetCore" />

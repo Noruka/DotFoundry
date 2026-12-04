@@ -515,6 +515,63 @@ proceso de compilación de la extensión antes de subir el paquete.
 El asistente se prueba en `CliTests`: los argumentos, las reglas, las preguntas con respuestas escritas y la extensión creada
 de punta a punta con la plantilla del repositorio (`--template`, opción interna para eso).
 
+### Estructura del proyecto
+
+Un proyecto de extensión tiene **un objeto por archivo**, en una **carpeta por tipo de objeto**, y el tipo va en el
+nombre del archivo antes de `.cs` (04/12/2026). La plantilla, el asistente y las extensiones de ejemplo lo siguen; la
+plataforma no lo comprueba (el compilador solo ve clases), pero una estructura común hace que cualquier extensión se
+recorra igual:
+
+```text
+Contoso.Sales/
+  Extension.cs                         [assembly: Extension(...)] y otros atributos de ensamblado
+  SalesStartup.Startup.cs              IExtensionStartup
+  Tables/Customer.Table.cs
+  TableExtensions/CustomerLoyalty.TableExt.cs
+  Pages/CustomerList.Page.cs
+  Pages/CustomerCard.Page.cs
+  PageExtensions/CustomerCardLoyalty.PageExt.cs
+  Enums/CustomerKind.Enum.cs
+  ...
+  Translations/Contoso.Sales.es.json
+```
+
+| Objeto | Tipo base o atributo | Carpeta | Sufijo del archivo |
+| --- | --- | --- | --- |
+| Tabla | `TableEntity`, `SetupTable` (también las tablas virtuales y las opciones de un informe o diálogo) | `Tables/` | `.Table.cs` |
+| Extensión de tabla | `TableExtension<T>` | `TableExtensions/` | `.TableExt.cs` |
+| Página | `ListPage<T>`, `CardPage<T>`, `ListPartPage<T>`, `FactBoxPage<T>`, `ApiPage<T>`, `SetupPage<T>`, `WizardPage<T>`, `WorksheetPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>`, `DiagramPage<T>` | `Pages/` | `.Page.cs` |
+| Extensión de página | `PageExtension<T>`, o una clase con `[ExtendsPage]` que añade acciones | `PageExtensions/` | `.PageExt.cs` |
+| Enumerado | `enum` de C#, `ExtensibleEnum<T>` | `Enums/` | `.Enum.cs` |
+| Extensión de enumerado | `[ExtendsEnum]` | `EnumExtensions/` | `.EnumExt.cs` |
+| Role Center | `RoleCenter` | `RoleCenters/` | `.RoleCenter.cs` |
+| Widget | `CueWidget<T>`, `ChartWidget<T>`, `ListWidget<T>`, `LinksWidget`, `ValueWidget<T>` | `Widgets/` | `.Widget.cs` |
+| Informe | `ReportDefinition`, `ReportDefinition<TOptions>` | `Reports/` | `.Report.cs` |
+| Consulta | `QueryDefinition<TRow>` | `Queries/` | `.Query.cs` |
+| Fila de consulta | `QueryRow` | `Queries/` | `.QueryRow.cs` |
+| Conjunto de permisos | `PermissionSetDefinition` | `PermissionSets/` | `.PermissionSet.cs` |
+| Evento de integración | `IIntegrationEvent` (un `record`) | `Events/` | `.Event.cs` |
+| Suscriptor de eventos | Una clase con métodos `[EventSubscriber]` (eventos de tabla, de acción de página o de integración) | `EventSubscribers/` | `.EventSubscriber.cs` |
+| Trabajo | `IJob` | `Jobs/` | `.Job.cs` |
+| Instalación y actualización | `ExtensionLifecycle`; una clase de paso de actualización a la que llama | `Lifecycle/` | `.Lifecycle.cs`, `.Upgrade.cs` |
+| Interfaz | `interface` (el contrato de un servicio, la interfaz de un enumerado extensible) | `Interfaces/` | `.Interface.cs` |
+| Servicio y otro código | La implementación de un servicio o de la interfaz de un enumerado, una clase auxiliar estática | `Services/` | `.Service.cs` |
+| Arranque | `IExtensionStartup` | Raíz del proyecto | `.Startup.cs` |
+| Traducciones | `{Ensamblado}.{idioma}.json` | `Translations/` | `.es.json`, … |
+
+El archivo se llama como su clase: `CustomerCard.Page.cs` contiene `CustomerCard`. Reglas que lo acompañan:
+
+- **Las carpetas no cambian el espacio de nombres**: todas las clases se quedan en el espacio de nombres raíz del
+  proyecto (`Contoso.Sales`), así que mover un archivo de carpeta nunca rompe otra extensión ni un test que lo use.
+- **Un objeto por archivo.** Un tipo que solo existe como parte de la firma de otro objeto (por ejemplo, el `record`
+  que devuelve la interfaz de un servicio) va en el archivo de ese objeto; lo que usan otros objetos tiene su propio
+  archivo.
+- **El nombre dice lo que es**: las listas acaban en `List`, las fichas en `Card`, las partes en `Part`, los FactBoxes
+  en `FactBox`, las páginas API en `Api`, los conjuntos de permisos en `Permissions` y los trabajos en `Job`. Una
+  extensión de página se llama como la página que extiende más lo que añade (`CustomerCardFleet`).
+- `Extension.cs` se queda en la raíz con `[assembly: Extension]` y cualquier otro atributo de ensamblado
+  (`OutboundHost`, …).
+
 ## Propiedades de campo
 
 `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` y `[Secret]` (texto cifrado en la base,
@@ -522,7 +579,7 @@ fuera de la API, de Excel y del registro de cambios; ver [Campos secretos](data.
 tabla (o de una extensión de tabla). La regla la aplica la plataforma al validar el campo y al guardar desde
 cualquier camino, también desde el código de la extensión, así que no hace falta repetirla en `OnValidate`. Tabla de
 atributos, mensajes y caminos en [data.md, «Propiedades de campo»](data.md#propiedades-de-campo); muestra en
-`Acme.Customers/Customer.cs` (`No`, `CreditLimit`, `DiscountPct`, `MonthlyOrders`).
+`Acme.Customers/Tables/Customer.Table.cs` (`No`, `CreditLimit`, `DiscountPct`, `MonthlyOrders`).
 
 ## Enumerados extensibles
 
@@ -914,7 +971,7 @@ public class AccountApi : ApiPage<Account>
   `SystemModifiedAt` de la fila; sirve para leer solo lo cambiado (`$filter=lastModifiedDateTime gt …`). Si la
   página ya publica `SystemModifiedAt` (con ese nombre o con otro), no se repite. Ningún otro campo puede llamarse así
   (`DF0086`).
-- Muestra: `tests/Fixtures/Northwind.Crm/ApiPages.cs` (`accounts`, `contacts`, `opportunities` con `markWon` y `markLost`); recorrido
+- Muestra: `tests/Fixtures/Northwind.Crm/Pages/` (`AccountApi.Page.cs`, `ContactApi.Page.cs`, `OpportunityApi.Page.cs`) (`accounts`, `contacts`, `opportunities` con `markWon` y `markLost`); recorrido
   `tests/e2e/api.mjs`.
 
 ```bash
@@ -1420,7 +1477,7 @@ leer *Page Information* no se ofrece la inspección (ni el atajo ni la entrada d
 
 La página de inicio es el **Role Center** del perfil del usuario. Una extensión declara
 widgets y un Role Center que los coloca; cada usuario puede después cambiar su propia disposición (ver
-`tests/Fixtures/Acme.Customers/CustomerRoleCenter.cs` y `src/DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`).
+`tests/Fixtures/Acme.Customers/RoleCenters/SalesManagerRoleCenter.RoleCenter.cs` con sus `Widgets/` y `src/DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`).
 
 ```csharp
 [Caption("Blocked customers")]

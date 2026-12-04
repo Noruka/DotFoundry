@@ -53,8 +53,9 @@ public class CustomerSales : QueryDefinition<CustomerSalesRow>
 }
 ```
 
-La muestra completa está en `tests/Fixtures/Acme.Customers/CustomerSales.cs` (consulta, lista con drill-down, gráfico del Role
-Center y página API).
+La muestra completa está en `tests/Fixtures/Acme.Customers`: la consulta (`Queries/CustomerSales.Query.cs` y su fila
+`Queries/CustomerSalesRow.QueryRow.cs`), la lista con drill-down (`Pages/CustomerSalesList.Page.cs`), el gráfico del
+Role Center (`Widgets/SalesByYearChart.Widget.cs`) y la página API (`Pages/CustomerSalesApi.Page.cs`).
 
 ### Elementos de datos y uniones
 

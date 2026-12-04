@@ -54,8 +54,9 @@ public class CustomerSales : QueryDefinition<CustomerSalesRow>
 }
 ```
 
-The complete sample is in `tests/Fixtures/Acme.Customers/CustomerSales.cs` (query, list with drill-down, Role Center
-chart and API page).
+The complete sample is in `tests/Fixtures/Acme.Customers`: the query (`Queries/CustomerSales.Query.cs` and its row
+`Queries/CustomerSalesRow.QueryRow.cs`), the list with drill-down (`Pages/CustomerSalesList.Page.cs`), the Role Center
+chart (`Widgets/SalesByYearChart.Widget.cs`) and the API page (`Pages/CustomerSalesApi.Page.cs`).
 
 ### Data items and joins
 

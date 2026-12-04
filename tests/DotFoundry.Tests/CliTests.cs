@@ -195,7 +195,9 @@ public class CliTests
             Assert.Contains($"""Version="{DotFoundryCli.Version}" """.TrimEnd(), csproj);
             Assert.DoesNotContain("Tests", csproj);
             Assert.Contains("""[assembly: Extension("contoso.sales", Name = "Contoso Sales")]""", File.ReadAllText(Path.Combine(output, "Extension.cs")));
-            Assert.True(File.Exists(Path.Combine(output, "Item.cs")));
+            Assert.True(File.Exists(Path.Combine(output, "Tables", "Item.Table.cs")));
+            Assert.True(File.Exists(Path.Combine(output, "Pages", "ItemCard.Page.cs")));
+            Assert.True(File.Exists(Path.Combine(output, "Translations", "Contoso.Sales.es.json")));
             Assert.False(Directory.Exists(Path.Combine(output, "Contoso.Sales.Tests")));
             Assert.Contains(feed, File.ReadAllText(Path.Combine(output, "nuget.config")));
             Assert.Contains("contoso.sales.2.1.0.nupkg", File.ReadAllText(Path.Combine(output, "README.md")));
@@ -223,6 +225,8 @@ public class CliTests
             Assert.Contains("""DotFoundryPackages.Built("fabrikam-fleet")""", tests);
             Assert.DoesNotContain("Item", tests);
             Assert.False(File.Exists(Path.Combine(output, "Fabrikam.Fleet.Tests", "ItemTests.cs")));
+            Assert.False(Directory.Exists(Path.Combine(output, "Tables")));
+            Assert.False(Directory.Exists(Path.Combine(output, "Pages")));
             Assert.DoesNotContain("#if", File.ReadAllText(Path.Combine(output, "README.md")));
         }
         finally { Directory.Delete(root, true); }

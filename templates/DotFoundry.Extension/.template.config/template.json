@@ -99,7 +99,7 @@
         { "condition": "(!tests)", "exclude": [ "Acme.Template.Tests/**", "global.json" ] },
         {
           "condition": "(!sample)",
-          "exclude": [ "Item.cs", "ItemCategory.cs", "ItemPages.cs", "Translations/**", "Acme.Template.Tests/ItemTests.cs" ]
+          "exclude": [ "Tables/**", "Pages/**", "Translations/**", "Acme.Template.Tests/ItemTests.cs" ]
         }
       ]
     }

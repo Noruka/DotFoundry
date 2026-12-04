@@ -45,6 +45,13 @@ public sealed class TableRelationAttribute(Type table, string? field = null) : A
     public string? DisplayField { get; init; }
 
     /// <summary>
+    /// Whether the key is shown next to <see cref="DisplayField"/> (<c>"C0001 · Acme"</c>). False shows only the display
+    /// field, in the dropdown and in read-only values, for keys that are technical identifiers a person never needs to
+    /// see (a type name). Needs a <see cref="DisplayField"/>.
+    /// </summary>
+    public bool ShowKey { get; init; } = true;
+
+    /// <summary>
     /// What happens to these rows when the related row is deleted; by default it cannot be deleted while referenced.
     /// </summary>
     public RelationDelete OnDelete { get; init; } = RelationDelete.Restrict;

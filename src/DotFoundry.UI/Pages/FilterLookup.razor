@@ -85,12 +85,15 @@
         }
     }
 
-    /// <summary>The key and, if the table has a display field, its text: "C0001 · Acme".</summary>
+    /// <summary>
+    /// The key and, if the table has a display field, its text: "C0001 · Acme"; only the text when the relation hides the
+    /// key.
+    /// </summary>
     private BlazorBlueprint.Primitives.SelectOption<string> Option(TableEntity row)
     {
         var relation = Field.Relation!;
         var key = FieldDisplay.Text(relation.Field.GetValue(row));
-        var text = relation.DisplayField is { } display && FieldDisplay.Text(display.GetValue(row)) is { Length: > 0 } shown ? $"{key} · {shown}" : key;
+        var text = relation.DisplayField is { } display && FieldDisplay.Text(display.GetValue(row)) is { Length: > 0 } shown ? (relation.ShowKey ? $"{key} · {shown}" : shown) : key;
         return new(key, text);
     }
 }

@@ -119,16 +119,24 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
         }, cancellationToken);
 
     /// <summary>
-    /// Creates in <c>dotfoundry.profile</c> the profiles declared with <c>[Profile]</c> that do not exist yet. Existing rows
+    /// Keeps <c>dotfoundry.profile</c> in step with the installed Role Centers. Profiles whose Role Center no longer exists
+    /// (its extension was uninstalled) are deleted with their user assignments, so an environment never offers a profile
+    /// that cannot open. Then the profiles declared with <c>[Profile]</c> that do not exist yet are created; existing rows
     /// are left alone (the administrator may have changed them). Only one profile stays the default: the first that asks
     /// for it if there is none; if none asks and there is none, the first one created.
     /// </summary>
     public async Task EnsureProfilesAsync(MetadataModel model, CancellationToken cancellationToken = default)
     {
+        var installed = model.RoleCenters.Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var existing = await context.Set<Profile>().AsNoTracking().Select(p => new { p.Code, p.RoleCenter }).ToListAsync(cancellationToken);
+        var orphaned = existing.Where(p => !installed.Contains(p.RoleCenter)).Select(p => p.Code).ToList();
+        if (orphaned.Count > 0)
+            await RemoveProfilesAsync(orphaned, cancellationToken);
+
         var declared = model.RoleCenters.Where(r => r.Profile is not null).ToList();
         if (declared.Count == 0) return;
-        await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        var codes = await context.Set<Profile>().AsNoTracking().Select(p => p.Code).ToListAsync(cancellationToken);
+        var codes = existing.Select(p => p.Code).Except(orphaned).ToList();
         var missing = declared.Where(r => !codes.Contains(r.Profile!.Code.Trim().ToUpperInvariant())).ToList();
         if (missing.Count == 0) return;
 
@@ -150,4 +158,19 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
             }
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// Deletes those profiles and the users' choice of them (those users go back to the default profile). If the default
+    /// one goes, the first remaining profile becomes the default.
+    /// </summary>
+    private Task RemoveProfilesAsync(IReadOnlyList<string> codes, CancellationToken cancellationToken)
+        => UnitOfWorkScope.RunAsync(factory, async context =>
+        {
+            var profiles = await context.Set<Profile>().Where(p => codes.Contains(p.Code)).ToListAsync(cancellationToken);
+            var lostDefault = profiles.Any(p => p.IsDefault);
+            context.RemoveRange(profiles);
+            context.RemoveRange(await context.Set<UserProfile>().Where(u => codes.Contains(u.ProfileCode)).ToListAsync(cancellationToken));
+            if (lostDefault && await context.Set<Profile>().Where(p => !codes.Contains(p.Code)).OrderBy(p => p.Code).FirstOrDefaultAsync(cancellationToken) is { } next)
+                next.IsDefault = true;
+        }, cancellationToken);
 }

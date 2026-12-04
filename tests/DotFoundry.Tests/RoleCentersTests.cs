@@ -196,6 +196,45 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     }
 
     [Fact]
+    public async Task A_profile_whose_role_center_is_gone_is_removed_with_its_assignments()
+    {
+        pg.SkipIfUnavailable();
+        var service = Service;
+        await service.ResolveAsync(Alice);
+        var dave = Guid.NewGuid();
+        await UnitOfWorkScope.RunAsync(Db, context =>
+        {
+            foreach (var profile in context.Set<Profile>()) profile.IsDefault = false;
+            context.Add(new Profile { Code = "GONE", Caption = "Gone", RoleCenter = "Removed.Extension.GoneRoleCenter", IsDefault = true });
+            context.Add(new UserProfile { UserId = dave, ProfileCode = "GONE" });
+            return Task.CompletedTask;
+        });
+
+        var resolved = await service.ResolveAsync(dave);
+        Assert.False(resolved.IsAssigned);
+        var profiles = await service.ListProfilesAsync();
+        Assert.DoesNotContain(profiles, p => p.Code == "GONE");
+        Assert.Single(profiles, p => p.IsDefault);
+        Assert.False((await service.ListUserProfilesAsync()).ContainsKey(dave));
+        Assert.Equal(resolved.Profile!.Code, Assert.Single(profiles, p => p.IsDefault).Code);
+
+        // Back to the declared default for the other tests of this class.
+        await UnitOfWorkScope.RunAsync(Db, context =>
+        {
+            foreach (var profile in context.Set<Profile>()) profile.IsDefault = profile.Code == "SALES MANAGER";
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void The_role_center_of_a_profile_shows_only_its_caption()
+    {
+        var relation = Model.Table(typeof(Profile)).Fields.Single(f => f.Name == "role_center").Relation!;
+        Assert.False(relation.ShowKey);
+        Assert.Equal("caption", relation.DisplayField!.Name);
+    }
+
+    [Fact]
     public async Task Entering_the_environment_registers_the_user_once()
     {
         pg.SkipIfUnavailable();

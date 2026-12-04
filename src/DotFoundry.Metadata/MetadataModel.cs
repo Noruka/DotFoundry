@@ -669,6 +669,12 @@ public sealed record TableRelationMetadata(
     /// <summary>Which rows of <see cref="Table"/> can be selected (<see cref="TableRelationAttribute.Filter"/>); empty means all.</summary>
     public IReadOnlyList<RelationCondition> Filters { get; init; } = [];
 
+    /// <summary>
+    /// Whether the key is shown next to the display field (<see cref="TableRelationAttribute.ShowKey"/>); false only when
+    /// there is a display field.
+    /// </summary>
+    public bool ShowKey { get; init; } = true;
+
     /// <summary>Whether the relation is one of several or has <c>When</c>: it has no foreign key and the framework checks it.</summary>
     public bool IsConditional { get; init; }
 

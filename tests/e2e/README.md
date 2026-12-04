@@ -33,8 +33,9 @@ console error or 4xx/5xx response.
 - `rolecenter.mjs`: Role Center home. Cues with figures; a cue and a chart segment open the filtered list as a layer;
   a row of the summary list opens its card; edit mode removes and adds widgets and saves the layout per user; the
   default is restored and the profile is switched.
-- `profiles.mjs`: profiles. The profile card picks its Role Center from a dropdown of the installed Role Centers
-  (Acme and Northwind included); the development administrator, platform staff and not a member, is on the Users page
+- `profiles.mjs`: profiles. A profile whose Role Center is not installed (seeded with psql) is gone once home loads;
+  the profile list and card show Role Centers by caption only; the profile card picks its Role Center from a dropdown
+  of the installed Role Centers (Acme and Northwind included); the development administrator, platform staff and not a member, is on the Users page
   because they entered the environment; a profile chosen in "My settings" opens its Role Center at home and shows on the
   user card, which changes it back (leaves profiles and the administrator's profile as they were).
 - `parts.mjs`: side panes and parts. Filter pane with its syntax, FactBoxes that follow the selected row and collapse,

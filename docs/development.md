@@ -93,6 +93,13 @@ The full rules are in [`CLAUDE.md`](../CLAUDE.md). The main ones:
 
 - CI on GitHub (2026-12-04, when the code was opened): every PR and every push to `master` builds, runs the tests and packs (see "Repository quality and security"). Tests are still run locally before pushing; the `tests/e2e` walkthroughs do not run in CI.
 - Large developments go in **a single PR** against `master`.
+- Release notes (2026-12-04): there is no changelog to edit in pull requests; each GitHub release generates its notes
+  from the merged PRs, grouped by label (`.github/release.yml`). The PR title is the line in the notes, so it is a clear
+  English summary for whoever upgrades ("Add …", "Fix …"), and each PR gets one category label: `breaking-change` (the
+  description says what an extension or instance has to change), `security`, `enhancement`, `bug`, `documentation`,
+  `dependencies`, or `ignore-for-release` for version bumps. `.github/workflows/pr-labels.yml` labels a new PR that has
+  none from its title or its files (only docs: `documentation`; "Fix…": `bug`; "Add…", "Support…", "Allow…", "Show…",
+  "Let…": `enhancement`); check the labels before releasing. `CHANGELOG.md` is frozen at 0.1.1.
 - Deployment is not automatic on merge: the project's instance is redeployed on Coolify when needed
   ([deployment.md](deployment.md)); each self-hosted instance is updated by hand ([self-hosting.md](self-hosting.md)).
 - Outside contributions: [CONTRIBUTING.md](../CONTRIBUTING.md); security issues, [SECURITY.md](../SECURITY.md).
@@ -146,9 +153,10 @@ and recreate it on the fixed `master`) or another version published.
 
 1. Bump `DotFoundryVersion` in `Directory.Build.props` and the `defaultValue` of `dotfoundryVersion` in
    `templates/DotFoundry.Extension/.template.config/template.json` (packing the template fails if they do not match), in a PR.
-   In the same PR, `CHANGELOG.md`: the *Unreleased* content moves to a section with the version and date, and its comparison
-   link is added at the end.
-2. Once merged, tag `master`: `git tag v0.2.0 && git push origin v0.2.0`.
+   Label this PR `ignore-for-release`. Check that the PRs merged since the last version have their category label.
+2. Once merged, create the release on GitHub (*Releases → Draft a new release*, new tag `v0.2.0` on `master`,
+   *Generate release notes*, edit the notes if needed and publish), or just tag `master`:
+   `git tag v0.2.0 && git push origin v0.2.0`. Either way `publish.yml` runs and the release has the generated notes.
 3. When the packages are on nuget.org (a few minutes after pushing them), in DotFoundry-samples bump `DotFoundryVersion`
    and copy the changes from `tests/Fixtures/`; in DotFoundry-extension-template, if the template changed, regenerate it with
    `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` and keep `README.md` (its header), `rename.sh`,
@@ -200,7 +208,7 @@ Scorecard):
 | Dependencies | `.github/dependabot.yml` | Weekly PRs for NuGet (grouped by family), actions and Docker. It does not propose new major versions of the `Microsoft.*` and `Npgsql*` packages or of the images (.NET 11, PostgreSQL 19): moving to a new major is a planned migration. PDFsharp-MigraDoc stays on 6.2.x (6.5 is AGPL), the Dynasoft Hub SDK is updated by hand in `packages/hub`, and the pinned `System.Security.Cryptography.*` packages belong to the OpenIddict group, which sets their minimum version. The `Dockerfile` base images are pinned by digest and Dependabot proposes the new one every week. |
 | Actions | all workflows | Pinned by SHA with the version in a comment (Dependabot updates them); read-only permissions by default and write permissions only in the job that needs them; `persist-credentials: false` on checkout; no secret interpolated inside a `run`. |
 | Community | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/CODEOWNERS` | Vulnerabilities through GitHub private reporting; questions in Discussions. |
-| Changes per version | `CHANGELOG.md` and `.github/release.yml` | The CHANGELOG has what affects whoever uses the SDK or runs an instance; the generated notes of each GitHub release group the PRs by label. |
+| Changes per version | `.github/release.yml`, `.github/workflows/pr-labels.yml` | The notes of each GitHub release are generated from the merged PRs, grouped by label (see "Workflow"). `CHANGELOG.md` keeps only 0.1.0 and 0.1.1. |
 
 The DotFoundry-samples and DotFoundry-extension-template repositories have their own `ci.yml` (they build and test against
 the published package) and their `dependabot.yml`. In the template repository, all of `.github/` is copied to the repositories
@@ -241,7 +249,7 @@ Which document each change touches:
 | Testing kit for extensions (`DotFoundry.Testing`) | [extension-testing.md](extension-testing.md) |
 | Decision that changes a rule | `CLAUDE.md`, with a date, and the area's document |
 | Roadmap milestone | [`README.md`](../README.md) |
-| Change that breaks the SDK or something an instance user notices | `CHANGELOG.md`, *Unreleased* section |
+| Change that breaks the SDK or something an instance user notices | The PR title and description (they become the release notes) and the `breaking-change` label |
 | New sample extension, or a gap in the sample list that the framework now covers | [samples.md](samples.md) |
 
 Languages (2026-12-04): the documentation is written in English in `docs/` and in Spanish in `docs/es/`, in the same PR.

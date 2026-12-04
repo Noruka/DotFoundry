@@ -1,0 +1,42 @@
+# Gives a release-notes category to pull requests opened without a label (see .github/release.yml): only
+# documentation changed -> documentation; title starting with "Fix" -> bug; "Add", "Support", "Allow", "Show" or
+# "Let" -> enhancement. Anything else stays unlabeled ("Other changes") until a maintainer labels it.
+# pull_request_target so it can label pull requests from forks; it never checks out or runs their code.
+name: Label pull request
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Label pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write   # add the label
+    steps:
+      - name: Add a release-notes label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: |
+          if [ "$(jq 'length' <<< "$LABELS")" != "0" ]; then exit 0; fi
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files?per_page=100" --jq '.[].filename')
+          label=""
+          if ! grep -qvE '^docs/|\.md$' <<< "$files"; then
+            label=documentation
+          else
+            case "$TITLE" in
+              Fix*) label=bug ;;
+              Add*|Support*|Allow*|Show*|Let*) label=enhancement ;;
+            esac
+          fi
+          if [ -n "$label" ]; then
+            gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$label" > /dev/null
+          fi

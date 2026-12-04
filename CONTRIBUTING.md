@@ -51,5 +51,6 @@ The full rules are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md). The on
 - By submitting a pull request you agree that your contribution is published under the project's MPL-2.0 license (or
   MIT-0 if it is in `templates/` or `tests/Fixtures/`).
 - Do not include secrets, real connection strings or customer data.
-- A change that breaks the SDK for existing extensions adds a line to [CHANGELOG.md](CHANGELOG.md) under
-  *Unreleased*, saying what an extension has to change.
+- The release notes are generated from the merged pull requests, so the title is the line readers will see: write it as
+  a short summary of the change for whoever upgrades ("Add …", "Fix …"). A change that breaks the SDK for existing
+  extensions says in the description what an extension has to change; a maintainer labels it `breaking-change`.

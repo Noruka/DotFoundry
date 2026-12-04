@@ -15,6 +15,7 @@
     "auth": "node auth.mjs",
     "parts": "node parts.mjs",
     "environments": "node environments.mjs",
+    "company-picker": "node company-picker.mjs",
     "components": "node components.mjs",
     "extensibility": "node extensibility.mjs",
     "actionbar": "node actionbar.mjs",

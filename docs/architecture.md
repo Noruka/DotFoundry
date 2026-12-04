@@ -21,7 +21,8 @@ packages and the `dotnet netforge` command). The `DotFoundry.*` packages were fr
   `dotfoundry_control`, `dotfoundry_security` and `dotfoundry_env_*`. No compatibility with the old names: production
   starts from scratch ([deployment](deployment.md)).
 - Whoever builds their app with DotFoundry puts their name and icon in the header and in the browser tab with `DotFoundry:Branding`
-  ([UI](ui.md#theme-and-branding)); "Made with DotFoundry" stays in the footer.
+  ([UI](ui.md#theme-and-branding)), and platform staff can change them and the theme colors in the Admin center
+  ([Branding](ui.md#branding-from-the-admin-center)); "Made with DotFoundry" stays in the footer.
 - The extension wizard is the `DotFoundry.Tool` tool, with the `dotnet dotfoundry new` command, and the template
   is `dotfoundry-extension`. `dotnet foundry` was dropped because "Foundry" is already used by other products and packages.
 - The default theme is *Ember* (in English, like the rest of the names) with the Inter font.

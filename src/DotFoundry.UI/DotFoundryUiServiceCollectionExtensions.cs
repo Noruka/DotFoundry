@@ -29,8 +29,8 @@ public static class DotFoundryUiServiceCollectionExtensions
         services.AddScoped<PageInspection>();
         // Public pages: per-IP limits and each circuit's visitor address.
         PublicPages.AddTo(services);
-        // The application brand (header name and icon).
-        services.AddOptions<BrandingOptions>().BindConfiguration(BrandingOptions.Section);
+        // The brand icon must exist in the Lucide set the shell draws.
+        services.AddSingleton<DotFoundry.Runtime.Branding.IIconCatalog, Branding.LucideIconCatalog>();
         services.AddScoped<VisitorAddress>();
         // Embedded page links: an API client requests them and EmbeddedPageHost redeems them.
         services.AddScoped<EmbedLinks>();

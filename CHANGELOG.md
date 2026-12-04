@@ -11,9 +11,15 @@ what an extension has to do. The full list of merged pull requests is in each
 ### Added
 
 - A test fails when a platform UI text has no Spanish translation.
+- *Branding* page in the Admin center (platform staff): app name, subtitle, icon, tab icon and theme colors (primary
+  color for light and dark mode, plus any theme variable pasted from a shadcn/ui theme generator) for the whole
+  instance, without redeploying. Empty fields keep `DotFoundry:Branding`. New control plane table
+  `dotfoundry_control.instance_branding` and error codes `DF0400`–`DF0401`.
 
 ### Changed
 
+- `BrandingOptions` moved from `DotFoundry.UI.Services` to `DotFoundry.Runtime.Branding`; the shell reads the branding in
+  effect from `InstanceBrandingService`. The `DotFoundry:Branding` configuration keys do not change.
 - The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included.
 - Users can change their profile in "My settings" as well as on the home page; administrators still set it on the user
   card.
@@ -26,6 +32,11 @@ what an extension has to do. The full list of merged pull requests is in each
 - The footer of the application shell shows the platform version next to "Made with DotFoundry".
 
 ### Fixed
+
+- The authenticator app issuer for two-step verification read `DotFoundry:Branding:Name`, which does not exist, so it
+  always said "DotFoundry"; it now uses the app name in effect.
+- A card action that could not save pending changes first (a rejected value) stopped without showing why; the card now
+  shows the error.
 
 - The circuit reconnection notice ("Reconnecting", "Could not reconnect"...) appeared in English with the UI in
   Spanish.

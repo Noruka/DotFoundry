@@ -17,6 +17,10 @@ console error or 4xx/5xx response.
 - `extensions.mjs` (with `PKG=` pointing at the package): lifecycle of an installable extension from the *Extensions*
   page (opened from Ctrl+K, no "System" group; `/system/extensions` redirects): upload the `.nupkg`, wait for the
   Hangfire validation, install, create a row in the newly loaded table, uninstall and reinstall keeping the data.
+- `branding.mjs`: the Admin center *Branding* page. A Lucide icon that does not exist and theme variables outside
+  `:root`/`.dark` are rejected when Apply saves; app name, icon, primary color (from the color picker) and a pasted
+  variable reach the admin center, the environment header, the drawn tab icon (versioned address) and dark mode;
+  *Reset to defaults* empties everything. Screenshots `branding-*`.
 - `theme.mjs`: light and dark theme on home, the Ctrl+K palette, list, card and extensions; also checks that the
   Command has an opaque background.
 - `stack.mjs`: URL navigation. A row's card has a readable address (`/customers/C001`); browser back and "Back" return

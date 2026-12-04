@@ -41,7 +41,8 @@ quien quiera otro aspecto cambia las variables. La fuente es **Inter** (licencia
 informes.
 
 La cabecera, la pantalla de inicio de sesión, las páginas públicas y el título de la pestaña enseñan la marca de la app
-(`Services/BrandingOptions`, sección `DotFoundry:Branding`):
+(`DotFoundry.Runtime.Branding.BrandingOptions`, sección `DotFoundry:Branding`). El personal de la plataforma puede
+cambiar cada valor, y los colores del tema, desde el Admin center (ver [Marca desde el Admin center](#marca-desde-el-admin-center)):
 
 | Clave | Por defecto | Qué hace |
 | --- | --- | --- |
@@ -57,12 +58,40 @@ La cabecera, la pantalla de inicio de sesión, las páginas públicas y el títu
 `/favicon.svg` dibuja el icono de `Icon` en `IconForeground` sobre un cuadrado redondeado de `IconBackground`, el mismo
 dibujo que la cabecera, así que cambiar el icono o los colores de la marca cambia también la pestaña. Para los navegadores
 que no leen SVG vienen hechos `wwwroot/favicon/favicon.ico` (16, 32 y 48 px) y `apple-touch-icon.png` (180 px, sin
-redondear: iOS recorta), solo con el icono por defecto (`BrandingOptions.UsesDefaultIcon`): con otro icono o colores no se
+redondear: iOS recorta), solo con el icono por defecto (`EffectiveBranding.UsesDefaultIcon`): con otro icono o colores no se
 anuncian, `/favicon.ico` pasa al SVG y `/apple-touch-icon.png` no existe salvo que se configure `AppleTouchIcon`. Con
 `Favicon` se usa solo ese archivo y las tres direcciones llevan a él. `FaviconLinks` pinta los `<link>` en el `<head>` de
 `App.razor` con barra delante (la `<base>` es el prefijo del entorno), y las tres direcciones son anónimas. Si cambia el
 dibujo por defecto, se regeneran los archivos de `wwwroot/favicon` (la prueba `FaviconTests` comprueba que el SVG copiado
 coincide con el dibujado).
+
+#### Marca desde el Admin center
+
+*Branding* (`/admin/branding`, `PlatformBrandingCard` sobre la tabla virtual `PlatformBranding`; 04/12/2026) permite al
+personal de la plataforma (superadministradores y técnicos; los propietarios no la ven) cambiar el aspecto de toda la
+instancia sin volver a desplegar. Se guarda en el plano de control (`dotfoundry_control.instance_branding`, una tabla de
+configuración) y cada campo vacío mantiene la configuración del host, que la ficha enseña al lado:
+
+| Campo | Qué hace |
+| --- | --- |
+| App name, Subtitle, Hide subtitle | Sustituyen `AppName` y `Subtitle`; *Hide subtitle* enseña solo el nombre |
+| Icon | Nombre de un icono de Lucide; tiene que existir (`DF0400`) |
+| Icon background, Icon color | Los colores del icono dibujado de la pestaña (`#rrggbb`). Vacíos: el color principal y blanco o casi negro, el que más contraste |
+| Tab icon file | Como `Favicon`: un archivo del host (`/brand/icon.svg`) o una dirección `https` |
+| Primary color, Primary color (dark mode) | `#rrggbb`. Ponen `--primary`, `--ring`, `--sidebar-primary`, `--sidebar-ring` y `--chart-1`, con `--primary-foreground` blanco o casi negro según el contraste. Sin el oscuro, el claro vale para los dos modos |
+| Theme variables | Cualquier otra variable del tema, pegada en el formato de los generadores de temas de shadcn/ui (tweakcn): bloques `:root { --nombre: valor; }` y `.dark { … }`. Van después del color principal. `--radius` no tiene efecto: el servicio de temas de Blazor Blueprint lo escribe en `<html>` |
+
+`InstanceBrandingService` (singleton) compone la marca vigente (`EffectiveBranding`): configuración y, encima, lo del
+Admin center. La guarda en memoria y la vuelve a leer cada minuto, así que las demás réplicas del host también recogen
+un cambio. Los layouts, el icono de la pestaña y el emisor del autenticador la leen de ahí. El tema viaja en
+`/branding/theme.css` (anónima), enlazada por `Branding/ThemeLink` justo después de `theme.css` solo cuando hay
+variables; sus reglas no están en una capa CSS, así que ganan al tema de serie. Su dirección y la del icono dibujado
+llevan la versión de la marca (`?v=`), así que los navegadores las vuelven a pedir tras un cambio. *Apply* recarga la
+página; los demás usuarios ven el cambio al abrir o recargar una página. *Reset to defaults* vacía todos los campos.
+
+Solo se aceptan propiedades personalizadas con valores simples (`ThemeVariables.Parse`): un nombre `--a-z0-9` y un valor
+de letras, dígitos, espacios y `# % . , ( ) / + * - ' "`, sin `url(` (`DF0401`). Otros selectores, reglas o
+declaraciones se rechazan y los bloques `@theme` se saltan, así que la hoja solo puede cambiar variables del tema.
 
 El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoundry»). En el shell de la aplicación
 (`MainLayout`, usuarios con sesión) le sigue la versión de la plataforma (la de `DotFoundry.Sdk`, `DotFoundryVersion`, p. ej.

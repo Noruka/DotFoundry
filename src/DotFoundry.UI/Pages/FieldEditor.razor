@@ -153,8 +153,20 @@
                         AddTrigger="TagInputTrigger.Enter | TagInputTrigger.Comma | TagInputTrigger.Blur" Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Add…"))" id="@_id" />
             break;
         case FieldControl.Color:
-            <div id="@_id" data-control="color">
+            @* The picker always shows a color; an optional field without one says so and one with a color can be emptied. *@
+            <div id="@_id" data-control="color" class="flex items-center gap-2">
                 <BbColorPicker Value="@(Value is string hex && hex.StartsWith('#') ? hex : "#000000")" ValueChanged="@(v => ChangeAsync(v))" Format="ColorFormat.Hex" Disabled="@_readOnly" Required="@Field.IsRequired" />
+                @if (!Field.IsRequired && Value is not string { Length: > 0 })
+                {
+                    <BbTypographyMuted data-color-empty>@T("Not set")</BbTypographyMuted>
+                }
+                else if (!Field.IsRequired && !_readOnly)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" data-action="clear-color">
+                        <LucideIcon Name="x" Size="16" />
+                        @T("Clear")
+                    </BbButton>
+                }
             </div>
             break;
         case FieldControl.Masked:

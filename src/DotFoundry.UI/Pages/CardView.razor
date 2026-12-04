@@ -763,7 +763,10 @@ else
     private async Task<bool> SaveBeforeActionAsync()
     {
         if (IsNew) return true;
-        return await FlushAsync();
+        if (await FlushAsync()) return true;
+        // The action bar called this, not a card event: the rejected save must render its error here.
+        StateHasChanged();
+        return false;
     }
 
     /// <summary>After an action, the row is read again: the action may have changed it.</summary>

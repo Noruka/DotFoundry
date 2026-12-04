@@ -138,7 +138,9 @@ saltar varias.
 - **Archivos en S3.** Para no depender del disco del servidor, `Storage__Provider=S3` con cualquier servicio compatible
   (ver [deployment.md](deployment.md#archivos-disco-local-o-s3)).
 - **Marca.** Nombre, icono y colores de la cabecera y de la pestaña salen de `DotFoundry__Branding__*` (ver
-  [deployment.md](deployment.md#variables-de-entorno) e [ui.md](ui.md)).
+  [deployment.md](deployment.md#variables-de-entorno) e [ui.md](ui.md)). El personal de la plataforma también puede
+  cambiarlos, y los colores del tema, en la página *Branding* del Admin center sin volver a desplegar
+  ([ui.md](ui.md#marca-desde-el-admin-center)).
 
 ## Licencia: qué te pide la MPL-2.0
 

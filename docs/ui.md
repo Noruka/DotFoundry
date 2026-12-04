@@ -41,7 +41,8 @@ anyone who wants another look changes the variables. The font is **Inter** (OFL 
 embed.
 
 The header, the sign-in screen, the public pages and the tab title show the app branding
-(`Services/BrandingOptions`, section `DotFoundry:Branding`):
+(`DotFoundry.Runtime.Branding.BrandingOptions`, section `DotFoundry:Branding`). Platform staff can override each value,
+and the theme colors, from the Admin center (see [Branding from the Admin center](#branding-from-the-admin-center)):
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -57,12 +58,40 @@ The header, the sign-in screen, the public pages and the tab title show the app 
 `/favicon.svg` draws the `Icon` icon in `IconForeground` over a rounded square of `IconBackground`, the same
 drawing as the header, so changing the brand icon or colors also changes the tab. For browsers
 that do not read SVG, `wwwroot/favicon/favicon.ico` (16, 32 and 48 px) and `apple-touch-icon.png` (180 px, not
-rounded: iOS crops it) are prebuilt, only for the default icon (`BrandingOptions.UsesDefaultIcon`): with another icon or colors they are not
+rounded: iOS crops it) are prebuilt, only for the default icon (`EffectiveBranding.UsesDefaultIcon`): with another icon or colors they are not
 announced, `/favicon.ico` points to the SVG and `/apple-touch-icon.png` does not exist unless `AppleTouchIcon` is configured. With
 `Favicon`, only that file is used and the three addresses lead to it. `FaviconLinks` renders the `<link>` tags in the `<head>` of
 `App.razor` with a leading slash (the `<base>` is the environment prefix), and the three addresses are anonymous. If the
 default drawing changes, the files in `wwwroot/favicon` are regenerated (the `FaviconTests` test checks that the copied SVG
 matches the drawn one).
+
+#### Branding from the Admin center
+
+*Branding* (`/admin/branding`, `PlatformBrandingCard` over the virtual table `PlatformBranding`; 2026-12-04) lets platform
+staff (super administrators and technicians; owners do not see it) change the look of the whole instance without
+redeploying. It is stored in the control plane (`dotfoundry_control.instance_branding`, a setup table) and every empty
+field keeps the host configuration, which the card shows next to it:
+
+| Field | What it does |
+| --- | --- |
+| App name, Subtitle, Hide subtitle | Replace `AppName` and `Subtitle`; *Hide subtitle* shows only the name |
+| Icon | A Lucide icon name; it must exist (`DF0400`) |
+| Icon background, Icon color | The colors of the drawn tab icon (`#rrggbb`). Empty: the primary color and white or near-black, whichever contrasts more |
+| Tab icon file | Like `Favicon`: a file of the host (`/brand/icon.svg`) or an `https` address |
+| Primary color, Primary color (dark mode) | `#rrggbb`. They set `--primary`, `--ring`, `--sidebar-primary`, `--sidebar-ring` and `--chart-1`, with `--primary-foreground` white or near-black by contrast. Without the dark one, the light one is used in both modes |
+| Theme variables | Any other theme variable, pasted in the format of shadcn/ui theme generators (tweakcn): `:root { --name: value; }` and `.dark { … }` blocks. They go after the primary color. `--radius` has no effect: Blazor Blueprint's theme service writes it on `<html>` |
+
+`InstanceBrandingService` (singleton) composes the branding in effect (`EffectiveBranding`): configuration, then the
+Admin center settings. It caches it and reads it again every minute, so other replicas of the host pick up a change.
+The layouts, the tab icon and the authenticator issuer read it from there. The theme travels in
+`/branding/theme.css` (anonymous), linked by `Branding/ThemeLink` right after `theme.css` only when there are variables;
+its rules are not in a CSS layer, so they win over the built-in theme. Its address and the drawn icon's carry the
+branding version (`?v=`), so browsers fetch them again after a change. *Apply* reloads the page; other users see the
+change when they open or reload a page. *Reset to defaults* empties every field.
+
+Only custom properties with plain values are accepted (`ThemeVariables.Parse`): a name `--a-z0-9`, and a value made of
+letters, digits, spaces and `# % . , ( ) / + * - ' "`, without `url(` (`DF0401`). Other selectors, rules or
+declarations are rejected and `@theme` blocks are skipped, so the stylesheet can only change theme variables.
 
 The footer of the three layouts says "Made with DotFoundry". In the application shell (`MainLayout`, signed-in users) it is
 followed by the platform version (the `DotFoundry.Sdk` version, `DotFoundryVersion`, e.g. "Made with DotFoundry 0.1.1");

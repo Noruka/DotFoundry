@@ -763,7 +763,30 @@ else
     private async Task<bool> SaveBeforeActionAsync()
     {
         if (IsNew) return true;
-        return await FlushAsync();
+        var hadPending = _dirty;
+        if (!await FlushAsync()) return false;
+        if (hadPending) await LeavePromptRenderedAsync();
+        return true;
+    }
+
+    private TaskCompletionSource? _rendered;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        _rendered?.TrySetResult();
+        _rendered = null;
+    }
+
+    /// <summary>
+    /// Waits until the browser has the render without pending changes. NavigationLock arms and disarms the browser's
+    /// leave prompt only after a render reaches the browser, so an action that reloads the page right after saving
+    /// (Hyperlink) would still get the prompt.
+    /// </summary>
+    private async Task LeavePromptRenderedAsync()
+    {
+        var rendered = _rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        StateHasChanged();
+        await Task.WhenAny(rendered.Task, Task.Delay(2000));
     }
 
     /// <summary>After an action, the row is read again: the action may have changed it.</summary>

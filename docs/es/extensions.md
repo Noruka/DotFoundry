@@ -43,7 +43,9 @@ el error queda bajo el campo y lo escrito no se pierde. El registro se **escribe
 Si no se puede escribir (un gancho lo rechaza, alguien cambió la fila), el motivo se enseña y no se sale ni sigue la
 subpágina; salir otra vez sin cambiar nada descarta lo pendiente. Un indicador junto al título dice *Unsaved changes*,
 *Saving…*, *Saved* o *Not saved* (con error). Recargar o cerrar la pestaña con cambios sin escribir hace que el navegador
-pregunte antes (`NavigationLock`): una recarga completa no pasa por la app y perdería lo pendiente.
+pregunte antes (`NavigationLock`): una recarga completa no pasa por la app y perdería lo pendiente. Una acción que
+recarga la página (`Hyperlink` a una dirección de este sitio) escribe antes lo pendiente y espera a que el navegador
+desarme ese aviso, así que no pregunta.
 
 Una fila nueva se **inserta en cuanto su clave está completa** (al salir del campo clave, el comportamiento por
 defecto) y la dirección pasa a la de la fila sin desmontar la ficha; si la inserción falla (una relación sin valor, un gancho),

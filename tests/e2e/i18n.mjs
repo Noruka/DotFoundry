@@ -21,8 +21,10 @@ let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png`, fullPage: true });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 // "My settings" is a card: language and region are relations with a searchable dropdown that stay on the record once
-// picked; "Apply" writes them (an action saves first) and reloads the app with them. Picking the already selected option
-// clears it (back to the browser's).
+// picked; "Apply" writes them (an action saves first) and reloads the same page with them, without the browser's leave
+// prompt. Picking the already selected option clears it (back to the browser's).
+const leavePrompts = [];
+page.on('dialog', async d => { leavePrompts.push(d.type()); await d.accept(); });
 const choose = async (label, search, option) => {
   await page.getByRole('combobox', { name: label, exact: true }).click();
   await page.getByPlaceholder(/Search…|Buscar…/).fill(search);
@@ -41,10 +43,11 @@ try {
     await choose('Region', 'es-ES', /España/);
     await page.waitForFunction(() => /1\.234\.567,89/.test(document.querySelector('#field-Example')?.value ?? ''));
     await page.locator('[data-page-action="Apply"]').click();
-    // "Apply" reloads the app from home, now in Spanish.
+    // "Apply" reloads "My settings" itself, now in Spanish.
     await page.waitForFunction(() => document.documentElement.lang === 'es', null, { timeout: 15000 });
-    await page.goto(env + '/my-settings');
     await page.getByRole('heading', { name: 'Mi configuración', level: 1 }).waitFor({ timeout: 15000 });
+    if (!page.url().endsWith('/my-settings')) throw new Error('Apply left the page: ' + page.url());
+    if (leavePrompts.length) throw new Error('leave prompt: ' + leavePrompts.join());
     const saved = psql(`select coalesce("Language", '') || '|' || coalesce("Region", '') from dotfoundry_security."user" where "Email" = '${admin.email}'`);
     if (saved !== 'es|es-ES') throw new Error('saved ' + saved);
     if (await page.locator('html').getAttribute('lang') !== 'es') throw new Error('html lang');
@@ -101,6 +104,8 @@ try {
     await choose('Región', 'es-ES', /España/);
     await page.locator('[data-page-action="Apply"]').click();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    await page.getByRole('heading', { name: 'My settings', level: 1 }).waitFor({ timeout: 15000 });
+    if (leavePrompts.length) throw new Error('leave prompt: ' + leavePrompts.join());
     const saved = psql(`select coalesce("Language", '') || '|' || coalesce("Region", '') from dotfoundry_security."user" where "Email" = '${admin.email}'`);
     if (saved !== '|') throw new Error('saved ' + saved);
   });

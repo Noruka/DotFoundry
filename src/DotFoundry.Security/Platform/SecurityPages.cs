@@ -405,7 +405,7 @@ public class CenterUserRolePart : ListPartPage<CenterUserRole>
 // ---- My settings ----
 
 /// <summary>
-/// "My settings": the language and region of whoever opens it. "Apply" reloads the application with them.
+/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("My settings")]
 public class UserSettingsCard : SetupPage<UserSettings>
@@ -433,7 +433,7 @@ public class UserSettingsCard : SetupPage<UserSettings>
     }
 
     [PageAction("Apply", Icon = "check", Promoted = true, Tooltip = "Reload the application with the saved language and region.")]
-    public void Apply(ActionContext<UserSettings> context) => context.Hyperlink(UserCultures.Path + "?returnUrl=" + Uri.EscapeDataString("/"));
+    public void Apply(ActionContext<UserSettings> context) => context.Hyperlink(UserCultures.Path);
 
     [PageAction("Set up two-step verification", Icon = "smartphone", Visible = nameof(CanSetUp), Group = "Two-step verification",
         Tooltip = "Shows a QR code to add this account to an authenticator app.")]

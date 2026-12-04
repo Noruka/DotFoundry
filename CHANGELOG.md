@@ -32,6 +32,8 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ### Fixed
 
+- "Apply" in "My settings" reloads "My settings" itself instead of going home, and an action that reloads the page
+  after saving pending changes no longer makes the browser ask whether to leave the page.
 - The circuit reconnection notice ("Reconnecting", "Could not reconnect"...) appeared in English with the UI in
   Spanish.
 - The Platform Administrator home page hid the *Failed emails* and *Job queue errors* cues behind the latest packages

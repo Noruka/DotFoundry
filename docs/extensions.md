@@ -43,7 +43,9 @@ the error stays under the field and what you typed is not lost. The record is **
 If it cannot be written (a hook rejects it, someone changed the row), the reason is shown and you neither leave nor continue to the
 part; leaving again without changing anything discards what is pending. An indicator next to the title says *Unsaved changes*,
 *Saving…*, *Saved* or *Not saved* (with an error). Reloading or closing the tab with unwritten changes makes the browser
-ask first (`NavigationLock`): a full reload does not go through the app and would lose what is pending.
+ask first (`NavigationLock`): a full reload does not go through the app and would lose what is pending. An action that
+reloads the page (`Hyperlink` to an address of this site) writes what is pending first and waits for the browser to
+disarm that prompt, so it does not ask.
 
 A new row is **inserted as soon as its key is complete** (when leaving the key field, the default
 behavior) and the address changes to the row's without unmounting the card; if the insert fails (a relation without a value, a hook),

@@ -26,7 +26,7 @@ A framework for building business applications in C# and .NET 10, based on table
 | [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) | Sample extensions (Acme, Fabrikam and five Northwind SaaS apps) built only on the NuGet packages |
 | [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template) | GitHub template repository to start a new extension |
 
-Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); to report a security issue, see [SECURITY.md](SECURITY.md). Changes between versions are in [CHANGELOG.md](CHANGELOG.md); contributors follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); to report a security issue, see [SECURITY.md](SECURITY.md). Changes between versions are in the [GitHub releases](https://github.com/Noruka/DotFoundry/releases); contributors follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Getting started
 

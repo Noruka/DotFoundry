@@ -1192,7 +1192,7 @@ public static partial class MetadataCompiler
         }
 
         // The constraint name identifies the relation in PostgreSQL errors (a missing key, a blocked delete).
-        return new TableRelationMetadata(related, target, display, attribute.OnDelete, constraint);
+        return new TableRelationMetadata(related, target, display, attribute.OnDelete, constraint) { ShowKey = attribute.ShowKey || display is null };
     }
 
     private static FlowFieldMetadata? CompileFlow(TableMetadata table, FieldMetadata field, FlowFieldAttribute attribute, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, string name)

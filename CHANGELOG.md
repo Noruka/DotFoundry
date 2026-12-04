@@ -10,11 +10,16 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ### Added
 
+- `TableRelation(ShowKey = false)` shows only the display field in the dropdown and in read-only values, for relations
+  whose key is a technical identifier.
 - A test fails when a platform UI text has no Spanish translation.
 
 ### Changed
 
-- The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included.
+- The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included; the
+  dropdown and the profile list show the Role Center's caption, not its type name.
+- Profiles whose Role Center is no longer installed are deleted (users who had chosen one go back to the default
+  profile). Instances that once had the sample extensions lose their leftover sample profiles.
 - Users can change their profile in "My settings" as well as on the home page; administrators still set it on the user
   card.
 - Everyone who enters an environment, platform staff included, now appears on its Users page (new system table

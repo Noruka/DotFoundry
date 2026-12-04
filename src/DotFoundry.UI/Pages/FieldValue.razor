@@ -1,5 +1,6 @@
 @using BlazorBlueprint.Primitives.Barcode
 @using DotFoundry.UI.Services
+@inject RelationTexts RelationTexts
 
 @*
     A read-only value rendered with the Blueprint component matching its control: styled badge, progress bar, stars,
@@ -130,6 +131,14 @@
         // The layout caption in the user's language: looked up in the table's assembly and, failing that, in
         // everything loaded.
         _caption = Layout.Caption is { } caption ? Of(Field.Owner.ClrType.Assembly, caption) : Field.Caption;
+    }
+
+    /// <summary>A relation that hides its key shows the related row's text (the stored value until it arrives).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_control != FieldControl.Text && _control != FieldControl.Lookup && _control != FieldControl.Default) return;
+        if (RelationTexts.Applies(Field) && await RelationTexts.TextAsync(Field, _value) is { } text)
+            _text = text;
     }
 
     /// <summary>

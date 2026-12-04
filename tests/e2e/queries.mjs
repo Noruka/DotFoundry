@@ -1,8 +1,7 @@
-// Consultas declarativas (03/12/2026, punto 3.5 del repaso): con las muestras instaladas (install-samples.mjs), la lista
-// «Customer Sales» de Acme suma las facturas de cada cliente por año en una consulta. Se filtra por año en la dirección, se
-// ordena por importe, no ofrece New, Edit list ni Delete, una fila lleva a las facturas del cliente (drill-down) y el
-// gráfico «Sales by year» del Role Center del gestor de ventas sale sobre la consulta. Crea y borra sus propios clientes y
-// facturas; capturas queries-*.png en claro y oscuro.
+// Declarative queries: with the samples installed (install-samples.mjs), Acme's "Customer Sales" list sums each
+// customer's invoices per year in a query. It filters by year in the URL, sorts by amount, offers no New, Edit list or
+// Delete, a row drills down to the customer's invoices, and the sales manager's Role Center chart "Sales by year" is
+// built on the query. Creates and deletes its own customers and invoices; screenshots queries-*.png in light and dark.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -30,7 +29,7 @@ for (const dark of [false, true]) {
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
-  // Las filas de datos (las que tienen casilla): la de «filtros activos» también es una fila del cuerpo.
+  // Data rows (those with a checkbox): the "active filters" row is also a body row.
   const rows = () => page.locator('tbody tr').filter({ has: page.getByRole('checkbox') });
   const shot = (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   const step = async (name, fn) => { try { await fn(); console.log('ok  ', mode, name); } catch (e) { failed++; console.log('FAIL', mode, name, e.message.split('\n')[0]); await shot(`fail-${mode}-` + name.replace(/\W+/g, '_')); } };

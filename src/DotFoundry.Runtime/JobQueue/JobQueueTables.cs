@@ -8,12 +8,12 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.JobQueue;
 
-// La cola de trabajos del entorno (03/12/2026, punto 3.3 del repaso): las entradas que el administrador crea, pausa, programa
-// y relanza, sus parámetros, el registro de cada ejecución y las categorías. Todas son del entorno (DataPerCompany = false):
-// una entrada lleva la empresa en una columna (vacía en un job por entorno). La tabla manda y Hangfire solo ejecuta lo que el
-// despachador saca de ella. Ver docs/runtime.md, «Cola de trabajos».
+// The environment's job queue: entries the administrator creates, pauses, schedules and reruns, their parameters, the
+// log of each run and the categories. All are environment-wide (DataPerCompany = false): an entry stores the company in
+// a column (empty for a per-environment job). The table is the source of truth; Hangfire only runs what the dispatcher
+// takes from it. See docs/runtime.md, "Cola de trabajos".
 
-/// <summary>El estado de una entrada de la cola.</summary>
+/// <summary>The status of a queue entry.</summary>
 public enum JobQueueStatus
 {
     [Style(FieldStyle.StandardAccent)] Ready,
@@ -23,7 +23,7 @@ public enum JobQueueStatus
     [Style(FieldStyle.Favorable)] Finished,
 }
 
-/// <summary>El resultado de una ejecución en el registro.</summary>
+/// <summary>The outcome of a run in the log.</summary>
 public enum JobQueueLogStatus
 {
     [Caption("In Process"), Style(FieldStyle.Ambiguous)] InProcess,
@@ -32,9 +32,9 @@ public enum JobQueueLogStatus
 }
 
 /// <summary>
-/// Una entrada de la cola: qué job, en qué empresa, cuándo (una vez, o recurrente por días, ventana y minutos, o por cron) y
-/// con cuántos intentos. La crea el administrador (en espera), la instalación de una extensión desde <c>[Job(Cron)]</c>
-/// (preparada, <see cref="Seeded"/>), <see cref="IJobQueue"/> o <see cref="IJobScheduler"/> (de un solo uso).
+/// A queue entry: which job, in which company, when (once, recurring by days, window and minutes, or by cron) and with
+/// how many attempts. Created by the administrator (on hold), by an extension install from <c>[Job(Cron)]</c>
+/// (ready, <see cref="Seeded"/>), or by <see cref="IJobQueue"/> or <see cref="IJobScheduler"/> (one-off).
 /// </summary>
 [Table("job_queue_entry", DataPerCompany = false), Caption("Job Queue Entry"), NoChangeLog]
 [Index(nameof(Status), nameof(NextRunAt))]
@@ -43,7 +43,7 @@ public class JobQueueEntry : TableEntity
     [Key, Field("id"), Caption("Id")]
     public Guid Id { get; set; }
 
-    /// <summary>El job, como <c>extensión:nombre</c> (<c>fabrikam.vehicles:add-daily-mileage</c>).</summary>
+    /// <summary>The job, as <c>extension:name</c> (<c>fabrikam.vehicles:add-daily-mileage</c>).</summary>
     [MaxLength(250)]
     [TableRelation(typeof(JobDefinition), DisplayField = nameof(JobDefinition.Caption))]
     [Field("job"), Caption("Job")]
@@ -53,7 +53,7 @@ public class JobQueueEntry : TableEntity
     [Field("description"), Caption("Description")]
     public string? Description { get; set; }
 
-    /// <summary>La empresa en un job por empresa; vacía en uno por entorno.</summary>
+    /// <summary>The company for a per-company job; empty for a per-environment job.</summary>
     [MaxLength(30)]
     [TableRelation(typeof(Company), OnDelete = RelationDelete.Cascade)]
     [Field("company"), Caption("Company")]
@@ -62,7 +62,7 @@ public class JobQueueEntry : TableEntity
     [Field("status"), Caption("Status")]
     public JobQueueStatus Status { get; set; } = JobQueueStatus.OnHold;
 
-    /// <summary>Sin recurrencia corre una vez y la entrada se borra al acabar bien (el registro queda).</summary>
+    /// <summary>Without recurrence it runs once and the entry is deleted after a successful run (the log remains).</summary>
     [Field("recurring"), Caption("Recurring")]
     public bool Recurring { get; set; }
 
@@ -75,17 +75,17 @@ public class JobQueueEntry : TableEntity
     [Field("ending_time"), Caption("Ending Time")]
     public TimeOnly? EndingTime { get; set; }
 
-    /// <summary>0: una vez al día, a la hora de inicio.</summary>
+    /// <summary>0: once a day, at the start time.</summary>
     [MinValue(0)]
     [Field("minutes_between_runs"), Caption("Minutes between Runs")]
     public int MinutesBetweenRuns { get; set; }
 
-    /// <summary>Alternativa avanzada: si está, manda sobre días, ventana y minutos.</summary>
+    /// <summary>Advanced alternative: when set, it overrides days, window and minutes.</summary>
     [MaxLength(100)]
     [Field("cron"), Caption("Cron Expression")]
     public string? Cron { get; set; }
 
-    /// <summary>Zona IANA de las horas; vacía, la del entorno.</summary>
+    /// <summary>IANA time zone of the times; empty means the environment's.</summary>
     [MaxLength(64)]
     [TableRelation(typeof(PlatformTimeZone), DisplayField = nameof(PlatformTimeZone.Name))]
     [Field("time_zone"), Caption("Time Zone")]
@@ -97,7 +97,7 @@ public class JobQueueEntry : TableEntity
     [Field("expires_at"), Caption("Expires At")]
     public DateTimeOffset? ExpiresAt { get; set; }
 
-    /// <summary>Cuándo le toca; la calcula la plataforma al ponerla preparada y tras cada ejecución.</summary>
+    /// <summary>When it is due; computed by the platform when set to ready and after each run.</summary>
     [Field("next_run_at"), Caption("Next Run")]
     public DateTimeOffset? NextRunAt { get; set; }
 
@@ -109,11 +109,11 @@ public class JobQueueEntry : TableEntity
     [Field("rerun_delay_seconds"), Caption("Rerun Delay (sec.)")]
     public int RerunDelaySeconds { get; set; } = 60;
 
-    /// <summary>Intentos de la ejecución en curso; vuelve a 0 tras un éxito y al ponerla preparada.</summary>
+    /// <summary>Attempts of the current run; reset to 0 after a success and when set to ready.</summary>
     [Field("attempt_count"), Caption("Attempts")]
     public int AttemptCount { get; set; }
 
-    /// <summary>Minutos que puede durar una ejecución; 0, sin límite.</summary>
+    /// <summary>Minutes a run may take; 0 means no limit.</summary>
     [MinValue(0)]
     [Field("timeout_minutes"), Caption("Timeout (min.)")]
     public int TimeoutMinutes { get; set; } = 60;
@@ -123,7 +123,7 @@ public class JobQueueEntry : TableEntity
     [Field("category"), Caption("Category")]
     public string? Category { get; set; }
 
-    /// <summary>Quién la puso preparada por última vez (o la encoló): el job corre como esa persona; vacío, como el sistema.</summary>
+    /// <summary>Who last set it to ready (or enqueued it): the job runs as that person; empty means as the system.</summary>
     [Field("user_id"), Caption("User Id")]
     public Guid? UserId { get; set; }
 
@@ -141,7 +141,7 @@ public class JobQueueEntry : TableEntity
     [Field("last_error"), Caption("Last Error")]
     public string? LastError { get; set; }
 
-    /// <summary>La creó la instalación de la extensión desde <c>[Job(Cron = …)]</c>.</summary>
+    /// <summary>Created by the extension install from <c>[Job(Cron = …)]</c>.</summary>
     [Field("seeded"), Caption("Created by Installation")]
     public bool Seeded { get; set; }
 
@@ -159,7 +159,7 @@ public class JobQueueEntry : TableEntity
     }
 }
 
-/// <summary>Un parámetro de una entrada: el nombre y el valor en texto que recibe <c>JobContext.Parameters</c>.</summary>
+/// <summary>An entry parameter: the name and the text value <c>JobContext.Parameters</c> receives.</summary>
 [Table("job_queue_parameter", DataPerCompany = false), Caption("Job Queue Parameter"), NoChangeLog]
 public class JobQueueParameter : TableEntity
 {
@@ -176,13 +176,13 @@ public class JobQueueParameter : TableEntity
     [Field("value"), Caption("Value")]
     public string? Value { get; set; }
 
-    /// <summary>Lo que dice <c>[JobParameter]</c> del parámetro (obligatorio, descripción); lo rellena la plataforma.</summary>
+    /// <summary>What <c>[JobParameter]</c> says about the parameter (required, description); filled by the platform.</summary>
     [MaxLength(250)]
     [Field("hint"), Caption("Description")]
     public string? Hint { get; set; }
 }
 
-/// <summary>Una ejecución de una entrada: cuándo empezó y acabó, cómo, el intento y el error con su pila.</summary>
+/// <summary>One run of an entry: when it started and ended, how, the attempt, and the error with its stack trace.</summary>
 [Table("job_queue_log_entry", DataPerCompany = false), Caption("Job Queue Log Entry"), NoChangeLog]
 [Index(nameof(EntryId))]
 public class JobQueueLogEntry : TableEntity
@@ -191,7 +191,7 @@ public class JobQueueLogEntry : TableEntity
     [Field("entry_no"), Caption("Entry No.")]
     public int EntryNo { get; set; }
 
-    /// <summary>La entrada (sin clave foránea: el registro queda cuando la de un solo uso se borra).</summary>
+    /// <summary>The entry (no foreign key: the log remains when a one-off entry is deleted).</summary>
     [Field("entry_id"), Caption("Job Queue Entry Id")]
     public Guid EntryId { get; set; }
 
@@ -234,7 +234,7 @@ public class JobQueueLogEntry : TableEntity
 
     public override void OnDelete() => Guard();
 
-    // Solo la plataforma escribe el registro; desde la interfaz no se cambia ni se borra (la retención lo hace con SQL).
+    // Only the platform writes the log; it cannot be changed or deleted from the UI (retention uses SQL).
     private void Guard()
     {
         if (JobQueueLogWrites.Allowed.Value) return;
@@ -242,13 +242,13 @@ public class JobQueueLogEntry : TableEntity
     }
 }
 
-/// <summary>Deja a la plataforma cerrar las líneas del registro (en el resto de casos son de solo lectura).</summary>
+/// <summary>Lets the platform close log lines (otherwise they are read-only).</summary>
 internal static class JobQueueLogWrites
 {
     public static readonly AsyncLocal<bool> Allowed = new();
 }
 
-/// <summary>Una categoría de la cola: dos entradas de la misma categoría nunca corren a la vez.</summary>
+/// <summary>A queue category: two entries of the same category never run at the same time.</summary>
 [Table("job_queue_category", DataPerCompany = false), Caption("Job Queue Category")]
 public class JobQueueCategory : TableEntity
 {
@@ -268,8 +268,8 @@ public class JobQueueCategory : TableEntity
 }
 
 /// <summary>
-/// Un job declarado por una extensión instalada en el entorno (tabla virtual sobre el modelo): lo que se elige en el campo
-/// *Job* de una entrada.
+/// A job declared by an extension installed in the environment (virtual table over the model): what is picked in an
+/// entry's *Job* field.
 /// </summary>
 [Table("job_definition", Type = TableType.Virtual), Caption("Job")]
 public class JobDefinition : TableEntity

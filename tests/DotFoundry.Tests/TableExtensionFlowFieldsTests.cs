@@ -9,9 +9,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Relaciones y campos calculados declarados en una extensión de tabla (punto 12 del plan SaaS): el calculado filtra por
-/// campos de la tabla extendida o de la propia extensión, se calcula aunque la fila no tenga compañera, se ordena y se
-/// filtra por él, y la relación de un campo de extensión es una clave foránea de la tabla compañera.
+/// Relations and FlowFields declared in a table extension: the FlowField filters by fields of the extended table or of
+/// the extension itself, is calculated even if the row has no companion, can be sorted and filtered, and an extension
+/// field's relation is a foreign key of the companion table.
 /// </summary>
 public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -43,13 +43,13 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
             [MaxLength(10), Field("agent_code"), TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
             public string? AgentCode { get; set; }
 
-            // Filtra por un campo de la tabla extendida...
+            // Filters by a field of the extended table...
             [Field("open_invoices"), FlowField(FlowMethod.Count, typeof(Invoice))]
             [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(Customer.No))]
             [FlowFilter(nameof(Invoice.Open), Const = true)]
             public int OpenInvoices { get; set; }
 
-            // ...o por uno de la propia extensión.
+            // ...or by one of the extension itself.
             [Field("agent_name"), FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.Name))]
             [FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
             public string? AgentName { get; set; }
@@ -112,11 +112,11 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
         var invoice = model.Tables.Single(t => t.Name == "invoice");
 
         await service.SaveAsync(agent, Row(agent, ("Code", "ANA"), ("Name", "Ana")), null);
-        var c1 = Row(customer, ("No", "C1"), ("Name", "Uno"));
+        var c1 = Row(customer, ("No", "C1"), ("Name", "One"));
         customer.Field("CustomerSupport.AgentCode").SetValue(c1, "ANA");
         await service.SaveAsync(customer, c1, null);
-        // C2 no tiene fila compañera: sus calculados se calculan igual.
-        await service.SaveAsync(customer, Row(customer, ("No", "C2"), ("Name", "Dos")), null);
+        // C2 has no companion row: its FlowFields are calculated anyway.
+        await service.SaveAsync(customer, Row(customer, ("No", "C2"), ("Name", "Two")), null);
         await service.SaveAsync(invoice, Row(invoice, ("No", "F1"), ("CustomerNo", "C2"), ("Amount", 10m), ("Open", true), ("PostingDate", new DateOnly(2026, 1, 5))), null);
         await service.SaveAsync(invoice, Row(invoice, ("No", "F2"), ("CustomerNo", "C2"), ("Amount", 30m), ("Open", true), ("PostingDate", new DateOnly(2026, 3, 1))), null);
         await service.SaveAsync(invoice, Row(invoice, ("No", "F3"), ("CustomerNo", "C1"), ("Amount", 5m), ("Open", false), ("PostingDate", new DateOnly(2026, 2, 1))), null);
@@ -126,7 +126,7 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
         Assert.Equal(["Ana", null], page.Items.Select(c => customer.Field("CustomerSupport.AgentName").GetValue(c)));
         Assert.Equal([5m, 40m], page.Items.Select(c => customer.Field("CustomerSupport.Invoiced").GetValue(c)));
 
-        // Orden y filtro por el calculado de la extensión, en SQL.
+        // Sorting and filtering by the extension's FlowField, in SQL.
         var sorted = await service.ListAsync(customer, new ListQuery { Sort = [new ListSort("CustomerSupport.OpenInvoices", Descending: true)] });
         Assert.Equal(["C2", "C1"], sorted.Items.Select(c => ((dynamic)c).No).Cast<string>());
         var withOpen = await service.ListAsync(customer, new ListQuery { Filters = [ListFilter.Of("CustomerSupport.OpenInvoices", ">0")] });
@@ -134,17 +134,17 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
         var byAgent = await service.ListAsync(customer, new ListQuery { Filters = [ListFilter.Of("CustomerSupport.AgentName", "A*")] });
         Assert.Equal("C1", (string)((dynamic)Assert.Single(byAgent.Items)).No);
 
-        // El campo FlowFilter de la extensión filtra los totales sin quitar filas.
+        // The extension's FlowFilter field filters the totals without removing rows.
         var february = await service.ListAsync(customer, new ListQuery { Sort = [new ListSort("No")], Filters = [ListFilter.Of("CustomerSupport.InvoiceDateFilter", "2026-02-01..2026-03-31")] });
         Assert.Equal([5m, 30m], february.Items.Select(c => customer.Field("CustomerSupport.Invoiced").GetValue(c)));
 
-        // La ficha también los trae, y guardar no intenta escribirlos.
+        // The card also loads them, and saving does not try to write them.
         var found = await service.FindAsync(customer, page.Items[1].SystemId);
         Assert.Equal(2, customer.Field("CustomerSupport.OpenInvoices").GetValue(found!.Entity));
-        customer.Field("Name").SetValue(found.Entity, "Dos bis");
+        customer.Field("Name").SetValue(found.Entity, "Two bis");
         await service.SaveAsync(customer, found.Entity, found.Version);
 
-        // La relación del campo de extensión es una clave foránea de la tabla compañera.
+        // The extension field's relation is a foreign key of the companion table.
         var orphan = await service.FindAsync(customer, page.Items[1].SystemId);
         customer.Field("CustomerSupport.AgentCode").SetValue(orphan!.Entity, "NOBODY");
         var invalid = await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(customer, orphan.Entity, orphan.Version));

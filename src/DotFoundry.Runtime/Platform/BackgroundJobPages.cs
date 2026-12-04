@@ -10,7 +10,7 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Platform;
 
-/// <summary>Estado de un trabajo en segundo plano, como los muestra Hangfire.</summary>
+/// <summary>Status of a background job, as Hangfire shows it.</summary>
 public enum JobQueueState
 {
     [Style(FieldStyle.Ambiguous)] Scheduled,
@@ -21,8 +21,8 @@ public enum JobQueueState
 }
 
 /// <summary>
-/// Un trabajo de la plataforma (crear, copiar o borrar un entorno, validar un paquete de extensión, limpiar archivos) como
-/// tabla virtual. Solo para administradores de la plataforma, junto a los entornos (Shiruka, 17/10/2026).
+/// A platform job (create, copy or delete an environment, validate an extension package, clean up files) as a virtual
+/// table. Only for platform administrators, next to the environments.
 /// </summary>
 [Table("platform_job_queue_entry", Type = TableType.Virtual), Caption("Operation")]
 public class PlatformJobQueueEntry : TableEntity
@@ -36,11 +36,11 @@ public class PlatformJobQueueEntry : TableEntity
     [MaxLength(40), Field("queue"), Caption("Queue")]
     public string? Queue { get; set; }
 
-    /// <summary>Clase y método del trabajo (<c>EnvironmentJobs.CopyAsync</c>).</summary>
+    /// <summary>The job's class and method (<c>EnvironmentJobs.CopyAsync</c>).</summary>
     [MaxLength(250), Field("job"), Caption("Job")]
     public string Job { get; set; } = string.Empty;
 
-    /// <summary>El entorno al que afecta (el destino de una copia); vacío si es de toda la plataforma.</summary>
+    /// <summary>The affected environment (the target of a copy); empty if it is platform-wide.</summary>
     [MaxLength(40), Field("environment"), Caption("Environment")]
     public string? Environment { get; set; }
 
@@ -99,13 +99,12 @@ public class PlatformBackgroundJobCard : CardPage<PlatformJobQueueEntry>
 }
 
 /// <summary>
-/// Los trabajos de la plataforma («Operations» del centro de administración, 26/11/2026): todos para el personal de la
-/// plataforma; los de los entornos de sus organizaciones para un propietario. Reencolar o borrar se hace desde el panel de
-/// Hangfire, que es solo del personal de la plataforma.
+/// Platform jobs ("Operations" in the admin center): all of them for platform staff; those of their organizations'
+/// environments for an owner. Requeueing or deleting happens in the Hangfire dashboard, which is only for platform staff.
 /// </summary>
 public sealed class PlatformBackgroundJobSource(JobStorage storage, IAdminCenterAccess access, ICurrentUser user, EnvironmentRegistry registry) : TableSource<PlatformJobQueueEntry>
 {
-    /// <summary>Dónde monta el host el panel de Hangfire.</summary>
+    /// <summary>Where the host mounts the Hangfire dashboard.</summary>
     public const string DashboardPath = "/jobs";
 
     public override bool CanAccess(ICurrentUser user) => PlatformErrors.Allowed(access, user);
@@ -124,17 +123,17 @@ public sealed class PlatformBackgroundJobSource(JobStorage storage, IAdminCenter
     }
 }
 
-/// <summary>Un trabajo de Hangfire con su ámbito: de un entorno (job de extensión) o de la plataforma.</summary>
+/// <summary>A Hangfire job with its scope: an environment's (extension job) or the platform's.</summary>
 public sealed record HangfireJob(string Id, JobQueueState State, string? Queue, string Job, DateTimeOffset? At, string? Message,
     bool Platform, string? Environment, string? Company);
 
 /// <summary>
-/// Lee los trabajos más recientes de cada estado con la API de monitorización de Hangfire y decide de quién es cada uno
-/// (<see cref="Classify"/>): solo los de <see cref="ExtensionJobRunner"/> y los informes son del entorno; el resto es de la plataforma.
+/// Reads the most recent jobs in each state through Hangfire's monitoring API and decides who owns each one
+/// (<see cref="Classify"/>): only <see cref="ExtensionJobRunner"/> jobs and reports belong to an environment; the rest to the platform.
 /// </summary>
 public static class HangfireJobs
 {
-    /// <summary>Cuántos trabajos de cada estado se leen.</summary>
+    /// <summary>How many jobs are read per state.</summary>
     public const int PerState = 200;
 
     public static IReadOnlyList<HangfireJob> Read(JobStorage storage)
@@ -147,14 +146,14 @@ public static class HangfireJobs
         rows.AddRange(monitoring.ProcessingJobs(0, PerState).Select(j => Row(j.Key, JobQueueState.Processing, j.Value.Job, j.Value.StartedAt)));
         rows.AddRange(monitoring.SucceededJobs(0, PerState).Select(j => Row(j.Key, JobQueueState.Succeeded, j.Value.Job, j.Value.SucceededAt)));
         rows.AddRange(monitoring.FailedJobs(0, PerState).Select(j => Row(j.Key, JobQueueState.Failed, j.Value.Job, j.Value.FailedAt, j.Value.ExceptionMessage ?? j.Value.Reason)));
-        // Un trabajo puede salir en dos listas mientras cambia de estado: se queda el más reciente.
+        // A job can appear in two lists while changing state: keep the most recent.
         return [.. rows.GroupBy(r => r.Id).Select(g => g.OrderByDescending(r => r.At).First())];
     }
 
     /// <summary>
-    /// De quién es un trabajo: un job de extensión es del entorno que recibe (y de la empresa, si la lleva); crear, copiar
-    /// y borrar entornos, validar paquetes y el resto son de la plataforma, con el entorno al que afectan si lo hay. Un
-    /// trabajo cuya clase ya no se puede cargar (<paramref name="job"/> null) es de la plataforma.
+    /// Who owns a job: an extension job belongs to the environment it receives (and the company, if any); creating, copying
+    /// and deleting environments, validating packages and the rest belong to the platform, with the affected environment if
+    /// any. A job whose class can no longer be loaded (<paramref name="job"/> null) belongs to the platform.
     /// </summary>
     public static (bool Platform, string? Environment, string? Company) Classify(Hangfire.Common.Job? job)
     {
@@ -163,7 +162,7 @@ public static class HangfireJobs
         string? Arg(int index) => index < job.Args.Count ? job.Args[index] as string : null;
         if (job.Type == typeof(ExtensionJobRunner))
             return (false, Arg(0), job.Method.Name == nameof(ExtensionJobRunner.RunAsync) ? Arg(2) : null);
-        // Un informe en segundo plano es del entorno y la empresa en que se pidió (13/11/2026).
+        // A background report belongs to the environment and company where it was requested.
         if (job.Type == typeof(Reports.ReportJobs))
             return (false, Arg(0), Arg(1));
         if (job.Type == typeof(EnvironmentJobs))
@@ -173,7 +172,7 @@ public static class HangfireJobs
         return (true, null, null);
     }
 
-    /// <summary>El nombre que se enseña: la clase del job de la extensión, o clase y método de un trabajo de la plataforma.</summary>
+    /// <summary>The displayed name: the extension job's class, or class and method of a platform job.</summary>
     public static string Describe(Hangfire.Common.Job? job, bool platform)
     {
         if (job is null)
@@ -186,7 +185,7 @@ public static class HangfireJobs
     private static HangfireJob Row(string id, JobQueueState state, Hangfire.Common.Job? job, DateTime? at, string? message = null, string? queue = null)
     {
         var (platform, environment, company) = Classify(job);
-        // Hangfire solo guarda la cola en el trabajo si se dio al encolar; si no, es la de su atributo [Queue].
+        // Hangfire only stores the queue on the job if it was given when enqueuing; otherwise it is the one from its [Queue] attribute.
         queue ??= job?.Queue ?? job?.Method.GetCustomAttribute<QueueAttribute>()?.Queue;
         return new(id, state, queue, Describe(job, platform),
             at is { } utc ? new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)) : null, message, platform, environment, company);

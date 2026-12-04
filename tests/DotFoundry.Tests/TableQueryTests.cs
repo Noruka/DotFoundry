@@ -7,7 +7,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>La consulta genérica de listas (filtros, orden y tramo) traducida a SQL por EF Core sobre PostgreSQL.</summary>
+/// <summary>The generic list query (filters, sorting and paging) translated to SQL by EF Core on PostgreSQL.</summary>
 public class TableQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -90,7 +90,7 @@ public class TableQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var byKind = new ListQuery { Sort = [new ListSort(nameof(Customer.Kind)), new ListSort(nameof(Customer.CreditLimit), Descending: true)] };
         Assert.Equal(["C003", "C005", "C002", "C001", "C004"], await NumbersAsync(byKind));
 
-        // Dos filas con el mismo valor (Blocked) salen siempre en el mismo orden, así que las páginas no se solapan.
+        // Two rows with the same value (Blocked) always come in the same order, so pages do not overlap.
         var byBlocked = new ListQuery { Sort = [new ListSort(nameof(Customer.Blocked))], Skip = 0, Take = 2 };
         Assert.Equal(["C001", "C003"], await NumbersAsync(byBlocked));
         Assert.Equal(["C005", "C002"], await NumbersAsync(byBlocked with { Skip = 2 }));

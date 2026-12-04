@@ -9,63 +9,63 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.RoleCenters;
 
-/// <summary>Un tramo de un gráfico: el valor del grupo (tal cual sale de la base), su texto y la cifra.</summary>
+/// <summary>A chart slice: the group value (as returned by the database), its text and the figure.</summary>
 public sealed record ChartGroup(object? Key, decimal Value);
 
-/// <summary>Una categoría del eje de un gráfico con series o por periodo: el valor del grupo, o el periodo si se agrupa por fecha.</summary>
+/// <summary>An axis category of a chart with series or by period: the group value, or the period when grouped by date.</summary>
 public sealed record ChartCategory(object? Key, WidgetPeriod? Period);
 
-/// <summary>Una serie: el valor del campo de <c>Series</c> (null sin series) y si es «Other», la suma de las que no caben.</summary>
+/// <summary>A series: the value of the <c>Series</c> field (null without series) and whether it is "Other", the sum of those that do not fit.</summary>
 public sealed record ChartSeriesKey(object? Key, bool Other = false);
 
-/// <summary>Un gráfico con series o por periodo: categorías del eje, series y la cifra de cada serie en cada categoría (<c>Values[serie][categoría]</c>).</summary>
+/// <summary>A chart with series or by period: axis categories, series and each series' figure per category (<c>Values[series][category]</c>).</summary>
 public sealed record ChartData(IReadOnlyList<ChartCategory> Categories, IReadOnlyList<ChartSeriesKey> Series, IReadOnlyList<decimal[]> Values);
 
 /// <summary>
-/// La cifra de un indicador o de un widget de valor: el valor del periodo actual (null si no hay base, como una tasa sin filas),
-/// el del periodo con el que se compara (si se compara) y el tramo actual, que el indicador pone al abrir la lista.
+/// The figure of a cue or value widget: the current period's value (null when there is no base, such as a rate with no
+/// rows), the compared period's value (when comparing) and the current slice, which the cue applies when opening the list.
 /// </summary>
 public sealed record CueValue(decimal? Value, decimal? Previous, WidgetPeriod? Period)
 {
-    /// <summary>La variación relativa frente al periodo comparado (0,25 = +25 %), o null si no se compara o el anterior es 0.</summary>
+    /// <summary>The relative change against the compared period (0.25 = +25 %), or null when not comparing or the previous value is 0.</summary>
     public decimal? Change => Previous is { } previous && previous != 0 && Value is { } value ? (value - previous) / Math.Abs(previous) : null;
 }
 
 /// <summary>
-/// Los datos de cada widget, calculados en PostgreSQL con los filtros fijos del widget: la cifra de un indicador, las
-/// filas de una lista resumida y los grupos de un gráfico. Los filtros se traducen por nombre a <see cref="ListFilter"/>,
-/// los mismos con los que después se abre la lista.
+/// Each widget's data, computed in PostgreSQL with the widget's fixed filters: a cue's figure, the rows of a summary list
+/// and the groups of a chart. Filters are translated by name into <see cref="ListFilter"/>, the same ones the list is
+/// opened with afterwards.
 /// </summary>
 public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> factory, TableService tables, TimeProvider time, IPermissions? permissions = null,
     DotFoundry.Extensions.ICurrentUser? user = null, UserTimeZone? zone = null, IServiceProvider? services = null, Environments.EnvironmentAccessor? session = null)
 {
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    /// <summary>Tiempo máximo de cálculo de un widget de valor.</summary>
+    /// <summary>Maximum computation time of a value widget.</summary>
     public static TimeSpan ValueTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     private TimeZoneInfo Zone => zone?.Current ?? TimeZoneInfo.Utc;
 
     /// <summary>
-    /// ¿Puede quien actúa ver el widget? Los de tabla exigen leerla; los de valor, leer las tablas que declaran con
-    /// <c>Reads</c>; los de enlaces se ven siempre (cada enlace se filtra aparte).
+    /// Whether the caller can see the widget. Table widgets require reading the table; value widgets, reading the tables
+    /// they declare with <c>Reads</c>; link widgets are always visible (each link is filtered separately).
     /// </summary>
     public bool CanShow(WidgetMetadata widget)
         => (widget.Table is null || _permissions.Can(widget.Table.ClrType, TablePermission.Read))
            && widget.Layout.Reads.All(t => _permissions.Can(t, TablePermission.Read));
 
-    /// <summary>Los filtros fijos del widget como filtros de lista (los que abre el indicador).</summary>
+    /// <summary>The widget's fixed filters as list filters (the ones the cue opens).</summary>
     public static IReadOnlyList<ListFilter> Filters(WidgetLayout layout)
         => [.. layout.Filters.Select(f => new ListFilter(f.Property.Name, Enum.Parse<ListOperator>(f.Operator.ToString()), f.Value, f.ValueEnd))];
 
-    /// <summary>La cifra de un indicador: recuento o suma de las filas que cumplen los filtros.</summary>
+    /// <summary>A cue's figure: count or sum of the rows that match the filters.</summary>
     public async Task<decimal> CueAsync(WidgetMetadata widget, CancellationToken cancellationToken = default)
         => (await CueValueAsync(widget, cancellationToken)).Value ?? 0m;
 
     /// <summary>
-    /// La cifra de un indicador con su periodo, su comparación y su tasa: el recuento o la suma de las filas que cumplen los
-    /// filtros y caen en el periodo actual (si lo declara), la del periodo comparado y, si es una tasa, el cociente con las
-    /// que además cumplen los filtros del numerador.
+    /// A cue's figure with its period, comparison and rate: the count or sum of the rows that match the filters and fall
+    /// in the current period (if declared), the same for the compared period and, for a rate, the ratio with the rows that
+    /// also match the numerator filters.
     /// </summary>
     public async Task<CueValue> CueValueAsync(WidgetMetadata widget, CancellationToken cancellationToken = default)
     {
@@ -108,9 +108,9 @@ public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> facto
         => [.. filters.Select(f => new ListFilter(f.Property.Name, Enum.Parse<ListOperator>(f.Operator.ToString()), f.Value, f.ValueEnd))];
 
     /// <summary>
-    /// El valor de un <see cref="ValueWidget{T}"/>: instancia el widget dentro de una ejecución de extensión y llama a su
-    /// cálculo con el periodo actual (y el comparado, si se compara), en una transacción que nunca se confirma y con
-    /// <see cref="ValueTimeout"/> de límite.
+    /// The value of a <see cref="ValueWidget{T}"/>: instantiates the widget inside an extension execution and calls its
+    /// computation with the current period (and the compared one, when comparing), in a transaction that is never
+    /// committed and limited by <see cref="ValueTimeout"/>.
     /// </summary>
     public async Task<CueValue> ValueAsync(WidgetMetadata widget, CancellationToken cancellationToken = default)
     {
@@ -131,7 +131,7 @@ public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> facto
             async Task<decimal> Run(WidgetPeriod period) => await (Task<decimal>)compute.Invoke(instance, [execution.Data, period, timeout.Token])!;
             var value = await Run(current);
             decimal? previous = layout.Compare is { } comparison && !current.IsAll ? await Run(DatePeriods.Compared(current, comparison, Zone)) : null;
-            // Sin CompleteAsync: lo que el cálculo haya cambiado se revierte.
+            // No CompleteAsync: anything the computation changed is rolled back.
             return new CueValue(value, previous, current.IsAll ? null : current);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -145,7 +145,7 @@ public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> facto
         }
     }
 
-    /// <summary>Las primeras filas de una lista resumida, con sus filtros y su orden.</summary>
+    /// <summary>The first rows of a summary list, with its filters and sort order.</summary>
     public async Task<IReadOnlyList<TableEntity>> ListAsync(WidgetMetadata widget, CancellationToken cancellationToken = default)
     {
         var table = widget.Table ?? throw new InvalidOperationException($"Widget {widget.Name} has no table.");
@@ -159,7 +159,7 @@ public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> facto
         return page.Items;
     }
 
-    /// <summary>Los grupos de un gráfico, ordenados de mayor a menor cifra.</summary>
+    /// <summary>A chart's groups, ordered from highest to lowest figure.</summary>
     public async Task<IReadOnlyList<ChartGroup>> ChartAsync(WidgetMetadata widget, CancellationToken cancellationToken = default)
     {
         var table = widget.Table ?? throw new InvalidOperationException($"Widget {widget.Name} has no table.");
@@ -175,9 +175,9 @@ public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> facto
     }
 
     /// <summary>
-    /// Un gráfico con series o por periodo. Por periodo, las categorías son los últimos <see cref="WidgetLayout.Periods"/>
-    /// periodos (en orden y con 0 en los que no tienen filas); si no, los grupos de mayor a menor. Con series, cada valor de
-    /// <c>Series</c> es una serie, ordenadas por su peso; a partir de <see cref="WidgetDefaults.MaxSeries"/> el resto se suma en una.
+    /// A chart with series or by period. By period, the categories are the last <see cref="WidgetLayout.Periods"/> periods
+    /// (in order, with 0 for those without rows); otherwise, the groups from highest to lowest. With series, each value of
+    /// <c>Series</c> is a series, ordered by weight; from <see cref="WidgetDefaults.MaxSeries"/> on, the rest are summed into one.
     /// </summary>
     public async Task<ChartData> ChartDataAsync(WidgetMetadata widget, CancellationToken cancellationToken = default)
     {
@@ -231,6 +231,6 @@ public sealed class WidgetDataService(IDbContextFactory<PlatformDbContext> facto
 
     private static decimal Figure(TwoWayResult row, FieldMetadata? value) => value is null ? row.Count : row.Sum;
 
-    /// <summary>Un valor de grupo como clave de diccionario (null incluido).</summary>
+    /// <summary>A group value as a dictionary key (null included).</summary>
     private readonly record struct Boxed(object? Value);
 }

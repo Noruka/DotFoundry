@@ -8,12 +8,12 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.ChangeLog;
 
 /// <summary>
-/// El registro de cambios para el código de una extensión y de la plataforma (<see cref="IChangeLog"/>): el historial de una
-/// fila en el entorno de la sesión y el vaciado de la cola.
+/// The change log for extension and platform code (<see cref="IChangeLog"/>): a row's history in the session's
+/// environment and flushing the queue.
 /// </summary>
 public sealed class ChangeLogService(IDbContextFactory<PlatformDbContext> factory, IMetadataModelProvider models, ChangeLogQueue queue, ChangeLogRetention retention) : IChangeLog
 {
-    /// <summary>El modelo del entorno de la sesión.</summary>
+    /// <summary>The session environment's model.</summary>
     public MetadataModel Model => models.Current;
 
     public async Task<IReadOnlyList<ChangeLogRecord>> HistoryAsync(TableEntity row, int take = 100, CancellationToken cancellationToken = default)
@@ -33,11 +33,11 @@ public sealed class ChangeLogService(IDbContextFactory<PlatformDbContext> factor
 
     public Task FlushAsync(CancellationToken cancellationToken = default) => queue.FlushAsync(cancellationToken);
 
-    /// <summary>Borra ya, en el entorno de la sesión, las entradas de más de <paramref name="retentionDays"/> días.</summary>
+    /// <summary>Deletes now, in the session's environment, entries older than <paramref name="retentionDays"/> days.</summary>
     public Task<int> DeleteOlderThanAsync(int retentionDays, CancellationToken cancellationToken = default)
         => retention.CleanAsync(factory, retentionDays, cancellationToken);
 
-    /// <summary>Una entrada como la ve el código: el caption del campo en el idioma de quien pregunta, si el campo sigue existiendo.</summary>
+    /// <summary>An entry as code sees it: the field caption in the caller's language, if the field still exists.</summary>
     public static ChangeLogRecord ToRecord(TableMetadata table, ChangeLogEntry entry)
     {
         var field = entry.FieldName.Length == 0 ? null : ChangeLogValues.FindField(table, entry.FieldName);
@@ -49,9 +49,9 @@ public sealed class ChangeLogService(IDbContextFactory<PlatformDbContext> factor
 public static class ChangeLogServiceCollectionExtensions
 {
     /// <summary>
-    /// Registra el registro de cambios: la cola del proceso (que los <c>DbContext</c> de los entornos reciben como
-    /// <see cref="IChangeLogSink"/>), <see cref="IChangeLog"/> para el código, la retención y, con <paramref name="runWriter"/>,
-    /// el servicio de fondo que escribe la cola (sin él, la escribe quien llame a <see cref="IChangeLog.FlushAsync"/>).
+    /// Registers the change log: the process queue (which environment <c>DbContext</c>s receive as
+    /// <see cref="IChangeLogSink"/>), <see cref="IChangeLog"/> for code, retention and, with <paramref name="runWriter"/>, the
+    /// background service that writes the queue (without it, whoever calls <see cref="IChangeLog.FlushAsync"/> writes it).
     /// </summary>
     public static IServiceCollection AddDotFoundryChangeLog(this IServiceCollection services, bool runWriter, ChangeLogOptions? options = null)
     {
@@ -67,7 +67,7 @@ public static class ChangeLogServiceCollectionExtensions
     }
 }
 
-/// <summary>Cuándo se pinta el FactBox del registro de cambios: el entorno tiene la tabla y quien actúa la puede leer.</summary>
+/// <summary>When the change log FactBox is rendered: the environment has the table and the actor can read it.</summary>
 public static class ChangeLogFactBox
 {
     public static bool Allowed(MetadataModel model, IPermissions permissions)

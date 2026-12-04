@@ -15,9 +15,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Archivos del entorno (punto 9 del plan SaaS): campos <c>[Media]</c>, adjuntos de un registro, descarga con permisos,
-/// borrado con el registro, limpieza de huérfanos y los dos almacenes (disco local siempre; S3 contra un servicio
-/// compatible si se define <c>DOTFOUNDRY_TEST_S3</c>, por ejemplo <c>http://localhost:5055</c> con moto o MinIO).
+/// Environment files: <c>[Media]</c> fields, record attachments, download with permissions, deletion with the record,
+/// orphan cleanup and both stores (local disk always; S3 against a compatible service if <c>DOTFOUNDRY_TEST_S3</c> is
+/// set, for example <c>http://localhost:5055</c> with moto or MinIO).
 /// </summary>
 public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -36,7 +36,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
                 card.Attachments();
             }
 
-            // Dentro de una acción, el adjunto va en su transacción: si la acción falla, no queda registrado.
+            // Inside an action, the attachment is part of its transaction: if the action fails, it is not recorded.
             [PageAction("Attach note")]
             public async System.Threading.Tasks.Task AttachNote(Doc doc, DotFoundry.Files.IFileStorage files)
                 => await files.AttachAsync(doc, "note.txt", "text/plain", new System.IO.MemoryStream(new byte[] { 104, 105 }));
@@ -104,35 +104,35 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     public async Task The_S3_store_works_against_an_S3_compatible_service()
     {
         var serviceUrl = Environment.GetEnvironmentVariable("DOTFOUNDRY_TEST_S3");
-        Assert.SkipWhen(string.IsNullOrEmpty(serviceUrl), "Define DOTFOUNDRY_TEST_S3 (http://host:puerto de un servicio compatible con S3) para probar el almacén S3.");
+        Assert.SkipWhen(string.IsNullOrEmpty(serviceUrl), "Set DOTFOUNDRY_TEST_S3 (http://host:port of an S3-compatible service) to test the S3 store.");
         var options = new S3StorageOptions { ServiceUrl = serviceUrl, AccessKey = "test", SecretKey = "test", Bucket = "dotfoundry-" + Guid.NewGuid().ToString("N")[..12], Prefix = "tenant/" };
         using (var admin = new AmazonS3Client(new BasicAWSCredentials("test", "test"), new AmazonS3Config { ServiceURL = serviceUrl, ForcePathStyle = true, AuthenticationRegion = "us-east-1" }))
             await admin.PutBucketAsync(options.Bucket);
         using var store = new S3BlobStore(options);
         await BlobStoreContract(store);
 
-        // La descarga es un enlace firmado al propio servicio, con el nombre original.
-        await store.PutAsync("env/a/files/report", new MemoryStream("informe"u8.ToArray()), 7, "text/plain");
-        var link = store.DownloadUri("env/a/files/report", "Informe año.txt", "text/plain");
+        // The download is a signed link to the service itself, with the original name.
+        await store.PutAsync("env/a/files/report", new MemoryStream("content"u8.ToArray()), 7, "text/plain");
+        var link = store.DownloadUri("env/a/files/report", "Report ñ.txt", "text/plain");
         Assert.NotNull(link);
         using var http = new HttpClient();
         var response = await http.GetAsync(link);
         Assert.True(response.IsSuccessStatusCode, $"GET {link} -> {(int)response.StatusCode}");
-        Assert.Equal("informe", await response.Content.ReadAsStringAsync());
+        Assert.Equal("content", await response.Content.ReadAsStringAsync());
     }
 
-    /// <summary>Lo que cualquier almacén tiene que cumplir.</summary>
+    /// <summary>What every store must satisfy.</summary>
     private static async Task BlobStoreContract(IBlobStore store)
     {
-        await store.PutAsync("env/a/files/one", new MemoryStream("uno"u8.ToArray()), 3, "text/plain");
-        await store.PutAsync("env/a/files/two", new MemoryStream("dos"u8.ToArray()), 3, "text/plain");
-        await store.PutAsync("env/ab/files/other", new MemoryStream("otro"u8.ToArray()), 4, "text/plain");
+        await store.PutAsync("env/a/files/one", new MemoryStream("one"u8.ToArray()), 3, "text/plain");
+        await store.PutAsync("env/a/files/two", new MemoryStream("two"u8.ToArray()), 3, "text/plain");
+        await store.PutAsync("env/ab/files/other", new MemoryStream("more"u8.ToArray()), 4, "text/plain");
 
         await using (var read = await store.OpenReadAsync("env/a/files/one"))
         using (var reader = new StreamReader(read!))
-            Assert.Equal("uno", await reader.ReadToEndAsync());
+            Assert.Equal("one", await reader.ReadToEndAsync());
         Assert.Null(await store.OpenReadAsync("env/a/files/missing"));
-        // «env/a/» no incluye «env/ab/».
+        // "env/a/" does not include "env/ab/".
         Assert.Equal(["env/a/files/one", "env/a/files/two"], (await store.ListAsync("env/a/").ToListAsync()).Select(b => b.Key).Order());
 
         Assert.Equal(2, await store.CopyPrefixAsync("env/a/", "env/c/"));
@@ -155,12 +155,12 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     public void Only_pdf_and_raster_images_are_shown_inline(string contentType, bool inline)
     {
         Assert.Equal(inline, FilePreviews.CanPreview(contentType));
-        Assert.StartsWith("inline;", S3BlobStore.ContentDisposition("factura ñ.pdf", inline: true));
-        Assert.StartsWith("attachment;", S3BlobStore.ContentDisposition("factura ñ.pdf"));
+        Assert.StartsWith("inline;", S3BlobStore.ContentDisposition("invoice ñ.pdf", inline: true));
+        Assert.StartsWith("attachment;", S3BlobStore.ContentDisposition("invoice ñ.pdf"));
     }
 
     [Fact]
-    public void A_preview_needs_a_media_field_WK0322()
+    public void A_preview_needs_a_media_field_DF0322()
     {
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.preview", Source + """
             [Page] public class Docs : ListPage<Doc> { protected override void Build(ListBuilder<Doc> list) { list.Column(d => d.No); list.Preview(d => d.Logo); } }
@@ -198,7 +198,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         await tables.SaveAsync(docTable, doc, null);
         doc = (await tables.ListAsync(docTable, new())).Items.Single();
 
-        // Adjuntos: dos archivos, con su tipo deducido del nombre si no viene, su tamaño y su huella.
+        // Attachments: two files, with their type inferred from the name when missing, their size and their hash.
         var first = await files.AttachAsync(doc, @"C:\fakepath\invoice.pdf", null, new MemoryStream("%PDF-1.7"u8.ToArray()));
         Assert.Equal("invoice.pdf", first.FileName);
         Assert.Equal("application/pdf", first.ContentType);
@@ -208,73 +208,74 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.True(second.IsImage);
         Assert.Equal([first.Id, second.Id], (await files.AttachmentsAsync(doc)).Select(f => f.Id));
         var download = await files.DownloadAsync(first.Id);
-        Assert.Null(download!.Redirect); // disco local: el contenido pasa por la aplicación
+        Assert.Null(download!.Redirect); // local disk: the content goes through the application
         using (var reader = new StreamReader(download.Content!))
             Assert.Equal("%PDF-1.7", await reader.ReadToEndAsync());
-        Assert.Equal($"files/{first.Id}", files.DownloadUrl(first.Id));   // relativa a la base: va bajo el prefijo del entorno
+        Assert.Equal($"files/{first.Id}", files.DownloadUrl(first.Id));   // relative to the base: goes under the environment prefix
 
-        // Vista en línea (13/11/2026): un PDF o una imagen se muestran; lo demás se descarga aunque se pida en línea.
+        // Inline view: a PDF or an image is shown; anything else is downloaded even if inline is requested.
         Assert.True((await files.DownloadAsync(first.Id, inline: true))!.Inline);
         Assert.False((await files.DownloadAsync(first.Id, inline: false))!.Inline);
         Assert.Equal($"files/{first.Id}?inline=1", files.PreviewUrl(first.Id));
 
-        // Otra empresa no ve los archivos de esta.
+        // Another company does not see this company's files.
         await using (var other = PlatformServices.Session(provider, production, "Other"))
             Assert.Null(await other.ServiceProvider.GetRequiredService<FileStorage>().FindAsync(first.Id));
 
-        // Borrar un adjunto borra su fila y su objeto.
+        // Deleting an attachment deletes its row and its object.
         await files.DeleteAsync(second.Id);
         Assert.Null(await files.FindAsync(second.Id));
         Assert.Null(await blobs.OpenReadAsync(FileStorage.KeyOf(production.DatabaseName, second.Id)));
 
-        // Desde una acción de página.
+        // From a page action.
         var runner = session.ServiceProvider.GetRequiredService<DotFoundry.Runtime.Actions.PageActionRunner>();
         var card = model.Pages.Single(p => p.Table == docTable);
         await runner.RunAsync(card, card.FindAction("AttachNote")!, DotFoundry.Runtime.Actions.ActionTarget.Rows(docTable, [doc.SystemId]));
         await Assert.ThrowsAsync<PlatformException>(() => runner.RunAsync(card, card.FindAction("AttachAndFail")!, DotFoundry.Runtime.Actions.ActionTarget.Rows(docTable, [doc.SystemId])));
         Assert.Equal(["invoice.pdf", "note.txt"], (await files.AttachmentsAsync(doc)).Select(f => f.FileName));
 
-        // Un archivo de un campo [Media]: se sube como archivo del campo y la fila guarda su identificador.
+        // A file of a [Media] field: uploaded as the field's file and the row stores its identifier.
         var logo = await files.SaveAsync("logo.svg", "image/svg+xml", new MemoryStream("<svg/>"u8.ToArray()), docTable.ClrType, "Logo");
-        Assert.False((await files.DownloadAsync(logo.Id, inline: true))!.Inline); // un SVG nunca se muestra en línea
+        Assert.False((await files.DownloadAsync(logo.Id, inline: true))!.Inline); // an SVG is never shown inline
         var replaced = await files.SaveAsync("old-logo.svg", "image/svg+xml", new MemoryStream("<svg/>"u8.ToArray()), docTable.ClrType, "Logo");
         await Assert.ThrowsAsync<PlatformException>(() => files.SaveAsync("x.txt", null, new MemoryStream([1]), docTable.ClrType, "No"));
         var found = await tables.FindAsync(docTable, doc.SystemId);
         docTable.Field("Logo").SetValue(found!.Entity, logo.Id);
         await tables.SaveAsync(docTable, found.Entity, found.Version);
 
-        // Demasiado grande.
+        // Too large.
         var limited = new FileStorage(session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>(), blobs,
             new StorageOptions { MaxFileSize = 4 }, production.DatabaseName);
         await Assert.ThrowsAsync<PlatformException>(() => limited.AttachAsync(doc, "big.bin", null, new MemoryStream(new byte[5])));
 
-        // Sin permiso para modificar la tabla no se adjunta; sin permiso de lectura no se descarga.
+        // Without permission to modify the table nothing is attached; without read permission nothing is downloaded.
         var readOnly = new FileStorage(session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>(), blobs,
             new StorageOptions(), production.DatabaseName, new OnlyPermissions(TablePermission.None));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => readOnly.AttachAsync(doc, "a.txt", null, new MemoryStream([1])));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => readOnly.DownloadAsync(first.Id));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => readOnly.DeleteAsync(first.Id));
 
-        // Un objeto sin fila (una subida cuya transacción se revirtió).
+        // An object without a row (an upload whose transaction rolled back).
         var stray = FileStorage.KeyOf(production.DatabaseName, Guid.CreateVersion7());
         await blobs.PutAsync(stray, new MemoryStream([1]), 1, "application/octet-stream");
 
-        // La limpieza respeta lo reciente...
+        // Cleanup respects recent files...
         var cleanup = provider.GetRequiredService<StorageCleanup>();
         Assert.Equal(new StorageCleanupResult(0, 0, 0), await cleanup.CleanAsync(production));
-        // ...y pasado el margen borra el archivo del campo que ya no referencia ninguna fila y el objeto sin fila.
+        // ...and after the grace period deletes the field file no row references and the object without a row.
         clock.Advance(TimeSpan.FromHours(25));
-        Assert.Equal(new StorageCleanupResult(0, 1, 3), await cleanup.CleanAsync(production)); // el logo sustituido, el objeto suelto y «lost.txt»
+        Assert.Equal(new StorageCleanupResult(0, 1, 3), await cleanup.CleanAsync(production)); // the replaced logo, the loose object and "lost.txt"
         Assert.Null(await files.FindAsync(replaced.Id));
         Assert.NotNull(await files.FindAsync(logo.Id));
         Assert.Null(await blobs.OpenReadAsync(stray));
 
-        // Borrar el registro borra sus adjuntos en la misma transacción; su logo queda sin referencia y lo recoge la limpieza.
+        // Deleting the record deletes its attachments in the same transaction; its logo loses its reference and cleanup
+        // collects it.
         await tables.DeleteAsync(docTable, [doc.SystemId]);
         Assert.Null(await files.FindAsync(first.Id));
         clock.Advance(TimeSpan.FromHours(25));
         var last = await cleanup.CleanAsync(production);
-        Assert.Equal((0, 1, 3), (last.Attachments, last.MediaFiles, last.Objects)); // el logo y los dos adjuntos
+        Assert.Equal((0, 1, 3), (last.Attachments, last.MediaFiles, last.Objects)); // the logo and the two attachments
         Assert.Empty(await blobs.ListAsync(FileStorage.EnvironmentPrefix(production.DatabaseName)).ToListAsync());
     }
 
@@ -286,7 +287,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
             [Field("fail")] public bool Fail { get; set; }
         }
 
-        // Como un PDF que llega por la API: un suscriptor de después de insertar guarda el archivo.
+        // Like a PDF arriving through the API: an after-insert subscriber stores the file.
         public class InboxEvents
         {
             [DotFoundry.Events.EventSubscriber(typeof(Inbox), DotFoundry.Events.TableEvent.OnAfterInsert)]
@@ -313,7 +314,8 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         var blobs = provider.GetRequiredService<IBlobStore>();
         try
         {
-            // Una ejecución de extensión ya cerrada (como la que abre un origen de tabla al describirse) no queda como actual.
+            // An already closed extension execution (like the one a table source opens when described) does not stay
+            // current.
             await using (var context = session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>().CreateDbContext())
                 await DotFoundry.Runtime.Extensibility.ExtensionExecution.Begin(context, session.ServiceProvider, null).DisposeAsync();
             Assert.Null(DotFoundry.Runtime.Extensibility.ExtensionExecution.Current);
@@ -327,7 +329,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
             Assert.NotNull(await files.FindAsync(pdf.Value));
             Assert.Equal(["copy.pdf"], (await files.AttachmentsAsync(saved)).Select(f => f.FileName));
 
-            // Si el suscriptor falla, no queda ni la fila ni sus archivos: van en la misma transacción.
+            // If the subscriber fails, neither the row nor its files remain: they share the transaction.
             var failing = EntityTools.New(inbox);
             inbox.Field("No").SetValue(failing, "I2");
             inbox.Field("Fail").SetValue(failing, true);
@@ -337,12 +339,12 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         }
         finally
         {
-            // El almacén es el mismo para todas las pruebas: sin esto, la limpieza de las otras contaría estos objetos.
+            // The store is shared by all tests: without this, the other tests' cleanup would count these objects.
             await blobs.DeletePrefixAsync(FileStorage.EnvironmentPrefix(production.DatabaseName));
         }
     }
 
-    /// <summary>Permisos fijos sobre cualquier tabla.</summary>
+    /// <summary>Fixed permissions on any table.</summary>
     private sealed class OnlyPermissions(TablePermission granted) : IPermissions
     {
         public bool Can(Type entityType, TablePermission permission) => (granted & permission) == permission;

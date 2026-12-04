@@ -3,23 +3,27 @@ using System.Reflection;
 
 namespace DotFoundry.Tables;
 
-/// <summary>Qué hace una lectura con bloqueo (<see cref="QueryLocking.ForUpdate{T}"/>) si otra sesión tiene la fila.</summary>
+/// <summary>
+/// What a locking read (<see cref="QueryLocking.ForUpdate{T}"/>) does when another session holds the row.
+/// </summary>
 public enum LockWait
 {
-    /// <summary>Espera a que la suelte, como mucho la espera máxima del entorno (<c>DotFoundry:Data:LockTimeout</c>, 10 s).</summary>
+    /// <summary>
+    /// Waits for the lock, at most the environment's lock timeout (<c>DotFoundry:Data:LockTimeout</c>, 10 s).
+    /// </summary>
     Wait,
-    /// <summary>No espera: error al momento (<c>NOWAIT</c>).</summary>
+    /// <summary>Does not wait: fails immediately (<c>NOWAIT</c>).</summary>
     NoWait,
-    /// <summary>Se salta las filas bloqueadas y devuelve las libres (<c>SKIP LOCKED</c>), para repartir una cola.</summary>
+    /// <summary>Skips locked rows and returns the free ones (<c>SKIP LOCKED</c>), to share out a queue.</summary>
     SkipLocked,
 }
 
-/// <summary>Lecturas que bloquean filas hasta el final de la transacción (03/12/2026).</summary>
+/// <summary>Reads that lock rows until the end of the transaction.</summary>
 public static class QueryLocking
 {
     /// <summary>
-    /// Los métodos que marcan la consulta, uno por espera (EF Core convierte las constantes en parámetros y la marca tiene que
-    /// verse al compilar la consulta); la plataforma los quita y añade <c>FOR UPDATE</c>. No se llaman directamente.
+    /// Marker methods, one per wait mode (EF Core turns constants into parameters, and the marker has to be visible when
+    /// the query is compiled); the platform strips them and adds <c>FOR UPDATE</c>. Not meant to be called directly.
     /// </summary>
     public static IReadOnlyDictionary<MethodInfo, LockWait> Markers { get; } = new Dictionary<MethodInfo, LockWait>
     {
@@ -36,15 +40,15 @@ public static class QueryLocking
     public static IQueryable<T> LockedSkipLocked<T>(IQueryable<T> source) => throw new NotSupportedException("Use ForUpdate().");
 
     /// <summary>
-    /// Bloquea las filas que devuelve esta consulta hasta el final de la transacción (o el siguiente
-    /// <see cref="IDataContext.CommitAsync"/>): otra sesión que quiera cambiarlas o leerlas con bloqueo espera. Solo sobre
-    /// <see cref="IDataContext.Query{TEntity}()"/>, y no con <c>Count</c>, <c>Sum</c>, <c>Any</c>, <c>GroupBy</c> ni
-    /// <c>Distinct</c>: PostgreSQL no bloquea filas de un agregado (<c>DF0193</c>).
+    /// Locks the rows this query returns until the end of the transaction (or the next
+    /// <see cref="IDataContext.CommitAsync"/>): another session that wants to change them or read them with a lock waits.
+    /// Only on <see cref="IDataContext.Query{TEntity}()"/>, and not with <c>Count</c>, <c>Sum</c>, <c>Any</c>,
+    /// <c>GroupBy</c> or <c>Distinct</c>: PostgreSQL does not lock the rows of an aggregate (<c>DF0193</c>).
     /// </summary>
     public static IQueryable<T> ForUpdate<T>(this IQueryable<T> source, LockWait wait = LockWait.Wait)
     {
         ArgumentNullException.ThrowIfNull(source);
-        // En memoria (las filas de una tabla virtual) no hay nada que bloquear.
+        // In memory (the rows of a virtual table) there is nothing to lock.
         if (source is EnumerableQuery) return source;
         var marker = Markers.First(m => m.Value == wait).Key;
         return source.Provider.CreateQuery<T>(Expression.Call(null, marker.MakeGenericMethod(typeof(T)), source.Expression));

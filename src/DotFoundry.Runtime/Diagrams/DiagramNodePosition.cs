@@ -4,19 +4,19 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Diagrams;
 
 /// <summary>
-/// Dónde dejó el usuario cada nodo de un diagrama (Shiruka, 10/10/2026). Una fila por diagrama (nombre de la página) y nodo
-/// (<c>SystemId</c> de la fila que pinta), por empresa: la disposición es de la empresa, como los datos que muestra, y la
-/// comparten todos los usuarios. Sin fila, el nodo se coloca con el algoritmo de la página (<see cref="DiagramArranger"/>).
+/// Where the user left each diagram node. One row per diagram (page name) and node (<c>SystemId</c> of the row it shows),
+/// per company: the layout belongs to the company, like the data it shows, and all users share it. Without a row, the node
+/// is placed by the page's algorithm (<see cref="DiagramArranger"/>).
 /// </summary>
 [Table("diagram_layout"), Caption("Diagram Layout"), NoChangeLog]
 public class DiagramNodePosition : TableEntity
 {
-    /// <summary>Nombre completo del tipo de la página de diagrama.</summary>
+    /// <summary>Full type name of the diagram page.</summary>
     [Key, MaxLength(300)]
     [Field("diagram"), Caption("Diagram")]
     public string Diagram { get; set; } = string.Empty;
 
-    /// <summary><c>SystemId</c> de la fila que el nodo representa.</summary>
+    /// <summary><c>SystemId</c> of the row the node represents.</summary>
     [Key]
     [Field("node"), Caption("Node")]
     public Guid Node { get; set; }

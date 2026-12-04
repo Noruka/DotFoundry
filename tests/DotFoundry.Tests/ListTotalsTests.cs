@@ -10,8 +10,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Totales bajo una lista (<c>Total()</c>, <c>ShowCount()</c>, <c>DF0320</c>; 13/11/2026): se calculan en SQL sobre todas
-/// las filas que cumplen los filtros (también por un FlowField), y sobre una selección.
+/// Totals under a list (<c>Total()</c>, <c>ShowCount()</c>, <c>DF0320</c>): calculated in SQL over all rows matching
+/// the filters (including a FlowField filter), and over a selection.
 /// </summary>
 public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -64,7 +64,7 @@ public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     [Theory]
     [InlineData("list.Column(l => l.CustomerNo).Total();", "which is not a number")]
     [InlineData("list.FilterField(l => l.Amount).Total();", "which is not a list column")]
-    public void A_wrong_total_on_a_list_is_WK0320(string declaration, string message)
+    public void A_wrong_total_on_a_list_is_DF0320(string declaration, string message)
     {
         var assembly = DynamicAssembly.Compile("t.totals.bad", Source + $$"""
             [Page] public class Bad : ListPage<SalesLine> { protected override void Build(ListBuilder<SalesLine> list) { list.Column(l => l.Quantity); {{declaration}} } }
@@ -75,7 +75,7 @@ public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     }
 
     [Fact]
-    public void A_total_on_a_card_is_WK0320()
+    public void A_total_on_a_card_is_DF0320()
     {
         var assembly = DynamicAssembly.Compile("t.totals.card", Source + """
             [Page] public class Card : CardPage<SalesLine> { protected override void Build(CardBuilder<SalesLine> card) => card.Group("General", g => g.Field(l => l.Amount).Total()); }
@@ -104,18 +104,18 @@ public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var totals = new[] { (line.Field("Quantity"), TotalKind.Sum), (line.Field("Amount"), TotalKind.Sum), (line.Field("Discount"), TotalKind.Max), (line.Field("Amount"), TotalKind.Average), (line.Field("Quantity"), TotalKind.Min) };
         Assert.Equal([6m, 130.5m, 15m, 43.5m, 1m], await service.TotalsAsync(line, new ListQuery(), totals));
 
-        // Sobre el filtro de la lista, no solo las filas cargadas.
+        // Over the list's filter, not only the loaded rows.
         var c1 = new ListQuery { Filters = [ListFilter.Of("CustomerNo", "C1")], Take = 1 };
         Assert.Equal([5m, 30.5m, 5m, 15.25m, 2m], await service.TotalsAsync(line, c1, totals));
 
-        // Sin filas: la suma es 0 y el resto no tiene valor.
+        // No rows: the sum is 0 and the rest have no value.
         var none = new ListQuery { Filters = [ListFilter.Of("CustomerNo", "C9")] };
         Assert.Equal([0m, 0m, null, null, null], await service.TotalsAsync(line, none, totals));
 
-        // Las filas marcadas, dentro del filtro.
+        // The selected rows, within the filter.
         Assert.Equal([3m, 20m, null, 20m, 3m], await service.TotalsAsync(line, c1, totals, [saved[1], saved[2]]));
 
-        // Un FlowField también se totaliza (la media de la subconsulta de cada cliente).
+        // A FlowField is totaled too (the average of each customer's subquery).
         var sales = new[] { (customer.Field("Sales"), TotalKind.Average) };
         Assert.Equal([65.25m], await service.TotalsAsync(customer, new ListQuery(), sales));
     }

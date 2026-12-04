@@ -10,9 +10,9 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.JobQueue;
 
-// Las páginas de la cola de trabajos (03/12/2026): las entradas (lista y ficha con sus parámetros), el registro de
-// ejecuciones, las categorías y los jobs instalados para elegir. Acciones «Set Status to Ready», «Set On Hold», «Run Once
-// Now», «Show Error» y «Log Entries». Son páginas normales sobre las tablas del entorno.
+// Job queue pages: entries (list and card with their parameters), the run log, categories and the installed jobs to
+// pick from. Actions "Set Status to Ready", "Set On Hold", "Run Once Now", "Show Error" and "Log Entries". They are
+// regular pages over the environment's tables.
 
 [Page(UsageCategory.Administration), Caption("Job Queue Entries")]
 public class JobQueueEntryList : ListPage<JobQueueEntry>
@@ -214,7 +214,7 @@ public class JobQueueCategoryList : ListPage<JobQueueCategory>
 
 internal static class JobQueueActions
 {
-    /// <summary>La operación en cada fila seleccionada, como <see cref="IJobQueue"/>; un error de una para todo (se revierte).</summary>
+    /// <summary>Runs the operation on each selected row, as <see cref="IJobQueue"/>; an error on one stops all (rolled back).</summary>
     public static async Task ForEachAsync(IQueryable<JobQueueEntry> selected, ActionContext context, IServiceProvider services, Func<IJobQueue, Guid, Task> action, string done)
     {
         var queue = new JobQueueService(ExtensionExecution.Required.Db, services);
@@ -234,7 +234,7 @@ internal static class JobQueueActions
         => context.OpenFiltered<JobQueueLogEntryList>(new Dictionary<string, string> { [nameof(JobQueueLogEntry.EntryId)] = entry.Id.ToString() });
 }
 
-/// <summary>Las entradas de la cola en error, en el inicio del administrador.</summary>
+/// <summary>Job queue entries in error, on the administrator's Role Center.</summary>
 [Caption("Job queue entries in error")]
 public class JobQueueErrorsCue : CueWidget<JobQueueEntry>
 {
@@ -245,7 +245,7 @@ public class JobQueueErrorsCue : CueWidget<JobQueueEntry>
         .OpensPage<JobQueueEntryList>();
 }
 
-/// <summary>Los jobs de las extensiones instaladas en el entorno, para elegir el de una entrada.</summary>
+/// <summary>The jobs of the extensions installed in the environment, to pick one for an entry.</summary>
 public sealed class JobDefinitionSource(EnvironmentAccessor session) : TableSource<JobDefinition>
 {
     public override Task<IReadOnlyList<JobDefinition>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
@@ -266,7 +266,7 @@ public sealed class JobDefinitionSource(EnvironmentAccessor session) : TableSour
     }
 }
 
-/// <summary>La cola de trabajos del entorno: entradas, parámetros, registro y categorías.</summary>
+/// <summary>The environment's job queue: entries, parameters, log and categories.</summary>
 [PermissionSet("JOBQUEUE", "Job queue")]
 public sealed class JobQueuePermissions : PermissionSetDefinition
 {

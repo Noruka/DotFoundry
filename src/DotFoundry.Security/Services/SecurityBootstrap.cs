@@ -9,9 +9,9 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Al arrancar: aplica las migraciones del esquema de seguridad, garantiza el conjunto SUPER y el rol Administrator,
-/// y crea el primer administrador si lo dan las variables de entorno (<c>DOTFOUNDRY_ADMIN_EMAIL</c>,
-/// <c>DOTFOUNDRY_ADMIN_PASSWORD</c>, <c>DOTFOUNDRY_ADMIN_NAME</c>) y aún no existe un usuario con ese correo.
+/// At startup: applies the security schema migrations, ensures the SUPER set and the Administrator role, and creates
+/// the first administrator if the environment variables provide one (<c>DOTFOUNDRY_ADMIN_EMAIL</c>,
+/// <c>DOTFOUNDRY_ADMIN_PASSWORD</c>, <c>DOTFOUNDRY_ADMIN_NAME</c>) and no user with that email exists yet.
 /// </summary>
 public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<SecurityOptions> options, ILogger<SecurityBootstrap> logger) : IHostedService
 {
@@ -24,9 +24,8 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
     }
 
     /// <summary>
-    /// Las líneas de LOGIN (<see cref="SecurityDefaults.LoginPermissionSet"/>): la página «My settings» y las tablas que usa, y
-    /// la bandeja de informes.
-    /// Se reescriben en cada arranque, así que siguen a la versión de la plataforma.
+    /// The LOGIN lines (<see cref="SecurityDefaults.LoginPermissionSet"/>): the "My settings" page and the tables it
+    /// uses, and the report inbox. They are rewritten on every startup, so they follow the platform version.
     /// </summary>
     public static IReadOnlyList<PermissionEntryInput> LoginEntries { get; } =
     [
@@ -35,7 +34,8 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.language", true, false, false, false, false),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.region", true, false, false, false, false),
         new(PermissionObjectType.Table, "dotfoundry.time_zone", true, false, false, false, false),
-        // La bandeja de informes (13/11/2026): cada uno ve y borra los suyos (la lista filtra por %me); el estado lo escribe el runtime.
+        // The report inbox: each user sees and deletes their own (the list filters by %me); the runtime writes the
+        // status.
         new(PermissionObjectType.Page, typeof(DotFoundry.Runtime.Reports.ReportInboxList).FullName!, false, false, false, false, true),
         new(PermissionObjectType.Table, "dotfoundry.report_inbox_entry", true, false, false, true, false),
     ];
@@ -65,7 +65,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Lo que necesita cualquier base de datos de seguridad; se expone para las pruebas.</summary>
+    /// <summary>What any security database needs; public for tests.</summary>
     public static async Task SeedAsync(IServiceProvider services, SecurityOptions.AdminOptions admin, ILogger logger, CancellationToken cancellationToken = default)
     {
         var db = services.GetRequiredService<SecurityDbContext>();
@@ -93,7 +93,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         }
         else if (!super.Entries.Any(e => e.ObjectType == PermissionObjectType.Report && e.ObjectName == SecurityDefaults.AnyObject))
         {
-            // Un SUPER creado antes de los informes (13/11/2026): también los ejecuta todos.
+        // A SUPER created before reports existed: it runs all of them too.
             var entry = new PermissionSetEntry { Id = Guid.CreateVersion7(), PermissionSetId = super.Id, ObjectType = PermissionObjectType.Report, ObjectName = SecurityDefaults.AnyObject, Execute = true };
             db.PermissionSetEntries.Add(entry);
             await db.SaveChangesAsync(cancellationToken);
@@ -113,7 +113,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        // El técnico de la plataforma y el SUPER que se asigna en una organización o un entorno (26/11/2026).
+        // The platform technician and the SUPER role assigned in an organization or environment.
         await EnsureSuperRoleAsync(db, roles, super, SecurityDefaults.TechnicianRole,
             "Platform technician: everything, like the super administrator, except managing super administrators and technicians.", cancellationToken);
         await EnsureSuperRoleAsync(db, roles, super, SecurityDefaults.SuperuserRole,
@@ -129,8 +129,8 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         await EnsureFirstPartyClientAsync(services.GetRequiredService<OpenIddict.Abstractions.IOpenIddictApplicationManager>(), cancellationToken);
         await services.GetRequiredService<UserService>().EnsureCodesAsync(cancellationToken);
 
-        // Con inicio de sesión externo (26/11/2026) el primer administrador no lleva contraseña: se enlaza por su correo la
-        // primera vez que entra por el proveedor.
+        // With external sign-in the first administrator has no password: they are linked by email the first time they
+        // sign in through the provider.
         var external = services.GetService<PlatformIdentityOptions>()?.ExternalSignIn == true;
         if (string.IsNullOrWhiteSpace(admin.Email) || !external && string.IsNullOrWhiteSpace(admin.Password))
         {
@@ -145,8 +145,9 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
                 existing.ExternalSubject = admin.Subject.Trim();
                 RoleService.Check(await users.UpdateAsync(existing));
             }
-            // Vuelta al modo Local (26/11/2026): un administrador creado con inicio de sesión externo no tiene contraseña;
-            // recibe la configurada para poder entrar, sin tocar la de quien ya tiene una.
+            // Back to Local mode: an administrator created with external sign-in has no password; they get the
+            // configured
+            // one so they can sign in, without touching the password of someone who already has one.
             if (!external && !await users.HasPasswordAsync(existing))
             {
                 RoleService.Check(await users.AddPasswordAsync(existing, admin.Password!));
@@ -163,7 +164,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         services.GetRequiredService<PermissionCache>().Invalidate();
     }
 
-    /// <summary>Un rol del sistema con el conjunto SUPER, si no existe.</summary>
+    /// <summary>A system role with the SUPER set, if it does not exist.</summary>
     private static async Task EnsureSuperRoleAsync(SecurityDbContext db, RoleManager<AppRole> roles, PermissionSet super, string name, string description, CancellationToken cancellationToken)
     {
         var role = await roles.FindByNameAsync(name);
@@ -180,8 +181,8 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
     }
 
     /// <summary>
-    /// La web como aplicación de OpenIddict (<see cref="FirstPartyClient"/>): pública, código con PKCE, consentimiento
-    /// implícito y los ámbitos de perfil, correo y roles. Se crea o se pone al día en cada arranque.
+    /// The web app as an OpenIddict application (<see cref="FirstPartyClient"/>): public, code with PKCE, implicit
+    /// consent and the profile, email and roles scopes. Created or updated on every startup.
     /// </summary>
     public static async Task EnsureFirstPartyClientAsync(OpenIddict.Abstractions.IOpenIddictApplicationManager applications, CancellationToken cancellationToken = default)
     {

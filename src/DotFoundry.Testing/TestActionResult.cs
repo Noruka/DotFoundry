@@ -4,8 +4,8 @@ using DotFoundry.Runtime.Actions;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Lo que dejó una acción, tal como lo recoge <c>ActionContext</c>: avisos (<c>Message</c>), diálogos (<c>Show</c>),
-/// páginas que pidió abrir (<c>Open</c>, <c>OpenFiltered</c>, <c>OpenNew</c>), una descarga y un enlace.
+/// What an action produced, as <c>ActionContext</c> collects it: notifications (<c>Message</c>), dialogs (<c>Show</c>),
+/// pages it asked to open (<c>Open</c>, <c>OpenFiltered</c>, <c>OpenNew</c>), a download and a link.
 /// </summary>
 public sealed class TestActionResult
 {
@@ -28,8 +28,8 @@ public sealed class TestActionResult
     public string? Link { get; }
 
     /// <summary>
-    /// Abre la página <typeparamref name="TPage"/> que pidió la acción, como haría la interfaz: la ficha de una fila, una
-    /// ficha nueva con sus valores o una lista con sus filtros. Falla con DF0303 si la acción no pidió esa página.
+    /// Opens the <typeparamref name="TPage"/> page the action requested, as the UI would: a row's card, a new card with
+    /// its values or a list with its filters. Fails with DF0303 if the action did not request that page.
     /// </summary>
     public async Task<TestPage<TPage>> OpenAsync<TPage>(CancellationToken cancellationToken = default) where TPage : PageDefinition
     {

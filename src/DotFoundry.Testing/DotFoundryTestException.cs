@@ -1,43 +1,51 @@
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Los códigos de error del kit de pruebas (<c>DF0300</c>–<c>DF0309</c>). No son errores del modelo: dicen que la prueba
-/// pide algo que la página o el entorno no permiten, y qué corregir. Catálogo en <c>docs/errores.md</c>.
+/// The test kit's error codes (<c>DF0300</c>–<c>DF0309</c>). They are not model errors: they say the test asks for
+/// something the page or the environment does not allow, and what to fix. Catalog in <c>docs/errores.md</c>.
 /// </summary>
 public static class DotFoundryTestErrors
 {
-    /// <summary>No hay base de datos: ni <c>DOTFOUNDRY_TEST_PG</c> ni <see cref="DotFoundryTestOptions.ConnectionString"/>.</summary>
+    /// <summary>
+    /// No database: neither <c>DOTFOUNDRY_TEST_PG</c> nor <see cref="DotFoundryTestOptions.ConnectionString"/>.
+    /// </summary>
     public const string DatabaseUnavailable = "DF0300";
 
-    /// <summary>La extensión no compila como modelo o su paquete no valida.</summary>
+    /// <summary>The extension does not compile as a model or its package does not validate.</summary>
     public const string ExtensionInvalid = "DF0301";
 
-    /// <summary>La extensión depende de otra que no se añadió al entorno de prueba.</summary>
+    /// <summary>The extension depends on another one that was not added to the test environment.</summary>
     public const string DependencyMissing = "DF0302";
 
-    /// <summary>La clase no es una página del modelo instalado, o no es del tipo que se abre (una ficha abierta como lista).</summary>
+    /// <summary>
+    /// The class is not a page of the installed model, or not of the type being opened (a card opened as a list).
+    /// </summary>
     public const string PageUnknown = "DF0303";
 
-    /// <summary>El campo no está en la página, o está oculto (Visible) para la fila.</summary>
+    /// <summary>The field is not on the page, or is hidden (Visible) for the row.</summary>
     public const string FieldNotOnPage = "DF0304";
 
-    /// <summary>El usuario no podría editar el campo: calculado, de solo lectura, clave de una fila ya insertada o Editable.</summary>
+    /// <summary>
+    /// The user could not edit the field: FlowField, read-only, key of an already inserted row, or Editable.
+    /// </summary>
     public const string FieldNotEditable = "DF0305";
 
-    /// <summary>La acción no existe en la página, o está oculta o deshabilitada para las filas actuales.</summary>
+    /// <summary>The action does not exist on the page, or is hidden or disabled for the current rows.</summary>
     public const string ActionUnavailable = "DF0306";
 
-    /// <summary>La sesión no tiene permiso para la acción, la página o la tabla.</summary>
+    /// <summary>The session has no permission for the action, the page or the table.</summary>
     public const string ActionDenied = "DF0307";
 
-    /// <summary>La acción pide opciones (su diálogo) y la prueba no las dio.</summary>
+    /// <summary>The action asks for options (its dialog) and the test did not provide them.</summary>
     public const string ActionOptionsMissing = "DF0308";
 
-    /// <summary>La fila no existe o los filtros de la página la ocultan.</summary>
+    /// <summary>The row does not exist or the page's filters hide it.</summary>
     public const string RecordNotFound = "DF0309";
 }
 
-/// <summary>Un error de la prueba con su código <c>DF03xx</c> (<see cref="DotFoundryTestErrors"/>); el mensaje dice qué corregir.</summary>
+/// <summary>
+/// A test error with its <c>DF03xx</c> code (<see cref="DotFoundryTestErrors"/>); the message says what to fix.
+/// </summary>
 public sealed class DotFoundryTestException(string code, string message) : Exception($"{code}: {message}")
 {
     public string Code { get; } = code;

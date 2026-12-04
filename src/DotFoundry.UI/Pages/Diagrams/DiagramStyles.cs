@@ -5,13 +5,16 @@ using DotFoundry.Tables;
 namespace DotFoundry.UI.Pages.Diagrams;
 
 /// <summary>
-/// Los colores del diagrama salen de las variables del tema (theme.css), nunca de valores fijos, así el modo oscuro
-/// funciona sin más: cada <see cref="FieldStyle"/> se traduce a una variable (para el trazo de una
-/// flecha) o a utilidades de Tailwind sobre esa misma variable (la franja y el icono de un nodo).
+/// Diagram colors come from the theme variables (theme.css), never fixed values, so dark mode just works: each
+/// <see cref="FieldStyle"/> maps to a variable (for an arrow's stroke) or to Tailwind utilities on that same variable
+/// (a node's stripe and icon).
 /// </summary>
 public static class DiagramStyles
 {
-    /// <summary>El estilo de un valor suelto: el <c>[Style]</c> del miembro del enumerado, favorable si es un booleano cierto, estándar si no.</summary>
+    /// <summary>
+    /// The style of a single value: the enum member's <c>[Style]</c>, favorable for a true boolean, standard
+    /// otherwise.
+    /// </summary>
     public static FieldStyle StyleOf(object? value) => value switch
     {
         Enum member when !member.GetType().IsDefined(typeof(FlagsAttribute), false)
@@ -22,7 +25,10 @@ public static class DiagramStyles
         _ => FieldStyle.Standard,
     };
 
-    /// <summary>El color de un trazo (una expresión CSS con la variable del tema); null para el estándar, que usa el color por defecto de los enlaces.</summary>
+    /// <summary>
+    /// A stroke color (a CSS expression with the theme variable); null for standard, which uses the default link
+    /// color.
+    /// </summary>
     public static string? Color(FieldStyle style) => style switch
     {
         FieldStyle.StandardAccent or FieldStyle.Strong => "var(--primary)",
@@ -34,7 +40,7 @@ public static class DiagramStyles
         _ => null,
     };
 
-    /// <summary>Utilidades de Tailwind para la franja de color del borde de un nodo (sobre la variable del tema).</summary>
+    /// <summary>Tailwind utilities for a node's colored border stripe (on the theme variable).</summary>
     public static string? AccentBorder(FieldStyle style) => style switch
     {
         FieldStyle.StandardAccent or FieldStyle.Strong => "border-s-4 border-s-primary",
@@ -46,7 +52,7 @@ public static class DiagramStyles
         _ => null,
     };
 
-    /// <summary>Utilidades de Tailwind para el color del icono de un nodo.</summary>
+    /// <summary>Tailwind utilities for a node's icon color.</summary>
     public static string? AccentIcon(FieldStyle style) => style switch
     {
         FieldStyle.StandardAccent or FieldStyle.Strong => "text-primary",
@@ -58,7 +64,7 @@ public static class DiagramStyles
         _ => null,
     };
 
-    /// <summary>Anchura del nodo como utilidad de Tailwind.</summary>
+    /// <summary>Node width as a Tailwind utility.</summary>
     public static string Width(DiagramNodeSize size) => size switch
     {
         DiagramNodeSize.Compact => "w-48",
@@ -66,7 +72,7 @@ public static class DiagramStyles
         _ => "w-64",
     };
 
-    /// <summary>Utilidades del Item según la forma del nodo (el borde lo pone la variante del Item).</summary>
+    /// <summary>Item utilities for the node's shape (the Item variant sets the border).</summary>
     public static string Shape(DiagramNodeShape shape) => shape switch
     {
         DiagramNodeShape.Rounded => "bg-card text-card-foreground shadow-sm rounded-2xl",

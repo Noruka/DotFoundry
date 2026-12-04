@@ -1,16 +1,16 @@
-# Publica los paquetes NuGet de DotFoundry al crear una etiqueta de versión (v0.1.0, v0.2.0-preview.1…).
-# Sin claves: NuGet Trusted Publishing (OIDC). La política de nuget.org apunta a este repositorio y a este archivo
-# (publish.yml); el usuario de nuget.org va en el secreto NUGET_USER. Ver docs/desarrollo.md, «Publicar los paquetes».
-# No es CI: no corre en cada push ni en los PR, solo al etiquetar.
-name: Publicar en NuGet
+# Publishes the DotFoundry NuGet packages when a version tag is pushed (v0.1.0, v0.2.0-preview.1, ...).
+# No API keys: NuGet Trusted Publishing (OIDC). The nuget.org policy points to this repository and this file
+# (publish.yml); the nuget.org user is in the NUGET_USER secret. See docs/desarrollo.md, "Publicar los paquetes".
+# This is not CI: it runs only on version tags, not on pushes or pull requests.
+name: Publish to NuGet
 
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write   # crear la versión de GitHub con los paquetes
-  id-token: write   # token OIDC para NuGet/login
+  contents: write   # create the GitHub release with the packages
+  id-token: write   # OIDC token for NuGet/login
 
 jobs:
   publish:
@@ -33,19 +33,19 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: La etiqueta coincide con DotFoundryVersion
+      - name: Check the tag matches DotFoundryVersion
         run: |
           version=$(dotnet msbuild src/DotFoundry.Sdk -getProperty:DotFoundryVersion)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con DotFoundryVersion $version (Directory.Build.props)."
+            echo "::error::Tag $GITHUB_REF_NAME does not match DotFoundryVersion $version (Directory.Build.props)."
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Pruebas
+      - name: Test
         run: dotnet test --project tests/DotFoundry.Tests -c Release
 
-      - name: Empaquetar
+      - name: Pack
         run: |
           for p in src/DotFoundry.Sdk src/DotFoundry.Metadata src/DotFoundry.Data src/DotFoundry.ControlPlane \
                    src/DotFoundry.Runtime src/DotFoundry.Security src/DotFoundry.Testing \
@@ -54,28 +54,28 @@ jobs:
           done
           ls artifacts
 
-      - name: Iniciar sesión en NuGet (Trusted Publishing)
+      - name: Sign in to NuGet (Trusted Publishing)
         id: login
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
 
-      - name: Subir a nuget.org
-        # Primero la plataforma (de la que dependen el kit, la plantilla y la herramienta) y después el resto.
-        # --skip-duplicate deja repetir el workflow si un paso posterior falló.
+      - name: Push to nuget.org
+        # Platform packages first (the test kit, template and tool depend on them), then the rest.
+        # --skip-duplicate lets the workflow be re-run if a later step failed.
         run: |
           push() { dotnet nuget push "$1" -s https://api.nuget.org/v3/index.json -k "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate; }
           for id in Sdk Metadata Data ControlPlane Runtime Security Testing Templates Tool Translations; do
             push "artifacts/DotFoundry.$id.$VERSION.nupkg"
           done
 
-      - name: Versión de GitHub
+      - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease";; esac
-          # Si la versión ya existe (creada a mano desde GitHub), solo se le suben los paquetes.
+          # If the release already exists (created by hand on GitHub), only upload the packages.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" artifacts/*.nupkg artifacts/*.snupkg --clobber
           else

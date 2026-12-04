@@ -17,7 +17,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Fase 3 en el compilador: extensiones de tabla y de página, suscriptores, ciclo de vida, jobs y conjuntos de permisos.</summary>
+/// <summary>
+/// The compiler on extensibility: table and page extensions, subscribers, lifecycle, jobs and permission sets.
+/// </summary>
 public class ExtensibilityCompilerTests
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly, typeof(Vehicle).Assembly);
@@ -100,14 +102,14 @@ public class ExtensibilityCompilerTests
 
         Assert.Equal(typeof(FabrikamStartup), Assert.Single(Model.Startups).ClrType);
 
-        // Una acción que recibe servicios: el parámetro se marca para resolverlo en la ejecución.
+        // An action that receives services: the parameter is marked to be resolved at run time.
         var action = Model.FindPage(typeof(VehicleList).FullName!)!.FindAction("AverageMileage")!;
         Assert.Contains(ActionParameter.Service, action.Parameters);
         Assert.Contains(typeof(IMileageService), action.ParameterTypes);
     }
 
     [Fact]
-    public void Invalid_table_extensions_are_WK0050()
+    public void Invalid_table_extensions_are_DF0050()
     {
         var noAttribute = DynamicAssembly.Compile("x.one", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
@@ -130,7 +132,7 @@ public class ExtensibilityCompilerTests
     }
 
     [Fact]
-    public void Invalid_page_extensions_are_WK0051()
+    public void Invalid_page_extensions_are_DF0051()
     {
         var unknownField = DynamicAssembly.Compile("x.four", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
@@ -168,7 +170,7 @@ public class ExtensibilityCompilerTests
     }
 
     [Fact]
-    public void Invalid_subscribers_lifecycles_jobs_and_permission_sets_are_WK0052_to_WK0055()
+    public void Invalid_subscribers_lifecycles_jobs_and_permission_sets_are_DF0052_to_DF0055()
     {
         var subscriber = DynamicAssembly.Compile("x.seven", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
@@ -206,8 +208,8 @@ public class ExtensibilityCompilerTests
 }
 
 /// <summary>
-/// Fase 3 con PostgreSQL y las dos extensiones de muestra cargadas en un entorno: tabla compañera, eventos entre
-/// extensiones, instalación por empresa, actualización con etiquetas, jobs y acciones con servicios.
+/// Extensibility with PostgreSQL and both sample extensions loaded in an environment: companion table, events between
+/// extensions, per-company installation, upgrade with tags, jobs and actions with services.
 /// </summary>
 public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -224,7 +226,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
         var customers = model.FindTable(typeof(Customer))!;
         var vehicles = model.FindTable(typeof(Vehicle))!;
 
-        // Instalación: el paso por empresa sembró el vehículo de demostración en Main y quedó anotado qué se instaló.
+        // Installation: the per-company step seeded the demo vehicle in Main and recorded what was installed.
         await using (var session = PlatformServices.Session(provider, production, "Main"))
         {
             var tables = session.ServiceProvider.GetRequiredService<TableService>();
@@ -237,7 +239,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
             Assert.Equal(Clock.GetUtcNow(), installed[1].InstalledAt);
         }
 
-        // Una empresa nueva recibe su propia instalación por empresa.
+        // A new company gets its own per-company installation.
         await using (var session = PlatformServices.Session(provider, production, company: null))
         {
             await session.ServiceProvider.GetRequiredService<CompanyService>().CreateAsync("Branch", "Branch Office");
@@ -252,7 +254,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
         {
             var tables = session.ServiceProvider.GetRequiredService<TableService>();
 
-            // Tabla compañera: los campos de la extensión se guardan con la fila base y vuelven con ella.
+            // Companion table: the extension's fields are saved with the base row and come back with it.
             var acme = new Customer { No = "C001", Name = "Acme Fleet", Kind = CustomerKind.Company };
             acme.Extension<CustomerFleet>().FleetDiscount = 15;
             acme.Extension<CustomerFleet>().FleetManager = "Ana";
@@ -269,30 +271,31 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
             Assert.Equal("Ana", fleet.FleetManager);
             Assert.Equal(acme.SystemId, fleet.SystemId);
 
-            // Un cliente sin fila compañera lee valores por defecto y la crea al modificarla.
+            // A customer without a companion row reads default values and creates the row when modified.
             var plain = await tables.FindAsync(customers, (await tables.ListAsync(customers, new ListQuery { Filters = [new ListFilter("No", ListOperator.Equals, "C002")] })).Items[0].SystemId);
             Assert.False(((Customer)plain!.Entity).Extension<CustomerFleet>().IsPersisted);
             ((Customer)plain.Entity).Extension<CustomerFleet>().FleetDiscount = 7;
             await tables.SaveAsync(customers, plain.Entity, plain.Version);
             Assert.Equal(7, ((Customer)(await tables.FindAsync(customers, plain.Entity.SystemId))!.Entity).Extension<CustomerFleet>().FleetDiscount);
 
-            // Filtro y orden por un campo de la extensión, con su clave «Clase.Propiedad».
+            // Filter and sort by an extension field, with its "Class.Property" key.
             var big = await tables.ListAsync(customers, new ListQuery { Filters = [new ListFilter("CustomerFleet.FleetDiscount", ListOperator.GreaterThan, 5)], Sort = [new ListSort("CustomerFleet.FleetDiscount", Descending: true)] });
             Assert.Equal(["C001", "C002"], big.Items.Cast<Customer>().Select(c => c.No));
             Assert.Equal(2, big.Total);
             var sorted = await tables.ListAsync(customers, new ListQuery { Sort = [new ListSort("CustomerFleet.FleetDiscount")] });
             Assert.Equal(["C003", "C002", "C001"], sorted.Items.Cast<Customer>().Select(c => c.No));
 
-            // El gancho OnValidate de la extensión y el suscriptor OnAfterValidate de la ficha.
+            // The extension's OnValidate hook and the card's OnAfterValidate subscriber.
             var editing = (Customer)(await tables.FindAsync(customers, acme.SystemId))!.Entity;
             var discount = customers.Field("CustomerFleet.FleetDiscount");
             Assert.Throws<FieldValidationException>(() => EntityTools.Validate(editing, discount, 80m));
             var events = session.ServiceProvider.GetRequiredService<EventDispatcher>();
-            await events.ValidateAsync(editing, discount, 30m);          // tiene gestor de flota: pasa
+            await events.ValidateAsync(editing, discount, 30m);          // has a fleet manager: passes
             editing.Extension<CustomerFleet>().FleetManager = null;
             await Assert.ThrowsAsync<FieldValidationException>(() => events.ValidateAsync(editing, discount, 30m));
 
-            // Eventos de tabla entre extensiones: Fabrikam impide borrar un cliente con vehículos y suelta los de uno bloqueado.
+            // Table events across extensions: Fabrikam blocks deleting a customer with vehicles and releases a blocked
+            // customer's vehicles.
             var van = new Vehicle { Plate = "FLEET-1", Model = "Van", CustomerNo = "C001", InServiceSince = new DateOnly(2026, 2, 1), Mileage = 500 };
             await tables.SaveAsync(vehicles, van, null);
             var blocked = await Assert.ThrowsAsync<PlatformException>(() => tables.DeleteAsync(customers, [acme.SystemId]));
@@ -304,7 +307,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
             await tables.SaveAsync(customers, toBlock.Entity, toBlock.Version);
             Assert.Null(((Vehicle)(await tables.FindAsync(vehicles, van.SystemId))!.Entity).CustomerNo);
 
-            // Ahora sí se borra, y la fila compañera se va con la base (clave foránea en cascada).
+            // Now it is deleted, and the companion row goes with the base row (cascading foreign key).
             Assert.Equal(1, await tables.DeleteAsync(customers, [acme.SystemId]));
             await using var context = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync();
             Assert.Equal(0, await context.Set<CustomerFleet>().CountAsync(f => f.SystemId == acme.SystemId));
@@ -324,7 +327,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
         var vehicles = model.FindTable(typeof(Vehicle))!;
         var vehicleList = model.FindPage(typeof(VehicleList).FullName!)!;
 
-        // Empresa propia (las pruebas de la clase comparten la base de datos); la instalación por empresa siembra DEMO-001.
+        // Own company (the tests in the class share the database); the per-company installation seeds DEMO-001.
         await using (var admin = PlatformServices.Session(provider, production, company: null))
             await admin.ServiceProvider.GetRequiredService<CompanyService>().CreateAsync("Fleet", "Fleet Co.");
         await using var session = PlatformServices.Session(provider, production, "Fleet");
@@ -333,25 +336,25 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
         await tables.SaveAsync(customers, new Customer { No = "C010", Name = "Owner" }, null);
         var car = new Vehicle { Plate = "CAR-1", Model = "Car", CustomerNo = "C010", InServiceSince = new DateOnly(2026, 3, 1), Mileage = 1800 };
         await tables.SaveAsync(vehicles, car, null);
-        var parked = new Vehicle { Plate = "CAR-2", Model = "Parked", Mileage = 0 };   // sin InServiceSince: el job no lo toca
+        var parked = new Vehicle { Plate = "CAR-2", Model = "Parked", Mileage = 0 };   // no InServiceSince: the job leaves it alone
         await tables.SaveAsync(vehicles, parked, null);
 
-        // Un servicio registrado por IExtensionStartup llega a la acción por inyección.
+        // A service registered by IExtensionStartup reaches the action through injection.
         var outcome = await runner.RunAsync(vehicleList, vehicleList.FindAction("AverageMileage")!, ActionTarget.None);
         Assert.Equal("Average mileage: 1,000 km.", Assert.Single(outcome.Messages));   // (1200 + 1800 + 0) / 3
 
-        // Un evento de integración publicado desde la acción y atendido en la misma transacción.
+        // An integration event published from the action and handled in the same transaction.
         await runner.RunAsync(vehicleList, vehicleList.FindAction("Retire")!, ActionTarget.Rows(vehicles, [car.SystemId]));
         Assert.Null(await tables.FindAsync(vehicles, car.SystemId));
         var owner = (Customer)(await tables.ListAsync(customers, new ListQuery { Filters = [new ListFilter("No", ListOperator.Equals, "C010")] })).Items[0];
         Assert.NotNull(owner.LastContactAt);
 
-        // El job declarado con [Job], ejecutado como lo haría Hangfire para una empresa y con un parámetro.
+        // The job declared with [Job], run as Hangfire would for a company and with a parameter.
         var jobs = session.ServiceProvider.GetRequiredService<ExtensionJobRunner>();
         await jobs.RunAsync(production.Name, "fabrikam.vehicles:add-daily-mileage", "Fleet", new Dictionary<string, string> { ["km"] = "50" }, CancellationToken.None);
         var after = (await tables.ListAsync(vehicles, new ListQuery { Sort = [new ListSort("Plate")] })).Items.Cast<Vehicle>().ToList();
         Assert.Equal([("CAR-2", 0m), ("DEMO-001", 1250m)], after.Select(v => (v.Plate, v.Mileage)));
-        // La instalación sembró una entrada recurrente por empresa en la cola; «Run Once Now» y el despachador la ejecutan.
+        // Installation seeded a recurring job queue entry per company; "Run Once Now" and the dispatcher run it.
         var factory = session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
         await using (var unit = await UnitOfWorkScope.BeginAsync(factory))
         {
@@ -364,7 +367,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
         {
             var state = await check.Set<Runtime.JobQueue.JobQueueEntry>().AsNoTracking().SingleAsync(e => e.Job == "fabrikam.vehicles:add-daily-mileage" && e.Company == "Fleet" && e.Seeded);
             Assert.Equal(state.Id, Assert.Single(ran));
-            Assert.Equal(Runtime.JobQueue.JobQueueStatus.Ready, state.Status);   // recurrente: vuelve a la cola para mañana
+            Assert.Equal(Runtime.JobQueue.JobQueueStatus.Ready, state.Status);   // recurring: back in the queue for tomorrow
             var log = await check.Set<Runtime.JobQueue.JobQueueLogEntry>().AsNoTracking().SingleAsync(l => l.EntryId == state.Id);
             Assert.Equal(Runtime.JobQueue.JobQueueLogStatus.Success, log.Status);
         }
@@ -388,7 +391,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
         await tables.SaveAsync(customers, new Customer { No = "U002", Name = "Person", Kind = CustomerKind.Person }, null);
         var factory = session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
 
-        // Simula que la versión instalada era anterior: al reconciliar corre OnUpgradePerCompany una vez.
+        // Simulate an older installed version: reconciling runs OnUpgradePerCompany once.
         await UnitOfWorkScope.RunAsync(factory, async context =>
         {
             var row = await context.Set<InstalledExtension>().FirstAsync(i => i.ExtensionId == "fabrikam.vehicles");
@@ -410,7 +413,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
             Assert.Equal(("fabrikam.vehicles", "FLEET-DEFAULT-DISCOUNT-2026-10"), (tag.ExtensionId, tag.Tag));
         }
 
-        // Reconciliar de nuevo no repite nada; y aunque la versión volviera atrás, la etiqueta impide repetir la migración.
+        // Reconciling again repeats nothing; even if the version went back, the tag prevents repeating the migration.
         var edited = await tables.FindAsync(customers, company.SystemId);
         ((Customer)edited!.Entity).Extension<CustomerFleet>().FleetDiscount = 0;
         await tables.SaveAsync(customers, edited.Entity, edited.Version);
@@ -423,7 +426,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
     }
 }
 
-/// <summary>Los conjuntos de permisos declarados en código llegan a la tabla de seguridad como conjuntos del sistema.</summary>
+/// <summary>Permission sets declared in code reach the security table as system permission sets.</summary>
 public class PermissionSetSyncTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]
@@ -441,7 +444,7 @@ public class PermissionSetSyncTests(PostgresFixture pg) : IClassFixture<Postgres
         var model = MetadataCompiler.Compile(typeof(Customer).Assembly, typeof(Vehicle).Assembly);
         var sync = provider.GetRequiredService<DotFoundry.Security.Services.PermissionSetSync>();
 
-        // Un conjunto hecho a mano con el código de otro declarado: no se toca.
+        // A hand-made permission set with the code of a declared one is left alone.
         using (var scope = provider.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<DotFoundry.Security.Model.SecurityDbContext>();
@@ -451,7 +454,7 @@ public class PermissionSetSyncTests(PostgresFixture pg) : IClassFixture<Postgres
         var manual = model.PermissionSets[0] with { Code = "MANUAL", Name = "From code" };
 
         await sync.SyncAsync([.. model.PermissionSets, manual]);
-        await sync.SyncAsync(model.PermissionSets);     // sin cambios: no reescribe nada
+        await sync.SyncAsync(model.PermissionSets);     // no changes: nothing is rewritten
 
         using var check = provider.CreateScope();
         var sets = await check.ServiceProvider.GetRequiredService<DotFoundry.Security.Model.SecurityDbContext>().PermissionSets.Include(s => s.Entries).OrderBy(s => s.Code).ToListAsync();
@@ -470,7 +473,7 @@ public class PermissionSetSyncTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.Equal("Hand made", sets[1].Name);
         Assert.Empty(sets[1].Entries);
 
-        // Una versión nueva de la extensión cambia el conjunto: se actualiza en sitio.
+        // A new version of the extension changes the permission set: it is updated in place.
         var renamed = model.PermissionSets[0] with { Name = "Fleet management v2", Pages = [] };
         await sync.SyncAsync([renamed]);
         using var again = provider.CreateScope();

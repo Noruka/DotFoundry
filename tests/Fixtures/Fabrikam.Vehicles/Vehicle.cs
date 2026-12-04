@@ -13,7 +13,7 @@ public enum FuelType
     Hybrid,
 }
 
-/// <summary>Un vehículo de flota: la tabla de la extensión de prueba.</summary>
+/// <summary>A fleet vehicle: the test extension's table.</summary>
 [Table("vehicle"), Caption("Vehicle")]
 public class Vehicle : TableEntity
 {
@@ -37,8 +37,8 @@ public class Vehicle : TableEntity
     [Field("mileage"), Caption("Mileage")]
     public decimal Mileage { get; set; }
 
-    // Relación con una tabla de OTRA extensión (acme.customers, declarada en Dependencies): la clave foránea cruza
-    // esquemas y el desplegable de la ficha busca en los clientes. Es opcional (string?), así que puede quedar vacía.
+    // Relation to a table of ANOTHER extension (acme.customers, declared in Dependencies): the foreign key crosses
+    // schemas and the card's drop-down searches customers. It is optional (string?), so it can stay empty.
     [MaxLength(20)]
     [Field("customer_no"), Caption("Customer No.")]
     [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.SetNull)]

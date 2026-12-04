@@ -8,8 +8,8 @@ using DotFoundry.Runtime.Storage;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Trabajos en segundo plano (Shiruka, 17/10/2026): los de la plataforma no salen en la página del entorno sino en la de
-/// la plataforma; los jobs de extensión, solo en la de su entorno.
+/// Background jobs: platform jobs are listed on the platform page, not the environment page; extension jobs only on
+/// the page of their environment.
 /// </summary>
 public class BackgroundJobsTests
 {
@@ -20,7 +20,7 @@ public class BackgroundJobsTests
         Assert.Equal((false, "sandbox", "Main"), HangfireJobs.Classify(job));
         Assert.Equal("fabrikam.vehicles:Reminder", HangfireJobs.Describe(job, platform: false));
 
-        // Una entrada de la cola de trabajos (03/12/2026) es del entorno.
+        // A job queue entry belongs to the environment.
         var entry = Job.FromExpression<ExtensionJobRunner>(r => r.RunEntryAsync("production", Guid.Empty, CancellationToken.None));
         Assert.Equal((false, "production", (string?)null), HangfireJobs.Classify(entry));
     }

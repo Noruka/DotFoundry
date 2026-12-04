@@ -7,19 +7,19 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Security.Services;
 
-/// <summary>Un rol asignado en una organización o en un entorno, con el nombre del rol.</summary>
+/// <summary>A role assigned in an organization or an environment, with the role name.</summary>
 public sealed record ScopedRole(Guid Id, Guid UserId, string RoleName, string CustomerCode, string? EnvironmentName)
 {
-    /// <summary>Si vale en el entorno (asignado en él o en toda su organización).</summary>
+    /// <summary>Whether it applies in the environment (assigned there or in its whole organization).</summary>
     public bool AppliesTo(string customerCode, string environmentName)
         => string.Equals(CustomerCode, customerCode, StringComparison.OrdinalIgnoreCase)
             && (EnvironmentName is null || string.Equals(EnvironmentName, environmentName, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
-/// Los roles por ámbito (26/11/2026, <see cref="RoleAssignment"/>): leídos una vez y guardados en memoria, porque los
-/// permisos los consultan en cada operación; cualquier cambio pasa por aquí y vacía lo guardado (y la caché de permisos).
-/// También da el SUPER por defecto de los propietarios (<see cref="GrantOwnerDefaultsAsync"/>). Singleton.
+/// Roles by scope (<see cref="RoleAssignment"/>): read once and kept in memory, because permissions query them on every
+/// operation; every change goes through here and clears the cache (and the permission cache). Also grants the owners'
+/// default SUPER (<see cref="GrantOwnerDefaultsAsync"/>). Singleton.
 /// </summary>
 public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache permissions)
 {
@@ -27,15 +27,18 @@ public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache
 
     public IReadOnlyList<ScopedRole> All => _all ??= Load();
 
-    /// <summary>Los roles de un usuario que valen en el entorno.</summary>
+    /// <summary>A user's roles that apply in the environment.</summary>
     public IReadOnlyList<string> RolesIn(Guid userId, string customerCode, string environmentName)
         => [.. All.Where(a => a.UserId == userId && a.AppliesTo(customerCode, environmentName)).Select(a => a.RoleName).Distinct(StringComparer.Ordinal)];
 
-    /// <summary>Las asignaciones de un usuario en una organización (las de toda ella y las de sus entornos).</summary>
+    /// <summary>A user's assignments in an organization (organization-wide and in its environments).</summary>
     public IReadOnlyList<ScopedRole> Of(Guid userId, string customerCode)
         => [.. All.Where(a => a.UserId == userId && string.Equals(a.CustomerCode, customerCode, StringComparison.OrdinalIgnoreCase))];
 
-    /// <summary>Asigna el rol en la organización (sin entorno) o en uno de sus entornos. Los roles de la plataforma no se asignan aquí (DF0356).</summary>
+    /// <summary>
+    /// Assigns the role in the organization (no environment) or in one of its environments. Platform roles are not
+    /// assigned here (DF0356).
+    /// </summary>
     public async Task AddAsync(Guid userId, string roleName, string customerCode, string? environmentName, CancellationToken cancellationToken = default)
     {
         if (SecurityDefaults.PlatformRoles.Contains(roleName, StringComparer.OrdinalIgnoreCase))
@@ -52,16 +55,16 @@ public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache
         }, cancellationToken);
     }
 
-    /// <summary>Quita la asignación (el rol en ese ámbito exacto).</summary>
+    /// <summary>Removes the assignment (the role in that exact scope).</summary>
     public Task RemoveAsync(Guid userId, string roleName, string customerCode, string? environmentName, CancellationToken cancellationToken = default)
         => WriteAsync(async db => db.RoleAssignments.RemoveRange(await db.RoleAssignments
             .Where(a => a.UserId == userId && a.Role.Name == roleName && a.CustomerCode == customerCode && a.EnvironmentName == environmentName).ToListAsync(cancellationToken)), cancellationToken);
 
-    /// <summary>Quita todas las asignaciones del usuario en la organización (al dejar de ser miembro).</summary>
+    /// <summary>Removes all of the user's assignments in the organization (when they stop being a member).</summary>
     public Task ForgetMemberAsync(Guid userId, string customerCode, CancellationToken cancellationToken = default)
         => WriteAsync(async db => db.RoleAssignments.RemoveRange(await db.RoleAssignments.Where(a => a.UserId == userId && a.CustomerCode == customerCode).ToListAsync(cancellationToken)), cancellationToken);
 
-    /// <summary>Al borrar un entorno: sus asignaciones y las marcas de SUPER por defecto.</summary>
+    /// <summary>When an environment is deleted: its assignments and default SUPER records.</summary>
     public Task ForgetEnvironmentAsync(string environmentName, CancellationToken cancellationToken = default)
         => WriteAsync(async db =>
         {
@@ -69,7 +72,7 @@ public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache
             db.OwnerDefaultGrants.RemoveRange(await db.OwnerDefaultGrants.Where(g => g.EnvironmentName == environmentName).ToListAsync(cancellationToken));
         }, cancellationToken);
 
-    /// <summary>Al borrar una organización: sus asignaciones, y sus roles y conjuntos propios.</summary>
+    /// <summary>When an organization is deleted: its assignments, and its own roles and sets.</summary>
     public Task ForgetOrganizationAsync(string customerCode, CancellationToken cancellationToken = default)
         => WriteAsync(async db =>
         {
@@ -79,9 +82,9 @@ public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache
         }, cancellationToken);
 
     /// <summary>
-    /// El SUPER por defecto de un propietario (Shiruka, 26/11/2026): el rol <see cref="SecurityDefaults.SuperuserRole"/> en cada
-    /// entorno de su organización en el que todavía no lo recibió. Se apunta como dado, así que si alguien se lo quita dentro
-    /// del entorno no vuelve solo.
+    /// An owner's default SUPER: the <see cref="SecurityDefaults.SuperuserRole"/> role in each environment of their
+    /// organization where they have not received it yet. It is recorded as granted, so if someone removes it inside the
+    /// environment it does not come back on its own.
     /// </summary>
     public Task GrantOwnerDefaultsAsync(Guid userId, string customerCode, IEnumerable<string> environmentNames, CancellationToken cancellationToken = default)
         => WriteAsync(async db =>
@@ -98,7 +101,7 @@ public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache
             }
         }, cancellationToken);
 
-    /// <summary>Olvida lo leído (también la caché de permisos, que depende de los roles).</summary>
+    /// <summary>Clears the cached roles (and the permission cache, which depends on roles).</summary>
     public void Invalidate()
     {
         _all = null;
@@ -125,8 +128,8 @@ public sealed class RoleAssignments(IServiceScopeFactory scopes, PermissionCache
 }
 
 /// <summary>
-/// Lo que la seguridad hace al cambiar los entornos y las organizaciones (26/11/2026): un entorno nuevo da SUPER a los
-/// propietarios de su organización; un entorno o una organización borrados se llevan sus asignaciones.
+/// What security does when environments and organizations change: a new environment gives SUPER to its organization's
+/// owners; a deleted environment or organization takes its assignments with it.
 /// </summary>
 public sealed class SecurityLifecycleEvents(RoleAssignments assignments, OrganizationMembers members) : IEnvironmentLifecycleEvents
 {

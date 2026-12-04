@@ -13,27 +13,33 @@ using DotFoundry.Testing;
 namespace DotFoundry.Tests.Support;
 
 /// <summary>
-/// Los servicios de la plataforma tal como los registra <c>AddDotFoundryPlatform</c>, sin Hangfire ni host (los del kit de pruebas, <c>AddDotFoundryTestPlatform</c>): el plano de control
-/// es la base de datos de la prueba y los entornos se crean como bases de datos con su nombre como prefijo (la prueba las
-/// borra al terminar). Los jobs no se encolan: la prueba llama al aprovisionador o al job de validación directamente.
+/// The platform services as <c>AddDotFoundryPlatform</c> registers them, without Hangfire or a host (those of the test
+/// kit, <c>AddDotFoundryTestPlatform</c>): the control plane is the test database and environments are created as
+/// databases prefixed with its name (the test drops them at the end). Jobs are not enqueued: the test calls the
+/// provisioner or the validation job directly.
 /// </summary>
 public static class PlatformServices
 {
     public static ServiceProvider Build(PostgresFixture pg, TimeProvider clock, params Assembly[] extensions) => Build(pg, clock, null, extensions);
 
-    /// <summary>Como <see cref="Build(PostgresFixture, TimeProvider, Assembly[])"/>, con registros propios de la prueba al final (permisos, por ejemplo).</summary>
+    /// <summary>
+    /// Like <see cref="Build(PostgresFixture, TimeProvider, Assembly[])"/>, with test-specific registrations at the end
+    /// (permissions, for example).
+    /// </summary>
     public static ServiceProvider Build(PostgresFixture pg, TimeProvider clock, Action<IServiceCollection>? configure, params Assembly[] extensions)
     {
         var services = new ServiceCollection();
         var options = new PlatformOptions { EnvironmentDatabasePrefix = pg.DatabaseName + "_", BackupBeforeUpgrade = false };
         options.Extensions.AddRange(extensions);
-        // Los mismos registros que el kit de pruebas para extensiones (DotFoundry.Testing), con el usuario de desarrollo.
+        // The same registrations as the extension test kit (DotFoundry.Testing), with the development user.
         services.AddDotFoundryTestPlatform(options, pg.ConnectionString, clock, Path.Combine(Path.GetTempPath(), "dotfoundry-tests", pg.DatabaseName));
         configure?.Invoke(services);
         return services.BuildServiceProvider();
     }
 
-    /// <summary>Lo que hace el arranque del host: plano de control, entornos activos y el entorno por defecto si no hay ninguno.</summary>
+    /// <summary>
+    /// What host startup does: control plane, active environments and the default environment if there is none.
+    /// </summary>
     public static async Task<EnvironmentRegistry> StartAsync(ServiceProvider provider)
     {
         var registry = provider.GetRequiredService<EnvironmentRegistry>();
@@ -42,7 +48,7 @@ public static class PlatformServices
         return registry;
     }
 
-    /// <summary>Un ámbito cuya sesión es el entorno y la empresa dados (null: sin filtro de empresa).</summary>
+    /// <summary>A scope whose session is the given environment and company (null: no company filter).</summary>
     public static AsyncServiceScope Session(ServiceProvider provider, EnvironmentRuntime environment, string? company)
     {
         var scope = provider.CreateAsyncScope();

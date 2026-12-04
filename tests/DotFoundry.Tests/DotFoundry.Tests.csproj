@@ -12,9 +12,9 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
-    <!-- Data Protection (por OpenIddict) arrastra una versión con avisos de seguridad; se fija la corregida. -->
+    <!-- Data Protection (via OpenIddict) pulls a version with security advisories; pin the fixed one. -->
     <PackageReference Include="System.Security.Cryptography.Xml" />
-    <!-- Para leer el texto de los PDF de los informes. -->
+    <!-- Reads the text of report PDFs. -->
     <PackageReference Include="PdfPig" />
   </ItemGroup>
   <ItemGroup>
@@ -34,7 +34,7 @@
     <ProjectReference Include="..\Fixtures\Northwind.Bookings\Northwind.Bookings.csproj" />
     <ProjectReference Include="..\Fixtures\Northwind.Subscriptions\Northwind.Subscriptions.csproj" />
   </ItemGroup>
-  <!-- Dynasoft Hub (24/11/2026): sus pruebas solo cuando se compila con la integración (sin -p:DotFoundryHub=false). -->
+  <!-- Dynasoft Hub tests only when building with the integration (without -p:DotFoundryHub=false). -->
   <PropertyGroup>
     <DotFoundryHub Condition="'$(DotFoundryHub)' == ''">true</DotFoundryHub>
   </PropertyGroup>

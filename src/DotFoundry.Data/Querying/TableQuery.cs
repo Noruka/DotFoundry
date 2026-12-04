@@ -10,19 +10,19 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Consultas genéricas sobre una tabla conocida solo por sus metadatos: filtra, ordena y pagina un <see cref="IQueryable"/>
-/// cuyo tipo de elemento es el <see cref="TableMetadata.ClrType"/>, construyendo las expresiones en tiempo de ejecución para
-/// que EF Core las traduzca a SQL. Es la pieza que usan la lista genérica, el borrado masivo y, más adelante, OData.
-/// El texto se compara sin distinguir mayúsculas (<c>ILIKE</c> en PostgreSQL). El orden que pide la lista se completa con
-/// la clave primaria para que la paginación sea estable.
+/// Generic queries over a table known only by its metadata: filters, sorts and pages an <see cref="IQueryable"/>
+/// whose element type is the <see cref="TableMetadata.ClrType"/>, building the expressions at run time so
+/// EF Core translates them to SQL. Used by the generic list, bulk delete and OData.
+/// Text is compared case-insensitively (<c>ILIKE</c> in PostgreSQL). The sort order the list requests is completed with
+/// the primary key so paging is stable.
 /// </summary>
 public static class TableQuery
 {
     /// <summary>
-    /// Aplica filtros, orden y tramo. <paramref name="now"/> resuelve «hoy», «esta semana», «en los últimos 7 días» y las
-    /// fechas relativas de los filtros (<c>&lt;t</c>, <c>-CM..CM</c>); <paramref name="sources"/> da la raíz de otra tabla del
-    /// mismo contexto, para ordenar o filtrar por un campo calculado. Los filtros sobre un campo FlowFilter no filtran filas:
-    /// van a los campos calculados que lo usan (<see cref="FlowScope"/>).
+    /// Applies filters, sort order and range. <paramref name="now"/> resolves "today", "this week", "in the last 7 days" and the
+    /// relative dates in filters (<c>&lt;t</c>, <c>-CM..CM</c>); <paramref name="sources"/> provides the root of another table in the
+    /// same context, to sort or filter by a calculated field. Filters on a FlowFilter field do not filter rows:
+    /// they go to the calculated fields that use it (<see cref="FlowScope"/>).
     /// </summary>
     public static IQueryable Apply(IQueryable source, TableMetadata table, ListQuery query, DateTimeOffset now, Func<TableMetadata, IQueryable>? sources = null)
     {
@@ -38,7 +38,7 @@ public static class TableQuery
         return result;
     }
 
-    /// <summary>Solo los filtros (para contar o para borrar todo lo que cumple la selección).</summary>
+    /// <summary>Filters only (to count, or to delete everything matching the selection).</summary>
     public static IQueryable Where(IQueryable source, TableMetadata table, IEnumerable<ListFilter> filters, DateTimeOffset now, Func<TableMetadata, IQueryable>? sources = null)
     {
         var inMemory = source.Provider is EnumerableQuery;
@@ -59,7 +59,7 @@ public static class TableQuery
         return source;
     }
 
-    /// <summary>La condición de <see cref="ListQuery.Condition"/>, si la hay.</summary>
+    /// <summary>The <see cref="ListQuery.Condition"/> condition, if any.</summary>
     public static IQueryable Restrict(IQueryable source, TableMetadata table, ListQuery query, Func<TableMetadata, IQueryable>? sources = null)
     {
         if (query.Condition is null)
@@ -69,8 +69,8 @@ public static class TableQuery
     }
 
     /// <summary>
-    /// El texto de búsqueda de <see cref="ListQuery.Search"/>: «contiene» en cualquiera de los campos de texto de
-    /// <see cref="ListQuery.SearchIn"/> (con O, al contrario que los filtros por columna), como el buscador de un lookup.
+    /// The search text of <see cref="ListQuery.Search"/>: "contains" in any of the text fields of
+    /// <see cref="ListQuery.SearchIn"/> (with OR, unlike column filters), like a lookup's search box.
     /// </summary>
     public static IQueryable Search(IQueryable source, TableMetadata table, ListQuery query, Func<TableMetadata, IQueryable>? sources = null)
     {
@@ -83,9 +83,9 @@ public static class TableQuery
     }
 
     /// <summary>
-    /// La condición del buscador: «contiene» en los campos de texto y, en los demás, igualdad con el texto si se entiende como
-    /// un valor de su tipo (un número, una fecha, sí/no) o los valores de un enumerado cuyo caption lo contiene. Con O. Null si
-    /// no hay texto o ningún campo puede tener ese valor (entonces no filtra nada si no había campos, y nada coincide si los había).
+    /// The search box condition: "contains" in text fields and, in the others, equality with the text if it parses as
+    /// a value of their type (a number, a date, yes/no) or the values of an enum whose caption contains it. With OR. Null if
+    /// there is no text or no field can hold that value (then nothing is filtered if there were no fields, and nothing matches if there were).
     /// </summary>
     private static LambdaExpression? SearchPredicate(TableMetadata table, string? text, IEnumerable<string> fields, DateTimeOffset now, bool inMemory,
         Func<TableMetadata, IQueryable>? sources, bool textOnly = false)
@@ -120,7 +120,7 @@ public static class TableQuery
                 match = null;
                 try
                 {
-                    // Solo si el texto es un valor del tipo (lo mismo que entiende un filtro): «1000» busca la factura 1000.
+                    // Only if the text is a value of the type (the same a filter accepts): "1000" finds invoice 1000.
                     if (Convert(search, type, field.Enum) is not null)
                         match = Condition(value, field.ClrType, new ListFilter(field.Key, ListOperator.Equals, search), now, inMemory, field.Enum);
                 }
@@ -132,16 +132,16 @@ public static class TableQuery
             if (match is not null)
                 body = body is null ? match : Expression.OrElse(body, match);
         }
-        // El buscador de un lookup sin campos de texto no filtra (como antes); el de una lista, si ningún campo puede tener
-        // ese valor, no deja ninguna fila.
+        // A lookup search box without text fields does not filter; a list search box where no field can hold
+        // that value returns no rows.
         if (body is null && textOnly)
             return null;
         return Expression.Lambda(body ?? Expression.Constant(false), parameter);
     }
 
     /// <summary>
-    /// El valor del campo para la fila <paramref name="entity"/>: la propiedad, la subconsulta si es calculado, o la
-    /// proyección sobre la fila compañera si lo añade una extensión de tabla (<c>ext.Where(x => x.SystemId == e.SystemId).Select(x => x.Campo).FirstOrDefault()</c>).
+    /// The field value for the row <paramref name="entity"/>: the property, the subquery if calculated, or the
+    /// projection over the companion row if a table extension adds it (<c>ext.Where(x => x.SystemId == e.SystemId).Select(x => x.Field).FirstOrDefault()</c>).
     /// </summary>
     public static Expression ValueOf(TableMetadata table, FieldMetadata field, Expression entity, Func<TableMetadata, IQueryable>? sources, FlowScope? scope = null)
     {
@@ -149,7 +149,7 @@ public static class TableQuery
         {
             if (sources is null)
                 throw new ListQueryException($"The field '{field.Key}' of a table extension needs the table sources to be queried.");
-            // Un calculado de la extensión no tiene columna: se calcula sobre la fila extendida, tenga o no fila compañera.
+            // An extension calculated field has no column: it is calculated over the extended row, whether or not there is a companion row.
             if (field.IsCalculated)
                 return FlowFields.Build(field, entity, sources, scope);
             var row = Expression.Parameter(field.Owner.ClrType, "x");
@@ -173,11 +173,11 @@ public static class TableQuery
         .Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
     private static readonly MethodInfo FirstOrDefaultMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.FirstOrDefault) && m.GetParameters().Length == 1);
 
-    /// <summary>El orden pedido y, detrás, la clave primaria.</summary>
+    /// <summary>The requested sort order followed by the primary key.</summary>
     public static IQueryable OrderBy(IQueryable source, TableMetadata table, IEnumerable<ListSort> sort, Func<TableMetadata, IQueryable>? sources = null, FlowScope? scope = null)
     {
         var keys = sort.Select(s => (Name: s.Property, Field: JsonPath(table, s.Property) is null ? table.Field(s.Property) : null, s.Descending)).ToList();
-        // Una consulta: su orden declarado y sus columnas agrupadas antes del id (03/12/2026), que no tiene un orden con sentido.
+        // A query: its declared sort order and grouped columns before the id, which has no meaningful order.
         if (table.Query is { } query)
             foreach (var (field, descending) in QueryExpressions.DefaultOrder(query))
                 if (keys.All(k => k.Field != field))
@@ -210,7 +210,7 @@ public static class TableQuery
         return source;
     }
 
-    /// <summary>Filtro «el campo <paramref name="field"/> es uno de estos valores», para actuar sobre una selección.</summary>
+    /// <summary>Filter "field <paramref name="field"/> is one of these values", to act on a selection.</summary>
     public static ListFilter AnyOf(FieldMetadata field, IEnumerable<object> values) => new(field.Key, ListOperator.In, values.ToArray());
 
     public static Task<int> CountAsync(IQueryable source, CancellationToken cancellationToken = default)
@@ -219,8 +219,8 @@ public static class TableQuery
             .MakeGenericMethod(source.ElementType).Invoke(null, [source, cancellationToken])!;
 
     /// <summary>
-    /// Como <see cref="ToListAsync(IQueryable, CancellationToken)"/>, pero sin pasar de <paramref name="max"/> filas: si hay
-    /// más, lanza con <c>DF0384</c> en vez de cargarlas (hallazgo 14 del informe de solidez, 03/12/2026).
+    /// Like <see cref="ToListAsync(IQueryable, CancellationToken)"/>, but without exceeding <paramref name="max"/> rows: if there
+    /// are more, throws with <c>DF0384</c> instead of loading them.
     /// </summary>
     public static async Task<IReadOnlyList<TableEntity>> ToListAsync(IQueryable source, int max, CancellationToken cancellationToken = default)
     {
@@ -242,14 +242,14 @@ public static class TableQuery
         return [.. items.Cast<TableEntity>()];
     }
 
-    /// <summary>Expresión <c>e =&gt; e.Campo</c> con el valor en <c>object</c>, para columnas de UI que no conocen el tipo.</summary>
+    /// <summary>Expression <c>e =&gt; e.Field</c> with the value as <c>object</c>, for UI columns that do not know the type.</summary>
     public static Expression<Func<TableEntity, object?>> Accessor(TableMetadata table, FieldMetadata field)
     {
         var parameter = Expression.Parameter(typeof(TableEntity), "e");
-        // Una variable de página se lee de los valores que la página calculó para la fila.
+        // A page variable is read from the values the page calculated for the row.
         if (field.IsVariable)
             return Expression.Lambda<Func<TableEntity, object?>>(Expression.Call(Expression.Constant(field), typeof(FieldMetadata).GetMethod(nameof(FieldMetadata.GetValue))!, parameter), parameter);
-        // Un campo de extensión de tabla se lee de la fila compañera que acompaña a la fila (ya cargada por el servicio de tabla).
+        // A table extension field is read from the companion row attached to the row (already loaded by the table service).
         Expression owner = field.IsExtensionField
             ? Expression.Convert(Expression.Call(parameter, typeof(TableEntity).GetMethod(nameof(TableEntity.Extension), [typeof(Type)])!, Expression.Constant(field.Owner.ClrType)), field.Owner.ClrType)
             : Expression.Convert(parameter, table.ClrType);
@@ -265,7 +265,7 @@ public static class TableQuery
     private static readonly MethodInfo SkipMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Skip) && m.GetParameters()[1].ParameterType == typeof(int));
     private static readonly MethodInfo TakeMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Take) && m.GetParameters()[1].ParameterType == typeof(int));
 
-    // ---- Predicados ----
+    // ---- Predicates ----
 
     private static LambdaExpression Predicate(TableMetadata table, ListFilter filter, DateTimeOffset now, bool inMemory, Func<TableMetadata, IQueryable>? sources, FlowScope? scope)
     {
@@ -276,8 +276,8 @@ public static class TableQuery
     }
 
     /// <summary>
-    /// El valor por el que se filtra u ordena y su tipo: el campo o, con una ruta <c>Campo/clave/subclave</c> sobre un campo
-    /// <c>jsonb</c>, el texto de esa clave (<c>campo #&gt;&gt; '{clave,subclave}'</c> en PostgreSQL; null si no está).
+    /// The value to filter or sort by and its type: the field or, with a <c>Field/key/subkey</c> path on a
+    /// <c>jsonb</c> field, the text of that key (<c>field #&gt;&gt; '{key,subkey}'</c> in PostgreSQL; null if missing).
     /// </summary>
     public static (Expression Value, Type Type) Target(TableMetadata table, string name, Expression entity, Func<TableMetadata, IQueryable>? sources, FlowScope? scope = null, bool inMemory = false)
     {
@@ -291,14 +291,14 @@ public static class TableQuery
         var document = ValueOf(table, path.Field, entity, sources, scope);
         if (inMemory)
             return (Expression.Call(JsonTextMethod, document, Expression.Constant(path.Keys)), typeof(string));
-        // RootElement.GetProperty(…)….GetString(): Npgsql lo traduce a los operadores de jsonb.
+        // RootElement.GetProperty(…)….GetString(): Npgsql translates it to jsonb operators.
         Expression element = Expression.Property(document, nameof(System.Text.Json.JsonDocument.RootElement));
         foreach (var key in path.Keys)
             element = Expression.Call(element, GetPropertyMethod, Expression.Constant(key));
         return (Expression.Call(element, GetStringMethod), typeof(string));
     }
 
-    /// <summary>El campo <c>jsonb</c> y las claves de una ruta <c>Campo/clave/subclave</c>, o null si el nombre no es una ruta.</summary>
+    /// <summary>The <c>jsonb</c> field and the keys of a <c>Field/key/subkey</c> path, or null if the name is not a path.</summary>
     public static (FieldMetadata Field, string[] Keys)? JsonPath(TableMetadata table, string name)
     {
         var slash = name.IndexOf('/');
@@ -310,7 +310,7 @@ public static class TableQuery
         return (field, keys);
     }
 
-    /// <summary>El texto de una clave del documento, como <c>#&gt;&gt;</c> de PostgreSQL: null si no está; un número u objeto, su JSON.</summary>
+    /// <summary>The text of a document key, like PostgreSQL <c>#&gt;&gt;</c>: null if missing; a number or object, its JSON.</summary>
     public static string? JsonText(System.Text.Json.JsonDocument? document, string[] keys)
     {
         if (document is null) return null;
@@ -331,11 +331,11 @@ public static class TableQuery
     private static readonly MethodInfo GetStringMethod = typeof(System.Text.Json.JsonElement).GetMethod(nameof(System.Text.Json.JsonElement.GetString))!;
 
     /// <summary>
-    /// La condición del filtro sobre <paramref name="value"/> (una propiedad, una subconsulta…) de tipo <paramref name="type"/>.
-    /// Un filtro <see cref="ListOperator.Matches"/> se analiza con la sintaxis de filtros y se combina con O, Y y NO.
+    /// The filter condition on <paramref name="value"/> (a property, a subquery…) of type <paramref name="type"/>.
+    /// A <see cref="ListOperator.Matches"/> filter is parsed with filter syntax and combined with OR, AND and NOT.
     /// </summary>
-    /// <remarks><paramref name="values"/> son los valores del enumerado en el entorno (<see cref="FieldMetadata.Enum"/>): un
-    /// <see cref="ExtensibleEnum{T}"/> se filtra también por los que añaden las extensiones instaladas.</remarks>
+    /// <remarks><paramref name="values"/> are the enum values in the environment (<see cref="FieldMetadata.Enum"/>): an
+    /// <see cref="ExtensibleEnum{T}"/> is also filtered by the values installed extensions add.</remarks>
     public static Expression Condition(Expression value, Type type, ListFilter filter, DateTimeOffset now, bool inMemory = false, EnumMetadata? values = null)
     {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
@@ -369,13 +369,13 @@ public static class TableQuery
     {
         FilterAny any => any.Items.Select(i => Node(value, underlying, property, i, now, inMemory, values)).Aggregate(Expression.OrElse),
         FilterAll all => all.Items.Select(i => Node(value, underlying, property, i, now, inMemory, values)).Aggregate(Expression.AndAlso),
-        // «<>a*» deja pasar el vacío (en SQL, NOT de un NULL no es verdadero).
+        // "<>a*" lets empty values through (in SQL, NOT of a NULL is not true).
         FilterNot not => Expression.OrElse(IsNull(value), Expression.Not(Node(value, underlying, property, not.Item, now, inMemory, values))),
         FilterTerm term => Condition(value, underlying, Leaf(property, term), now, inMemory, values),
         _ => throw new ListQueryException($"Unknown filter part {node.GetType().Name}."),
     };
 
-    /// <summary>Una condición simple de la expresión como filtro de columna.</summary>
+    /// <summary>A simple condition of the expression as a column filter.</summary>
     private static ListFilter Leaf(string property, FilterTerm term) => term.Comparison switch
     {
         FilterComparison.Equal => new(property, ListOperator.Equals, term.Value),
@@ -486,11 +486,11 @@ public static class TableQuery
         };
     }
 
-    // ---- Fechas: todo en UTC; un día es [00:00, 24:00) de ese día. ----
+    // ---- Dates: all in UTC; a day is [00:00, 24:00) of that day. ----
 
     private static Expression Date(Expression value, ListFilter filter, Type underlying, DateTimeOffset now)
     {
-        // En una columna de solo fecha, un límite con hora abarca el día entero.
+        // On a date-only column, a bound with a time covers the whole day.
         Expression From(DateTime start) => Expression.GreaterThanOrEqual(value, Bound(start.Date == start || underlying != typeof(DateOnly) ? start : start.Date, underlying, value.Type));
         Expression Before(DateTime end) => Expression.LessThan(value, Bound(end.Date == end || underlying != typeof(DateOnly) ? end : end.Date.AddDays(1), underlying, value.Type));
         Expression Range((DateTime Start, DateTime End) span) => Expression.AndAlso(From(span.Start), Before(span.End));
@@ -523,7 +523,7 @@ public static class TableQuery
         }
     }
 
-    /// <summary>Un día entero o, si el valor trae hora, ese minuto.</summary>
+    /// <summary>A whole day or, if the value has a time, that minute.</summary>
     private static (DateTime Start, DateTime End) Span(object? raw, Type underlying)
     {
         var at = ToDateTime(raw);
@@ -591,14 +591,14 @@ public static class TableQuery
         _ => throw new ListQueryException(T("'{0}' is not a date.", raw)),
     };
 
-    // ---- Valores ----
+    // ---- Values ----
 
-    /// <summary>Convierte lo que manda la UI (texto, double, DateTime, bool, lista) al tipo del campo.</summary>
+    /// <summary>Converts what the UI sends (text, double, DateTime, bool, list) to the field type.</summary>
     public static object? Convert(object? raw, Type type) => Convert(raw, type, null);
 
     /// <summary>
-    /// Como <see cref="Convert(object?, Type)"/>, con los valores del enumerado en el entorno: un <see cref="ExtensibleEnum{T}"/>
-    /// se lee por nombre, caption u ordinal, también los que añaden las extensiones instaladas.
+    /// Like <see cref="Convert(object?, Type)"/>, with the enum values in the environment: an <see cref="ExtensibleEnum{T}"/>
+    /// is read by name, caption or ordinal, including values installed extensions add.
     /// </summary>
     public static object? Convert(object? raw, Type type, EnumMetadata? values)
     {
@@ -661,7 +661,7 @@ public static class TableQuery
             ? Expression.Equal(value, Expression.Constant(null, value.Type))
             : Expression.Constant(false);
 
-    /// <summary>Un valor como parámetro (una propiedad de un objeto), para que EF Core lo mande parametrizado y no en el SQL.</summary>
+    /// <summary>A value as a parameter (an object property), so EF Core sends it parameterized and not inline in the SQL.</summary>
     public static Expression Parameter(object? value, Type type) => Constant(value, type);
 
     private static Expression Constant(object? value, Type type)
@@ -684,7 +684,7 @@ public static class TableQuery
     private static readonly MethodInfo StringEquals = typeof(string).GetMethod(nameof(string.Equals), [typeof(string), typeof(StringComparison)])!;
 }
 
-/// <summary>Una operación masiva que afecta a más filas de las que admite de una vez (<c>DF0384</c>).</summary>
+/// <summary>A bulk operation affecting more rows than it allows at once (<c>DF0384</c>).</summary>
 public sealed class TooManyRowsException(int max)
     : PlatformException(T("This would change more than {0} rows at once. Narrow the filter and repeat it in parts. ({1})", max, HardeningErrors.TooManyRows))
 {

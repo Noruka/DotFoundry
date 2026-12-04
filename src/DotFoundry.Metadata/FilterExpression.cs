@@ -7,23 +7,23 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Metadata;
 
-/// <summary>Una expresión de filtro ya analizada: condiciones combinadas con O (<c>|</c>), Y (<c>&amp;</c>) y negación.</summary>
+/// <summary>A parsed filter expression: conditions combined with OR (<c>|</c>), AND (<c>&amp;</c>) and negation.</summary>
 public abstract record FilterNode;
 
-/// <summary>Se cumple si se cumple alguna de las partes (<c>a|b</c>).</summary>
+/// <summary>Holds if any of the parts holds (<c>a|b</c>).</summary>
 public sealed record FilterAny(IReadOnlyList<FilterNode> Items) : FilterNode;
 
-/// <summary>Se cumple si se cumplen todas las partes (<c>a&amp;b</c>).</summary>
+/// <summary>Holds if all parts hold (<c>a&amp;b</c>).</summary>
 public sealed record FilterAll(IReadOnlyList<FilterNode> Items) : FilterNode;
 
-/// <summary>Lo contrario de la parte (<c>&lt;&gt;a*</c>).</summary>
+/// <summary>The opposite of the part (<c>&lt;&gt;a*</c>).</summary>
 public sealed record FilterNot(FilterNode Item) : FilterNode;
 
 /// <summary>
-/// Una condición sobre el valor del campo. <see cref="Value"/> va en el tipo del campo (<c>decimal</c> para los números,
-/// <see cref="DateOnly"/> o <see cref="DateTimeOffset"/> para las fechas, el nombre del miembro para un enumerado);
-/// <see cref="ValueEnd"/> es el final de un <see cref="FilterComparison.Range"/>; en <see cref="FilterComparison.Like"/> el
-/// valor es el patrón con <c>*</c> (cualquier texto) y <c>?</c> (un carácter).
+/// A condition on the field value. <see cref="Value"/> is in the field type (<c>decimal</c> for numbers,
+/// <see cref="DateOnly"/> or <see cref="DateTimeOffset"/> for dates, the member name for an enum);
+/// <see cref="ValueEnd"/> is the end of a <see cref="FilterComparison.Range"/>; in <see cref="FilterComparison.Like"/> the
+/// value is the pattern with <c>*</c> (any text) and <c>?</c> (one character).
 /// </summary>
 public sealed record FilterTerm(FilterComparison Comparison, object? Value = null, object? ValueEnd = null) : FilterNode;
 
@@ -41,28 +41,28 @@ public enum FilterComparison
     Like,
 }
 
-/// <summary>Un texto de filtro que no se entiende; el mensaje dice qué falla y se enseña al usuario tal cual.</summary>
+/// <summary>A filter text that cannot be parsed; the message says what is wrong and is shown to the user as is.</summary>
 public sealed class FilterSyntaxException(string message) : Exception(message);
 
 /// <summary>
-/// La sintaxis de filtros, la misma en el panel de filtros, en la dirección de una lista, en un
-/// <c>[FlowFilter(Filter = …)]</c> y en los widgets: <c>a|b</c> (o), <c>a&amp;b</c> (y), paréntesis, <c>a..b</c>, <c>a..</c>,
-/// <c>..b</c>, <c>&lt;&gt;a</c>, <c>&lt;a</c>, <c>&lt;=a</c>, <c>&gt;a</c>, <c>&gt;=a</c>, <c>''</c> (vacío), <c>&lt;&gt;''</c>,
-/// comodines <c>*</c> y <c>?</c> en texto, <c>@a</c> (sin distinguir mayúsculas, como siempre aquí) y comillas simples para
-/// un valor con caracteres de la sintaxis (<c>'A|B'</c>; <c>''</c> dentro, una comilla). En fechas, además de una fecha
-/// escrita: <c>t</c>/<c>today</c> y <c>w</c>/<c>workdate</c> (hoy) y fórmulas de fecha, solas o detrás de
-/// hoy: <c>-7D</c>, <c>t+1M</c>, <c>-CM</c> (inicio del mes), <c>CM</c> (fin del mes), <c>CW</c>, <c>CQ</c>, <c>CY</c>,
-/// <c>CM+1D</c>. En texto, <c>%me</c> es el código del usuario que consulta (<see cref="ForUser"/>), para los campos
-/// <c>[UserCode]</c>. Un filtro con fechas relativas o con <c>%me</c> se vuelve a resolver cada vez que se consulta.
+/// The filter syntax, the same in the filter pane, in a list URL, in a
+/// <c>[FlowFilter(Filter = …)]</c> and in widgets: <c>a|b</c> (or), <c>a&amp;b</c> (and), parentheses, <c>a..b</c>, <c>a..</c>,
+/// <c>..b</c>, <c>&lt;&gt;a</c>, <c>&lt;a</c>, <c>&lt;=a</c>, <c>&gt;a</c>, <c>&gt;=a</c>, <c>''</c> (empty), <c>&lt;&gt;''</c>,
+/// wildcards <c>*</c> and <c>?</c> in text, <c>@a</c> (case-insensitive, as always here) and single quotes for
+/// a value with syntax characters (<c>'A|B'</c>; <c>''</c> inside is one quote). For dates, besides a written
+/// date: <c>t</c>/<c>today</c> and <c>w</c>/<c>workdate</c> (today) and date formulas, alone or after
+/// today: <c>-7D</c>, <c>t+1M</c>, <c>-CM</c> (start of month), <c>CM</c> (end of month), <c>CW</c>, <c>CQ</c>, <c>CY</c>,
+/// <c>CM+1D</c>. In text, <c>%me</c> is the code of the querying user (<see cref="ForUser"/>), for
+/// <c>[UserCode]</c> fields. A filter with relative dates or <c>%me</c> is resolved again on every query.
 /// </summary>
 public static class FilterExpression
 {
     private static readonly AsyncLocal<string?> CurrentUserCode = new();
 
-    /// <summary>El código de usuario que vale <c>%me</c> en lo que se consulta ahora (null: nadie, y <c>%me</c> no coincide con nada).</summary>
+    /// <summary>The user code <c>%me</c> stands for in the current query (null: nobody, and <c>%me</c> matches nothing).</summary>
     public static string? UserCode => CurrentUserCode.Value;
 
-    /// <summary>Fija el código de usuario de <c>%me</c> para lo que corre dentro (una consulta de un servicio); al liberar, vuelve el anterior.</summary>
+    /// <summary>Sets the <c>%me</c> user code for what runs inside (a service query); disposing restores the previous one.</summary>
     public static IDisposable ForUser(string? userCode)
     {
         var previous = CurrentUserCode.Value;
@@ -75,18 +75,18 @@ public static class FilterExpression
         public void Dispose() => restore();
     }
 
-    /// <summary>El valor de <c>%me</c>: el código del usuario o, sin usuario, un texto que ningún código puede tener.</summary>
+    /// <summary>The value of <c>%me</c>: the user code or, with no user, a text no code can have.</summary>
     private const string Nobody = " %me";
 
-    /// <summary>Analiza <paramref name="text"/> para un campo de tipo <paramref name="type"/>; con texto vacío devuelve null (sin filtro).</summary>
+    /// <summary>Parses <paramref name="text"/> for a field of type <paramref name="type"/>; empty text returns null (no filter).</summary>
     public static FilterNode? Parse(string? text, Type type, DateTimeOffset now) => Parse(text, type, now, out _);
 
-    /// <summary>Como <see cref="Parse(string?, Type, DateTimeOffset)"/>; <paramref name="relative"/> dice si usa hoy o una fórmula de fecha.</summary>
+    /// <summary>Like <see cref="Parse(string?, Type, DateTimeOffset)"/>; <paramref name="relative"/> tells whether it uses today or a date formula.</summary>
     public static FilterNode? Parse(string? text, Type type, DateTimeOffset now, out bool relative) => Parse(text, type, null, now, out relative);
 
     /// <summary>
-    /// Como <see cref="Parse(string?, Type, DateTimeOffset)"/> con los valores del enumerado en el entorno
-    /// (<see cref="FieldMetadata.Enum"/>): un <see cref="ExtensibleEnum{T}"/> admite los valores que le añaden las extensiones.
+    /// Like <see cref="Parse(string?, Type, DateTimeOffset)"/> with the enum values in the environment
+    /// (<see cref="FieldMetadata.Enum"/>): an <see cref="ExtensibleEnum{T}"/> accepts the values extensions add.
     /// </summary>
     public static FilterNode? Parse(string? text, Type type, EnumMetadata? values, DateTimeOffset now) => Parse(text, type, values, now, out _);
 
@@ -101,7 +101,7 @@ public static class FilterExpression
         return node;
     }
 
-    /// <summary>El error del texto para un campo de ese tipo, o null si se entiende (lo usa el compilador de metadatos).</summary>
+    /// <summary>The text's error for a field of that type, or null if it parses (used by the metadata compiler).</summary>
     public static string? Validate(string? text, Type type, EnumMetadata? values = null)
     {
         try
@@ -116,8 +116,8 @@ public static class FilterExpression
     }
 
     /// <summary>
-    /// Una fórmula de fecha aplicada a <paramref name="from"/>: <c>1D</c>, <c>-2W</c>, <c>1M</c>, <c>1Q</c>,
-    /// <c>1Y</c>, y <c>C</c> + unidad para el final del periodo actual (o su inicio con <c>-</c>). Las semanas empiezan el lunes.
+    /// A date formula applied to <paramref name="from"/>: <c>1D</c>, <c>-2W</c>, <c>1M</c>, <c>1Q</c>,
+    /// <c>1Y</c>, and <c>C</c> + unit for the end of the current period (or its start with <c>-</c>). Weeks start on Monday.
     /// </summary>
     public static DateOnly CalcDate(string formula, DateOnly from)
     {
@@ -220,7 +220,7 @@ public static class FilterExpression
                 _at++;
                 return inner;
             }
-            // El término llega hasta el siguiente | & ) fuera de comillas.
+            // The term runs until the next | & ) outside quotes.
             var start = _at;
             var quoted = false;
             while (_at < text.Length)
@@ -249,7 +249,7 @@ public static class FilterExpression
                 _at++;
         }
 
-        // ---- Términos ----
+        // ---- Terms ----
 
         private FilterNode Term(string raw)
         {
@@ -284,7 +284,7 @@ public static class FilterExpression
             return Equal(raw);
         }
 
-        /// <summary>Dónde está el <c>..</c> de un rango, fuera de comillas; -1 si no hay.</summary>
+        /// <summary>Where the <c>..</c> of a range is, outside quotes; -1 if none.</summary>
         private static int RangeAt(string raw)
         {
             var quoted = false;
@@ -300,7 +300,7 @@ public static class FilterExpression
         {
             if (raw.Length == 0)
                 throw new FilterSyntaxException(Translations.T("A value is missing."));
-            // @texto es «sin distinguir mayúsculas»; aquí el texto ya se compara así.
+            // @text means "case-insensitive"; text is already compared that way here.
             if (type == typeof(string) && raw.StartsWith('@'))
                 raw = raw[1..];
             if (type == typeof(string) && string.Equals(raw, "%me", StringComparison.OrdinalIgnoreCase))
@@ -329,7 +329,7 @@ public static class FilterExpression
                 throw new FilterSyntaxException(Translations.T("Comparisons and ranges (<, >, a..b) are for numbers, dates, times and text."));
         }
 
-        /// <summary>Si el texto tiene comodines fuera de comillas.</summary>
+        /// <summary>Whether the text has wildcards outside quotes.</summary>
         private static bool HasWildcards(string raw)
         {
             var quoted = false;
@@ -341,7 +341,7 @@ public static class FilterExpression
             return false;
         }
 
-        /// <summary>El patrón de comodines con lo entrecomillado escapado (<c>\*</c>, <c>\?</c>, <c>\\</c>).</summary>
+        /// <summary>The wildcard pattern with quoted parts escaped (<c>\*</c>, <c>\?</c>, <c>\\</c>).</summary>
         private static string Pattern(string raw)
         {
             var pattern = new StringBuilder(raw.Length);
@@ -362,7 +362,7 @@ public static class FilterExpression
             return pattern.ToString();
         }
 
-        /// <summary>Quita las comillas que envuelven partes del valor (<c>'A|B'</c> → <c>A|B</c>; <c>''</c> dentro → <c>'</c>).</summary>
+        /// <summary>Removes the quotes wrapping parts of the value (<c>'A|B'</c> → <c>A|B</c>; <c>''</c> inside → <c>'</c>).</summary>
         private static string Unquote(string raw)
         {
             if (!raw.Contains('\''))
@@ -378,7 +378,7 @@ public static class FilterExpression
             return value.ToString();
         }
 
-        // ---- Valores en el tipo del campo ----
+        // ---- Values in the field type ----
 
         private object Value(string raw)
         {
@@ -435,9 +435,9 @@ public static class FilterExpression
         }
 
         /// <summary>
-        /// Un valor del enumerado por su nombre, su caption (el del código, que usan las direcciones, o el del idioma del
-        /// usuario, que escribe en el panel) o, en un extensible, su ordinal. Un <c>enum</c> de C# da el nombre del miembro;
-        /// un <see cref="ExtensibleEnum{T}"/>, el valor (con los que añaden las extensiones del entorno).
+        /// An enum value by its name, its caption (the code caption, used by URLs, or the one in the user's
+        /// language, typed in the pane) or, for an extensible one, its ordinal. A C# <c>enum</c> gives the member name;
+        /// an <see cref="ExtensibleEnum{T}"/>, the value (including those the environment's extensions add).
         /// </summary>
         private object Member(string text)
         {
@@ -449,10 +449,10 @@ public static class FilterExpression
         }
     }
 
-    /// <summary>El caption de un miembro de enumerado en el idioma del usuario (<see cref="Translations"/>).</summary>
+    /// <summary>The caption of an enum member in the user's language (<see cref="Translations"/>).</summary>
     public static string EnumText(Type enumType, string name) => Translations.Of(enumType.Assembly, EnumCaption(enumType, name));
 
-    /// <summary>El caption de un miembro de enumerado: su <c>[Caption]</c> o el nombre separado en palabras (en inglés, el del código).</summary>
+    /// <summary>The caption of an enum member: its <c>[Caption]</c> or the name split into words (in English, the code one).</summary>
     public static string EnumCaption(Type enumType, string name)
     {
         if (enumType.GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetCustomAttribute<CaptionAttribute>() is { } caption)

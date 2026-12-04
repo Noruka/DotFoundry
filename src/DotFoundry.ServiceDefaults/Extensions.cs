@@ -9,7 +9,9 @@ using OpenTelemetry.Trace;
 
 namespace Microsoft.Extensions.Hosting;
 
-/// <summary>Lo común de los servicios con Aspire: OpenTelemetry al dashboard, salud, resiliencia y service discovery.</summary>
+/// <summary>
+/// Shared setup for Aspire services: OpenTelemetry to the dashboard, health checks, resilience and service discovery.
+/// </summary>
 public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
@@ -52,9 +54,9 @@ public static class Extensions
 
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // /alive responde siempre (la comprobación de vida de Coolify no toca la base de datos). /health comprueba también la
-        // base de datos y los entornos (03/12/2026, para la monitorización): fuera de desarrollo solo dice Healthy, Degraded
-        // o Unhealthy (503), sin detalle.
+        // /alive always responds (Coolify's liveness check does not touch the database). /health also checks the
+        // database and the environments, for monitoring: outside development it only reports Healthy, Degraded or
+        // Unhealthy (503), with no detail.
         app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions { Predicate = r => r.Tags.Contains("live") });
         app.MapHealthChecks(HealthEndpointPath);
         return app;

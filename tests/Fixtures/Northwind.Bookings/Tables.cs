@@ -35,7 +35,7 @@ public enum BookingStatus
     [Caption("No-show"), Style(FieldStyle.Unfavorable)] NoShow,
 }
 
-/// <summary>Algo que se reserva: una sala, una persona (un profesional) o un equipo, con su horario semanal.</summary>
+/// <summary>Something that can be booked: a room, a person (a professional) or equipment, with its weekly hours.</summary>
 [Table("resource"), Caption("Resource")]
 public class Resource : TableEntity
 {
@@ -110,7 +110,7 @@ public class Resource : TableEntity
     }
 }
 
-/// <summary>Lo que se reserva sobre un recurso: un corte de pelo, una consulta, una sala por horas… con su duración y su precio.</summary>
+/// <summary>What is booked on a resource (a haircut, a consultation, a room by the hour...), with its duration and price.</summary>
 [Table("service"), Caption("Service")]
 public class Service : TableEntity
 {
@@ -155,7 +155,7 @@ public class Service : TableEntity
     }
 }
 
-/// <summary>Qué servicios presta cada recurso (clave compuesta: los dos códigos).</summary>
+/// <summary>Which services each resource provides (composite key: both codes).</summary>
 [Table("resource_service"), Caption("Resource Service")]
 public class ResourceService : TableEntity
 {
@@ -177,8 +177,8 @@ public class ResourceService : TableEntity
 }
 
 /// <summary>
-/// Una cita. La hora de fin y el precio salen del servicio; un suscriptor comprueba antes de guardar que el recurso presta
-/// el servicio, que está abierto ese día y a esa hora y que no se solapa con otra cita.
+/// A booking. End time and price come from the service; before saving, a subscriber checks that the resource provides the
+/// service, is open on that day and time, and does not overlap another booking.
 /// </summary>
 [Table("booking"), Caption("Booking")]
 public class Booking : TableEntity
@@ -209,16 +209,16 @@ public class Booking : TableEntity
     [Field("status"), Caption("Status")]
     public BookingStatus Status { get; set; } = BookingStatus.Requested;
 
-    /// <summary>Estados de una cita que ya no ocupa el recurso.</summary>
+    /// <summary>Statuses of a booking that no longer occupies the resource.</summary>
     public static readonly BookingStatus[] Inactive = [BookingStatus.Cancelled, BookingStatus.NoShow];
 
-    /// <summary>«Sigue en pie» con la sintaxis de filtros, para campos calculados, widgets y vistas.</summary>
+    /// <summary>"Still active" in filter syntax, for FlowFields, widgets and views.</summary>
     public const string ActiveFilter = "<>Cancelled&<>NoShow";
 
-    /// <summary>Si la cita sigue en pie (ni cancelada ni con ausencia). Sin columna: en una consulta, <c>!Booking.Inactive.Contains(b.Status)</c>.</summary>
+    /// <summary>Whether the booking is still active (neither cancelled nor a no-show). No column: in a query, <c>!Booking.Inactive.Contains(b.Status)</c>.</summary>
     public bool IsActive => !Inactive.Contains(Status);
 
-    /// <summary>La copia booleana de antes (15/10/2026): la columna se borra con <c>[Obsoleted(Removed)]</c>.</summary>
+    /// <summary>Former boolean copy of the status; <c>[Obsoleted(Removed)]</c> drops the column.</summary>
     [Field("upcoming"), Obsoleted(ObsoleteState.Removed, "Filter Status with Booking.ActiveFilter.")]
     public bool UpcomingColumn { get; set; }
 
@@ -263,8 +263,8 @@ public class Booking : TableEntity
 
     public bool Overlaps(Booking other) => other.ResourceCode == ResourceCode && other.Date == Date && other.StartTime < EndTime && StartTime < other.EndTime;
 
-    // Los ganchos leen el servicio con el IDataContext que reciben (hasta el 15/10/2026 iban en suscriptores porque
-    // un gancho de tabla no podía consultar otras tablas). La disponibilidad sigue en un suscriptor: usa un servicio inyectado.
+    // The triggers read the service through the IDataContext they receive. Availability stays in a subscriber because it
+    // uses an injected service.
 
     public override async Task OnInsertAsync(IDataContext data, CancellationToken cancellationToken)
     {
@@ -286,11 +286,9 @@ public class Booking : TableEntity
                 SetStatus(Status);
                 break;
             case nameof(ServiceCode):
-                // Al elegir el servicio: hora de fin y precio.
                 await ApplyServiceAsync(data, overwritePrice: true);
                 break;
             case nameof(StartTime):
-                // Al cambiar la hora de inicio, la de fin la sigue.
                 await ApplyServiceAsync(data, overwritePrice: false);
                 break;
             case nameof(Attendees) when Attendees < 1:

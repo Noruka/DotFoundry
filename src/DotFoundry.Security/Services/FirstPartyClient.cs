@@ -12,10 +12,11 @@ using OpenIddict.Core;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// La aplicación web como cliente OpenID Connect de primera parte de su propio servidor (punto 11 del plan SaaS): entra
-/// por <c>/connect/authorize</c> con código y PKCE y su sesión local es la cookie de Identity. Es una aplicación pública
-/// (sin secreto) cuyas direcciones de retorno son las de la misma web por la que se entró
-/// (<see cref="DotFoundryApplicationManager{TApplication}"/>), así sirve igual en desarrollo, detrás del proxy o con otro dominio.
+/// The web application as a first-party OpenID Connect client of its own server: it signs in through
+/// <c>/connect/authorize</c> with code and PKCE and its local session is the Identity cookie. It is a public application
+/// (no secret) whose redirect URIs are those of the same site the request came in through
+/// (<see cref="DotFoundryApplicationManager{TApplication}"/>), so it works the same in development, behind the proxy or
+/// on another domain.
 /// </summary>
 public static class FirstPartyClient
 {
@@ -24,7 +25,9 @@ public static class FirstPartyClient
     public const string CallbackPath = "/signin-oidc";
     public const string SignedOutCallbackPath = "/signout-callback-oidc";
 
-    /// <summary>¿Es <paramref name="uri"/> la dirección de <paramref name="path"/> en la misma web que atiende la petición?</summary>
+    /// <summary>
+    /// Whether <paramref name="uri"/> is the address of <paramref name="path"/> on the same site serving the request.
+    /// </summary>
     public static bool IsLocal(HttpContext? http, string uri, string path)
     {
         if (http is null || !Uri.TryCreate(uri, UriKind.Absolute, out var parsed)) return false;
@@ -37,10 +40,10 @@ public static class FirstPartyClient
 }
 
 /// <summary>
-/// El gestor de aplicaciones de OpenIddict con una excepción: para la web (<see cref="FirstPartyClient"/>) la dirección de
-/// retorno válida es <c>/signin-oidc</c> (y <c>/signout-callback-oidc</c> al salir) de la misma web que recibe la
-/// petición, en vez de una lista fija de dominios. Un atacante no puede usarlo para llevarse un código a otro sitio: el
-/// navegador solo llega a esta web por su propio nombre. El resto de clientes, como siempre: su lista registrada.
+/// The OpenIddict application manager with one exception: for the web app (<see cref="FirstPartyClient"/>) the valid
+/// redirect URI is <c>/signin-oidc</c> (and <c>/signout-callback-oidc</c> on sign-out) on the same site that receives
+/// the request, instead of a fixed list of domains. An attacker cannot use it to send a code to another site: the
+/// browser only reaches this site by its own name. Other clients work as usual: their registered list.
 /// </summary>
 public sealed class DotFoundryApplicationManager<TApplication>(
     IOpenIddictApplicationCache<TApplication> cache,
@@ -65,16 +68,16 @@ public sealed class DotFoundryApplicationManager<TApplication>(
 }
 
 /// <summary>
-/// Canjea el código de la web en <c>/connect/token</c> sin salir del contenedor: la petición va a la dirección en la que
-/// escucha el propio servidor (<c>http://localhost:8080</c> en Docker) con el <c>Host</c> y el esquema públicos, para que
-/// el emisor del token sea el mismo que vio el navegador. Así no depende de que el contenedor pueda resolver su dominio
-/// público ni de que el proxy admita llamadas de vuelta.
+/// Redeems the web app's code at <c>/connect/token</c> without leaving the container: the request goes to the address the
+/// server itself listens on (<c>http://localhost:8080</c> in Docker) with the public <c>Host</c> and scheme, so the
+/// token issuer is the same one the browser saw. This way it does not depend on the container resolving its public
+/// domain or on the proxy allowing hairpin calls.
 /// </summary>
 public sealed class LoopbackTokenClient(IServer server, ILogger<LoopbackTokenClient> logger) : IDisposable
 {
     private readonly HttpClient _client = new(new HttpClientHandler
     {
-        // Solo se llama a sí mismo (localhost): el certificado de desarrollo de Kestrel no es de confianza en el contenedor.
+        // It only calls itself (localhost): Kestrel's development certificate is not trusted inside the container.
         ServerCertificateCustomValidationCallback = (request, _, _, _) => request.RequestUri is { IsLoopback: true },
         AllowAutoRedirect = false,
     });
@@ -101,8 +104,8 @@ public sealed class LoopbackTokenClient(IServer server, ILogger<LoopbackTokenCli
     }
 
     /// <summary>
-    /// Una dirección de Kestrel con <c>localhost</c> en vez de «todas las interfaces»: la del mismo esquema que la petición
-    /// si escucha en él (desarrollo, con HTTPS propio), si no la HTTP (Docker, detrás del proxy que termina el TLS).
+    /// A Kestrel address with <c>localhost</c> instead of "all interfaces": the one with the request's scheme if it
+    /// listens on it (development, with its own HTTPS), otherwise the HTTP one (Docker, behind the TLS-terminating proxy).
     /// </summary>
     private Uri LocalAddress(string scheme)
     {

@@ -5,46 +5,47 @@ using DotFoundry.Pages;
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Campo computed (03/12/2026, punto 2.1 del repaso): una propiedad <c>{ get; private set; }</c> de la tabla cuyo valor se
-/// calcula, sin columna en la base de datos. Cómo se calcula lo dice el método estático de <see cref="IComputedFields{TEntity}"/>
-/// de la misma tabla: con una expresión que se traduce a SQL (<see cref="ComputedField{TEntity, TValue}.Sql"/>, se puede
-/// ordenar y filtrar por él) o con código que corre en memoria después de leer las filas (<c>Value</c>, <c>ValueAsync</c>,
-/// <c>Batch</c>; ni se ordena ni se filtra por él). Sin <see cref="FieldAttribute"/>, su nombre es el de la propiedad en snake_case.
+/// Computed field: a <c>{ get; private set; }</c> property of the table whose value is computed, without a database
+/// column. How it is computed is stated by the static method of <see cref="IComputedFields{TEntity}"/> on the same table:
+/// with an expression translated to SQL (<see cref="ComputedField{TEntity, TValue}.Sql"/>, which can be sorted and
+/// filtered by) or with code that runs in memory after the rows are read (<c>Value</c>, <c>ValueAsync</c>,
+/// <c>Batch</c>; not sortable or filterable). Without <see cref="FieldAttribute"/>, its name is the property's in
+/// snake_case.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ComputedAttribute : Attribute;
 
 /// <summary>
-/// La tabla declara cómo se calculan sus campos <see cref="ComputedAttribute"/>, como las propiedades computed de un
-/// componente: <c>c.Field(x =&gt; x.Total).Sql(x =&gt; x.Quantity * x.UnitPrice)</c>. Cada campo computed tiene exactamente una
-/// definición. <typeparamref name="TEntity"/> es la propia tabla.
+/// The table declares how its <see cref="ComputedAttribute"/> fields are computed:
+/// <c>c.Field(x =&gt; x.Total).Sql(x =&gt; x.Quantity * x.UnitPrice)</c>. Each computed field has exactly one definition.
+/// <typeparamref name="TEntity"/> is the table itself.
 /// </summary>
 public interface IComputedFields<TEntity> where TEntity : TableEntity
 {
     static abstract void Computed(ComputedBuilder<TEntity> computed);
 }
 
-/// <summary>Cómo se calcula un campo computed.</summary>
+/// <summary>How a computed field is computed.</summary>
 public enum ComputedKind
 {
-    /// <summary>Todavía sin definición (falta <c>Sql</c>, <c>Value</c>, <c>ValueAsync</c> o <c>Batch</c>).</summary>
+    /// <summary>Not defined yet (missing <c>Sql</c>, <c>Value</c>, <c>ValueAsync</c> or <c>Batch</c>).</summary>
     None,
-    /// <summary>Una expresión que la plataforma traduce a SQL: va en la misma consulta que la fila y se ordena y filtra por ella.</summary>
+    /// <summary>An expression the platform translates to SQL: it goes in the same query as the row and can be sorted and filtered by.</summary>
     Sql,
-    /// <summary>Código síncrono sobre la fila, en memoria.</summary>
+    /// <summary>Synchronous code over the row, in memory.</summary>
     Value,
-    /// <summary>Código asíncrono por fila, con acceso a datos (<see cref="RecordContext"/>), en memoria.</summary>
+    /// <summary>Asynchronous code per row, with data access (<see cref="RecordContext"/>), in memory.</summary>
     ValueAsync,
-    /// <summary>Código asíncrono para todo el tramo leído de una vez (una consulta para todas las filas), en memoria.</summary>
+    /// <summary>Asynchronous code for the whole range read at once (one query for all rows), in memory.</summary>
     Batch,
 }
 
-/// <summary>Las definiciones de los campos computed de una tabla (<see cref="IComputedFields{TEntity}.Computed"/>).</summary>
+/// <summary>The definitions of a table's computed fields (<see cref="IComputedFields{TEntity}.Computed"/>).</summary>
 public sealed class ComputedBuilder<TEntity> where TEntity : TableEntity
 {
     internal List<ComputedDefinition> Definitions { get; } = [];
 
-    /// <summary>El campo computed que se define a continuación: una propiedad de la tabla, <c>x =&gt; x.Campo</c>.</summary>
+    /// <summary>The computed field defined next: a property of the table, <c>x =&gt; x.Field</c>.</summary>
     public ComputedField<TEntity, TValue> Field<TValue>(Expression<Func<TEntity, TValue>> field)
     {
         ArgumentNullException.ThrowIfNull(field);
@@ -57,7 +58,7 @@ public sealed class ComputedBuilder<TEntity> where TEntity : TableEntity
     }
 }
 
-/// <summary>Cómo se calcula un campo computed: una de las cuatro formas, solo una.</summary>
+/// <summary>How a computed field is computed: one of the four ways, exactly one.</summary>
 public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
 {
     private readonly ComputedDefinition _definition;
@@ -65,9 +66,9 @@ public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
     internal ComputedField(ComputedDefinition definition) => _definition = definition;
 
     /// <summary>
-    /// Una expresión sobre la fila que se traduce a SQL: puede usar sus columnas, sus FlowFields y otros campos computed
-    /// <c>Sql</c>. Se calcula en la misma consulta que trae la fila y se puede ordenar y filtrar por el campo, también desde
-    /// el código (<c>Where(x =&gt; x.Campo &gt; 0)</c>).
+    /// An expression over the row translated to SQL: it can use its columns, its FlowFields and other <c>Sql</c> computed
+    /// fields. It is computed in the same query that fetches the row, and the field can be sorted and filtered by, also
+    /// from code (<c>Where(x =&gt; x.Field &gt; 0)</c>).
     /// </summary>
     public void Sql(Expression<Func<TEntity, TValue>> expression)
     {
@@ -75,7 +76,7 @@ public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
         _definition.Define(ComputedKind.Sql, expression);
     }
 
-    /// <summary>Código sobre la fila ya leída, sin acceso a datos. No se ordena ni se filtra por el campo.</summary>
+    /// <summary>Code over the row already read, without data access. The field cannot be sorted or filtered by.</summary>
     public void Value(Func<TEntity, TValue> compute)
     {
         ArgumentNullException.ThrowIfNull(compute);
@@ -83,8 +84,8 @@ public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
     }
 
     /// <summary>
-    /// Código asíncrono por fila, con acceso a datos y al usuario (<see cref="RecordContext"/>); lo que cambie no se guarda.
-    /// Hace una llamada por fila: para muchas filas, mejor <see cref="Batch"/>. No se ordena ni se filtra por el campo.
+    /// Asynchronous code per row, with access to data and the user (<see cref="RecordContext"/>); changes are not saved.
+    /// It makes one call per row: for many rows, prefer <see cref="Batch"/>. The field cannot be sorted or filtered by.
     /// </summary>
     public void ValueAsync(Func<TEntity, RecordContext, Task<TValue>> compute)
     {
@@ -93,8 +94,8 @@ public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
     }
 
     /// <summary>
-    /// Código asíncrono que recibe todas las filas leídas (un tramo de la lista, la fila de la ficha) y devuelve el valor de
-    /// cada una; una fila que falte en el diccionario se queda con el valor por defecto. No se ordena ni se filtra por el campo.
+    /// Asynchronous code that receives all rows read (a range of the list, the card's row) and returns each one's value;
+    /// a row missing from the dictionary keeps the default value. The field cannot be sorted or filtered by.
     /// </summary>
     public void Batch(Func<IReadOnlyList<TEntity>, RecordContext, Task<IReadOnlyDictionary<TEntity, TValue>>> compute)
     {
@@ -109,13 +110,13 @@ public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
     }
 }
 
-/// <summary>Una definición sin tipos, la que lee el compilador de metadatos.</summary>
+/// <summary>An untyped definition, as read by the metadata compiler.</summary>
 internal sealed class ComputedDefinition(PropertyInfo property)
 {
     public PropertyInfo Property { get; } = property;
     public ComputedKind Kind { get; private set; }
 
-    /// <summary>Cuántas veces se definió (más de una es un error, <c>DF0151</c>).</summary>
+    /// <summary>How many times it was defined (more than once is an error, <c>DF0151</c>).</summary>
     public int Definitions { get; private set; }
 
     public LambdaExpression? Sql { get; private set; }

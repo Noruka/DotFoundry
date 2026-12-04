@@ -1,6 +1,6 @@
 # DotFoundry.Templates
 
-Plantilla de proyecto `dotfoundry-extension` de [DotFoundry](https://github.com/Noruka/DotFoundry): una extensión con dos tablas relacionadas, sus listas y sus fichas, y su proyecto de pruebas sobre `DotFoundry.Testing`.
+`dotfoundry-extension` project template for [DotFoundry](https://github.com/Noruka/DotFoundry): an extension with two related tables, their lists and cards, and a test project on `DotFoundry.Testing`.
 
 ```bash
 dotnet new install DotFoundry.Templates
@@ -8,12 +8,12 @@ dotnet new dotfoundry-extension -n Acme.Sales --publisher "Acme"
 cd Acme.Sales && dotnet pack
 ```
 
-`--sample false` empieza vacía y `--tests false` quita las pruebas. El asistente `dotnet dotfoundry new` (paquete `DotFoundry.Tool`) pregunta lo mismo paso a paso.
+`--sample false` starts empty and `--tests false` removes the tests. The `dotnet dotfoundry new` wizard (`DotFoundry.Tool` package) asks the same questions step by step.
 
-El código que genera la plantilla es tuyo: la plantilla se distribuye con licencia MIT-0, sin condiciones.
+The code the template generates is yours: the template is distributed under the MIT-0 license, with no conditions.
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

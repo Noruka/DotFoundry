@@ -4,9 +4,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.ControlPlane;
 
 /// <summary>
-/// La última comprobación de licencias de un entorno (24/11/2026): qué productos puede usar y hasta cuándo, un resumen
-/// firmado de lo que dijo el licenciador. La escribe el licenciador activo (el del Dynasoft Hub, por
-/// ejemplo) y la lee la plataforma para decidir sin preguntarle. Sin licenciamiento, la tabla queda vacía.
+/// The latest license check of an environment: which products it can use and until when, a signed summary of what
+/// the licensor answered. The active licensor (such as the Dynasoft Hub one) writes it, and the platform reads it to
+/// decide without asking the licensor. Without licensing, the table stays empty.
 /// </summary>
 [Table("environment_license", DataPerCompany = false), Caption("Environment License")]
 public class EnvironmentLicense : TableEntity
@@ -14,30 +14,30 @@ public class EnvironmentLicense : TableEntity
     [Key, MaxLength(40), Field("environment_name"), Caption("Environment")]
     public string EnvironmentName { get; set; } = string.Empty;
 
-    /// <summary>Cuándo respondió el licenciador por última vez.</summary>
+    /// <summary>When the licensor last answered.</summary>
     [Field("checked_at"), Caption("Checked at")]
     public DateTimeOffset? CheckedAt { get; set; }
 
-    /// <summary>Cuándo se intentó por última vez (con respuesta o sin ella).</summary>
+    /// <summary>When the last attempt was made (answered or not).</summary>
     [Field("attempted_at"), Caption("Attempted at")]
     public DateTimeOffset? AttemptedAt { get; set; }
 
-    /// <summary>La organización que el licenciador reconoce para el entorno; vacía si aún no la reconoce.</summary>
+    /// <summary>The organization the licensor recognizes for the environment; empty if it does not recognize one yet.</summary>
     [Field("organization_id"), Caption("Organization")]
     public Guid? OrganizationId { get; set; }
 
     /// <summary>
-    /// Los productos con su estado, periodo, días sin comunicar, módulos, funcionalidades y límites, en JSON
-    /// (<c>LicensedProduct</c> del runtime).
+    /// The products with their status, period, days offline, modules, features and limits, as JSON
+    /// (the runtime's <c>LicensedProduct</c>).
     /// </summary>
     [Field("products"), Caption("Products")]
     public string Products { get; set; } = "[]";
 
-    /// <summary>El justificante firmado del licenciador, para comprobarlo de nuevo sin conexión.</summary>
+    /// <summary>The licensor's signed receipt, to verify it again offline.</summary>
     [Field("token"), Caption("Token")]
     public string? Token { get; set; }
 
-    /// <summary>El error de la última comprobación fallida; vacío si fue bien.</summary>
+    /// <summary>The error of the last failed check; empty if it succeeded.</summary>
     [Field("last_error"), Caption("Last error")]
     public string? LastError { get; set; }
 }

@@ -9,26 +9,30 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Security.Services;
 
-/// <summary>Un cliente tal como lo lista la pantalla.</summary>
+/// <summary>A client as the screen lists it.</summary>
 public sealed record ApiClientSummary(Guid Id, string ClientId, string DisplayName, IReadOnlyList<string> Roles, IReadOnlyList<string> Environments, string? Organization = null);
 
-/// <summary>El resultado de crear o regenerar: el secreto solo se devuelve aquí, nunca se vuelve a mostrar.</summary>
+/// <summary>
+/// The result of creating or regenerating: the secret is only returned here and is never shown again.
+/// </summary>
 public sealed record ApiClientCredentials(Guid Id, string ClientId, string? Secret);
 
 /// <summary>
-/// Credenciales para integraciones (página «API clients», <c>PlatformApiClientList</c>). Todos los clientes son máquina a máquina
-/// (Shiruka, 10/10/2026: no hay aplicaciones que conecten con PKCE): obtienen tokens en <c>/connect/token</c> con
-/// <c>grant_type=client_credentials</c> y sus permisos salen de los roles asignados. OpenIddict guarda el secreto
-/// como hash, por eso solo se enseña al crearlo o regenerarlo. Un cliente puede limitarse a unos entornos
-/// (<c>cliente/entorno</c>, 15/10/2026): su token los lleva y la API OData rechaza los demás; sin ninguno, todos. La web
-/// (<see cref="FirstPartyClient"/>) también es una aplicación de OpenIddict, pero no sale aquí.
+/// Credentials for integrations ("API clients" page, <c>PlatformApiClientList</c>). All clients are machine-to-machine
+/// (there are no applications that connect with PKCE): they get tokens at <c>/connect/token</c> with
+/// <c>grant_type=client_credentials</c> and their permissions come from the assigned roles. OpenIddict stores the secret
+/// as a hash, so it is only shown when it is created or regenerated. A client can be limited to some environments
+/// (<c>customer/environment</c>): its token carries them and the OData API rejects the rest; with none, all of them. The
+/// web app (<see cref="FirstPartyClient"/>) is also an OpenIddict application, but is not listed here.
 /// </summary>
 public sealed class ApiClientService(IOpenIddictApplicationManager applications, SecurityDbContext db, PermissionCache cache, ActiveApiClients? active = null)
 {
-    /// <summary>Propiedad de la aplicación de OpenIddict con los entornos permitidos.</summary>
+    /// <summary>OpenIddict application property with the allowed environments.</summary>
     public const string EnvironmentsProperty = "dotfoundry:environments";
 
-    /// <summary>Propiedad de la aplicación con la organización del cliente (26/11/2026); sin ella, el cliente es de la plataforma.</summary>
+    /// <summary>
+    /// Application property with the client's organization; without it, the client belongs to the platform.
+    /// </summary>
     public const string OrganizationProperty = "dotfoundry:organization";
 
     public async Task<List<ApiClientSummary>> ListAsync(CancellationToken cancellationToken = default)
@@ -50,7 +54,10 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
         return list.OrderBy(c => c.DisplayName).ToList();
     }
 
-    /// <summary>Da de alta un cliente M2M (confidencial, <c>client_credentials</c>, ámbito <c>dotfoundry</c>) y devuelve su secreto, que no se vuelve a mostrar.</summary>
+    /// <summary>
+    /// Registers an M2M client (confidential, <c>client_credentials</c>, scope <c>dotfoundry</c>) and returns its
+    /// secret, which is not shown again.
+    /// </summary>
     public async Task<ApiClientCredentials> CreateAsync(string displayName, IReadOnlyCollection<Guid> roleIds, IReadOnlyCollection<string>? environments = null, CancellationToken cancellationToken = default,
         string? organization = null)
     {
@@ -78,7 +85,9 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
         return new ApiClientCredentials(id, clientId, secret);
     }
 
-    /// <summary>Cambia nombre, roles y entornos; la organización solo si se da (<paramref name="setOrganization"/>).</summary>
+    /// <summary>
+    /// Changes name, roles and environments; the organization only if requested (<paramref name="setOrganization"/>).
+    /// </summary>
     public async Task UpdateAsync(Guid id, string displayName, IReadOnlyCollection<Guid> roleIds, IReadOnlyCollection<string>? environments = null, CancellationToken cancellationToken = default,
         string? organization = null, bool setOrganization = false)
     {
@@ -99,7 +108,10 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
         active?.Forget(id);
     }
 
-    /// <summary>Nuevo secreto para un cliente M2M; el anterior deja de valer en el acto. Devuelve el secreto, que no se vuelve a mostrar.</summary>
+    /// <summary>
+    /// New secret for an M2M client; the previous one stops working immediately. Returns the secret, which is not shown
+    /// again.
+    /// </summary>
     public async Task<ApiClientCredentials> RegenerateSecretAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var application = await Find(id, cancellationToken);
@@ -121,11 +133,13 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
         active?.Forget(id);
     }
 
-    /// <summary>Roles de un cliente, para ponerlos como claims en su token.</summary>
+    /// <summary>A client's roles, to put as claims in its token.</summary>
     public Task<List<string>> RolesOfAsync(Guid applicationId, CancellationToken cancellationToken = default)
         => db.ClientRoles.AsNoTracking().Where(cr => cr.ApplicationId == applicationId).Select(cr => cr.Role.Name!).ToListAsync(cancellationToken);
 
-    /// <summary>Los entornos a los que se limita el cliente (<c>cliente/entorno</c>); vacío si puede llamar a todos.</summary>
+    /// <summary>
+    /// The environments the client is limited to (<c>customer/environment</c>); empty if it can call all of them.
+    /// </summary>
     public async Task<List<string>> EnvironmentsOfAsync(object application, CancellationToken cancellationToken = default)
     {
         var properties = await applications.GetPropertiesAsync(application, cancellationToken);
@@ -134,7 +148,9 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
             : [];
     }
 
-    /// <summary>La organización del cliente (el código del cliente de la plataforma), o null si es de la plataforma.</summary>
+    /// <summary>
+    /// The client's organization (the platform customer's code), or null if it belongs to the platform.
+    /// </summary>
     public async Task<string?> OrganizationOfAsync(object application, CancellationToken cancellationToken = default)
     {
         var properties = await applications.GetPropertiesAsync(application, cancellationToken);

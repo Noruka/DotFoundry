@@ -5,14 +5,14 @@ using DotFoundry.Tables;
 namespace Fabrikam.Vehicles;
 
 /// <summary>
-/// Valores que Fabrikam añade al estado de cliente de Acme. El ordinal es el que se guarda:
-/// no puede repetir el de otro valor del enumerado (DF0171). Sin <c>[Implementation]</c>, la política de facturación es la
-/// <c>Default</c> que declara Acme; aquí se indica la suya.
+/// Values Fabrikam adds to Acme's customer status. The ordinal is what is stored: it cannot repeat another value of the
+/// enum (DF0171). Without <c>[Implementation]</c>, the invoicing policy is the <c>Default</c> Acme declares; here it
+/// specifies its own.
 /// </summary>
 [ExtendsEnum(typeof(CustomerStatus))]
 public static class FleetCustomerStatus
 {
-    /// <summary>La flota del cliente está en revisión: no se le factura hasta que termine.</summary>
+    /// <summary>The customer's fleet is under review: no invoicing until it ends.</summary>
     [Caption("Fleet review"), Style(FieldStyle.Ambiguous), Implementation(typeof(InvoicingBlocked))]
     public static readonly CustomerStatus FleetReview = CustomerStatus.Value(50000);
 }

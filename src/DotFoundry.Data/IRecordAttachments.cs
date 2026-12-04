@@ -3,12 +3,12 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Quien borra los adjuntos de las filas que se borran, en el mismo guardado: lo implementa el runtime con la tabla de
-/// archivos del entorno (<c>dotfoundry.stored_file</c>) y lo fija la factoría en <see cref="PlatformDbContext.Attachments"/>.
-/// Sin él, los adjuntos huérfanos los recoge la limpieza diaria del almacenamiento.
+/// Deletes the attachments of deleted rows in the same save. The runtime implements it with the environment's file
+/// table (<c>dotfoundry.stored_file</c>) and the factory sets it in <see cref="PlatformDbContext.Attachments"/>.
+/// Without it, orphaned attachments are collected by the daily storage cleanup.
 /// </summary>
 public interface IRecordAttachments
 {
-    /// <summary>Marca para borrar en <paramref name="context"/> los adjuntos de <paramref name="deleted"/>.</summary>
+    /// <summary>Marks the attachments of <paramref name="deleted"/> for deletion in <paramref name="context"/>.</summary>
     Task OnDeletingAsync(PlatformDbContext context, IReadOnlyList<TableEntity> deleted, CancellationToken cancellationToken);
 }

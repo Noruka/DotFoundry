@@ -10,40 +10,40 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Diagrams;
 
-/// <summary>Un nodo del diagrama: la fila, el valor de su campo clave (para los enlaces) y su posición guardada, si la tiene.</summary>
+/// <summary>A diagram node: the row, its key field value (for links) and its saved position, if any.</summary>
 public sealed record DiagramNode(TableEntity Entity, object? Key, DiagramPoint? Saved);
 
-/// <summary>Un enlace del diagrama: la fila de la tabla de enlaces (null si viene del campo padre), origen y destino por <c>SystemId</c> del nodo y su etiqueta.</summary>
+/// <summary>A diagram link: the link table row (null if it comes from the parent field), source and target by node <c>SystemId</c>, and its label.</summary>
 public sealed record DiagramLink(TableEntity? Entity, Guid From, Guid To, string? Label);
 
-/// <summary>Lo que pinta una página de diagrama: nodos, enlaces y si la tabla tenía más filas de las que caben.</summary>
+/// <summary>What a diagram page renders: nodes, links and whether the table had more rows than fit.</summary>
 public sealed record DiagramData(IReadOnlyList<DiagramNode> Nodes, IReadOnlyList<DiagramLink> Links, int Total, bool Truncated, bool CanEditLinks, bool CanDeleteLinks = false)
 {
-    /// <summary>Los nodos sin posición guardada, colocados con el algoritmo de la página junto a los demás.</summary>
+    /// <summary>Nodes without a saved position, placed by the page's algorithm alongside the others.</summary>
     public IReadOnlyDictionary<Guid, DiagramPoint> Positions { get; init; } = new Dictionary<Guid, DiagramPoint>();
 }
 
 /// <summary>
-/// Lo que necesita una página de diagrama: leer los nodos (con los permisos de tabla, como una lista) y sus enlaces, guardar
-/// las posiciones que el usuario deja, olvidarlas, y crear o borrar enlaces en la tabla de enlaces. Las posiciones son una
-/// tabla de sistema (<see cref="DiagramNodePosition"/>) que se escribe con el permiso de ejecutar la página, no con el de la tabla.
+/// What a diagram page needs: reading nodes (with table permissions, like a list) and their links, saving the positions the
+/// user leaves, forgetting them, and creating or deleting links in the link table. Positions are a system table
+/// (<see cref="DiagramNodePosition"/>) written with the permission to run the page, not the table permission.
 /// </summary>
 public sealed class DiagramService(IDbContextFactory<PlatformDbContext> factory, TableService tables, IMetadataModelProvider models, IPermissions? permissions = null)
 {
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    /// <summary>Filtros fijos del diagrama como filtros de lista (los mismos nombres de operador que los widgets).</summary>
+    /// <summary>The diagram's fixed filters as list filters (same operator names as widgets).</summary>
     public static IReadOnlyList<ListFilter> Filters(DiagramLayout diagram)
         => [.. diagram.Filters.Select(f => new ListFilter(f.Property.Name, Enum.Parse<ListOperator>(f.Operator.ToString()), f.Value, f.ValueEnd))];
 
-    /// <summary>La tabla de enlaces del diagrama, o null si lee los enlaces de un campo padre o no los tiene.</summary>
+    /// <summary>The diagram's link table, or null if it reads links from a parent field or has none.</summary>
     public TableMetadata? LinkTable(PageMetadata page)
         => page.Layout.Diagram?.Links is { } links ? models.Current.FindTable(links.LinkTable) : null;
 
     /// <summary>
-    /// Nodos (hasta <see cref="DiagramLayout.MaxNodes"/>, en el orden de la página), posiciones guardadas y enlaces entre esos
-    /// nodos. Los enlaces de una tabla que quien actúa no puede leer no se pintan. <paramref name="extraFilters"/> suma los
-    /// filtros con los que se abrió la página (desde una acción).
+    /// Nodes (up to <see cref="DiagramLayout.MaxNodes"/>, in page order), saved positions and links between those nodes. Links
+    /// from a table the actor cannot read are not rendered. <paramref name="extraFilters"/> adds the filters the page was
+    /// opened with (from an action).
     /// </summary>
     public async Task<DiagramData> LoadAsync(PageMetadata page, IReadOnlyList<ListFilter>? extraFilters = null, CancellationToken cancellationToken = default)
     {
@@ -108,7 +108,7 @@ public sealed class DiagramService(IDbContextFactory<PlatformDbContext> factory,
         return new DiagramData(nodes, links, rows.Total, rows.Total > nodes.Count, canEdit, canDelete) { Positions = positions };
     }
 
-    /// <summary>Guarda (o sustituye) la posición de los nodos indicados en este diagrama, para la empresa actual.</summary>
+    /// <summary>Saves (or replaces) the position of the given nodes in this diagram, for the current company.</summary>
     public Task SavePositionsAsync(PageMetadata page, IReadOnlyDictionary<Guid, DiagramPoint> positions, CancellationToken cancellationToken = default)
     {
         _permissions.RequireRun(page.ClrType);
@@ -132,7 +132,7 @@ public sealed class DiagramService(IDbContextFactory<PlatformDbContext> factory,
         }, cancellationToken);
     }
 
-    /// <summary>Olvida todas las posiciones guardadas del diagrama en la empresa actual: los nodos vuelven a colocarse solos.</summary>
+    /// <summary>Forgets all saved positions of the diagram in the current company: nodes are placed automatically again.</summary>
     public Task ResetPositionsAsync(PageMetadata page, CancellationToken cancellationToken = default)
     {
         _permissions.RequireRun(page.ClrType);
@@ -141,8 +141,8 @@ public sealed class DiagramService(IDbContextFactory<PlatformDbContext> factory,
     }
 
     /// <summary>
-    /// Crea una fila en la tabla de enlaces entre dos nodos (sus campos origen y destino reciben el campo clave de cada uno),
-    /// pasando por <c>OnInsert</c> y el permiso de insertar. Devuelve la fila guardada.
+    /// Creates a link table row between two nodes (its source and target fields receive each node's key field), going through
+    /// <c>OnInsert</c> and the insert permission. Returns the saved row.
     /// </summary>
     public async Task<TableEntity> AddLinkAsync(PageMetadata page, TableEntity from, TableEntity to, CancellationToken cancellationToken = default)
     {
@@ -158,7 +158,7 @@ public sealed class DiagramService(IDbContextFactory<PlatformDbContext> factory,
         return saved.Entity;
     }
 
-    /// <summary>Borra la fila de enlace (con <c>OnDelete</c> y el permiso de borrar).</summary>
+    /// <summary>Deletes the link row (with <c>OnDelete</c> and the delete permission).</summary>
     public async Task RemoveLinkAsync(PageMetadata page, Guid linkSystemId, CancellationToken cancellationToken = default)
     {
         var diagram = page.Layout.Diagram ?? throw new ArgumentException($"{page.Name} is not a diagram page.", nameof(page));
@@ -167,7 +167,7 @@ public sealed class DiagramService(IDbContextFactory<PlatformDbContext> factory,
         await tables.DeleteAsync(linkTable, [linkSystemId], cancellationToken);
     }
 
-    /// <summary>Texto con el que se comparan las claves (el mismo que usa el filtro <c>In</c>).</summary>
+    /// <summary>The text keys are compared by (the same one the <c>In</c> filter uses).</summary>
     private static string KeyText(object value) => value is IFormattable formattable ? formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : value.ToString() ?? string.Empty;
 
     private static string? FieldText(FieldMetadata field, TableEntity row)

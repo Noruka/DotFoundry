@@ -13,11 +13,11 @@
 @inject VisitorAddress Visitor
 
 @*
-    Página pública (punto 2, [Page(Access = PageAccess.Public)]): se abre sin sesión en /{tenant}/{entorno}/public/{página}
-    con el rol Anonymous. Una ficha es un formulario de alta (se inserta al enviarlo, con límite de envíos por dirección IP);
-    una lista, una tabla paginada de solo lectura con su SourceTableView. Sin acciones, subpáginas ni lookups abiertos: una
-    relación cuya tabla el visitante no puede leer se escribe como texto. La segunda ruta es la que ve el servidor (con el
-    prefijo del entorno) para servirla sin pedir sesión; dentro del circuito la base ya es el prefijo.
+    Public page ([Page(Access = PageAccess.Public)]): opens without a session at /{tenant}/{environment}/public/{page}
+    with the Anonymous role. A card is a submission form (inserted on submit, with a per-IP submission limit); a list
+    is a read-only paged table with its SourceTableView. No actions, subpages or open lookups: a relation whose table
+    the visitor cannot read is typed as text. The second route is the one the server sees (with the environment
+    prefix) to serve it without a session; inside the circuit the base already is the prefix.
 *@
 <PageTitle>@(_page?.Caption ?? T("Not available"))</PageTitle>
 
@@ -123,7 +123,7 @@ else
 
     protected override void OnParametersSet()
     {
-        // Una página que no es pública, o que el rol Anonymous no puede abrir, no existe para el visitante.
+        // A page that is not public, or that the Anonymous role cannot open, does not exist for the visitor.
         var page = PublicPages.Find(Models.Current, Slug);
         var allowed = page is not null && Permissions.CanRun(page.ClrType)
             && Permissions.Can(page.Table.ClrType, page.Kind == PageKind.Card ? TablePermission.Insert : TablePermission.Read);
@@ -175,7 +175,9 @@ else
         }
     }
 
-    /// <summary>La lista: el tramo pedido con el orden del grid y el SourceTableView de la página, sin más filtros.</summary>
+    /// <summary>
+    /// The list: the requested range with the grid's sort and the page's SourceTableView, with no other filters.
+    /// </summary>
     private async ValueTask<DataGridResult<TableEntity>> ProvideAsync(DataGridRequest request)
     {
         var query = GridRequests.ToQuery(request) with { Filters = PageRoutes.TableView(_page!) };

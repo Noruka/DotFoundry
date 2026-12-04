@@ -12,10 +12,10 @@
 @implements IDisposable
 
 @*
-    Punto de entrada de toda página por su dirección legible (PageRoutes: /customers, /customers/C0001, /customers/new,
-    con los filtros en la query) y lo pinta con el renderizador de su tipo: ListView (Data Grid paginado con filtros,
-    orden y selección) o CardView (formulario). Las direcciones antiguas (/page/{tipo}[/{systemId}|new]) redirigen a la
-    legible. Una ficha pedida por SystemId también redirige a su clave.
+    Entry point of every page by its readable address (PageRoutes: /customers, /customers/C0001, /customers/new, with
+    filters in the query); renders it with its type's renderer: ListView (paged Data Grid with filters, sort and
+    selection) or CardView (form). Legacy addresses (/page/{type}[/{systemId}|new]) redirect to the readable one. A card
+    requested by SystemId also redirects to its key.
 *@
 <PageTitle>@(_page?.Caption ?? T("Page"))</PageTitle>
 
@@ -67,16 +67,16 @@ else if (_record is null)
 }
 else
 {
-    @* Clave solo por página: al pasar de «new» a la clave recién guardada la ficha sigue montada y no pierde el foco. *@
+    @* Keyed by page only: going from "new" to the just-saved key keeps the card mounted and its focus. *@
     <CardView @key="_page.Name" Page="_page" Record="@_record" Defaults="_filters" />
 }
 
 @code {
-    /// <summary>La dirección legible (todo lo que no sea otra ruta de la app).</summary>
+    /// <summary>The readable address (anything that is not another app route).</summary>
     [Parameter] public string? Path { get; set; }
-    /// <summary>Dirección antigua: el nombre completo del tipo de la página.</summary>
+    /// <summary>Legacy address: the page type's full name.</summary>
     [Parameter] public string? Name { get; set; }
-    /// <summary>Dirección antigua: el SystemId de la fila o «new».</summary>
+    /// <summary>Legacy address: the row's SystemId or "new".</summary>
     [Parameter] public string? Record { get; set; }
 
     private PageMetadata? _page;
@@ -88,8 +88,8 @@ else
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
 
     /// <summary>
-    /// Cambiar solo la query (elegir una vista, atrás entre dos filtros) no cambia los parámetros de la ruta y Blazor no
-    /// vuelve a pasarlos: se resuelve aquí la dirección otra vez para que la lista se monte con los filtros nuevos.
+    /// Changing only the query (choosing a view, back between two filters) does not change the route parameters and
+    /// Blazor does not pass them again: the address is resolved again here so the list mounts with the new filters.
     /// </summary>
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
@@ -133,16 +133,17 @@ else
             _record = null;
             return;
         }
-        // Una página del centro de administración pedida en un entorno (un enlace antiguo) se abre en /admin, y al revés no hay atajo: se deniega.
+        // An admin center page requested in an environment (an old link) opens under /admin; the reverse has no
+        // shortcut: denied.
         if (DotFoundry.Runtime.Environments.AdminCenter.IsCenterPage(match.Page.ClrType) && !Session.Current.IsControlPlane)
         {
             Navigation.NavigateTo(EnvironmentAddress.Admin((Path ?? string.Empty).TrimStart('/') + (_query.Length > 0 ? "?" + _query : string.Empty)), forceLoad: true);
             return;
         }
-        // La ficha que ya se muestra no se desmonta mientras se resuelve la clave (al guardar una fila nueva la dirección cambia).
+        // The card already shown is not unmounted while the key resolves (saving a new row changes the address).
         if (!ReferenceEquals(match.Page, _page))
             _record = null;
-        // La inspección de página ve esta página; la ficha o la lista que se monta debajo añade su registro y sus filtros.
+        // Page inspection sees this page; the card or list mounted below adds its record and filters.
         if (!ReferenceEquals(match.Page, Inspection.Page))
             Inspection.Show(match.Page);
         _page = match.Page;
@@ -154,7 +155,10 @@ else
             _record = await ResolveRecordAsync(model, match);
     }
 
-    /// <summary>La fila que nombra la clave de la dirección; por SystemId (sin clave propia o dirección antigua) se redirige a la clave legible.</summary>
+    /// <summary>
+    /// The row named by the address key; by SystemId (no own key, or a legacy address) it redirects to the readable
+    /// key.
+    /// </summary>
     private async Task<string?> ResolveRecordAsync(MetadataModel model, PageRoutes.Match match)
     {
         if (!Permissions.CanRun(_page!.ClrType) || !Tables.Can(_page.Table, TablePermission.Read))
@@ -165,7 +169,7 @@ else
             if (page.Items.Count > 0)
                 return page.Items[0].SystemId.ToString();
         }
-        // La fila de una tabla de configuración se crea al abrir su página por primera vez.
+        // A setup table's row is created the first time its page is opened.
         if (_page.Table.IsSetup && Tables.Can(_page.Table, TablePermission.Insert))
             return (await Tables.SaveAsync(_page.Table, EntityTools.New(_page.Table), null)).Entity.SystemId.ToString();
         if (match.Key.Count == 1 && Guid.TryParse(match.Key[0], out var systemId) && await Tables.FindAsync(_page.Table, systemId) is { } record)

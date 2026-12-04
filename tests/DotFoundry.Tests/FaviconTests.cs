@@ -3,7 +3,7 @@ using DotFoundry.UI.Services;
 
 namespace DotFoundry.Tests;
 
-/// <summary>El icono de la pestaña dibujado con la marca (DotFoundry:Branding).</summary>
+/// <summary>The tab icon drawn with the brand (DotFoundry:Branding).</summary>
 public sealed class FaviconTests
 {
     [Fact]

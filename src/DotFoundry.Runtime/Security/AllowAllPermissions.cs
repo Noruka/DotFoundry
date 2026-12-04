@@ -3,8 +3,8 @@ using DotFoundry.Security;
 namespace DotFoundry.Runtime.Security;
 
 /// <summary>
-/// Permisos totales. Es lo que usa <see cref="TableService"/> cuando el host no registra la seguridad (pruebas y
-/// herramientas); el host web registra <c>DotFoundry.Security</c>, que evalúa los conjuntos de permisos de verdad.
+/// Full permissions. <see cref="TableService"/> uses it when the host does not register security (tests and tools);
+/// the web host registers <c>DotFoundry.Security</c>, which evaluates the actual permission sets.
 /// </summary>
 public sealed class AllowAllPermissions : IPermissions
 {

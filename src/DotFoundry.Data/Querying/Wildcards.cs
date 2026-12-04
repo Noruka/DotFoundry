@@ -4,13 +4,13 @@ using System.Text.RegularExpressions;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Los comodines de un filtro de texto (<c>*</c> cualquier texto, <c>?</c> un carácter; <c>\*</c>, <c>\?</c> y <c>\\</c>
-/// literales, como los deja <see cref="DotFoundry.Metadata.FilterExpression"/>) en <c>ILIKE</c> de PostgreSQL o, sobre datos en
-/// memoria, en una expresión regular. Sin distinguir mayúsculas en los dos.
+/// Text filter wildcards (<c>*</c> any text, <c>?</c> one character; <c>\*</c>, <c>\?</c> and <c>\\</c>
+/// literals, as <see cref="DotFoundry.Metadata.FilterExpression"/> leaves them) converted to PostgreSQL <c>ILIKE</c> or, for
+/// in-memory data, to a regular expression. Case-insensitive in both.
 /// </summary>
 public static class Wildcards
 {
-    /// <summary>El patrón de <c>ILIKE</c> con <c>\</c> como carácter de escape.</summary>
+    /// <summary>The <c>ILIKE</c> pattern with <c>\</c> as the escape character.</summary>
     public static string ToLike(string pattern)
     {
         var like = new StringBuilder(pattern.Length + 4);
@@ -36,7 +36,7 @@ public static class Wildcards
         return like.ToString();
     }
 
-    /// <summary>La expresión regular equivalente, anclada al principio y al final.</summary>
+    /// <summary>The equivalent regular expression, anchored at start and end.</summary>
     public static string ToRegex(string pattern)
     {
         var regex = new StringBuilder("^", pattern.Length + 8);
@@ -58,7 +58,7 @@ public static class Wildcards
         return regex.Append('$').ToString();
     }
 
-    /// <summary>Para consultas en memoria: si <paramref name="value"/> cumple la expresión de <see cref="ToRegex"/>.</summary>
+    /// <summary>For in-memory queries: whether <paramref name="value"/> matches the <see cref="ToRegex"/> expression.</summary>
     public static bool IsMatch(string? value, string regex)
         => value is not null && Regex.IsMatch(value, regex, RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
 }

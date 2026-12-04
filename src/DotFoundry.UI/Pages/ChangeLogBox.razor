@@ -6,10 +6,9 @@
 @inject PageNavigation Navigation
 
 @*
-    FactBox «Change Log» (20/11/2026), el registro de cambios de un registro: los últimos
-    cambios de la fila (campo, valor anterior y nuevo, quién y cuándo) y un enlace a la lista completa filtrada por ella. Lo
-    declara la página con ChangeLog(); se pinta si quien actúa puede leer el registro de cambios. Antes de leer escribe la
-    cola del proceso, así lo que se acaba de guardar ya sale.
+    "Change Log" FactBox: the row's latest changes (field, old and new value, who and when) and a link to the full
+    list filtered by it. The page declares it with ChangeLog(); it renders if the current user can read the change
+    log. Before reading it flushes the process queue, so what was just saved already shows.
 *@
 <div class="flex flex-col gap-3" data-change-log>
     @if (_items is { Count: > 0 })
@@ -44,12 +43,12 @@
 </div>
 
 @code {
-    /// <summary>Cuántos cambios enseña el FactBox; el resto, en la lista.</summary>
+    /// <summary>How many changes the FactBox shows; the rest are in the list.</summary>
     private const int Take = 10;
 
-    /// <summary>La tabla de la página anfitriona.</summary>
+    /// <summary>The host page's table.</summary>
     [Parameter, EditorRequired] public TableMetadata Table { get; set; } = null!;
-    /// <summary>El registro cuyos cambios se enseñan.</summary>
+    /// <summary>The record whose changes are shown.</summary>
     [Parameter, EditorRequired] public TableEntity Record { get; set; } = null!;
 
     private List<ChangeLogEntry>? _items;
@@ -58,7 +57,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // Se vuelve a leer al cambiar de fila y después de cada guardado de la fila (cambia su fecha de modificación).
+        // Re-read when the row changes and after each save of the row (its modification timestamp changes).
         var key = $"{Record.SystemId}:{Record.SystemModifiedAt.UtcTicks}";
         if (key == _loadedFor) return;
         _loadedFor = key;

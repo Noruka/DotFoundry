@@ -8,14 +8,14 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Comprueba que la expresión de cada computed <c>Sql</c> se traduce a SQL (<c>DF0152</c>; 03/12/2026): genera la consulta que
-/// trae el campo con la fila, sin conectarse a la base de datos. Lo usa la validación de un paquete.
+/// Checks that the expression of each <c>Sql</c> computed field translates to SQL (<c>DF0152</c>): generates the query that
+/// loads the field with the row, without connecting to the database. Used by package validation.
 /// </summary>
 public static class ComputedChecks
 {
     public const string Untranslatable = "DF0152";
 
-    /// <summary>Un mensaje por computed <c>Sql</c> de las tablas que admite <paramref name="tables"/> que EF Core no traduce.</summary>
+    /// <summary>One message per <c>Sql</c> computed field, in the tables <paramref name="tables"/> accepts, that EF Core cannot translate.</summary>
     public static IReadOnlyList<string> Check(MetadataModel model, Func<TableMetadata, bool> tables)
     {
         var options = new DbContextOptionsBuilder<PlatformDbContext>()
@@ -32,7 +32,7 @@ public static class ComputedChecks
                 try
                 {
                     var row = Expression.Parameter(table.ClrType, "e");
-                    // Ordenar exige traducirlo (una proyección final se evaluaría en el cliente sin avisar).
+                    // Ordering forces translation (a final projection would be silently evaluated on the client).
                     var value = FlowFields.Build(field, row, context.Query);
                     var source = context.Query(table);
                     var query = source.Provider.CreateQuery(Expression.Call(OrderBy.MakeGenericMethod(table.ClrType, value.Type),

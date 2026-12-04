@@ -17,19 +17,19 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Hub;
 
 /// <summary>
-/// La aplicación web de DotFoundry en el Hub (26/11/2026, guía del Hub): ni la autoridad ni el proyecto ni el client id
-/// se escriben en la configuración. La autoridad y el proyecto los resuelve el SDK por el Discovery
-/// (<see cref="HubConnection"/>) y el client id se pide al Hub por el nombre de la aplicación
-/// (<see cref="HubSettings.WebApplication"/>, <see cref="IHubApplications"/>) la primera vez que hace falta.
+/// The DotFoundry web application in the Hub: neither the authority, the project nor the client id
+/// are written in the configuration. The SDK resolves the authority and the project through Discovery
+/// (<see cref="HubConnection"/>), and the client id is requested from the Hub by application name
+/// (<see cref="HubSettings.WebApplication"/>, <see cref="IHubApplications"/>) the first time it is needed.
 /// </summary>
 public sealed class HubWebClient(IHubApplications applications, HubConnection connection, IOptions<HubOptions> hub, HubSettings settings)
 {
     private string? _clientId;
 
-    /// <summary>El client id si ya se conoce.</summary>
+    /// <summary>The client id, if already known.</summary>
     public string? KnownClientId => _clientId;
 
-    /// <summary>El client id de la aplicación web, o null si el Hub aún no lo ha dado.</summary>
+    /// <summary>The web application client id, or null if the Hub has not supplied it yet.</summary>
     public async Task<string?> ClientIdAsync(CancellationToken cancellationToken = default)
     {
         if (_clientId is not null) return _clientId;
@@ -37,15 +37,15 @@ public sealed class HubWebClient(IHubApplications applications, HubConnection co
         return _clientId = await applications.GetClientIdAsync(settings.WebApplication, cancellationToken);
     }
 
-    /// <summary>El ámbito de la audiencia del proyecto del Hub, o null si aún no se conoce el proyecto.</summary>
+    /// <summary>The Hub project's audience scope, or null if the project is not known yet.</summary>
     public async Task<string?> AudienceScopeAsync(CancellationToken cancellationToken = default)
         => await connection.EnsureAsync(cancellationToken) && hub.Value.EffectiveProjectId is { } project ? HubSettings.ProjectAudienceScope(project) : null;
 }
 
 /// <summary>
-/// La configuración del proveedor (la del SDK) sin tumbar peticiones mientras el Hub no responde: entonces devuelve una
-/// configuración vacía y lo vuelve a intentar en la siguiente. Un token del Hub no valida (401) y los de los clientes M2M
-/// locales siguen entrando; iniciar sesión responde 503 (<see cref="HubSignIn"/>).
+/// The provider configuration (the SDK's) without failing requests while the Hub does not answer: in that case it
+/// returns an empty configuration and retries on the next request. A Hub token does not validate (401) while local M2M
+/// client tokens keep working; sign-in answers 503 (<see cref="HubSignIn"/>).
 /// </summary>
 internal sealed class HubProviderConfiguration(IConfigurationManager<OpenIdConnectConfiguration> inner) : IConfigurationManager<OpenIdConnectConfiguration>
 {
@@ -65,12 +65,12 @@ internal sealed class HubProviderConfiguration(IConfigurationManager<OpenIdConne
 }
 
 /// <summary>
-/// El inicio de sesión de la web contra el Hub (24/11/2026, rehecho con la guía del 26/11/2026): el mismo esquema OpenID
-/// Connect de la seguridad, con el Hub como proveedor en lugar del OpenIddict local. La configuración del proveedor sale
-/// de <see cref="HubOidcConfigurationManager"/> del SDK; el client id y el ámbito de la audiencia se ponen en cada
-/// petición. Al volver, las organizaciones se leen del Hub (<see cref="HubOrganizations"/>) y la identidad se convierte en
-/// la cookie de Identity del usuario sombra (<see cref="HubUsers"/>), así los roles y conjuntos de permisos siguen siendo
-/// locales.
+/// Web sign-in against the Hub: the same OpenID
+/// Connect scheme as security, with the Hub as provider instead of the local OpenIddict. The provider configuration comes
+/// from the SDK's <see cref="HubOidcConfigurationManager"/>; the client id and the audience scope are set on each
+/// request. On return, organizations are read from the Hub (<see cref="HubOrganizations"/>) and the identity becomes
+/// the Identity cookie of the shadow user (<see cref="HubUsers"/>), so roles and permission sets stay
+/// local.
 /// </summary>
 internal sealed class HubSignIn(IOptions<HubOptions> hub, HubConnection connection, HubSettings settings, HubWebClient client) : IConfigureNamedOptions<OpenIdConnectOptions>
 {
@@ -83,14 +83,14 @@ internal sealed class HubSignIn(IOptions<HubOptions> hub, HubConnection connecti
         oidc.MetadataAddress = null;
         oidc.Configuration = null;
         oidc.ConfigurationManager = new HubProviderConfiguration(new HubOidcConfigurationManager(connection, hub));
-        // El client id de verdad se pone en cada petición; este valor solo cumple con la validación de las opciones.
+        // The real client id is set on each request; this value only satisfies options validation.
         oidc.ClientId = settings.WebApplication;
         oidc.ClientSecret = settings.ClientSecret;
         oidc.PushedAuthorizationBehavior = PushedAuthorizationBehavior.Disable;
         oidc.TokenValidationParameters.IssuerSigningKeyResolver = null;
         oidc.TokenValidationParameters.IssuerValidator = null;
         oidc.TokenValidationParameters.ValidateIssuer = true;
-        // El id_token lleva como audiencia el client id de verdad, que ya se resolvió al pedir el inicio de sesión.
+        // The id_token audience is the real client id, already resolved when sign-in was requested.
         oidc.TokenValidationParameters.AudienceValidator = (audiences, _, _) => client.KnownClientId is { } id && audiences.Contains(id, StringComparer.Ordinal);
         oidc.TokenValidationParameters.NameClaimType = HubClaims.Name;
         oidc.Scope.Clear();
@@ -113,7 +113,7 @@ internal sealed class HubSignIn(IOptions<HubOptions> hub, HubConnection connecti
         var audience = await client.AudienceScopeAsync(context.HttpContext.RequestAborted);
         if (clientId is null || audience is null)
         {
-            // El Hub no responde o la aplicación no está dada de alta: no se puede iniciar sesión todavía.
+            // The Hub does not answer or the application is not registered: sign-in is not possible yet.
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             context.HandleResponse();
             return;
@@ -151,12 +151,12 @@ internal sealed class HubSignIn(IOptions<HubOptions> hub, HubConnection connecti
 }
 
 /// <summary>
-/// Tokens del Hub en la API (24/11/2026; capacidades C1 y C2 de la guía, 26/11/2026), junto a los de los clientes M2M
-/// locales. La configuración del proveedor la da el SDK y la audiencia es el proyecto del Hub (o <c>Hub:Api:Audience</c>).
-/// La organización llega en la cabecera <c>X-Hub-Organization</c> (<c>Hub:Api:OrganizationHeader</c>) o en el claim
-/// <c>org</c>, y se comprueba que la persona pertenece a ella con el Hub: la cabecera la pone el cliente. El token se
-/// convierte en el usuario sombra con solo esa organización, así un token de otra organización no abre los entornos de
-/// esta (DF0333, DF0330).
+/// Hub tokens in the API, alongside those of local M2M
+/// clients. The SDK supplies the provider configuration and the audience is the Hub project (or <c>Hub:Api:Audience</c>).
+/// The organization arrives in the <c>X-Hub-Organization</c> header (<c>Hub:Api:OrganizationHeader</c>) or the
+/// <c>org</c> claim, and the Hub confirms the person belongs to it, since the client sets the header. The token
+/// becomes the shadow user with only that organization, so a token from another organization cannot open this one's
+/// environments (DF0333, DF0330).
 /// </summary>
 internal static class HubApiAuthentication
 {

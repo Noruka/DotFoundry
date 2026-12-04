@@ -16,7 +16,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Campos de usuario (<c>[UserCode]</c>) y el filtro <c>%me</c>.</summary>
+/// <summary>User fields (<c>[UserCode]</c>) and the <c>%me</c> filter.</summary>
 public class UserCodeCompilerTests
 {
     [Fact]
@@ -52,7 +52,7 @@ public class UserCodeCompilerTests
             Assert.Equal(new FilterTerm(FilterComparison.Equal, "EVA"), FilterExpression.Parse("%me", typeof(string), now));
             Assert.IsType<FilterAny>(FilterExpression.Parse("%ME|ADMIN", typeof(string), now));
         }
-        // Sin usuario (un cliente M2M o un proceso), «%me» no coincide con ningún código.
+        // Without a user (an M2M client or a process), "%me" matches no code.
         var nobody = Assert.IsType<FilterTerm>(FilterExpression.Parse("%me", typeof(string), now));
         Assert.Equal(FilterComparison.Equal, nobody.Comparison);
         Assert.NotEqual("EVA", nobody.Value);
@@ -100,7 +100,7 @@ public class UserCodeRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var tables = session.ServiceProvider.GetRequiredService<TableService>();
         var events = session.ServiceProvider.GetRequiredService<EventDispatcher>();
 
-        // El campo de usuario guarda el código del directorio, en mayúsculas; un código que no existe se rechaza.
+        // The user field stores the directory code, uppercase; a code that does not exist is rejected.
         var found = (await tables.ListAsync(agents, new ListQuery { Filters = [new ListFilter("Code", ListOperator.Equals, "EVA")] })).Items.Single();
         var record = (await tables.FindAsync(agents, found.SystemId))!;
         var eva = (Agent)record.Entity;
@@ -111,12 +111,12 @@ public class UserCodeRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Equal("EVA", eva.UserCode);
         await tables.SaveAsync(agents, eva, record.Version);
 
-        // «My tickets»: %me sobre el usuario del agente (un calculado) es el usuario que consulta.
+        // "My tickets": %me on the agent's user (a FlowField) is the querying user.
         var mine = await tables.ListAsync(tickets, new ListQuery { Filters = [ListFilter.Of("AgentUser", "%me")] });
         Assert.Equal("Cannot export the monthly report", ((Ticket)Assert.Single(mine.Items)).Subject);
         Assert.Contains(model.FindPage(typeof(TicketList).FullName!)!.Layout.Views, v => v.Caption == "My tickets");
 
-        // «Assign to me» busca el agente por el código de usuario.
+        // "Assign to me" finds the agent by user code.
         var other = (Ticket)(await tables.ListAsync(tickets, new ListQuery { Filters = [new ListFilter("Subject", ListOperator.Equals, "Question about invoices")] })).Items.Single();
         var page = model.FindPage(typeof(TicketList).FullName!)!;
         await session.ServiceProvider.GetRequiredService<PageActionRunner>().RunAsync(page, page.FindAction("AssignToMe")!, ActionTarget.Rows(tickets, [other.SystemId]));

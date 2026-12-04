@@ -1,8 +1,8 @@
-// Recorrido de las páginas dinámicas sobre el CRM de ejemplo (DotFoundry:SampleExtensions=true): la variable de página «Days to
-// Close» calculada por fila en la lista de oportunidades, la ficha de una oportunidad abierta (variable «Open Activities»,
-// «Closed On» oculto, «Mark as won» habilitado) y la de una cerrada (aviso de solo lectura, campos bloqueados, «Closed On»
-// visible y «Mark as won» apagado). Crea con psql una oportunidad cerrada (NW-1010-DYN) en la base del entorno por defecto
-// y la borra al terminar. Falla si la consola o la red dan errores.
+// Dynamic pages on the sample CRM (installed by install-samples.mjs): the "Days to Close" page variable computed per row
+// on the opportunity list, an open opportunity's card ("Open Activities" variable, "Closed On" hidden, "Mark as won"
+// enabled) and a closed one's (read-only notice, locked fields, "Closed On" visible, "Mark as won" disabled). Creates a
+// closed opportunity (NW-1010-DYN) with psql in the default environment's database and deletes it at the end. Fails on
+// console or network errors.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -36,7 +36,7 @@ await step('the list shows a page variable calculated per row', async () => {
   const index = headers.findIndex(h => h.trim() === 'Days to Close');
   const value = (await row.locator('td').nth(index).innerText()).trim();
   if (!/^-?\d+$/.test(value)) throw new Error('days to close: ' + JSON.stringify(value));
-  // Una cerrada no tiene días hasta el cierre.
+  // A closed opportunity has no days to close.
   const closed = page.locator('tbody tr').filter({ hasText: 'NW-1010-DYN' });
   if ((await closed.locator('td').nth(index).innerText()).trim() !== '') throw new Error('closed opportunity has days to close');
   await shot('dynamics-list');

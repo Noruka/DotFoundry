@@ -1,6 +1,6 @@
-@* Red de seguridad de la página (03/12/2026, hallazgo 4 del informe de solidez): un error no previsto al pintar o en un
-   manejador de eventos de lo que hay dentro no cierra el circuito (el usuario no pierde la sesión ni lo demás de la
-   pantalla); se registra con un id corto y se enseña aquí, con «Try again». Al navegar a otra página se recupera solo. *@
+@* Page safety net: an unexpected error while rendering or in an event handler inside does not close the circuit (the
+   user keeps the session and the rest of the screen); it is logged with a short id and shown here, with "Try again".
+   Navigating to another page recovers automatically. *@
 @inherits ErrorBoundaryBase
 @implements IDisposable
 @using Microsoft.Extensions.Logging

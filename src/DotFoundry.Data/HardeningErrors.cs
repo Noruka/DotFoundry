@@ -1,36 +1,36 @@
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Códigos de los errores de solidez en tiempo de ejecución (03/12/2026, tramo <c>DF0380</c>–<c>DF0389</c>): no los da el
-/// compilador de metadatos, sino la plataforma cuando el código de una extensión o una operación se sale de lo previsto. El
-/// código va al final del mensaje; el catálogo está en <c>docs/errores.md</c>.
+/// Codes of runtime hardening errors (range <c>DF0380</c>–<c>DF0389</c>): they are not raised by the metadata
+/// compiler but by the platform when extension code or an operation goes out of bounds. The code goes at the end of
+/// the message; the catalog is in <c>docs/errores.md</c>.
 /// </summary>
 public static class HardeningErrors
 {
-    /// <summary>Los suscriptores «después» de un guardado se realimentan sin fin.</summary>
+    /// <summary>The "after" subscribers of a save keep feeding back into each other endlessly.</summary>
     public const string SaveCascade = "DF0380";
 
-    /// <summary>Un error no previsto en el código de una extensión (acción, disparador, variable de página); lleva un id para buscarlo en el registro.</summary>
+    /// <summary>An unexpected error in extension code (action, trigger, page variable); carries an id to find it in the log.</summary>
     public const string UnexpectedError = "DF0381";
 
-    /// <summary>Otra sesión cambió el registro mientras una acción lo modificaba.</summary>
+    /// <summary>Another session changed the record while an action was modifying it.</summary>
     public const string ConcurrentChange = "DF0382";
 
-    /// <summary>Un error de la base de datos en una acción (restricción, tipo, tiempo de espera) que no traduce ninguna regla.</summary>
+    /// <summary>A database error in an action (constraint, type, timeout) that no rule translates.</summary>
     public const string DatabaseError = "DF0383";
 
-    /// <summary>Una operación masiva supera el máximo de filas que admite.</summary>
+    /// <summary>A bulk operation exceeds its maximum number of rows.</summary>
     public const string TooManyRows = "DF0384";
 
-    /// <summary>Ya no sale (03/12/2026): la cola de trabajos no vuelve a tomar una entrada en proceso. Queda reservado.</summary>
+    /// <summary>No longer raised (the job queue does not pick up an in-process entry again). Reserved.</summary>
     public const string JobOverlap = "DF0385";
 
-    /// <summary>Un job de una extensión superó su tiempo máximo y se canceló.</summary>
+    /// <summary>An extension job exceeded its maximum run time and was cancelled.</summary>
     public const string JobTimeout = "DF0386";
 
-    /// <summary>Un cliente de la API superó su límite de peticiones (429).</summary>
+    /// <summary>An API client exceeded its request limit (429).</summary>
     public const string RateLimited = "DF0387";
 
-    /// <summary>No se pudo hacer la copia de un entorno de producción antes de actualizar una extensión: la actualización no se hace.</summary>
+    /// <summary>The backup of a production environment before updating an extension failed: the update is not performed.</summary>
     public const string SnapshotFailed = "DF0388";
 }

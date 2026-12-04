@@ -5,9 +5,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Lo que muestra la inspección de página (Ctrl+Alt+F1): la página abierta,
-/// su registro en curso y sus filtros. <c>PageHost</c> fija la página; la ficha y la lista de la ruta dan el registro y los
-/// filtros como funciones, para que el panel lea el estado de ese momento y no el de cuando se abrió la página.
+/// What page inspection (Ctrl+Alt+F1) shows: the open page, its current record and its filters. <c>PageHost</c> sets
+/// the page; the route's card or list supplies the record and filters as functions, so the panel reads the state at
+/// that moment rather than when the page opened.
 /// </summary>
 public sealed class PageInspection
 {
@@ -21,7 +21,7 @@ public sealed class PageInspection
 
     public IReadOnlyList<ListFilter> Filters => _filters?.Invoke() ?? [];
 
-    /// <summary>La página de la dirección (null en el inicio o en una dirección sin página), sin registro todavía.</summary>
+    /// <summary>The address's page (null on home or an address without a page), with no record yet.</summary>
     public void Show(PageMetadata? page)
     {
         Page = page;
@@ -30,7 +30,7 @@ public sealed class PageInspection
         _filters = null;
     }
 
-    /// <summary>La ficha o la lista de la ruta: su registro en curso y sus filtros.</summary>
+    /// <summary>The route's card or list: its current record and filters.</summary>
     public void Track(object owner, PageMetadata page, Func<TableEntity?> record, Func<IReadOnlyList<ListFilter>>? filters = null)
     {
         Page = page;
@@ -39,7 +39,9 @@ public sealed class PageInspection
         _filters = filters;
     }
 
-    /// <summary>Al desmontarse quien la seguía; si otra vista ya la sigue (se navegó a otra página), no se toca.</summary>
+    /// <summary>
+    /// When the follower unmounts; if another view already follows it (navigated to another page), it is left alone.
+    /// </summary>
     public void Release(object owner)
     {
         if (!ReferenceEquals(owner, _owner)) return;

@@ -16,9 +16,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Excel desde las listas y copiar empresa (20/11/2026, segundo PR del plan «Informes, Excel y copiar empresa»): el
-/// compilador (DF0257, DF0258), exportar e importar (ida y vuelta, todo o nada, solo comprobar) y la copia de una empresa
-/// (filas, SystemId nuevos, relaciones reescritas, archivos, tablas excluidas, origen intacto y el evento).
+/// Excel from lists and copy company: the compiler (DF0257, DF0258), export and import (round trip, all or nothing,
+/// validate only) and copying a company (rows, new SystemIds, rewritten relations, files, excluded tables, untouched
+/// source and the event).
 /// </summary>
 public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -150,7 +150,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         pg.SkipIfUnavailable();
         await using var provider = Build();
         var registry = await PlatformServices.StartAsync(provider);
-        // Una empresa propia: la prueba de copiar empresa comparte la base y escribe en Main.
+        // A company of its own: the copy company test shares the database and writes to Main.
         await using (var setup = PlatformServices.Session(provider, registry.Default, "Main"))
             if ((await setup.ServiceProvider.GetRequiredService<CompanyService>().ListAsync()).All(c => c.Name != "Excel"))
                 await setup.ServiceProvider.GetRequiredService<CompanyService>().CreateAsync("Excel", null);
@@ -168,7 +168,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         Assert.True(excel.CanImport(page));
         Assert.False(excel.CanExport(model.Pages.Single(p => p.ClrType.Name == "NoteList")));
 
-        // La vista: sin el bloqueado, ordenada por precio descendente; la cabecera es el caption de la página.
+        // The view: without the blocked item, sorted by price descending; the header is the page caption.
         var view = new ListQuery { Filters = [ListFilter.Of("Blocked", "No")], Sort = [new ListSort("Price", Descending: true)] };
         var file = await excel.ExportAsync(page, ExcelListService.Columns(page), view);
         Assert.Equal(2, file.Rows);
@@ -185,7 +185,8 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
             Assert.Equal(XLWorksheetVisibility.VeryHidden, book.Worksheet(ExcelListWorkbook.MetadataSheet).Visibility);
         }
 
-        // Ida y vuelta: se cambia un precio, se añade una fila y otra queda igual; se mueven las columnas (las empareja _dotfoundry).
+        // Round trip: one price changes, a row is added and another stays the same; columns are moved (_dotfoundry
+        // matches them).
         byte[] edited;
         using (var book = new XLWorkbook(new MemoryStream(file.Content)))
         {
@@ -195,7 +196,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
             sheet.Cell(4, 2).Value = "Lamp";
             sheet.Cell(4, 3).Value = "7.25";
             sheet.Cell(4, 4).Value = "Goods";
-            sheet.Cell(4, 6).Value = true; // de solo lectura en la lista: se ignora
+            sheet.Cell(4, 6).Value = true; // read-only in the list: ignored
             sheet.Column(2).InsertColumnsBefore(1);
             using var output = new MemoryStream();
             book.SaveAs(output);
@@ -216,7 +217,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         Assert.Equal(7.25m, items.Field("Price").GetValue(lamp));
         Assert.Equal(false, items.Field("Blocked").GetValue(lamp));
 
-        // Una fila con un error (precio negativo, OnValidate) y otra con una opción que no existe: no se escribe ninguna.
+        // One row with an error (negative price, OnValidate) and another with an unknown option: nothing is written.
         byte[] wrong;
         using (var book = new XLWorkbook(new MemoryStream(file.Content)))
         {
@@ -244,17 +245,17 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
             Assert.Equal("", sheet.Cell(3, 7).GetString());
         }
 
-        // «Add only» con una clave que ya existe: error de su fila.
+        // "Add only" with an existing key: an error on its row.
         var duplicate = await excel.ImportAsync(page, file.Content, ExcelImportMode.AddOnly);
         Assert.False(duplicate.Written);
         Assert.Equal(2, duplicate.Errors.Count);
 
-        // Un libro de otra tabla no entra.
+        // A workbook from another table is rejected.
         var notes = model.Pages.Single(p => p.ClrType.Name == "NoteList");
         var other = await excel.ExportTableAsync(notes.Table, "Notes", null, [new ExcelColumn(notes.Table.Field("Text"), "Text")], new ListQuery(), CancellationToken.None);
         await Assert.ThrowsAsync<PlatformException>(() => excel.ImportAsync(page, other.Content, ExcelImportMode.AddAndUpdate));
 
-        // Por código (IExcelExport): las columnas de la lista y los filtros.
+        // From code (IExcelExport): the list's columns and the filters.
         var exportByCode = typeof(IExcelExport).GetMethod(nameof(IExcelExport.ExportAsync))!.MakeGenericMethod(items.ClrType);
         var coded = await (Task<ExcelFile>)exportByCode.Invoke(session.ServiceProvider.GetRequiredService<IExcelExport>(),
             [new Dictionary<string, string> { ["Kind"] = "Service" }, null, CancellationToken.None])!;
@@ -292,7 +293,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
             await Assert.ThrowsAsync<PlatformException>(() => copier.StartAsync("Nowhere", "Copy", null));
             var started = await copier.StartAsync("Main", "Copy", "Copy of Main");
             Assert.Equal(CompanyStatus.Copying, started.Status);
-            // Mientras se copia no se elige ni se abre.
+            // While copying, it cannot be selected or opened.
             Assert.DoesNotContain(await admin.ServiceProvider.GetRequiredService<CompanyService>().ListAsync(), c => c.Name == "Copy");
             await copier.CopyAsync("Main", "Copy");
             await Assert.ThrowsAsync<PlatformException>(() => copier.StartAsync("Main", "Copy", null));
@@ -312,7 +313,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         Assert.Equal("Sturdy", notes.Field("Text").GetValue(copiedNote));
         Assert.Empty((await copyTables.ListAsync(logs, new ListQuery())).Items);
 
-        // Los archivos: copias nuevas con su contenido; el campo y el adjunto apuntan a ellas.
+        // Files: new copies with their content; the field and the attachment point to them.
         var copiedPicture = (Guid)items.Field("Picture").GetValue(copiedChair)!;
         Assert.NotEqual(pictureId, copiedPicture);
         var copyFiles = copy.ServiceProvider.GetRequiredService<FileStorage>();
@@ -324,21 +325,21 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         }
         Assert.Equal("manual.txt", (await copyFiles.AttachmentsAsync(copiedChair)).Single().FileName);
 
-        // El suscriptor de CompanyCopied corrió en la empresa nueva, en la misma transacción.
+        // The CompanyCopied subscriber ran in the new company, in the same transaction.
         await using (var context = await copy.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync())
         {
             var counter = await context.Query(model.Tables.Single(t => t.Name == "xl_counter")).Cast<TableEntity>().SingleAsync();
             Assert.Equal(1, model.Tables.Single(t => t.Name == "xl_counter").Field("Copies").GetValue(counter));
         }
 
-        // El origen sigue igual.
+        // The source is unchanged.
         await using var main2 = PlatformServices.Session(provider, environment, "Main");
         var mainTables = main2.ServiceProvider.GetRequiredService<TableService>();
         Assert.Equal(chairId, (await mainTables.ListAsync(items, new ListQuery())).Items.Single().SystemId);
         Assert.Single((await mainTables.ListAsync(logs, new ListQuery())).Items);
         Assert.Equal(pictureId, items.Field("Picture").GetValue((await mainTables.ListAsync(items, new ListQuery())).Items.Single()));
 
-        // Una copia que falla deja la empresa en Failed y no copia nada; se puede borrar.
+        // A failed copy leaves the company as Failed and copies nothing; it can be deleted.
         await using (var admin = PlatformServices.Session(provider, environment, "Main"))
         {
             var copier = admin.ServiceProvider.GetRequiredService<CompanyCopier>();
@@ -352,7 +353,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
             await using (var context = await admin.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync())
                 Assert.Equal(CompanyStatus.Failed, (await context.Set<Company>().SingleAsync(c => c.Name == "Broken")).Status);
             await companies.DeleteAsync("Broken");
-            // Borrar la copia borra primero las notas y luego los artículos que referencian (clave foránea entre las dos).
+            // Deleting the copy deletes the notes first and then the items they reference (foreign key between them).
             Assert.True(await companies.DeleteAsync("Copy") >= 2);
         }
     }

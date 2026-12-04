@@ -1,8 +1,7 @@
-// Recorrido del registro de cambios sobre el CRM de ejemplo (DotFoundry:SampleExtensions=true): en la ficha de la cuenta
-// NW-1010 se cambia la ciudad, el FactBox «Change Log» enseña el cambio con el valor anterior y el nuevo, «Show all changes»
-// abre «Change Log Entries» filtrada por la cuenta, la ficha de una entrada es de solo lectura y «Open record» vuelve a la
-// cuenta, y «Change Log Setup» enseña la retención. Deja la ciudad como estaba (sus entradas quedan: el registro no se
-// borra). Falla si la consola o la red dan errores.
+// Change log on the sample CRM (installed by install-samples.mjs): on account NW-1010's card the city is changed, the
+// "Change Log" FactBox shows the change with old and new values, "Show all changes" opens "Change Log Entries" filtered
+// by the account, an entry's card is read-only and "Open record" returns to the account, and "Change Log Setup" shows
+// the retention. Restores the city (its entries remain: the log is never deleted). Fails on console or network errors.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -41,7 +40,7 @@ await step('a changed field appears in the FactBox with its old and new value', 
   await field.fill(city);
   await field.press('Tab');
   await page.waitForTimeout(400);
-  // La ficha escribe al salir de ella; al volver, el FactBox vacía la cola antes de leer.
+  // The card writes on leave; on return, the FactBox flushes the queue before reading.
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('heading', { name: 'Accounts' }).waitFor();
   expect(psql("select city from northwind_crm.account where no = 'NW-1010'") === city, 'the city was not saved');

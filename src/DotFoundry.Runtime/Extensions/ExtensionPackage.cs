@@ -4,7 +4,7 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Extensions;
 
-/// <summary>Estado de un paquete subido: validado por un job de Hangfire y, si es válido, instalado en caliente.</summary>
+/// <summary>Status of an uploaded package: validated by a Hangfire job and, if valid, installed at runtime.</summary>
 public enum PackageStatus
 {
     [Style(FieldStyle.Ambiguous)] Uploaded,
@@ -17,8 +17,8 @@ public enum PackageStatus
 }
 
 /// <summary>
-/// Un paquete <c>.nupkg</c> subido desde la pantalla de extensiones (estilo PTE): el archivo entero se guarda en la base de
-/// datos del tenant, con el informe de la validación y su estado. Al arrancar, los que están instalados se cargan de aquí.
+/// A <c>.nupkg</c> package uploaded from the extensions page: the whole file is stored in the tenant database together
+/// with the validation report and its status. At startup, installed packages are loaded from here.
 /// </summary>
 [Table("extension_package", DataPerCompany = false), Caption("Extension Package"), NoChangeLog]
 public class ExtensionPackage : TableEntity
@@ -54,21 +54,21 @@ public class ExtensionPackage : TableEntity
     [Field("installed_at"), Caption("Installed")]
     public DateTimeOffset? InstalledAt { get; set; }
 
-    /// <summary>La galería de la que se descargó (03/12/2026); vacío, se subió a mano.</summary>
+    /// <summary>The gallery it was downloaded from; empty if it was uploaded manually.</summary>
     [MaxLength(50)]
     [Field("source"), Caption("Source")]
     public string? Source { get; set; }
 
-    /// <summary>Si se instala sola en cuanto la validación la da por válida (lo que viene de una galería).</summary>
+    /// <summary>Whether it installs itself as soon as validation accepts it (packages from a gallery).</summary>
     [Field("auto_install"), Caption("Install when valid")]
     public bool AutoInstall { get; set; }
 
-    /// <summary>La versión compatible más nueva encontrada en las galerías en la última comprobación; vacío, está al día.</summary>
+    /// <summary>The newest compatible version found in the galleries on the last check; empty if up to date.</summary>
     [MaxLength(50)]
     [Field("available_version"), Caption("Update available")]
     public string? AvailableVersion { get; set; }
 
-    /// <summary>La galería que tiene esa versión.</summary>
+    /// <summary>The gallery that has that version.</summary>
     [MaxLength(50)]
     [Field("available_from"), Caption("Update from")]
     public string? AvailableFrom { get; set; }

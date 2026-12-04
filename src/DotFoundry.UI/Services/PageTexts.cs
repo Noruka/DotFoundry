@@ -4,10 +4,10 @@ using DotFoundry.Metadata;
 namespace DotFoundry.UI;
 
 /// <summary>
-/// Los textos de la disposición de una página (captions de grupos, campos, partes y vistas, ayudas, marcadores) en el
-/// idioma del usuario (punto 17): se buscan en las traducciones del ensamblado de la página y, si no, en todo lo cargado
-/// (una extensión de página trae los suyos). Los captions de tablas, campos, páginas y acciones ya salen traducidos de los
-/// metadatos (<c>Caption</c>; <c>SourceCaption</c> es el del código).
+/// A page's layout texts (captions of groups, fields, parts and views, help texts, placeholders) in the user's
+/// language: looked up in the page assembly's translations and, failing that, in everything loaded (a page extension
+/// brings its own). Captions of tables, fields, pages and actions already come translated from the metadata
+/// (<c>Caption</c>; <c>SourceCaption</c> is the one in code).
 /// </summary>
 public static class PageTexts
 {

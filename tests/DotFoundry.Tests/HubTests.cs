@@ -13,7 +13,7 @@ using DotFoundry.Runtime.Licensing;
 
 namespace DotFoundry.Tests;
 
-/// <summary>La integración con Dynasoft Hub (24/11/2026) con los dobles del SDK, sin red.</summary>
+/// <summary>The Dynasoft Hub integration with the SDK test doubles, without network.</summary>
 public class HubTests
 {
     private static readonly FakeTimeProvider Clock = new(new DateTimeOffset(2026, 11, 24, 10, 0, 0, TimeSpan.Zero));
@@ -100,8 +100,8 @@ public class HubTests
     }
 
     /// <summary>
-    /// Guía del Hub, B11: el host arranca con solo <c>Hub:ProductKey</c> y la credencial aunque el Discovery no responda, el
-    /// producto base sale de la clave del producto y el client id de la web, sin Hub, no está (sin excepción).
+    /// The host starts with only <c>Hub:ProductKey</c> and the credential even if Discovery does not respond, the base
+    /// product comes from the product key, and the web client id is absent without Hub (no exception).
     /// </summary>
     [Fact]
     public async Task The_hub_mode_starts_with_only_the_product_key_and_the_credential_and_no_reachable_hub()

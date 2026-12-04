@@ -4,9 +4,9 @@ using Microsoft.Extensions.Caching.Memory;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Un circuito de Blazor no puede escribir la cookie de sesión (no hay respuesta HTTP), así que la pantalla de inicio
-/// de sesión comprueba la contraseña y después navega, con recarga completa, a un endpoint que emite la cookie.
-/// El puente es un ticket cifrado con Data Protection, de un solo uso y que caduca en un minuto. Lo mismo para salir.
+/// A Blazor circuit cannot write the session cookie (there is no HTTP response), so the sign-in screen checks the
+/// password and then navigates, with a full reload, to an endpoint that issues the cookie. The bridge is a ticket
+/// encrypted with Data Protection, single-use and expiring after one minute. The same applies to signing out.
 /// </summary>
 public sealed class LoginTickets(IDataProtectionProvider protection, IMemoryCache cache)
 {
@@ -21,7 +21,7 @@ public sealed class LoginTickets(IDataProtectionProvider protection, IMemoryCach
     public string Issue(string purpose, Guid userId, bool persistent = false)
         => _protector.Protect($"{purpose}|{userId}|{persistent}|{Guid.NewGuid():N}", Lifetime);
 
-    /// <summary>Abre el ticket; null si es inválido, caducó o ya se usó.</summary>
+    /// <summary>Opens the ticket; null if it is invalid, expired or already used.</summary>
     public Ticket? Redeem(string? value, string purpose)
     {
         if (string.IsNullOrEmpty(value)) return null;

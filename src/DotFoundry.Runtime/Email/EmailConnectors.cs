@@ -13,7 +13,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Email;
 
-/// <summary>Un correo listo para enviar: direcciones ya comprobadas, cuerpo saneado y adjuntos que se abren al enviar.</summary>
+/// <summary>An email ready to send: validated addresses, sanitized body and attachments opened at send time.</summary>
 public sealed record OutgoingEmail(
     MailboxAddress From,
     IReadOnlyList<MailboxAddress> To,
@@ -28,9 +28,10 @@ public sealed record OutgoingEmail(
 public sealed record OutgoingAttachment(string FileName, string ContentType, string? ContentId, long Size, Func<CancellationToken, Task<Stream>> OpenAsync);
 
 /// <summary>
-/// Envía por un tipo de buzón (<see cref="EmailConnector"/>). Son de la plataforma: las extensiones no los ven ni añaden
-/// otros. Devuelven el id del mensaje que dio el servidor, si lo dio, y lanzan <see cref="EmailSendException"/> con el fallo
-/// clasificado o <see cref="EmailException"/> (<c>DF0245</c>) si al buzón le falta algo.
+/// Sends through one email account type (<see cref="EmailConnector"/>). Connectors belong to the platform: extensions
+/// neither see them nor add others. They return the message id given by the server, if any, and throw
+/// <see cref="EmailSendException"/> with the classified failure or <see cref="EmailException"/> (<c>DF0245</c>) if the
+/// account is missing something.
 /// </summary>
 public interface IEmailConnector
 {
@@ -39,34 +40,34 @@ public interface IEmailConnector
     Task<string?> SendAsync(EmailAccount account, OutgoingEmail email, CancellationToken cancellationToken);
 }
 
-/// <summary>Las opciones del correo saliente (<c>DotFoundry:Email</c>).</summary>
+/// <summary>Outgoing email options (<c>DotFoundry:Email</c>).</summary>
 public sealed class EmailOptions
 {
     public const string Section = "DotFoundry:Email";
     public const string GraphHttpClient = "dotfoundry-email-graph";
 
-    /// <summary>Cada cuánto mira la bandeja el envío en segundo plano (además de al confirmarse un correo nuevo).</summary>
+    /// <summary>How often the background sender checks the outbox (besides when a new email is committed).</summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>Lo que suman como mucho los adjuntos de un correo.</summary>
+    /// <summary>Maximum total size of an email's attachments.</summary>
     public long MaxAttachmentBytes { get; set; } = 25L * 1024 * 1024;
 
-    /// <summary>Correos que toma cada pasada por entorno.</summary>
+    /// <summary>Emails taken per pass per environment.</summary>
     public int BatchSize { get; set; } = 50;
 
-    /// <summary>Un correo en envío desde hace más que esto (el proceso cayó) vuelve a la cola.</summary>
+    /// <summary>An email that has been sending for longer than this (the process crashed) goes back to the queue.</summary>
     public TimeSpan StuckAfter { get; set; } = TimeSpan.FromMinutes(10);
 
-    /// <summary>Cuánto espera la conexión SMTP o cada llamada a Graph.</summary>
+    /// <summary>Timeout for the SMTP connection or each Graph call.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
-    /// <summary>El inicio de sesión de Entra ID (otra nube, o un servidor de pruebas).</summary>
+    /// <summary>The Entra ID sign-in authority (another cloud, or a test server).</summary>
     public Uri GraphLogin { get; set; } = new("https://login.microsoftonline.com/");
 
     public Uri GraphApi { get; set; } = new("https://graph.microsoft.com/v1.0/");
 }
 
-/// <summary>SMTP con MailKit: <c>STARTTLS</c> o TLS al conectar, el certificado del servidor validado siempre, usuario y contraseña.</summary>
+/// <summary>SMTP with MailKit: <c>STARTTLS</c> or TLS on connect, server certificate always validated, user name and password.</summary>
 public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
 {
     public EmailConnector Kind => EmailConnector.Smtp;
@@ -98,7 +99,7 @@ public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
         }
     }
 
-    /// <summary>El mensaje MIME: texto o HTML y los adjuntos (los que llevan Content-ID, en línea).</summary>
+    /// <summary>The MIME message: text or HTML and the attachments (those with a Content-ID, inline).</summary>
     public static async Task<MimeMessage> BuildAsync(OutgoingEmail email, CancellationToken cancellationToken)
     {
         var message = new MimeMessage();
@@ -128,7 +129,7 @@ public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
         return message;
     }
 
-    /// <summary>Temporal: la red, el servidor que corta o contesta 4xx. Definitivo: credenciales, certificado, 5xx (dirección rechazada).</summary>
+    /// <summary>Transient: network, server disconnect or 4xx reply. Permanent: credentials, certificate, 5xx (rejected address).</summary>
     public static EmailSendException? Classify(Exception ex) => ex switch
     {
         SmtpCommandException command => new EmailSendException(
@@ -143,16 +144,16 @@ public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
 }
 
 /// <summary>
-/// Microsoft Graph con credenciales de aplicación (<c>client_credentials</c> contra Entra ID) y <c>HttpClient</c>, sin el SDK
-/// de Graph: <c>POST /users/{remitente}/sendMail</c>. Con adjuntos de más de 3 MB, crea un borrador, sube los grandes con
-/// una sesión de carga y lo envía. El token se guarda hasta un minuto antes de caducar.
+/// Microsoft Graph with application credentials (<c>client_credentials</c> against Entra ID) and <c>HttpClient</c>, without
+/// the Graph SDK: <c>POST /users/{sender}/sendMail</c>. With attachments over 3 MB, it creates a draft, uploads the large
+/// ones with an upload session and sends it. The token is cached until one minute before it expires.
 /// </summary>
 public sealed class GraphEmailConnector(IHttpClientFactory clients, EmailOptions options, TimeProvider time) : IEmailConnector
 {
-    /// <summary>Un adjunto de hasta este tamaño va dentro del mensaje; uno mayor, por sesión de carga.</summary>
+    /// <summary>Attachments up to this size go inside the message; larger ones through an upload session.</summary>
     public const long InlineLimit = 3L * 1024 * 1024;
 
-    /// <summary>Trozo de cada <c>PUT</c> de una sesión de carga (múltiplo de 320 KiB, como pide Graph).</summary>
+    /// <summary>Chunk size of each upload session <c>PUT</c> (a multiple of 320 KiB, as Graph requires).</summary>
     public const int ChunkSize = 10 * 320 * 1024;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -176,7 +177,7 @@ public sealed class GraphEmailConnector(IHttpClientFactory clients, EmailOptions
                 return null;
             }
 
-            // Grandes: borrador, adjuntos pequeños uno a uno, los grandes por sesión de carga y envío.
+            // Large: draft, small attachments one by one, large ones through an upload session, then send.
             var small = email.Attachments.Where(a => a.Size <= InlineLimit).ToList();
             var draft = await CallAsync(http, HttpMethod.Post, $"users/{user}/messages", token, await MessageAsync(email, [], cancellationToken), cancellationToken);
             var id = draft?["id"]?.GetValue<string>() ?? throw new EmailSendException(T("Microsoft Graph did not return the draft message."), transient: true);
@@ -277,7 +278,7 @@ public sealed class GraphEmailConnector(IHttpClientFactory clients, EmailOptions
                 read += n;
             }
             if (read == 0) throw new EmailSendException(T("The attachment {0} is shorter than its recorded size.", attachment.FileName), transient: false);
-            // La dirección de la sesión ya está autorizada: no lleva el token.
+            // The upload session URL is already authorized: it must not carry the token.
             using var request = new HttpRequestMessage(HttpMethod.Put, uploadUrl) { Content = new ByteArrayContent(buffer, 0, read) };
             request.Content.Headers.ContentRange = new ContentRangeHeaderValue(offset, offset + read - 1, attachment.Size);
             using var response = await SendWithTimeoutAsync(http, request, cancellationToken);
@@ -341,7 +342,7 @@ public sealed class GraphEmailConnector(IHttpClientFactory clients, EmailOptions
         return new JsonObject { ["emailAddress"] = email };
     }
 
-    /// <summary>El mensaje de error de una respuesta de Graph o de Entra ID, o el principio del cuerpo.</summary>
+    /// <summary>The error message of a Graph or Entra ID response, or the beginning of the body.</summary>
     private static string ErrorText(string body)
     {
         try

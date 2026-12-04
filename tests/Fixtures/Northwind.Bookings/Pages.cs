@@ -113,9 +113,9 @@ public class BookingCard : CardPage<Booking>
 }
 
 /// <summary>
-/// Las citas en un calendario (punto 5): un carril por recurso, color por estado. Arrastrar una cita la cambia de hora, de
-/// día o de recurso pasando por las mismas validaciones que la ficha (horario del recurso, solapes); un hueco abre la ficha
-/// nueva con el día, la hora y el recurso puestos.
+/// Bookings on a calendar: one lane per resource, colored by status. Dragging a booking changes its time, day or resource
+/// through the same validations as the card (resource hours, overlaps); clicking an empty slot opens a new card with the
+/// day, time and resource filled in.
 /// </summary>
 [Page(UsageCategory.Tasks), Caption("Booking Calendar")]
 public class BookingCalendar : CalendarPage<Booking>
@@ -147,7 +147,7 @@ public class BookingResourceFactBox : FactBoxPage<Resource>
     }
 }
 
-// ---- Recursos y servicios ----
+// ---- Resources and services ----
 
 [Page(UsageCategory.Lists), Caption("Resources")]
 public class ResourceList : ListPage<Resource>
@@ -287,9 +287,9 @@ internal static class BookingDesk
 }
 
 /// <summary>
-/// Catálogo público de servicios (punto 2, <c>PageAccess.Public</c>): lista de solo lectura sin sesión en
-/// <c>/{tenant}/{entorno}/public/our-services</c>, solo con los reservables en línea (<c>SourceTableView</c>, un filtro fijo
-/// que el visitante no puede quitar). El rol Anonymous necesita el conjunto NW-BOOKINGS-PUBLIC.
+/// Public service catalog (<c>PageAccess.Public</c>): a read-only list with no sign-in at
+/// <c>/{tenant}/{environment}/public/our-services</c>, showing only services bookable online (<c>SourceTableView</c>, a
+/// fixed filter the visitor cannot remove). The Anonymous role needs the NW-BOOKINGS-PUBLIC permission set.
 /// </summary>
 [Page(Access = PageAccess.Public), Caption("Our services")]
 public class PublicServiceList : ListPage<Service>
@@ -305,7 +305,7 @@ public class PublicServiceList : ListPage<Service>
     }
 }
 
-/// <summary>Lo que el rol Anonymous necesita para el catálogo público: leer los servicios y abrir esa página.</summary>
+/// <summary>What the Anonymous role needs for the public catalog: read the services and open that page.</summary>
 [PermissionSet("NW-BOOKINGS-PUBLIC", "Northwind Bookings: public service catalogue")]
 public sealed class PublicServicePermissions : PermissionSetDefinition
 {

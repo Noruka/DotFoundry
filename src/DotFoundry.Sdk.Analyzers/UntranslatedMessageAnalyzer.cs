@@ -6,10 +6,11 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// DF0092 (punto 17, 15/10/2026): un error que ve el usuario (una excepción que hereda de <c>PlatformException</c>, como
-/// <c>FieldValidationException</c>) con el mensaje escrito tal cual, un literal o una cadena interpolada, no se puede
-/// traducir. El mensaje va por <c>T("The account {0} is blocked.", No)</c> (<c>using static DotFoundry.Globalization.Translations;</c>),
-/// que lo busca en <c>Translations/{ensamblado}.{idioma}.json</c> y pone los argumentos con el formato del usuario.
+/// DF0092: a user-facing error (an exception deriving from <c>PlatformException</c>, such as
+/// <c>FieldValidationException</c>) whose message is written as is, a literal or an interpolated string, cannot be
+/// translated. The message goes through <c>T("The account {0} is blocked.", No)</c>
+/// (<c>using static DotFoundry.Globalization.Translations;</c>), which looks it up in
+/// <c>Translations/{assembly}.{language}.json</c> and formats the arguments for the user.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class UntranslatedMessageAnalyzer : DiagnosticAnalyzer
@@ -46,7 +47,7 @@ public sealed class UntranslatedMessageAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>Un texto escrito tal cual: literal, interpolado o concatenado (no un valor que viene de otra parte, como <c>T(…)</c>).</summary>
+    /// <summary>A text written as is: literal, interpolated or concatenated (not a value coming from elsewhere, such as <c>T(…)</c>).</summary>
     private static bool IsWritten(IOperation value)
     {
         while (value is IConversionOperation conversion) value = conversion.Operand;

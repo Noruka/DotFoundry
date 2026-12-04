@@ -124,7 +124,7 @@ public class ProjectFiguresFactBox : FactBoxPage<Project>
     }
 }
 
-// ---- Tareas ----
+// ---- Tasks ----
 
 [Page(UsageCategory.Lists), Caption("Tasks")]
 public class TaskList : ListPage<ProjectTask>
@@ -216,7 +216,7 @@ public class ProjectTasksPart : ListPartPage<ProjectTask>
     }
 }
 
-/// <summary>Las tareas como diagrama: nodos coloreados por estado y flechas por las dependencias, que se crean arrastrando.</summary>
+/// <summary>Tasks as a diagram: nodes colored by state and arrows for dependencies, which are created by dragging.</summary>
 [Page(UsageCategory.ReportsAndAnalysis), Caption("Task Dependencies")]
 public class TaskDependencyDiagram : DiagramPage<ProjectTask>
 {
@@ -245,8 +245,8 @@ public class TaskDependencyDiagram : DiagramPage<ProjectTask>
 }
 
 /// <summary>
-/// Las tareas en un tablero (punto 5): una columna por estado, en el orden del campo BoardOrder. Pasar una tarea a otra
-/// columna valida el estado como la ficha (una tarea bloqueada no se cierra); «In review» admite como mucho 5.
+/// Tasks on a board: one column per state, ordered by the BoardOrder field. Moving a task to another column validates the
+/// state as the card does (a blocked task cannot be closed); "In review" holds at most 5.
 /// </summary>
 [Page(UsageCategory.Tasks), Caption("Task Board")]
 public class TaskBoard : KanbanPage<ProjectTask>
@@ -265,8 +265,8 @@ public class TaskBoard : KanbanPage<ProjectTask>
 }
 
 /// <summary>
-/// Las tareas en un Gantt (punto 5): de su inicio a su fecha, con su avance y las dependencias de <see cref="TaskDependency"/>.
-/// Mover o estirar una barra cambia las fechas; arrastrar de una barra a otra crea la dependencia.
+/// Tasks on a Gantt chart: from start to due date, with progress and the dependencies from <see cref="TaskDependency"/>.
+/// Moving or stretching a bar changes the dates; dragging from one bar to another creates the dependency.
 /// </summary>
 [Page(UsageCategory.ReportsAndAnalysis), Caption("Project Plan")]
 public class ProjectGantt : GanttPage<ProjectTask>
@@ -285,7 +285,7 @@ public class ProjectGantt : GanttPage<ProjectTask>
     }
 }
 
-// ---- Partes de horas ----
+// ---- Timesheets ----
 
 [Page(UsageCategory.Tasks, DelayedInsert = true), Caption("Timesheet")]
 public class TimesheetList : ListPage<TimeEntry>

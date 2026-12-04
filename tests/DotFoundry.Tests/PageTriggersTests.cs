@@ -6,7 +6,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Una extensión compilada en la prueba con triggers de página, estado, condiciones por método, AssistEdit y preguntas.</summary>
+/// <summary>
+/// An extension compiled in the test with page triggers, state, per-method conditions, AssistEdit and questions.
+/// </summary>
 public sealed class TriggersTestEnvironment : DotFoundryTestEnvironment
 {
     public const string Source = """
@@ -35,7 +37,7 @@ public sealed class TriggersTestEnvironment : DotFoundryTestEnvironment
             {
                 record.Owner = context.User.UserCode;
                 record.Queue = "SUPPORT";
-                // Lo que escribe en la base se revierte.
+                // What it writes to the database is rolled back.
                 context.Data.Add(new TicketNote { No = "FROM-NEW" });
                 await context.Data.SaveChangesAsync();
             }
@@ -115,10 +117,10 @@ public sealed class TriggersTestEnvironment : DotFoundryTestEnvironment
 }
 
 /// <summary>
-/// Diálogos y triggers de página (03/12/2026, puntos 3.2 y 4.4 del repaso): <c>IOnOpenPage</c> con filtros y negándose,
-/// <c>IOnNewRecord</c> que rellena y se revierte, <c>IOnQueryClosePage</c> que pregunta, <c>AssistEdit</c> con un menú,
-/// <c>[PageState]</c> con una condición por método, preguntas en una acción (sí, no, sin usuario y después de escribir) y
-/// los errores del compilador <c>DF0200</c>–<c>DF0203</c>.
+/// Dialogs and page triggers: <c>IOnOpenPage</c> with filters and refusing, <c>IOnNewRecord</c> that fills in and rolls
+/// back, <c>IOnQueryClosePage</c> that asks, <c>AssistEdit</c> with a menu, <c>[PageState]</c> with a per-method
+/// condition, questions in an action (yes, no, no user and after writing) and compiler errors
+/// <c>DF0200</c>–<c>DF0203</c>.
 /// </summary>
 public class PageTriggersTests(TriggersTestEnvironment env) : IClassFixture<TriggersTestEnvironment>
 {
@@ -157,7 +159,7 @@ public class PageTriggersTests(TriggersTestEnvironment env) : IClassFixture<Trig
 
         var mine = (await Rows(session, "MyTickets")).Select(r => (string)Get(r, "No")!).Where(n => n.StartsWith("TF-")).ToList();
         Assert.Equal(["TF-MINE"], mine);
-        // Otro filtro visible sustituye al de por defecto; el oculto sigue.
+        // Another visible filter replaces the default one; the hidden one stays.
         var all = (await Rows(session, "MyTickets", "Closed=Yes")).Select(r => (string)Get(r, "No")!).Where(n => n.StartsWith("TF-")).ToList();
         Assert.Equal(["TF-CLOSED"], all);
 
@@ -171,12 +173,12 @@ public class PageTriggersTests(TriggersTestEnvironment env) : IClassFixture<Trig
         await using var session = env.Admin;
         var ticket = await Insert(session, NewTicket("TS-1"));
         dynamic card = await OpenCard(session, "TicketCard", ticket.SystemId);
-        // OnOpenPage pone Advanced = true; la condición, en otra instancia de la página, lo ve.
+        // OnOpenPage sets Advanced = true; the condition, in another instance of the page, sees it.
         Assert.True(((TestField)card.Field("Secret")).IsVisible);
         await (Task)card.InvokeAsync("SimpleView", null, null, CancellationToken.None);
         await (Task)card.ReloadAsync(CancellationToken.None);
         Assert.False(((TestField)card.Field("Secret")).IsVisible);
-        // Abrir la página otra vez vuelve a empezar el estado.
+        // Opening the page again resets the state.
         card = await OpenCard(session, "TicketCard", ticket.SystemId);
         Assert.True(((TestField)card.Field("Secret")).IsVisible);
     }
@@ -194,7 +196,7 @@ public class PageTriggersTests(TriggersTestEnvironment env) : IClassFixture<Trig
         await (Task)card.CloseAsync(CancellationToken.None);
         Assert.Equal("SALES", Get(Assert.Single(await Rows(session, "TicketList", "No=TA-1")), "Queue"));
 
-        // Cancelar el menú deja el valor como estaba.
+        // Canceling the menu leaves the value as it was.
         session.Answer([null]);
         await (Task)card.AssistEditAsync("Queue", CancellationToken.None);
         Assert.Equal("SALES", Get((TableEntity)card.Record, "Queue"));
@@ -207,7 +209,7 @@ public class PageTriggersTests(TriggersTestEnvironment env) : IClassFixture<Trig
         var ticket = await Insert(session, NewTicket("TQ-1"));
         dynamic card = await OpenCard(session, "TicketCard", ticket.SystemId);
 
-        // Sin usuario delante (como la API): DF0204, con la pregunta.
+        // No user present (like the API): DF0204, with the question.
         var noUser = await Assert.ThrowsAnyAsync<Exception>(() => (Task)card.InvokeAsync("Close", null, null, CancellationToken.None));
         Assert.Contains(DialogErrors.NoUser, noUser.Message);
         Assert.Contains("Close TQ-1?", noUser.Message);

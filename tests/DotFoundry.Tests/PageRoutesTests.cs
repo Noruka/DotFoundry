@@ -6,7 +6,7 @@ using DotFoundry.UI;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Direcciones legibles de las páginas (Shiruka, 10/10/2026): slugs, clave en la ruta, filtros en la query y resolución.</summary>
+/// <summary>Readable page addresses: slugs, key in the route, filters in the query and resolution.</summary>
 public class PageRoutesTests
 {
     private static readonly MetadataModel Sample = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -19,8 +19,8 @@ public class PageRoutesTests
     {
         Assert.Equal("customers", PageRoutes.Slugify("Customers"));
         Assert.Equal("customers-scroll", PageRoutes.Slugify("Customers (scroll)"));
-        Assert.Equal("facturas-de-venta", PageRoutes.Slugify("Facturas de venta"));
-        Assert.Equal("relacion-dos", PageRoutes.Slugify("Relación Dos"));
+        Assert.Equal("sales-invoices", PageRoutes.Slugify("Sales invoices"));
+        Assert.Equal("cafe-menu", PageRoutes.Slugify("Café Menu"));
     }
 
     [Fact]
@@ -30,9 +30,9 @@ public class PageRoutesTests
         Assert.Equal("customers/new", PageRoutes.For(Sample, Page<CustomerCard>()));
         var row = new Customer { No = "C 01/A", Name = "Ana" };
         Assert.Equal("customers/C%2001%2FA", PageRoutes.For(Sample, Page<CustomerCard>(), row));
-        // Una ficha que no es la declarada de ninguna lista usa su propio caption.
+        // A card that is not declared by any list uses its own caption.
         Assert.Equal("customer-tabs/C0001", PageRoutes.For(Sample, Page<CustomerTabsCard>(), new Customer { No = "C0001" }));
-        // Una tabla sin clave propia va por su SystemId.
+        // A table without its own key goes by its SystemId.
         var contact = new CustomerContact { SystemId = Guid.Parse("11111111-2222-3333-4444-555555555555") };
         Assert.Equal("customer-contact-card/11111111-2222-3333-4444-555555555555", PageRoutes.For(Sample, Page<CustomerContactCard>(), contact));
     }
@@ -58,7 +58,7 @@ public class PageRoutesTests
         Assert.Same(Page<CustomerTabsCard>(), PageRoutes.Resolve(Sample, "/customer-tabs/C0001")!.Page);
         Assert.Same(Page<CustomerScrollList>(), PageRoutes.Resolve(Sample, "/customers-scroll")!.Page);
         Assert.Null(PageRoutes.Resolve(Sample, "/nowhere"));
-        Assert.Null(PageRoutes.Resolve(Sample, "/customer-tabs"));   // una ficha sola, sin clave, no es una dirección
+        Assert.Null(PageRoutes.Resolve(Sample, "/customer-tabs"));   // a card alone, without a key, is not an address
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class PageRoutesTests
         Assert.NotNull(filters);
         var filter = Assert.Single(filters);
         Assert.Equal(("No", ListOperator.Equals, (object)"C0001"), (filter.Property, filter.Operator, filter.Value));
-        // Una clave con otro número de tramos no encaja.
+        // A key with a different number of segments does not match.
         Assert.Null(PageRoutes.KeyFilters(Page<CustomerCard>().Table, ["a", "b"]));
     }
 
@@ -92,12 +92,12 @@ public class PageRoutesTests
         var back = PageRoutes.FiltersFrom(table, "https://host" + url);
         Assert.Equal(filters.Select(f => (f.Property, f.Operator)), back.Select(f => (f.Property, f.Operator)));
         Assert.Equal("Rel", back[2].Value);
-        Assert.Same(CustomerStatus.OnHold, back[3].Value);   // un enumerado extensible vuelve como su valor
-        // Lo que la sintaxis no expresa va en bruto y vuelve igual.
+        Assert.Same(CustomerStatus.OnHold, back[3].Value);   // an extensible enum comes back as its value
+        // What the syntax cannot express goes raw and comes back unchanged.
         var relative = PageRoutes.FiltersFrom(table, "https://host/default/production/" + PageRoutes.For(Sample, Page<CustomerList>(), [new("CustomerSince", ListOperator.InLast, 7, "Days")]));
         var only = Assert.Single(relative);
         Assert.Equal(ListOperator.InLast, only.Operator);
-        // Una clave de la query que no es un campo se ignora.
+        // A query key that is not a field is ignored.
         Assert.Empty(PageRoutes.FiltersFrom(table, "https://host/customers?utm=1"));
     }
 }

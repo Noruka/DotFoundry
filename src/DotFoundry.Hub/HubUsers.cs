@@ -8,18 +8,18 @@ using DotFoundry.Security.Services;
 namespace DotFoundry.Hub;
 
 /// <summary>
-/// Los usuarios sombra del Hub (24/11/2026): el enlace por <c>sub</c> o correo verificado es el común de
-/// <see cref="ExternalUsers"/> (26/11/2026), siempre creando el usuario si no existe. Además, cada inicio de sesión renueva
-/// sus organizaciones y sus asientos, y el Hub manda sobre los miembros locales (origen externo).
+/// Hub shadow users: linking by <c>sub</c> or verified email is the shared logic of
+/// <see cref="ExternalUsers"/>, always creating the user if it does not exist. In addition, each sign-in refreshes
+/// their organizations and seats, and the Hub is the source of truth for local members (external origin).
 /// </summary>
 public sealed class HubUsers(UserManager<AppUser> users, TimeProvider time, ExternalUsers external)
 {
     private static readonly ExternalLinkOptions LinkOptions = new() { CreateUsers = true };
 
     /// <summary>
-    /// El usuario sombra de una identidad del Hub, creado o enlazado si hace falta; null si no se puede entrar. Las
-    /// organizaciones salen de <paramref name="memberships"/> (las que da el Hub, 26/11/2026) o, si no se pudieron leer,
-    /// de los claims del token.
+    /// The shadow user of a Hub identity, created or linked if needed; null if sign-in is not allowed. The
+    /// organizations come from <paramref name="memberships"/> (those the Hub supplies) or, if they could not be read,
+    /// from the token claims.
     /// </summary>
     public async Task<AppUser?> LinkAsync(ClaimsPrincipal hub, IReadOnlyList<HubOrganizationMembership>? memberships = null, CancellationToken cancellationToken = default)
     {
@@ -34,22 +34,22 @@ public sealed class HubUsers(UserManager<AppUser> users, TimeProvider time, Exte
         return result.User;
     }
 
-    /// <summary>Las organizaciones guardadas (<c>id|rol</c>) como pertenencias.</summary>
+    /// <summary>The stored organizations (<c>id|role</c>) as memberships.</summary>
     private static List<ExternalMembership> Memberships(IEnumerable<string> organizations)
         => [.. organizations.Select(ExternalUsers.ParseMembership).OfType<ExternalMembership>()];
 
-    /// <summary>Deja los miembros locales con origen externo como dicen las organizaciones de la persona (<c>id|rol</c>).</summary>
+    /// <summary>Updates local members with external origin to match the person's organizations (<c>id|role</c>).</summary>
     private Task SyncMembersAsync(AppUser user, CancellationToken cancellationToken)
         => external.SyncMembersAsync(user.Id, Memberships(user.ExternalOrganizations), cancellationToken);
 
-    /// <summary>Las organizaciones del token como <c>id|rol</c>.</summary>
+    /// <summary>The token's organizations as <c>id|role</c>.</summary>
     public static List<string> Organizations(ClaimsPrincipal hub)
     {
         var role = hub.FindFirstValue(HubClaims.OrganizationRole) ?? "member";
         return [.. hub.FindAll(HubClaims.Organization).Select(c => Guid.TryParse(c.Value, out var id) ? $"{id:D}|{role}" : null).OfType<string>().Distinct()];
     }
 
-    /// <summary>Los asientos del token (<c>licenses</c>) que se pueden usar, como <c>organización|producto</c>.</summary>
+    /// <summary>The usable seats in the token (<c>licenses</c>), as <c>organization|product</c>.</summary>
     public static List<string> Licenses(ClaimsPrincipal hub, DateTimeOffset now)
     {
         var organization = Guid.TryParse(hub.FindFirstValue(HubClaims.Organization), out var id) ? id : (Guid?)null;
@@ -60,7 +60,7 @@ public sealed class HubUsers(UserManager<AppUser> users, TimeProvider time, Exte
             .Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>Añade una organización a la persona (aviso «user.accepted») si ya tiene sombra.</summary>
+    /// <summary>Adds an organization to the person ("user.accepted" webhook) if they already have a shadow user.</summary>
     public async Task JoinAsync(Guid hubUserId, Guid organization, string? role)
     {
         if (await FindAsync(hubUserId) is not { } user) return;
@@ -71,7 +71,7 @@ public sealed class HubUsers(UserManager<AppUser> users, TimeProvider time, Exte
         await users.UpdateSecurityStampAsync(user);
     }
 
-    /// <summary>Quita un asiento (aviso «seat.released»): la cookie se renueva en el siguiente contraste del sello.</summary>
+    /// <summary>Removes a seat ("seat.released" webhook): the cookie is refreshed on the next security stamp validation.</summary>
     public async Task ReleaseSeatAsync(Guid hubUserId, Guid organization, string product)
     {
         if (await FindAsync(hubUserId) is not { } user) return;

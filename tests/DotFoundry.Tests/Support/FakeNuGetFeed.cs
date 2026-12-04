@@ -6,9 +6,9 @@ using System.Text.Json;
 namespace DotFoundry.Tests.Support;
 
 /// <summary>
-/// Una galería NuGet v3 de mentira, en memoria: índice de servicios, búsqueda (con <c>tags:</c>), registro (en una página
-/// dentro del índice o en páginas aparte) y descarga, con autenticación básica opcional. Es también la
-/// <see cref="IHttpClientFactory"/> de la prueba y anota cada petición con su cabecera de autorización.
+/// A fake in-memory NuGet v3 gallery: service index, search (with <c>tags:</c>), registration (in a page inside the
+/// index or in separate pages) and download, with optional basic authentication. It is also the test's
+/// <see cref="IHttpClientFactory"/> and records each request with its authorization header.
 /// </summary>
 public sealed class FakeNuGetFeed(string baseUrl = "https://feed.test/nuget") : HttpMessageHandler, IHttpClientFactory
 {
@@ -17,9 +17,11 @@ public sealed class FakeNuGetFeed(string baseUrl = "https://feed.test/nuget") : 
     public string Url => $"{baseUrl}/v3/index.json";
     public List<Package> Packages { get; } = [];
     public string? Password { get; set; }
-    /// <summary>Si las páginas del registro van fuera del índice (como en un paquete con muchas versiones en nuget.org).</summary>
+    /// <summary>
+    /// Whether registration pages live outside the index (like a package with many versions on nuget.org).
+    /// </summary>
     public bool PagedRegistrations { get; set; }
-    /// <summary>La descarga vive en otro servidor (como el almacenamiento al que redirige Azure DevOps).</summary>
+    /// <summary>The download lives on another server (like the storage Azure DevOps redirects to).</summary>
     public string? DownloadHost { get; set; }
     public List<(string Url, string? Authorization)> Requests { get; } = [];
 

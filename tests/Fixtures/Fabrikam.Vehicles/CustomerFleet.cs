@@ -6,10 +6,10 @@ using static DotFoundry.Globalization.Translations;
 namespace Fabrikam.Vehicles;
 
 /// <summary>
-/// Una extensión de tabla: añade campos a <c>Customer</c>, que es de OTRA extensión,
-/// sin tocarla. Los campos viven en una tabla compañera del esquema de Fabrikam (<c>fabrikam_vehicles.customer</c>,
-/// una fila por cliente, enlazada por <c>SystemId</c>); el código los lee y escribe con <c>customer.Extension&lt;CustomerFleet&gt;()</c>
-/// y las páginas los colocan con una <see cref="DotFoundry.Pages.PageExtension{TEntity}"/>.
+/// A table extension: adds fields to <c>Customer</c>, which belongs to ANOTHER extension, without touching it. The
+/// fields live in a companion table in Fabrikam's schema (<c>fabrikam_vehicles.customer</c>, one row per customer,
+/// linked by <c>SystemId</c>); code reads and writes them with <c>customer.Extension&lt;CustomerFleet&gt;()</c> and
+/// pages place them with a <see cref="DotFoundry.Pages.PageExtension{TEntity}"/>.
 /// </summary>
 [ExtendsTable(typeof(Customer))]
 public class CustomerFleet : TableExtension<Customer>

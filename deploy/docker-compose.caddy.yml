@@ -1,14 +1,14 @@
-# Autoalojamiento sin Coolify (docs/autoalojamiento.md): Caddy delante del host web, con certificado de Let's Encrypt
-# automático para DOTFOUNDRY_DOMAIN. Se usa junto con el compose principal, desde la raíz del repositorio:
+# Self-hosting without Coolify (docs/autoalojamiento.md): Caddy in front of the web host, with an automatic Let's Encrypt
+# certificate for DOTFOUNDRY_DOMAIN. Use it together with the main compose file, from the repository root:
 #
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
 #
-# Los puertos 80 y 443 del servidor tienen que llegar a este contenedor, y el DNS de DOTFOUNDRY_DOMAIN apuntar al servidor.
+# Ports 80 and 443 of the server must reach this container, and DOTFOUNDRY_DOMAIN must resolve to the server.
 services:
   web:
     environment:
-      # La dirección pública: emisor de los tokens, enlaces y vueltas del inicio de sesión (docs/seguridad.md).
-      DotFoundry__PublicUrl: https://${DOTFOUNDRY_DOMAIN:?Define DOTFOUNDRY_DOMAIN en .env}
+      # Public address: token issuer, links and sign-in redirects (docs/seguridad.md).
+      DotFoundry__PublicUrl: https://${DOTFOUNDRY_DOMAIN:?Set DOTFOUNDRY_DOMAIN in .env}
 
   caddy:
     image: caddy:2
@@ -18,9 +18,9 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOTFOUNDRY_DOMAIN: ${DOTFOUNDRY_DOMAIN:?Define DOTFOUNDRY_DOMAIN en .env}
+      DOTFOUNDRY_DOMAIN: ${DOTFOUNDRY_DOMAIN:?Set DOTFOUNDRY_DOMAIN in .env}
     volumes:
-      # Las rutas relativas son de la carpeta del primer compose (la raíz del repositorio), no de deploy/.
+      # Relative paths resolve from the first compose file's folder (the repository root), not deploy/.
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - dotfoundry-caddy-data:/data
       - dotfoundry-caddy-config:/config

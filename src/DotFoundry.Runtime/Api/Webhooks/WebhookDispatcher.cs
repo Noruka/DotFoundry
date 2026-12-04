@@ -10,22 +10,22 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime.Api.Webhooks;
 
 /// <summary>
-/// Envía los avisos de las suscripciones de la API: cada <see cref="WebhookOptions.Interval"/> recorre
-/// los entornos, toma los cambios apuntados (<see cref="ApiChange"/>) posteriores al último que avisó cada suscripción y manda
-/// un <c>POST</c> a su receptor con <c>{"value": [{subscriptionId, clientState, expirationDateTime, resource, changeType,
-/// lastModifiedDateTime}]}</c>. Varios cambios de una fila se funden en uno; más de <see cref="WebhookOptions.MaxChanges"/> van
-/// como un solo <c>collection</c>. Un receptor que falla se reintenta con espera creciente y, tras
-/// <see cref="WebhookOptions.DisableAfter"/>, la suscripción se desactiva. Un bloqueo consultivo de PostgreSQL por entorno
-/// evita que dos instancias del host envíen lo mismo. Los cambios ya avisados a todas las suscripciones se borran, y las
-/// suscripciones caducadas también.
+/// Sends API subscription notifications: every <see cref="WebhookOptions.Interval"/> it goes through the environments,
+/// takes the recorded changes (<see cref="ApiChange"/>) after the last one each subscription was notified of and sends a
+/// <c>POST</c> to its receiver with <c>{"value": [{subscriptionId, clientState, expirationDateTime, resource, changeType,
+/// lastModifiedDateTime}]}</c>. Several changes to one row are merged into one; more than
+/// <see cref="WebhookOptions.MaxChanges"/> are sent as a single <c>collection</c>. A failing receiver is retried with
+/// increasing delay and, after <see cref="WebhookOptions.DisableAfter"/>, the subscription is disabled. A PostgreSQL
+/// advisory lock per environment prevents two host instances from sending the same thing. Changes already notified to all
+/// subscriptions are deleted, as are expired subscriptions.
 /// </summary>
 public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScopeFactory scopes, IHttpClientFactory clients, WebhookOptions options,
     TimeProvider time, ILogger<WebhookDispatcher> logger) : BackgroundService
 {
-    // pg_try_advisory_lock con una clave fija: «dotfoundry-webhooks» en la base de cada entorno.
+    // pg_try_advisory_lock with a fixed key: "dotfoundry-webhooks" in each environment's database.
     private const long LockKey = 0x7765626b68_6f6f6b;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    // Cambios que se leen por suscripción y pasada como mucho; si hay más, el aviso es un «collection» y sigue en la siguiente.
+    // Maximum changes read per subscription and pass; if there are more, the notification is a "collection" and continues next pass.
     private const int ReadLimit = 50_000;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -44,7 +44,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
         }
     }
 
-    /// <summary>Una pasada por todos los entornos; devuelve cuántos avisos se aceptaron.</summary>
+    /// <summary>One pass over all environments; returns how many notifications were accepted.</summary>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
     {
         var sent = 0;
@@ -71,7 +71,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         if (context.Metadata.FindTable(typeof(ApiSubscription)) is null) return 0;
         var now = time.GetUtcNow();
-        // Sin nada que hacer, ni bloqueo: la mayoría de los entornos no tienen suscripciones.
+        // With nothing to do, no lock: most environments have no subscriptions.
         if (!await context.Set<ApiSubscription>().AnyAsync(cancellationToken) && !await context.Set<ApiChange>().AnyAsync(cancellationToken))
             return 0;
 
@@ -97,7 +97,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
 
     private async Task<int> SendAsync(PlatformDbContext context, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // Las caducadas se van; sus cambios pendientes, con la limpieza de abajo.
+        // Expired ones are removed; their pending changes go with the cleanup below.
         await context.Set<ApiSubscription>().Where(s => s.ExpirationDateTime <= now).ExecuteDeleteAsync(cancellationToken);
         var subscriptions = await context.Set<ApiSubscription>()
             .Where(s => s.Status == ApiSubscriptionStatus.Active && (s.NextAttemptAt == null || s.NextAttemptAt <= now))
@@ -115,7 +115,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
             var merged = Merge(mine);
             if (merged.Count == 0)
             {
-                // Nada para su empresa (o se creó y se borró en la ventana): avanza sin avisar.
+                // Nothing for its company (or created and deleted within the window): advance without notifying.
                 subscription.LastEntryNo = upTo;
                 continue;
             }
@@ -161,7 +161,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
         return accepted;
     }
 
-    /// <summary>Un cambio por fila: el último, salvo que se creara en la ventana (sigue siendo <c>created</c>) o se creara y borrara (nada).</summary>
+    /// <summary>One change per row: the last one, unless it was created in the window (still <c>created</c>) or created and deleted (nothing).</summary>
     private static List<ApiChange> Merge(List<ApiChange> changes)
     {
         var result = new List<ApiChange>();
@@ -199,7 +199,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
         lastModifiedDateTime = at,
     };
 
-    /// <summary>Manda el aviso; null si el receptor lo aceptó (2xx), o el motivo del fallo.</summary>
+    /// <summary>Sends the notification; null if the receiver accepted it (2xx), otherwise the failure reason.</summary>
     private async Task<string?> PostAsync(Notification notification, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -211,7 +211,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
             {
                 Content = new ByteArrayContent(body) { Headers = { ContentType = new("application/json") { CharSet = "utf-8" } } },
             };
-            // Firma del aviso (03/12/2026, auditoría S-08): el receptor la comprueba con la clave que recibió al suscribirse.
+            // Notification signature: the receiver verifies it with the key it received when subscribing.
             if (notification.Subscription.SigningSecret is { Length: > 0 } secret)
                 WebhookSignature.Sign(request, secret, body, time.GetUtcNow());
             using var response = await clients.CreateClient(WebhookOptions.HttpClientName).SendAsync(request, timeout.Token);
@@ -224,8 +224,8 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
     }
 
     /// <summary>
-    /// Borra los cambios que ya no hace falta guardar: los de tablas sin suscripciones activas y, en las que tienen, los que ya
-    /// avisaron todas.
+    /// Deletes changes that no longer need to be kept: those of tables without active subscriptions and, for tables with
+    /// subscriptions, those already notified to all of them.
     /// </summary>
     private static async Task CleanAsync(PlatformDbContext context, CancellationToken cancellationToken)
     {

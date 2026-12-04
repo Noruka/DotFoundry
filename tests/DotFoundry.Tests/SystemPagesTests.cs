@@ -14,8 +14,8 @@ using DotFoundry.UI;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Pantallas de sistema como páginas normales (Shiruka, 15/10/2026): tablas virtuales con su origen, sus errores de
-/// compilación (DF0100, DF0101) y las direcciones (las antiguas redirigen; una lista gana a una subpágina con su caption).
+/// System screens as ordinary pages: virtual tables with their source, their compile errors (DF0100, DF0101) and the
+/// addresses (old ones redirect; a list wins over a subpage with the same caption).
 /// </summary>
 public class SystemPagesTests
 {
@@ -27,7 +27,7 @@ public class SystemPagesTests
             [MaxLength(50), Field("stamp")] public string Stamp { get; set; } = "";
         }
 
-        // Un origen en memoria: guarda una copia y calcula Stamp, como el secreto de un cliente de la API.
+        // An in-memory source: stores a copy and calculates Stamp, like an API client's secret.
         public class NoteSource : TableSource<Note>
         {
             public static readonly System.Collections.Generic.List<Note> Rows = new();
@@ -98,33 +98,33 @@ public class SystemPagesTests
         var (tables, table, _, rows) = Build();
         Assert.True(table.IsVirtual);
         Assert.True(tables.Can(table, TablePermission.Read | TablePermission.Insert | TablePermission.Modify));
-        // Sin DeleteAsync en el origen no hay «Delete».
+        // Without DeleteAsync on the source there is no "Delete".
         Assert.False(tables.Can(table, TablePermission.Delete));
 
         var first = Note(table, "B", "second");
         var saved = await tables.SaveAsync(table, first, null);
         Assert.Same(first, saved.Entity);
         Assert.Equal(TableService.VirtualVersion, saved.Version);
-        Assert.Equal("new:second", table.Field("Stamp").GetValue(first));   // lo que calculó el origen vuelve a la ficha
+        Assert.Equal("new:second", table.Field("Stamp").GetValue(first));   // what the source calculated comes back to the card
         Assert.Equal(TableSources.VirtualId(table, first), first.SystemId);
         Assert.NotEqual(Guid.Empty, first.SystemId);
         await tables.SaveAsync(table, Note(table, "A", "first"), null);
         await tables.SaveAsync(table, Note(table, "C", "third"), null);
         Assert.Equal(3, rows.Count);
 
-        // La plataforma filtra, ordena y pagina en memoria.
+        // The platform filters, sorts and pages in memory.
         var page = await tables.ListAsync(table, new ListQuery { Sort = [new ListSort("Code")], Skip = 1, Take = 1 });
         Assert.Equal(3, page.Total);
         Assert.Equal("B", table.Field("Code").GetValue(Assert.Single(page.Items)));
         var filtered = await tables.ListAsync(table, new ListQuery { Filters = [new ListFilter("Text", ListOperator.Contains, "ir")] });
         Assert.Equal(["A", "C"], filtered.Items.Select(i => table.Field("Code").GetValue(i)).Order());
 
-        // La misma clave da la misma SystemId: la ficha se encuentra por ella.
+        // The same key gives the same SystemId: the card is found by it.
         var found = await tables.FindAsync(table, first.SystemId);
         Assert.NotNull(found);
         Assert.Equal("second", table.Field("Text").GetValue(found.Entity));
 
-        // Un campo que cambió mientras el origen guardaba no se pisa con lo guardado.
+        // A field that changed while the source was saving is not overwritten with the saved value.
         table.Field("Text").SetValue(found.Entity, "changed");
         await tables.SaveAsync(table, found.Entity, found.Version);
         Assert.Equal("modified:changed", table.Field("Stamp").GetValue(found.Entity));
@@ -195,7 +195,7 @@ public class SystemPagesTests
         Assert.Equal("permission-sets", PageRoutes.MovedTo(model, "/system/permission-sets"));
         Assert.Null(PageRoutes.MovedTo(model, "/customers"));
         Assert.Null(PageRoutes.MovedTo(model, null));
-        // «Permission sets» es la lista y también la subpágina de un rol: la dirección es la de la lista.
+        // "Permission sets" is the list and also a role's subpage: the address is the list's.
         Assert.Equal(typeof(DotFoundry.Security.Platform.PlatformPermissionSetList), PageRoutes.Resolve(model, "/permission-sets")!.Page.ClrType);
     }
 

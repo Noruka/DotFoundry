@@ -1,20 +1,19 @@
 namespace DotFoundry.Runtime.Extensions;
 
 /// <summary>
-/// Códigos del aislamiento del código de las extensiones (03/12/2026, tramo <c>DF0120</c>–<c>DF0129</c>, auditoría de
-/// seguridad S-01 y S-14 e informe de solidez, hallazgos 5 a 7).
+/// Error codes for extension code isolation (range <c>DF0120</c>–<c>DF0129</c>).
 /// </summary>
 public static class ExtensionSecurityErrors
 {
-    /// <summary>Subir, validar, instalar, actualizar, desinstalar o borrar paquetes es solo del superadministrador.</summary>
+    /// <summary>Uploading, validating, installing, updating, uninstalling or deleting packages is restricted to the super administrator.</summary>
     public const string AdministratorsOnly = "DF0120";
 
-    /// <summary>El paquete usa una API que una extensión no puede usar (base de datos directa, archivos, procesos, reflexión privada…).</summary>
+    /// <summary>The package uses an API an extension cannot use (direct database access, files, processes, private reflection…).</summary>
     public const string ForbiddenApi = "DF0121";
 
-    /// <summary>El paquete llama a un tipo o miembro que no existe en lo instalado (un cambio incompatible de la extensión base o del SDK).</summary>
+    /// <summary>The package calls a type or member that does not exist in what is installed (an incompatible change in the base extension or the SDK).</summary>
     public const string BrokenReference = "DF0122";
 
-    /// <summary>El código de una extensión pide un servicio interno de la plataforma.</summary>
+    /// <summary>Extension code requests an internal platform service.</summary>
     public const string HostServiceNotAllowed = "DF0123";
 }

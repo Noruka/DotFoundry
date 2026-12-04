@@ -2,16 +2,16 @@
 @inject TableService Tables
 
 @*
-    Enlaces rápidos: una lista de Items de Blueprint; los de página llevan a su ruta (la lista, o la ficha de un registro
-    nuevo) y los de dirección a donde digan. El panel de trabajos y los enlaces externos se abren en otra pestaña.
-    Los enlaces a páginas que quien actúa no puede ejecutar se omiten.
+    Quick links: a list of Blueprint Items; page links go to their route (the list, or a new record's card) and address
+    links wherever they point. The jobs dashboard and external links open in a new tab.
+    Links to pages the current user cannot run are omitted.
 *@
 <BbScrollArea Class="h-full" Type="ScrollAreaType.Auto">
     <BbItemGroup>
         @foreach (var link in Widget.Layout.Links)
         {
             var page = link.PageType is { } type ? Models.Current.Pages.FirstOrDefault(p => p.ClrType == type) : null;
-            if (page is not null && !Tables.CanOpen(page)) continue; // un enlace a una página que no puede abrir no se ofrece
+            if (page is not null && !Tables.CanOpen(page)) continue; // a link to a page the user cannot open is not offered
             var href = link.Href ?? (page is null ? null : PageRoutes.For(Models.Current, page));
             if (href is null) continue;
             var caption = (link.Caption is { } own ? Of(Widget.ClrType.Assembly, own) : null) ?? page?.Caption ?? href;

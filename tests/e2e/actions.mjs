@@ -1,17 +1,17 @@
-// Acciones de página: en la lista, una acción promocionada sobre la selección con
-// confirmación, una de página en el menú «Reports», una de navegación que apila otra lista, y en la ficha una acción
-// sobre la fila que guarda antes los cambios pendientes. Crea sus propias filas (AC01…AC03) y las borra al final.
+// Page actions: in the list, a promoted action on the selection with confirmation, a page action in the "Reports"
+// menu, a navigation action that stacks another list; on the card, a row action that saves pending changes first.
+// Creates its own rows (AC01…AC03) and deletes them at the end.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { execSync } from 'node:child_process';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
-// Los datos viven en la base de datos del entorno por defecto (dotfoundry_env_default_production), en la empresa Main.
+// Data lives in the default environment's database (dotfoundry_env_default_production), company Main.
 const db = process.env.DOTFOUNDRY_E2E_DB ?? 'dotfoundry_env_default_production';
 const psql = (sql) => execSync(`psql -h localhost -U postgres -d ${db} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 psql("delete from acme_customers.customer where no like 'AC0%'");
 psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values " +
-  ['AC01', 'AC02', 'AC03'].map(n => `('Main', '${n}', 'Acción ${n}', 100, false, 0, gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead')`).join(','));
+  ['AC01', 'AC02', 'AC03'].map(n => `('Main', '${n}', 'Action ${n}', 100, false, 0, gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead')`).join(','));
 const browser = await chromium.launch();
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(8000);
@@ -19,7 +19,7 @@ const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
 let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
@@ -80,17 +80,17 @@ await step('card action saves pending changes, runs on the row and reloads', asy
   await layer.getByRole('heading', { name: 'AC03', level: 1 }).waitFor();
   await page.waitForTimeout(300);
   const name = layer.locator('#field-Name');
-  // Sin salir del campo (sin blur) el cambio está pendiente: la acción lo guarda antes de correr.
-  await name.fill('Acción AC03 editada');
+  // Without leaving the field (no blur) the change is pending: the action saves it before running.
+  await name.fill('Action AC03 edited');
   await layer.locator('[data-page-action="ToggleBlocked"]').click();
-  await page.getByText('Acción AC03 editada is now blocked.').waitFor();
-  if (psql("select name || '|' || blocked::text from acme_customers.customer where no = 'AC03'") !== 'Acción AC03 editada|true') throw new Error('card action did not save and run');
+  await page.getByText('Action AC03 edited is now blocked.').waitFor();
+  if (psql("select name || '|' || blocked::text from acme_customers.customer where no = 'AC03'") !== 'Action AC03 edited|true') throw new Error('card action did not save and run');
   await shot('actions-card');
   await layer.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('heading', { name: 'Customers', exact: true, level: 1 }).waitFor();
 });
 await step('new row disables record actions', async () => {
-  // La barra de la lista: el ListPart de contactos del FactBox tiene su propio «New».
+  // The list bar: the contacts ListPart in the FactBox has its own "New".
   await page.getByRole('group', { name: 'Customers actions' }).getByRole('button', { name: 'New', exact: true }).click();
   const layer = layers().first();
   await layer.getByRole('heading', { name: 'New customer', level: 1 }).waitFor();
@@ -99,11 +99,11 @@ await step('new row disables record actions', async () => {
   await page.getByRole('heading', { name: 'Customers', exact: true, level: 1 }).waitFor();
 });
 await step('a page boolean hides one action and disables another', async () => {
-  // Enabled/Visible con un bool() de la página: sin fila, «Off()» devuelve falso en la ficha de AC02.
+  // Enabled/Visible with a page bool() method: with no row, "Off()" returns false on AC02's card.
   await page.goto(base + '/customers/AC02');
   const layer = layers().first();
   await layer.getByRole('heading', { name: 'AC02', level: 1 }).waitFor();
-  await action('ToggleBlocked').waitFor();   // la ficha está lista (sus acciones se han pintado)
+  await action('ToggleBlocked').waitFor();   // the card is ready (its actions are rendered)
   if (await layer.locator('[data-page-action="HiddenByBoolean"]').count() !== 0) throw new Error('Visible = false still renders the action');
   if (!await layer.locator('[data-page-action="DisabledByBoolean"]').isDisabled()) throw new Error('Enabled = false left the action enabled');
   await shot('actions-boolean');

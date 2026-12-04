@@ -4,89 +4,99 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DotFoundry.Security.Model;
 
-/// <summary>Usuario de la plataforma (ASP.NET Core Identity con claves Guid).</summary>
+/// <summary>Platform user (ASP.NET Core Identity with Guid keys).</summary>
 public class AppUser : IdentityUser<Guid>
 {
-    /// <summary>Nombre que se muestra en la aplicación y que rellena <c>DisplayName</c> de <c>ICurrentUser</c>.</summary>
+    /// <summary>Name shown in the application; fills <c>DisplayName</c> of <c>ICurrentUser</c>.</summary>
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Código corto del usuario (<c>ADMIN</c>, <c>EVA</c>): lo guardan los campos
-    /// <c>[UserCode]</c> de las tablas y es <c>%me</c> en los filtros. Único, en mayúsculas.
+    /// Short user code (<c>ADMIN</c>, <c>EVA</c>): stored by the tables' <c>[UserCode]</c> fields and matched by
+    /// <c>%me</c> in filters. Unique, uppercase.
     /// </summary>
     public string? UserCode { get; set; }
 
-    /// <summary>Idioma de la interfaz (<c>en</c>, <c>es</c>); null, el por defecto de la plataforma. Lo cambia el usuario en «My settings».</summary>
+    /// <summary>
+    /// UI language (<c>en</c>, <c>es</c>); null means the platform default. The user changes it in "My settings".
+    /// </summary>
     public string? Language { get; set; }
 
-    /// <summary>Formato regional: fechas, números y moneda (<c>es-ES</c>, <c>en-US</c>); null, el del idioma.</summary>
+    /// <summary>
+    /// Regional format: dates, numbers and currency (<c>es-ES</c>, <c>en-US</c>); null means the language's.
+    /// </summary>
     public string? Region { get; set; }
 
-    /// <summary>Zona horaria (IANA, <c>Europe/Madrid</c>) con la que se cortan días y meses; null, la del navegador.</summary>
+    /// <summary>
+    /// Time zone (IANA, <c>Europe/Madrid</c>) used to split days and months; null means the browser's.
+    /// </summary>
     public string? TimeZone { get; set; }
 
     /// <summary>
-    /// Con identidad externa (24/11/2026), el <c>sub</c> de la persona en el proveedor (el Hub): este usuario es su sombra,
-    /// con sus roles y conjuntos de permisos locales. Null para un usuario local. Único.
+    /// With external identity, the person's <c>sub</c> at the provider (the Hub): this user is their shadow, with local
+    /// roles and permission sets. Null for a local user. Unique.
     /// </summary>
     public string? ExternalSubject { get; set; }
 
-    /// <summary>Las organizaciones de la persona en el proveedor, como <c>id|rol</c>; las renueva cada inicio de sesión.</summary>
+    /// <summary>The person's organizations at the provider, as <c>id|role</c>; refreshed on every sign-in.</summary>
     public List<string> ExternalOrganizations { get; set; } = [];
 
-    /// <summary>Los asientos que ocupa la persona, como <c>organización|producto</c>; los renuevan el inicio de sesión y los avisos del proveedor.</summary>
+    /// <summary>
+    /// The seats the person holds, as <c>organization|product</c>; refreshed on sign-in and by provider notifications.
+    /// </summary>
     public List<string> ExternalLicenses { get; set; } = [];
 }
 
-/// <summary>Rol: agrupa conjuntos de permisos y se asigna a usuarios y a clientes M2M.</summary>
+/// <summary>Role: groups permission sets and is assigned to users and M2M clients.</summary>
 public class AppRole : IdentityRole<Guid>
 {
     public string? Description { get; set; }
 
-    /// <summary>Un rol del sistema (Administrator) no se borra ni se renombra.</summary>
+    /// <summary>A system role (Administrator) cannot be deleted or renamed.</summary>
     public bool IsSystem { get; set; }
 
     /// <summary>
-    /// La organización dueña del rol (26/11/2026): un rol que crea un propietario es de su organización y solo lo ve y lo
-    /// asigna allí. Null, un rol compartido por toda la plataforma.
+    /// The organization that owns the role: a role created by an owner belongs to their organization and is only seen
+    /// and assigned there. Null means a role shared across the platform.
     /// </summary>
     public string? CustomerCode { get; set; }
 
     public List<RolePermissionSet> PermissionSets { get; set; } = [];
 }
 
-/// <summary>Conjunto de permisos: entradas por tabla y por página.</summary>
+/// <summary>Permission set: entries per table and per page.</summary>
 public class PermissionSet
 {
     public Guid Id { get; set; }
 
-    /// <summary>Código corto y único, como <c>SUPER</c> o <c>CUSTOMERS-EDIT</c>.</summary>
+    /// <summary>Short unique code, such as <c>SUPER</c> or <c>CUSTOMERS-EDIT</c>.</summary>
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Un conjunto del sistema (SUPER) no se edita ni se borra.</summary>
+    /// <summary>A system set (SUPER) cannot be edited or deleted.</summary>
     public bool IsSystem { get; set; }
 
-    /// <summary>La organización dueña del conjunto, como en <see cref="AppRole.CustomerCode"/>; null, compartido.</summary>
+    /// <summary>
+    /// The organization that owns the set, as in <see cref="AppRole.CustomerCode"/>; null means shared.
+    /// </summary>
     public string? CustomerCode { get; set; }
 
     public List<PermissionSetEntry> Entries { get; set; } = [];
 }
 
-/// <summary>Tipo de objeto al que se refiere una entrada de un conjunto de permisos.</summary>
+/// <summary>Type of object a permission set entry refers to.</summary>
 public enum PermissionObjectType
 {
-    /// <summary>Una tabla: leer, insertar, modificar, borrar. Nombre <c>esquema.tabla</c> o <c>*</c>.</summary>
+    /// <summary>A table: read, insert, modify, delete. Name <c>schema.table</c> or <c>*</c>.</summary>
     Table = 0,
 
-    /// <summary>Una página: ejecutar. Nombre completo del tipo de la página o <c>*</c>.</summary>
+    /// <summary>A page: execute. Full type name of the page or <c>*</c>.</summary>
     Page = 1,
 
-    /// <summary>Un informe (13/11/2026): ejecutar. Nombre completo del tipo del informe o <c>*</c>.</summary>
+    /// <summary>A report: execute. Full type name of the report or <c>*</c>.</summary>
     Report = 2,
 }
 
-/// <summary>Una línea de un conjunto de permisos: un objeto (o todos) y los permisos sobre él.</summary>
+/// <summary>A permission set line: an object (or all of them) and the permissions on it.</summary>
 public class PermissionSetEntry
 {
     public Guid Id { get; set; }
@@ -94,7 +104,7 @@ public class PermissionSetEntry
     public PermissionSet PermissionSet { get; set; } = null!;
     public PermissionObjectType ObjectType { get; set; }
 
-    /// <summary>Tabla (<c>esquema.tabla</c>), página (nombre del tipo) o <see cref="SecurityDefaults.AnyObject"/>.</summary>
+    /// <summary>Table (<c>schema.table</c>), page (type name) or <see cref="SecurityDefaults.AnyObject"/>.</summary>
     public string ObjectName { get; set; } = string.Empty;
     public bool Read { get; set; }
     public bool Insert { get; set; }
@@ -103,8 +113,8 @@ public class PermissionSetEntry
     public bool Execute { get; set; }
 
     /// <summary>
-    /// Permisos indirectos sobre la tabla (03/12/2026): solo valen dentro del código que los declara con
-    /// <see cref="IndirectPermissionAttribute"/>. Lo directo ya los incluye.
+    /// Indirect permissions on the table: they only apply inside code that declares them with
+    /// <see cref="IndirectPermissionAttribute"/>. Direct permissions already include them.
     /// </summary>
     public TablePermission Indirect { get; set; }
 
@@ -112,7 +122,7 @@ public class PermissionSetEntry
         (Read ? TablePermission.Read : 0) | (Insert ? TablePermission.Insert : 0) | (Modify ? TablePermission.Modify : 0) | (Delete ? TablePermission.Delete : 0);
 }
 
-/// <summary>Un conjunto de permisos asignado a un rol.</summary>
+/// <summary>A permission set assigned to a role.</summary>
 public class RolePermissionSet
 {
     public Guid RoleId { get; set; }
@@ -121,19 +131,19 @@ public class RolePermissionSet
     public PermissionSet PermissionSet { get; set; } = null!;
 }
 
-/// <summary>Un rol asignado a un cliente de OpenIddict (máquina a máquina o aplicación interactiva).</summary>
+/// <summary>A role assigned to an OpenIddict client (machine-to-machine or interactive application).</summary>
 public class ClientRole
 {
-    /// <summary>Id de la aplicación en OpenIddict (<c>OpenIddictEntityFrameworkCoreApplication&lt;Guid&gt;</c>).</summary>
+    /// <summary>Application id in OpenIddict (<c>OpenIddictEntityFrameworkCoreApplication&lt;Guid&gt;</c>).</summary>
     public Guid ApplicationId { get; set; }
     public Guid RoleId { get; set; }
     public AppRole Role { get; set; } = null!;
 }
 
 /// <summary>
-/// Un rol asignado a un usuario en una organización o en uno de sus entornos (26/11/2026). Los roles de la plataforma
-/// (Administrator, Technician) siguen en la tabla <c>user_role</c> de Identity y valen en todas partes; estos solo valen
-/// donde se asignan, así que un propietario da permisos a su gente sin dárselos en las demás organizaciones.
+/// A role assigned to a user in an organization or in one of its environments. Platform roles (Administrator,
+/// Technician) stay in Identity's <c>user_role</c> table and apply everywhere; these only apply where they are
+/// assigned, so an owner grants permissions to their people without granting them in other organizations.
 /// </summary>
 public class RoleAssignment
 {
@@ -142,16 +152,16 @@ public class RoleAssignment
     public Guid RoleId { get; set; }
     public AppRole Role { get; set; } = null!;
 
-    /// <summary>La organización (el código del cliente de la plataforma).</summary>
+    /// <summary>The organization (the platform customer's code).</summary>
     public string CustomerCode { get; set; } = string.Empty;
 
-    /// <summary>El entorno; null, todos los de la organización.</summary>
+    /// <summary>The environment; null means all of the organization's environments.</summary>
     public string? EnvironmentName { get; set; }
 }
 
 /// <summary>
-/// Que un propietario ya recibió su SUPER por defecto en un entorno (26/11/2026). Si después se le quita la asignación,
-/// esta fila impide que vuelva sola al siguiente inicio de sesión (Shiruka: se le puede quitar una vez dentro del entorno).
+/// Records that an owner already received their default SUPER in an environment. If the assignment is later removed,
+/// this row keeps it from coming back on the next sign-in (it can be removed from inside the environment).
 /// </summary>
 public class OwnerDefaultGrant
 {
@@ -160,9 +170,9 @@ public class OwnerDefaultGrant
 }
 
 /// <summary>
-/// Base de datos de seguridad: usuarios, roles, conjuntos de permisos y las tablas de OpenIddict, en el esquema
-/// <c>dotfoundry_security</c> de la misma base que la plataforma. Es un contexto de EF Core clásico con migraciones
-/// (carpeta <c>Migrations</c>): no son tablas de extensión y no pasan por <c>SchemaSynchronizer</c>.
+/// Security database: users, roles, permission sets and the OpenIddict tables, in the <c>dotfoundry_security</c>
+/// schema of the same database as the platform. It is a classic EF Core context with migrations (<c>Migrations</c>
+/// folder): these are not extension tables and do not go through <c>SchemaSynchronizer</c>.
 /// </summary>
 public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : IdentityDbContext<AppUser, AppRole, Guid>(options)
 {

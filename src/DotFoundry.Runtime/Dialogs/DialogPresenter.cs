@@ -4,27 +4,27 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Dialogs;
 
-/// <summary>Cómo se enseña una pregunta: lo implementa la interfaz (Blazor) del circuito.</summary>
+/// <summary>How a question is shown: implemented by the circuit's (Blazor) UI.</summary>
 public interface IDialogSurface
 {
-    /// <summary>Sí o no; false si el usuario cierra el diálogo. Se cancela con <paramref name="cancellationToken"/>.</summary>
+    /// <summary>Yes or no; false if the user closes the dialog. Canceled with <paramref name="cancellationToken"/>.</summary>
     Task<bool> ConfirmAsync(string question, bool defaultAnswer, CancellationToken cancellationToken);
 
-    /// <summary>La posición elegida o null si cancela.</summary>
+    /// <summary>The chosen position, or null if canceled.</summary>
     Task<int?> MenuAsync(IReadOnlyList<string> options, int defaultOption, string? instruction, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// El presentador de preguntas de un ámbito (03/12/2026): en el circuito de Blazor la interfaz le engancha su superficie
-/// (<see cref="Attach"/>) y entonces hay un usuario que contesta; en una petición de la API, un job o una prueba sin
-/// superficie no lo hay (<see cref="IUserDialogs.GuiAllowed"/> false).
+/// A scope's question presenter: in the Blazor circuit the UI attaches its surface (<see cref="Attach"/>) and then there
+/// is a user who answers; in an API request, a job or a test without a surface there is none
+/// (<see cref="IUserDialogs.GuiAllowed"/> is false).
 /// </summary>
 public sealed class DialogPresenter
 {
-    /// <summary>La superficie enganchada, o null.</summary>
+    /// <summary>The attached surface, or null.</summary>
     public IDialogSurface? Surface { get; private set; }
 
-    /// <summary>La interfaz engancha su superficie; se suelta con <c>Dispose</c> del resultado.</summary>
+    /// <summary>The UI attaches its surface; disposing the result detaches it.</summary>
     public IDisposable Attach(IDialogSurface surface)
     {
         Surface = surface;
@@ -41,8 +41,8 @@ public sealed class DialogPresenter
 }
 
 /// <summary>
-/// Las preguntas al usuario de una ejecución (<see cref="IUserDialogs"/>): aplica las reglas (sin usuario, después de escribir,
-/// tiempo máximo) y pasa la pregunta a la superficie del presentador.
+/// User questions during an execution (<see cref="IUserDialogs"/>): applies the rules (no user, after writing, timeout)
+/// and passes the question to the presenter's surface.
 /// </summary>
 public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresenter? presenter, TimeSpan timeout, CancellationToken cancellationToken = default) : IUserDialogs
 {
@@ -70,7 +70,7 @@ public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresent
         return chosen is { } index ? values[index] : null;
     }
 
-    /// <summary>El caption de un valor de enumerado: su <c>[Caption]</c> traducido, o su nombre.</summary>
+    /// <summary>An enum value's caption: its translated <c>[Caption]</c>, or its name.</summary>
     private static string Caption<TEnum>(TEnum value) where TEnum : struct, Enum
     {
         var member = typeof(TEnum).GetField(value.ToString());

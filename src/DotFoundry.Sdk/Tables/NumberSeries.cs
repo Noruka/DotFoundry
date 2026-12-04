@@ -1,11 +1,11 @@
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// El campo se numera con una serie numérica: al insertar una fila con el
-/// campo vacío, la plataforma toma el siguiente número de la serie cuyo código guarda el campo <paramref name="setupField"/>
-/// de la tabla de configuración <paramref name="setupType"/> (<c>[NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]</c>).
-/// Si el usuario escribe el número, la serie tiene que admitir números manuales. Solo en un campo de texto de la clave
-/// primaria; la configuración es una <see cref="SetupTable"/> y su campo, de texto (<c>DF0081</c>).
+/// The field is numbered from a number series: when a row is inserted with the field empty, the platform takes the next
+/// number of the series whose code is stored in field <paramref name="setupField"/> of setup table
+/// <paramref name="setupType"/> (<c>[NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]</c>). If the user types
+/// the number, the series must allow manual numbers. Only on a text field of the primary key; the setup is a
+/// <see cref="SetupTable"/> and its field is text (<c>DF0081</c>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
 public sealed class NumberSeriesAttribute(Type setupType, string setupField) : Attribute
@@ -15,9 +15,9 @@ public sealed class NumberSeriesAttribute(Type setupType, string setupField) : A
 }
 
 /// <summary>
-/// El campo guarda el código de una serie numérica (el «Account Nos.» de una tabla de configuración): en la ficha se elige
-/// de la lista de series de la empresa, como una relación con la tabla de series de la plataforma (que una extensión no
-/// puede nombrar con <c>[TableRelation]</c> porque solo referencia el SDK).
+/// The field stores a number series code (a setup table's "Account Nos."): on the card it is picked from the company's
+/// series list, as a relation to the platform's series table (which an extension cannot name with
+/// <c>[TableRelation]</c> because it only references the SDK).
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
 public sealed class NoSeriesCodeAttribute : Attribute
@@ -25,29 +25,30 @@ public sealed class NoSeriesCodeAttribute : Attribute
 }
 
 /// <summary>
-/// Las series numéricas del entorno (tablas <c>no_series</c>, <c>no_series_line</c> y <c>no_series_relationship</c>, por
-/// empresa). Se recibe por inyección en acciones, suscriptores y jobs; los
-/// campos con <see cref="NumberSeriesAttribute"/> no lo necesitan. Sin huecos: el número se reserva en la transacción de
-/// quien lo pide (la línea de la serie queda bloqueada hasta el commit), salvo en las líneas con «Allow Gaps», que se
-/// confirman aparte y no esperan.
+/// The environment's number series (tables <c>no_series</c>, <c>no_series_line</c> and <c>no_series_relationship</c>,
+/// per company). Resolved through dependency injection in actions, subscribers and jobs; fields with
+/// <see cref="NumberSeriesAttribute"/> do not need it. Gapless: the number is reserved in the requester's transaction
+/// (the series line stays locked until commit), except on lines with "Allow Gaps", which commit separately and do not
+/// wait.
 /// </summary>
 public interface INumberSeries
 {
-    /// <summary>El siguiente número de la serie en esa fecha (hoy si no se da) y lo marca como usado.</summary>
+    /// <summary>The next number of the series on that date (today if not given), marked as used.</summary>
     Task<string> GetNextNoAsync(string seriesCode, DateOnly? date = null, CancellationToken cancellationToken = default);
 
-    /// <summary>El número que daría <see cref="GetNextNoAsync"/>, sin usarlo.</summary>
+    /// <summary>The number <see cref="GetNextNoAsync"/> would return, without using it.</summary>
     Task<string> PeekNextNoAsync(string seriesCode, DateOnly? date = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Falla si la serie no admite números escritos a mano («Manual Nos.»).</summary>
+    /// <summary>Fails if the series does not allow manually typed numbers ("Manual Nos.").</summary>
     Task TestManualAsync(string seriesCode, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Crea la serie con un tramo desde <paramref name="startingNo"/> si no existe (en la empresa actual); si existe, no la
-    /// toca. Para la instalación de una extensión, que siembra sus series como «Default» de su configuración.
+    /// Creates the series with a range starting at <paramref name="startingNo"/> if it does not exist (in the current
+    /// company); if it exists, leaves it alone. For an extension's installation, which seeds its series as its setup's
+    /// defaults.
     /// </summary>
     Task EnsureAsync(string seriesCode, string description, string startingNo, bool manualNos = false, string? endingNo = null, CancellationToken cancellationToken = default);
 
-    /// <summary>¿Es <paramref name="relatedSeries"/> la propia serie o una relacionada con <paramref name="defaultSeries"/>?</summary>
+    /// <summary>Is <paramref name="relatedSeries"/> the series itself or one related to <paramref name="defaultSeries"/>?</summary>
     Task<bool> AreRelatedAsync(string defaultSeries, string relatedSeries, CancellationToken cancellationToken = default);
 }

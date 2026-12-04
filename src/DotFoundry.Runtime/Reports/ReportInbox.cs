@@ -5,7 +5,7 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Reports;
 
-/// <summary>Estado de un informe pedido en segundo plano.</summary>
+/// <summary>Status of a report requested in the background.</summary>
 public enum ReportInboxStatus
 {
     [Style(FieldStyle.StandardAccent)] Queued,
@@ -15,11 +15,11 @@ public enum ReportInboxStatus
 }
 
 /// <summary>
-/// Un informe pedido en segundo plano, en la bandeja *Report Inbox* (13/11/2026): quién lo pidió, con qué
-/// petición, en qué estado está y, al terminar, el archivo (un campo <c>[Media]</c> del almacenamiento del entorno). Por
-/// empresa. Cada usuario ve solo los suyos (<see cref="ReportInboxList"/> filtra por <c>%me</c>); el estado lo escribe el
-/// runtime directamente, no quien lo pidió. Las entradas de más de <see cref="ReportRunner.InboxDays"/> días se borran al
-/// pedir otro informe y sus archivos los recoge la limpieza diaria del almacenamiento.
+/// A report requested in the background, in the *Report Inbox*: who requested it, with which request, its status and,
+/// when finished, the file (a <c>[Media]</c> field in the environment's storage). Per company. Each user sees only their
+/// own (<see cref="ReportInboxList"/> filters by <c>%me</c>); the runtime writes the status directly, not the requester.
+/// Entries older than <see cref="ReportRunner.InboxDays"/> days are deleted when another report is requested, and the
+/// daily storage cleanup collects their files.
 /// </summary>
 [Table("report_inbox_entry", CopyWithCompany = false), Caption("Report Inbox Entry"), NoChangeLog]
 public class ReportInboxEntry : TableEntity
@@ -35,12 +35,12 @@ public class ReportInboxEntry : TableEntity
     [Field("user_id"), Caption("User ID")]
     public Guid UserId { get; set; }
 
-    /// <summary>El nombre del informe (<see cref="ReportAttribute.Name"/>).</summary>
+    /// <summary>The report name (<see cref="ReportAttribute.Name"/>).</summary>
     [MaxLength(50)]
     [Field("report"), Caption("Report Name")]
     public string Report { get; set; } = string.Empty;
 
-    /// <summary>El caption del informe en el idioma de quien lo pidió.</summary>
+    /// <summary>The report caption in the requester's language.</summary>
     [MaxLength(250)]
     [Field("description"), Caption("Report")]
     public string Description { get; set; } = string.Empty;
@@ -68,15 +68,15 @@ public class ReportInboxEntry : TableEntity
     [Field("file_name"), Caption("File Name")]
     public string? FileName { get; set; }
 
-    /// <summary>El error de un informe fallido.</summary>
+    /// <summary>The error of a failed report.</summary>
     [Field("message"), Caption("Message")]
     public string? Message { get; set; }
 
-    /// <summary>La petición (opciones, filtros y filas) como JSON, para que el trabajo la reproduzca.</summary>
+    /// <summary>The request (options, filters and rows) as JSON, so the job can reproduce it.</summary>
     [Field("request"), Caption("Request")]
     public string Request { get; set; } = "{}";
 
-    /// <summary>El idioma y la región de quien lo pidió (<c>es-ES|es-ES</c>): el trabajo pinta textos, fechas y números como él.</summary>
+    /// <summary>The requester's language and region (<c>es-ES|es-ES</c>): the job renders texts, dates and numbers as they would see them.</summary>
     [MaxLength(40)]
     [Field("culture"), Caption("Culture")]
     public string? Culture { get; set; }

@@ -1,27 +1,29 @@
 namespace DotFoundry.Security;
 
-/// <summary>De dónde salen las personas y sus organizaciones (24/11/2026).</summary>
+/// <summary>Where people and their organizations come from.</summary>
 public enum IdentityMode
 {
-    /// <summary>Usuarios locales con ASP.NET Core Identity y OpenIddict; todo vive en la plataforma (por defecto).</summary>
+    /// <summary>
+    /// Local users with ASP.NET Core Identity and OpenIddict; everything lives in the platform (the default).
+    /// </summary>
     Local,
     /// <summary>
-    /// Dynasoft Hub: inicio de sesión, organizaciones, asientos y licencias los da el Hub (proyecto <c>DotFoundry.Hub</c>).
-    /// Los usuarios locales quedan como sombra de los del Hub, con sus roles y conjuntos de permisos.
+    /// Dynasoft Hub: sign-in, organizations, seats and licenses come from the Hub (project <c>DotFoundry.Hub</c>).
+    /// Local users are shadows of the Hub's, with their roles and permission sets.
     /// </summary>
     Hub,
     /// <summary>
-    /// Cualquier proveedor OpenID Connect (26/11/2026): Entra ID, Google, Keycloak… configurado en
-    /// <c>DotFoundry:Identity:Oidc</c> (<see cref="OidcIdentityOptions"/>). El proveedor solo dice quién es la persona; roles,
-    /// conjuntos de permisos y organizaciones siguen en la plataforma, salvo que se lean las organizaciones de un claim.
-    /// Sin licencias, como en <see cref="Local"/>.
+    /// Any OpenID Connect provider: Entra ID, Google, Keycloak… configured in <c>DotFoundry:Identity:Oidc</c>
+    /// (<see cref="OidcIdentityOptions"/>). The provider only says who the person is; roles, permission sets and
+    /// organizations stay in the platform, unless organizations are read from a claim. No licenses, as in
+    /// <see cref="Local"/>.
     /// </summary>
     Oidc,
 }
 
 /// <summary>
-/// Sección <c>DotFoundry:Identity</c> (variable <c>DotFoundry__Identity__Mode</c>). En modo <see cref="IdentityMode.Local"/> la
-/// plataforma no depende de ningún servicio externo; las demás opciones del Hub las lee <c>DotFoundry.Hub</c>.
+/// Section <c>DotFoundry:Identity</c> (variable <c>DotFoundry__Identity__Mode</c>). In <see cref="IdentityMode.Local"/>
+/// mode the platform depends on no external service; the other Hub options are read by <c>DotFoundry.Hub</c>.
 /// </summary>
 public sealed class PlatformIdentityOptions
 {
@@ -29,27 +31,27 @@ public sealed class PlatformIdentityOptions
 
     public IdentityMode Mode { get; set; } = IdentityMode.Local;
 
-    /// <summary>El proveedor del modo <see cref="IdentityMode.Oidc"/>.</summary>
+    /// <summary>The provider for <see cref="IdentityMode.Oidc"/> mode.</summary>
     public OidcIdentityOptions Oidc { get; set; } = new();
 
     /// <summary>
-    /// Si se inicia sesión en un proveedor externo (Hub u Oidc): sin contraseñas locales, con «Switch account» y con la salida
-    /// también en el proveedor.
+    /// Whether sign-in goes through an external provider (Hub or Oidc): no local passwords, "Switch account" is
+    /// available, and signing out also signs out at the provider.
     /// </summary>
     public bool ExternalSignIn => Mode != IdentityMode.Local;
 
     /// <summary>
-    /// Si las organizaciones de cada persona (y su papel) las da el proveedor: siempre con el Hub, y en modo Oidc solo con
-    /// <see cref="OidcClaimOptions.Organizations"/>. Entonces la pertenencia sale de los claims y los miembros, los nombres
-    /// y los bloqueos no se cambian en la plataforma (DF0354).
+    /// Whether each person's organizations (and role in them) come from the provider: always with the Hub, and in Oidc
+    /// mode only with <see cref="OidcClaimOptions.Organizations"/>. Membership then comes from the claims, and members,
+    /// names and blocked state cannot be changed in the platform (DF0354).
     /// </summary>
     public bool ExternalOrganizations => Mode == IdentityMode.Hub
         || Mode == IdentityMode.Oidc && !string.IsNullOrWhiteSpace(Oidc.Claims.Organizations);
 
-    /// <summary>Si los asientos salen de los claims de licencia: solo con el Hub.</summary>
+    /// <summary>Whether seats come from the license claims: only with the Hub.</summary>
     public bool ExternalSeats => Mode == IdentityMode.Hub;
 
-    /// <summary>El nombre del proveedor en los textos: el Hub o el <see cref="OidcIdentityOptions.DisplayName"/>.</summary>
+    /// <summary>The provider's name in texts: the Hub or <see cref="OidcIdentityOptions.DisplayName"/>.</summary>
     public string ProviderName => Mode switch
     {
         IdentityMode.Hub => "Dynasoft Hub",
@@ -58,73 +60,87 @@ public sealed class PlatformIdentityOptions
     };
 }
 
-/// <summary>Quién puede entrar la primera vez con el modo Oidc.</summary>
+/// <summary>Who can sign in for the first time in Oidc mode.</summary>
 public enum OidcNewUsers
 {
-    /// <summary>Solo quien ya tiene usuario en la plataforma: se enlaza por su correo (por defecto).</summary>
+    /// <summary>Only people who already have a platform user: linked by email (the default).</summary>
     Existing,
-    /// <summary>También quien no lo tiene: se crea su usuario sombra sin roles.</summary>
+    /// <summary>Also people who do not: a shadow user without roles is created.</summary>
     Create,
 }
 
-/// <summary>Sección <c>DotFoundry:Identity:Oidc</c>: el proveedor OpenID Connect del modo <see cref="IdentityMode.Oidc"/> (26/11/2026).</summary>
+/// <summary>
+/// Section <c>DotFoundry:Identity:Oidc</c>: the OpenID Connect provider for <see cref="IdentityMode.Oidc"/> mode.
+/// </summary>
 public sealed class OidcIdentityOptions
 {
     public const string DefaultDisplayName = "Single sign-on";
 
-    /// <summary>El emisor del proveedor; su configuración se lee de <c>/.well-known/openid-configuration</c>. Obligatorio.</summary>
+    /// <summary>
+    /// The provider's issuer; its configuration is read from <c>/.well-known/openid-configuration</c>. Required.
+    /// </summary>
     public string? Authority { get; set; }
 
-    /// <summary>El client id de la aplicación web dada de alta en el proveedor. Obligatorio.</summary>
+    /// <summary>The client id of the web application registered at the provider. Required.</summary>
     public string? ClientId { get; set; }
 
-    /// <summary>El secreto de la aplicación (user-secrets en local, variable secreta en Coolify). Vacío: cliente público con PKCE.</summary>
+    /// <summary>
+    /// The application secret (user-secrets locally, a secret variable in Coolify). Empty: public client with PKCE.
+    /// </summary>
     public string? ClientSecret { get; set; }
 
-    /// <summary>Los ámbitos que se piden al iniciar sesión; vacío, <see cref="DefaultScopes"/>. <c>openid</c> va siempre.</summary>
+    /// <summary>
+    /// The scopes requested at sign-in; if empty, <see cref="DefaultScopes"/>. <c>openid</c> is always included.
+    /// </summary>
     public string[] Scopes { get; set; } = [];
 
-    /// <summary>Los ámbitos por defecto (una lista en la configuración se añadiría a estos, por eso no son el valor inicial).</summary>
+    /// <summary>
+    /// The default scopes (a list in configuration would be appended to these, so they are not the initial value).
+    /// </summary>
     public static readonly string[] DefaultScopes = ["openid", "profile", "email"];
 
-    /// <summary>El nombre del proveedor en la pantalla de inicio de sesión y en los mensajes.</summary>
+    /// <summary>The provider's name on the sign-in screen and in messages.</summary>
     public string? DisplayName { get; set; }
 
-    /// <summary>Quién puede entrar la primera vez.</summary>
+    /// <summary>Who can sign in for the first time.</summary>
     public OidcNewUsers NewUsers { get; set; } = OidcNewUsers.Existing;
 
-    /// <summary>Si tiene valores, solo entran correos de esos dominios (<c>empresa.com</c>).</summary>
+    /// <summary>If set, only emails from these domains are accepted (<c>company.com</c>).</summary>
     public string[] AllowedEmailDomains { get; set; } = [];
 
-    /// <summary>Da el correo por verificado aunque el proveedor no mande <c>email_verified</c> (Entra ID no lo manda).</summary>
+    /// <summary>
+    /// Treats the email as verified even if the provider does not send <c>email_verified</c> (Entra ID does not).
+    /// </summary>
     public bool TrustEmail { get; set; }
 
-    /// <summary>Si al salir se cierra también la sesión del proveedor (cuando publica <c>end_session_endpoint</c>).</summary>
+    /// <summary>
+    /// Whether signing out also ends the provider session (when it publishes <c>end_session_endpoint</c>).
+    /// </summary>
     public bool SignOutAtProvider { get; set; } = true;
 
-    /// <summary>Los nombres de los claims que se leen del <c>id_token</c>.</summary>
+    /// <summary>The names of the claims read from the <c>id_token</c>.</summary>
     public OidcClaimOptions Claims { get; set; } = new();
 }
 
-/// <summary>Los claims del proveedor que lee el modo Oidc.</summary>
+/// <summary>The provider claims read by Oidc mode.</summary>
 public sealed class OidcClaimOptions
 {
-    /// <summary>El identificador estable de la persona (en Entra ID, <c>oid</c>).</summary>
+    /// <summary>The person's stable identifier (in Entra ID, <c>oid</c>).</summary>
     public string Subject { get; set; } = "sub";
 
-    /// <summary>El correo (en Entra ID, <c>preferred_username</c> o <c>email</c>).</summary>
+    /// <summary>The email (in Entra ID, <c>preferred_username</c> or <c>email</c>).</summary>
     public string Email { get; set; } = "email";
 
-    /// <summary>Si el correo está verificado.</summary>
+    /// <summary>Whether the email is verified.</summary>
     public string EmailVerified { get; set; } = "email_verified";
 
-    /// <summary>El nombre que se muestra.</summary>
+    /// <summary>The display name.</summary>
     public string Name { get; set; } = "name";
 
     /// <summary>
-    /// El claim con las organizaciones, un valor por organización: <c>id</c> o <c>id|rol</c>, donde <c>id</c> es el id externo
-    /// de la organización (<c>Customer.ExternalOrganizationId</c>) o su código y <c>rol</c> es <c>owner</c>, <c>admin</c> o
-    /// <c>member</c>. Vacío: las organizaciones se gestionan en el centro de administración.
+    /// The claim with the organizations, one value per organization: <c>id</c> or <c>id|role</c>, where <c>id</c> is the
+    /// organization's external id (<c>Customer.ExternalOrganizationId</c>) or its code and <c>role</c> is
+    /// <c>owner</c>, <c>admin</c> or <c>member</c>. Empty: organizations are managed in the admin center.
     /// </summary>
     public string? Organizations { get; set; }
 }

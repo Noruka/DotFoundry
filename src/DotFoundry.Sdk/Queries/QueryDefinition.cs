@@ -5,27 +5,27 @@ using DotFoundry.Tables;
 namespace DotFoundry.Queries;
 
 /// <summary>
-/// La fila de una consulta (03/12/2026): una propiedad pública con <c>get; set;</c> por columna, sin <c>[Field]</c> (el nombre
-/// es el de la propiedad en snake_case) y sin columnas en PostgreSQL. Hereda de <see cref="TableEntity"/> para que la lean
-/// como una tabla de solo lectura una <c>ListPage</c>, los widgets, una <c>ApiPage</c> y <see cref="IDataContext.Query{TEntity}()"/>.
-/// <see cref="TableEntity.SystemId"/> lo calcula la plataforma con los valores de las columnas agrupadas; no se guarda nada.
+/// The row of a query: a public property with <c>get; set;</c> per column, without <c>[Field]</c> (the name is the
+/// property's in snake_case) and without columns in PostgreSQL. It inherits from <see cref="TableEntity"/> so a
+/// <c>ListPage</c>, widgets, an <c>ApiPage</c> and <see cref="IDataContext.Query{TEntity}()"/> can read it as a read-only
+/// table. The platform computes <see cref="TableEntity.SystemId"/> from the grouped columns' values; nothing is stored.
 /// </summary>
 public abstract class QueryRow : TableEntity
 {
 }
 
 /// <summary>
-/// Una consulta declarativa (03/12/2026): las tablas que lee, cómo se unen, qué columnas agrupa o suma y con qué filtros.
-/// La plataforma la traduce a una sola consulta SQL. Lleva <see cref="QueryAttribute"/> con su nombre.
+/// A declarative query: the tables it reads, how they are joined, which columns it groups or sums and with which
+/// filters. The platform translates it into a single SQL query. It carries <see cref="QueryAttribute"/> with its name.
 /// </summary>
 public abstract class QueryDefinition
 {
     internal QueryDefinition() { }
 
-    /// <summary>El tipo de la fila (<see cref="QueryRow"/>).</summary>
+    /// <summary>The row type (<see cref="QueryRow"/>).</summary>
     public abstract Type RowType { get; }
 
-    /// <summary>Ejecuta la declaración y devuelve lo declarado.</summary>
+    /// <summary>Runs the declaration and returns what it declares.</summary>
     public abstract QueryLayout Describe();
 }
 
@@ -34,7 +34,7 @@ public abstract class QueryDefinition<TRow> : QueryDefinition where TRow : Query
 {
     public sealed override Type RowType => typeof(TRow);
 
-    /// <summary>Declara la consulta: <c>q.From&lt;T&gt;()</c>, uniones, columnas, filtros y orden.</summary>
+    /// <summary>Declares the query: <c>q.From&lt;T&gt;()</c>, joins, columns, filters and order.</summary>
     protected abstract void Build(QueryBuilder<TRow> q);
 
     public sealed override QueryLayout Describe()
@@ -45,58 +45,58 @@ public abstract class QueryDefinition<TRow> : QueryDefinition where TRow : Query
     }
 }
 
-/// <summary>El nombre de la consulta (snake_case, único en la extensión como el de una tabla) en su <see cref="QueryDefinition{TRow}"/>.</summary>
+/// <summary>The query's name (snake_case, unique in the extension like a table's) on its <see cref="QueryDefinition{TRow}"/>.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class QueryAttribute(string name) : Attribute
 {
     public string Name { get; } = name;
 }
 
-/// <summary>Cómo se une un elemento de datos al anterior.</summary>
+/// <summary>How a data item is joined to the previous one.</summary>
 public enum QueryJoin
 {
-    /// <summary>Solo las filas con pareja en los dos lados.</summary>
+    /// <summary>Only rows with a match on both sides.</summary>
     Inner,
-    /// <summary>Todas las filas del anterior, con o sin pareja (las columnas de este, vacías si no hay).</summary>
+    /// <summary>All rows of the previous item, matched or not (this item's columns are empty when unmatched).</summary>
     Left,
-    /// <summary>Cada fila del anterior con cada fila de este, sin condición.</summary>
+    /// <summary>Each row of the previous item with each row of this one, unconditionally.</summary>
     Cross,
 }
 
-/// <summary>La parte de una fecha por la que agrupa una columna.</summary>
+/// <summary>The part of a date a column groups by.</summary>
 public enum DatePart
 {
     Year,
-    /// <summary>El número del mes (1 a 12).</summary>
+    /// <summary>The month number (1 to 12).</summary>
     Month,
-    /// <summary>El día del mes (1 a 31).</summary>
+    /// <summary>The day of the month (1 to 31).</summary>
     Day,
 }
 
-/// <summary>Qué calcula una columna de consulta.</summary>
+/// <summary>What a query column computes.</summary>
 public enum QueryColumnMethod
 {
-    /// <summary>El valor tal cual; si la consulta tiene algún total, agrupa por él.</summary>
+    /// <summary>The value as is; if the query has any total, it groups by it.</summary>
     Group,
     Sum,
     Average,
     Min,
     Max,
-    /// <summary>Cuántas filas (o cuántas con pareja en un elemento de datos).</summary>
+    /// <summary>How many rows (or how many with a match in a data item).</summary>
     Count,
 }
 
-/// <summary>Los filtros de una consulta que se ponen al leerla desde el código (<see cref="IDataContext.Query{TRow}(Action{QueryFilters{TRow}})"/>).</summary>
+/// <summary>The filters set on a query when reading it from code (<see cref="IDataContext.Query{TRow}(Action{QueryFilters{TRow}})"/>).</summary>
 public sealed class QueryFilters<TRow> where TRow : QueryRow
 {
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
 
-    /// <summary>Lo puesto, por nombre de propiedad.</summary>
+    /// <summary>The filters set, by property name.</summary>
     public IReadOnlyDictionary<string, string> Values => _values;
 
     /// <summary>
-    /// Pone un filtro con la sintaxis de filtros (<c>"-CY..CY"</c>, <c>"C0001|C0002"</c>) en un campo de filtro
-    /// (<see cref="QueryBuilder{TRow}.FilterField{T, TValue}"/>, se aplica antes de agrupar) o en una columna (después).
+    /// Sets a filter in filter syntax (<c>"-CY..CY"</c>, <c>"C0001|C0002"</c>) on a filter field
+    /// (<see cref="QueryBuilder{TRow}.FilterField{T, TValue}"/>, applied before grouping) or on a column (after).
     /// </summary>
     public QueryFilters<TRow> Set<TValue>(Expression<Func<TRow, TValue>> field, string filter)
     {

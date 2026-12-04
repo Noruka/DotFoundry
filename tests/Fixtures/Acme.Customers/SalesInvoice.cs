@@ -6,11 +6,11 @@ using static DotFoundry.Globalization.Translations;
 namespace Acme.Customers;
 
 /// <summary>
-/// Una factura de venta: la tabla «hija» de la muestra. <c>CustomerNo</c> lleva <see cref="TableRelationAttribute"/>:
-/// la plataforma crea la clave foránea, la ficha ofrece un desplegable con
-/// búsqueda sobre los clientes y un número que no existe se rechaza al guardar.
+/// A sales invoice: the sample's "child" table. <c>CustomerNo</c> has <see cref="TableRelationAttribute"/>: the
+/// platform creates the foreign key, the card offers a drop-down with search over customers and a number that does
+/// not exist is rejected on save.
 /// </summary>
-// Pulsar el saldo de un cliente abre esta lista filtrada por él (DrillDownPage, 03/12/2026).
+// Clicking a customer's balance opens this list filtered by that customer (DrillDownPage).
 [Table("sales_invoice", DrillDownPage = typeof(SalesInvoiceList)), Caption("Sales Invoice")]
 public class SalesInvoice : TableEntity
 {
@@ -18,7 +18,7 @@ public class SalesInvoice : TableEntity
     [Field("no"), Caption("No.")]
     public string No { get; set; } = string.Empty;
 
-    // Relación con la clave primaria de Customer; DisplayField es lo que el desplegable muestra junto al número.
+    // Relation to Customer's primary key; DisplayField is what the drop-down shows next to the number.
     [MaxLength(20)]
     [Field("customer_no"), Caption("Customer No.")]
     [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name))]
@@ -33,7 +33,7 @@ public class SalesInvoice : TableEntity
     [Field("open"), Caption("Open")]
     public bool Open { get; set; } = true;
 
-    // Un campo calculado de tipo Lookup: el nombre del cliente, leído de su tabla en la misma consulta que trae la factura.
+    // A Lookup FlowField: the customer's name, read from its table in the same query that loads the invoice.
     [MaxLength(100)]
     [Field("customer_name"), Caption("Customer Name")]
     [FlowField(FlowMethod.Lookup, typeof(Customer), nameof(Customer.Name))]
@@ -54,8 +54,8 @@ public class SalesInvoice : TableEntity
 }
 
 /// <summary>
-/// Una factura nueva pregunta al estado de su cliente si admite facturas: el comportamiento lo da cada valor de
-/// <see cref="CustomerStatus"/> (también los que añaden otras extensiones), no un <c>switch</c> que habría que ampliar.
+/// A new invoice asks its customer's status whether invoicing is allowed: each <see cref="CustomerStatus"/> value
+/// provides the behavior (including values other extensions add), not a <c>switch</c> that would need extending.
 /// </summary>
 public class SalesInvoiceEvents
 {

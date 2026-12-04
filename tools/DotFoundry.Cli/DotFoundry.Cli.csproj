@@ -1,26 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Asistente de línea de órdenes del SDK (25/11/2026): `dotnet dotfoundry new` pregunta nombre, id, editor, versión y lo
-    demás de una extensión nueva y la crea con la plantilla dotfoundry-extension, que va dentro de la herramienta.
+    SDK command-line wizard: `dotnet dotfoundry new` asks for the name, id, publisher, version and other details of a new
+    extension and creates it from the dotfoundry-extension template, which ships inside the tool.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>DotFoundry.Cli</RootNamespace>
-    <Description>Herramienta del SDK: asistente que crea una extensión de DotFoundry preguntando sus datos (dotnet dotfoundry new).</Description>
-    <!-- El paquete de la herramienta es DotFoundry.Tool (libre en nuget.org el 25/11/2026), con la orden `dotnet dotfoundry`. -->
+    <Description>SDK tool: a wizard that creates a DotFoundry extension by asking for its details (dotnet dotfoundry new).</Description>
     <PackageId>DotFoundry.Tool</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
-    <!-- Con el prefijo dotnet- se invoca como `dotnet dotfoundry`, instalada como herramienta global o local. -->
+    <!-- The dotnet- prefix makes it run as `dotnet dotfoundry`, installed as a global or local tool. -->
     <ToolCommandName>dotnet-dotfoundry</ToolCommandName>
   </PropertyGroup>
   <ItemGroup>
-    <!-- `check` compila el modelo de una extensión con el compilador de la plataforma (03/12/2026). -->
+    <!-- `check` compiles an extension's model with the platform compiler. -->
     <ProjectReference Include="..\..\src\DotFoundry.Metadata\DotFoundry.Metadata.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- La plantilla viaja con la herramienta: el asistente y la plantilla son siempre de la misma versión. -->
+    <!-- The template ships with the tool so the wizard and the template always share a version. -->
     <None Include="..\..\templates\DotFoundry.Extension\**\*"
           Exclude="..\..\templates\DotFoundry.Extension\**\bin\**;..\..\templates\DotFoundry.Extension\**\obj\**"
           Link="templates\DotFoundry.Extension\%(RecursiveDir)%(Filename)%(Extension)"

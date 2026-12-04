@@ -1,6 +1,6 @@
-// Recorrido de los paneles laterales y las subpáginas: panel de filtros plegable a la
-// izquierda de una lista (sintaxis de filtros), FactBoxes plegables a la derecha que siguen a la fila seleccionada,
-// y un ListPart en la ficha enlazado por campos, desde el que un registro nuevo hereda el enlace. Crea sus propios datos.
+// Side panes and parts: a collapsible filter pane on the left of a list (filter syntax), collapsible FactBoxes on the
+// right that follow the selected row, and a ListPart on the card linked by fields, from which a new record inherits
+// the link. Creates its own data.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { showFilter } from './filterbox.mjs';
@@ -13,7 +13,7 @@ const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
 let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
@@ -29,11 +29,11 @@ await step('a customer to work with', async () => {
   await page.getByRole('button', { name: 'New' }).click();
   await layers().first().getByRole('heading', { name: 'New customer' }).waitFor();
   await page.waitForTimeout(300);
-  // Una ficha nueva no muestra FactBoxes ni subpáginas: no hay registro con el que enlazar.
+  // A new card shows no FactBoxes or parts: there is no record to link to.
   if (await layers().first().locator('[data-factbox-area]').count()) throw new Error('factboxes shown for a new row');
   await fillField(layers().first(), 'No', no);
   await page.getByText('Row created.').waitFor();
-  await fillField(layers().first(), 'Name', 'Partes y Filtros S.A.');
+  await fillField(layers().first(), 'Name', 'Parts and Filters Inc');
   await layers().first().locator('[data-save-state="saved"]').waitFor();
   await layers().first().getByRole('heading', { name: no }).waitFor();
 });
@@ -48,20 +48,20 @@ await step('card: factbox follows the record and the contacts part is empty', as
 await step('new contact from the part inherits the customer no. (in the address)', async () => {
   const layer = layers().first();
   await layer.locator('[data-part="Acme.Customers.CustomerContactsPart"]').getByRole('button', { name: 'New' }).click();
-  // La ficha nueva navega a su dirección con el enlace de la subpágina como filtro: /customer-contacts/new?CustomerNo=…
+  // The new card navigates to its address with the part's link as a filter: /customer-contacts/new?CustomerNo=…
   await page.waitForURL(new RegExp('/new\\?CustomerNo=' + no + '$'));
   const contact = layers().first();
   await contact.getByRole('heading', { name: 'New customer contact' }).waitFor();
   await page.waitForTimeout(300);
   const inherited = await contact.locator('#field-CustomerNo').inputValue();
   if (inherited !== no) throw new Error('CustomerNo not inherited: ' + JSON.stringify(inherited));
-  // La clave del contacto (cliente + nombre) se completa al salir de Name: ahí se inserta.
+  // The contact key (customer + name) is complete when leaving Name, which inserts it.
   await fillField(contact, 'Name', 'Ana Contacto');
   await contact.getByRole('heading', { name: 'New customer contact' }).waitFor({ state: 'detached' });
   await fillField(contact, 'Email', 'ana@example.com');
   await contact.locator('[data-save-state="saved"]').waitFor();
   await contact.getByRole('button', { name: 'Back', exact: true }).click();
-  // Atrás vuelve a la ficha del cliente, cuya subpágina muestra el contacto.
+  // Back returns to the customer card, whose part shows the contact.
   await page.waitForURL(new RegExp('/customers/' + no + '$'));
   await layers().first().locator('[data-part="Acme.Customers.CustomerContactsPart"]').getByText('Ana Contacto').waitFor();
 });
@@ -72,7 +72,7 @@ await step('card: a subpage folds and unfolds, its list is not loaded while fold
   await part.locator('[data-action="fold"]').click();
   await part.getByText('Ana Contacto').waitFor({ state: 'detached' });
   if (await part.locator('tbody').count()) throw new Error('the list of a folded subpage is still mounted');
-  // Pulsar en el título de la cabecera (no en el icono) también despliega: toda la cabecera pliega.
+  // Clicking the header title (not the icon) also expands it: the whole header toggles.
   await part.locator('[data-action="fold"]').locator('xpath=ancestor::*[contains(@class,"cursor-pointer")][1]').click({ position: { x: 24, y: 16 } });
   await part.getByText('Ana Contacto').waitFor();
 });
@@ -96,7 +96,7 @@ await step('list: filter pane with filter syntax filters the grid and the column
   await page.getByText('Filtered').waitFor();
   await page.locator('tbody tr').filter({ hasText: no }).waitFor();
   await page.getByRole('button', { name: /Filters \(1\)/ }).waitFor();
-  // Una sintaxis que no se entiende se señala y no filtra.
+  // Unparseable syntax is flagged and does not filter.
   await showFilter(page, 'CreditLimit');
   const c = page.locator('#filter-CreditLimit');
   await c.fill('abc'); await c.press('Enter');

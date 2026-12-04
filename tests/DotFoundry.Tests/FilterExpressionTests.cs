@@ -11,7 +11,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>La sintaxis de filtros: el analizador, las fórmulas de fecha y los comodines.</summary>
+/// <summary>The filter syntax: the parser, date formulas and wildcards.</summary>
 public class FilterExpressionTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
@@ -114,7 +114,9 @@ public class FilterExpressionTests
     }
 }
 
-/// <summary>Los filtros con la sintaxis de filtros en consultas reales y en los campos calculados (FlowFilter con filtros, fechas relativas y campos FlowFilter).</summary>
+/// <summary>
+/// Filter syntax in real queries and in FlowFields (FlowFilter with filters, relative dates and FlowFilter fields).
+/// </summary>
 public class FilterQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
@@ -256,14 +258,14 @@ public class FilterQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal([1, 1], all.Select(a => Get(a, "Overdue")));
         Assert.Equal([60m, 90m], all.Select(a => Get(a, "AmountInPeriod")));
 
-        // «Filter totals by»: el filtro del campo FlowFilter cambia los totales, no las filas.
+        // "Filter totals by": the FlowFilter field's filter changes the totals, not the rows.
         var october = await Accounts(ListFilter.Of("DateFilter", "-CM..CM"));
         Assert.Equal(2, october.Count);
         Assert.Equal([30m, 40m], october.Select(a => Get(a, "AmountInPeriod")));
         var single = await Accounts(new ListFilter("DateFilter", ListOperator.Equals, new DateOnly(2026, 10, 14)));
         Assert.Equal([0m, 40m], single.Select(a => Get(a, "AmountInPeriod")));
 
-        // Y se puede filtrar por el campo calculado con la misma sintaxis.
+        // And the FlowField can be filtered with the same syntax.
         var busy = await Accounts(ListFilter.Of("OpenTickets", ">1"));
         Assert.Equal(["A1"], busy.Select(a => Get(a, "No")));
     }
@@ -286,7 +288,7 @@ public class FilterQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal(1, await data.CueAsync(model.Widgets.Single(w => w.ClrType.Name == "BusyAccounts")));
         Assert.Equal(["Alpha", "Beta"], (await data.ChartAsync(model.Widgets.Single(w => w.ClrType.Name == "BusyByName"))).Select(g => g.Key).Order());
 
-        // «Seleccionar todo» con la lista filtrada por un campo calculado: la acción recibe esas filas.
+        // "Select all" with the list filtered by a FlowField: the action receives those rows.
         var list = model.Pages.Single(p => p.Table == account);
         var runner = new PageActionRunner(new Factory(pg, model), new DevelopmentUser(), new AllowAllActions(), new FakeTimeProvider(Now));
         await runner.RunAsync(list, list.FindAction("Rename")!, new ActionTarget([ListFilter.Of("OpenTickets", ">1")], 1));

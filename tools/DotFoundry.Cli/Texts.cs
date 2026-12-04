@@ -3,8 +3,8 @@ using System.Globalization;
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Textos de la consola. Como en la plataforma, el texto en inglés es la clave; con la cultura de la interfaz en español
-/// (<c>LANG=es_ES.UTF-8</c>, o Windows en español) sale su traducción. Lo que no está aquí sale en inglés.
+/// Console texts. As in the platform, the English text is the key; with a Spanish UI culture (<c>LANG=es_ES.UTF-8</c>,
+/// or Windows in Spanish) the translation is shown. Texts not listed here stay in English.
 /// </summary>
 public static class Texts
 {
@@ -65,13 +65,13 @@ public static class Texts
 
     private static bool IsSpanish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";
 
-    /// <summary>El texto traducido, con <c>{0}</c>… sustituidos por los argumentos.</summary>
+    /// <summary>The translated text, with <c>{0}</c>… replaced by the arguments.</summary>
     public static string T(string text, params object?[] args)
     {
         var translated = IsSpanish && Spanish.TryGetValue(text, out var es) ? es : text;
         return args.Length == 0 ? translated : string.Format(CultureInfo.CurrentCulture, translated, args);
     }
 
-    /// <summary>Los textos que tienen traducción (para las pruebas).</summary>
+    /// <summary>The texts that have a translation (for tests).</summary>
     public static IReadOnlyCollection<string> Keys => Spanish.Keys;
 }

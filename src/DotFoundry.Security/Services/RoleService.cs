@@ -6,10 +6,12 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Security.Services;
 
-/// <summary>Un rol con los códigos de sus conjuntos de permisos, para la pantalla de roles.</summary>
+/// <summary>A role with the codes of its permission sets, for the roles screen.</summary>
 public sealed record RoleSummary(Guid Id, string Name, string? Description, bool IsSystem, IReadOnlyList<string> PermissionSets, int Users, int Clients, string? CustomerCode = null);
 
-/// <summary>Alta, edición y borrado de roles y de sus conjuntos de permisos (página «Roles», <c>PlatformRoleList</c>).</summary>
+/// <summary>
+/// Creates, edits and deletes roles and their permission sets ("Roles" page, <c>PlatformRoleList</c>).
+/// </summary>
 public sealed class RoleService(SecurityDbContext db, RoleManager<AppRole> roles, UserManager<AppUser> users, PermissionCache cache)
 {
     public async Task<List<RoleSummary>> ListAsync(CancellationToken cancellationToken = default)
@@ -30,7 +32,9 @@ public sealed class RoleService(SecurityDbContext db, RoleManager<AppRole> roles
     public Task<List<AppRole>> AllAsync(CancellationToken cancellationToken = default)
         => db.Roles.AsNoTracking().OrderBy(r => r.Name).ToListAsync(cancellationToken);
 
-    /// <summary>Crea o cambia un rol; uno nuevo puede ser de una organización (<paramref name="customerCode"/>, 26/11/2026).</summary>
+    /// <summary>
+    /// Creates or changes a role; a new one can belong to an organization (<paramref name="customerCode"/>).
+    /// </summary>
     public async Task<AppRole> SaveAsync(Guid? id, string name, string? description, IReadOnlyCollection<Guid> permissionSetIds, CancellationToken cancellationToken = default,
         string? customerCode = null)
     {
@@ -67,7 +71,7 @@ public sealed class RoleService(SecurityDbContext db, RoleManager<AppRole> roles
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (role is null) return;
         if (role.IsSystem) throw new PlatformException(T("The system role '{0}' cannot be deleted.", role.Name));
-        // Quien lo tenía pierde sus permisos pero conserva la sesión: se renueva su sello para que la cookie se reevalúe.
+        // Holders lose their permissions but keep their session: renew their stamp so the cookie is re-evaluated.
         foreach (var user in await users.GetUsersInRoleAsync(role.Name!))
             await users.UpdateSecurityStampAsync(user);
         Check(await roles.DeleteAsync(role));

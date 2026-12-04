@@ -3,9 +3,9 @@
 @inject DrillDowns DrillDowns
 
 @*
-    Un valor de solo lectura que, si es un campo calculado sobre otra tabla, se pinta como enlace (drill-down, 03/12/2026):
-    pulsarlo abre la lista de la tabla origen filtrada por los filtros del cálculo. El contenedor corta el clic para que en
-    una celda no seleccione ni abra la fila. Sin drill-down (o sin permiso), el valor de siempre con FieldValue.
+    A read-only value that, if it is a field calculated over another table, renders as a drill-down link: clicking it
+    opens the source table's list filtered by the calculation's filters. The container stops the click so that in a
+    cell it does not select or open the row. Without drill-down (or permission), the plain value via FieldValue.
 *@
 @if (Links && Entity is not null && DrillDowns.Target(Field) is not null)
 {
@@ -27,9 +27,9 @@ else
     [Parameter] public bool Compact { get; set; }
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public string? FileName { get; set; }
-    /// <summary>Los «Filter totals by» de la lista, que el cálculo y su drill-down usan.</summary>
+    /// <summary>The list's "Filter totals by", used by the calculation and its drill-down.</summary>
     [Parameter] public FlowScope? Scope { get; set; }
-    /// <summary>Sin enlace (en el diálogo de un lookup, navegar sacaría al usuario de la ficha).</summary>
+    /// <summary>No link (in a lookup dialog, navigating would take the user away from the card).</summary>
     [Parameter] public bool Links { get; set; } = true;
 
     private void Open()

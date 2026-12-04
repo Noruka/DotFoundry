@@ -5,7 +5,7 @@
   "identity": "DotFoundry.Extension",
   "name": "DotFoundry extension",
   "shortName": "dotfoundry-extension",
-  "description": "Una extensión de DotFoundry: dos tablas relacionadas con un campo calculado, sus listas y sus fichas (--sample false para empezar vacía). dotnet pack produce el .nupkg que se sube en Extensions; con su proyecto de pruebas sobre DotFoundry.Testing (--tests false para quitarlo). El asistente dotnet dotfoundry new pregunta todo esto.",
+  "description": "A DotFoundry extension: two related tables with a calculated field, their lists and cards (--sample false to start empty). dotnet pack produces the .nupkg you upload in Extensions. Includes a test project on DotFoundry.Testing (--tests false to leave it out). The dotnet dotfoundry new wizard asks for all of this.",
   "tags": { "language": "C#", "type": "project" },
   "sourceName": "Acme.Template",
   "preferNameDirectory": true,
@@ -14,7 +14,7 @@
       "type": "parameter",
       "datatype": "string",
       "defaultValue": "",
-      "description": "Id de la extensión y del paquete (minúsculas). Por defecto, el nombre en minúsculas."
+      "description": "Extension and package id (lowercase). Defaults to the name in lowercase."
     },
     "defaultId": {
       "type": "generated",
@@ -31,7 +31,7 @@
       "type": "parameter",
       "datatype": "string",
       "defaultValue": "",
-      "description": "Nombre visible de la extensión. Por defecto, el nombre del proyecto."
+      "description": "Display name of the extension. Defaults to the project name."
     },
     "extensionName": {
       "type": "generated",
@@ -43,7 +43,7 @@
       "type": "parameter",
       "datatype": "string",
       "defaultValue": "",
-      "description": "Editor de la extensión (Authors del paquete). Por defecto, la primera parte del nombre (Acme en Acme.Sales)."
+      "description": "Publisher of the extension (package Authors). Defaults to the first part of the name (Acme in Acme.Sales)."
     },
     "defaultPublisher": {
       "type": "generated",
@@ -63,34 +63,34 @@
       "type": "parameter",
       "datatype": "string",
       "defaultValue": "1.0.0",
-      "description": "Versión de la extensión (mayor.menor.revisión).",
+      "description": "Extension version (major.minor.patch).",
       "replaces": "EXTENSION_VERSION"
     },
     "description": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "Extensión de DotFoundry.",
-      "description": "Descripción del paquete.",
+      "defaultValue": "A DotFoundry extension.",
+      "description": "Package description.",
       "replaces": "EXTENSION_DESCRIPTION"
     },
     "dotfoundryVersion": {
       "type": "parameter",
       "datatype": "string",
       "defaultValue": "0.1.0",
-      "description": "Versión del paquete DotFoundry.Sdk que se referencia.",
+      "description": "Version of the referenced DotFoundry.Sdk package.",
       "replaces": "DOTFOUNDRY_VERSION"
     },
     "sample": {
       "type": "parameter",
       "datatype": "bool",
       "defaultValue": "true",
-      "description": "Añade las tablas y páginas de ejemplo (productos y categorías). Con false, la extensión empieza vacía."
+      "description": "Adds the sample tables and pages (items and categories). With false, the extension starts empty."
     },
     "tests": {
       "type": "parameter",
       "datatype": "bool",
       "defaultValue": "true",
-      "description": "Añade el proyecto de pruebas (DotFoundry.Testing + xUnit v3) en la carpeta <nombre>.Tests."
+      "description": "Adds the test project (DotFoundry.Testing + xUnit v3) in the <name>.Tests folder."
     }
   },
   "sources": [

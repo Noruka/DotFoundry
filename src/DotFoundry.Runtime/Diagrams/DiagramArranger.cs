@@ -2,24 +2,20 @@ using DotFoundry.Pages;
 
 namespace DotFoundry.Runtime.Diagrams;
 
-/// <summary>Un punto del lienzo del diagrama, en píxeles sin zoom.</summary>
+/// <summary>A point on the diagram canvas, in unzoomed pixels.</summary>
 public readonly record struct DiagramPoint(double X, double Y);
 
 /// <summary>
-/// Coloca los nodos de un diagrama que no tienen posición guardada: en capas de izquierda a derecha siguiendo los enlaces
-/// (<see cref="DiagramArrangement.Layered"/>) o en una rejilla por el orden de lectura (<see cref="DiagramArrangement.Grid"/>).
-/// Es C# puro, sin UI, para poder probarlo.
-/// </summary>
-/// <summary>
-/// Con qué tamaño se cuenta cada nodo y cuánto se separan, y en qué sentido avanzan las capas. Sale de la declaración de la
-/// página (<see cref="DiagramCanvasLayout"/>, <see cref="DiagramNodeLayout"/>); el nodo real puede ser algo mayor o menor.
+/// How large each node is assumed to be, how far apart nodes are, and which way layers advance. Derived from the page
+/// declaration (<see cref="DiagramCanvasLayout"/>, <see cref="DiagramNodeLayout"/>); the actual node may be slightly larger
+/// or smaller.
 /// </summary>
 public sealed record DiagramSpacing(double NodeWidth, double NodeHeight, double NodeGap, double LayerGap, DiagramDirection Direction)
 {
-    /// <summary>La separación por defecto de una página que no dice nada: nodo normal con tres líneas, de izquierda a derecha.</summary>
+    /// <summary>The default spacing for a page that declares nothing: a normal node with three lines, left to right.</summary>
     public static DiagramSpacing Default { get; } = new(256, 112, DiagramDefaults.NodeGap, DiagramDefaults.LayerGap, DiagramDirection.LeftToRight);
 
-    /// <summary>La separación que pide una página: anchura por el tamaño del nodo y altura por las líneas que muestra.</summary>
+    /// <summary>The spacing a page asks for: width from the node size and height from the lines it shows.</summary>
     public static DiagramSpacing For(DiagramLayout diagram)
     {
         var width = diagram.Node.Size switch { DiagramNodeSize.Compact => 192, DiagramNodeSize.Wide => 320, _ => 256 };
@@ -29,12 +25,17 @@ public sealed record DiagramSpacing(double NodeWidth, double NodeHeight, double 
     }
 }
 
+/// <summary>
+/// Places diagram nodes that have no saved position: in layers left to right following the links
+/// (<see cref="DiagramArrangement.Layered"/>) or in a grid in reading order (<see cref="DiagramArrangement.Grid"/>).
+/// Pure C#, without UI, so it can be tested.
+/// </summary>
 public static class DiagramArranger
 {
     /// <summary>
-    /// Una posición para cada nodo, en el orden dado. Con <see cref="DiagramArrangement.Layered"/>, la capa de un nodo es la
-    /// longitud del camino más largo que llega a él desde un nodo sin enlaces de entrada; los ciclos se cortan por el orden de
-    /// lectura, y sin enlaces se cae en la rejilla.
+    /// One position per node, in the given order. With <see cref="DiagramArrangement.Layered"/>, a node's layer is the length
+    /// of the longest path reaching it from a node without incoming links; cycles are broken in reading order, and without
+    /// links it falls back to the grid.
     /// </summary>
     public static IReadOnlyDictionary<Guid, DiagramPoint> Arrange(IReadOnlyList<Guid> nodes, IReadOnlyList<(Guid From, Guid To)> links, DiagramArrangement arrangement, DiagramSpacing? spacing = null)
     {
@@ -54,7 +55,7 @@ public static class DiagramArranger
             incoming[to]++;
         }
 
-        // Orden topológico (Kahn) por el orden de lectura; lo que queda en un ciclo entra después, también por ese orden.
+        // Topological order (Kahn) in reading order; whatever remains in a cycle goes after, also in that order.
         var layer = nodes.ToDictionary(n => n, _ => 0);
         var remaining = new Dictionary<Guid, int>(incoming);
         var ready = new SortedSet<int>(nodes.Where(n => remaining[n] == 0).Select(n => index[n]));
@@ -63,7 +64,7 @@ public static class DiagramArranger
         {
             if (ready.Count == 0)
             {
-                // Ciclo: se corta por el primer nodo pendiente en orden de lectura.
+                // Cycle: break it at the first pending node in reading order.
                 var next = nodes.First(n => !visited.Contains(n));
                 ready.Add(index[next]);
             }
@@ -78,7 +79,7 @@ public static class DiagramArranger
             }
         }
 
-        // Cada capa es una columna (de izquierda a derecha) o una fila (de arriba abajo); las capas se centran entre sí.
+        // Each layer is a column (left to right) or a row (top to bottom); layers are centered relative to each other.
         var result = new Dictionary<Guid, DiagramPoint>();
         var groups = nodes.GroupBy(n => layer[n]).OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
         var largest = groups.Max(g => g.Count);
@@ -91,14 +92,14 @@ public static class DiagramArranger
         return result;
     }
 
-    /// <summary>La posición de un nodo en la capa <paramref name="depth"/> y el puesto <paramref name="slot"/> dentro de ella.</summary>
+    /// <summary>The position of a node in layer <paramref name="depth"/> at slot <paramref name="slot"/> within it.</summary>
     private static DiagramPoint Place(DiagramSpacing spacing, double depth, double slot) => spacing.Direction == DiagramDirection.TopToBottom
         ? new DiagramPoint(slot * (spacing.NodeWidth + spacing.NodeGap), depth * (spacing.NodeHeight + spacing.LayerGap))
         : new DiagramPoint(depth * (spacing.NodeWidth + spacing.LayerGap), slot * (spacing.NodeHeight + spacing.NodeGap));
 
     private static Dictionary<Guid, DiagramPoint> Grid(IReadOnlyList<Guid> nodes, DiagramSpacing spacing)
     {
-        // En rejilla las dos separaciones son las de los nodos; se llena por filas en el sentido de lectura.
+        // In a grid both gaps are the node gaps; it fills by rows in reading direction.
         var columns = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(nodes.Count)));
         var result = new Dictionary<Guid, DiagramPoint>();
         for (var i = 0; i < nodes.Count; i++)

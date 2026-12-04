@@ -15,17 +15,18 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Email;
 
-/// <summary>Lo que hizo una pasada de la bandeja en un entorno.</summary>
+/// <summary>What one outbox pass did in an environment.</summary>
 public sealed record EmailDispatchResult(int Sent, int Retried, int Failed);
 
 /// <summary>
-/// El envío de la bandeja de salida (03/12/2026): cada <see cref="EmailOptions.Interval"/>, y enseguida cuando se confirma un
-/// correo nuevo (<see cref="Wake"/>), recorre los entornos y envía lo encolado cuyo momento llegó. Los toma con
-/// <c>FOR UPDATE SKIP LOCKED</c> y los pasa a <see cref="EmailStatus.Sending"/> en una transacción corta, así dos instancias del
-/// host no envían el mismo; respeta el máximo por minuto de cada buzón y deja en la cola, sin gastar intentos, los de un buzón
-/// deshabilitado. Un fallo temporal vuelve a la cola con espera creciente (<see cref="EmailRetries"/>) hasta los intentos de
-/// <see cref="EmailSetup"/>; uno definitivo lo da por fallido. Un correo que se quedó en envío (el proceso cayó) vuelve a la
-/// cola pasado <see cref="EmailOptions.StuckAfter"/>: en el peor caso sale dos veces, mejor que perderlo.
+/// Sends the outbox: every <see cref="EmailOptions.Interval"/>, and right away when a new email is committed
+/// (<see cref="Wake"/>), it goes through the environments and sends queued emails whose time has come. It takes them with
+/// <c>FOR UPDATE SKIP LOCKED</c> and moves them to <see cref="EmailStatus.Sending"/> in a short transaction, so two host
+/// instances never send the same one; it honors each account's per-minute maximum and leaves emails of a disabled account
+/// in the queue without spending attempts. A transient failure goes back to the queue with increasing delay
+/// (<see cref="EmailRetries"/>) up to the attempts in <see cref="EmailSetup"/>; a permanent one marks it as failed. An
+/// email stuck in sending (the process crashed) goes back to the queue after <see cref="EmailOptions.StuckAfter"/>: in the
+/// worst case it is sent twice, which is better than losing it.
 /// </summary>
 public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeFactory scopes, EmailOptions options, IEnumerable<IEmailConnector> connectors,
     IBlobStore blobs, TimeProvider time, ILogger<EmailDispatcher> logger) : BackgroundService
@@ -33,7 +34,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly Dictionary<EmailConnector, IEmailConnector> _connectors = connectors.ToDictionary(c => c.Kind);
 
-    /// <summary>Despierta el envío (un correo nuevo se confirmó): no espera a la siguiente pasada.</summary>
+    /// <summary>Wakes the sender (a new email was committed): it does not wait for the next pass.</summary>
     public void Wake()
     {
         try { if (_wake.CurrentCount == 0) _wake.Release(); }
@@ -63,7 +64,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         }
     }
 
-    /// <summary>Una pasada por todos los entornos.</summary>
+    /// <summary>One pass over all environments.</summary>
     public async Task<EmailDispatchResult> RunOnceAsync(CancellationToken cancellationToken = default)
     {
         var total = new EmailDispatchResult(0, 0, 0);
@@ -82,7 +83,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         return total;
     }
 
-    /// <summary>Una pasada por la bandeja de un entorno: recupera los atascados, toma lo que toca y lo envía.</summary>
+    /// <summary>One pass over an environment's outbox: recovers stuck emails, takes the due ones and sends them.</summary>
     public async Task<EmailDispatchResult> RunAsync(EnvironmentRuntime environment, CancellationToken cancellationToken = default)
     {
         await using var scope = environment.CreateScope(scopes);
@@ -93,7 +94,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         {
             if (context.Metadata.FindTable(typeof(EmailOutboxEntry)) is null) return new(0, 0, 0);
             var now = time.GetUtcNow();
-            // Nada encolado ni atascado (lo normal): ni transacción.
+            // Nothing queued or stuck (the usual case): not even a transaction.
             var stuckBefore = now - options.StuckAfter;
             if (!await context.Set<EmailOutboxEntry>().AnyAsync(e => e.Status == EmailStatus.Queued && e.NextAttemptAt <= now
                     || e.Status == EmailStatus.Sending && e.SendingSince < stuckBefore, cancellationToken))
@@ -120,7 +121,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
 
     private sealed record Outcome(string? MessageId, string? Error, bool Transient);
 
-    /// <summary>Vuelve a la cola lo atascado y pasa a «Sending» lo que toca, sin pasar del máximo por minuto de cada buzón.</summary>
+    /// <summary>Requeues stuck emails and moves due ones to "Sending", without exceeding each account's per-minute maximum.</summary>
     private async Task<List<EmailOutboxEntry>> ClaimAsync(PlatformDbContext context, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -162,7 +163,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         return claimed;
     }
 
-    /// <summary>Envía un correo ya tomado; nunca lanza salvo cancelación: el fallo va en el resultado.</summary>
+    /// <summary>Sends an email already taken; never throws except on cancellation: the failure goes in the result.</summary>
     private async Task<Outcome> SendAsync(IDbContextFactory<PlatformDbContext> factory, string database, EmailOutboxEntry entry, CancellationToken cancellationToken)
     {
         try
@@ -203,12 +204,12 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         }
     }
 
-    /// <summary>El conector del buzón.</summary>
+    /// <summary>The account's connector.</summary>
     public IEmailConnector ConnectorOf(EmailAccount account)
         => _connectors.TryGetValue(account.Connector, out var connector) ? connector
             : throw new EmailException(EmailErrors.AccountMisconfigured, T("The email account {0} uses a connector this platform does not have.", account.Code));
 
-    /// <summary>El correo de la bandeja listo para el conector: remitente del buzón y direcciones ya guardadas.</summary>
+    /// <summary>The outbox email ready for the connector: the account's sender and the stored addresses.</summary>
     public OutgoingEmail Build(EmailAccount account, EmailOutboxEntry entry, IReadOnlyList<EmailOutboxAttachment> attachments, string database)
     {
         if (!EmailAddresses.IsValid(account.FromAddress))
@@ -223,7 +224,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
                     ?? throw new EmailSendException(T("The attachment {0} is missing from the storage.", a.FileName), transient: false)))]);
     }
 
-    /// <summary>Apunta el resultado (y publica el evento) en la empresa del correo, como el sistema. Devuelve el estado nuevo.</summary>
+    /// <summary>Records the result (and publishes the event) in the email's company, as the system. Returns the new status.</summary>
     private async Task<EmailStatus> RecordAsync(EnvironmentRuntime environment, int entryNo, string? company, Outcome outcome, int maxAttempts, CancellationToken cancellationToken)
     {
         await using var scope = environment.CreateScope(scopes, company);
@@ -257,13 +258,13 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         }
         catch (Exception ex) when (saved is not null && ex is not OperationCanceledException)
         {
-            // Un suscriptor que falla no deshace el envío: el correo ya salió (o ya falló). Se apunta y se guarda solo el estado.
+            // A failing subscriber does not undo the send: the email already went out (or already failed). Log it and save only the status.
             logger.LogError(ex, "A subscriber failed after email {Entry} was {Status}.", entryNo, saved.Status);
             return await RecordWithoutEventsAsync(factory, entryNo, saved, cancellationToken);
         }
     }
 
-    /// <summary>El estado tras un intento: enviado, a la cola con espera creciente (temporal, quedan intentos) o fallido.</summary>
+    /// <summary>The status after an attempt: sent, requeued with increasing delay (transient, attempts left) or failed.</summary>
     public static void Apply(EmailOutboxEntry entry, (string? MessageId, string? Error, bool Transient) outcome, int maxAttempts, DateTimeOffset now)
         => Apply(entry, new Outcome(outcome.MessageId, outcome.Error, outcome.Transient), maxAttempts, now);
 
@@ -293,7 +294,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         }
     }
 
-    /// <summary>Tras un suscriptor que falló, guarda solo el estado del correo, en una transacción nueva.</summary>
+    /// <summary>After a failed subscriber, saves only the email's status, in a new transaction.</summary>
     private static async Task<EmailStatus> RecordWithoutEventsAsync(IDbContextFactory<PlatformDbContext> factory, int entryNo, EmailOutboxEntry values, CancellationToken cancellationToken)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);

@@ -2,10 +2,10 @@ using System.Reflection;
 
 namespace DotFoundry.Cli;
 
-/// <summary>Las órdenes de <c>dotnet dotfoundry</c>: <c>new</c> (el asistente), <c>--help</c> y <c>--version</c>.</summary>
+/// <summary>The <c>dotnet dotfoundry</c> commands: <c>new</c> (the wizard), <c>check</c>, <c>--help</c> and <c>--version</c>.</summary>
 public static class DotFoundryCli
 {
-    /// <summary>La versión de la herramienta, que es la de los paquetes de DotFoundry con los que sale (<c>DotFoundryVersion</c>).</summary>
+    /// <summary>The tool version, which matches the DotFoundry packages it ships with (<c>DotFoundryVersion</c>).</summary>
     public static string Version
     {
         get
@@ -15,7 +15,7 @@ public static class DotFoundryCli
         }
     }
 
-    /// <summary>Ejecuta la orden. Devuelve 0 si fue bien, 1 si falló o se canceló y 2 si los argumentos están mal.</summary>
+    /// <summary>Runs the command. Returns 0 on success, 1 on failure or cancellation, and 2 for invalid arguments.</summary>
     public static async Task<int> RunAsync(string[] args, TextReader input, TextWriter output, TextWriter error, bool interactive,
         CancellationToken cancellationToken = default)
     {

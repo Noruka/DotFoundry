@@ -8,10 +8,10 @@ using OpenIddict.EntityFrameworkCore.Models;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Los tokens de los clientes M2M duran diez minutos y, mientras valen, se contrastan con el cliente (auditoría S-13,
-/// 03/12/2026): el token lleva la marca de concurrencia del cliente (<see cref="StampClaim"/>), que cambia al regenerar el
-/// secreto, al cambiar sus roles o entornos, y desaparece al borrarlo. Una marca distinta deja el token sin valor con
-/// <c>DF0394</c>. La comprobación se recuerda 30 segundos por cliente y <see cref="ApiClientService"/> la olvida al cambiarlo.
+/// M2M client tokens last ten minutes and, while valid, are checked against the client: the token carries the client's
+/// concurrency stamp (<see cref="StampClaim"/>), which changes when the secret is regenerated or its roles or
+/// environments change, and disappears when the client is deleted. A different stamp invalidates the token with
+/// <c>DF0394</c>. The check is cached for 30 seconds per client and <see cref="ApiClientService"/> clears it on change.
 /// </summary>
 public sealed class ActiveApiClients(IServiceScopeFactory scopes)
 {
@@ -19,10 +19,10 @@ public sealed class ActiveApiClients(IServiceScopeFactory scopes)
     private static readonly TimeSpan Remember = TimeSpan.FromSeconds(30);
     private readonly ConcurrentDictionary<string, (string? Stamp, DateTime CheckedAt)> _stamps = new(StringComparer.Ordinal);
 
-    /// <summary>La marca de un cliente tal como está ahora.</summary>
+    /// <summary>A client's current stamp.</summary>
     public static string? StampOf(object application) => (application as OpenIddictEntityFrameworkCoreApplication<Guid>)?.ConcurrencyToken;
 
-    /// <summary>Si el token de este cliente (por su id de aplicación) con esta marca sigue valiendo.</summary>
+    /// <summary>Whether the token of this client (by application id) with this stamp is still valid.</summary>
     public async Task<bool> IsActiveAsync(string applicationId, string? stamp, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(stamp)) return false;
@@ -36,11 +36,11 @@ public sealed class ActiveApiClients(IServiceScopeFactory scopes)
         return string.Equals(known.Stamp, stamp, StringComparison.Ordinal);
     }
 
-    /// <summary>Olvida lo comprobado de un cliente que acaba de cambiar o borrarse.</summary>
+    /// <summary>Clears the cached check of a client that was just changed or deleted.</summary>
     public void Forget(Guid applicationId) => _stamps.TryRemove(applicationId.ToString(), out _);
 }
 
-/// <summary>Requisito de la política de la API: el cliente del token existe y no ha cambiado desde que se emitió.</summary>
+/// <summary>API policy requirement: the token's client exists and has not changed since the token was issued.</summary>
 public sealed class ActiveApiClientRequirement : IAuthorizationRequirement;
 
 public sealed class ActiveApiClientHandler(ActiveApiClients clients, ILogger<ActiveApiClientHandler> logger) : AuthorizationHandler<ActiveApiClientRequirement>

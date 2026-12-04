@@ -7,10 +7,9 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// Transacciones (03/12/2026, punto 2.6 del repaso): DF0192 avisa de <c>IDataContext.CommitAsync</c> dentro de un gancho de
-/// tabla (<c>OnInsertAsync</c>…) o de un suscriptor de evento de tabla, donde la plataforma lo niega al ejecutar; DF0193 avisa
-/// de <c>ForUpdate()</c> seguido de un agregado (<c>Count</c>, <c>Sum</c>, <c>Any</c>, <c>GroupBy</c>, <c>Distinct</c>…), que
-/// PostgreSQL no bloquea.
+/// Transactions: DF0192 warns about <c>IDataContext.CommitAsync</c> inside a table hook (<c>OnInsertAsync</c>…) or a
+/// table event subscriber, where the platform refuses it at run time; DF0193 warns about <c>ForUpdate()</c> followed by an
+/// aggregate (<c>Count</c>, <c>Sum</c>, <c>Any</c>, <c>GroupBy</c>, <c>Distinct</c>…), which PostgreSQL does not lock.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TransactionAnalyzer : DiagnosticAnalyzer
@@ -62,10 +61,10 @@ public sealed class TransactionAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(ForUpdateOnAggregate, invocation.Syntax.GetLocation(), method.Name.Replace("Async", "")));
     }
 
-    /// <summary>El gancho o suscriptor que guarda, para el mensaje; null si el método no es uno de ellos.</summary>
+    /// <summary>The saving hook or subscriber, for the message; null if the method is neither.</summary>
     private static string? SavingContext(IMethodSymbol method, INamedTypeSymbol? entity, INamedTypeSymbol? subscriber, INamedTypeSymbol? tableEvent)
     {
-        // Una lambda o función local dentro del método: cuenta el método que la contiene.
+        // A lambda or local function inside the method counts as the containing method.
         while (method.MethodKind is MethodKind.AnonymousFunction or MethodKind.LocalFunction && method.ContainingSymbol is IMethodSymbol outer)
             method = outer;
         if (entity is not null && method.IsOverride && Hooks.Contains(method.Name))
@@ -83,7 +82,7 @@ public sealed class TransactionAnalyzer : DiagnosticAnalyzer
         return null;
     }
 
-    /// <summary>Si la consulta pasa por <c>ForUpdate()</c> en su cadena de métodos.</summary>
+    /// <summary>Whether the query goes through <c>ForUpdate()</c> in its method chain.</summary>
     private static bool Locked(IOperation? value, INamedTypeSymbol locking)
     {
         while (value is not null)

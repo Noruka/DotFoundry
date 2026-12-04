@@ -8,9 +8,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Acceso a datos del código de extensión (Shiruka, 15/10/2026): las consultas de <see cref="IDataContext"/> ven los cambios
-/// pendientes (punto 16 del plan SaaS), lectura por clave y ganchos de tabla que consultan otras
-/// tablas (punto 10).
+/// Data access from extension code: <see cref="IDataContext"/> queries see pending changes, lookup by key, and table
+/// hooks that query other tables.
 /// </summary>
 public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -77,13 +76,13 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var context = pg.CreateContext(Model);
         await pg.Synchronizer(context).SynchronizeAsync();
         var schema = Table("Plan").Schema;
-#pragma warning disable EF1002 // el esquema sale de los metadatos de la prueba
+#pragma warning disable EF1002 // the schema comes from the test metadata
         await context.Database.ExecuteSqlRawAsync($"""delete from "{schema}".subscription; delete from "{schema}".tier_price; delete from "{schema}".plan;""");
 #pragma warning restore EF1002
         return context;
     }
 
-    // Llama a los métodos genéricos de IDataContext con un tipo que solo se conoce en tiempo de ejecución.
+    // Calls the generic IDataContext methods with a type known only at run time.
     private static IQueryable<TableEntity> Query(IDataContext data, string name)
         => (IQueryable<TableEntity>)typeof(IDataContext).GetMethod(nameof(IDataContext.Query), System.Type.EmptyTypes)!.MakeGenericMethod(Type(name)).Invoke(data, null)!;
 
@@ -113,16 +112,17 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             data.Add(New("Plan", ("Code", "STARTER"), ("Price", 10m)));
             data.Add(New("Plan", ("Code", "PRO"), ("Price", 50m)));
 
-            // Sin SaveChangesAsync: la consulta guarda lo pendiente antes de ejecutarse (síncrona y asíncrona).
+            // No SaveChangesAsync: the query saves pending work before running (sync and async).
             Assert.Equal(2, Query(data, "Plan").Count());
             var pro = await Query(data, "Plan").SingleAsync(p => EF.Property<string>(p, "Code") == "PRO");
             Table("Plan").Field("Active").SetValue(pro, false);
             Assert.Equal(1, await Query(data, "Plan").CountAsync(p => EF.Property<bool>(p, "Active")));
             Assert.Equal(["STARTER"], await Query(data, "Plan").Where(p => EF.Property<bool>(p, "Active")).Select(p => EF.Property<string>(p, "Code")).ToListAsync());
-            // Borrado pendiente también.
+            // Pending deletes too.
             data.Remove(pro);
             Assert.Equal(1, Query(data, "Plan").AsNoTracking().Count());
-            // Lo guardado así sigue en la transacción: sin completar el ámbito, nada llega a la base.
+            // What is saved this way stays in the transaction: without completing the scope, nothing reaches the
+            // database.
         }
         await using var check = pg.CreateContext(Model);
         Assert.Equal(0, await check.Query(Table("Plan")).CountAsync());
@@ -141,14 +141,14 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         await using var context = pg.CreateContext(Model);
         var data = context.Data;
         Assert.Equal(10m, Get(await GetAsync(data, "Plan", "STARTER"), "Price"));
-        // Clave compuesta, con el enumerado como texto o como valor.
+        // Composite key, with the enum as text or as a value.
         Assert.Equal(2m, Get((await FindAsync(data, "TierPrice", "Premium", "STARTER"))!, "Discount"));
         Assert.Null(await FindAsync(data, "TierPrice", "Basic", "STARTER"));
         Assert.Null(await FindAsync(data, "Plan", "GOLD"));
         var error = await Assert.ThrowsAsync<PlatformException>(() => GetAsync(data, "Plan", "GOLD"));
         Assert.Equal("The Plan does not exist. Identification fields and values: Code='GOLD'", error.Message);
         await Assert.ThrowsAsync<ArgumentException>(() => FindAsync(data, "TierPrice", "Basic"));
-        // Una fila añadida y aún sin escribir se encuentra sin consultar (la ve también un gancho durante el guardado).
+        // A row added but not yet written is found without querying (a hook also sees it during the save).
         var added = New("Plan", ("Code", "NEW"), ("Price", 1m));
         data.Add(added);
         Assert.Same(added, await FindAsync(data, "Plan", "NEW"));
@@ -168,30 +168,30 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var tables = new TableService(new Factory(pg, Model), TimeProvider.System);
         var subscriptions = Table("Subscription");
 
-        // OnInsertAsync lee el plan y el descuento del nivel.
+        // OnInsertAsync reads the plan and the tier discount.
         var basic = (await tables.SaveAsync(subscriptions, New("Subscription", ("PlanCode", "STARTER")), null)).Entity;
         Assert.Equal(10m, Get(basic, "Price"));
         var premium = (await tables.SaveAsync(subscriptions, New("Subscription", ("PlanCode", "STARTER"), ("Tier", Premium)), null)).Entity;
         Assert.Equal(7m, Get(premium, "Price"));
-        // Un plan que no existe da el error de Get; uno inactivo, el del gancho.
+        // A missing plan gives Get's error; an inactive one, the hook's.
         var missing = await Assert.ThrowsAsync<PlatformException>(() => tables.SaveAsync(subscriptions, New("Subscription", ("PlanCode", "GOLD")), null));
         Assert.Contains("The Plan does not exist", missing.Message);
         var inactive = await Assert.ThrowsAsync<FieldValidationException>(() => tables.SaveAsync(subscriptions, New("Subscription", ("PlanCode", "OLD")), null));
         Assert.Equal("PlanCode", inactive.FieldName);
 
-        // OnValidateAsync con un IDataContext; sin él, consultar es un error claro.
+        // OnValidateAsync with an IDataContext; without one, querying is a clear error.
         await using (var context = pg.CreateContext(Model))
         {
             var editing = New("Subscription");
             await EntityTools.ValidateAsync(editing, subscriptions.Field("PlanCode"), "OLD", context.Data);
             Assert.Equal(5m, Get(editing, "Price"));
             Assert.Throws<InvalidOperationException>(() => EntityTools.Validate(editing, subscriptions.Field("PlanCode"), "STARTER"));
-            Assert.Equal("OLD", Get(editing, "PlanCode"));   // el rechazo devuelve el valor anterior
+            Assert.Equal("OLD", Get(editing, "PlanCode"));   // the rejection restores the previous value
             Assert.True(EntityTools.ValidatesWithData(subscriptions.ClrType));
             Assert.False(EntityTools.ValidatesWithData(Table("Plan").ClrType));
         }
 
-        // OnDeleteAsync consulta el plan: con el plan activo no se borra.
+        // OnDeleteAsync queries the plan: with the plan active, the row is not deleted.
         var refused = await Assert.ThrowsAsync<PlatformException>(() => tables.DeleteAsync(subscriptions, [basic.SystemId]));
         Assert.Equal("Cancel the subscription first.", refused.Message);
     }

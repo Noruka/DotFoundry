@@ -8,8 +8,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Todo lo que el runtime, la base de datos y la UI saben de las tablas y páginas instaladas. Es inmutable: al instalar
-/// una extensión se compila uno nuevo y se intercambia la referencia.
+/// Everything the runtime, the database and the UI know about the installed tables and pages. Immutable: installing an
+/// extension compiles a new model and swaps the reference.
 /// </summary>
 public sealed class MetadataModel
 {
@@ -45,63 +45,63 @@ public sealed class MetadataModel
     private readonly Dictionary<string, ReportMetadata> _reportsByName;
     private IReadOnlyDictionary<Type, EnumMetadata> _enums = new Dictionary<Type, EnumMetadata>();
 
-    /// <summary>Los enumerados de las tablas y los extensibles de las extensiones instaladas, con sus valores en este entorno.</summary>
+    /// <summary>The enums used by tables and the extensible enums of installed extensions, with their values in this environment.</summary>
     public IReadOnlyCollection<EnumMetadata> Enums => (IReadOnlyCollection<EnumMetadata>)_enums.Values;
 
     internal void SetEnums(IReadOnlyDictionary<Type, EnumMetadata> enums) => _enums = enums;
 
-    /// <summary>Los valores de un tipo enumerado en este entorno (con los que añaden sus extensiones); uno sin compilar, los de su tipo.</summary>
+    /// <summary>The values of an enum type in this environment (including those added by extensions); for one not compiled, its type's values.</summary>
     public EnumMetadata Enum(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         return _enums.TryGetValue(type, out var found) ? found : EnumMetadata.Of(type);
     }
 
-    /// <summary>Los informes de las extensiones instaladas (13/11/2026).</summary>
+    /// <summary>The reports of the installed extensions.</summary>
     public IReadOnlyList<ReportMetadata> Reports { get; }
 
-    /// <summary>Informe por su nombre (<see cref="Reports.ReportAttribute.Name"/>).</summary>
+    /// <summary>A report by name (<see cref="Reports.ReportAttribute.Name"/>).</summary>
     public ReportMetadata? FindReport(string name) => _reportsByName.GetValueOrDefault(name);
 
-    /// <summary>Informe por su clase.</summary>
+    /// <summary>A report by class.</summary>
     public ReportMetadata? FindReport(Type reportType) => Reports.FirstOrDefault(r => r.ClrType == reportType);
 
     public IReadOnlyList<ExtensionMetadata> Extensions { get; }
     public IReadOnlyList<TableMetadata> Tables { get; }
     public IReadOnlyList<PageMetadata> Pages { get; }
 
-    /// <summary>Catálogo de widgets de inicio: los declarados por todas las extensiones instaladas.</summary>
+    /// <summary>Home widget catalog: the widgets declared by all installed extensions.</summary>
     public IReadOnlyList<WidgetMetadata> Widgets { get; }
 
-    /// <summary>Role Centers (páginas de inicio) declarados por las extensiones instaladas.</summary>
+    /// <summary>Role Centers (home pages) declared by the installed extensions.</summary>
     public IReadOnlyList<RoleCenterMetadata> RoleCenters { get; }
 
-    /// <summary>Huella de las extensiones y versiones que forman el modelo; EF Core cachea un modelo por huella.</summary>
+    /// <summary>Fingerprint of the extensions and versions that make up the model; EF Core caches one model per fingerprint.</summary>
     public string Fingerprint { get; }
 
-    /// <summary>Suscriptores de eventos de tabla y de integración de todas las extensiones, en orden de dependencias y declaración.</summary>
+    /// <summary>Table and integration event subscribers of all extensions, in dependency and declaration order.</summary>
     public IReadOnlyList<SubscriberMetadata> Subscribers { get; }
 
-    /// <summary>Pasos de instalación y actualización (una por extensión como mucho), en orden de dependencias.</summary>
+    /// <summary>Install and upgrade steps (at most one per extension), in dependency order.</summary>
     public IReadOnlyList<LifecycleMetadata> Lifecycles { get; }
 
-    /// <summary>Jobs declarados por las extensiones.</summary>
+    /// <summary>Jobs declared by the extensions.</summary>
     public IReadOnlyList<JobMetadata> Jobs { get; }
 
-    /// <summary>Conjuntos de permisos declarados en código.</summary>
+    /// <summary>Permission sets declared in code.</summary>
     public IReadOnlyList<PermissionSetMetadata> PermissionSets { get; }
 
-    /// <summary>Clases <c>IExtensionStartup</c> que registran servicios, en orden de dependencias.</summary>
+    /// <summary><c>IExtensionStartup</c> classes that register services, in dependency order.</summary>
     public IReadOnlyList<StartupMetadata> Startups { get; }
 
-    /// <summary>Tablas declaradas con <c>[Obsoleted(Removed)]</c>: el sincronizador las borra de la base de datos.</summary>
+    /// <summary>Tables declared with <c>[Obsoleted(Removed)]</c>: the synchronizer drops them from the database.</summary>
     public IReadOnlyList<(string Schema, string Name)> RemovedTables { get; }
 
-    /// <summary>Suscriptores de un evento de tabla, para la tabla dada (también los suscritos a <see cref="TableEntity"/>, cualquier tabla).</summary>
+    /// <summary>Subscribers of a table event for the given table (including those subscribed to <see cref="TableEntity"/>, any table).</summary>
     public IEnumerable<SubscriberMetadata> SubscribersOf(Type entityType, Events.TableEvent tableEvent)
         => Subscribers.Where(s => s.Event == tableEvent && s.TableType is not null && s.TableType.IsAssignableFrom(entityType));
 
-    /// <summary>Suscriptores de un evento de integración.</summary>
+    /// <summary>Subscribers of a page action event.</summary>
     public IEnumerable<SubscriberMetadata> SubscribersOf(Type pageType, string actionName, Events.ActionEvent actionEvent)
         => Subscribers.Where(s => s.ActionEvent == actionEvent && s.PageType == pageType && s.ActionName == actionName);
 
@@ -116,19 +116,19 @@ public sealed class MetadataModel
 
     public TableMetadata? FindTable(Type entityType) => _tablesByType.GetValueOrDefault(entityType);
 
-    /// <summary>Página por su nombre completo de tipo.</summary>
+    /// <summary>A page by its full type name.</summary>
     public PageMetadata? FindPage(string name) => _pagesByName.GetValueOrDefault(name);
 
     /// <summary>
-    /// La lista que abre el drill-down de un campo calculado sobre <paramref name="table"/> (03/12/2026): la de
-    /// <c>[Table(DrillDownPage = …)]</c> o, sin ella, la primera lista de la tabla. Null si no tiene ninguna.
+    /// The list opened by the drill-down of a calculated field over <paramref name="table"/>: the one in
+    /// <c>[Table(DrillDownPage = …)]</c> or, without it, the table's first list. Null if it has none.
     /// </summary>
     public PageMetadata? DrillDownPageFor(TableMetadata table)
         => DeclaredList(table, table.ClrType.GetCustomAttribute<DotFoundry.Tables.TableAttribute>()?.DrillDownPage) ?? FirstList(table);
 
     /// <summary>
-    /// La lista del diálogo «Select from full list» de una relación con <paramref name="table"/> (03/12/2026): la de
-    /// <c>[Table(LookupPage = …)]</c>, la de <c>DrillDownPage</c> o la primera lista de la tabla. Null si no tiene ninguna.
+    /// The list of the "Select from full list" dialog for a relation to <paramref name="table"/>: the one in
+    /// <c>[Table(LookupPage = …)]</c>, the <c>DrillDownPage</c>, or the table's first list. Null if it has none.
     /// </summary>
     public PageMetadata? LookupPageFor(TableMetadata table)
         => DeclaredList(table, table.ClrType.GetCustomAttribute<DotFoundry.Tables.TableAttribute>()?.LookupPage) ?? DrillDownPageFor(table);
@@ -138,16 +138,16 @@ public sealed class MetadataModel
 
     private PageMetadata? FirstList(TableMetadata table) => Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Table == table);
 
-    /// <summary>Widget por su nombre completo de tipo.</summary>
+    /// <summary>A widget by its full type name.</summary>
     public WidgetMetadata? FindWidget(string name) => _widgetsByName.GetValueOrDefault(name);
 
-    /// <summary>Role Center por su nombre completo de tipo.</summary>
+    /// <summary>A Role Center by its full type name.</summary>
     public RoleCenterMetadata? FindRoleCenter(string name) => _roleCentersByName.GetValueOrDefault(name);
 
     public static MetadataModel Empty { get; } = new([], [], [], "empty");
 }
 
-/// <summary>Lo que la fase 3 añade al modelo, agrupado para no alargar el constructor.</summary>
+/// <summary>The extensibility parts of the model, grouped to keep the constructor short.</summary>
 public sealed record ExtensibilityMetadata(
     IReadOnlyList<SubscriberMetadata> Subscribers,
     IReadOnlyList<LifecycleMetadata> Lifecycles,
@@ -160,9 +160,9 @@ public sealed record ExtensibilityMetadata(
 }
 
 /// <summary>
-/// Un suscriptor de eventos ya validado: el método, la clase que lo declara (se crea por inyección si el método no es
-/// estático), el evento (de tabla, con su tabla y opcionalmente su campo; o de integración, con el tipo del evento) y cómo
-/// se rellena cada parámetro.
+/// A validated event subscriber: the method, the declaring class (created through dependency injection if the method is not
+/// static), the event (a table event with its table and optionally its field, or an integration event with the event
+/// type) and how each parameter is filled.
 /// </summary>
 public sealed record SubscriberMetadata(
     MethodInfo Method,
@@ -177,46 +177,46 @@ public sealed record SubscriberMetadata(
     string? ActionName = null,
     Events.ActionEvent? ActionEvent = null);
 
-/// <summary>Qué recibe cada parámetro de un suscriptor.</summary>
+/// <summary>What each subscriber parameter receives.</summary>
 public enum SubscriberParameter
 {
-    /// <summary>La fila del evento de tabla.</summary>
+    /// <summary>The row of the table event.</summary>
     Record,
-    /// <summary>El objeto del evento de integración.</summary>
+    /// <summary>The integration event object.</summary>
     Event,
-    /// <summary>El nombre del campo validado (<c>OnAfterValidate</c>).</summary>
+    /// <summary>The name of the validated field (<c>OnAfterValidate</c>).</summary>
     FieldName,
     Data,
     User,
     CancellationToken,
-    /// <summary>Un servicio, resuelto por inyección de dependencias.</summary>
+    /// <summary>A service, resolved through dependency injection.</summary>
     Service,
-    /// <summary>La selección de la acción suscrita (<c>IQueryable&lt;T&gt;</c>).</summary>
+    /// <summary>The selection of the subscribed action (<c>IQueryable&lt;T&gt;</c>).</summary>
     Selection,
-    /// <summary>El <c>ActionContext</c> de la acción suscrita.</summary>
+    /// <summary>The <c>ActionContext</c> of the subscribed action.</summary>
     ActionContext,
 }
 
-/// <summary>El paso de instalación y actualización de una extensión.</summary>
+/// <summary>An extension's install and upgrade step.</summary>
 public sealed record LifecycleMetadata(Type ClrType, ExtensionMetadata Extension);
 
-/// <summary>Un job declarado por una extensión; <see cref="Id"/> es único en la plataforma (<c>extensión:nombre</c>).</summary>
+/// <summary>A job declared by an extension; <see cref="Id"/> is unique across the platform (<c>extension:name</c>).</summary>
 public sealed record JobMetadata(Type ClrType, string Name, string Caption, string? Cron, bool PerCompany, ExtensionMetadata Extension, int TimeoutMinutes = 60)
 {
     private readonly string _caption = Caption;
 
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption { get => Translations.Of(ClrType.Assembly, _caption); init => _caption = value; }
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones y de las direcciones.</summary>
+    /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 
     public string Id => $"{Extension.Id}:{Name}";
 
-    /// <summary>Los parámetros que declara con <c>[JobParameter]</c> (03/12/2026).</summary>
+    /// <summary>The parameters declared with <c>[JobParameter]</c>.</summary>
     public IReadOnlyList<JobParameterMetadata> Parameters { get; init; } = [];
 
-    /// <summary>Valores iniciales de las entradas nuevas de la cola: intentos, espera entre ellos y categoría.</summary>
+    /// <summary>Initial values for new job queue entries: attempts, delay between them and category.</summary>
     public int MaxAttempts { get; init; } = 1;
 
     public int RerunDelaySeconds { get; init; } = 60;
@@ -224,10 +224,10 @@ public sealed record JobMetadata(Type ClrType, string Name, string Caption, stri
     public string? Category { get; init; }
 }
 
-/// <summary>Un parámetro de un job (<c>[JobParameter]</c>).</summary>
+/// <summary>A job parameter (<c>[JobParameter]</c>).</summary>
 public sealed record JobParameterMetadata(string Name, bool Required, string? Description);
 
-/// <summary>Un conjunto de permisos declarado en código, ya resuelto contra las tablas y páginas del modelo.</summary>
+/// <summary>A permission set declared in code, resolved against the model's tables and pages.</summary>
 public sealed record PermissionSetMetadata(
     Type ClrType,
     string Code,
@@ -236,19 +236,19 @@ public sealed record PermissionSetMetadata(
     IReadOnlyList<(TableMetadata Table, Security.TablePermission Permission)> Tables,
     IReadOnlyList<PageMetadata> Pages)
 {
-    /// <summary>Los informes que deja ejecutar (13/11/2026).</summary>
+    /// <summary>The reports it allows to run.</summary>
     public IReadOnlyList<ReportMetadata> Reports { get; init; } = [];
 
-    /// <summary>Los permisos indirectos por tabla (03/12/2026).</summary>
+    /// <summary>Indirect permissions per table.</summary>
     public IReadOnlyList<(TableMetadata Table, Security.TablePermission Permission)> Indirect { get; init; } = [];
 }
 
-/// <summary>Una clase que registra servicios de su extensión.</summary>
+/// <summary>A class that registers its extension's services.</summary>
 public sealed record StartupMetadata(Type ClrType, ExtensionMetadata Extension);
 
 public sealed record ExtensionMetadata(string Id, string Name, string Schema, Version Version, Assembly Assembly, IReadOnlyList<ExtensionDependency> Dependencies)
 {
-    /// <summary>El producto con el que se vende (<see cref="ExtensionAttribute.LicenseProduct"/>); null, libre.</summary>
+    /// <summary>The product it is licensed under (<see cref="ExtensionAttribute.LicenseProduct"/>); null means free.</summary>
     public string? LicenseProduct { get; init; }
 }
 
@@ -275,16 +275,16 @@ public sealed class TableMetadata
 
     private readonly List<TableMetadata> _extensions;
 
-    /// <summary>En una tabla compañera (<see cref="ExtendsTableAttribute"/>), la tabla que extiende; null en una tabla normal.</summary>
+    /// <summary>For a companion table (<see cref="ExtendsTableAttribute"/>), the table it extends; null for a regular table.</summary>
     public TableMetadata? Extends { get; }
 
-    /// <summary>Si esta tabla es la compañera de otra (sus campos se muestran como parte de aquella).</summary>
+    /// <summary>Whether this table is another table's companion (its fields are shown as part of that table).</summary>
     public bool IsExtension => Extends is not null;
 
-    /// <summary>Las tablas compañeras que añaden campos a esta, en orden de dependencias.</summary>
+    /// <summary>The companion tables that add fields to this one, in dependency order.</summary>
     public IReadOnlyList<TableMetadata> Extensions => _extensions;
 
-    /// <summary>Nombres físicos de los campos declarados con <c>[Obsoleted(Removed)]</c>: el sincronizador borra sus columnas.</summary>
+    /// <summary>Physical names of fields declared with <c>[Obsoleted(Removed)]</c>: the synchronizer drops their columns.</summary>
     public IReadOnlyList<string> RemovedFields { get; }
 
     private void AddExtension(TableMetadata extension)
@@ -296,17 +296,17 @@ public sealed class TableMetadata
 
     private readonly Dictionary<string, FieldMetadata> _fieldsByKey = new(StringComparer.Ordinal);
 
-    /// <summary>Los campos propios más los que añaden sus extensiones de tabla (sin los de sistema de estas), en ese orden.</summary>
+    /// <summary>Own fields plus those added by table extensions (without their system fields), in that order.</summary>
     public IEnumerable<FieldMetadata> AllFields => Fields.Concat(_extensions.SelectMany(e => e.Fields.Where(f => !f.IsSystem)));
 
-    /// <summary>Campos calculados en la consulta (FlowFields y computed <c>Sql</c>) propios y de las extensiones.</summary>
+    /// <summary>Fields calculated in the query (FlowFields and <c>Sql</c> computed fields), own and from extensions.</summary>
     public IEnumerable<FieldMetadata> AllFlowFields => AllFields.Where(f => f.IsSqlCalculated);
 
-    /// <summary>Un campo por su clave (<see cref="FieldMetadata.Key"/>): propio o de una extensión de tabla; null si no existe.</summary>
+    /// <summary>A field by key (<see cref="FieldMetadata.Key"/>): own or from a table extension; null if it does not exist.</summary>
     public FieldMetadata? FindField(string key)
         => _fieldsByProperty.TryGetValue(key, out var own) ? own : _fieldsByKey.GetValueOrDefault(key);
 
-    /// <summary>El campo al que corresponde una propiedad de la tabla o de una de sus extensiones, o null.</summary>
+    /// <summary>The field for a property of the table or one of its extensions, or null.</summary>
     public FieldMetadata? FindField(PropertyInfo property)
     {
         if (property.DeclaringType!.IsAssignableFrom(ClrType))
@@ -314,49 +314,49 @@ public sealed class TableMetadata
         return _extensions.FirstOrDefault(e => property.DeclaringType.IsAssignableFrom(e.ClrType))?.Fields.FirstOrDefault(f => f.Property.Name == property.Name);
     }
 
-    /// <summary>Campos <see cref="MediaAttribute"/> propios y de las extensiones: la limpieza del almacenamiento mira qué archivos referencian.</summary>
+    /// <summary><see cref="MediaAttribute"/> fields, own and from extensions: storage cleanup checks which files they reference.</summary>
     public IEnumerable<FieldMetadata> MediaFields => AllFields.Where(f => f.IsMedia);
 
-    /// <summary>Identificador de la tabla en los permisos y en los archivos: <c>esquema.tabla</c>.</summary>
+    /// <summary>The table's identifier in permissions and files: <c>schema.table</c>.</summary>
     public string QualifiedName => $"{Schema}.{Name}";
 
     /// <summary>
-    /// Campos con una relación simple (<see cref="TableRelationAttribute"/> sin <c>When</c>): cada uno es una clave foránea en
-    /// PostgreSQL. Los de relaciones condicionales están en <see cref="FieldMetadata.Relations"/>.
+    /// Fields with a simple relation (<see cref="TableRelationAttribute"/> without <c>When</c>): each one is a PostgreSQL foreign
+    /// key. Conditional relations are in <see cref="FieldMetadata.Relations"/>.
     /// </summary>
     public IEnumerable<FieldMetadata> Relations => Fields.Where(f => f.Relation is not null);
 
-    /// <summary>Campos cuyas relaciones comprueba el framework al guardar: las condicionales y las que llevan <c>Filter</c>.</summary>
+    /// <summary>Fields whose relations the framework checks on save: conditional ones and those with <c>Filter</c>.</summary>
     public IReadOnlyList<FieldMetadata> CheckedRelations { get; internal set; } = [];
 
     /// <summary>
-    /// Las relaciones condicionales de otras tablas que apuntan a esta (03/12/2026): sin clave foránea, el framework impide
-    /// borrar una fila referenciada y arrastra la clave nueva al renombrarla.
+    /// Conditional relations from other tables that point to this one: with no foreign key, the framework blocks deleting a
+    /// referenced row and propagates the new key on rename.
     /// </summary>
     public IReadOnlyList<RelationReference> ConditionalReferences { get; internal set; } = [];
 
     /// <summary>
-    /// Si se puede cambiar la clave de una fila guardada (<see cref="TableAttribute.AllowRename"/>; nunca en una tabla virtual,
-    /// de configuración, con clave autoincremental o sin clave propia).
+    /// Whether a saved row's key can be changed (<see cref="TableAttribute.AllowRename"/>; never on a virtual or setup table,
+    /// one with an auto-increment key, or one without its own key).
     /// </summary>
     public bool AllowRename { get; internal init; }
 
     /// <summary>
-    /// Campos calculados en la consulta: los <see cref="FlowFieldAttribute"/> y los computed <c>Sql</c>
-    /// (<see cref="ComputedAttribute"/>); no están en la base de datos, se calculan en la misma consulta que la fila.
+    /// Fields calculated in the query: <see cref="FlowFieldAttribute"/> and <c>Sql</c> computed fields
+    /// (<see cref="ComputedAttribute"/>); not in the database, computed in the same query as the row.
     /// </summary>
     public IEnumerable<FieldMetadata> FlowFields => Fields.Where(f => f.IsSqlCalculated);
 
     /// <summary>
-    /// Campos computed que se calculan en memoria después de leer las filas (<c>Value</c>, <c>ValueAsync</c>, <c>Batch</c>),
-    /// en el orden en que la tabla los define.
+    /// Computed fields calculated in memory after reading the rows (<c>Value</c>, <c>ValueAsync</c>, <c>Batch</c>),
+    /// in the order the table defines them.
     /// </summary>
     public IReadOnlyList<FieldMetadata> MemoryComputedFields { get; internal set; } = [];
 
-    /// <summary>Campos que existen como columna (todos menos los calculados y los FlowFilter).</summary>
+    /// <summary>Fields that exist as a column (all except calculated and FlowFilter fields).</summary>
     public IEnumerable<FieldMetadata> StoredFields => Fields.Where(f => f.IsStored);
 
-    /// <summary>Campos FlowFilter propios y de las extensiones: el «Filter totals by» del panel de filtros.</summary>
+    /// <summary>FlowFilter fields, own and from extensions: the "Filter totals by" section of the filter pane.</summary>
     public IEnumerable<FieldMetadata> FlowFilterFields => AllFields.Where(f => f.IsFlowFilter);
 
     public bool HasFlowFields => Fields.Any(f => f.IsSqlCalculated);
@@ -365,85 +365,85 @@ public sealed class TableMetadata
 
     public Type ClrType { get; }
 
-    /// <summary>Nombre físico de la tabla en PostgreSQL; hoy también su identificador estable.</summary>
+    /// <summary>Physical table name in PostgreSQL; also its stable identifier.</summary>
     public string Name { get; }
     public string Schema => Extension.Schema;
     public ExtensionMetadata Extension { get; }
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption => Translations.Of(ClrType.Assembly, SourceCaption);
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones.</summary>
+    /// <summary>The caption in code, in English: the translation key.</summary>
     public string SourceCaption { get; }
     public IReadOnlyList<FieldMetadata> Fields { get; }
     public IReadOnlyList<FieldMetadata> PrimaryKey { get; }
     public ObsoleteState? Obsolete { get; }
 
     /// <summary>
-    /// La tabla lleva la columna de sistema <c>company_name</c>
-    /// (<see cref="CompanyField"/>), cada empresa ve solo sus filas y las filas nuevas se asignan a la empresa actual.
+    /// The table has the <c>company_name</c> system column (<see cref="CompanyField"/>): each company sees only its rows and
+    /// new rows are assigned to the current company.
     /// </summary>
     public bool DataPerCompany { get; }
 
-    /// <summary>El campo de sistema <c>company_name</c>, solo en las tablas por empresa.</summary>
+    /// <summary>The <c>company_name</c> system field, only on per-company tables.</summary>
     public FieldMetadata? CompanyField => DataPerCompany ? _fieldsByProperty.GetValueOrDefault(nameof(TableEntity.CompanyName)) : null;
 
-    /// <summary>La clave primaria sin la empresa: los campos que el desarrollador declaró con <c>[Key]</c> (o SystemId).</summary>
+    /// <summary>The primary key without the company: the fields the developer declared with <c>[Key]</c> (or SystemId).</summary>
     public IEnumerable<FieldMetadata> BusinessKey => PrimaryKey.Where(f => f != CompanyField);
 
     /// <summary>
-    /// Los campos de la clave que hay que rellenar antes de insertar una fila: los de <see cref="BusinessKey"/> salvo
-    /// SystemId (lo pone el framework) y el autoincremental (lo pone PostgreSQL).
+    /// Key fields that must be filled before inserting a row: those in <see cref="BusinessKey"/> except SystemId (set by the
+    /// framework) and the auto-increment field (set by PostgreSQL).
     /// </summary>
     public IEnumerable<FieldMetadata> KeyToFill => BusinessKey.Where(f => !f.IsSystem && !f.AutoIncrement && f.NumberSeries is null && !(IsSetup && f.Property.Name == nameof(SetupTable.PrimaryKey)));
 
     /// <summary>
-    /// Tabla sin tabla de PostgreSQL (<see cref="TableType.Virtual"/>): sus filas las da un <see cref="TableSource{TEntity}"/>
-    /// y el servicio de tablas las filtra, ordena y pagina en memoria. No entra en el modelo de EF Core ni en el sincronizador.
+    /// A table without a PostgreSQL table (<see cref="TableType.Virtual"/>): its rows come from a <see cref="TableSource{TEntity}"/>
+    /// and the table service filters, sorts and pages them in memory. Not part of the EF Core model or the synchronizer.
     /// </summary>
     public bool IsVirtual { get; internal init; }
 
     /// <summary>
-    /// La consulta declarativa de la que es fila (<c>QueryDefinition&lt;TRow&gt;</c>, 03/12/2026), o null en una tabla. Una
-    /// consulta no tiene tabla en PostgreSQL ni entra en el modelo de EF Core: sus filas las construye la capa de datos con
-    /// una sola consulta SQL sobre sus tablas origen, y es de solo lectura.
+    /// The declarative query this table is the row of (<c>QueryDefinition&lt;TRow&gt;</c>), or null for a table. A query has no
+    /// PostgreSQL table and is not in the EF Core model: the data layer builds its rows with a single SQL statement over its
+    /// source tables, and it is read-only.
     /// </summary>
     public QueryMetadata? Query { get; internal set; }
 
-    /// <summary>Si es la fila de una consulta (<see cref="Query"/>).</summary>
+    /// <summary>Whether it is a query row (<see cref="Query"/>).</summary>
     public bool IsQuery => Query is not null;
 
-    /// <summary>Si tiene tabla en PostgreSQL: ni virtual ni consulta.</summary>
+    /// <summary>Whether it has a PostgreSQL table: neither virtual nor a query.</summary>
     public bool IsStored => !IsVirtual && !IsQuery;
 
     /// <summary>
-    /// Si «Copy company» copia sus filas (<see cref="TableAttribute.CopyWithCompany"/>, por defecto sí). Solo cuenta en una
-    /// tabla por empresa; una extensión de tabla sigue a la tabla que extiende.
+    /// Whether "Copy company" copies its rows (<see cref="TableAttribute.CopyWithCompany"/>, true by default). Only applies to a
+    /// per-company table; a table extension follows the table it extends.
     /// </summary>
     public bool CopyWithCompany { get; internal init; } = true;
 
-    /// <summary>Si la tabla lleva <see cref="NoChangeLogAttribute"/>.</summary>
+    /// <summary>Whether the table has <see cref="NoChangeLogAttribute"/>.</summary>
     public bool NoChangeLog { get; internal init; }
 
     /// <summary>
-    /// Si los cambios de sus filas van al registro de cambios (20/11/2026): toda tabla de PostgreSQL sin <c>[NoChangeLog]</c>.
-    /// Una extensión de tabla sigue a la tabla que extiende (sus campos se registran como de aquella).
+    /// Whether changes to its rows go to the change log: every PostgreSQL table without <c>[NoChangeLog]</c>. A table extension
+    /// follows the table it extends (its fields are logged as that table's).
     /// </summary>
     public bool IsChangeLogged => IsStored && !NoChangeLog && (Extends?.IsChangeLogged ?? true);
 
-    /// <summary>Las claves secundarias declaradas (<see cref="IndexAttribute"/>, <see cref="UniqueAttribute"/>), sin la empresa.</summary>
+    /// <summary>The declared secondary keys (<see cref="IndexAttribute"/>, <see cref="UniqueAttribute"/>), without the company.</summary>
     public IReadOnlyList<IndexMetadata> Indexes { get; internal init; } = [];
 
-    /// <summary>Tabla de configuración de una sola fila (<see cref="SetupTable"/>): su clave es siempre el texto vacío.</summary>
+    /// <summary>A single-row setup table (<see cref="SetupTable"/>): its key is always the empty string.</summary>
     public bool IsSetup => typeof(SetupTable).IsAssignableFrom(ClrType);
 
-    /// <summary>¿Tiene valor cada campo de <see cref="KeyToFill"/>? Una fila nueva no se inserta antes (texto vacío cuenta como sin valor).</summary>
+    /// <summary>Whether every field in <see cref="KeyToFill"/> has a value; a new row is not inserted before (empty text counts as no value).</summary>
     public bool IsKeyComplete(TableEntity entity) => KeyToFill.All(k => k.GetValue(entity) is { } value && value is not "");
 
-    /// <summary>Un campo por su clave: el nombre de la propiedad, o <c>Extensión.Propiedad</c> si lo añade una extensión de tabla.</summary>
+    /// <summary>A field by key: the property name, or <c>Extension.Property</c> if a table extension adds it.</summary>
     public FieldMetadata Field(string key) => FindField(key)
         ?? throw new KeyNotFoundException($"{ClrType.Name} has no field '{key}'.");
 
-    /// <summary>El campo de una propiedad de la tabla o de una de sus extensiones (lo que declara una página).</summary>
+    /// <summary>The field of a property of the table or one of its extensions (what a page declares).</summary>
     public FieldMetadata Field(PropertyInfo property) => FindField(property)
         ?? throw new KeyNotFoundException($"{ClrType.Name} has no field '{property.DeclaringType?.Name}.{property.Name}'.");
 }
@@ -461,35 +461,34 @@ public sealed record FieldMetadata(
 {
     private readonly string _caption = Caption;
 
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption { get => Translations.Of(Property.DeclaringType?.Assembly, _caption); init => _caption = value; }
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones y de las direcciones.</summary>
+    /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 
     /// <summary>
-    /// La relación simple con otra tabla (una sola, sin <c>When</c>), o null. La rellena el compilador cuando ya existen todas
-    /// las tablas. Un campo con relaciones condicionales la tiene a null: su relación depende de la fila (<c>RelationChecks.RelationFor</c>).
+    /// The simple relation to another table (a single one, without <c>When</c>), or null. Set by the compiler once all tables
+    /// exist. A field with conditional relations has null here: its relation depends on the row (<c>RelationChecks.RelationFor</c>).
     /// </summary>
     public TableRelationMetadata? Relation { get; internal set; }
 
     /// <summary>
-    /// Todas las relaciones del campo en el orden en que se evalúan (la de «si no», al final); una sola si es simple, ninguna
-    /// si no tiene (03/12/2026).
+    /// All the field's relations in evaluation order (the fallback one last); one if simple, none if the field has no relation.
     /// </summary>
     public IReadOnlyList<TableRelationMetadata> Relations { get; internal set; } = [];
 
     /// <summary>
-    /// Si el campo tiene relaciones condicionales (<c>When</c>): sin clave foránea, la relación depende de la fila
-    /// (<c>RelationChecks.RelationFor</c> en la capa de datos).
+    /// Whether the field has conditional relations (<c>When</c>): with no foreign key, the relation depends on the row
+    /// (<c>RelationChecks.RelationFor</c> in the data layer).
     /// </summary>
     public bool HasConditionalRelations => Relations.Count > 0 && Relation is null;
 
     private EnumMetadata? _enum;
 
     /// <summary>
-    /// Los valores del campo si es un enumerado (un <c>enum</c> de C# o un <see cref="ExtensibleEnum{T}"/>), con los que añaden
-    /// las extensiones instaladas en el entorno; null si no lo es. Lo fija el compilador.
+    /// The field's values if it is an enum (a C# <c>enum</c> or an <see cref="ExtensibleEnum{T}"/>), including those added by
+    /// extensions installed in the environment; null otherwise. Set by the compiler.
     /// </summary>
     public EnumMetadata? Enum
     {
@@ -497,24 +496,24 @@ public sealed record FieldMetadata(
         internal set => _enum = value;
     }
 
-    /// <summary>Cómo se calcula si es un campo calculado, o null si es una columna.</summary>
+    /// <summary>How it is calculated if it is a calculated field, or null if it is a column.</summary>
     public FlowFieldMetadata? Flow { get; internal set; }
 
-    /// <summary>La serie numérica que da valor al campo al insertar (<see cref="NumberSeriesAttribute"/>), o null.</summary>
+    /// <summary>The number series that assigns the field's value on insert (<see cref="NumberSeriesAttribute"/>), or null.</summary>
     public NumberSeriesMetadata? NumberSeries { get; internal set; }
 
-    /// <summary>Cómo se calcula si es un campo computed (<see cref="ComputedAttribute"/>); la fija el compilador.</summary>
+    /// <summary>How it is calculated if it is a computed field (<see cref="ComputedAttribute"/>); set by the compiler.</summary>
     public ComputedMetadata? Computed { get; internal set; }
 
-    /// <summary>Si el campo lleva <see cref="ComputedAttribute"/>.</summary>
+    /// <summary>Whether the field has <see cref="ComputedAttribute"/>.</summary>
     public bool IsComputed { get; init; }
 
-    /// <summary>Un campo calculado (FlowField o computed) no se edita ni se guarda.</summary>
+    /// <summary>A calculated field (FlowField or computed) is neither edited nor stored.</summary>
     public bool IsCalculated => Flow is not null || IsComputed;
 
     /// <summary>
-    /// Las tablas que hay que leer para calcular el campo: la origen de un FlowField y, en un computed <c>Sql</c>, las de los
-    /// FlowFields que usa. Quien no puede leerlas no ve el valor (se queda sin calcular).
+    /// The tables that must be read to calculate the field: a FlowField's source and, for a <c>Sql</c> computed field, the
+    /// sources of the FlowFields it uses. Users who cannot read them do not see the value (it stays uncalculated).
     /// </summary>
     public IEnumerable<TableMetadata> CalculationSources()
     {
@@ -526,43 +525,43 @@ public sealed record FieldMetadata(
                     yield return source;
     }
 
-    /// <summary>Calculado en la consulta (FlowField o computed <c>Sql</c>): se proyecta con la fila y se ordena y filtra por él.</summary>
+    /// <summary>Calculated in the query (FlowField or <c>Sql</c> computed): projected with the row and sortable and filterable.</summary>
     public bool IsSqlCalculated => Flow is not null || Computed?.Kind == ComputedKind.Sql;
 
     /// <summary>
-    /// Su valor solo existe en memoria, después de leer la fila: una variable de página o un computed que no es <c>Sql</c>.
-    /// No se ordena ni se filtra por él.
+    /// Its value only exists in memory, after reading the row: a page variable or a non-<c>Sql</c> computed field.
+    /// It cannot be sorted or filtered.
     /// </summary>
     public bool IsInMemory => IsVariable || IsComputed && Computed?.Kind != ComputedKind.Sql;
 
-    /// <summary>Campo FlowFilter (<see cref="FlowFilterFieldAttribute"/>): un filtro para los campos calculados, sin columna ni valor propio.</summary>
+    /// <summary>FlowFilter field (<see cref="FlowFilterFieldAttribute"/>): a filter for calculated fields, with no column or value of its own.</summary>
     public bool IsFlowFilter { get; init; }
 
-    /// <summary>Si el campo es una columna de la tabla (ni calculado, ni FlowFilter, ni variable de página).</summary>
+    /// <summary>Whether the field is a table column (not calculated, FlowFilter or page variable).</summary>
     public bool IsStored => Flow is null && !IsComputed && !IsFlowFilter && !IsVariable;
 
     /// <summary>
-    /// Variable de una página (<see cref="Pages.PageVariableAttribute"/>): no es de la tabla; su valor por fila lo calcula la
-    /// página al cargar (<see cref="Pages.IAfterGetRecord{TEntity}"/>) y se guarda junto a la fila (<see cref="TableEntity.PageVariable"/>).
+    /// A page variable (<see cref="Pages.PageVariableAttribute"/>): not part of the table; the page computes its per-row value
+    /// on load (<see cref="Pages.IAfterGetRecord{TEntity}"/>) and it is stored with the row (<see cref="TableEntity.PageVariable"/>).
     /// </summary>
     public bool IsVariable { get; init; }
 
     /// <summary>
-    /// Campo autoincremental (<see cref="AutoIncrementAttribute"/>): siempre de la clave y de tipo <c>int</c>; PostgreSQL le
-    /// da valor al insertar, así que no se edita y no hace falta para considerar completa la clave de una fila nueva.
+    /// Auto-increment field (<see cref="AutoIncrementAttribute"/>): always part of the key and of type <c>int</c>; PostgreSQL
+    /// assigns its value on insert, so it is not editable and not required for a new row's key to be complete.
     /// </summary>
     public bool AutoIncrement { get; init; }
 
     /// <summary>
-    /// Campo <see cref="MediaAttribute"/>: un <c>Guid?</c> con el identificador de un archivo del almacenamiento del entorno
-    /// (<c>dotfoundry.stored_file</c>); la UI lo sube, lo previsualiza y lo enlaza para descargarlo.
+    /// <see cref="MediaAttribute"/> field: a <c>Guid?</c> holding the id of a file in the environment's storage
+    /// (<c>dotfoundry.stored_file</c>); the UI uploads it, previews it and links to its download.
     /// </summary>
     public bool IsMedia { get; init; }
 
     /// <summary>
-    /// Si la lupa de una lista puede buscar en el campo (03/12/2026): guardado y de texto, número, fecha, sí/no o enumerado.
-    /// Los calculados, <c>[Media]</c>, JSON, variables y FlowFilter no (una subconsulta por fila y columna sería cara, o no
-    /// hay valor que comparar).
+    /// Whether a list's search box can search the field: stored and of type text, number, date, boolean or enum. Calculated,
+    /// <c>[Media]</c>, JSON, variable and FlowFilter fields cannot (a subquery per row and column would be expensive, or there
+    /// is no value to compare).
     /// </summary>
     public bool IsSearchable
     {
@@ -577,55 +576,55 @@ public sealed record FieldMetadata(
         }
     }
 
-    /// <summary>Si el campo lleva <see cref="NoChangeLogAttribute"/>: sus cambios no van al registro de cambios.</summary>
+    /// <summary>Whether the field has <see cref="NoChangeLogAttribute"/>: its changes do not go to the change log.</summary>
     public bool NoChangeLog { get; init; }
 
     /// <summary>
-    /// Si los cambios del campo van al registro de cambios (20/11/2026): una columna que no es de sistema ni lleva
-    /// <c>[NoChangeLog]</c>, en una tabla que se registra (<see cref="TableMetadata.IsChangeLogged"/>).
+    /// Whether the field's changes go to the change log: a non-system column without <c>[NoChangeLog]</c>, in a logged table
+    /// (<see cref="TableMetadata.IsChangeLogged"/>).
     /// </summary>
     public bool IsChangeLogged => IsStored && !IsSystem && !NoChangeLog;
 
     /// <summary>
-    /// Un campo <c>jsonb</c> (de tipo <see cref="System.Text.Json.JsonDocument"/>): un documento JSON con la forma que quiera la
-    /// extensión. Se filtra y ordena por una ruta de claves, <c>Campo/clave/subclave</c> (<c>TableQuery.JsonPath</c> en DotFoundry.Data).
+    /// A <c>jsonb</c> field (of type <see cref="System.Text.Json.JsonDocument"/>): a JSON document shaped as the extension
+    /// wants. Filtered and sorted by a key path, <c>Field/key/subkey</c> (<c>TableQuery.JsonPath</c> in DotFoundry.Data).
     /// </summary>
     public bool IsJson => (Nullable.GetUnderlyingType(ClrType) ?? ClrType) == typeof(System.Text.Json.JsonDocument);
 
-    /// <summary>Guarda el código de un usuario de la plataforma (<see cref="UserCodeAttribute"/>).</summary>
+    /// <summary>Stores the code of a platform user (<see cref="UserCodeAttribute"/>).</summary>
     public bool IsUserCode { get; init; }
 
-    /// <summary>El texto no puede quedar vacío (<see cref="NotBlankAttribute"/>). Lo comprueba <see cref="FieldRules"/>.</summary>
+    /// <summary>The text cannot be empty (<see cref="NotBlankAttribute"/>). Checked by <see cref="FieldRules"/>.</summary>
     public bool NotBlank { get; init; }
 
-    /// <summary><c>[Secret]</c>: cifrado en la base de datos, fuera de la API, de Excel y del registro de cambios (03/12/2026).</summary>
+    /// <summary><c>[Secret]</c>: encrypted in the database, excluded from the API, Excel and the change log.</summary>
     public bool IsSecret { get; init; }
 
-    /// <summary>Valor mínimo (<see cref="MinValueAttribute"/>) ya convertido al tipo del campo, o null.</summary>
+    /// <summary>Minimum value (<see cref="MinValueAttribute"/>) converted to the field's type, or null.</summary>
     public IComparable? MinValue { get; init; }
 
-    /// <summary>Valor máximo (<see cref="MaxValueAttribute"/>) ya convertido al tipo del campo, o null.</summary>
+    /// <summary>Maximum value (<see cref="MaxValueAttribute"/>) converted to the field's type, or null.</summary>
     public IComparable? MaxValue { get; init; }
 
-    /// <summary>Decimales mínimos al mostrar y máximos al guardar (<see cref="DecimalPlacesAttribute"/>), o null.</summary>
+    /// <summary>Minimum decimals when displaying and maximum when saving (<see cref="DecimalPlacesAttribute"/>), or null.</summary>
     public FieldDecimals? DecimalPlaces { get; init; }
 
-    /// <summary>La UI muestra vacío el 0 (<see cref="BlankZeroAttribute"/>).</summary>
+    /// <summary>The UI shows 0 as blank (<see cref="BlankZeroAttribute"/>).</summary>
     public bool BlankZero { get; init; }
 
-    /// <summary>La tabla que declara el campo: la propia, o la compañera si lo añade una extensión de tabla. La fija el modelo.</summary>
+    /// <summary>The table that declares the field: the table itself, or the companion if a table extension adds it. Set by the model.</summary>
     public TableMetadata Owner { get; internal set; } = null!;
 
-    /// <summary>Si el campo lo añade una extensión de tabla (vive en la tabla compañera).</summary>
+    /// <summary>Whether a table extension adds the field (it lives in the companion table).</summary>
     public bool IsExtensionField => Owner.IsExtension;
 
     /// <summary>
-    /// Identificador del campo en filtros, orden y columnas de la UI: el nombre de la propiedad, o <c>Extensión.Propiedad</c>
-    /// cuando lo añade una extensión de tabla (dos extensiones pueden repetir un nombre de propiedad).
+    /// The field's identifier in filters, sorting and UI columns: the property name, or <c>Extension.Property</c> when a table
+    /// extension adds it (two extensions may repeat a property name).
     /// </summary>
     public string Key => IsExtensionField ? $"{Owner.ClrType.Name}.{Property.Name}" : Property.Name;
 
-    /// <summary>El valor del campo en la fila: de la propia fila, o de su fila de extensión si es un campo añadido.</summary>
+    /// <summary>The field's value in the row: from the row itself, or from its extension row if it is an added field.</summary>
     public object? GetValue(TableEntity entity) => IsVariable
         ? entity.PageVariable(Property.Name) ?? (ClrType.IsValueType && Nullable.GetUnderlyingType(ClrType) is null ? Activator.CreateInstance(ClrType) : null)
         : Property.GetValue(IsExtensionField ? entity.Extension(Owner.ClrType) : entity);
@@ -637,26 +636,26 @@ public sealed record FieldMetadata(
     }
 }
 
-/// <summary>
-/// Una clave secundaria (<see cref="IndexAttribute"/>): su nombre en PostgreSQL y sus campos en orden. En una tabla por
-/// empresa el índice real empieza por <c>company_name</c>; un único ignora las filas con un campo de texto vacío o nulo.
-/// </summary>
-/// <summary>Los decimales de un campo (<see cref="DecimalPlacesAttribute"/>): al menos <c>Min</c> al mostrar, redondeo a <c>Max</c> al guardar.</summary>
+/// <summary>The field's decimals (<see cref="DecimalPlacesAttribute"/>): at least <c>Min</c> when displaying, rounded to <c>Max</c> when saving.</summary>
 public sealed record FieldDecimals(int Min, int Max)
 {
-    /// <summary>El formato .NET con esos decimales: <c>#,##0.00###</c> para 2:5.</summary>
+    /// <summary>The .NET format with those decimals: <c>#,##0.00###</c> for 2:5.</summary>
     public string Format => Max == 0 ? "#,##0" : "#,##0." + new string('0', Min) + new string('#', Max - Min);
 
-    /// <summary>El mismo formato sin separador de miles, para un control donde se escribe: <c>0.00###</c>.</summary>
+    /// <summary>The same format without a thousands separator, for an input control: <c>0.00###</c>.</summary>
     public string InputFormat => Format[4..];
 }
 
+/// <summary>
+/// A secondary key (<see cref="IndexAttribute"/>): its PostgreSQL name and its fields in order. On a per-company table the
+/// actual index starts with <c>company_name</c>; a unique index ignores rows with an empty or null text field.
+/// </summary>
 public sealed record IndexMetadata(string Name, IReadOnlyList<FieldMetadata> Fields, bool Unique);
 
-/// <summary>De dónde sale la serie de un campo numerado: el campo de texto de la tabla de configuración que guarda su código.</summary>
+/// <summary>Where a numbered field's series comes from: the text field of the setup table that stores its code.</summary>
 public sealed record NumberSeriesMetadata(TableMetadata Setup, FieldMetadata SetupField);
 
-/// <summary>Relación de un campo con una tabla (<see cref="TableRelationAttribute"/>), ya resuelta contra el modelo.</summary>
+/// <summary>A field's relation to a table (<see cref="TableRelationAttribute"/>), resolved against the model.</summary>
 public sealed record TableRelationMetadata(
     TableMetadata Table,
     FieldMetadata Field,
@@ -664,35 +663,35 @@ public sealed record TableRelationMetadata(
     RelationDelete OnDelete,
     string ConstraintName)
 {
-    /// <summary>Cuándo vale (<see cref="TableRelationAttribute.When"/>): condiciones sobre campos de la fila; vacío, siempre.</summary>
+    /// <summary>When it applies (<see cref="TableRelationAttribute.When"/>): conditions on the row's fields; empty means always.</summary>
     public IReadOnlyList<RelationCondition> When { get; init; } = [];
 
-    /// <summary>Qué filas de <see cref="Table"/> se pueden elegir (<see cref="TableRelationAttribute.Filter"/>); vacío, todas.</summary>
+    /// <summary>Which rows of <see cref="Table"/> can be selected (<see cref="TableRelationAttribute.Filter"/>); empty means all.</summary>
     public IReadOnlyList<RelationCondition> Filters { get; init; } = [];
 
-    /// <summary>Si la relación es una de varias o lleva <c>When</c>: no tiene clave foránea y la comprueba el framework.</summary>
+    /// <summary>Whether the relation is one of several or has <c>When</c>: it has no foreign key and the framework checks it.</summary>
     public bool IsConditional { get; init; }
 
-    /// <summary>Si es una clave foránea en PostgreSQL: una relación simple hacia una tabla que no es virtual.</summary>
+    /// <summary>Whether it is a PostgreSQL foreign key: a simple relation to a non-virtual table.</summary>
     public bool HasForeignKey => !IsConditional && Table.IsStored;
 }
 
 /// <summary>
-/// Una condición de una relación (03/12/2026): el campo <see cref="Field"/> cumple el filtro <see cref="Filter"/> (sintaxis de
-/// filtros) o, en un <c>Filter</c>, es igual al campo <see cref="From"/> de la fila que se edita (<c>FIELD(Prop)</c>).
+/// A relation condition: the field <see cref="Field"/> matches the filter <see cref="Filter"/> (filter syntax) or, in a
+/// <c>Filter</c>, equals the field <see cref="From"/> of the row being edited (<c>FIELD(Prop)</c>).
 /// </summary>
 public sealed record RelationCondition(FieldMetadata Field, string? Filter, FieldMetadata? From)
 {
     public override string ToString() => From is null ? $"{Field.Property.Name}={Filter}" : $"{Field.Property.Name}=FIELD({From.Property.Name})";
 }
 
-/// <summary>Un campo de <see cref="Source"/> con una relación condicional hacia la tabla que lo guarda.</summary>
+/// <summary>A field of <see cref="Source"/> with a conditional relation to the table that holds this reference.</summary>
 public sealed record RelationReference(TableMetadata Source, FieldMetadata Field, TableRelationMetadata Relation);
 
 /// <summary>
-/// Cómo se calcula un campo computed (03/12/2026): la expresión <see cref="Sql"/>, que la consulta traduce, o el código que corre
-/// en memoria (<see cref="Value"/>, <see cref="ValueAsync"/>, <see cref="Batch"/>). <see cref="Dependencies"/> son los campos que
-/// usa la expresión <c>Sql</c> (para los permisos y los ciclos); en memoria no se conocen.
+/// How a computed field is calculated: the <see cref="Sql"/> expression, which the query translates, or code that runs in
+/// memory (<see cref="Value"/>, <see cref="ValueAsync"/>, <see cref="Batch"/>). <see cref="Dependencies"/> are the fields the
+/// <c>Sql</c> expression uses (for permissions and cycle detection); for in-memory ones they are unknown.
 /// </summary>
 public sealed class ComputedMetadata
 {
@@ -702,13 +701,13 @@ public sealed class ComputedMetadata
     public Func<TableEntity, DotFoundry.Pages.RecordContext, Task<object?>>? ValueAsync { get; init; }
     public Func<IReadOnlyList<TableEntity>, DotFoundry.Pages.RecordContext, Task<IReadOnlyDictionary<TableEntity, object?>>>? Batch { get; init; }
 
-    /// <summary>Posición en la definición de la tabla: los de memoria se calculan en ese orden.</summary>
+    /// <summary>Position in the table's definition: in-memory fields are calculated in this order.</summary>
     public int Order { get; init; }
 
     public IReadOnlyList<FieldMetadata> Dependencies { get; internal set; } = [];
 }
 
-/// <summary>Cálculo de un campo calculado (<see cref="FlowFieldAttribute"/>), ya resuelto contra el modelo.</summary>
+/// <summary>How a calculated field (<see cref="FlowFieldAttribute"/>) is calculated, resolved against the model.</summary>
 public sealed record FlowFieldMetadata(
     FlowMethod Method,
     TableMetadata Source,
@@ -716,9 +715,9 @@ public sealed record FlowFieldMetadata(
     IReadOnlyList<FlowFilterMetadata> Filters);
 
 /// <summary>
-/// Una condición de un campo calculado: <c>SourceField == Field</c> de esta tabla, <c>SourceField == Constant</c>, o
-/// <c>SourceField</c> cumple <see cref="Filter"/> (sintaxis de filtros). Con un <see cref="Field"/> FlowFilter, el filtro es el
-/// valor que tenga ese campo en la consulta (<c>FlowScope</c>).
+/// A calculated field condition: <c>SourceField == Field</c> of this table, <c>SourceField == Constant</c>, or
+/// <c>SourceField</c> matches <see cref="Filter"/> (filter syntax). With a FlowFilter <see cref="Field"/>, the filter is that
+/// field's value in the query (<c>FlowScope</c>).
 /// </summary>
 public sealed record FlowFilterMetadata(FieldMetadata SourceField, FieldMetadata? Field, object? Constant, string? Filter = null);
 
@@ -734,58 +733,58 @@ public sealed record PageMetadata(
 {
     private readonly string _caption = Caption;
 
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption { get => Translations.Of(ClrType.Assembly, _caption); init => _caption = value; }
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones y de las direcciones.</summary>
+    /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 
-    /// <summary>Aparece en el buscador (Ctrl+K) solo si tiene categoría de uso.</summary>
+    /// <summary>Shows up in search (Ctrl+K) only if it has a usage category.</summary>
     public bool Searchable => Category != UsageCategory.None;
 
     /// <summary>
-    /// Inserción diferida (<see cref="PageAttribute.DelayedInsert"/>): en una lista, «New» añade una línea en el grid; en una
-    /// ficha, el registro nuevo se inserta al salir de él y no al completar la clave.
+    /// Delayed insert (<see cref="PageAttribute.DelayedInsert"/>): on a list, "New" adds a line in the grid; on a card, the new
+    /// record is inserted when leaving it rather than when its key is complete.
     /// </summary>
     public bool DelayedInsert { get; init; }
 
-    /// <summary>Si usuarios y perfiles pueden personalizar la página (<see cref="PageAttribute.Personalizable"/>, por defecto sí).</summary>
+    /// <summary>Whether users and profiles can personalize the page (<see cref="PageAttribute.Personalizable"/>, true by default).</summary>
     public bool Personalizable { get; init; } = true;
 
-    /// <summary>Si la lista ofrece «Export to Excel» (<see cref="PageAttribute.ExcelExport"/>): solo listas y subpáginas de lista internas.</summary>
+    /// <summary>Whether the list offers "Export to Excel" (<see cref="PageAttribute.ExcelExport"/>): internal lists and list parts only.</summary>
     public bool ExcelExport { get; init; }
 
-    /// <summary>Si la lista ofrece «Import from Excel» (<see cref="PageAttribute.ExcelImport"/>); además hace falta permiso de insertar o modificar.</summary>
+    /// <summary>Whether the list offers "Import from Excel" (<see cref="PageAttribute.ExcelImport"/>); insert or modify permission is also required.</summary>
     public bool ExcelImport { get; init; }
 
-    /// <summary>Se sirve también sin sesión en <c>/{tenant}/{entorno}/public/{página}</c> (<see cref="PageAccess.Public"/>).</summary>
+    /// <summary>Also served without a session at <c>/{tenant}/{environment}/public/{page}</c> (<see cref="PageAccess.Public"/>).</summary>
     public bool IsPublic { get; init; }
 
-    /// <summary>Si la página se puede abrir incrustada con un enlace firmado (<see cref="PageAccess.Embedded"/>).</summary>
+    /// <summary>Whether the page can be opened embedded with a signed link (<see cref="PageAccess.Embedded"/>).</summary>
     public bool IsEmbeddable { get; init; }
 
-    /// <summary>En una página API, lo que publica por OData (<see cref="ApiPageAttribute"/>); null en el resto.</summary>
+    /// <summary>On an API page, what it publishes through OData (<see cref="ApiPageAttribute"/>); null otherwise.</summary>
     public ApiMetadata? Api { get; init; }
 
-    /// <summary>Las variables de la página (<see cref="PageVariableAttribute"/>), como campos de solo lectura que no son de la tabla.</summary>
+    /// <summary>The page variables (<see cref="PageVariableAttribute"/>), as read-only fields that are not part of the table.</summary>
     public IReadOnlyList<FieldMetadata> Variables { get; init; } = [];
 
-    /// <summary>Si la página calcula algo por fila al cargar (<see cref="IAfterGetRecord{TEntity}"/> o <see cref="IAfterGetRecords{TEntity}"/>).</summary>
+    /// <summary>Whether the page computes something per row on load (<see cref="IAfterGetRecord{TEntity}"/> or <see cref="IAfterGetRecords{TEntity}"/>).</summary>
     public bool HandlesRecords { get; init; }
 
-    /// <summary>Las propiedades de estado de la página (<see cref="PageStateAttribute"/>), que se copian entre instancias.</summary>
+    /// <summary>The page state properties (<see cref="PageStateAttribute"/>), copied between instances.</summary>
     public IReadOnlyList<PropertyInfo> State { get; init; } = [];
 
-    /// <summary>Si la página tiene <see cref="IOnOpenPage"/>.</summary>
+    /// <summary>Whether the page implements <see cref="IOnOpenPage"/>.</summary>
     public bool OnOpenPage { get; init; }
 
-    /// <summary>Si la página tiene <see cref="IOnNewRecord{TEntity}"/>.</summary>
+    /// <summary>Whether the page implements <see cref="IOnNewRecord{TEntity}"/>.</summary>
     public bool OnNewRecord { get; init; }
 
-    /// <summary>Si la página tiene <see cref="IOnQueryClosePage{TEntity}"/>.</summary>
+    /// <summary>Whether the page implements <see cref="IOnQueryClosePage{TEntity}"/>.</summary>
     public bool OnQueryClosePage { get; init; }
 
-    /// <summary>Lo que muestra una columna o un campo de la página: un campo de la tabla (o de una extensión) o una variable.</summary>
+    /// <summary>What a page column or field shows: a table field (or a table extension's) or a page variable.</summary>
     public FieldMetadata? FindField(PropertyInfo property)
         => property.DeclaringType?.IsAssignableTo(typeof(PageDefinition)) == true
             ? Variables.FirstOrDefault(v => v.Property.Name == property.Name)
@@ -794,23 +793,23 @@ public sealed record PageMetadata(
     public FieldMetadata Field(PropertyInfo property) => FindField(property)
         ?? throw new KeyNotFoundException($"{ClrType.Name} shows no field '{property.DeclaringType?.Name}.{property.Name}'.");
 
-    /// <summary>Las reglas <c>Editable</c> de la página y de sus campos, para comprobarlas al guardar.</summary>
+    /// <summary>Whether the page or its fields have <c>Editable</c> rules, which are checked on save.</summary>
     public bool HasEditableRules => Layout.EditableWhen is not null
         || Layout.Columns.Concat(Layout.Groups.SelectMany(g => g.Fields)).Any(f => f.EditableWhen is not null);
 
-    /// <summary>Las acciones de la página, en orden de declaración: las de la propia clase y después las añadidas con <see cref="ExtendsPageAttribute"/>.</summary>
+    /// <summary>The page actions in declaration order: the class's own, then those added with <see cref="ExtendsPageAttribute"/>.</summary>
     public IReadOnlyList<PageActionMetadata> Actions { get; init; } = [];
 
-    /// <summary>Las clases con <c>[ExtendsPage]</c> que añaden algo a esta página (sus extensiones de página), en orden de compilación.</summary>
+    /// <summary>The <c>[ExtendsPage]</c> classes that add something to this page (its page extensions), in compilation order.</summary>
     public IReadOnlyList<Type> ExtendedBy { get; init; } = [];
 
     public PageActionMetadata? FindAction(string name) => Actions.FirstOrDefault(a => a.Name == name);
 
-    /// <summary>Los informes colocados en la página con <see cref="Reports.PageReportAttribute"/>.</summary>
+    /// <summary>The reports placed on the page with <see cref="Reports.PageReportAttribute"/>.</summary>
     public IReadOnlyList<PageReportMetadata> Reports { get; init; } = [];
 }
 
-/// <summary>Un widget del catálogo: su tipo, la tabla que lee (null en los de enlaces) y lo que declaró en <c>Build</c>.</summary>
+/// <summary>A catalog widget: its type, the table it reads (null for link widgets) and what it declared in <c>Build</c>.</summary>
 public sealed record WidgetMetadata(
     Type ClrType,
     string Name,
@@ -822,17 +821,17 @@ public sealed record WidgetMetadata(
 {
     private readonly string _caption = Caption;
 
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption { get => Translations.Of(ClrType.Assembly, _caption); init => _caption = value; }
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones y de las direcciones.</summary>
+    /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 }
 
-/// <summary>Un widget colocado en un Role Center, ya con posición y tamaño completos.</summary>
+/// <summary>A widget placed on a Role Center, with complete position and size.</summary>
 public sealed record RoleCenterWidget(WidgetMetadata Widget, int Column, int Row, int ColumnSpan, int RowSpan);
 
-/// <summary>Un Role Center: su disposición por defecto y, si la declara, el perfil que lo abre.</summary>
+/// <summary>A Role Center: its default layout and, if declared, the profile that opens it.</summary>
 public sealed record RoleCenterMetadata(
     Type ClrType,
     string Name,
@@ -843,17 +842,16 @@ public sealed record RoleCenterMetadata(
 {
     private readonly string _caption = Caption;
 
-    /// <summary>El caption en el idioma del usuario (<see cref="Translations"/>); <see cref="SourceCaption"/> es el del código.</summary>
+    /// <summary>The caption in the user's language (<see cref="Translations"/>); <see cref="SourceCaption"/> is the one in code.</summary>
     public string Caption { get => Translations.Of(ClrType.Assembly, _caption); init => _caption = value; }
 
-    /// <summary>El caption del código, en inglés: la clave de las traducciones y de las direcciones.</summary>
+    /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 }
 
 /// <summary>
-/// Una consulta declarativa compilada (03/12/2026): sus elementos de datos en orden (el primero es el <c>From</c>), sus columnas
-/// (los campos de la fila), los campos de filtro que se aplican antes de agrupar, los filtros sobre columnas (después) y el
-/// orden con su límite.
+/// A compiled declarative query: its data items in order (the first one is the <c>From</c>), its columns (the row's
+/// fields), the filter fields applied before grouping, the column filters (applied after) and the sort order with its limit.
 /// </summary>
 public sealed class QueryMetadata
 {
@@ -869,7 +867,7 @@ public sealed class QueryMetadata
         Top = top;
     }
 
-    /// <summary>La clase <c>QueryDefinition&lt;TRow&gt;</c>.</summary>
+    /// <summary>The <c>QueryDefinition&lt;TRow&gt;</c> class.</summary>
     public Type Definition { get; }
     public IReadOnlyList<QueryDataItemMetadata> DataItems { get; }
     public IReadOnlyList<QueryColumnMetadata> Columns { get; }
@@ -878,31 +876,31 @@ public sealed class QueryMetadata
     public IReadOnlyList<(FieldMetadata Column, bool Descending)> Order { get; }
     public int? Top { get; }
 
-    /// <summary>Si alguna columna es un total: entonces las columnas <c>Group</c> agrupan (<c>GROUP BY</c>).</summary>
+    /// <summary>Whether any column is a total: then the <c>Group</c> columns group (<c>GROUP BY</c>).</summary>
     public bool IsGrouped => Columns.Any(c => c.Method != Queries.QueryColumnMethod.Group);
 
-    /// <summary>Las tablas que lee, sin repetir: leer la consulta exige leer cada una.</summary>
+    /// <summary>The distinct tables it reads: reading the query requires reading each of them.</summary>
     public IEnumerable<TableMetadata> Sources => DataItems.Select(d => d.Table).Distinct();
 
-    /// <summary>La columna de un campo de la fila, o null si el campo no es columna (un campo de filtro).</summary>
+    /// <summary>The column for a row field, or null if the field is not a column (a filter field).</summary>
     public QueryColumnMetadata? Column(FieldMetadata field) => Columns.FirstOrDefault(c => c.Field == field);
 }
 
-/// <summary>Un elemento de datos: su tabla, de cuál cuelga y cómo, los pares de la unión (campo propio, campo del padre) y sus filtros fijos.</summary>
+/// <summary>A data item: its table, which item it hangs from and how, the join pairs (own field, parent field) and its fixed filters.</summary>
 public sealed record QueryDataItemMetadata(int Index, TableMetadata Table, int? Parent, Queries.QueryJoin Join,
     IReadOnlyList<(FieldMetadata Field, FieldMetadata ParentField)> Links, IReadOnlyList<QueryFieldFilter> Filters)
 {
     /// <summary>
-    /// Si sus filas pueden faltar: una unión <c>Left</c> o colgada de un elemento que puede faltar (sus columnas son anulables).
+    /// Whether its rows may be missing: a <c>Left</c> join or hanging from an item that may be missing (its columns are nullable).
     /// </summary>
     public bool Optional { get; init; }
 }
 
-/// <summary>Un filtro con la sintaxis de filtros sobre un campo.</summary>
+/// <summary>A filter in filter syntax on a field.</summary>
 public sealed record QueryFieldFilter(FieldMetadata Field, string Filter);
 
-/// <summary>Una columna: el campo de la fila, qué calcula, de qué elemento de datos y campo, y la parte de fecha.</summary>
+/// <summary>A column: the row field, what it computes, from which data item and field, and the date part.</summary>
 public sealed record QueryColumnMetadata(FieldMetadata Field, Queries.QueryColumnMethod Method, int? DataItem, FieldMetadata? Source, Queries.DatePart? Part);
 
-/// <summary>Un campo de filtro de la fila (sin valor propio) y el campo del elemento de datos que filtra antes de agrupar.</summary>
+/// <summary>A row filter field (with no value of its own) and the data item field it filters before grouping.</summary>
 public sealed record QueryFilterFieldMetadata(FieldMetadata Field, int DataItem, FieldMetadata Source);

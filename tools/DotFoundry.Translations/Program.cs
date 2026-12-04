@@ -10,10 +10,10 @@ using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Tables;
 
-// dotfoundry-translations (punto 17 del plan SaaS, 15/10/2026): reúne los textos en inglés de una extensión (captions de
-// tablas, campos, enumerados, páginas, acciones, widgets, Role Centers y jobs; captions, ayudas y marcadores de la
-// disposición, y los mensajes T("…") del código) y deja Translations/{ensamblado}.{idioma}.json con los que falten, vacíos
-// para traducir. Las traducciones que ya hay se conservan. --check no escribe: falla si queda algún texto sin traducir.
+// dotfoundry-translations: collects an extension's English texts (captions of tables, fields, enums, pages, actions,
+// widgets, Role Centers and jobs; layout captions, help texts and placeholders; and T("…") messages in code) and writes
+// the missing ones, with empty values to translate, to Translations/{assembly}.{language}.json. Existing translations are
+// kept. --check writes nothing and fails if any text is untranslated.
 //
 //   dotnet run --project tools/DotFoundry.Translations -- tests/Fixtures/Northwind.Crm --lang es
 //   dotfoundry-translations . --lang es,fr --check
@@ -27,7 +27,7 @@ internal static class Tool
         "ReadOnlyMessage", "EmptyMessage", "Title", "Subtitle", "Label", "FinishCaption",
     };
 
-    /// <summary>Listas de textos de la disposición: los párrafos de un paso de asistente (<c>Text(…)</c>).</summary>
+    /// <summary>Layout text lists: the paragraphs of a wizard step (<c>Text(…)</c>).</summary>
     private static readonly HashSet<string> LayoutTextLists = new(StringComparer.Ordinal) { "Texts" };
 
     private static readonly Regex Call = new("""\bT\(\s*"((?:[^"\\]|\\.)*)"\s*[,)]""", RegexOptions.Compiled);
@@ -111,7 +111,7 @@ internal static class Tool
           --prune   removes the texts the extension no longer uses.
         """);
 
-    // ---- Textos de los metadatos ----
+    // ---- Metadata texts ----
 
     private static IEnumerable<string> FromMetadata(string assemblyPath)
     {
@@ -119,8 +119,8 @@ internal static class Tool
         var target = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
         if (target.GetCustomAttribute<ExtensionAttribute>() is null) return EnumTexts(target);
 
-        // Las extensiones de las que depende (en la misma carpeta de salida): el modelo se compila con ellas, y lo que la
-        // disposición de sus páginas gana con esta extensión (una extensión de página) también es suyo.
+        // Dependencies (in the same output folder): the model is compiled with them, and whatever this extension adds to
+        // their page layouts (a page extension) belongs to this extension too.
         var others = Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!, "*.dll")
             .Where(f => !string.Equals(Path.GetFullPath(f), Path.GetFullPath(assemblyPath), StringComparison.Ordinal))
             .Select(f => TryLoad(context, f))
@@ -128,8 +128,8 @@ internal static class Tool
             .Cast<Assembly>()
             .ToList();
         var with = MetadataCompiler.Compile([.. others, target]);
-        // Sin esta extensión el resto puede no compilar (las tablas de sistema del runtime, que la seguridad relaciona):
-        // entonces no se cuentan los añadidos a páginas ajenas.
+        // Without this extension the rest may not compile (runtime system tables that security relates to); in that case
+        // additions to other extensions' pages are not counted.
         MetadataModel? without;
         try { without = MetadataCompiler.Compile(others); }
         catch (MetadataException) { without = null; }
@@ -164,7 +164,7 @@ internal static class Tool
             if (roleCenter.Profile?.Caption is { } profile) texts.Add(profile);
         }
         texts.AddRange(with.Jobs.Where(j => j.ClrType.Assembly == target).Select(j => j.SourceCaption));
-        // Informes (13/11/2026): caption, niveles, columnas calculadas, textos fijos del PDF, hojas y columnas del Excel.
+        // Reports: caption, data items, computed columns, fixed PDF texts, Excel sheets and columns.
         foreach (var report in with.Reports.Where(r => r.ClrType.Assembly == target))
         {
             texts.Add(report.SourceCaption);
@@ -185,7 +185,7 @@ internal static class Tool
         return texts;
     }
 
-    /// <summary>Los textos fijos de un diseño PDF: los literales y los captions de las columnas, también dentro de las secciones.</summary>
+    /// <summary>Fixed texts of a PDF layout: literals and column captions, including those inside sections.</summary>
     private static IEnumerable<string> PdfTexts(IEnumerable<DotFoundry.Reports.PdfElement> elements)
     {
         foreach (var element in elements)
@@ -217,7 +217,7 @@ internal static class Tool
         try { types = assembly.GetTypes(); }
         catch (ReflectionTypeLoadException ex) { types = [.. ex.Types.OfType<Type>()]; }
         var closed = types.Where(t => t.IsEnum).SelectMany(t => Enum.GetNames(t).Select(n => FilterExpression.EnumCaption(t, n)));
-        // Los valores de los enumerados extensibles que declara el ensamblado: los de su clase y los que añade a otros (20/11/2026).
+        // Extensible enum values declared by the assembly: those of its own class and those it adds to other enums.
         var extensible = types
             .Select(t => (Declarer: t, Enum: ExtensibleEnums.IsExtensible(t) ? t : t.GetCustomAttribute<ExtendsEnumAttribute>()?.EnumType))
             .Where(d => d.Enum is not null)
@@ -226,7 +226,7 @@ internal static class Tool
         return closed.Concat(extensible);
     }
 
-    /// <summary>Las cadenas de texto visibles de una disposición (captions, ayudas, marcadores…), recorriendo sus registros.</summary>
+    /// <summary>Visible strings of a layout (captions, help texts, placeholders...), found by walking its records.</summary>
     private static HashSet<string> LayoutStrings(object layout)
     {
         var found = new HashSet<string>(StringComparer.Ordinal);
@@ -244,7 +244,7 @@ internal static class Tool
             return;
         }
         var type = value.GetType();
-        // Solo los registros de la disposición: ni tipos, ni expresiones, ni los metadatos de tablas y campos (ya contados).
+        // Only layout records: no types, no expressions, and no table or field metadata (already counted).
         if (type.Namespace?.StartsWith("DotFoundry", StringComparison.Ordinal) != true || value is MemberInfo or Delegate
             || type.Namespace == "DotFoundry.Metadata" && type.Name.EndsWith("Metadata", StringComparison.Ordinal)) return;
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -263,7 +263,7 @@ internal static class Tool
         }
     }
 
-    // ---- Mensajes del código ----
+    // ---- Messages in code ----
 
     private static IEnumerable<string> FromSources(string directory)
     {
@@ -289,7 +289,7 @@ internal static class Tool
         return builder.ToString();
     }
 
-    // ---- Ficheros ----
+    // ---- Files ----
 
     private static string AssemblyNameOf(string project)
     {
@@ -305,7 +305,7 @@ internal static class Tool
             : null;
     }
 
-    /// <summary>Todo lo ya traducido a un idioma en los ficheros de la carpeta (también los que no genera la herramienta).</summary>
+    /// <summary>Everything already translated into a language in the folder's files (including files the tool did not generate).</summary>
     private static Dictionary<string, string> Existing(string folder, string language)
     {
         var known = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -326,7 +326,7 @@ internal static class Tool
         File.WriteAllText(file, json + Environment.NewLine, new UTF8Encoding(false));
     }
 
-    /// <summary>Carga la extensión y sus dependencias de su carpeta de salida; DotFoundry.Sdk y lo de la herramienta, del contexto por defecto.</summary>
+    /// <summary>Loads the extension and its dependencies from its output folder; DotFoundry.Sdk and the tool's assemblies come from the default context.</summary>
     private sealed class ToolLoadContext(string directory) : AssemblyLoadContext("dotfoundry-translations")
     {
         protected override Assembly? Load(AssemblyName name)

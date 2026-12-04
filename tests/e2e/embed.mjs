@@ -1,7 +1,7 @@
-// Páginas incrustadas (13/11/2026): un cliente M2M pide por la API el enlace de la ficha de una cuenta y de la jerarquía,
-// otra web (http://localhost:8099, permitida en appsettings.Development.json) las mete en un iframe sin sesión: se ven de
-// solo lectura, el token desaparece de la dirección, un enlace cambiado no abre nada y un origen no permitido no puede
-// incrustarlas (frame-ancestors). Deja su cliente M2M y su rol.
+// Embedded pages: an M2M client requests from the API the links to an account card and to the hierarchy; another site
+// (http://localhost:8099, allowed in appsettings.Development.json) puts them in an iframe without a session. They are
+// read-only, the token disappears from the URL, a tampered link opens nothing, and a disallowed origin cannot embed them
+// (frame-ancestors). Leaves its M2M client and role.
 import http from 'node:http';
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
@@ -17,7 +17,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
 const stamp = Date.now().toString(36);
 const expect = (cond, message) => { if (!cond) throw new Error(message); };
 
-// Dos «aplicaciones externas»: la permitida (8099) y otra (8098), cada una con un iframe a la dirección de ?src=.
+// Two "external applications": the allowed one (8099) and another (8098), each with an iframe pointing at ?src=.
 const host = (port) => http.createServer((req, res) => {
   const src = new URL(req.url, 'http://x').searchParams.get('src') ?? '';
   res.writeHead(200, { 'Content-Type': 'text/html' });

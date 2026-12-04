@@ -11,13 +11,13 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Las extensiones de ejemplo Northwind instaladas como paquete (el <c>.nupkg</c> de <c>dotnet pack</c>), que es la única
-/// forma de tenerlas en el host desde el 25/11/2026. Sus ensamblados ya están en el contexto por defecto de este proceso
-/// de pruebas, que las referencia: el paquete tiene que cargarse igualmente desde su contenido.
+/// The Northwind sample extensions installed as packages (the <c>.nupkg</c> from <c>dotnet pack</c>), which is the only
+/// way to have them in the host. Their assemblies are already in this test process's default context, which references
+/// them: the package must still load from its own content.
 /// </summary>
 public class SamplePackagesTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
-    /// <summary>En orden de dependencias: el helpdesk y las suscripciones dependen del CRM.</summary>
+    /// <summary>In dependency order: the helpdesk and subscriptions depend on the CRM.</summary>
     private static readonly Assembly[] Samples =
     [
         typeof(Northwind.Crm.Account).Assembly,
@@ -27,7 +27,7 @@ public class SamplePackagesTests(PostgresFixture pg) : IClassFixture<PostgresFix
         typeof(Northwind.Subscriptions.Subscription).Assembly,
     ];
 
-    /// <summary>El paquete de una muestra con el mismo ensamblado que deja <c>dotnet pack</c> en <c>lib/net10.0</c>.</summary>
+    /// <summary>A sample's package with the same assembly <c>dotnet pack</c> puts in <c>lib/net10.0</c>.</summary>
     private static (string Id, byte[] Package) PackageOf(Assembly sample)
     {
         var id = sample.GetCustomAttribute<DotFoundry.Extensions.ExtensionAttribute>()!.Id;
@@ -41,17 +41,17 @@ public class SamplePackagesTests(PostgresFixture pg) : IClassFixture<PostgresFix
         var system = typeof(ExtensionCatalog).Assembly;
         var (_, helpdesk) = PackageOf(Samples[1]);
 
-        // El CRM compilado con el host: el helpdesk del paquete se enlaza con él.
+        // The CRM compiled with the host: the packaged helpdesk binds to it.
         var result = validator.Validate(helpdesk, [system, Samples[0]]);
         Assert.True(result.IsValid, result.Report);
         Assert.Contains(result.Messages, m => m == "OK  Dependency 'northwind.crm' >= 1.0.0 is installed (1.0.0).");
 
-        // Sin el CRM, el informe dice que falta la dependencia, no que el paquete no tenga extensión.
+        // Without the CRM, the report says the dependency is missing, not that the package has no extension.
         var missing = validator.Validate(helpdesk, [system]);
         Assert.False(missing.IsValid);
         Assert.Contains(missing.Messages, m => m == "ERR Dependency 'northwind.crm' is not installed.");
 
-        // Una extensión compilada con el host no se puede instalar además como paquete.
+        // An extension compiled with the host cannot also be installed as a package.
         var builtIn = validator.Validate(helpdesk, [system, Samples[0], Samples[1]], builtIn: ["northwind.crm", "northwind.helpdesk"]);
         Assert.False(builtIn.IsValid);
         Assert.Contains(builtIn.Messages, m => m.StartsWith("ERR The extension 'northwind.helpdesk' is compiled into the host"));
@@ -81,11 +81,11 @@ public class SamplePackagesTests(PostgresFixture pg) : IClassFixture<PostgresFix
             await service.InstallAsync(package.SystemId);
             Assert.Equal(PackageStatus.Installed, Assert.Single(await service.ListAsync(), p => p.SystemId == package.SystemId).Status);
             var extension = Assert.Single(models.Current.Extensions, e => e.Id == id);
-            // Es la copia del paquete, no el ensamblado que el proceso ya tenía cargado.
+            // It is the package's copy, not the assembly the process had already loaded.
             Assert.NotSame(sample, extension.Assembly);
         }
 
-        // La extensión de tabla del helpdesk sobre la cuenta del CRM del paquete.
+        // The helpdesk's table extension on the packaged CRM account.
         var account = models.Current.Tables.Single(t => t.Name == "account" && t.Extension.Id == "northwind.crm");
         Assert.NotNull(account.Field("AccountSupport.SupportAgent"));
     }

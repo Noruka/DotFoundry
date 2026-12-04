@@ -10,9 +10,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Platform;
 
 /// <summary>
-/// Una organización (un cliente de la plataforma) en el centro de administración (26/11/2026): tabla virtual sobre
-/// <see cref="Customer"/> del plano de control (<see cref="PlatformCustomerSource"/>). La tabla y el código del tenant
-/// siguen llamándose «customer»; en la interfaz es «Organization».
+/// An organization (a platform customer) in the admin center: a virtual table over the control plane's
+/// <see cref="Customer"/> (<see cref="PlatformCustomerSource"/>). The table and the tenant code are still called
+/// "customer"; the UI says "Organization".
 /// </summary>
 [Table("platform_customer", Type = TableType.Virtual), Caption("Organization")]
 public class PlatformCustomer : TableEntity
@@ -32,23 +32,24 @@ public class PlatformCustomer : TableEntity
     [Field("members"), Caption("Members")]
     public int Members { get; set; }
 
-    /// <summary>La organización del cliente en el licenciador (Dynasoft Hub); sus miembros entran en sus entornos (24/11/2026).</summary>
+    /// <summary>The customer's organization in the license checker (Dynasoft Hub); its members can enter its environments.</summary>
     [Field("external_organization_id"), Caption("External organization")]
     public Guid? ExternalOrganizationId { get; set; }
 
-    /// <summary>Un cliente bloqueado no deja entrar en sus entornos más que a los administradores de la plataforma.</summary>
+    /// <summary>A blocked customer only lets platform administrators into its environments.</summary>
     [Field("blocked"), Caption("Blocked")]
     public bool Blocked { get; set; }
 }
 
 /// <summary>
-/// Un entorno de un cliente visto desde cualquier entorno: tabla virtual sobre <see cref="TenantEnvironment"/> del plano de
-/// control. Insertar uno lo crea (o lo copia, si trae <see cref="CopiedFrom"/>) en segundo plano; borrarlo borra su base de datos.
+/// A customer environment seen from any environment: a virtual table over the control plane's
+/// <see cref="TenantEnvironment"/>. Inserting one creates it (or copies it, with <see cref="CopiedFrom"/>) in the
+/// background; deleting it drops its database.
 /// </summary>
 [Table("platform_environment", Type = TableType.Virtual), Caption("Environment")]
 public class PlatformEnvironment : TableEntity
 {
-    /// <summary>Nombre único en la plataforma, en minúsculas (<c>production</c>, <c>acme-sandbox</c>).</summary>
+    /// <summary>Unique name on the platform, lower case (<c>production</c>, <c>acme-sandbox</c>).</summary>
     [Key, MaxLength(40), Field("name"), Caption("Name")]
     public string Name { get; set; } = string.Empty;
 
@@ -68,11 +69,11 @@ public class PlatformEnvironment : TableEntity
     [MaxLength(63), Field("database_name"), Caption("Database")]
     public string DatabaseName { get; set; } = string.Empty;
 
-    /// <summary>Entorno del que se copió (o se copia, en una ficha nueva abierta con «Copy»).</summary>
+    /// <summary>Environment it was copied from (or is being copied from, on a new card opened with "Copy").</summary>
     [MaxLength(40), Field("copied_from"), Caption("Copied from")]
     public string? CopiedFrom { get; set; }
 
-    /// <summary>La empresa con la que nace un entorno nuevo; solo se usa al crearlo.</summary>
+    /// <summary>The company a new environment starts with; only used on creation.</summary>
     [MaxLength(30), Field("first_company"), Caption("First company")]
     public string FirstCompany { get; set; } = "Main";
 
@@ -82,33 +83,33 @@ public class PlatformEnvironment : TableEntity
     [Field("ready_at"), Caption("Ready")]
     public DateTimeOffset? ReadyAt { get; set; }
 
-    /// <summary>Zona horaria para lo que corre sin navegador (jobs, API, correos); vacía, la de la plataforma.</summary>
+    /// <summary>Time zone for what runs without a browser (jobs, API, email); empty means the platform's.</summary>
     [MaxLength(64), Field("time_zone"), Caption("Time zone")]
     [TableRelation(typeof(PlatformTimeZone), DisplayField = nameof(PlatformTimeZone.Name))]
     public string? TimeZone { get; set; }
 
-    /// <summary>Estado de la licencia base de la plataforma en la última comprobación (24/11/2026).</summary>
+    /// <summary>Status of the platform's base license at the last check.</summary>
     [MaxLength(30), Field("license_status"), Caption("License")]
     public string? LicenseStatus { get; set; }
 
     [Field("license_checked_at"), Caption("Licenses checked")]
     public DateTimeOffset? LicenseCheckedAt { get; set; }
 
-    /// <summary>Sin licencia base, el entorno se borra en esta fecha si nadie la renueva.</summary>
+    /// <summary>Without a base license, the environment is deleted on this date unless it is renewed.</summary>
     [Field("license_grace_until"), Caption("Deleted on")]
     public DateTimeOffset? LicenseGraceUntil { get; set; }
 
     [Field("license_error"), Caption("License check error")]
     public string? LicenseError { get; set; }
 
-    /// <summary>Si la fila ya es un entorno (creándose o creado): su nombre, cliente y tipo ya no cambian.</summary>
+    /// <summary>Whether the row is already an environment (being created or created): its name, customer and type no longer change.</summary>
     public static bool IsNew(PlatformEnvironment environment) => environment.DatabaseName.Length == 0;
 
-    /// <summary>Creándose, copiándose o borrándose: la página se relee sola hasta que termina.</summary>
+    /// <summary>Being created, copied or deleted: the page reloads itself until it finishes.</summary>
     public static bool InProgress(PlatformEnvironment environment) => environment.State is EnvironmentState.Creating or EnvironmentState.Copying or EnvironmentState.Deleting;
 }
 
-/// <summary>Las organizaciones del centro de administración: todas para el personal de la plataforma, las suyas para un propietario.</summary>
+/// <summary>The admin center's organizations: all of them for platform staff, their own for an owner.</summary>
 [Page(UsageCategory.Administration), Caption("Organizations"), AdminCenterPage]
 public class PlatformCustomerList : ListPage<PlatformCustomer>
 {
@@ -151,9 +152,9 @@ public class PlatformCustomerCard : CardPage<PlatformCustomer>
 }
 
 /// <summary>
-/// Los entornos de las organizaciones que administra quien la abre (todas, el personal de la plataforma): crear uno
-/// («New», con el nombre al final porque al escribirlo se crea), copiar uno activo a otro (producción a sandbox), abrirlo y
-/// borrarlo. Se relee sola mientras alguno está en curso. Es el inicio del centro de administración.
+/// The environments of the organizations the user administers (all of them for platform staff): create one ("New", with
+/// the name last because typing it creates the environment), copy an active one to another (production to sandbox), open
+/// and delete. Reloads itself while any operation is in progress. It is the admin center's home page.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Environments"), AdminCenterPage]
 public class PlatformEnvironmentList : ListPage<PlatformEnvironment>
@@ -188,7 +189,7 @@ public class PlatformEnvironmentList : ListPage<PlatformEnvironment>
     public bool IsActive(PlatformEnvironment environment) => environment.State == EnvironmentState.Active;
 }
 
-/// <summary>Los entornos de una organización, en su ficha.</summary>
+/// <summary>An organization's environments, on its card.</summary>
 [Page, Caption("Organization environments"), AdminCenterPage]
 public class PlatformEnvironmentPart : ListPartPage<PlatformEnvironment>
 {
@@ -219,7 +220,7 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
         });
         card.Group("Status", g =>
         {
-            // Lo da la plataforma: no se ve hasta que el entorno existe.
+            // Assigned by the platform: hidden until the environment exists.
             g.Visible(e => e.DatabaseName.Length > 0);
             g.Field(e => e.State).Control(FieldControl.Badge);
             g.Field(e => e.StatusMessage);
@@ -271,7 +272,7 @@ internal static class PlatformEnvironmentColumns
 
 internal static class PlatformEnvironmentActions
 {
-    /// <summary>Comprueba las licencias del entorno en el momento y avisa del resultado.</summary>
+    /// <summary>Checks the environment's licenses right away and reports the result.</summary>
     public static async Task CheckLicensesAsync(PlatformEnvironment environment, ActionContext context, Licensing.LicenseHeartbeat heartbeat, CancellationToken cancellationToken)
     {
         if (!heartbeat.IsEnabled)
@@ -282,11 +283,11 @@ internal static class PlatformEnvironmentActions
         context.Message(T("Licenses checked: {0} product(s).", snapshot.Products.Count));
     }
 
-    /// <summary>Al inicio del entorno, en su dirección <c>/{cliente}/{entorno}/</c>.</summary>
+    /// <summary>To the environment's home page, at its address <c>/{customer}/{environment}/</c>.</summary>
     public static void Open(PlatformEnvironment environment, ActionContext context)
         => context.Hyperlink($"/{Uri.EscapeDataString(environment.CustomerCode)}/{Uri.EscapeDataString(environment.Name)}/");
 
-    /// <summary>Una ficha de entorno nuevo con el origen, el cliente y el tipo sandbox puestos; al escribir el nombre se copia.</summary>
+    /// <summary>A new environment card with the source, customer and sandbox type set; typing the name copies it.</summary>
     public static void Copy(PlatformEnvironment environment, ActionContext context)
         => context.OpenNew<PlatformEnvironmentCard>(new Dictionary<string, object?>
         {
@@ -297,12 +298,12 @@ internal static class PlatformEnvironmentActions
 }
 
 /// <summary>
-/// Las organizaciones del plano de control (26/11/2026): el personal de la plataforma las ve todas, las crea, las bloquea y
-/// las borra; un propietario ve las suyas y solo cambia su nombre y su correo de contacto.
+/// The control plane's organizations: platform staff see, create, block and delete all of them; an owner sees their own
+/// and can only change the name and contact email.
 /// </summary>
 public sealed class PlatformCustomerSource(ControlPlaneService control, IAdminCenterAccess access, ICurrentUser user, OrganizationMembers members) : TableSource<PlatformCustomer>
 {
-    /// <summary>Crear y borrar organizaciones es del personal de la plataforma: un propietario solo lee y cambia las suyas (sin «New» ni «Delete»).</summary>
+    /// <summary>Creating and deleting organizations is for platform staff: an owner only reads and changes their own (no "New" or "Delete").</summary>
     public override TableOperations Operations => Scope.IsStaff
         ? TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete
         : TableOperations.Read | TableOperations.Modify;
@@ -335,7 +336,7 @@ public sealed class PlatformCustomerSource(ControlPlaneService control, IAdminCe
         scope.Require(row.Code);
         if (!scope.IsStaff)
         {
-            // Un propietario solo cambia el nombre y el contacto: la organización externa y el bloqueo son de la plataforma.
+            // An owner only changes the name and contact: the external organization and blocking belong to the platform.
             var current = (await control.ListCustomersAsync(cancellationToken)).FirstOrDefault(c => c.Code == row.Code)
                 ?? throw new PlatformException(T("Organization '{0}' does not exist.", row.Code));
             if (current.ExternalOrganizationId != row.ExternalOrganizationId || current.Blocked != row.Blocked)
@@ -350,7 +351,7 @@ public sealed class PlatformCustomerSource(ControlPlaneService control, IAdminCe
         return control.DeleteCustomerAsync(row.Code, cancellationToken);
     }
 
-    /// <summary>Una organización recién escrita toma el código como nombre hasta que se le pone uno.</summary>
+    /// <summary>A newly written organization takes the code as its name until one is set.</summary>
     private async Task<PlatformCustomer> SaveAsync(PlatformCustomer row, CancellationToken cancellationToken)
     {
         await control.SaveCustomerAsync(row.Code, string.IsNullOrWhiteSpace(row.Name) ? row.Code.Trim() : row.Name, row.ContactEmail, cancellationToken,
@@ -361,9 +362,9 @@ public sealed class PlatformCustomerSource(ControlPlaneService control, IAdminCe
 }
 
 /// <summary>
-/// Los entornos del plano de control. Insertar encola su creación (o su copia, con <see cref="PlatformEnvironment.CopiedFrom"/>),
-/// borrar encola el borrado de su base de datos; de uno existente solo cambia la zona horaria. Un propietario solo ve y
-/// toca los de sus organizaciones y no borra una producción (Shiruka, 26/11/2026: es lo único sin vuelta atrás).
+/// The control plane's environments. Inserting enqueues creation (or a copy, with <see cref="PlatformEnvironment.CopiedFrom"/>),
+/// deleting enqueues dropping its database; an existing one only changes its time zone. An owner only sees and manages
+/// those of their organizations and cannot delete a production environment (the only irreversible operation).
 /// </summary>
 public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdminCenterAccess access, ICurrentUser user, Licensing.LicensingState licensing,
     Licensing.LicensingOptions licensingOptions, TimeProvider time, EnvironmentRegistry? registry = null)
@@ -385,8 +386,8 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
     }
 
     /// <summary>
-    /// Un entorno activo que no se pudo cargar en este proceso, o que arrancó con avisos de una extensión, lo dice en su
-    /// estado (03/12/2026): el resto de la plataforma sigue funcionando y aquí se ve por qué ese no.
+    /// An active environment that could not be loaded in this process, or that started with extension warnings, says so in
+    /// its state: the rest of the platform keeps working and this shows why that one does not.
     /// </summary>
     private PlatformEnvironment WithLoadState(PlatformEnvironment row)
     {
@@ -417,7 +418,7 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
         return Row(created, 0);
     }
 
-    /// <summary>Un entorno existente solo cambia de zona horaria; el nombre, la organización y el tipo no se cambian (la ficha no los deja).</summary>
+    /// <summary>An existing environment only changes its time zone; name, organization and type do not change (the card does not allow it).</summary>
     public override async Task<PlatformEnvironment> ModifyAsync(PlatformEnvironment row, CancellationToken cancellationToken)
     {
         Scope.Require((await FindAsync(row.Name, cancellationToken)).CustomerCode);
@@ -425,7 +426,7 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
         return (await ReadAsync(TableSourceQuery.All, cancellationToken)).First(e => e.Name == row.Name);
     }
 
-    /// <summary>El estado de la licencia base y el periodo de gracia, si hay licenciador.</summary>
+    /// <summary>The base license status and grace period, if there is a license checker.</summary>
     private PlatformEnvironment WithLicense(PlatformEnvironment row)
     {
         if (!licensing.Enabled || row.State != EnvironmentState.Active) return row;

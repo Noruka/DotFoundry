@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>DotFoundry.Hub</RootNamespace>
-    <Description>Integración opcional con Dynasoft Hub: licencias, inicio de sesión, organizaciones, asientos, webhooks y eventos de uso. El único proyecto que referencia el SDK del Hub.</Description>
+    <Description>Optional Dynasoft Hub integration: licensing, sign-in, organizations, seats, webhooks and usage events. The only project that references the Hub SDK.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

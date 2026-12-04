@@ -4,22 +4,22 @@ using System.Reflection;
 namespace DotFoundry.Linq;
 
 /// <summary>
-/// Lo que ejecuta una consulta de <c>IDataContext.Query</c> sin bloquear el hilo. La plataforma lo implementa en su proveedor de
-/// consultas; las extensiones usan los operadores de <see cref="AsyncQueryable"/>, no esta interfaz.
+/// Executes an <c>IDataContext.Query</c> query without blocking the thread. The platform implements it in its query
+/// provider; extensions use the <see cref="AsyncQueryable"/> operators, not this interface.
 /// </summary>
 public interface IAsyncQueryExecutor
 {
-    /// <summary>Ejecuta una expresión que devuelve un valor (<c>Count</c>, <c>FirstOrDefault</c>, <c>Sum</c>…).</summary>
+    /// <summary>Executes an expression that returns a value (<c>Count</c>, <c>FirstOrDefault</c>, <c>Sum</c>…).</summary>
     Task<TResult> ExecuteValueAsync<TResult>(Expression expression, CancellationToken cancellationToken);
 
-    /// <summary>Recorre las filas de una consulta.</summary>
+    /// <summary>Enumerates the rows of a query.</summary>
     IAsyncEnumerable<T> EnumerateAsync<T>(Expression expression, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Operadores asíncronos para las consultas de <c>IDataContext.Query</c> (03/12/2026): <c>await data.Query&lt;Customer&gt;().Where(…).ToListAsync()</c>.
-/// Están en su propio espacio de nombres (<c>using DotFoundry.Linq;</c>). Sobre una consulta en memoria (las pruebas, una
-/// tabla virtual) se ejecutan sin más.
+/// Async operators for <c>IDataContext.Query</c> queries: <c>await data.Query&lt;Customer&gt;().Where(…).ToListAsync()</c>.
+/// They live in their own namespace (<c>using DotFoundry.Linq;</c>). On an in-memory query (tests, a virtual table) they
+/// simply run synchronously.
 /// </summary>
 public static class AsyncQueryable
 {
@@ -87,11 +87,11 @@ public static class AsyncQueryable
     public static Task<double> SumAsync<T>(this IQueryable<T> source, Expression<Func<T, double>> selector, CancellationToken cancellationToken = default)
         => Aggregate<T, double>(source, nameof(Queryable.Sum), selector, cancellationToken);
 
-    /// <summary>El mínimo de <paramref name="selector"/>; sin filas, null si el selector es anulable (<c>x =&gt; (decimal?)x.Amount</c>).</summary>
+    /// <summary>The minimum of <paramref name="selector"/>; with no rows, null if the selector is nullable (<c>x =&gt; (decimal?)x.Amount</c>).</summary>
     public static Task<TResult> MinAsync<T, TResult>(this IQueryable<T> source, Expression<Func<T, TResult>> selector, CancellationToken cancellationToken = default)
         => Extreme<T, TResult>(source, nameof(Queryable.Min), selector, cancellationToken);
 
-    /// <summary>El máximo de <paramref name="selector"/>; sin filas, null si el selector es anulable (<c>x =&gt; (decimal?)x.Amount</c>).</summary>
+    /// <summary>The maximum of <paramref name="selector"/>; with no rows, null if the selector is nullable (<c>x =&gt; (decimal?)x.Amount</c>).</summary>
     public static Task<TResult> MaxAsync<T, TResult>(this IQueryable<T> source, Expression<Func<T, TResult>> selector, CancellationToken cancellationToken = default)
         => Extreme<T, TResult>(source, nameof(Queryable.Max), selector, cancellationToken);
 

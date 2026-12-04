@@ -1,9 +1,9 @@
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Si los paneles laterales de cada página (filtros y el panel de la página a la izquierda, FactBoxes a la derecha) están abiertos o plegados.
-/// Se recuerda por página mientras dura la sesión del navegador (un servicio por circuito)
-/// al volver a una página: los paneles de la página nacen abiertos y el de filtros, plegado.
+/// Whether each page's side panes (filters and the page's left pane on the left, FactBoxes on the right) are open or
+/// collapsed. Remembered per page for the browser session (a per-circuit service) when returning to a page; page
+/// panes start open and the filter pane collapsed.
 /// </summary>
 public sealed class PagePanes
 {
@@ -16,5 +16,7 @@ public sealed class PagePanes
     private static string Key(string page, PaneSide side) => $"{page}:{side}";
 }
 
-/// <summary>Los paneles laterales: filtros (izquierda), FactBoxes (derecha) y el panel izquierdo de la página (<c>page.Start(...)</c>, 25/11/2026).</summary>
+/// <summary>
+/// The side panes: filters (left), FactBoxes (right) and the page's left pane (<c>page.Start(...)</c>).
+/// </summary>
 public enum PaneSide { Filters, FactBox, Start }

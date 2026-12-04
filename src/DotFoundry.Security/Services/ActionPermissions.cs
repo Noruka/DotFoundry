@@ -3,17 +3,17 @@ using DotFoundry.Metadata;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Traduce el permiso que declara una acción de página (<c>[PageAction(Permission = "…")]</c>) a los permisos RBAC.
-/// Es el enganche para el autorizador de acciones del runtime (<c>IPageActionAuthorizer</c>): se registra un adaptador
-/// que llama a <see cref="IsAllowed"/> con el <see cref="IPermissions"/> del usuario que actúa (ver docs/seguridad.md).
-/// Sintaxis del permiso, varios separados por coma (hacen falta todos):
+/// Translates the permission a page action declares (<c>[PageAction(Permission = "…")]</c>) into RBAC permissions.
+/// It is the hook for the runtime's action authorizer (<c>IPageActionAuthorizer</c>): an adapter is registered that
+/// calls <see cref="IsAllowed"/> with the acting user's <see cref="IPermissions"/> (see docs/seguridad.md).
+/// Permission syntax, several separated by commas (all are required):
 /// <list type="bullet">
-/// <item><c>Read</c>, <c>Insert</c>, <c>Modify</c>, <c>Delete</c>: ese permiso sobre la tabla de la página.</item>
-/// <item><c>esquema.tabla:Modify</c> (o <c>Read|Delete</c>): permisos sobre otra tabla, por su nombre físico.</item>
-/// <item><c>page:Nombre.Completo.DelTipo</c>: ejecutar otra página.</item>
+/// <item><c>Read</c>, <c>Insert</c>, <c>Modify</c>, <c>Delete</c>: that permission on the page's table.</item>
+/// <item><c>schema.table:Modify</c> (or <c>Read|Delete</c>): permissions on another table, by its physical name.</item>
+/// <item><c>page:Full.Type.Name</c>: run another page.</item>
 /// </list>
-/// Sin permiso declarado, el autorizador pasa el del área (<see cref="PageActionMetadata.EffectivePermission"/>); aquí
-/// <c>null</c> solo exige poder abrir la página.
+/// Without a declared permission, the authorizer passes the area's (<see cref="PageActionMetadata.EffectivePermission"/>);
+/// here <c>null</c> only requires being able to open the page.
 /// </summary>
 public static class ActionPermissions
 {
@@ -39,11 +39,15 @@ public static class ActionPermissions
         return true;
     }
 
-    /// <summary>Las reglas por nombre solo las resuelve la implementación real; con permisos totales (pruebas) se conceden.</summary>
+    /// <summary>
+    /// Rules by name are only resolved by the real implementation; with full permissions (tests) they are granted.
+    /// </summary>
     private static bool ByName(IPermissions permissions, Func<PrincipalPermissions, bool> rule)
         => permissions is PrincipalPermissions principal ? rule(principal) : permissions.IsSuper;
 
-    /// <summary><c>Read|Modify</c> o <c>Read,Modify</c> a banderas; un nombre desconocido es un error de la extensión.</summary>
+    /// <summary>
+    /// <c>Read|Modify</c> or <c>Read,Modify</c> to flags; an unknown name is an error in the extension.
+    /// </summary>
     public static TablePermission Parse(string text)
     {
         var result = TablePermission.None;

@@ -4,9 +4,9 @@ using System.Security.Cryptography.X509Certificates;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Certificados autofirmados con los que OpenIddict firma y cifra los tokens. Se crean la primera vez en la carpeta
-/// de claves (<see cref="SecurityOptions.KeysPath"/>, un volumen en Docker) y se reutilizan en los arranques
-/// siguientes, para que los tokens emitidos sigan valiendo tras un despliegue.
+/// Self-signed certificates OpenIddict uses to sign and encrypt tokens. They are created the first time in the keys
+/// folder (<see cref="SecurityOptions.KeysPath"/>, a volume in Docker) and reused on later startups, so issued tokens
+/// stay valid across deployments.
 /// </summary>
 public static class SecurityCertificates
 {

@@ -3,27 +3,27 @@ using System.Text.RegularExpressions;
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Reglas y valores por defecto de los datos de una extensión nueva. Son las mismas que comprueba la plataforma al
-/// compilar el modelo y al validar el paquete, para que el error salga al crearla y no al subirla.
+/// Rules and defaults for a new extension's details. They match the checks the platform runs when compiling the model
+/// and validating the package, so errors surface on creation rather than on upload.
 /// </summary>
 public static partial class ExtensionNames
 {
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")]
     private static partial Regex NamePattern();
 
-    // Id de paquete en minúsculas que da un esquema de PostgreSQL válido (Identifiers.ToSnakeCase: '.' y '-' pasan a '_').
+    // Lowercase package id that yields a valid PostgreSQL schema (Identifiers.ToSnakeCase turns '.' and '-' into '_').
     [GeneratedRegex(@"^[a-z][a-z0-9]*([.\-_][a-z0-9]+)*$")]
     private static partial Regex IdPattern();
 
     [GeneratedRegex(@"^\d+\.\d+\.\d+(\.\d+)?$")]
     private static partial Regex VersionPattern();
 
-    /// <summary>Límite de PostgreSQL para el nombre del esquema, que sale del id.</summary>
+    /// <summary>PostgreSQL limit for the schema name, which is derived from the id.</summary>
     public const int MaxIdLength = 63;
 
     public const string DefaultVersion = "1.0.0";
 
-    /// <summary>Un nombre de proyecto y de espacio de nombres: <c>Contoso.Sales</c>.</summary>
+    /// <summary>A project and namespace name: <c>Contoso.Sales</c>.</summary>
     public static string? NameError(string name)
         => NamePattern().IsMatch(name) ? null : Texts.T("'{0}' is not a valid project name: use letters, digits and dots, like Contoso.Sales.", name);
 
@@ -39,13 +39,13 @@ public static partial class ExtensionNames
     public static string? VersionError(string version)
         => VersionPattern().IsMatch(version) ? null : Texts.T("'{0}' is not a valid version: use major.minor.patch, like 1.0.0.", version);
 
-    /// <summary>El id por defecto: el nombre en minúsculas (<c>Contoso.Sales</c> → <c>contoso.sales</c>), como la plantilla.</summary>
+    /// <summary>Default id: the name in lowercase (<c>Contoso.Sales</c> → <c>contoso.sales</c>), as in the template.</summary>
     public static string DefaultId(string name) => name.ToLowerInvariant();
 
-    /// <summary>El editor por defecto: la primera parte del nombre (<c>Contoso.Sales</c> → <c>Contoso</c>), como la plantilla.</summary>
+    /// <summary>Default publisher: the first part of the name (<c>Contoso.Sales</c> → <c>Contoso</c>), as in the template.</summary>
     public static string DefaultPublisher(string name) => name.Split('.')[0];
 
-    /// <summary>Una dirección http(s) o una carpeta que existe; la carpeta se devuelve con su ruta completa.</summary>
+    /// <summary>An http(s) URL or an existing folder; a folder is returned as its full path.</summary>
     public static string? SourceError(string source, out string normalized)
     {
         normalized = source;

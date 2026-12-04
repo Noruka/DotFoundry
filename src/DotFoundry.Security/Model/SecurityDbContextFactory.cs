@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore.Design;
 namespace DotFoundry.Security.Model;
 
 /// <summary>
-/// Solo para <c>dotnet ef migrations add</c> (no se conecta a nada): la cadena es de relleno. Ver docs/seguridad.md.
+/// Only for <c>dotnet ef migrations add</c> (connects to nothing): the connection string is a placeholder.
+/// See docs/seguridad.md.
 /// </summary>
 public sealed class SecurityDbContextFactory : IDesignTimeDbContextFactory<SecurityDbContext>
 {

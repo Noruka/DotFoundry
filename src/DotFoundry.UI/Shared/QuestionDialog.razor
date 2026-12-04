@@ -1,7 +1,7 @@
 @*
-    Una pregunta del código al usuario (03/12/2026, Dialog.ConfirmAsync y StrMenuAsync): sí o no, o elegir una opción.
-    La abre BlazorDialogSurface con DialogService; el botón por defecto tiene el foco. Escape o cerrar es «No» en una
-    confirmación y cancelar en un menú.
+    A question from code to the user (Dialog.ConfirmAsync and StrMenuAsync): yes or no, or pick an option.
+    BlazorDialogSurface opens it through DialogService; the default button has focus. Escape or close means "No" in a
+    confirmation and cancel in a menu.
 *@
 <div class="flex flex-col gap-4" data-question="@(Options is null ? "confirm" : "menu")">
     @if (Options is not null)
@@ -42,16 +42,16 @@
 @code {
     [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
 
-    /// <summary>Las opciones de un menú; null en una pregunta de sí o no.</summary>
+    /// <summary>The options of a menu; null for a yes/no question.</summary>
     [Parameter] public IReadOnlyList<string>? Options { get; set; }
 
-    /// <summary>La opción marcada al abrir.</summary>
+    /// <summary>The option selected on open.</summary>
     [Parameter] public int DefaultOption { get; set; }
 
-    /// <summary>El texto sobre las opciones de un menú.</summary>
+    /// <summary>The text shown above the options of a menu.</summary>
     [Parameter] public string? Instruction { get; set; }
 
-    /// <summary>El botón con el foco en una pregunta de sí o no.</summary>
+    /// <summary>The button that has focus in a yes/no question.</summary>
     [Parameter] public bool DefaultAnswer { get; set; } = true;
 
     private int _chosen;

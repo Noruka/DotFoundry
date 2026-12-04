@@ -1,7 +1,7 @@
-// Enumerados extensibles (punto 2.2 del repaso, 20/11/2026): con Fabrikam instalado (extensions.mjs), el estado del cliente de
-// Acme tiene el valor «Fleet review» que añade Fabrikam. Se elige en la ficha (grupo de botones), se guarda como su ordinal
-// (50000), se pinta como insignia con su estilo en la lista, filtra por nombre en la dirección y sale en el selector múltiple
-// del panel de filtros. Crea y borra sus propios clientes; capturas enums-*.png en claro y oscuro.
+// Extensible enums: with Fabrikam installed (extensions.mjs), Acme's customer status has the "Fleet review" value that
+// Fabrikam adds. It is picked on the card (button group), saved as its ordinal (50000), rendered as a styled badge in the
+// list, filtered by name in the URL and offered in the filter pane's multi-select. Creates and deletes its own
+// customers; screenshots enums-*.png in light and dark.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -16,7 +16,7 @@ let failed = 0;
 
 if (psql("select count(*) from information_schema.schemata where schema_name = 'fabrikam_vehicles'") !== '1')
   console.log('warning: Fabrikam does not look installed; run extensions.mjs first');
-for (const [no, name] of [[fleet, 'Flota S.L.'], [active, 'Activa S.L.']])
+for (const [no, name] of [[fleet, 'Fleet Ltd'], [active, 'Active Ltd']])
   psql(`insert into acme_customers.customer (no, name, company_name, system_id, system_created_at, system_modified_at, status) values ('${no}', '${name}', 'Main', gen_random_uuid(), now(), now(), 0)`);
 
 const browser = await chromium.launch();

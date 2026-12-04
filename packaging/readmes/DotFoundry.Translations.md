@@ -1,15 +1,15 @@
 # DotFoundry.Translations
 
-Herramienta `dotfoundry-translations` de [DotFoundry](https://github.com/Noruka/DotFoundry): genera y comprueba los ficheros de traducción (`Translations/{nombre}.{idioma}.json`) de una extensión.
+`dotfoundry-translations` tool for [DotFoundry](https://github.com/Noruka/DotFoundry): generates and checks the translation files (`Translations/{name}.{language}.json`) of an extension.
 
 ```bash
 dotnet tool install --global DotFoundry.Translations
-dotfoundry-translations . --lang es          # crea o completa Translations/*.es.json
-dotfoundry-translations . --lang es --check  # falla si queda algún texto sin traducir
+dotfoundry-translations . --lang es          # creates or completes Translations/*.es.json
+dotfoundry-translations . --lang es --check  # fails if any text is left untranslated
 ```
 
-## Más información
+## More information
 
-- Código, documentación y guía de autoalojamiento: https://github.com/Noruka/DotFoundry
-- Documentación técnica (en español): https://github.com/Noruka/DotFoundry/tree/master/docs
-- Licencia: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Los cambios a los archivos de DotFoundry se publican con su código; las extensiones que solo usan el SDK son tuyas y pueden ser privadas.
+- Source code, documentation and self-hosting guide: https://github.com/Noruka/DotFoundry
+- Technical documentation (in Spanish): https://github.com/Noruka/DotFoundry/tree/master/docs
+- License: [MPL-2.0](https://github.com/Noruka/DotFoundry/blob/master/LICENSE). Changes to DotFoundry files are published with their source; extensions that only use the SDK are yours and can stay private.

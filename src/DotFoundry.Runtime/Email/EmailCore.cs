@@ -4,53 +4,53 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Email;
 
-/// <summary>Códigos de error del correo saliente (03/12/2026). <c>DF0240</c> es del compilador de metadatos.</summary>
+/// <summary>Outgoing email error codes. <c>DF0240</c> belongs to the metadata compiler.</summary>
 public static class EmailErrors
 {
-    /// <summary><c>[EmailAccountCode]</c> en un campo que no es texto (al compilar el modelo).</summary>
+    /// <summary><c>[EmailAccountCode]</c> on a field that is not text (when compiling the model).</summary>
     public const string InvalidAccountField = "DF0240";
 
-    /// <summary>Encolar sin buzón: no se indicó y no hay uno por defecto.</summary>
+    /// <summary>Enqueuing without an email account: none was given and there is no default.</summary>
     public const string NoAccount = "DF0241";
 
-    /// <summary>El buzón indicado no existe o está deshabilitado.</summary>
+    /// <summary>The given email account does not exist or is disabled.</summary>
     public const string AccountNotAvailable = "DF0242";
 
-    /// <summary>Una dirección mal formada o un correo sin destinatarios.</summary>
+    /// <summary>A malformed address or an email without recipients.</summary>
     public const string InvalidAddress = "DF0243";
 
-    /// <summary>Los adjuntos pasan del límite (por defecto 25 MB en total).</summary>
+    /// <summary>The attachments exceed the limit (25 MB in total by default).</summary>
     public const string AttachmentsTooLarge = "DF0244";
 
-    /// <summary>El buzón está mal configurado (sin servidor, sin credenciales, sin tenant…) al probarlo o al enviar.</summary>
+    /// <summary>The email account is misconfigured (no server, no credentials, no tenant…) when testing or sending.</summary>
     public const string AccountMisconfigured = "DF0245";
 
-    /// <summary>No se pudo descifrar una credencial del buzón (claves de Data Protection perdidas o cambiadas).</summary>
+    /// <summary>An email account credential could not be decrypted (Data Protection keys lost or changed).</summary>
     public const string SecretUnreadable = "DF0246";
 
-    /// <summary>El servidor rechazó el correo o no se pudo hablar con él: el error de un envío (temporal o definitivo).</summary>
+    /// <summary>The server rejected the email or could not be reached: a send error (transient or permanent).</summary>
     public const string SendFailed = "DF0247";
 }
 
-/// <summary>Un error del correo con su código; el mensaje lo lleva al final, como los demás códigos de la plataforma.</summary>
+/// <summary>An email error with its code; the message ends with it, like the platform's other codes.</summary>
 public sealed class EmailException(string code, string message) : PlatformException($"{message} ({code})")
 {
     public string Code { get; } = code;
 }
 
 /// <summary>
-/// Lo que pasó al enviar un correo: <see cref="Transient"/> se reintenta (la red, un 4xx de SMTP, un 429 o 5xx de Graph);
-/// lo demás (credenciales, dirección rechazada, un 400 de Graph) lo da por fallido.
+/// What happened when sending an email: <see cref="Transient"/> is retried (network, an SMTP 4xx, a Graph 429 or 5xx);
+/// anything else (credentials, rejected address, a Graph 400) marks it as failed.
 /// </summary>
 public sealed class EmailSendException(string message, bool transient, Exception? inner = null) : Exception(message, inner)
 {
     public bool Transient { get; } = transient;
 }
 
-/// <summary>Las direcciones de correo: una lista con <c>;</c> o <c>,</c>, cada una con nombre o sin él («Ana &lt;ana@x.com&gt;»).</summary>
+/// <summary>Email addresses: a list separated by <c>;</c> or <c>,</c>, each with or without a name ("Ana &lt;ana@x.com&gt;").</summary>
 public static class EmailAddresses
 {
-    /// <summary>Las direcciones de los textos, sin repetir; <see cref="EmailException"/> (<c>DF0243</c>) si alguna está mal.</summary>
+    /// <summary>The distinct addresses in the texts; <see cref="EmailException"/> (<c>DF0243</c>) if any is malformed.</summary>
     public static List<MailboxAddress> Parse(IEnumerable<string?> values)
     {
         var result = new List<MailboxAddress>();
@@ -67,7 +67,7 @@ public static class EmailAddresses
         return result;
     }
 
-    /// <summary>Una dirección sola (<c>ana@x.com</c>): una arroba, algo antes y un dominio con punto, sin espacios ni controles.</summary>
+    /// <summary>A single address (<c>ana@x.com</c>): one at sign, something before it and a domain with a dot, no spaces or control characters.</summary>
     public static bool IsValid(string? address)
     {
         if (string.IsNullOrWhiteSpace(address) || address.Length > 254) return false;
@@ -78,14 +78,14 @@ public static class EmailAddresses
             && domain.Contains('.') && !domain.StartsWith('.') && !domain.EndsWith('.') && !domain.Contains("..");
     }
 
-    /// <summary>Las direcciones para guardar en la bandeja: <c>a@x.com; Ana &lt;b@y.com&gt;</c>.</summary>
+    /// <summary>The addresses as stored in the outbox: <c>a@x.com; Ana &lt;b@y.com&gt;</c>.</summary>
     public static string Join(IEnumerable<MailboxAddress> addresses) => string.Join("; ", addresses.Select(a => a.ToString()));
 
     private static IEnumerable<string> Split(string? value)
         => (value ?? string.Empty).Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
-/// <summary>El HTML de un correo, saneado al encolar: sin scripts, eventos, formularios ni marcos; las imágenes <c>cid:</c> se conservan.</summary>
+/// <summary>An email's HTML, sanitized on enqueue: no scripts, events, forms or frames; <c>cid:</c> images are kept.</summary>
 public static class EmailHtml
 {
     private static readonly HtmlSanitizer Sanitizer = Create();
@@ -107,11 +107,11 @@ public static class EmailHtml
     }
 }
 
-/// <summary>Las esperas entre intentos: 1, 5, 15, 60 y 240 minutos; desde el sexto, 240.</summary>
+/// <summary>Delays between attempts: 1, 5, 15, 60 and 240 minutes; 240 from the sixth on.</summary>
 public static class EmailRetries
 {
     private static readonly int[] Minutes = [1, 5, 15, 60, 240];
 
-    /// <summary>La espera después del intento número <paramref name="attempts"/> (1 = el primero falló).</summary>
+    /// <summary>The delay after attempt number <paramref name="attempts"/> (1 = the first one failed).</summary>
     public static TimeSpan Delay(int attempts) => TimeSpan.FromMinutes(Minutes[Math.Clamp(attempts, 1, Minutes.Length) - 1]);
 }

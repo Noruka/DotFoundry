@@ -17,28 +17,32 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Lo que lleva firmado un enlace incrustado: entorno (base de datos), empresa, página, registro o filtros, el cliente de la
-/// API que lo pidió con sus roles, y hasta cuándo vale (la caducidad la pone el protector de tiempo limitado).
+/// What an embedded link carries, signed: environment (database), company, page, record or filters, the API client
+/// that requested it with its roles, and its expiry (set by the time-limited protector).
 /// </summary>
 public sealed record EmbedTicket(string Environment, string? Company, string Page, Guid? Record, IReadOnlyDictionary<string, string> Filters, string ClientId, IReadOnlyList<string> Roles);
 
 /// <summary>
-/// <see cref="IEmbedLinks"/> con Data Protection (13/11/2026): el token es el <see cref="EmbedTicket"/> en JSON, cifrado y
-/// firmado con un protector de tiempo limitado propio, así que no se puede leer, cambiar ni alargar. Las claves son las de
-/// la aplicación (<c>DOTFOUNDRY_KEYS_PATH</c>): un enlace vale en cualquier réplica y deja de valer si se rotan.
+/// <see cref="IEmbedLinks"/> with Data Protection: the token is the <see cref="EmbedTicket"/> as JSON, encrypted and
+/// signed with a dedicated time-limited protector, so it cannot be read, changed or extended. The keys are the app's
+/// (<c>DOTFOUNDRY_KEYS_PATH</c>): a link works on any replica and stops working if they are rotated.
 /// </summary>
 public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAccessor session, ICurrentUser user, IMetadataModelProvider models, IHttpContextAccessor http) : IEmbedLinks
 {
     private const string Purpose = "DotFoundry.Embed.v1";
 
-    /// <summary>Los orígenes que pueden incrustar las páginas (<c>DotFoundry:Embedding:AllowedOrigins</c>), para <c>frame-ancestors</c>.</summary>
+    /// <summary>
+    /// The origins allowed to embed pages (<c>DotFoundry:Embedding:AllowedOrigins</c>), for <c>frame-ancestors</c>.
+    /// </summary>
     public static IReadOnlyList<string> AllowedOrigins(IConfiguration configuration)
         => configuration.GetSection("DotFoundry:Embedding:AllowedOrigins").Get<string[]>() ?? [];
 
-    /// <summary>El tramo de la dirección de una página incrustada: <c>embed/{slug del caption}</c>, relativa a la base del entorno.</summary>
+    /// <summary>
+    /// An embedded page's address segment: <c>embed/{caption slug}</c>, relative to the environment base.
+    /// </summary>
     public static string For(PageMetadata page) => $"embed/{PageRoutes.Slugify(page.SourceCaption)}";
 
-    /// <summary>La página incrustable de un slug, o null.</summary>
+    /// <summary>The embeddable page for a slug, or null.</summary>
     public static PageMetadata? Find(MetadataModel model, string slug)
         => model.Pages.FirstOrDefault(p => p.IsEmbeddable && string.Equals(PageRoutes.Slugify(p.SourceCaption), slug, StringComparison.OrdinalIgnoreCase));
 
@@ -65,7 +69,9 @@ public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAc
         return Link(page, null, filters, lifetime);
     }
 
-    /// <summary>Lee un token: el ticket si es auténtico, no ha caducado y es de este entorno; si no, null.</summary>
+    /// <summary>
+    /// Reads a token: the ticket if it is authentic, unexpired and from this environment; otherwise null.
+    /// </summary>
     public EmbedTicket? Read(string? token)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
@@ -81,7 +87,7 @@ public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAc
         }
     }
 
-    /// <summary>Los filtros del ticket como filtros de la lista, por la clave de cada campo.</summary>
+    /// <summary>The ticket's filters as list filters, by each field's key.</summary>
     public static IReadOnlyList<ListFilter> Filters(PageMetadata page, EmbedTicket ticket)
         => [.. ticket.Filters.Select(f => ListFilter.Of(page.Table.Fields.First(x => x.Property.Name == f.Key).Key, f.Value))];
 
@@ -95,7 +101,7 @@ public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAc
 
     private string Link(PageMetadata page, Guid? record, IReadOnlyDictionary<string, string> filters, TimeSpan? lifetime)
     {
-        // Solo un cliente de la API (decisión de Shiruka, 13/11/2026): la página incrustada ve lo que dejan sus roles.
+        // Only an API client: the embedded page sees what its roles allow.
         var clientId = user.Principal.FindFirstValue(SecurityDefaults.ClientIdClaim)
             ?? throw new PlatformException(T("Only an API client can create a link to an embedded page."));
         var span = lifetime ?? EmbedLinkDefaults.Lifetime;

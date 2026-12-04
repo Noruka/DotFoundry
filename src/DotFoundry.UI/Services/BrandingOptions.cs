@@ -1,43 +1,45 @@
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// La marca de la aplicación que se construye con DotFoundry (sección <c>DotFoundry:Branding</c>; en un despliegue,
-/// <c>DotFoundry__Branding__AppName</c>…; 25/11/2026): quien vende su app con DotFoundry pone aquí su nombre y la cabecera,
-/// la pantalla de inicio de sesión y el título de la pestaña lo enseñan. «Made with DotFoundry» queda en el pie de las
-/// pantallas de cuenta.
+/// Branding of the app built with DotFoundry (section <c>DotFoundry:Branding</c>; in a deployment,
+/// <c>DotFoundry__Branding__AppName</c>…): whoever sells their app built with DotFoundry sets its name here, and the
+/// header, the sign-in screen and the tab title show it. "Made with DotFoundry" stays in the footer of the account
+/// screens.
 /// </summary>
 public sealed class BrandingOptions
 {
     public const string Section = "DotFoundry:Branding";
 
-    /// <summary>Nombre de la aplicación en la cabecera y en el título del navegador.</summary>
+    /// <summary>App name in the header and in the browser title.</summary>
     public string AppName { get; set; } = "DotFoundry";
 
-    /// <summary>Línea pequeña bajo el nombre; vacía, no se pinta. Por defecto, «Platform» traducido.</summary>
+    /// <summary>Small line under the name; empty means not rendered. Defaults to the translated "Platform".</summary>
     public string? Subtitle { get; set; }
 
-    /// <summary>El icono de Lucide de DotFoundry.</summary>
+    /// <summary>The DotFoundry Lucide icon.</summary>
     public const string DefaultIcon = "anvil";
 
-    /// <summary>Icono de Lucide (nombre de <c>LucideIcon</c>) sobre el color primario del tema; también dibuja <c>/favicon.svg</c>.</summary>
+    /// <summary>
+    /// Lucide icon (a <c>LucideIcon</c> name) on the theme's primary color; also draws <c>/favicon.svg</c>.
+    /// </summary>
     public string Icon { get; set; } = DefaultIcon;
 
     /// <summary>
-    /// Icono propio de la pestaña (25/11/2026): dirección de un archivo <c>.svg</c>, <c>.png</c> o <c>.ico</c> (en el
-    /// <c>wwwroot</c> del host, con barra delante, o una URL completa). Vacío, se dibuja con <see cref="Icon"/>.
+    /// Custom tab icon: address of an <c>.svg</c>, <c>.png</c> or <c>.ico</c> file (in the host's <c>wwwroot</c>, with
+    /// a leading slash, or a full URL). Empty means it is drawn from <see cref="Icon"/>.
     /// </summary>
     public string? Favicon { get; set; }
 
-    /// <summary>Icono de 180×180 para la pantalla de inicio de iOS; vacío, el de <see cref="Favicon"/> o el de DotFoundry.</summary>
+    /// <summary>180×180 icon for the iOS home screen; empty uses <see cref="Favicon"/>'s or DotFoundry's.</summary>
     public string? AppleTouchIcon { get; set; }
 
-    /// <summary>Fondo del icono dibujado y color de la barra del navegador en el móvil: el primario del tema Ember.</summary>
+    /// <summary>Background of the drawn icon and color of the mobile browser bar: the Ember theme's primary.</summary>
     public string IconBackground { get; set; } = "#b45000";
 
-    /// <summary>Color del trazo del icono dibujado: el texto sobre el primario del tema.</summary>
+    /// <summary>Stroke color of the drawn icon: the text color on the theme's primary.</summary>
     public string IconForeground { get; set; } = "#fcfaf7";
 
-    /// <summary>Si el icono es el de DotFoundry: solo entonces valen el <c>.ico</c> y los PNG que vienen hechos.</summary>
+    /// <summary>Whether the icon is DotFoundry's: only then do the prebuilt <c>.ico</c> and PNGs apply.</summary>
     public bool UsesDefaultIcon => string.Equals(Icon, DefaultIcon, StringComparison.OrdinalIgnoreCase)
         && string.Equals(IconBackground, "#b45000", StringComparison.OrdinalIgnoreCase)
         && string.Equals(IconForeground, "#fcfaf7", StringComparison.OrdinalIgnoreCase);

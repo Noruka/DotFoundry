@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UserSecretsId>dotfoundry-apphost</UserSecretsId>
-    <!-- Sin el bundle de la CLI de Aspire; dotnet run basta para el desarrollo local. -->
+    <!-- No Aspire CLI bundle; dotnet run is enough for local development. -->
     <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
   </PropertyGroup>
   <ItemGroup>

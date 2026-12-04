@@ -5,13 +5,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Lo que monta un <see cref="DotFoundryTestEnvironment"/>: las extensiones bajo prueba (con sus dependencias), las empresas,
-/// el reloj, la base de datos y los servicios que la prueba sustituye. Se rellena en
+/// What a <see cref="DotFoundryTestEnvironment"/> sets up: the extensions under test (with their dependencies), the
+/// companies, the clock, the database and the services the test replaces. Filled in
 /// <see cref="DotFoundryTestEnvironment.Configure"/>.
 /// </summary>
 public sealed class DotFoundryTestOptions
 {
-    /// <summary>La variable de entorno con la conexión de administrador de PostgreSQL (crea y borra bases).</summary>
+    /// <summary>The environment variable with the PostgreSQL admin connection (creates and drops databases).</summary>
     public const string ConnectionStringVariable = "DOTFOUNDRY_TEST_PG";
 
     internal List<Assembly> Extensions { get; } = [];
@@ -20,15 +20,17 @@ public sealed class DotFoundryTestOptions
     internal List<Action<IServiceCollection>> PlatformServices { get; } = [];
 
     /// <summary>
-    /// Conexión de administrador de PostgreSQL. Por defecto, la de <c>DOTFOUNDRY_TEST_PG</c>; sin ninguna, las pruebas que
-    /// usan el entorno se saltan (DF0300).
+    /// PostgreSQL admin connection. Defaults to <c>DOTFOUNDRY_TEST_PG</c>; without one, tests that use the environment are
+    /// skipped (DF0300).
     /// </summary>
     public string? ConnectionString { get; set; } = Environment.GetEnvironmentVariable(ConnectionStringVariable);
 
-    /// <summary>El reloj de la plataforma y de las extensiones (por ejemplo un <c>FakeTimeProvider</c>).</summary>
+    /// <summary>The clock of the platform and the extensions (for example a <c>FakeTimeProvider</c>).</summary>
     public TimeProvider Clock { get; set; } = TimeProvider.System;
 
-    /// <summary>La extensión bajo prueba y, si las tiene, sus dependencias: se instalan en el entorno como en el host.</summary>
+    /// <summary>
+    /// The extension under test and its dependencies, if any: they are installed in the environment as on the host.
+    /// </summary>
     public DotFoundryTestOptions AddExtension(Assembly extension)
     {
         if (!Extensions.Contains(extension))
@@ -36,12 +38,14 @@ public sealed class DotFoundryTestOptions
         return this;
     }
 
-    /// <summary>La extensión que declara <typeparamref name="TMarker"/> (cualquier tipo suyo, por ejemplo una tabla).</summary>
+    /// <summary>
+    /// The extension that declares <typeparamref name="TMarker"/> (any of its types, for example a table).
+    /// </summary>
     public DotFoundryTestOptions AddExtension<TMarker>() => AddExtension(typeof(TMarker).Assembly);
 
     /// <summary>
-    /// Una empresa más del entorno (la primera es la de las sesiones por defecto). Sin ninguna, el entorno tiene la de
-    /// siempre, <c>Main</c>. Cada empresa nueva pasa por la instalación por empresa de las extensiones.
+    /// One more company in the environment (the first is the one sessions use by default). Without any, the environment
+    /// has the usual one, <c>Main</c>. Each new company goes through the extensions' per-company install.
     /// </summary>
     public DotFoundryTestOptions AddCompany(string name)
     {
@@ -63,8 +67,8 @@ public sealed class DotFoundryTestOptions
     }
 
     /// <summary>
-    /// Sustituye un servicio que registra una extensión (<c>IExtensionStartup</c>) por un doble de la prueba, con el mismo
-    /// tiempo de vida. Lo que no se registró se añade como scoped.
+    /// Replaces a service registered by an extension (<c>IExtensionStartup</c>) with a test double, with the same
+    /// lifetime. A service that was not registered is added as scoped.
     /// </summary>
     public DotFoundryTestOptions ReplaceService<TService, TImplementation>() where TService : class where TImplementation : class, TService
     {
@@ -76,14 +80,16 @@ public sealed class DotFoundryTestOptions
         return this;
     }
 
-    /// <summary>Sustituye un servicio de una extensión por una instancia concreta (singleton).</summary>
+    /// <summary>Replaces an extension service with a specific instance (singleton).</summary>
     public DotFoundryTestOptions ReplaceService<TService>(TService instance) where TService : class
     {
         ExtensionServices.Add(services => services.Replace(ServiceDescriptor.Singleton(instance)));
         return this;
     }
 
-    /// <summary>Registros propios en el contenedor de la plataforma, después de los del kit (para casos que el kit no cubre).</summary>
+    /// <summary>
+    /// Custom registrations in the platform container, after the kit's (for cases the kit does not cover).
+    /// </summary>
     public DotFoundryTestOptions ConfigurePlatform(Action<IServiceCollection> configure)
     {
         PlatformServices.Add(configure);

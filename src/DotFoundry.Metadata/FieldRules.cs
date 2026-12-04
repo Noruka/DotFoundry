@@ -5,20 +5,20 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Las propiedades de campo de la tabla (12/11/2026): <c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c> y
-/// el redondeo de <c>[DecimalPlaces]</c>. Es el único sitio con la regla: la usan la validación de un campo
-/// (<c>EventDispatcher.ValidateAsync</c>: ficha, lista editable, API), el guardado (<c>EntityHooksInterceptor</c>, también
-/// desde código) y las tablas virtuales (<c>TableService</c>). Los mensajes son los mismos en todos esos caminos.
+/// The table's field properties: <c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c> and
+/// <c>[DecimalPlaces]</c> rounding. This is the single place for the rule: field validation uses it
+/// (<c>EventDispatcher.ValidateAsync</c>: card, editable list, API), as do the save (<c>EntityHooksInterceptor</c>, also
+/// from code) and virtual tables (<c>TableService</c>). The messages are the same on all those paths.
 /// </summary>
 public static class FieldRules
 {
-    /// <summary>Si el campo tiene alguna regla que comprobar o algún valor que normalizar.</summary>
+    /// <summary>Whether the field has any rule to check or value to normalize.</summary>
     public static bool HasRules(FieldMetadata field)
         => field.MaxLength is not null || field.NotBlank || field.MinValue is not null || field.MaxValue is not null || field.DecimalPlaces is not null;
 
     /// <summary>
-    /// El valor que se guarda: redondeado a los decimales máximos del campo si los declara (sin aviso; Shiruka, 12/11/2026).
-    /// Cualquier otro valor sale tal cual.
+    /// The value that is stored: rounded to the field's maximum decimal places if it declares them (silently).
+    /// Any other value passes through unchanged.
     /// </summary>
     public static object? Normalize(FieldMetadata field, object? value) => (field.DecimalPlaces, value) switch
     {
@@ -28,7 +28,7 @@ public static class FieldRules
         _ => value,
     };
 
-    /// <summary>El mensaje de error si el valor (ya normalizado) incumple una regla del campo, o null si las cumple.</summary>
+    /// <summary>The error message if the (already normalized) value breaks a field rule, or null if it satisfies them.</summary>
     public static string? Check(FieldMetadata field, object? value)
     {
         if (value is string text)
@@ -49,8 +49,8 @@ public static class FieldRules
     }
 
     /// <summary>
-    /// Normaliza y comprueba: el valor que se guarda, o <see cref="FieldValidationException"/> en el campo (con su
-    /// <see cref="FieldMetadata.Key"/>, para que la UI la pinte junto a él).
+    /// Normalizes and checks: the value to store, or <see cref="FieldValidationException"/> on the field (with its
+    /// <see cref="FieldMetadata.Key"/>, so the UI shows it next to the field).
     /// </summary>
     public static object? Apply(FieldMetadata field, object? value)
     {
@@ -65,8 +65,8 @@ public static class FieldRules
         type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(TimeOnly);
 
     /// <summary>
-    /// El límite de <c>[MinValue]</c>/<c>[MaxValue]</c> convertido al tipo del campo, o null si no encaja: un número declarado
-    /// como <c>long</c> o <c>double</c>, o texto invariante para un <c>decimal</c> exacto o una fecha.
+    /// The <c>[MinValue]</c>/<c>[MaxValue]</c> bound converted to the field type, or null if it does not fit: a number declared
+    /// as <c>long</c> or <c>double</c>, or invariant text for an exact <c>decimal</c> or a date.
     /// </summary>
     public static IComparable? ConvertLimit(object declared, Type type)
     {
@@ -78,7 +78,7 @@ public static class FieldRules
                 if (declared is string number)
                     return type == typeof(decimal) ? decimal.Parse(number, NumberStyles.Number, invariant)
                         : (IComparable)Convert.ChangeType(double.Parse(number, NumberStyles.Float, invariant), type, invariant);
-                // Un double con decimales no se convierte en entero en silencio.
+                // A double with decimals is not silently converted to an integer.
                 if (declared is double fraction && type != typeof(double) && type != typeof(float) && type != typeof(decimal) && fraction != Math.Truncate(fraction))
                     return null;
                 return (IComparable)Convert.ChangeType(declared, type, invariant);

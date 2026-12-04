@@ -7,15 +7,15 @@ using DotFoundry.Runtime.Api;
 
 namespace DotFoundry.Tests.Support;
 
-/// <summary>Una respuesta de la API en las pruebas: estado, texto y cabeceras.</summary>
+/// <summary>An API response in tests: status, text and headers.</summary>
 public sealed record ApiResponse(int Status, string Text, IHeaderDictionary Headers)
 {
     public JsonElement Json => JsonDocument.Parse(Text).RootElement;
 }
 
 /// <summary>
-/// Llama a <see cref="ApiService"/> como lo haría el host (<c>/{tenant}/production/api/{ruta}/…</c>) sin servidor HTTP: un
-/// <see cref="DefaultHttpContext"/> por petición, con su propio ámbito de servicios.
+/// Calls <see cref="ApiService"/> as the host would (<c>/{tenant}/production/api/{route}/…</c>) without an HTTP server:
+/// one <see cref="DefaultHttpContext"/> per request, with its own service scope.
 /// </summary>
 public static class ApiClient
 {
@@ -49,7 +49,7 @@ public static class ApiClient
         return new ApiResponse(http.Response.StatusCode, Encoding.UTF8.GetString(output.ToArray()), http.Response.Headers);
     }
 
-    /// <summary>La empresa <c>Main</c> como tramo de dirección: <c>companies({id})</c>.</summary>
+    /// <summary>The <c>Main</c> company as an address segment: <c>companies({id})</c>.</summary>
     public static async Task<string> MainCompanyAsync(ServiceProvider provider)
     {
         var companies = await SendAsync(provider, "GET", "companies");
@@ -57,7 +57,7 @@ public static class ApiClient
         return $"companies({main.GetProperty("id").GetString()})";
     }
 
-    /// <summary>Cuántas filas tiene un conjunto (con un filtro opcional).</summary>
+    /// <summary>How many rows an entity set has (with an optional filter).</summary>
     public static async Task<int> CountAsync(ServiceProvider provider, string set, string? filter = null)
     {
         var response = await SendAsync(provider, "GET", $"{set}?$count=true&$top=0{(filter is null ? "" : "&$filter=" + filter)}");

@@ -12,28 +12,28 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Storage;
 
 /// <summary>
-/// Los archivos de la sesión (<see cref="IFileStorage"/>): la fila en <c>dotfoundry.stored_file</c> de la empresa actual y los
-/// bytes en el almacén bajo el prefijo del entorno. Dentro de código de extensión (una acción, un suscriptor, un job), la
-/// fila va en su transacción; fuera, en una propia. El objeto se sube antes de guardar la fila y se borra después de
-/// quitarla: si algo falla entre medias queda un objeto sin fila, que la limpieza borra.
+/// The session's files (<see cref="IFileStorage"/>): the row in <c>dotfoundry.stored_file</c> of the current company and
+/// the bytes in the store under the environment prefix. Inside extension code (an action, a subscriber, a job) the row
+/// goes in its transaction; outside, in its own. The object is uploaded before the row is saved and deleted after the row
+/// is removed: if something fails in between, an object without a row is left behind, which the cleanup deletes.
 /// </summary>
 public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IBlobStore blobs, StorageOptions options, string environmentDatabase,
     IPermissions? permissions = null, DotFoundry.Extensions.ICurrentUser? user = null) : IFileStorage
 {
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    /// <summary>Dirección de descarga de los archivos en la aplicación.</summary>
+    /// <summary>Download path of files in the application.</summary>
     public const string DownloadPath = "/files";
 
-    /// <summary>Prefijo de los objetos de un entorno: copiar o borrar el entorno copia o vacía este prefijo.</summary>
+    /// <summary>Object prefix of an environment: copying or deleting the environment copies or empties this prefix.</summary>
     public static string EnvironmentPrefix(string database) => $"env/{database}/";
 
-    /// <summary>Clave del objeto de un archivo, relativa al almacén.</summary>
+    /// <summary>Object key of a file, relative to the store.</summary>
     public static string KeyOf(string database, Guid id) => $"{EnvironmentPrefix(database)}files/{id:N}";
 
     public string DownloadUrl(Guid id) => $"{DownloadPath.TrimStart('/')}/{id}";
 
-    /// <summary>Tamaño máximo de una subida, para que la UI lo limite antes de leer el archivo.</summary>
+    /// <summary>Maximum upload size, so the UI can enforce it before reading the file.</summary>
     public long MaxFileSize => options.MaxFileSize;
 
     public async Task<StoredFileInfo> SaveAsync(string fileName, string? contentType, Stream content, Type? table = null, string? field = null, CancellationToken cancellationToken = default)
@@ -82,15 +82,15 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
     }
 
     /// <summary>
-    /// Lo que necesita la dirección de descarga: el archivo y, según el almacén, un enlace firmado al que redirigir o su
-    /// contenido. Null si no existe en la empresa de la sesión; <see cref="PermissionDeniedException"/> si no se puede leer.
+    /// What the download endpoint needs: the file and, depending on the store, a signed link to redirect to or its
+    /// content. Null if it does not exist in the session's company; <see cref="PermissionDeniedException"/> if it cannot be read.
     /// </summary>
     public async Task<FileDownload?> DownloadAsync(Guid id, CancellationToken cancellationToken = default)
         => await DownloadAsync(id, inline: false, cancellationToken);
 
     /// <summary>
-    /// Como <see cref="DownloadAsync(Guid, CancellationToken)"/>; con <paramref name="inline"/> y un archivo que se puede
-    /// previsualizar (<see cref="FilePreviews.CanPreview"/>), para verlo en el navegador. Lo demás se descarga siempre.
+    /// Same as <see cref="DownloadAsync(Guid, CancellationToken)"/>; with <paramref name="inline"/> and a previewable file
+    /// (<see cref="FilePreviews.CanPreview"/>), for viewing it in the browser. Anything else is always downloaded.
     /// </summary>
     public async Task<FileDownload?> DownloadAsync(Guid id, bool inline, CancellationToken cancellationToken = default)
     {
@@ -105,14 +105,14 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
         return content is null ? null : new FileDownload(row.ToInfo(), null, content, inline);
     }
 
-    /// <summary>La dirección para ver el archivo en el navegador (un PDF o una imagen), relativa a la base del entorno.</summary>
+    /// <summary>The address for viewing the file in the browser (a PDF or an image), relative to the environment base.</summary>
     public string PreviewUrl(Guid id) => $"{DownloadUrl(id)}?inline=1";
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (ExtensionExecution.Current is { } execution)
         {
-            // En la transacción del código de extensión: el objeto lo borra la limpieza si la transacción se confirma.
+            // Inside the extension code's transaction: the cleanup deletes the object if the transaction commits.
             if (await execution.Db.Set<StoredFile>().FirstOrDefaultAsync(f => f.Id == id, cancellationToken) is { } tracked)
             {
                 await RequireAsync(tracked, TablePermission.Modify, cancellationToken);
@@ -151,15 +151,15 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
     }
 
     /// <summary>
-    /// Sube el contenido al almacén para la fila <paramref name="row"/> (le pone id, nombre, tipo, tamaño y huella) sin
-    /// guardarla: quien llama la añade a su contexto. La usa también la bandeja de correo para los adjuntos (03/12/2026).
+    /// Uploads the content to the store for <paramref name="row"/> (setting its id, name, type, size and hash) without
+    /// saving it: the caller adds it to its context. The email outbox also uses it for attachments.
     /// </summary>
     public static async Task UploadAsync(IBlobStore blobs, long maxFileSize, string database, StoredFile row, string fileName, string? contentType, Stream content, CancellationToken cancellationToken)
     {
         row.Id = Guid.CreateVersion7();
         row.FileName = CleanName(fileName);
         row.ContentType = string.IsNullOrWhiteSpace(contentType) ? ContentTypes.For(row.FileName) : contentType.Trim();
-        // Se copia a un temporal calculando la huella y el tamaño: S3 necesita la longitud y el original puede no ser buscable.
+        // Copied to a temporary file while computing the hash and size: S3 needs the length and the source may not be seekable.
         var temporary = Path.GetTempFileName();
         try
         {
@@ -205,24 +205,24 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
         return table.Extends ?? table;
     }
 
-    /// <summary>Un archivo de una tabla exige ese permiso sobre ella; uno suelto, solo la sesión.</summary>
+    /// <summary>A file attached to a table requires that permission on the table; a standalone file, only the session.</summary>
     private async Task RequireAsync(StoredFile row, TablePermission permission, CancellationToken cancellationToken, PlatformDbContext? context = null)
     {
-        // Un archivo sin fila (lo que sube una acción o el código de una extensión sin enlazarlo): solo quien lo subió o
-        // quien lo puede todo (auditoría S-16, 03/12/2026). Antes lo abría cualquiera que conociera su id.
+        // A file not linked to a record (uploaded by an action or extension code without attaching it): only its
+        // uploader or a super user may access it, not anyone who knows its id.
         if (row.TableName is null)
         {
             if (_permissions.IsSuper || user is { UserId: var id } && id != Guid.Empty && id == row.SystemCreatedBy) return;
             throw new PermissionDeniedException(permission == TablePermission.Read ? T("You do not have permission to read '{0}'.", row.FileName) : T("You do not have permission to change '{0}'.", row.FileName));
         }
         var model = context?.Metadata ?? await ReadAsync(c => Task.FromResult(c.Metadata), cancellationToken);
-        // Si la tabla ya no está instalada solo lo puede tocar quien lo puede todo.
+        // If the table is no longer installed, only a super user can access it.
         var table = model.Tables.FirstOrDefault(t => !t.IsExtension && t.QualifiedName == row.TableName);
         if (table is null ? !_permissions.IsSuper : !_permissions.Can(table.ClrType, permission))
             throw new PermissionDeniedException(permission == TablePermission.Read ? T("You do not have permission to read '{0}'.", row.FileName) : T("You do not have permission to change '{0}'.", row.FileName));
     }
 
-    /// <summary>Solo el nombre (sin carpetas), sin caracteres de control y como mucho 250 caracteres conservando la extensión.</summary>
+    /// <summary>The name only (no folders), without control characters and at most 250 characters, keeping the extension.</summary>
     private static string CleanName(string fileName)
     {
         var name = Path.GetFileName(fileName.Replace('\\', '/')).Trim();
@@ -237,12 +237,12 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
     }
 }
 
-/// <summary>Una descarga: el archivo y un enlace firmado al que redirigir o su contenido.</summary>
+/// <summary>A download: the file and either a signed link to redirect to or its content.</summary>
 public sealed record FileDownload(StoredFileInfo File, Uri? Redirect, Stream? Content, bool Inline = false);
 
 /// <summary>
-/// Qué archivos se ven en el navegador sin descargarlos (13/11/2026): PDF e imágenes de mapa de bits. SVG, HTML y el resto
-/// se descargan siempre, para no ejecutar en nuestro dominio contenido de un archivo subido.
+/// Which files are shown in the browser without downloading: PDF and raster images. SVG, HTML and everything else are
+/// always downloaded, so uploaded content never runs on our domain.
 /// </summary>
 public static class FilePreviews
 {
@@ -256,7 +256,7 @@ public static class FilePreviews
     public static bool IsPdf(string? contentType) => string.Equals(contentType?.Split(';')[0].Trim(), "application/pdf", StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>Tipo de contenido por la extensión del nombre, cuando la subida no lo trae.</summary>
+/// <summary>Content type from the file name extension, when the upload does not provide one.</summary>
 public static class ContentTypes
 {
     private static readonly Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider Provider = new();
@@ -265,8 +265,8 @@ public static class ContentTypes
 }
 
 /// <summary>
-/// Borra los adjuntos de las filas que se borran, en el mismo guardado (<see cref="IRecordAttachments"/>). Los objetos los
-/// quita después la limpieza, cuando ya no tienen fila: si el guardado se revierte, siguen ahí.
+/// Deletes the attachments of rows being deleted, in the same save (<see cref="IRecordAttachments"/>). The cleanup removes
+/// the objects later, once they have no row: if the save rolls back, they are still there.
 /// </summary>
 public sealed class StoredFileAttachments : IRecordAttachments
 {
@@ -277,7 +277,7 @@ public sealed class StoredFileAttachments : IRecordAttachments
         if (context.Metadata.FindTable(typeof(StoredFile)) is null) return;
         var ids = deleted.Where(e => e is not StoredFile).Select(e => e.SystemId).Distinct().ToList();
         if (ids.Count == 0) return;
-        // Sin filtro de empresa: un registro de una tabla compartida puede tener adjuntos subidos desde varias empresas.
+        // No company filter: a record in a shared table can have attachments uploaded from several companies.
         var rows = await context.Set<StoredFile>().IgnoreQueryFilters()
             .Where(f => f.RecordId != null && ids.Contains(f.RecordId.Value))
             .ToListAsync(cancellationToken);

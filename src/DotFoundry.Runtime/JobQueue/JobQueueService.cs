@@ -10,38 +10,38 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.JobQueue;
 
-/// <summary>Ajustes de la cola de trabajos del host (sección <c>DotFoundry:JobQueue</c>, todos con valor por defecto).</summary>
+/// <summary>Host job queue settings (section <c>DotFoundry:JobQueue</c>, all with defaults).</summary>
 public sealed class JobQueueOptions
 {
     public const string Section = "DotFoundry:JobQueue";
 
-    /// <summary>Cada cuánto mira el despachador las entradas que tocan (además de cuando se confirma una).</summary>
+    /// <summary>How often the dispatcher looks for due entries (besides whenever one is committed).</summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>Entradas que toma como mucho en cada pasada y entorno.</summary>
+    /// <summary>Maximum entries claimed per pass and environment.</summary>
     public int BatchSize { get; set; } = 50;
 
-    /// <summary>Días que se guarda el registro de ejecuciones.</summary>
+    /// <summary>Days the run log is kept.</summary>
     public int LogRetentionDays { get; set; } = 30;
 
-    /// <summary>Margen sobre el tiempo máximo de una entrada antes de darla por caída si sigue en proceso.</summary>
+    /// <summary>Margin over an entry's timeout before it is considered crashed if still in process.</summary>
     public TimeSpan StuckGrace { get; set; } = TimeSpan.FromMinutes(5);
 }
 
-/// <summary>Errores de la cola en tiempo de ejecución (tramo DF0260–DF0269; los del compilador están en MetadataErrorCodes).</summary>
+/// <summary>Job queue runtime errors (range DF0260–DF0269; compiler errors are in MetadataErrorCodes).</summary>
 public static class JobQueueErrors
 {
-    /// <summary>La entrada no se puede ejecutar: su job no está instalado, le falta o le sobra la empresa, o un parámetro obligatorio.</summary>
+    /// <summary>The entry cannot run: its job is not installed, the company is missing or not expected, or a required parameter is missing.</summary>
     public const string EntryNotRunnable = "DF0263";
 
-    /// <summary>La entrada no existe (<c>IJobQueue</c>).</summary>
+    /// <summary>The entry does not exist (<c>IJobQueue</c>).</summary>
     public const string EntryNotFound = "DF0264";
 }
 
 /// <summary>
-/// Las operaciones de la cola sobre una unidad de trabajo (03/12/2026): crear una entrada, ponerla preparada, en espera o a
-/// ejecutar ahora, con las comprobaciones de siempre. Las usan sus páginas, <see cref="IJobQueue"/>, <see cref="IJobScheduler"/>
-/// y la siembra al instalar. Despertar al despachador va al confirmar la transacción.
+/// Job queue operations on a unit of work: create an entry, set it to ready, on hold or run now, with the usual checks.
+/// Used by its pages, <see cref="IJobQueue"/>, <see cref="IJobScheduler"/> and install-time seeding. Waking the
+/// dispatcher happens when the transaction commits.
 /// </summary>
 public sealed class JobQueueService(PlatformDbContext db, IServiceProvider services) : IJobQueue
 {
@@ -98,8 +98,8 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
     }
 
     /// <summary>
-    /// Una ejecución de un solo uso de <see cref="IJobScheduler"/>: preparada para <paramref name="delay"/>, como quien la encola
-    /// (<paramref name="userId"/>), con sus parámetros y la empresa.
+    /// A one-off run from <see cref="IJobScheduler"/>: ready after <paramref name="delay"/>, as the enqueuer
+    /// (<paramref name="userId"/>), with its parameters and company.
     /// </summary>
     public Guid Enqueue(JobMetadata job, string? company, IReadOnlyDictionary<string, string>? parameters, TimeSpan delay, Guid? userId, string? userName)
     {
@@ -128,9 +128,9 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
             db.OnCommitted(dispatcher.Wake);
     }
 
-    // ---- Lo común a las páginas, la siembra y la ejecución ----
+    // ---- Shared by pages, seeding and execution ----
 
-    /// <summary>Una entrada nueva del job con los valores de <c>[Job]</c>, en espera.</summary>
+    /// <summary>A new on-hold entry for the job with the <c>[Job]</c> values.</summary>
     public static JobQueueEntry New(JobMetadata job, string? company) => new()
     {
         Id = Guid.CreateVersion7(),
@@ -144,7 +144,7 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
         Category = job.Category,
     };
 
-    /// <summary>Las filas de parámetros: los declarados (vacíos si no llegan) más los que llegan sin declarar.</summary>
+    /// <summary>The parameter rows: the declared ones (empty if not supplied) plus any supplied undeclared ones.</summary>
     public static List<JobQueueParameter> Parameters(JobMetadata job, Guid entryId, IReadOnlyDictionary<string, string>? values)
     {
         var rows = job.Parameters.Select(p => new JobQueueParameter
@@ -160,18 +160,19 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
         return rows;
     }
 
-    /// <summary>Lo que se enseña de un parámetro declarado: obligatorio y su descripción.</summary>
+    /// <summary>What is shown for a declared parameter: required flag and description.</summary>
     public static string? Hint(JobParameterMetadata parameter)
         => Truncate(parameter.Required ? (parameter.Description is { Length: > 0 } d ? $"{T("Required")}. {d}" : T("Required")) : parameter.Description, 250);
 
-    /// <summary>El job de la entrada en el modelo, o un error que explica que no está instalado.</summary>
+    /// <summary>The entry's job in the model, or an error explaining it is not installed.</summary>
     public static JobMetadata Job(MetadataModel model, JobQueueEntry entry)
         => model.Jobs.FirstOrDefault(j => j.Id.Equals(entry.Job, StringComparison.OrdinalIgnoreCase))
            ?? throw new PlatformException(T("The job {0} is not declared by any installed extension.", entry.Job) + $" ({JobQueueErrors.EntryNotRunnable})");
 
     /// <summary>
-    /// Lo que impide ponerla preparada o ejecutarla: el job no instalado, sin empresa en un job por empresa (o con ella en uno
-    /// por entorno), un recurrente sin días ni cron, un cron mal escrito, una zona que no existe o un parámetro obligatorio vacío.
+    /// What prevents setting it to ready or running it: the job not installed, no company on a per-company job (or one on a
+    /// per-environment job), a recurring entry without days or cron, a malformed cron, an unknown time zone or an empty
+    /// required parameter.
     /// </summary>
     public static void Check(JobQueueEntry entry, JobMetadata job, IEnumerable<JobQueueParameter> parameters)
     {
@@ -192,7 +193,7 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
             Fail(T("Fill in the required parameters: {0}.", string.Join(", ", missing)));
     }
 
-    /// <summary>La pone preparada: comprueba, calcula la próxima ejecución, pone a cero los intentos y la apunta a quien actúa.</summary>
+    /// <summary>Sets it to ready: checks, computes the next run, resets attempts and assigns it to the acting user.</summary>
     public static void Ready(JobQueueEntry entry, JobMetadata job, IEnumerable<JobQueueParameter> parameters, DateTimeOffset now, TimeZoneInfo zone, ICurrentUser? user)
     {
         if (entry.Status == JobQueueStatus.InProcess)
@@ -215,7 +216,7 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
         entry.NextRunAt = null;
     }
 
-    /// <summary>Una ejecución enseguida sin cambiar la programación: preparada para ahora.</summary>
+    /// <summary>An immediate run without changing the schedule: ready for now.</summary>
     public static void RunNow(JobQueueEntry entry, JobMetadata job, IEnumerable<JobQueueParameter> parameters, DateTimeOffset now, ICurrentUser? user)
     {
         if (entry.Status == JobQueueStatus.InProcess)
@@ -230,16 +231,16 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
 
     private static void Assign(JobQueueEntry entry, ICurrentUser? user)
     {
-        // El job corre como quien la pone preparada; un proceso del sistema no tiene id y corre como el sistema.
+        // The job runs as whoever sets it to ready; a system process has no id and runs as the system.
         entry.UserId = user?.UserId is { } id && id != Guid.Empty ? id : null;
         entry.UserName = entry.UserId is null ? null : Truncate(user!.DisplayName, 100);
     }
 
-    /// <summary>La zona de las horas de la entrada: la suya, la del entorno, la de la plataforma o UTC.</summary>
+    /// <summary>The time zone of the entry's times: its own, the environment's, the platform's or UTC.</summary>
     public static TimeZoneInfo ZoneOf(JobQueueEntry entry, EnvironmentRuntime? runtime, PlatformOptions? options)
         => UserTimeZone.Find(entry.TimeZone) ?? UserTimeZone.Find(runtime?.TimeZone) ?? UserTimeZone.Find(options?.TimeZone) ?? TimeZoneInfo.Utc;
 
-    /// <summary>Crea la categoría si no existe (la de un <c>[Job(Category)]</c>).</summary>
+    /// <summary>Creates the category if it does not exist (the one from a <c>[Job(Category)]</c>).</summary>
     public static async Task EnsureCategoryAsync(PlatformDbContext db, string? category, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(category)) return;
@@ -252,9 +253,9 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
 }
 
 /// <summary>
-/// Las entradas que crea la instalación (03/12/2026): por cada <c>[Job(Cron)]</c>, una entrada preparada y recurrente con ese
-/// cron en UTC (una por empresa si es por empresa), si no hay ya una sembrada de ese job y empresa; lo que el administrador
-/// cambie después no lo pisa nadie. Las entradas de jobs que ya no están en el modelo (extensión desinstalada) pasan a espera.
+/// Entries created on install: for each <c>[Job(Cron)]</c>, a ready recurring entry with that cron in UTC (one per company
+/// for per-company jobs), unless one has already been seeded for that job and company; later changes by the administrator
+/// are never overwritten. Entries for jobs no longer in the model (uninstalled extension) are put on hold.
 /// </summary>
 public static class JobQueueSeeder
 {

@@ -7,5 +7,5 @@ tests/e2e/out/
 .idea/
 TestResults/
 
-# Variables y contraseñas de una instancia
+# Instance variables and passwords
 .env

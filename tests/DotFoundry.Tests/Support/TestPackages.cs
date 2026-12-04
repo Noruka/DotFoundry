@@ -3,7 +3,9 @@ using System.Text;
 
 namespace DotFoundry.Tests.Support;
 
-/// <summary>Arma un <c>.nupkg</c> mínimo en memoria (nuspec + lib/net10.0/*.dll), como lo produciría <c>dotnet pack</c>.</summary>
+/// <summary>
+/// Builds a minimal in-memory <c>.nupkg</c> (nuspec + lib/net10.0/*.dll), as <c>dotnet pack</c> would.
+/// </summary>
 public static class TestPackages
 {
     public static byte[] Build(string id, string version, params (string AssemblyName, byte[] Bytes)[] assemblies)
@@ -35,8 +37,8 @@ public static class TestPackages
     }
 
     /// <summary>
-    /// Una extensión con una tabla y su lista, compilada y empaquetada. El ensamblado no se llama como el de la muestra
-    /// real (Fabrikam.Vehicles, que las pruebas también cargan): dos ensamblados con el mismo nombre se confunden al resolverse.
+    /// An extension with one table and its list, compiled and packaged. The assembly is not named like the real sample
+    /// (Fabrikam.Vehicles, which the tests also load): two assemblies with the same name get mixed up when resolved.
     /// </summary>
     public static byte[] Vehicles(string version = "1.0.0", string extra = "") => Build("fabrikam.vehicles", version,
         ("Fabrikam.Vehicles.Pkg", DynamicAssembly.CompileBytes("fabrikam.vehicles", $$"""
@@ -57,6 +59,9 @@ public static class TestPackages
             }
             """, "Fabrikam.Vehicles.Pkg")));
 
-    /// <summary>La versión del ensamblado que corresponde a una de paquete (<c>1.2.0-beta</c> → <c>1.2.0</c>), como hace <c>dotnet pack</c> con &lt;Version&gt;.</summary>
+    /// <summary>
+    /// The assembly version matching a package version (<c>1.2.0-beta</c> → <c>1.2.0</c>), as <c>dotnet pack</c> does
+    /// with &lt;Version&gt;.
+    /// </summary>
     public static string AssemblyVersion(string packageVersion) => packageVersion.Split('-', '+')[0];
 }

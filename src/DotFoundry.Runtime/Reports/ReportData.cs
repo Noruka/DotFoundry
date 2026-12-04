@@ -5,28 +5,28 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Reports;
 
 /// <summary>
-/// Lo que pide quien ejecuta un informe (13/11/2026): las opciones (una fila de su tabla virtual o null para los valores
-/// por defecto) y los filtros de la petición por nivel del dataset, con la sintaxis de filtros.
+/// What the caller of a report asks for: the options (a row of its virtual table, or null for the defaults) and the
+/// request filters per dataset item, in filter syntax.
 /// </summary>
 public sealed record ReportRequest
 {
-    /// <summary>Las opciones: una instancia de la clase de opciones del informe, o null.</summary>
+    /// <summary>The options: an instance of the report's options class, or null.</summary>
     public object? Options { get; init; }
 
-    /// <summary>Filtros por tabla del nivel y clave de campo (<see cref="FieldMetadata.Key"/>): <c>[typeof(Customer)]["No"] = "C0001..C0009"</c>.</summary>
+    /// <summary>Filters by item table and field key (<see cref="FieldMetadata.Key"/>): <c>[typeof(Customer)]["No"] = "C0001..C0009"</c>.</summary>
     public IReadOnlyDictionary<Type, IReadOnlyDictionary<string, string>> Filters { get; init; } = new Dictionary<Type, IReadOnlyDictionary<string, string>>();
 
-    /// <summary>Filas concretas del primer nivel por su <c>SystemId</c> (la ficha o la selección de la lista desde la que se abrió).</summary>
+    /// <summary>Specific top-level rows by <c>SystemId</c> (the card or list selection the report was opened from).</summary>
     public IReadOnlyList<Guid>? Records { get; init; }
 
-    /// <summary>Los filtros de la tabla de un nivel (vacío si no tiene).</summary>
+    /// <summary>The filters for an item's table (empty if it has none).</summary>
     public IReadOnlyDictionary<string, string> FiltersOf(Type entityType)
         => Filters.TryGetValue(entityType, out var filters) ? filters : new Dictionary<string, string>();
 }
 
 /// <summary>
-/// El dataset de un informe ya leído: las filas de cada nivel colgadas de las de su padre, las opciones y el ámbito con
-/// el que se evaluaron las columnas calculadas. Es lo que reciben los motores de PDF y Excel.
+/// A report dataset already read: each item's rows nested under their parent rows, the options and the scope the
+/// computed columns were evaluated with. This is what the PDF and Excel engines receive.
 /// </summary>
 public sealed class ReportData
 {
@@ -54,25 +54,25 @@ public sealed class ReportData
 
     public DateTimeOffset Now { get; }
 
-    /// <summary>El ámbito con el que el código del informe ve las opciones y la fila de cada padre (ver <see cref="Current"/>).</summary>
+    /// <summary>The scope through which report code sees the options and each parent row (see <see cref="Current"/>).</summary>
     public ReportScope Scope { get; internal set; } = null!;
 
     /// <summary>
-    /// La fila que se está pintando o calculando: <see cref="ReportScope.Parent{TParent}"/> busca entre ella y sus padres. El
-    /// motor la fija antes de evaluar un texto calculado de una sección.
+    /// The row being rendered or computed: <see cref="ReportScope.Parent{TParent}"/> searches it and its parents. The
+    /// engine sets it before evaluating a section's computed text.
     /// </summary>
     public ReportRow? Current { get; set; }
 
-    /// <summary>Las filas de cada nivel de primer orden.</summary>
+    /// <summary>The rows of each top-level item.</summary>
     public IReadOnlyDictionary<ReportItemMetadata, IReadOnlyList<ReportRow>> Roots { get; internal set; } = new Dictionary<ReportItemMetadata, IReadOnlyList<ReportRow>>();
 
-    /// <summary>Cuántas filas se leyeron en total, de todos los niveles.</summary>
+    /// <summary>Total rows read, across all items.</summary>
     public int RowCount { get; internal set; }
 
-    /// <summary>Las filas de un nivel de primer orden.</summary>
+    /// <summary>The rows of a top-level item.</summary>
     public IReadOnlyList<ReportRow> RowsOf(ReportItemMetadata item) => Roots.TryGetValue(item, out var rows) ? rows : [];
 
-    /// <summary>Todas las filas de un nivel de cualquier profundidad, en el orden del informe (padre a padre).</summary>
+    /// <summary>All rows of an item at any depth, in report order (parent by parent).</summary>
     public IEnumerable<ReportRow> AllRowsOf(ReportItemMetadata item)
     {
         if (item.Parent is null)
@@ -80,7 +80,7 @@ public sealed class ReportData
         return AllRowsOf(item.Parent).SelectMany(p => p.ChildrenOf(item));
     }
 
-    /// <summary>Los filtros aplicados en la petición, como texto para la cabecera del diseño por defecto («Customer: No: C0001..C0009»).</summary>
+    /// <summary>The request filters as text for the default layout header ("Customer: No: C0001..C0009").</summary>
     public IEnumerable<string> AppliedFilters()
     {
         foreach (var item in Report.AllItems)
@@ -94,20 +94,20 @@ public sealed class ReportData
         }
     }
 
-    /// <summary>Los bytes de una imagen <c>[Media]</c> que el informe pinta (los carga el runtime antes de pintar), o null.</summary>
+    /// <summary>The bytes of a <c>[Media]</c> image the report renders (the runtime loads them before rendering), or null.</summary>
     public byte[]? Media(Guid id) => _media.GetValueOrDefault(id);
 
     internal void AddMedia(Guid id, byte[] content) => _media[id] = content;
 
     /// <summary>
-    /// Resuelve una columna desde un nivel: del propio nivel o de uno de sus padres (las columnas de un padre repetidas en
-    /// una hoja Excel, los campos de la cabecera en una sección del PDF). Null si no es de ninguno (el compilador lo impide).
+    /// Resolves a column from an item: its own or one of its parents' (a parent's columns repeated in an Excel sheet,
+    /// header fields in a PDF section). Null if it belongs to neither (the compiler prevents that).
     /// </summary>
     public static ReportColumnMetadata? Resolve(ReportItemMetadata from, ReportColumnRef column)
         => from.SelfAndAncestors.FirstOrDefault(i => i.Table.ClrType == column.EntityType)?.FindColumn(column);
 }
 
-/// <summary>Una fila de un nivel del dataset con sus columnas calculadas y las filas de sus niveles hijos.</summary>
+/// <summary>A dataset item row with its computed columns and the rows of its child items.</summary>
 public sealed class ReportRow
 {
     private readonly Dictionary<ReportItemMetadata, IReadOnlyList<ReportRow>> _children = [];
@@ -126,20 +126,20 @@ public sealed class ReportRow
 
     public ReportRow? Parent { get; }
 
-    /// <summary>Las filas de un nivel hijo que cuelgan de esta.</summary>
+    /// <summary>The rows of a child item that hang from this row.</summary>
     public IReadOnlyList<ReportRow> ChildrenOf(ReportItemMetadata child) => _children.TryGetValue(child, out var rows) ? rows : [];
 
     internal void SetChildren(ReportItemMetadata child, IReadOnlyList<ReportRow> rows) => _children[child] = rows;
 
     internal void SetComputed(string name, object? value) => _computed[name] = value;
 
-    /// <summary>El valor de una columna de su nivel (un campo o una calculada).</summary>
+    /// <summary>The value of a column of its item (a field or a computed column).</summary>
     public object? Value(ReportColumnMetadata column)
         => column.Field is { } field ? field.GetValue(Entity) : _computed.GetValueOrDefault(column.Computed!.Name);
 
     /// <summary>
-    /// El valor de una columna de este nivel o de uno de sus padres: se sube por <see cref="Parent"/> hasta la fila de la
-    /// tabla de la columna.
+    /// The value of a column of this item or one of its parents: walks up <see cref="Parent"/> to the row of the column's
+    /// table.
     /// </summary>
     public object? ValueOf(ReportColumnMetadata column)
     {
@@ -149,7 +149,7 @@ public sealed class ReportRow
         return null;
     }
 
-    /// <summary>Esta fila o la de un padre cuya tabla es <paramref name="entityType"/>, o null.</summary>
+    /// <summary>This row or a parent row whose table is <paramref name="entityType"/>, or null.</summary>
     public ReportRow? SelfOrAncestor(Type entityType)
     {
         for (var row = this; row is not null; row = row.Parent)

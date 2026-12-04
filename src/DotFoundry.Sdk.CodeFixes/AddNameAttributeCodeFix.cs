@@ -11,7 +11,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace DotFoundry.Sdk.Analyzers;
 
-/// <summary>Añade <c>[Table("snake_case")]</c> o <c>[Field("snake_case")]</c> a partir del nombre; admite «Corregir todo».</summary>
+/// <summary>Adds <c>[Table("snake_case")]</c> or <c>[Field("snake_case")]</c> derived from the name; supports "Fix all".</summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(AddNameAttributeCodeFix)), Shared]
 public sealed class AddNameAttributeCodeFix : CodeFixProvider
 {
@@ -44,7 +44,7 @@ public sealed class AddNameAttributeCodeFix : CodeFixProvider
                 SyntaxFactory.AttributeArgument(SyntaxFactory.LiteralExpression(SyntaxKind.StringLiteralExpression, SyntaxFactory.Literal(name))))));
         var list = SyntaxFactory.AttributeList(SyntaxFactory.SingletonSeparatedList(attribute));
 
-        // La lista nueva hereda el trivia inicial (indentación) de la declaración, que se queda solo con un salto de línea.
+        // The new attribute list takes over the declaration's leading trivia (indentation); the declaration keeps only a line break.
         var leading = declaration.GetLeadingTrivia();
         var indentation = leading.Reverse().TakeWhile(t => t.IsKind(SyntaxKind.WhitespaceTrivia)).Reverse().ToSyntaxTriviaList();
         var updated = declaration

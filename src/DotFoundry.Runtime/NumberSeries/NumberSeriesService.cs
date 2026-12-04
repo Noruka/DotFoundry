@@ -9,10 +9,10 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.NumberSeries;
 
 /// <summary>
-/// Las series numéricas sobre la unidad de trabajo de un <see cref="PlatformDbContext"/> (<see cref="INumberSeries"/> para el
-/// código de las extensiones). Sin huecos: la línea de la serie se bloquea con <c>SELECT … FOR UPDATE</c> en la transacción
-/// y su «último número usado» se guarda con ella, así que dos usuarios que numeran a la vez se esperan y una transacción
-/// revertida no consume número. Una línea con «Allow Gaps» se numera en una conexión aparte que confirma enseguida.
+/// Number series on the unit of work of a <see cref="PlatformDbContext"/> (<see cref="INumberSeries"/> for extension
+/// code). Gapless: the series line is locked with <c>SELECT … FOR UPDATE</c> in the transaction and its "last number
+/// used" is saved with it, so two users numbering at the same time wait for each other and a rolled-back transaction
+/// does not consume a number. A line with "Allow Gaps" is numbered on a separate connection that commits immediately.
 /// </summary>
 public sealed class NumberSeriesService(PlatformDbContext context) : INumberSeries
 {
@@ -50,7 +50,7 @@ public sealed class NumberSeriesService(PlatformDbContext context) : INumberSeri
     private async Task<string> NextAsync(string code, DateOnly date, bool use, CancellationToken cancellationToken)
     {
         var series = await SeriesAsync(code, cancellationToken).ConfigureAwait(false);
-        // El tramo abierto que empieza más tarde sin pasar de la fecha; sin fecha de inicio vale desde siempre.
+        // The open range that starts latest without passing the date; without a starting date it always applies.
         var line = await context.Set<NoSeriesLine>().AsNoTracking()
             .Where(l => l.SeriesCode == code && l.Open && (l.StartingDate == null || l.StartingDate <= date))
             .OrderByDescending(l => l.StartingDate.HasValue).ThenByDescending(l => l.StartingDate).ThenByDescending(l => l.LineNo)
@@ -62,14 +62,14 @@ public sealed class NumberSeriesService(PlatformDbContext context) : INumberSeri
             return await NextWithGapsAsync(series, line.LineNo, date, cancellationToken).ConfigureAwait(false);
 
         var table = context.Metadata.Table(typeof(NoSeriesLine));
-        // Bloquea la línea hasta el final de la transacción y la vuelve a leer: otro usuario pudo numerar mientras tanto.
-#pragma warning disable EF1002 // esquema y tabla salen de los metadatos; los valores van como parámetros
+        // Lock the line until the end of the transaction and read it again: another user may have drawn a number meanwhile.
+#pragma warning disable EF1002 // schema and table come from metadata; values are passed as parameters
         await context.Database.ExecuteSqlRawAsync(
             $"""select 1 from "{table.Schema}"."{table.Name}" where series_code = @code and line_no = @line{CompanyCondition(table)} for update""",
             Parameters(table, code, line.LineNo), cancellationToken).ConfigureAwait(false);
 #pragma warning restore EF1002
         var tracked = await context.Set<NoSeriesLine>().FirstAsync(l => l.SeriesCode == code && l.LineNo == line.LineNo, cancellationToken).ConfigureAwait(false);
-        // Ya rastreada y usada en esta unidad de trabajo, sus valores son los buenos (aún sin escribir); si no, se relee tras el bloqueo.
+        // Already tracked and used in this unit of work, its values are current (not yet written); otherwise reread after the lock.
         if (context.Entry(tracked).State == EntityState.Unchanged)
             await context.Entry(tracked).ReloadAsync(cancellationToken).ConfigureAwait(false);
         var next = Next(series, tracked, date);
@@ -79,7 +79,7 @@ public sealed class NumberSeriesService(PlatformDbContext context) : INumberSeri
         return next;
     }
 
-    /// <summary>«Allow Gaps»: el número se reserva y se confirma en una conexión propia, sin esperar ni bloquear a nadie después.</summary>
+    /// <summary>"Allow Gaps": the number is reserved and committed on its own connection, without waiting for or blocking anyone afterwards.</summary>
     private async Task<string> NextWithGapsAsync(NoSeries series, int lineNo, DateOnly date, CancellationToken cancellationToken)
     {
         var table = context.Metadata.Table(typeof(NoSeriesLine));
@@ -135,15 +135,15 @@ public sealed class NumberSeriesService(PlatformDbContext context) : INumberSeri
 }
 
 /// <summary>
-/// Numera los campos con <c>[NumberSeries]</c> de las filas nuevas (<see cref="IKeyNumbering"/>): toma el código de la serie
-/// del campo de la tabla de configuración y, si el campo viene vacío, el siguiente número; si viene escrito, comprueba que la
-/// serie admita números manuales. Sin estado: lo comparten todos los contextos.
+/// Numbers the <c>[NumberSeries]</c> fields of new rows (<see cref="IKeyNumbering"/>): takes the series code from the
+/// setup table's field and, if the field is empty, the next number; if a value was typed, checks the series allows
+/// manual numbers. Stateless: shared by all contexts.
 /// </summary>
 public sealed class NumberSeriesKeys : IKeyNumbering
 {
     public static readonly NumberSeriesKeys Instance = new();
 
-    // Los números que puso la plataforma al añadir: al guardar no se tratan como escritos a mano.
+    // Numbers the platform assigned on insert: on save they are not treated as typed manually.
     private readonly ConditionalWeakTable<TableEntity, Dictionary<string, string>> _assigned = [];
 
     public void Assign(PlatformDbContext context, TableEntity entity, TableMetadata table)

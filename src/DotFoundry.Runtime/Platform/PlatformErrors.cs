@@ -7,26 +7,25 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Platform;
 
-/// <summary>Lo común de los orígenes y las acciones de las páginas de la plataforma (15/10/2026).</summary>
+/// <summary>Shared helpers for the data sources and actions of the platform pages.</summary>
 public static class PlatformErrors
 {
     /// <summary>
-    /// Si quien actúa entra en el centro de administración (<see cref="IAdminCenterAccess"/>: con seguridad, el personal de la
-    /// plataforma y los propietarios de organización). Lo que ve dentro lo filtra cada origen con <see cref="AdminCenterScope"/>.
+    /// Whether the caller can enter the admin center (<see cref="IAdminCenterAccess"/>: with security on, platform staff
+    /// and organization owners). Each source filters what they see inside with <see cref="AdminCenterScope"/>.
     /// </summary>
     public static bool Allowed(IAdminCenterAccess access, ICurrentUser user) => access.Scope(user).IsAllowed;
 
     /// <summary>
-    /// Si quien actúa administra la organización del entorno de la sesión (26/11/2026): las extensiones y la seguridad del
-    /// entorno son del personal de la plataforma y de los propietarios de esa organización.
+    /// Whether the caller manages the organization of the session's environment: an environment's extensions and security
+    /// belong to platform staff and to that organization's owners.
     /// </summary>
     public static bool ManagesEnvironment(IAdminCenterAccess access, ICurrentUser user, EnvironmentRuntime environment)
         => access.Scope(user) is var scope && (scope.IsStaff || !environment.IsControlPlane && scope.Covers(environment.CustomerCode));
 
     /// <summary>
-    /// Ejecuta una operación de un servicio de la plataforma y convierte sus errores esperables (un paquete mal formado, un
-    /// estado que no lo permite, un esquema que no se puede sincronizar) en <see cref="PlatformException"/>, que la UI
-    /// muestra como un error de negocio.
+    /// Runs a platform service operation and turns its expected errors (a malformed package, a state that does not allow
+    /// it, a schema that cannot be synchronized) into <see cref="PlatformException"/>, which the UI shows as a business error.
     /// </summary>
     public static async Task RunAsync(Func<Task> operation)
     {
@@ -40,7 +39,7 @@ public static class PlatformErrors
         }
     }
 
-    /// <summary>Como <see cref="RunAsync(Func{Task})"/>, con resultado.</summary>
+    /// <summary>Same as <see cref="RunAsync(Func{Task})"/>, with a result.</summary>
     public static async Task<TResult> RunAsync<TResult>(Func<Task<TResult>> operation)
     {
         try

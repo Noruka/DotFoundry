@@ -14,17 +14,17 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Recorre los ensamblados de las extensiones, valida los atributos y produce el <see cref="MetadataModel"/>. Se ejecuta al
-/// arrancar y cada vez que se instala una extensión; la validación de paquetes lo usa para rechazar un paquete antes de
-/// cargarlo en el tenant.
+/// Walks the extension assemblies, validates the attributes and produces the <see cref="MetadataModel"/>. Runs at
+/// startup and every time an extension is installed; package validation uses it to reject a package before
+/// loading it into the tenant.
 /// </summary>
 public static partial class MetadataCompiler
 {
-    /// <summary>Campos que aporta <see cref="TableEntity"/>, con sus ids fijos.</summary>
-    /// <summary>Nombre físico del campo de empresa de las tablas por empresa (<see cref="TableAttribute.DataPerCompany"/>).</summary>
+    /// <summary>Fields provided by <see cref="TableEntity"/>, with their fixed ids.</summary>
+    /// <summary>Physical name of the company field in per-company tables (<see cref="TableAttribute.DataPerCompany"/>).</summary>
     public const string CompanyFieldName = "company_name";
 
-    /// <summary>Longitud máxima del nombre de una empresa.</summary>
+    /// <summary>Maximum length of a company name.</summary>
     public const int CompanyNameMaxLength = 30;
 
     private static readonly (string Property, string Id)[] SystemFields =
@@ -36,7 +36,7 @@ public static partial class MetadataCompiler
         (nameof(TableEntity.SystemModifiedBy), "system_modified_by"),
     ];
 
-    // NullabilityInfoContext no es seguro entre hilos (las pruebas compilan modelos en paralelo): un cerrojo por consulta.
+    // NullabilityInfoContext is not thread-safe (tests compile models in parallel): one lock per lookup.
     private static readonly NullabilityInfoContext Nullability = new();
     private static readonly Lock NullabilityLock = new();
 
@@ -57,13 +57,13 @@ public static partial class MetadataCompiler
         var typeNames = new Dictionary<string, Assembly>(StringComparer.Ordinal);
         var removedTables = new List<(string Schema, string Name)>();
 
-        // Las extensiones en orden de dependencias (y por nombre entre las que no dependen una de otra): así se registran los
-        // servicios, se ejecutan los suscriptores y se funden las extensiones de tabla y de página en un orden estable.
+        // Extensions in dependency order (and by name among independent ones), so services are registered,
+        // subscribers run and table and page extensions merge in a stable order.
         var ordered = OrderByDependencies(assemblies.Distinct().OrderBy(a => a.GetName().Name, StringComparer.Ordinal).ToList(), errors);
 
         foreach (var assembly in ordered)
         {
-            // Sus traducciones (punto 17): los captions de la disposición se buscan en todo lo cargado.
+            // Their translations: layout captions are looked up across everything loaded.
             Translations.Load(assembly);
             var extension = ReadExtension(assembly, errors);
             if (extension is null) continue;
@@ -87,7 +87,7 @@ public static partial class MetadataCompiler
 
         ValidateDependencies(extensions, errors);
 
-        // Las extensiones de tabla, cuando ya existen todas las tablas: cada una es una tabla compañera de la que extiende.
+        // Table extensions, once all tables exist: each one is a companion table of the table it extends.
         foreach (var extension in extensions)
         {
             foreach (var type in TableExtensionTypes(extension.Assembly))
@@ -100,21 +100,21 @@ public static partial class MetadataCompiler
             }
         }
 
-        // Los enumerados, cuando ya están todas las tablas y extensiones: un ExtensibleEnum lleva los valores que le añaden
-        // las demás extensiones instaladas (13/11/2026), y los filtros de lo que sigue ya los nombran.
+        // Enums, once all tables and extensions exist: an ExtensibleEnum carries the values the other installed
+        // extensions add, and the filters that follow already refer to them.
         var enums = CompileEnums(extensions, tables, errors);
 
-        // Las relaciones y los campos calculados se resuelven cuando ya existen todas las tablas, porque pueden apuntar a
-        // una tabla de otra extensión (una de la que esta depende).
+        // Relations and calculated fields are resolved once all tables exist, because they can point to
+        // a table of another extension (one this one depends on).
         foreach (var table in tables)
             ResolveRelations(table, tablesByType, errors);
         ResolveConditionalReferences(tables);
         foreach (var table in tables)
             ResolveNumberSeries(table, tablesByType, errors);
-        // Los computed, cuando ya se conocen los FlowFields que puede usar una expresión Sql.
+        // Computed fields, once the FlowFields a Sql expression can use are known.
         foreach (var table in tables)
             ResolveComputed(table, errors);
-        // Un FlowField suma o filtra en SQL: no puede apoyarse en un computed que solo existe en memoria.
+        // A FlowField sums or filters in SQL: it cannot rely on a computed field that only exists in memory.
         foreach (var field in tables.SelectMany(t => t.Fields).Where(f => f.Flow is not null))
         {
             var memory = new[] { field.Flow!.SourceField }.Concat(field.Flow.Filters.Select(f => f.SourceField)).FirstOrDefault(f => f is { IsInMemory: true });
@@ -124,11 +124,11 @@ public static partial class MetadataCompiler
                     $"{field.Owner.ClrType.FullName}.{field.Property.Name}"));
         }
 
-        // Las consultas (03/12/2026), cuando ya están todas las tablas con sus relaciones y calculados: cada una es la tabla de
-        // solo lectura de su fila, y las páginas y los widgets la usan como cualquier otra.
+        // Queries, once all tables exist with their relations and calculated fields: each one is the read-only
+        // table of its row, and pages and widgets use it like any other.
         CompileQueries(extensions, tables, tablesByType, typeNames, errors);
 
-        // Las páginas se compilan después para que puedan referenciar tablas de otra extensión.
+        // Pages are compiled afterwards so they can reference tables of another extension.
         foreach (var extension in extensions)
         {
             foreach (var type in PageTypes(extension.Assembly))
@@ -139,8 +139,8 @@ public static partial class MetadataCompiler
             }
         }
 
-        // Y las acciones y las extensiones de página al final, porque una clase con [ExtendsPage] puede añadirlas a una
-        // página de otra extensión.
+        // Actions and page extensions come last, because a class with [ExtendsPage] can add them to a
+        // page of another extension.
         var actions = pages.ToDictionary(p => p.ClrType, p => new List<PageActionMetadata>());
         var layouts = pages.ToDictionary(p => p.ClrType, p => p.Layout);
         var extenders = pages.ToDictionary(p => p.ClrType, p => new List<Type>());
@@ -177,7 +177,7 @@ public static partial class MetadataCompiler
             ValidateChangeLog(page, errors);
             ValidateTriggers(page, errors);
         }
-        // Las subpáginas se validan cuando ya están todas las páginas: una ficha puede colocar una subpágina de otra extensión.
+        // Subpages are validated once all pages exist: a card can place a subpage from another extension.
         var pagesByType = pages.ToDictionary(p => p.ClrType);
         foreach (var page in pages)
         {
@@ -189,10 +189,10 @@ public static partial class MetadataCompiler
         ValidateWizards(pages, extensions, errors);
         ValidateWorksheets(pages, errors);
         ValidateQueryPages(pages, pagesByType, errors);
-        // Las páginas API, también al final: sus partes son otras páginas API y sus acciones ya están compiladas.
+        // API pages, also at the end: their parts are other API pages and their actions are already compiled.
         pages = CompileApis(pages, errors);
 
-        // Los informes (13/11/2026), cuando ya están todas las tablas; después, los que cada página coloca con [PageReport].
+        // Reports, once all tables exist; then the ones each page places with [PageReport].
         var reports = CompileReports(extensions, tablesByType, typeNames, errors);
         pages = CompilePageReports(pages, reports, errors);
         pagesByType = pages.ToDictionary(p => p.ClrType);
@@ -200,7 +200,7 @@ public static partial class MetadataCompiler
         foreach (var group in tables.GroupBy(t => (t.Schema, t.Name)).Where(g => g.Count() > 1))
             errors.Add(new(MetadataErrorCodes.DuplicateTableId, $"Table name '{group.Key.Schema}.{group.Key.Name}' is declared by {string.Join(", ", group.Select(t => t.ClrType.FullName))}."));
 
-        // Los widgets y los Role Centers van al final: un Role Center puede colocar widgets de otra extensión.
+        // Widgets and Role Centers go last: a Role Center can place widgets from another extension.
         var widgets = new List<WidgetMetadata>();
         var widgetsByType = new Dictionary<Type, WidgetMetadata>();
         foreach (var extension in extensions)
@@ -225,7 +225,7 @@ public static partial class MetadataCompiler
             }
         }
 
-        // Fase 3: suscriptores, pasos de instalación, jobs, conjuntos de permisos y registro de servicios.
+        // Subscribers, install steps, jobs, permission sets and service registration.
         var subscribers = new List<SubscriberMetadata>();
         var lifecycles = new List<LifecycleMetadata>();
         var jobs = new List<JobMetadata>();
@@ -278,8 +278,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Orden topológico por <see cref="ExtensionAttribute.Dependencies"/>; un ensamblado sin atributo o con una dependencia
-    /// desconocida conserva su sitio (la que falta la explica <see cref="ValidateDependencies"/>). Un ciclo es <c>DF0292</c>.
+    /// Topological order by <see cref="ExtensionAttribute.Dependencies"/>; an assembly without the attribute or with an unknown
+    /// dependency keeps its position (<see cref="ValidateDependencies"/> reports the missing one). A cycle is <c>DF0292</c>.
     /// </summary>
     private static List<Assembly> OrderByDependencies(List<Assembly> assemblies, List<MetadataError> errors)
     {
@@ -299,7 +299,7 @@ public static partial class MetadataCompiler
             if (at >= 0)
             {
                 var ids = path.Skip(at).Append(assembly).Select(a => a.GetCustomAttribute<ExtensionAttribute>()!.Id).ToList();
-                // El mismo ciclo se encuentra desde cada uno de sus miembros: se informa una vez.
+                // The same cycle is found from each of its members: report it once.
                 if (cycles.Add(string.Join("|", ids.Skip(1).Order(StringComparer.OrdinalIgnoreCase))))
                     errors.Add(new(MetadataErrorCodes.DependencyCycle, $"The extensions depend on each other in a cycle: {string.Join(" -> ", ids)}. Move what they share to one of them or to a third extension.", ids[0]));
                 return;
@@ -316,7 +316,7 @@ public static partial class MetadataCompiler
         return result;
     }
 
-    /// <summary>Las dependencias que se pueden leer; las mal escritas las explica <see cref="ReadExtension"/> (<c>DF0290</c>).</summary>
+    /// <summary>The readable dependencies; <see cref="ReadExtension"/> reports malformed ones (<c>DF0290</c>).</summary>
     private static IEnumerable<ExtensionDependency> DependenciesOf(Assembly assembly)
     {
         var attribute = assembly.GetCustomAttribute<ExtensionAttribute>();
@@ -327,7 +327,7 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary>Cada dependencia está en el modelo con la versión mínima que pide (<c>DF0291</c>).</summary>
+    /// <summary>Each dependency is in the model with the minimum version it requires (<c>DF0291</c>).</summary>
     private static void ValidateDependencies(List<ExtensionMetadata> extensions, List<MetadataError> errors)
     {
         var byId = extensions.GroupBy(e => e.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -421,12 +421,12 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidId, $"Table name '{tableAttribute.Name}' must be snake_case (^[a-z][a-z0-9_]*$) and at most {Identifiers.MaxLength} characters.", type.FullName));
 
         var fields = new List<FieldMetadata>();
-        // Una tabla virtual no tiene columnas: la empresa no tiene sentido y sus filas son las mismas en todas (15/10/2026).
+        // A virtual table has no columns: a company makes no sense and its rows are the same in all companies.
         var isVirtual = tableAttribute.Type == TableType.Virtual;
         var dataPerCompany = tableAttribute.DataPerCompany && !isVirtual;
         if (dataPerCompany)
         {
-            // La empresa va primero: encabeza la clave primaria (y su índice) en las tablas con clave propia.
+            // The company goes first: it leads the primary key (and its index) in tables with their own key.
             var info = typeof(TableEntity).GetProperty(nameof(TableEntity.CompanyName))!;
             fields.Add(new FieldMetadata(info, CompanyFieldName, "Company", typeof(string), IsKey: false, IsRequired: true, MaxLength: CompanyNameMaxLength, IsSystem: true, Obsolete: null));
         }
@@ -438,13 +438,13 @@ public static partial class MetadataCompiler
 
         var removed = new List<string>();
         CompileFields(type, fields, removed, errors);
-        // Registro de cambios (20/11/2026): [NoChangeLog] en una tabla virtual no hace nada, sus filas no pasan por EF Core.
+        // Change log: [NoChangeLog] on a virtual table does nothing, its rows do not go through EF Core.
         var noChangeLog = type.GetCustomAttribute<NoChangeLogAttribute>() is not null;
         if (noChangeLog && isVirtual)
             errors.Add(new(MetadataErrorCodes.InvalidNoChangeLog, $"Table '{type.Name}' is virtual and has [NoChangeLog]; a virtual table is never in the change log.", type.FullName));
 
-        // Sin [Key] la clave es SystemId, así que toda tabla tiene una. Con clave propia en una tabla por empresa, la
-        // empresa entra en la clave: el mismo «No.» puede existir en dos empresas (SystemId ya es único por sí solo).
+        // Without [Key] the key is SystemId, so every table has one. With its own key in a per-company table, the
+        // company is part of the key: the same "No." can exist in two companies (SystemId is already unique on its own).
         if (fields.All(f => !f.IsKey))
         {
             var index = fields.FindIndex(f => f.Name == "system_id");
@@ -457,7 +457,7 @@ public static partial class MetadataCompiler
 
         foreach (var group in fields.GroupBy(f => f.Name).Where(g => g.Count() > 1))
             errors.Add(new(MetadataErrorCodes.DuplicateFieldId, $"Field name '{group.Key}' is used by {string.Join(", ", group.Select(f => f.Property.Name))} in table '{type.Name}'.", type.FullName));
-        // Una tabla de configuración tiene una sola fila: su clave es PrimaryKey (de SetupTable) y nada más (15/10/2026).
+        // A setup table has a single row: its key is PrimaryKey (from SetupTable) and nothing else.
         if (typeof(SetupTable).IsAssignableFrom(type))
             foreach (var key in fields.Where(f => f.IsKey && !f.IsSystem && f.Property.DeclaringType != typeof(SetupTable)))
                 errors.Add(new(MetadataErrorCodes.InvalidSetupTable, $"Field '{type.Name}.{key.Property.Name}' has [Key]; a setup table has one row and its key is always PrimaryKey.", $"{type.FullName}.{key.Property.Name}"));
@@ -468,8 +468,8 @@ public static partial class MetadataCompiler
         if (!tableAttribute.CopyWithCompany && !dataPerCompany)
             errors.Add(new(MetadataErrorCodes.InvalidCopyWithCompany, $"Table '{type.Name}' has CopyWithCompany = false but is not per company ({(isVirtual ? "virtual" : "DataPerCompany = false")}); Copy company never copies it.", type.FullName));
 
-        // Renombrar (03/12/2026): cambiar la clave de una fila guardada. Una tabla virtual, de configuración, con clave
-        // autoincremental o sin clave propia (SystemId) no tiene una clave que el usuario pueda cambiar.
+        // Rename: changing the key of a saved row. A virtual table, a setup table, or one with an
+        // autoincrement key or no own key (SystemId) has no key the user can change.
         var renameBlocker = isVirtual ? "is virtual"
             : typeof(SetupTable).IsAssignableFrom(type) ? "is a setup table"
             : autoIncrements.Any(f => f.IsKey) ? "has an [AutoIncrement] key"
@@ -482,7 +482,7 @@ public static partial class MetadataCompiler
             removedFields: removed) { IsVirtual = isVirtual, NoChangeLog = noChangeLog, CopyWithCompany = tableAttribute.CopyWithCompany, AllowRename = renameBlocker is null && tableAttribute.AllowRename, Indexes = CompileIndexes(type, tableAttribute.Name, fields, isVirtual, errors) };
     }
 
-    /// <summary>Los campos declarados por la clase (propiedades públicas con [Field]); los <c>[Obsoleted(Removed)]</c> van a <paramref name="removed"/> en vez de al modelo.</summary>
+    /// <summary>The fields declared by the class (public properties with [Field]); <c>[Obsoleted(Removed)]</c> ones go to <paramref name="removed"/> instead of the model.</summary>
     private static void CompileFields(Type type, List<FieldMetadata> fields, List<string> removed, List<MetadataError> errors)
     {
         var declared = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -492,7 +492,7 @@ public static partial class MetadataCompiler
         {
             if (property.GetCustomAttribute<NotMappedAttribute>() is not null) continue;
             var fieldAttribute = property.GetCustomAttribute<FieldAttribute>();
-            // Un campo computed no tiene columna: sin [Field], su nombre es el de la propiedad (03/12/2026).
+            // A computed field has no column: without [Field], its name is the property name.
             var computed = property.GetCustomAttribute<ComputedAttribute>() is not null;
             if (fieldAttribute is null && computed)
                 fieldAttribute = new FieldAttribute(Identifiers.ToSnakeCase(property.Name));
@@ -507,7 +507,7 @@ public static partial class MetadataCompiler
             var obsolete = property.GetCustomAttribute<ObsoletedAttribute>()?.State;
             if (obsolete == ObsoleteState.Removed)
             {
-                // La declaración se conserva una versión para que el sincronizador borre la columna; el campo ya no existe para nadie más.
+                // The declaration is kept for one version so the synchronizer drops the column; the field no longer exists for anything else.
                 removed.Add(fieldAttribute.Name);
                 continue;
             }
@@ -518,13 +518,13 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.UnsupportedFieldType, $"Field '{type.Name}.{property.Name}' has type {clrType.Name}, which is not a supported field type.", $"{type.FullName}.{property.Name}"));
 
             var isKey = property.GetCustomAttribute<KeyAttribute>() is not null;
-            // Obligatorio si es clave, lleva [Required], es un valor no anulable o una referencia no anulable (string frente a string?).
+            // Required if it is a key, has [Required], or is a non-nullable value or reference (string vs string?).
             var isRequired = isKey || property.GetCustomAttribute<RequiredAttribute>() is not null
                 || (clrType.IsValueType && Nullable.GetUnderlyingType(clrType) is null)
                 || (!clrType.IsValueType && IsNotNullReference(property));
-            // Autoincremental solo en la clave y en int (Shiruka, 11/10/2026): ni int?, ni long, ni fuera de la clave.
+            // Autoincrement only on the key and on int: not int?, not long, not outside the key.
             var autoIncrement = property.GetCustomAttribute<AutoIncrementAttribute>() is not null;
-            // Un campo FlowFilter no tiene columna: no es obligatorio y su tipo, anulable, es el de los valores que filtra.
+            // A FlowFilter field has no column: it is not required and its nullable type is that of the values it filters.
             var flowFilter = property.GetCustomAttribute<FlowFilterFieldAttribute>() is not null;
             if (flowFilter)
             {
@@ -556,7 +556,7 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.InvalidAutoIncrement,
                     $"Field '{type.Name}.{property.Name}' has [AutoIncrement], which is only allowed on a primary key field ([Key]) of type int{(isKey ? $", not {TypeName(clrType)}" : "")}.",
                     $"{type.FullName}.{property.Name}"));
-            // Un documento JSON no es un valor que se compare entero: ni clave, ni relación, ni calculado (DF0113).
+            // A JSON document is not a value compared as a whole: not a key, relation or calculated field (DF0113).
             if (underlying == typeof(System.Text.Json.JsonDocument)
                 && (isKey || flowFilter || property.GetCustomAttribute<FlowFieldAttribute>() is not null || property.IsDefined(typeof(TableRelationAttribute))
                     || property.GetCustomAttribute<UniqueAttribute>() is not null))
@@ -585,9 +585,9 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las propiedades de campo (12/11/2026): <c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
-    /// <c>[DecimalPlaces]</c> y <c>[BlankZero]</c>, comprobadas contra el tipo del campo (DF0130–DF0133). Lo que no encaja se
-    /// descarta para que el resto del modelo siga compilando y se vean todos los errores.
+    /// Field properties: <c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
+    /// <c>[DecimalPlaces]</c> and <c>[BlankZero]</c>, checked against the field type (DF0130–DF0133). What does not fit is
+    /// discarded so the rest of the model keeps compiling and all errors are shown.
     /// </summary>
     private static (int? MaxLength, bool NotBlank, IComparable? Min, IComparable? Max, FieldDecimals? Decimals, bool BlankZero, bool Secret) CompileRules(
         Type type, PropertyInfo property, Type underlying, bool calculated, List<MetadataError> errors)
@@ -660,8 +660,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Una extensión de tabla: tabla compañera en el esquema de su extensión, con el nombre de la tabla extendida, clave
-    /// <c>system_id</c> (el de la fila extendida), la empresa si la tabla extendida es por empresa, y los campos declarados.
+    /// A table extension: companion table in its extension's schema, with the extended table's name, key
+    /// <c>system_id</c> (the extended row's), the company if the extended table is per-company, and the declared fields.
     /// </summary>
     private static TableMetadata? CompileTableExtension(Type type, ExtensionMetadata extension, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
     {
@@ -710,7 +710,7 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidTableExtension, $"Field '{type.Name}.{key.Property.Name}' has [Key]; a table extension shares the key of the table it extends.", $"{type.FullName}.{key.Property.Name}"));
         foreach (var group in fields.GroupBy(f => f.Name).Where(g => g.Count() > 1))
             errors.Add(new(MetadataErrorCodes.DuplicateFieldId, $"Field name '{group.Key}' is used by {string.Join(", ", group.Select(f => f.Property.Name))} in table extension '{type.Name}'.", type.FullName));
-        // La clave de un campo en la UI es «Extensión.Propiedad»: dos extensiones con el mismo nombre de clase se confundirían.
+        // A field's UI key is "Extension.Property": two extensions with the same class name would be confused otherwise.
         foreach (var other in extended.Extensions.Where(e => e.ClrType.Name == type.Name))
             errors.Add(new(MetadataErrorCodes.InvalidTableExtension, $"'{type.FullName}' and '{other.ClrType.FullName}' extend {extended.ClrType.Name} with the same class name; rename one.", type.FullName));
 
@@ -719,8 +719,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las claves secundarias de la tabla (<see cref="IndexAttribute"/> y <see cref="UniqueAttribute"/>): sus campos son columnas
-    /// de la propia tabla, sin repetirse, y no hay dos índices iguales; una tabla virtual no tiene índices (<c>DF0110</c>).
+    /// The table's secondary keys (<see cref="IndexAttribute"/> and <see cref="UniqueAttribute"/>): their fields are columns
+    /// of the table itself, without repeats, and no two indexes are identical; a virtual table has no indexes (<c>DF0110</c>).
     /// </summary>
     private static IReadOnlyList<IndexMetadata> CompileIndexes(Type type, string tableName, List<FieldMetadata> fields, bool isVirtual, List<MetadataError> errors)
     {
@@ -767,8 +767,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// <c>ux_tabla_campos</c> (único) o <c>ix_tabla_campos</c>: el nombre del índice en PostgreSQL, que lo limita a 63 bytes; si
-    /// no cabe, se recorta y lleva un resumen del nombre completo para no chocar con otro.
+    /// <c>ux_table_fields</c> (unique) or <c>ix_table_fields</c>: the PostgreSQL index name, limited to 63 bytes; if
+    /// it does not fit, it is truncated and carries a hash of the full name so it does not collide with another.
     /// </summary>
     public static string IndexName(string prefix, string table, string columns)
     {
@@ -779,8 +779,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Rellena <see cref="FieldMetadata.NumberSeries"/>: el campo es de texto y de la clave, y apunta a un campo de texto de una
-    /// tabla de configuración instalada (<c>DF0081</c>).
+    /// Fills <see cref="FieldMetadata.NumberSeries"/>: the field is a text key field and points to a text field of an
+    /// installed setup table (<c>DF0081</c>).
     /// </summary>
     private static void ResolveNumberSeries(TableMetadata table, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
     {
@@ -808,7 +808,7 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary>Rellena <see cref="FieldMetadata.Relation"/> y <see cref="FieldMetadata.Flow"/> de los campos que llevan los atributos.</summary>
+    /// <summary>Fills <see cref="FieldMetadata.Relation"/> and <see cref="FieldMetadata.Flow"/> for fields with those attributes.</summary>
     private const string NoSeriesSchema = "dotfoundry";
     private const string NoSeriesTable = "no_series";
     private const string EmailAccountTable = "email_account";
@@ -819,11 +819,11 @@ public static partial class MetadataCompiler
         {
             var name = $"{table.ClrType.FullName}.{field.Property.Name}";
             var attributes = field.Property.GetCustomAttributes<TableRelationAttribute>().ToList();
-            // [NoSeriesCode]: relación con la tabla de series de la plataforma (dotfoundry.no_series), si está en el modelo.
+            // [NoSeriesCode]: relation to the platform's number series table (dotfoundry.no_series), if it is in the model.
             if (attributes.Count == 0 && field.Property.GetCustomAttribute<NoSeriesCodeAttribute>() is not null
                 && tables.Values.FirstOrDefault(t => t.Schema == NoSeriesSchema && t.Name == NoSeriesTable) is { } series)
                 attributes.Add(new TableRelationAttribute(series.ClrType) { DisplayField = "Description" });
-            // [EmailAccountCode] (03/12/2026): relación con los buzones de correo del entorno (dotfoundry.email_account).
+            // [EmailAccountCode]: relation to the environment's email accounts (dotfoundry.email_account).
             if (field.Property.GetCustomAttribute<Email.EmailAccountCodeAttribute>() is not null)
             {
                 if (field.ClrType != typeof(string))
@@ -849,8 +849,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las relaciones de un campo (03/12/2026): una sola sin <c>When</c> es simple (clave foránea); varias, o con <c>When</c>,
-    /// son condicionales: se evalúan en orden y la de «si no» (sin <c>When</c>, como mucho una) va al final.
+    /// A field's relations: a single one without <c>When</c> is simple (foreign key); several, or with <c>When</c>,
+    /// are conditional: they are evaluated in order and the "otherwise" one (without <c>When</c>, at most one) goes last.
     /// </summary>
     private static void ResolveFieldRelations(TableMetadata table, FieldMetadata field, List<TableRelationAttribute> attributes, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, string name)
     {
@@ -888,9 +888,9 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las condiciones de un <c>When</c> (sobre <paramref name="table"/>) o de un <c>Filter</c> (sobre la tabla relacionada):
-    /// <c>Campo=filtro</c> separadas por comas; en un <c>Filter</c>, también <c>Campo=FIELD(Propiedad)</c> con el valor de la fila.
-    /// Null si alguna está mal (el error ya está en <paramref name="errors"/>).
+    /// The conditions of a <c>When</c> (on <paramref name="table"/>) or a <c>Filter</c> (on the related table):
+    /// comma-separated <c>Field=filter</c>; in a <c>Filter</c>, also <c>Field=FIELD(Property)</c> with the row's value.
+    /// Null if any is invalid (the error is already in <paramref name="errors"/>).
     /// </summary>
     private static List<RelationCondition>? Conditions(TableMetadata table, FieldMetadata field, string? text, TableMetadata target, bool allowField, string code, string what, List<MetadataError> errors, string name)
     {
@@ -943,7 +943,7 @@ public static partial class MetadataCompiler
         return conditions;
     }
 
-    /// <summary>Parte un texto de condiciones por las comas que no están entre comillas ni paréntesis.</summary>
+    /// <summary>Splits a conditions text on commas that are not inside quotes or parentheses.</summary>
     private static IEnumerable<string> SplitConditions(string text)
     {
         var depth = 0;
@@ -965,8 +965,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las relaciones condicionales que apuntan a cada tabla, para impedir borrar una fila referenciada y arrastrar su clave al
-    /// renombrarla (sin clave foránea, lo hace el framework).
+    /// The conditional relations pointing to each table, to prevent deleting a referenced row and to carry its key on
+    /// rename (with no foreign key, the framework does it).
     /// </summary>
     private static void ResolveConditionalReferences(List<TableMetadata> tables)
     {
@@ -977,8 +977,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Los campos computed de la tabla (03/12/2026): ejecuta su <c>IComputedFields&lt;T&gt;.Computed</c>, empareja cada definición
-    /// con su campo <c>[Computed]</c> y comprueba las expresiones <c>Sql</c> (qué campos usan y que no formen un círculo).
+    /// The table's computed fields: runs its <c>IComputedFields&lt;T&gt;.Computed</c>, matches each definition
+    /// with its <c>[Computed]</c> field and checks the <c>Sql</c> expressions (which fields they use and that they form no cycle).
     /// </summary>
     private static void ResolveComputed(TableMetadata table, List<MetadataError> errors)
     {
@@ -1055,7 +1055,7 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.MissingComputedDefinition,
                 $"Field '{type.Name}.{field.Property.Name}' has [Computed] but {type.Name}.Computed does not define it.", $"{type.FullName}.{field.Property.Name}"));
 
-        // Lo que usa cada expresión Sql: columnas, FlowFields y otros computed Sql, nunca lo que solo existe en memoria.
+        // What each Sql expression uses: columns, FlowFields and other Sql computed fields, never what only exists in memory.
         foreach (var field in computed.Where(f => f.Computed?.Kind == ComputedKind.Sql))
         {
             var where = $"{type.FullName}.{field.Property.Name}";
@@ -1098,7 +1098,7 @@ public static partial class MetadataCompiler
         return false;
     }
 
-    /// <summary>Las propiedades de la fila que usa una expresión Sql, y si la fila se usa entera (pasada a un método).</summary>
+    /// <summary>The row properties a Sql expression uses, and whether the whole row is used (passed to a method).</summary>
     private sealed class SqlFieldUses(System.Linq.Expressions.ParameterExpression row) : System.Linq.Expressions.ExpressionVisitor
     {
         public List<PropertyInfo> Properties { get; } = [];
@@ -1129,7 +1129,7 @@ public static partial class MetadataCompiler
             return null;
         }
 
-        // La clave de negocio: la primaria sin la empresa, que en las tablas por empresa va delante y la pone la plataforma.
+        // The business key: the primary key without the company, which leads it in per-company tables and is set by the platform.
         var relatedKey = related.BusinessKey.ToList();
         FieldMetadata target;
         if (attribute.Field is null)
@@ -1175,23 +1175,23 @@ public static partial class MetadataCompiler
             }
         }
 
-        // La clave de una tabla por empresa incluye la empresa: solo otra tabla por empresa (de la misma empresa) puede
-        // apuntarla; una tabla compartida solo puede relacionarse con ella por SystemId. Una tabla virtual no tiene clave
-        // foránea: su lookup busca en la empresa de la sesión (las opciones de una acción, por ejemplo).
+        // A per-company table's key includes the company: only another per-company table (of the same company) can
+        // point to it; a shared table can only relate to it through SystemId. A virtual table has no foreign
+        // key: its lookup searches the session's company (an action's options, for example).
         if (related.DataPerCompany && !table.DataPerCompany && !table.IsVirtual && target.Property.Name != nameof(TableEntity.SystemId))
         {
             errors.Add(new(MetadataErrorCodes.RelationAcrossCompanies, $"Field '{table.ClrType.Name}.{field.Property.Name}' relates to {related.ClrType.Name}.{target.Property.Name}, a per-company key, from a table that is not per company; relate to SystemId or make the table DataPerCompany.", name));
             return null;
         }
 
-        // La columna admite null exactamente cuando el campo no es obligatorio (string? frente a string, int? frente a int).
+        // The column is nullable exactly when the field is not required (string? vs string, int? vs int).
         if (attribute.OnDelete == RelationDelete.SetNull && field.IsRequired)
         {
             errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' uses OnDelete = SetNull but does not allow null.", name));
             return null;
         }
 
-        // El nombre de la restricción identifica la relación en los errores de PostgreSQL (una clave que no existe, un borrado impedido).
+        // The constraint name identifies the relation in PostgreSQL errors (a missing key, a blocked delete).
         return new TableRelationMetadata(related, target, display, attribute.OnDelete, constraint);
     }
 
@@ -1242,8 +1242,8 @@ public static partial class MetadataCompiler
         foreach (var filter in field.Property.GetCustomAttributes<FlowFilterAttribute>())
         {
             var on = source.Fields.FirstOrDefault(f => f.Property.Name == filter.SourceField);
-            // También se filtra por un campo calculado de la tabla origen (el estado de la tarea de la que depende), pero de un
-            // solo nivel: ese calculado no puede filtrar a su vez por otro calculado.
+            // It can also filter by a calculated field of the source table (the status of the task it depends on), but only
+            // one level deep: that calculated field cannot itself filter by another calculated field.
             if (on is null || on.IsFlowFilter || (on.Property.GetCustomAttribute<FlowFieldAttribute>() is { } nested && FiltersByCalculated(on.Property, nested)))
             {
                 errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} filters {source.ClrType.Name}.{filter.SourceField}, which is not a stored field or a calculated field over stored fields.", name));
@@ -1265,7 +1265,7 @@ public static partial class MetadataCompiler
             }
             else if (filter.Field is not null)
             {
-                // En una extensión de tabla, el campo es de la propia extensión o de la tabla que extiende.
+                // In a table extension, the field belongs to the extension itself or to the table it extends.
                 var with = table.Fields.FirstOrDefault(f => f.Property.Name == filter.Field && !(table.IsExtension && f.IsSystem))
                     ?? table.Extends?.Fields.FirstOrDefault(f => f.Property.Name == filter.Field);
                 if (with is null || with.IsCalculated)
@@ -1300,11 +1300,11 @@ public static partial class MetadataCompiler
         return new FlowFieldMetadata(attribute.Method, source, sourceField, filters);
     }
 
-    /// <summary>Si el campo calculado filtra su tabla origen por otro campo calculado (lo que no se admite en un segundo nivel).</summary>
+    /// <summary>Whether the calculated field filters its source table by another calculated field (not allowed at a second level).</summary>
     private static bool FiltersByCalculated(PropertyInfo property, FlowFieldAttribute flow)
         => property.GetCustomAttributes<FlowFilterAttribute>().Any(f => flow.Table.GetProperty(f.SourceField)?.GetCustomAttribute<FlowFieldAttribute>() is not null);
 
-    /// <summary>Tipo que debe tener la propiedad de un campo calculado según el método y el campo origen.</summary>
+    /// <summary>Type the property of a calculated field must have, based on the method and the source field.</summary>
     internal static Type? ExpectedFlowType(FlowMethod method, Type? sourceType)
     {
         var underlying = sourceType is null ? null : Nullable.GetUnderlyingType(sourceType) ?? sourceType;
@@ -1368,7 +1368,7 @@ public static partial class MetadataCompiler
         PageLayout layout;
         try
         {
-            // Un FactBox, un diagrama o un calendario no traen árbol: se completa con sus grupos y subpáginas.
+            // A FactBox, a diagram or a calendar has no tree: it is completed with its groups and subpages.
             using (PageConditions.Enter(type))
                 layout = PageLayoutTree.Normalize(definition.BuildLayout());
         }
@@ -1393,7 +1393,7 @@ public static partial class MetadataCompiler
         else if (delayedInsert && definition.Kind == PageKind.List)
             ValidateDelayedInsert(type.Name, table, layout, null, type.FullName!, errors);
 
-        // Excel (20/11/2026): acciones de lista; por defecto sí en las listas internas, y solo si se pide expresamente es un error en otra página.
+        // Excel: list actions; on by default in internal lists, and an error on other pages only if explicitly requested.
         var listLike = definition.Kind is PageKind.List or PageKind.ListPart && pageAttribute?.Access is null or PageAccess.Internal;
         foreach (var named in type.GetCustomAttributesData().Where(a => a.AttributeType == typeof(PageAttribute)).SelectMany(a => a.NamedArguments))
             if (named.MemberName is nameof(PageAttribute.ExcelExport) or nameof(PageAttribute.ExcelImport) && named.TypedValue.Value is true && !listLike)
@@ -1409,8 +1409,8 @@ public static partial class MetadataCompiler
         => page.IsAssignableTo(typeof(IAfterGetRecord<>).MakeGenericType(entity)) || page.IsAssignableTo(typeof(IAfterGetRecords<>).MakeGenericType(entity));
 
     /// <summary>
-    /// Las variables de la página (<see cref="PageVariableAttribute"/>) como campos de solo lectura, y las reglas: tipo admitido,
-    /// nombre distinto de los campos de la tabla, solo de esta página, fuera del panel de filtros y calculadas por la página (DF0084).
+    /// The page variables (<see cref="PageVariableAttribute"/>) as read-only fields, and their rules: supported type,
+    /// name different from the table fields, only on this page, outside the filter pane and calculated by the page (DF0084).
     /// </summary>
     private static List<FieldMetadata> CompileVariables(Type type, PageDefinition definition, TableMetadata table, PageLayout layout, List<MetadataError> errors)
     {
@@ -1448,14 +1448,14 @@ public static partial class MetadataCompiler
         return variables;
     }
 
-    /// <summary>Los métodos con [PageAction] de <paramref name="target"/>, validados contra la tabla de la página.</summary>
+    /// <summary>The [PageAction] methods of <paramref name="target"/>, validated against the page's table.</summary>
     private static IEnumerable<PageActionMetadata> CompileActions(Type target, PageMetadata page, Dictionary<Type, TableMetadata> tablesByType, List<MetadataError> errors)
     {
         var entityType = page.Table.ClrType;
         var contextType = typeof(ActionContext<>).MakeGenericType(entityType);
         var selectedType = typeof(IQueryable<>).MakeGenericType(entityType);
         var names = new HashSet<string>(StringComparer.Ordinal);
-        // GetMethods no garantiza el orden de declaración; el token de metadatos sí.
+        // GetMethods does not guarantee declaration order; the metadata token does.
         var methods = target.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(m => m.GetCustomAttribute<PageActionAttribute>() is not null)
             .OrderBy(m => m.MetadataToken);
@@ -1492,7 +1492,7 @@ public static partial class MetadataCompiler
                 else if (type == typeof(ActionFile)) parameters.Add(ActionParameter.File);
                 else if (type != entityType && typeof(TableEntity).IsAssignableFrom(type))
                 {
-                    // Las opciones que el usuario rellena antes de ejecutar: una tabla virtual sin origen.
+                    // The options the user fills in before running: a virtual table without a source.
                     if (tablesByType.GetValueOrDefault(type) is not { IsVirtual: true, IsExtension: false } table)
                         errors.Add(new(MetadataErrorCodes.InvalidActionOptions, $"Action '{method.Name}' receives a {type.Name}; the options of an action are a row of a virtual table ([Table(..., Type = TableType.Virtual)]).", where));
                     else if (options is not null)
@@ -1506,7 +1506,7 @@ public static partial class MetadataCompiler
                     valid = false;
                 }
                 else if (type.IsInterface || (type.IsClass && !type.IsValueType && type != typeof(string) && !typeof(TableEntity).IsAssignableFrom(type) && type != typeof(object)))
-                    parameters.Add(ActionParameter.Service); // Un servicio: lo resuelve la inyección de dependencias al ejecutar (fase 3).
+                    parameters.Add(ActionParameter.Service); // A service: resolved through dependency injection at run time.
                 else
                 {
                     errors.Add(new(MetadataErrorCodes.InvalidAction, $"Action '{method.Name}' has a parameter of type {type.Name}; allowed: ActionContext<{entityType.Name}>, {entityType.Name}, IQueryable<{entityType.Name}>, IDataContext, ICurrentUser, CancellationToken, ActionFile, a row of a virtual table (the options) or a registered service.", where));
@@ -1551,8 +1551,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Una tabla virtual no tiene tabla en PostgreSQL (<c>DF0100</c>): nada que necesite columnas, subconsultas o claves
-    /// foráneas hacia ella, ni páginas que lean la tabla sin pasar por el servicio de tablas (API, diagramas, planificación, widgets).
+    /// A virtual table has no PostgreSQL table (<c>DF0100</c>): nothing that needs columns, subqueries or foreign
+    /// keys to it, and no pages that read the table without going through the table service (API, diagrams, scheduling, widgets).
     /// </summary>
     private static void ValidateVirtualTables(List<TableMetadata> tables, List<PageMetadata> pages, List<WidgetMetadata> widgets, List<MetadataError> errors)
     {
@@ -1576,8 +1576,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// El método de una condición <c>Enabled</c>/<c>Visible</c> de una acción: público, de instancia, de la misma clase, sin
-    /// sobrecargas, devuelve <c>bool</c> y recibe la entidad; solo en acciones de una fila (DF0083).
+    /// The method of an action's <c>Enabled</c>/<c>Visible</c> condition: public, instance, in the same class, without
+    /// overloads, returns <c>bool</c> and takes the entity; only on single-row actions (DF0083).
     /// </summary>
     private static MethodInfo? Condition(Type target, MethodInfo action, string? name, string what, Type entityType, ActionScope scope, string where, List<MetadataError> errors, out bool valid)
     {
@@ -1585,7 +1585,7 @@ public static partial class MetadataCompiler
         if (name is null) return null;
         var candidates = target.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.Name == name).ToList();
         var method = candidates.Count == 1 ? candidates[0] : null;
-        // 'bool M()' sirve para cualquier ámbito (un booleano de la página); 'bool M(T)' necesita la fila.
+        // 'bool M()' works for any scope (a page boolean); 'bool M(T)' needs the row.
         var parameters = method?.GetParameters();
         var takesRecord = parameters is [{ } parameter] && parameter.ParameterType == entityType;
         if (method is null || method.ReturnType != typeof(bool) || method.IsGenericMethodDefinition || !(takesRecord || parameters is []))
@@ -1635,7 +1635,7 @@ public static partial class MetadataCompiler
         return new WidgetMetadata(type, type.FullName!, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, widget.Kind, table, extension, layout);
     }
 
-    /// <summary>Periodos, series, comparaciones y widgets de valor (DF0323–DF0325).</summary>
+    /// <summary>Periods, series, comparisons and value widgets (DF0323–DF0325).</summary>
     private static void ValidateWidgetPeriods(Type type, WidgetLayout layout, TableMetadata? table, List<MetadataError> errors)
     {
         var name = type.FullName!;
@@ -1667,7 +1667,7 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidValueWidget, $"Widget '{type.Name}' returns {valueType.Name}; a value widget returns int, long, decimal, double or TimeSpan.", name));
     }
 
-    /// <summary>Los filtros fijos con la sintaxis de filtros (<see cref="FilterOperator.Matches"/>) de un widget, un diagrama o una vista, contra el tipo de su campo (DF0082).</summary>
+    /// <summary>The fixed filter-syntax filters (<see cref="FilterOperator.Matches"/>) of a widget, a diagram or a view, checked against their field type (DF0082).</summary>
     private static void ValidateFilters(string owner, TableMetadata table, IEnumerable<WidgetFilter> filters, List<MetadataError> errors, string name)
     {
         foreach (var filter in filters.Where(f => f.Operator == FilterOperator.Matches))
@@ -1696,7 +1696,7 @@ public static partial class MetadataCompiler
 
         var placed = new List<RoleCenterWidget>();
         var seen = new HashSet<Type>();
-        // Colocación automática: de izquierda a derecha; lo que no cabe en la fila baja a la siguiente.
+        // Automatic placement: left to right; what does not fit in the row wraps to the next one.
         var cursorColumn = 1;
         var cursorRow = 1;
         var rowHeight = 0;
@@ -1732,7 +1732,7 @@ public static partial class MetadataCompiler
                 row = cursorRow;
             }
             placed.Add(new RoleCenterWidget(widget, column, row, columnSpan, rowSpan));
-            // El cursor sigue detrás del último widget (también de uno fijado), como el flujo de un texto.
+            // The cursor continues after the last widget (including a pinned one), like text flow.
             cursorColumn = column + columnSpan;
             cursorRow = row;
             rowHeight = Math.Max(rowHeight, rowSpan);
@@ -1748,9 +1748,9 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Un diagrama necesita un título que sea campo de la tabla, un campo clave (el declarado o la clave primaria si es de un
-    /// solo campo) y, si lee los enlaces de otra tabla o de un campo padre, que esa tabla esté instalada y que los campos
-    /// origen y destino tengan el tipo del campo clave.
+    /// A diagram needs a title that is a table field, a key field (the declared one, or the primary key if it is a
+    /// single field) and, if it reads links from another table or a parent field, that table must be installed and the
+    /// source and target fields must have the key field's type.
     /// </summary>
     private static void ValidateDiagram(Type type, TableMetadata table, DiagramLayout diagram, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
     {
@@ -1819,8 +1819,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Calendario, kanban y Gantt (punto 5): cada campo declarado existe en la tabla y tiene el tipo que la vista sabe leer y
-    /// escribir. Lo común (título, campos, color, filtros) con el código de cada tipo de página.
+    /// Calendar, kanban and Gantt: each declared field exists in the table and has the type the view can read and
+    /// write. The shared parts (title, fields, color, filters) are here, with the code of each page type.
     /// </summary>
     private static void ValidatePlanning(Type type, TableMetadata table, PageLayout layout, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
     {
@@ -1914,21 +1914,21 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary>El campo que identifica una tarea del Gantt para el padre y las dependencias: el declarado o la clave de negocio si es de un solo campo.</summary>
+    /// <summary>The field identifying a Gantt task for parent and dependencies: the declared one, or the business key if it is a single field.</summary>
     public static FieldMetadata? GanttKey(TableMetadata table, GanttLayout gantt)
         => gantt.Key is { } key ? table.FindField(key) : table.BusinessKey.Count() == 1 ? table.BusinessKey.Single() : null;
 
-    /// <summary>El campo que identifica un nodo en los enlaces: el declarado con <c>Key(...)</c> o la clave de negocio si es de un solo campo.</summary>
+    /// <summary>The field identifying a node in links: the one declared with <c>Key(...)</c>, or the business key if it is a single field.</summary>
     public static FieldMetadata? DiagramKey(TableMetadata table, DiagramLayout diagram)
         => diagram.Key is { } key ? table.FindField(key) : table.BusinessKey.Count() == 1 ? table.BusinessKey.Single() : null;
 
     /// <summary>
-    /// Una subpágina debe ser una página instalada de tipo FactBox o ListPart (en el contenido solo ListPart), y cada
-    /// enlace debe unir un campo de su tabla con un campo de la tabla anfitriona del mismo tipo.
+    /// A subpage must be an installed FactBox or ListPart page (only ListPart in the content area), and each
+    /// link must join a field of its table with a field of the same type in the host table.
     /// </summary>
     /// <summary>
-    /// Una lista con inserción en línea solo puede insertar si el usuario puede rellenar la clave: cada campo de
-    /// <see cref="TableMetadata.KeyToFill"/> debe ser una columna editable o llegar por el enlace de la subpágina.
+    /// An inline-insert list can only insert if the user can fill in the key: each field of
+    /// <see cref="TableMetadata.KeyToFill"/> must be an editable column or come through the subpage link.
     /// </summary>
     private static void ValidateDelayedInsert(string pageName, TableMetadata table, PageLayout layout, IReadOnlyCollection<string>? linked, string where, List<MetadataError> errors)
     {
@@ -1943,9 +1943,9 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// <c>OpensCard</c>: la ficha es una <c>CardPage</c> instalada (no de configuración), la clave es un campo de la tabla de la
-    /// lista con el tipo de la clave de la ficha (su clave primaria de un campo o <c>SystemId</c>) y la lista no declara además
-    /// su propia ficha (<c>DF0111</c>).
+    /// <c>OpensCard</c>: the card is an installed <c>CardPage</c> (not a setup page), the key is a field of the list's table
+    /// with the type of the card's key (its single-field primary key or <c>SystemId</c>), and the list does not also declare
+    /// its own card (<c>DF0111</c>).
     /// </summary>
     private static void ValidateOpensCard(PageMetadata page, Dictionary<Type, PageMetadata> pages, List<MetadataError> errors)
     {
@@ -1988,13 +1988,13 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.InvalidPagePart, $"Page '{page.ClrType.Name}' places '{part.PartPageType.Name}', which is not an installed page.", page.Name));
                 continue;
             }
-            // Un FactBox o un ListPart caben en cualquier sitio (25/11/2026: también un FactBox en el contenido).
+            // A FactBox or a ListPart fits anywhere (a FactBox in the content area too).
             if (partPage.Kind is not (PageKind.FactBox or PageKind.ListPart))
             {
                 errors.Add(new(MetadataErrorCodes.InvalidPagePart, $"Page '{page.ClrType.Name}' places '{partPage.ClrType.Name}' as a {(part.Area == PartArea.Content ? "part" : "FactBox")}, but it is a {partPage.Kind} page (only FactBoxPage and ListPartPage go there).", page.Name));
                 continue;
             }
-            // Con FromPart, el lado anfitrión del enlace es la fila seleccionada de otra subpágina de la página.
+            // With FromPart, the host side of the link is the selected row of another subpage of the page.
             var host = page.Table;
             if (part.FromPart is { } fromName)
             {
@@ -2019,17 +2019,17 @@ public static partial class MetadataCompiler
                 else if ((Nullable.GetUnderlyingType(partField.ClrType) ?? partField.ClrType) != (Nullable.GetUnderlyingType(hostField.ClrType) ?? hostField.ClrType))
                     errors.Add(new(code, $"Page '{page.ClrType.Name}' links '{partPage.Table.ClrType.Name}.{partField.Property.Name}' ({partField.ClrType.Name}) with '{host.ClrType.Name}.{hostField.Property.Name}' ({hostField.ClrType.Name}): the fields must have the same type.", page.Name));
             }
-            // Una subpágina con inserción en línea recibe del enlace parte de su clave (el «Document No.» de las líneas).
+            // An inline-insert subpage receives part of its key through the link (the lines' "Document No.").
             if (partPage.DelayedInsert)
                 ValidateDelayedInsert(partPage.ClrType.Name, partPage.Table, partPage.Layout, [.. part.Links.Select(l => l.PartProperty.Name)], page.Name, errors);
         }
     }
 
     /// <summary>
-    /// Funde lo que una clase <see cref="PageExtension{TEntity}"/> con <see cref="ExtendsPageAttribute"/> añade a la página:
-    /// columnas y campos junto a los que ya hay (<c>After</c>/<c>Before</c>), en un grupo o al final; grupos detrás del último
-    /// grupo; filtros y subpáginas nuevos al final; y lo colocado con anclas en el árbol (<see cref="ExtendElements"/>). Una
-    /// clase con [ExtendsPage] que solo tiene acciones no cambia la disposición.
+    /// Merges what a <see cref="PageExtension{TEntity}"/> class with <see cref="ExtendsPageAttribute"/> adds to the page:
+    /// columns and fields next to existing ones (<c>After</c>/<c>Before</c>), in a group or at the end; groups after the last
+    /// group; new filters and subpages at the end; and elements placed with anchors in the tree (<see cref="ExtendElements"/>). A
+    /// class with [ExtendsPage] that only has actions does not change the layout.
     /// </summary>
     private static PageLayout ExtendLayout(Type type, PageMetadata page, PageLayout layout, List<MetadataError> errors)
     {
@@ -2079,7 +2079,7 @@ public static partial class MetadataCompiler
             if (Known(field.Property, "adds filter field")) filterFields.Add(field);
         }
 
-        // Grupos, campos, subpáginas y lo colocado con anclas se funden en el árbol de la página (25/11/2026).
+        // Groups, fields, subpages and anchored elements merge into the page tree.
         return ExtendElements(type, page, layout with { Columns = columns, FilterFields = filterFields, Views = [.. layout.Views, .. added.Views] }, added, Known, errors);
     }
 
@@ -2107,7 +2107,7 @@ public static partial class MetadataCompiler
 
     private static bool SameProperty(PropertyInfo a, PropertyInfo b) => a.Name == b.Name && a.DeclaringType == b.DeclaringType;
 
-    /// <summary>Todo campo que la página muestra (columnas, grupos, filtros) es un campo de su tabla o de una extensión de tabla.</summary>
+    /// <summary>Every field the page shows (columns, groups, filters) is a field of its table or of a table extension.</summary>
     private static void ValidateFields(PageMetadata page, List<MetadataError> errors)
     {
         var shown = page.Layout.Columns.Concat(page.Layout.Groups.SelectMany(g => g.Fields)).Concat(page.Layout.FilterFields);
@@ -2116,7 +2116,7 @@ public static partial class MetadataCompiler
             if (page.FindField(field.Property) is null && !field.IsVariable)
                 errors.Add(new(MetadataErrorCodes.PageWithoutTable, $"Page '{page.ClrType.Name}' shows '{field.Property.DeclaringType?.Name}.{field.Property.Name}', which is not a field of {page.Table.ClrType.Name}.", page.Name));
         }
-        // Un campo FlowFilter no tiene valor que pintar: solo va en el panel de filtros.
+        // A FlowFilter field has no value to render: it only goes in the filter pane.
         foreach (var field in page.Layout.Columns.Concat(page.Layout.Groups.SelectMany(g => g.Fields)))
         {
             if (page.Table.FindField(field.Property) is { IsFlowFilter: true } flowFilter)
@@ -2138,8 +2138,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Los totales de una lista (<c>Total()</c>, <c>ShowCount()</c>): solo columnas numéricas de una lista o subpágina de lista,
-    /// que no sean variables de página (DF0320).
+    /// A list's totals (<c>Total()</c>, <c>ShowCount()</c>): only numeric columns of a list or list subpage,
+    /// that are not page variables (DF0320).
     /// </summary>
     private static void ValidateTotals(PageMetadata page, List<MetadataError> errors)
     {
@@ -2163,7 +2163,7 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary><c>Hidden()</c> y <c>Locked()</c> (DF0321): no a la vez, y <c>Hidden()</c> nunca en la clave ni en un campo obligatorio.</summary>
+    /// <summary><c>Hidden()</c> and <c>Locked()</c> (DF0321): not both, and <c>Hidden()</c> never on the key or a required field.</summary>
     private static void ValidatePersonalization(PageMetadata page, List<MetadataError> errors)
     {
         var items = page.Layout.Columns.Concat(page.Layout.Groups.SelectMany(g => g.Fields));
@@ -2176,7 +2176,7 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary>El visor de una lista (<c>Preview(campo)</c>): el campo es <c>[Media]</c> de la tabla de la página (DF0322).</summary>
+    /// <summary>A list's preview pane (<c>Preview(field)</c>): the field is a <c>[Media]</c> field of the page's table (DF0322).</summary>
     private static void ValidatePreview(PageMetadata page, List<MetadataError> errors)
     {
         if (page.Layout.Preview is not { } preview) return;
@@ -2187,10 +2187,10 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Una página pública (sin sesión) es un formulario de alta o una lista de solo lectura, y nada más: sin acciones,
-    /// subpáginas, FactBoxes ni adjuntos, y una lista sin ficha ni edición (DF0088).
+    /// A public page (no session) is a sign-up form or a read-only list, nothing else: no actions,
+    /// subpages, FactBoxes or attachments, and a list without a card or editing (DF0088).
     /// </summary>
-    /// <summary>Una página incrustable (<c>PageAccess.Embedded</c>) es una ficha de un registro o un diagrama (DF0326).</summary>
+    /// <summary>An embeddable page (<c>PageAccess.Embedded</c>) is a single-record card or a diagram (DF0326).</summary>
     private static void ValidateEmbedded(PageMetadata page, List<MetadataError> errors)
     {
         if (!page.IsEmbeddable) return;
@@ -2201,8 +2201,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// El FactBox del registro de cambios (<c>ChangeLog()</c>, 20/11/2026) solo en una lista o una ficha de una tabla que se
-    /// registra: ni virtual, ni extensión de tabla, ni con <c>[NoChangeLog]</c> (DF0280).
+    /// The change log FactBox (<c>ChangeLog()</c>) is only allowed on a list or card of a table that is
+    /// logged: not virtual, not a table extension, and without <c>[NoChangeLog]</c> (DF0280).
     /// </summary>
     private static void ValidateChangeLog(PageMetadata page, List<MetadataError> errors)
     {
@@ -2235,7 +2235,7 @@ public static partial class MetadataCompiler
             Error("opens a card or edits rows; a public list is read-only");
     }
 
-    /// <summary>Los métodos con [EventSubscriber] del tipo, validados: destino conocido y parámetros que el despachador sabe rellenar.</summary>
+    /// <summary>The [EventSubscriber] methods of the type, validated: known target and parameters the dispatcher can fill.</summary>
     private static IEnumerable<SubscriberMetadata> CompileSubscribers(Type type, ExtensionMetadata extension, Dictionary<Type, TableMetadata> tables, Dictionary<Type, PageMetadata> pages, List<MetadataError> errors)
     {
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
@@ -2277,7 +2277,7 @@ public static partial class MetadataCompiler
                             errors.Add(new(MetadataErrorCodes.InvalidEventSubscriber, $"Subscriber '{method.Name}' names a field but listens to {attribute.Event}; only OnBeforeValidate and OnAfterValidate are per field.", where));
                             continue;
                         }
-                        // Por nombre de propiedad o por clave («Extensión.Propiedad»): también los campos de una extensión de tabla.
+                        // By property name or by key ("Extension.Property"): table extension fields too.
                         if (table is not null && table.FindField(attribute.Field) is null && !table.AllFields.Any(f => f.Property.Name == attribute.Field))
                         {
                             errors.Add(new(MetadataErrorCodes.InvalidEventSubscriber, $"Subscriber '{method.Name}' listens to field '{attribute.Field}' of {table.ClrType.Name}, which does not exist.", where));
@@ -2337,8 +2337,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Un suscriptor de acción de página (03/12/2026): la página instalada, una acción suya (propia o de un
-    /// <c>[ExtendsPage]</c>) y parámetros como los de la acción más <see cref="PageActionEvent"/>.
+    /// A page action subscriber: the installed page, one of its actions (its own or from a
+    /// <c>[ExtendsPage]</c>) and parameters like the action's plus <see cref="PageActionEvent"/>.
     /// </summary>
     private static SubscriberMetadata? CompileActionSubscriber(MethodInfo method, Type type, ExtensionMetadata extension, EventSubscriberAttribute attribute, Dictionary<Type, PageMetadata> pages, List<MetadataError> errors)
     {
@@ -2404,7 +2404,7 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidJob, $"Job '{attribute.Name}' has cron '{attribute.Cron}'; five fields are expected (minute hour day month weekday).", type.FullName));
             return null;
         }
-        // Cola de trabajos (03/12/2026): parámetros declarados, reintentos y categoría.
+        // Job queue: declared parameters, retries and category.
         var parameters = new List<JobParameterMetadata>();
         foreach (var parameter in type.GetCustomAttributes<JobParameterAttribute>(inherit: false))
         {
@@ -2428,7 +2428,7 @@ public static partial class MetadataCompiler
         };
     }
 
-    /// <summary>Un host de <c>[assembly: OutboundHost]</c>: un nombre DNS con al menos un punto, con <c>*.</c> delante como mucho (DF0127).</summary>
+    /// <summary>A host from <c>[assembly: OutboundHost]</c>: a DNS name with at least one dot, with at most a leading <c>*.</c> (DF0127).</summary>
     public static bool IsValidOutboundHost(string host)
     {
         var name = host.StartsWith("*.", StringComparison.Ordinal) ? host[2..] : host;
@@ -2436,7 +2436,7 @@ public static partial class MetadataCompiler
             && name.Split('.').All(label => label.Length is > 0 and <= 63);
     }
 
-    /// <summary>DF0124: cada <c>[IndirectPermission]</c> de la clase y de sus métodos nombra una tabla instalada y algún permiso.</summary>
+    /// <summary>DF0124: each <c>[IndirectPermission]</c> of the class and its methods names an installed table and some permission.</summary>
     private static void ValidateIndirectPermissions(Type type, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
     {
         var members = new List<MemberInfo> { type };
@@ -2534,7 +2534,7 @@ public static partial class MetadataCompiler
         if (layout.AllReports)
             reportEntries.AddRange(reports.Where(r => r.Extension.Id == extension.Id));
         if (!valid) return null;
-        // Varias entradas sobre la misma tabla se suman.
+        // Several entries on the same table add up.
         var merged = entries.GroupBy(e => e.Item1).Select(g => (g.Key, g.Aggregate(TablePermission.None, (acc, e) => acc | e.Item2))).ToList();
         var mergedIndirect = indirect.GroupBy(e => e.Item1).Select(g => (g.Key, g.Aggregate(TablePermission.None, (acc, e) => acc | e.Item2))).ToList();
         return new PermissionSetMetadata(type, code, attribute.Name, extension, merged, pageEntries.Distinct().ToList()) { Reports = [.. reportEntries.Distinct()], Indirect = mergedIndirect };
@@ -2542,8 +2542,8 @@ public static partial class MetadataCompiler
 
     private static string Fingerprint(IEnumerable<ExtensionMetadata> extensions)
     {
-        // El mismo ensamblado cargado dos veces (desinstalar y volver a instalar un paquete) tiene el mismo MVID pero tipos
-        // distintos; la huella lleva la instancia cargada para que EF Core no reutilice un modelo con los tipos viejos.
+        // The same assembly loaded twice (uninstall and reinstall a package) has the same MVID but different
+        // types; the fingerprint includes the loaded instance so EF Core does not reuse a model with the old types.
         var text = string.Join(";", extensions.Select(e => $"{e.Id}@{e.Version}:{e.Assembly.ManifestModule.ModuleVersionId:N}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Assembly):x}"));
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
     }

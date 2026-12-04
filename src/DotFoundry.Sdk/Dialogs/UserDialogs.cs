@@ -3,55 +3,55 @@ using DotFoundry.Tables;
 namespace DotFoundry.Dialogs;
 
 /// <summary>
-/// Preguntas al usuario a mitad del código (03/12/2026, punto 4.4 del repaso): sí o no, o elegir una opción. El código espera
-/// la respuesta y sigue. Se pide por inyección (en una acción, un trigger de página, un suscriptor) o con la clase estática
-/// <see cref="Dialog"/> donde no hay inyección (<c>OnValidateAsync</c> de una tabla).
+/// Questions to the user in the middle of code: yes or no, or pick an option. The code waits for the answer and
+/// continues. Get it through injection (in an action, a page trigger, a subscriber) or with the static
+/// <see cref="Dialog"/> class where there is no injection (a table's <c>OnValidateAsync</c>).
 /// </summary>
 /// <remarks>
-/// Reglas:
+/// Rules:
 /// <list type="bullet">
-/// <item>Sin usuario delante (la API, un job, un webhook) <see cref="GuiAllowed"/> es false y preguntar lanza una
-/// <see cref="PlatformException"/> que dice qué se preguntaba (<c>DF0204</c>): mira <see cref="GuiAllowed"/> antes si hay una
-/// respuesta razonable por defecto.</item>
-/// <item>No se pregunta después de escribir en la base de datos dentro de la transacción (<c>DF0205</c>): la transacción
-/// quedaría abierta, con sus bloqueos, mientras el usuario decide. Pregunta antes de guardar; los cambios en memoria de
-/// filas rastreadas no cuentan hasta que se guardan.</item>
-/// <item>Sin respuesta en diez minutos (<c>DotFoundry:Dialogs:Timeout</c>) o con la pestaña cerrada, la pregunta se da por
-/// cancelada: la acción se revierte (<c>DF0206</c>).</item>
+/// <item>With no user present (the API, a job, a webhook) <see cref="GuiAllowed"/> is false and asking throws a
+/// <see cref="PlatformException"/> that states the question (<c>DF0204</c>): check <see cref="GuiAllowed"/> first if
+/// there is a reasonable default answer.</item>
+/// <item>Do not ask after writing to the database inside the transaction (<c>DF0205</c>): the transaction would stay
+/// open, with its locks, while the user decides. Ask before saving; in-memory changes to tracked rows do not count until
+/// they are saved.</item>
+/// <item>With no answer within ten minutes (<c>DotFoundry:Dialogs:Timeout</c>) or with the tab closed, the question
+/// counts as cancelled: the action rolls back (<c>DF0206</c>).</item>
 /// </list>
 /// </remarks>
 public interface IUserDialogs
 {
-    /// <summary>Si hay un usuario delante que pueda contestar.</summary>
+    /// <summary>Whether a user is present who can answer.</summary>
     bool GuiAllowed { get; }
 
     /// <summary>
-    /// Pregunta sí o no. <paramref name="defaultAnswer"/> es el botón con el foco. Escape o cerrar el diálogo es «No».
+    /// Asks yes or no. <paramref name="defaultAnswer"/> is the focused button. Escape or closing the dialog means "No".
     /// </summary>
     Task<bool> ConfirmAsync(string question, bool defaultAnswer = true);
 
     /// <summary>
-    /// Elegir una de varias opciones. Devuelve la posición elegida (desde 0), o null si el usuario cancela.
-    /// <paramref name="defaultOption"/> es la que sale marcada.
+    /// Picks one of several options. Returns the chosen position (from 0), or null if the user cancels.
+    /// <paramref name="defaultOption"/> is the one selected initially.
     /// </summary>
     Task<int?> StrMenuAsync(IReadOnlyList<string> options, int defaultOption = 0, string? instruction = null);
 
-    /// <summary>Elegir un valor de un enumerado (con sus captions traducidos), o null si el usuario cancela.</summary>
+    /// <summary>Picks an enum value (with its translated captions), or null if the user cancels.</summary>
     Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum;
 }
 
 /// <summary>
-/// Las preguntas de <see cref="IUserDialogs"/> sin inyección, para el código que no la tiene (<c>OnValidateAsync</c> de una
-/// tabla, un método estático). Usan el usuario de la ejecución en curso; fuera de una, <see cref="GuiAllowed"/> es false.
+/// The <see cref="IUserDialogs"/> questions without injection, for code that has none (a table's <c>OnValidateAsync</c>,
+/// a static method). They use the user of the current execution; outside one, <see cref="GuiAllowed"/> is false.
 /// </summary>
 public static class Dialog
 {
-    /// <summary>Quien da las preguntas de la ejecución en curso; lo fija el runtime al arrancar.</summary>
+    /// <summary>Provides the dialogs of the current execution; set by the runtime at startup.</summary>
     internal static Func<IUserDialogs?>? Resolver { get; set; }
 
     private static IUserDialogs Current => Resolver?.Invoke() ?? NoUserDialogs.Instance;
 
-    /// <summary>Si hay un usuario delante que pueda contestar.</summary>
+    /// <summary>Whether a user is present who can answer.</summary>
     public static bool GuiAllowed => Current.GuiAllowed;
 
     /// <inheritdoc cref="IUserDialogs.ConfirmAsync"/>
@@ -66,20 +66,20 @@ public static class Dialog
         => Current.StrMenuAsync(instruction, defaultValue);
 }
 
-/// <summary>Los códigos de error de las preguntas al usuario.</summary>
+/// <summary>Error codes of user dialogs.</summary>
 public static class DialogErrors
 {
-    /// <summary>Se pregunta sin un usuario delante (la API, un job).</summary>
+    /// <summary>A question was asked with no user present (the API, a job).</summary>
     public const string NoUser = "DF0204";
 
-    /// <summary>Se pregunta después de escribir en la base de datos dentro de la transacción.</summary>
+    /// <summary>A question was asked after writing to the database inside the transaction.</summary>
     public const string AfterWrite = "DF0205";
 
-    /// <summary>La pregunta quedó sin respuesta (tiempo agotado o pestaña cerrada).</summary>
+    /// <summary>The question got no answer (timeout or closed tab).</summary>
     public const string NoAnswer = "DF0206";
 }
 
-/// <summary>Sin usuario delante: toda pregunta lanza, diciendo qué se preguntaba.</summary>
+/// <summary>No user present: every question throws, stating what was asked.</summary>
 internal sealed class NoUserDialogs : IUserDialogs
 {
     public static readonly NoUserDialogs Instance = new();

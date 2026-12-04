@@ -3,13 +3,13 @@ using System.Security.Cryptography;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Las filas con las que se abre un informe desde una lista (la selección), guardadas en el circuito bajo un vale corto
-/// para no llevar cientos de SystemId en la dirección (13/11/2026): <c>reports/{nombre}?records={vale}</c>. Desde una ficha
-/// la fila va en la dirección (<c>?record={id}</c>), que sí se puede compartir. Por ámbito (el circuito); se pierde al recargar.
+/// The rows a report is opened with from a list (the selection), stored in the circuit under a short token so the
+/// address does not carry hundreds of SystemIds: <c>reports/{name}?records={token}</c>. From a card the row goes in the
+/// address (<c>?record={id}</c>), which can be shared. Scoped (the circuit); lost on reload.
 /// </summary>
 public sealed class ReportLaunches
 {
-    /// <summary>Cuántas filas seleccionadas se pasan como mucho; más, y el informe se filtra en su petición.</summary>
+    /// <summary>Maximum number of selected rows passed; beyond that, the report is filtered in its request.</summary>
     public const int MaxRecords = 1_000;
 
     private readonly Dictionary<string, IReadOnlyList<Guid>> _records = new(StringComparer.Ordinal);

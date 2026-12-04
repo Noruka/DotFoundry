@@ -1,9 +1,9 @@
-// Remiendo sobre el script de Z.Blazor.Diagrams 3.0.4.1 (se carga justo después de él).
-// Sus observadores de tamaño llaman a .NET («OnResize») sin recoger el error de la llamada. Si el nodo o el lienzo
-// se quitan justo después de aparecer (se cierra la capa con el diagrama nada más abrirla) o ya están fuera del DOM,
-// la referencia .NET está liberada cuando llega el aviso y el navegador enseña un error de promesa sin manejar
-// («There is no tracked object with id …»). Aquí se descartan los avisos de elementos ya quitados y de tamaño 0 (el
-// servidor los ignora de todos modos) y se recoge el rechazo de la llamada, que no tiene consecuencias.
+// Patch over the Z.Blazor.Diagrams 3.0.4.1 script (loaded right after it).
+// Its resize observers call .NET ("OnResize") without catching the call's error. If the node or the canvas is
+// removed right after appearing (the dialog with the diagram closes as soon as it opens) or is already out of the
+// DOM, the .NET reference is already released when the notification arrives and the browser reports an unhandled
+// promise rejection ("There is no tracked object with id …"). Here, notifications for removed or zero-size elements
+// are dropped (the server ignores them anyway) and the call's rejection, which is harmless, is caught.
 (function () {
     const diagrams = window.ZBlazorDiagrams;
     if (!diagrams || !diagrams.ro || !diagrams.mo) return;

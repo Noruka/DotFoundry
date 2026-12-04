@@ -5,7 +5,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Crm;
 
-/// <summary>Tipo de cuenta; el estilo de cada valor la pinta como insignia en listas, fichas y diagramas.</summary>
+/// <summary>Account type; each value's style renders it as a badge in lists, cards and diagrams.</summary>
 public enum AccountType
 {
     [Caption("Prospect"), Style(FieldStyle.Ambiguous)] Prospect,
@@ -25,7 +25,7 @@ public enum Industry
     Other,
 }
 
-/// <summary>Etapas del embudo de ventas. <see cref="Won"/> y <see cref="Lost"/> cierran la oportunidad.</summary>
+/// <summary>Sales pipeline stages. <see cref="Won"/> and <see cref="Lost"/> close the opportunity.</summary>
 public enum OpportunityStage
 {
     [Style(FieldStyle.Subordinate)] Lead,
@@ -36,7 +36,7 @@ public enum OpportunityStage
     [Style(FieldStyle.Unfavorable)] Lost,
 }
 
-/// <summary>Con qué se relaciona una actividad además de su cuenta: elige la tabla del <see cref="Activity.RelatedNo"/>.</summary>
+/// <summary>What an activity relates to besides its account: selects the table for <see cref="Activity.RelatedNo"/>.</summary>
 public enum ActivityRelatedType
 {
     None,
@@ -54,13 +54,13 @@ public enum ActivityType
 }
 
 /// <summary>
-/// Una cuenta (empresa cliente o potencial). La cuenta madre (<see cref="ParentNo"/>) es una relación con la propia tabla:
-/// el diagrama de jerarquía la pinta como árbol. Los totales del embudo son campos calculados sobre las oportunidades.
+/// An account (customer or prospect company). The parent account (<see cref="ParentNo"/>) is a relation to the same
+/// table, rendered as a tree by the hierarchy diagram. The pipeline totals are FlowFields over the opportunities.
 /// </summary>
 [Table("account"), Caption("Account")]
 public class Account : TableEntity
 {
-    /// <summary>Lo numera la serie de «Account Nos.» de la configuración del CRM (o se escribe, si la serie lo admite).</summary>
+    /// <summary>Numbered by the CRM setup's "Account Nos." series (or typed, if the series allows it).</summary>
     [Key, MaxLength(20)]
     [Field("no"), Caption("No.")]
     [NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]
@@ -109,8 +109,8 @@ public class Account : TableEntity
     public int Employees { get; set; }
 
     /// <summary>
-    /// Atributos libres que trae otro sistema (un campo JSON, columna <c>jsonb</c>): se filtran por clave en la dirección
-    /// (<c>?Attributes/segment=SMB</c>), en el código y en la API (<c>$filter=attributes/segment eq 'SMB'</c>).
+    /// Free-form attributes from another system (a JSON field, <c>jsonb</c> column), filterable by key in the URL
+    /// (<c>?Attributes/segment=SMB</c>), in code and in the API (<c>$filter=attributes/segment eq 'SMB'</c>).
     /// </summary>
     [Field("attributes"), Caption("Attributes")]
     public System.Text.Json.JsonDocument? Attributes { get; set; }
@@ -128,7 +128,7 @@ public class Account : TableEntity
     [Field("notes"), Caption("Notes")]
     public string? Notes { get; set; }
 
-    // ---- Calculados sobre las oportunidades y actividades (FlowFields) ----
+    // ---- FlowFields over opportunities and activities ----
 
     [Field("open_pipeline"), Caption("Open Pipeline")]
     [FlowField(FlowMethod.Sum, typeof(Opportunity), nameof(Opportunity.Amount))]
@@ -192,7 +192,7 @@ public class Account : TableEntity
     }
 }
 
-/// <summary>Persona de contacto. Numerada por PostgreSQL (<c>[AutoIncrement]</c>); puede no tener cuenta (un lead suelto).</summary>
+/// <summary>Contact person. Numbered by PostgreSQL (<c>[AutoIncrement]</c>); may have no account (a standalone lead).</summary>
 [Table("contact"), Caption("Contact")]
 public class Contact : TableEntity
 {
@@ -243,8 +243,8 @@ public class Contact : TableEntity
 }
 
 /// <summary>
-/// Una oportunidad de venta. La probabilidad sigue a la etapa al validarla y el importe ponderado se recalcula en
-/// <see cref="OnValidate"/>; ganarla o perderla la cierra (acciones de la página y evento de integración <see cref="OpportunityWon"/>).
+/// A sales opportunity. Validating the stage resets the probability, and the weighted amount is recalculated in
+/// <see cref="OnValidate"/>; winning or losing closes it (page actions and the <see cref="OpportunityWon"/> integration event).
 /// </summary>
 [Table("opportunity"), Caption("Opportunity")]
 public class Opportunity : TableEntity
@@ -263,7 +263,7 @@ public class Opportunity : TableEntity
     [TableRelation(typeof(Account), DisplayField = nameof(Account.Name))]
     public string AccountNo { get; set; } = string.Empty;
 
-    // Solo los contactos de la cuenta de la oportunidad: el desplegable los filtra y guardar otro falla.
+    // Only contacts of the opportunity's account: the dropdown filters them and saving another one fails.
     [Field("contact_no"), Caption("Contact No.")]
     [TableRelation(typeof(Contact), DisplayField = nameof(Contact.Name), OnDelete = RelationDelete.SetNull, Filter = "AccountNo=FIELD(AccountNo)")]
     public int? ContactNo { get; set; }
@@ -289,10 +289,10 @@ public class Opportunity : TableEntity
     [Field("closed_on"), Caption("Closed On")]
     public DateOnly? ClosedOn { get; set; }
 
-    /// <summary>Si sigue abierta y su cierre previsto ya pasó (para pintarla en rojo; en una consulta, <c>ExpectedClose "..t-1D"</c>).</summary>
+    /// <summary>Whether it is still open past its expected close (shown in red; in a query, <c>ExpectedClose "..t-1D"</c>).</summary>
     public bool IsOverdue(DateOnly today) => !Closed && ExpectedClose < today;
 
-    /// <summary>La marca que ponía un job diario (15/10/2026): la columna se borra con <c>[Obsoleted(Removed)]</c>.</summary>
+    /// <summary>Flag formerly set by a daily job; <c>[Obsoleted(Removed)]</c> drops the column.</summary>
     [Field("overdue"), Obsoleted(ObsoleteState.Removed, "Filter ExpectedClose with ..t-1D.")]
     public bool OverdueColumn { get; set; }
 
@@ -311,7 +311,7 @@ public class Opportunity : TableEntity
     [FlowFilter(nameof(Activity.OpportunityNo), Field = nameof(No))]
     public int ActivityCount { get; set; }
 
-    /// <summary>Probabilidad por defecto de cada etapa, como la tabla de etapas de un CRM.</summary>
+    /// <summary>Default probability for each stage.</summary>
     public static int DefaultProbability(OpportunityStage stage) => stage switch
     {
         OpportunityStage.Lead => 10,
@@ -322,7 +322,7 @@ public class Opportunity : TableEntity
         _ => 0,
     };
 
-    /// <summary>Lleva la oportunidad a una etapa y deja coherentes la probabilidad, el cierre y el ponderado.</summary>
+    /// <summary>Moves the opportunity to a stage and keeps probability, closing and weighted amount consistent.</summary>
     public void MoveTo(OpportunityStage stage, DateOnly today)
     {
         Stage = stage;
@@ -360,8 +360,8 @@ public class Opportunity : TableEntity
 }
 
 /// <summary>
-/// Lo que pide «Mark as lost» antes de cerrar: las opciones de la acción, una tabla virtual sin origen que la UI pide en un
-/// diálogo y la API recibe como parámetros (<c>DotFoundry.markLost</c> con <c>{"closedOn": "…"}</c>).
+/// What "Mark as lost" asks for before closing: the action options, a virtual table with no source that the UI shows in a
+/// dialog and the API receives as parameters (<c>DotFoundry.markLost</c> with <c>{"closedOn": "…"}</c>).
 /// </summary>
 [Table("lose_options", Type = TableType.Virtual), Caption("Mark as Lost")]
 public class LoseOptions : TableEntity
@@ -376,7 +376,7 @@ public class LoseOptions : TableEntity
     }
 }
 
-/// <summary>Una actividad (llamada, reunión, tarea…) sobre una cuenta y, opcionalmente, una oportunidad. Se crean en línea.</summary>
+/// <summary>An activity (call, meeting, task...) on an account and, optionally, an opportunity. Created inline.</summary>
 [Table("activity"), Caption("Activity")]
 public class Activity : TableEntity
 {
@@ -400,8 +400,8 @@ public class Activity : TableEntity
     [Field("related_type"), Caption("Related To")]
     public ActivityRelatedType RelatedType { get; set; }
 
-    // Una relación condicional: según RelatedType, una cuenta o una oportunidad abierta; con None, ninguna (no hay
-    // desplegable y no se comprueba). No es una clave foránea: la comprueba la plataforma al validar y al guardar.
+    // Conditional relation: depending on RelatedType, an account or an open opportunity; with None, nothing (no dropdown
+    // and no check). Not a foreign key: the platform checks it on validate and on save.
     [MaxLength(20)]
     [Field("related_no"), Caption("Related No.")]
     [TableRelation(typeof(Account), DisplayField = nameof(Account.Name), When = "RelatedType=Account")]
@@ -436,8 +436,8 @@ public class Activity : TableEntity
 }
 
 /// <summary>
-/// Configuración del CRM, una sola fila por empresa: las series que numeran
-/// cuentas y oportunidades y los valores por defecto de una oportunidad nueva. Se edita en <c>/crm-setup</c>.
+/// CRM setup, a single row per company: the series that number accounts and opportunities and the defaults for a new
+/// opportunity. Edited at <c>/crm-setup</c>.
 /// </summary>
 [Table("crm_setup"), Caption("CRM Setup")]
 public class CrmSetup : SetupTable
@@ -452,11 +452,11 @@ public class CrmSetup : SetupTable
     [NoSeriesCode]
     public string? OpportunityNos { get; set; }
 
-    /// <summary>Meses hasta el cierre previsto de una oportunidad nueva.</summary>
+    /// <summary>Months until the expected close of a new opportunity.</summary>
     [Field("default_close_months"), Caption("Default Close (months)")]
     public int DefaultCloseMonths { get; set; } = 1;
 
-    /// <summary>El buzón de correo del entorno desde el que escribe el CRM (03/12/2026); vacío, el de por defecto.</summary>
+    /// <summary>The environment email account the CRM sends from; empty uses the default.</summary>
     [MaxLength(20), DotFoundry.Email.EmailAccountCode]
     [Field("email_account"), Caption("Email Account")]
     public string? EmailAccount { get; set; }

@@ -7,9 +7,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Licensing;
 
 /// <summary>
-/// <see cref="IEntitlements"/> de la sesión (24/11/2026): la licencia de una extensión es la de su producto
-/// (<c>[Extension(LicenseProduct = …)]</c>) en la última comprobación del entorno, y el asiento, el de quien actúa si el
-/// plan se vende por asiento (<see cref="LicensingOptions.SeatsFeature"/>). Sin licenciador, todo es libre.
+/// The session's <see cref="IEntitlements"/>: an extension's license is that of its product
+/// (<c>[Extension(LicenseProduct = …)]</c>) in the environment's last check, and the seat is the acting user's if the
+/// plan is sold per seat (<see cref="LicensingOptions.SeatsFeature"/>). Without a license checker, everything is free.
 /// </summary>
 public sealed class Entitlements(EnvironmentAccessor session, LicensingState state, ISeatLicenses seats, LicensingOptions options, TimeProvider time) : IEntitlements
 {
@@ -45,7 +45,7 @@ public sealed class Entitlements(EnvironmentAccessor session, LicensingState sta
     }
 }
 
-/// <summary>Sin licenciador que mida consumos: los eventos de uso solo dejan traza (con las mismas reglas de tipo).</summary>
+/// <summary>Without a license checker measuring consumption: usage events are only logged (with the same type rules).</summary>
 public sealed class LoggedUsageEvents(ILogger<LoggedUsageEvents> logger, EnvironmentAccessor session, LicensingOptions options) : IUsageEvents
 {
     public Task SendAsync(string type, IReadOnlyDictionary<string, object?> properties, string? id = null, CancellationToken cancellationToken = default)
@@ -57,23 +57,24 @@ public sealed class LoggedUsageEvents(ILogger<LoggedUsageEvents> logger, Environ
 }
 
 /// <summary>
-/// Las reglas del tipo de un evento de uso (26/11/2026, guía del Hub): minúsculas, dígitos, <c>.</c>, <c>_</c> y <c>-</c>, y
-/// empieza por el producto de una extensión del entorno o el producto base seguido de un punto
-/// (<c>helpdesk.ticket.escalated</c>). Es el mismo tipo que declara el consumo del producto; si no, el evento no cuenta.
+/// The rules for a usage event type: lower case letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, starting with the
+/// product of an extension in the environment or the base product followed by a dot
+/// (<c>helpdesk.ticket.escalated</c>). It is the same type the product's consumption declares; otherwise the event does
+/// not count.
 /// </summary>
 public static class UsageEventTypes
 {
-    /// <summary>Longitud máxima del tipo.</summary>
+    /// <summary>Maximum type length.</summary>
     public const int MaxLength = 200;
 
-    /// <summary>Lanza <c>DF0337</c> si el tipo no vale en el entorno de la sesión.</summary>
+    /// <summary>Throws <c>DF0337</c> if the type is not valid in the session's environment.</summary>
     public static void Check(string type, EnvironmentAccessor session, LicensingOptions options)
     {
         IEnumerable<string> products = session.Current.IsControlPlane ? [] : session.Current.Models.Current.Extensions.Select(e => e.LicenseProduct).OfType<string>().ToList();
         Check(type, options.BaseProduct is { Length: > 0 } baseProduct ? products.Append(baseProduct) : products);
     }
 
-    /// <summary>Lanza <c>DF0337</c> si el tipo no tiene el formato o no empieza por uno de los productos.</summary>
+    /// <summary>Throws <c>DF0337</c> if the type is malformed or does not start with one of the products.</summary>
     public static void Check(string type, IEnumerable<string> products)
     {
         if (!IsWellFormed(type))
@@ -83,7 +84,7 @@ public static class UsageEventTypes
                 type, (products.FirstOrDefault() ?? "product") + ".document.sent", LicensingErrors.UsageEventType));
     }
 
-    /// <summary>Si el tipo solo lleva minúsculas, dígitos, <c>.</c>, <c>_</c> y <c>-</c>.</summary>
+    /// <summary>Whether the type contains only lower case letters, digits, <c>.</c>, <c>_</c> and <c>-</c>.</summary>
     public static bool IsWellFormed(string? type)
         => !string.IsNullOrEmpty(type) && type.Length <= MaxLength && type[0] is >= 'a' and <= 'z' or >= '0' and <= '9'
             && type.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '_' or '-');

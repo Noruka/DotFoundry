@@ -14,9 +14,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// El registro de cambios (punto 3.6 del repaso, 20/11/2026): siempre activo en las tablas de PostgreSQL, entradas escritas
-/// después del commit en otra transacción, nada de lo revertido, <c>[NoChangeLog]</c> para excluir y el FactBox en las
-/// páginas que lo declaran.
+/// The change log: always on for PostgreSQL tables, entries written after the commit in a separate transaction, nothing
+/// from rolled-back work, <c>[NoChangeLog]</c> to opt out, and the FactBox on the pages that declare it.
 /// </summary>
 public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -88,7 +87,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public void NoChangeLog_where_it_does_nothing_is_WK0281()
+    public void NoChangeLog_where_it_does_nothing_is_DF0281()
     {
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.changelog.wk0281", """
             [Table("doc")] public class Doc : TableEntity
@@ -105,16 +104,16 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public void ChangeLog_on_a_page_without_a_change_log_is_WK0280()
+    public void ChangeLog_on_a_page_without_a_change_log_is_DF0280()
     {
         foreach (var bad in new[]
         {
-            // Tabla excluida.
+            // Excluded table.
             """
             [Table("doc"), NoChangeLog] public class Doc : TableEntity { [Key, MaxLength(20), Field("no")] public string No { get; set; } = ""; }
             [Page] public class DocCard : CardPage<Doc> { protected override void Build(CardBuilder<Doc> card) { card.Group("G", g => g.Field(d => d.No)); card.ChangeLog(); } }
             """,
-            // Tabla virtual.
+            // Virtual table.
             """
             [Table("doc", Type = TableType.Virtual)] public class Doc : TableEntity { [Key, MaxLength(20), Field("no")] public string No { get; set; } = ""; }
             public sealed class DocSource : TableSource<Doc> { public override System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Doc>> ReadAsync(TableSourceQuery query, System.Threading.CancellationToken cancellationToken) => System.Threading.Tasks.Task.FromResult<System.Collections.Generic.IReadOnlyList<Doc>>([]); }
@@ -136,11 +135,11 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal("2026-11-20", ChangeLogValues.Format(account.Field("Since"), new DateOnly(2026, 11, 20)));
         Assert.Equal("Gold", ChangeLogValues.Format(account.Field("Grade"), 2));
         Assert.Null(ChangeLogValues.Format(account.Field("Since"), null));
-        // Un campo que una página enseña como contraseña nunca deja su valor en el registro.
+        // A field that a page shows as a password never leaves its value in the log.
         Assert.Equal(ChangeLogValues.Masked, ChangeLogValues.Format(model, account.Field("Pin"), "1234"));
     }
 
-    // ---- Con PostgreSQL ----
+    // ---- With PostgreSQL ----
 
     [Fact]
     public async Task Insert_modify_and_delete_leave_entries_after_the_commit_and_nothing_when_rolled_back()
@@ -163,14 +162,14 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         await tables.SaveAsync(account, row, null);
         var saved = await tables.FindAsync(account, row.SystemId);
 
-        // Modificar: una entrada por campo que cambia; Visits está fuera, y el PIN, enmascarado.
+        // Modify: one entry per changed field; Visits is excluded and the PIN is masked.
         account.Field("Name").SetValue(saved!.Entity, "Contoso Ltd.");
         account.Field("CreditLimit").SetValue(saved.Entity, 5000m);
         account.Field("Visits").SetValue(saved.Entity, 3);
         account.Field("Pin").SetValue(saved.Entity, "9999");
         await tables.SaveAsync(account, saved.Entity, saved.Version);
 
-        // Una transacción que se revierte no deja nada.
+        // A rolled-back transaction leaves nothing.
         var again = await tables.FindAsync(account, row.SystemId);
         await Assert.ThrowsAsync<PlatformException>(() => tables.InTransactionAsync<int>(async () =>
         {
@@ -191,7 +190,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.All(history, h => Assert.Equal((ChangeLogOrigin.User, "DEV"), (h.Origin, h.UserCode)));
         Assert.DoesNotContain(history, h => h.NewValue == "Never");
 
-        // Borrar deja la foto de la fila; la entrada guarda la empresa, la clave y la tabla.
+        // Delete keeps a snapshot of the row; the entry stores the company, the key and the table.
         await tables.DeleteAsync(account, [row.SystemId]);
         await changeLog.FlushAsync();
         await using var context = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync();
@@ -200,7 +199,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal("Contoso Ltd.", deletion.Snapshot!.RootElement.GetProperty("name").GetString());
         Assert.Equal(ChangeLogValues.Masked, deletion.Snapshot.RootElement.GetProperty("pin").GetString());
         Assert.False(deletion.Snapshot.RootElement.TryGetProperty("visits", out _));
-        // Todas las entradas de un guardado comparten transacción.
+        // All entries of one save share the transaction.
         var insertion = await context.Set<ChangeLogEntry>().Where(e => e.RecordId == row.SystemId && e.TypeOfChange == ChangeLogType.Modification).Select(e => e.TransactionId).Distinct().CountAsync();
         Assert.Equal(1, insertion);
     }
@@ -242,7 +241,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var entries = await context.Set<ChangeLogEntry>().ToListAsync();
         Assert.DoesNotContain(entries, e => e.TableName == telemetry.QualifiedName);
         Assert.Equal(string.Empty, entries.Single(e => e.RecordId == north.SystemId).Company);
-        // El campo de la extensión es un cambio de la fila extendida, con el esquema de la extensión delante.
+        // The extension's field is a change of the extended row, prefixed with the extension's schema.
         var extension = entries.Single(e => e.RecordId == row.SystemId && e.TypeOfChange == ChangeLogType.Modification);
         Assert.Equal((account.QualifiedName, $"{rating.Owner.Schema}.rating", "0", "4"), (extension.TableName, extension.FieldName, extension.OldValue, extension.NewValue));
         Assert.Single(entries, e => e.RecordId == row.SystemId && e.TypeOfChange == ChangeLogType.Insertion);
@@ -273,7 +272,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(2, entries.Items.Count(e => ((ChangeLogEntry)e).TableName == "x.y"));
         await Assert.ThrowsAsync<PlatformException>(() => tables.DeleteAsync(entryTable, [old.EntryId]));
 
-        // 365 días por defecto: se va la de hace 400.
+        // 365 days by default: the one from 400 days ago is removed.
         var removed = await provider.GetRequiredService<ChangeLogRetention>().CleanAsync(production);
         Assert.Equal(1, removed);
         entries = await tables.ListAsync(entryTable, new());
@@ -304,7 +303,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var changeLog = session.ServiceProvider.GetRequiredService<IChangeLog>();
         var account = production.Models.Current.Tables.Single(t => t.Name == "account");
 
-        // 2.000 filas en un guardado: la captura es en memoria y la escritura, un COPY aparte.
+        // 2,000 rows in one save: capture happens in memory and the write is a separate COPY.
         await using (var context = await factory.CreateDbContextAsync())
         {
             for (var i = 0; i < 2000; i++)

@@ -1,14 +1,14 @@
-// Recorrido del modo de identidad Oidc (26/11/2026) contra el proveedor falso de oidc-provider.mjs, que arranca este
-// script en el puerto 5599. El host de desarrollo tiene que estar arrancado en modo Oidc:
+// Oidc identity mode against the fake provider in oidc-provider.mjs, which this script starts on port 5599. The
+// development host must run in Oidc mode:
 //   DotFoundry__Identity__Mode=Oidc DotFoundry__Identity__Oidc__Authority=http://localhost:5599
 //   DotFoundry__Identity__Oidc__ClientId=dotfoundry-web DotFoundry__Identity__Oidc__ClientSecret=fake-secret
 //   DotFoundry__Identity__Oidc__DisplayName="Fake provider"
-// El administrador de desarrollo (admin@dotfoundry.local) se enlaza por su correo verificado; una persona sin usuario no
-// entra (DF0362), otra identidad con el mismo correo tampoco (DF0363); salir pasa por el end_session del proveedor y
-// vuelve a la pantalla con el botón del proveedor; el centro de administración no enseña la contraseña y sí
-// la acción «Unlink sign-in». Capturas oidc-*.png en claro.
-// Se puede repetir: el administrador queda enlazado a la identidad «fake-admin» del proveedor falso (para quitarlo, la acción
-// «Unlink sign-in» o update dotfoundry_security."user" set "ExternalSubject" = null where "Email" = 'admin@dotfoundry.local').
+// The development administrator (admin@dotfoundry.local) is linked by verified email; a person without a user cannot
+// sign in (DF0362), nor can another identity with the same email (DF0363); sign-out goes through the provider's
+// end_session and returns to the screen with the provider button; the admin center shows no password but offers the
+// "Unlink sign-in" action. Screenshots oidc-*.png in light mode.
+// Rerunnable: the administrator stays linked to the fake provider's "fake-admin" identity (to undo, use "Unlink
+// sign-in" or update dotfoundry_security."user" set "ExternalSubject" = null where "Email" = 'admin@dotfoundry.local').
 import { execSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { startProvider } from './oidc-provider.mjs';
@@ -99,7 +99,7 @@ await step('the administrator signs in again with the same identity', async () =
 
 await browser.close();
 await provider.close();
-// La pantalla de error responde 200; los 4xx esperados son de los recursos del proveedor falso, que no se vigilan.
+// The error screen responds with 200; the expected 4xx come from the fake provider's resources, which are not watched.
 const unexpected = errors.filter(e => !/favicon/.test(e));
 if (unexpected.length) { console.log(unexpected.join('\n')); failed++; }
 console.log(failed ? `${failed} step(s) failed` : 'all steps passed');

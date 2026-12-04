@@ -10,25 +10,25 @@
 @inject IMetadataModelProvider Models
 
 @*
-    Un campo de la ficha: el control de Blazor Blueprint que corresponde al FieldControl (o al tipo .NET) con su etiqueta
-    y su error. Cada cambio pasa por Validate de la entidad (OnValidate); si el gancho rechaza el valor, el error se
-    muestra bajo el campo y el valor anterior se queda. Los números que admiten vacío y las horas se editan como texto. El desplegable devuelve el nombre de la opción como
-    texto y Parse lo convierte al tipo del campo (un enum, por ejemplo); antes se asignaba el texto tal cual y rompía el circuito.
-    Un campo con [TableRelation] se edita con un Combobox de Blueprint que busca en la tabla relacionada en el servidor
-    (lotes de 50, desplazamiento infinito), o como texto si quien actúa no puede leer esa tabla; un campo calculado
-    ([FlowField]) se muestra siempre de solo lectura.
+    A card field: the Blazor Blueprint control matching the FieldControl (or the .NET type), with its label and error.
+    Each change goes through the entity's Validate (OnValidate); if the hook rejects the value, the error shows under
+    the field and the previous value stays. Nullable numbers and times are edited as text. The dropdown returns the
+    option name as text and Parse converts it to the field type (e.g. an enum); assigning the raw text breaks the circuit.
+    A field with [TableRelation] is edited with a Blueprint Combobox that searches the related table on the server
+    (batches of 50, infinite scroll), or as text if the current user cannot read that table; a calculated field
+    ([FlowField]) is always read-only.
 *@
 <BbField IsInvalid="@(Error is not null)" Class="@Class">
-    @* Compacto (celda de una lista en edición): la etiqueta solo para lectores de pantalla. *@
+    @* Compact (a cell of a list in edit mode): the label is for screen readers only. *@
     <BbFieldLabel For="@_id" Class="@(Compact ? "sr-only" : null)">@_caption</BbFieldLabel>
-    @* Con AssistEdit (03/12/2026) el botón «…» va a la derecha del control; sin él, los contenedores no cuentan. *@
+    @* With AssistEdit the "…" button goes to the right of the control; without it, the wrappers do not count. *@
     <div class="@(HasAssist ? "flex items-center gap-1" : "contents")">
     <div class="@(HasAssist ? "flex-1 min-w-0" : "contents")">
     @switch (_control)
     {
         case var shown when FieldControls.IsReadOnlyControl(shown) || Field.AutoIncrement || (_readOnly && _control is FieldControl.Badge or FieldControl.Image or FieldControl.File or FieldControl.Preview or FieldControl.Tags or FieldControl.MultiSelect or FieldControl.Email or FieldControl.Url or FieldControl.Phone)
                          || (_readOnly && Field.Flow is not null && DrillDowns.Target(Field) is not null):
-            @* Un calculado sobre otra tabla se pinta como enlace a su lista filtrada (drill-down, 03/12/2026). *@
+            @* A field calculated over another table renders as a link to its filtered list (drill-down). *@
             <div id="@_id" class="min-h-9 flex items-center" data-readonly="true">
                 <DrillDownValue Field="Field" Layout="Layout" Entity="Entity" Placeholder="—" FileName="@_mediaName" />
             </div>
@@ -64,8 +64,8 @@
                            Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose…"))" AriaLabel="@_caption" MatchTriggerWidth="true" Class="w-full" PopoverWidth="w-full" id="@_id" />
             break;
         case FieldControl.Lookup:
-            @* Con la lista completa (03/12/2026): a la derecha del desplegable, el botón que la abre en un diálogo. En una celda
-               (Compact) no: le quitaba al desplegable casi todo el ancho de la columna. *@
+            @* With a full list: to the right of the dropdown, the button that opens it in a dialog. Not in a cell
+               (Compact): it took almost the whole column width away from the dropdown. *@
             <div class="flex w-full min-w-0 items-center gap-1">
             <div class="min-w-0 flex-1">
             <BbCombobox TValue="string" Value="@LookupValue()" ValueChanged="@(v => ChangeAsync(ParseLookup(v)))" Disabled="@_readOnly" Options="_lookup"
@@ -102,7 +102,7 @@
         case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(double):
             <BbNumericInput TValue="double" Id="@_id" AriaLabel="@_caption" Value="@((double)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<double>())" Max="@(MaxOf<double>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
-        @* Stepper: un numérico con botones de más y menos y los límites de Range; un valor vacío cuenta como 0. *@
+        @* Stepper: a number with plus and minus buttons and the Range limits; an empty value counts as 0. *@
         case FieldControl.Stepper when _type == typeof(int):
             <BbNumericInput TValue="int" Id="@_id" AriaLabel="@_caption" Value="@ToInt()" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowButtons="true" DisableDebounce="true"
                             Min="@(MinOf<int>())" Max="@(MaxOf<int>())" Step="@(RangeStep<int>())" AllowNegative="@AllowNegative" Format="@Layout.Format" />
@@ -170,11 +170,11 @@
             </div>
             break;
         case FieldControl.File or FieldControl.Image or FieldControl.Preview when Field.IsMedia:
-            @* Un campo [Media]: el archivo va al almacenamiento del entorno y el campo guarda su identificador. *@
+            @* A [Media] field: the file goes to the environment's storage and the field stores its identifier. *@
             <div class="flex flex-col gap-2" data-control="media">
                 @if (Value is Guid previewed && _control == FieldControl.Preview)
                 {
-                    @* Preview (13/11/2026): el visor del archivo (con su nombre, abrir y descargar) y, debajo, quitarlo o cambiarlo. *@
+                    @* Preview: the file viewer (with its name, open and download) and, below, remove or replace it. *@
                     <FilePreview FileId="previewed" HeightClass="h-[60vh]" />
                     <div class="flex items-center gap-3">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
@@ -198,7 +198,8 @@
             </div>
             break;
         case FieldControl.File or FieldControl.Image:
-            @* Un archivo o una imagen guardados en la propia fila: el Dropzone de Blueprint lee el archivo elegido y el valor pasa a ser sus bytes. *@
+            @* A file or image stored in the row itself: the Blueprint Dropzone reads the chosen file and the value
+               becomes its bytes. *@
             <div class="flex flex-col gap-2" data-control="file">
                 @if (Value is byte[] { Length: > 0 })
                 {
@@ -265,19 +266,21 @@
     [Parameter, EditorRequired] public PageFieldLayout Layout { get; set; } = null!;
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public string? Error { get; set; }
-    /// <summary>Clases del contenedor del campo (la ficha las usa para que un campo ocupe las dos columnas).</summary>
+    /// <summary>Classes of the field container (the card uses them to make a field span both columns).</summary>
     [Parameter] public string? Class { get; set; }
-    /// <summary>Sin etiqueta visible ni ayuda: el editor dentro de una celda de lista en edición.</summary>
+    /// <summary>No visible label or help: the editor inside a cell of a list in edit mode.</summary>
     [Parameter] public bool Compact { get; set; }
 
-    /// <summary>Se llama en cuanto el usuario cambia el valor, antes de validarlo (la ficha sabe así que hay un cambio en vuelo).</summary>
+    /// <summary>
+    /// Called as soon as the user changes the value, before validating it (so the card knows a change is in flight).
+    /// </summary>
     [Parameter] public EventCallback Changing { get; set; }
-    /// <summary>Se llama después de validar: con el error del gancho, o null si el valor se aceptó.</summary>
+    /// <summary>Called after validation: with the hook's error, or null if the value was accepted.</summary>
     [Parameter] public EventCallback<string?> Validated { get; set; }
 
     /// <summary>
-    /// El botón «…» del campo (<c>AssistEdit</c>, 03/12/2026): quien pinta el editor ejecuta el método de la página con la
-    /// fila y devuelve el error que mostrar, o null; el valor que deje en la fila se valida como si lo hubiera escrito el usuario.
+    /// The field's "…" button (<c>AssistEdit</c>): the component rendering the editor runs the page method with the row
+    /// and returns the error to show, or null; the value left in the row is validated as if the user had typed it.
     /// </summary>
     [Parameter] public Func<Task<string?>>? Assist { get; set; }
 
@@ -299,12 +302,12 @@
             var after = Value;
             if (Equals(before, after))
             {
-                // Solo cambió otros campos de la fila (o nada): la ficha lo da por pendiente igualmente.
+                // It only changed other fields of the row (or nothing): the card still treats it as pending.
                 await Changing.InvokeAsync();
                 await Validated.InvokeAsync(null);
                 return;
             }
-            // El método dejó un valor: se vuelve a poner por el camino normal (OnValidate, suscriptores y guardado).
+                // The method left a value: set it again through the normal path (OnValidate, subscribers and saving).
             Field.SetValue(Entity, before);
             await ChangeAsync(after);
         }
@@ -317,8 +320,8 @@
     private object? Value => Field.GetValue(Entity);
 
     /// <summary>
-    /// Un texto de la disposición (caption, ayuda, marcador) en el idioma del usuario: el editor no conoce la página que lo
-    /// declaró, así que se busca en el ensamblado de la tabla y, si no, en todo lo cargado.
+    /// A layout text (caption, help, placeholder) in the user's language: the editor does not know the page that
+    /// declared it, so it is looked up in the table's assembly and, failing that, in everything loaded.
     /// </summary>
     private string? LayoutText(string? text) => text is null ? null : Of(Field.Owner.ClrType.Assembly, text);
 
@@ -328,11 +331,11 @@
         _caption = LayoutText(Layout.Caption) ?? Field.Caption;
         _type = FieldDisplay.Underlying(Field);
         _control = FieldDisplay.Control(Field, Layout);
-        // Sin permiso de lectura sobre la tabla relacionada no hay desplegable: el campo se edita como texto (el valor lo
-        // comprueba la clave foránea al guardar) y los calculados sin permiso sobre su origen ya llegan sin calcular.
-        // La relación que vale para esta fila (03/12/2026): con relaciones condicionales cambia con otros campos y, sin ninguna
-        // activa, el campo admite cualquier valor y se escribe como texto. El desplegable se recarga si cambia la relación o
-        // el valor de un FIELD(...) de su filtro.
+        // Without read permission on the related table there is no dropdown: the field is edited as text (the foreign
+        // key checks the value on save), and calculated fields without permission on their source arrive uncalculated.
+        // The relation that applies to this row: with conditional relations it changes with other fields and, with
+        // none active, the field accepts any value and is typed as text. The dropdown reloads when the relation or the
+        // value of a FIELD(...) in its filter changes.
         var owner = EntityTools.Owner(Entity, Field);
         _relation = Field.IsUserCode ? null : RelationChecks.RelationFor(Field, owner);
         if (_control == FieldControl.Lookup && !Field.IsUserCode && (_relation is null || !Tables.CanLookup(Field, Entity)))
@@ -343,7 +346,7 @@
             _lookupScope = scope;
             _lookupStarted = false;
         }
-        // Un campo de usuario busca en los usuarios de la plataforma; sin directorio (pruebas), se escribe el código.
+        // A user field searches the platform users; without a directory (tests), the code is typed.
         _users ??= Field.IsUserCode ? (DotFoundry.Security.IUserDirectory?)Services.GetService(typeof(DotFoundry.Security.IUserDirectory)) : null;
         if (_control == FieldControl.Lookup && Field.IsUserCode && _users is null)
             _control = FieldControl.Text;
@@ -365,7 +368,7 @@
         await LoadMediaNameAsync();
     }
 
-    // ---- Lookup: la tabla relacionada, buscada y paginada en el servidor ----
+    // ---- Lookup: the related table, searched and paged on the server ----
 
     private string? LookupValue() => Value is null ? null : TableQuery.Convert(Value, typeof(string)) as string;
 
@@ -396,7 +399,7 @@
         {
             if (Field.IsUserCode && _users is not null)
             {
-                // Los usuarios de la plataforma: código · nombre, buscados por código, nombre o correo.
+                // Platform users: code · name, searched by code, name or email.
                 var found = await _users.SearchAsync(_lookupQuery, _lookup.Count, ListBuilderDefaults.InfiniteScrollBatch);
                 if (!ReferenceEquals(into, _lookup)) return;
                 foreach (var user in found.Where(u => into.All(o => o.Value != u.Code)))
@@ -409,11 +412,11 @@
             var relation = _relation!;
             var searchIn = new List<string> { relation.Field.Key };
             if (relation.DisplayField is { } display) searchIn.Add(display.Key);
-            // Solo las filas que admite el Filter de la relación, con los FIELD(...) de esta fila.
+            // Only the rows the relation's Filter accepts, with this row's FIELD(...) values.
             var query = new ListQuery { Search = _lookupQuery, SearchIn = searchIn, Filters = RelationChecks.TargetFilters(relation, EntityTools.Owner(Entity, Field)), Skip = _lookup.Count, Take = ListBuilderDefaults.InfiniteScrollBatch };
             var page = await Tables.ListAsync(relation.Table, query, count: false);
             if (!ReferenceEquals(into, _lookup))
-                return; // otra búsqueda empezó mientras tanto; su resultado manda
+                return; // another search started meanwhile; its result wins
             foreach (var row in page.Items)
             {
                 var option = Option(row);
@@ -422,7 +425,7 @@
             }
             _lookupEnd = page.Items.Count < ListBuilderDefaults.InfiniteScrollBatch;
 
-            // La fila elegida se muestra aunque no esté en el lote cargado.
+            // The selected row is shown even if it is not in the loaded batch.
             if (reset && Value is not (null or "") && into.All(o => o.Value != LookupValue()) && await Tables.FindRelatedAsync(Field, Value, Entity) is { } current)
                 into.Insert(0, Option(current));
         }
@@ -432,15 +435,20 @@
         }
     }
 
-    // ---- La lista completa (03/12/2026, punto 4.3 del repaso) ----
+    // ---- Full list ----
 
     private bool _picking;
 
-    /// <summary>La lista del diálogo «Select from full list», o null si la relación no tiene o quien actúa no la puede abrir.</summary>
+    /// <summary>
+    /// The list for the "Select from full list" dialog, or null if the relation has none or the current user cannot
+    /// open it.
+    /// </summary>
     private PageMetadata? FullList()
         => _relation is { } relation && Models.Current.LookupPageFor(relation.Table) is { } page && Tables.CanOpen(page) ? page : null;
 
-    /// <summary>Abre la lista en un diálogo; la fila elegida entra en el campo como si se hubiera elegido en el desplegable.</summary>
+    /// <summary>
+    /// Opens the list in a dialog; the selected row goes into the field as if picked in the dropdown.
+    /// </summary>
     private async Task SelectFromFullListAsync()
     {
         if (_relation is not { } relation || FullList() is not { } page) return;
@@ -454,7 +462,7 @@
             };
             var result = await Dialogs.OpenAsync<LookupDialog>(parameters, new DialogOpenOptions { Title = T("Select {0}", relation.Table.Caption.ToLowerInvariant()), Size = DialogSize.ExtraLarge });
             if (result.Cancelled || result.GetData<TableEntity>() is not { } row) return;
-            // La opción elegida se ve en el desplegable aunque no esté en el lote cargado.
+            // The selected option shows in the dropdown even if it is not in the loaded batch.
             var option = Option(row);
             if (_lookup.All(o => o.Value != option.Value))
                 _lookup = [option, .. _lookup];
@@ -482,8 +490,8 @@
     };
 
     /// <summary>
-    /// Las opciones de un enumerado más, si el valor guardado no está entre ellas (obsoleto, o de una extensión ya
-    /// desinstalada), ese valor: se ve lo que hay, aunque ya no se pueda elegir.
+    /// An enum's options plus, if the stored value is not among them (obsolete, or from an uninstalled extension),
+    /// that value: what is stored is visible even though it can no longer be chosen.
     /// </summary>
     private IReadOnlyList<BlazorBlueprint.Primitives.SelectOption<string>> Choices()
         => Value is IExtensibleEnum current && Field.Enum is { } values && _options.All(o => o.Value != current.Name)
@@ -498,20 +506,20 @@
 
     private T? RangeMin<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Min, typeof(T), CultureInfo.InvariantCulture) : null;
     private T? RangeMax<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Max, typeof(T), CultureInfo.InvariantCulture) : null;
-    // Los límites de un numérico: el Range de la página (control) o, sin él, el MinValue/MaxValue de la tabla (12/11/2026).
+    // A number's limits: the page's Range (control) or, without it, the table's MinValue/MaxValue.
     private T? MinOf<T>() where T : struct => RangeMin<T>() ?? TableLimit<T>(Field.MinValue);
     private T? MaxOf<T>() where T : struct => RangeMax<T>() ?? TableLimit<T>(Field.MaxValue);
     private static T? TableLimit<T>(IComparable? limit) where T : struct => limit is null ? null : (T)Convert.ChangeType(limit, typeof(T), CultureInfo.InvariantCulture);
 
-    /// <summary>Sin negativos si la tabla o el Range empiezan en 0 o más.</summary>
+    /// <summary>No negatives if the table or the Range starts at 0 or above.</summary>
     private bool AllowNegative => !(Layout.Range is { Min: >= 0 } || (Field.MinValue is { } min && Convert.ToDouble(min, CultureInfo.InvariantCulture) >= 0));
 
-    /// <summary>El formato del numérico: el de la página o, si no lo da, el de los decimales de la tabla.</summary>
+    /// <summary>The number format: the page's or, if not given, the one from the table's decimal places.</summary>
     private string? NumberFormat => Layout.Format ?? Field.DecimalPlaces?.InputFormat;
 
     private T? RangeStep<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Step, typeof(T), CultureInfo.InvariantCulture) : null;
 
-    /// <summary>Un número del control (double) en el tipo del campo.</summary>
+    /// <summary>A number from the control (double) in the field's type.</summary>
     private object Number(double value) => Convert.ChangeType(value, _type, CultureInfo.InvariantCulture);
 
     private static InputType InputTypeOf(FieldControl control) => control switch
@@ -523,7 +531,9 @@
         _ => InputType.Text,
     };
 
-    /// <summary>El archivo elegido en el Dropzone pasa a ser el valor del campo (sus bytes); al quitarlo, el campo queda vacío.</summary>
+    /// <summary>
+    /// The file chosen in the Dropzone becomes the field value (its bytes); removing it empties the field.
+    /// </summary>
     private async Task FilesChangedAsync(IReadOnlyList<FileUploadItem>? files)
     {
         _files = files;
@@ -537,7 +547,7 @@
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
             await ChangeAsync(buffer.ToArray());
-            _files = null; // el Dropzone vuelve a quedar vacío: lo que se guarda es el valor del campo
+            _files = null; // clear the Dropzone: what is saved is the field value
         }
         catch (IOException ex)
         {
@@ -545,7 +555,7 @@
         }
     }
 
-    /// <summary>Sube el archivo elegido al almacenamiento como archivo del campo y pone su identificador como valor.</summary>
+    /// <summary>Uploads the chosen file to storage as the field's file and sets its identifier as the value.</summary>
     private async Task MediaChangedAsync(IReadOnlyList<FileUploadItem>? files)
     {
         _files = files;
@@ -569,7 +579,7 @@
         }
     }
 
-    /// <summary>El nombre del archivo de un campo [Media] para el enlace de descarga, leído cuando cambia el valor.</summary>
+    /// <summary>The file name of a [Media] field for the download link, read when the value changes.</summary>
     private async Task LoadMediaNameAsync()
     {
         if (!Field.IsMedia || Value is not Guid id || id == _mediaFor) return;
@@ -597,7 +607,8 @@
         await Changing.InvokeAsync();
         try
         {
-            // OnValidateAsync de la tabla (con acceso a datos si lo usa) y, si lo acepta, los suscriptores OnAfterValidate.
+            // The table's OnValidateAsync (with data access if it uses it) and, if accepted, the OnAfterValidate
+            // subscribers.
             await Events.ValidateAsync(Entity, Field, value);
         }
         catch (PlatformException ex)

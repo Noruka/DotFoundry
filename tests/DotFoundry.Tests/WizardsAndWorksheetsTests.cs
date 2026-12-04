@@ -11,7 +11,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Una extensión compilada en la prueba con un asistente y un diario por usuario.</summary>
+/// <summary>An extension compiled in the test with a wizard and a per-user worksheet.</summary>
 public sealed class WizardsTestEnvironment : DotFoundryTestEnvironment
 {
     public const string Source = """
@@ -119,9 +119,9 @@ public sealed class WizardsTestEnvironment : DotFoundryTestEnvironment
 }
 
 /// <summary>
-/// Asistentes y diarios (03/12/2026, punto 4.5 del repaso): el estado en memoria, abrir y «Next» que se revierten,
-/// «Finish» que confirma (o nada si falla), los pasos con <c>When</c>, el lote por defecto, las líneas nuevas, el último lote
-/// de cada usuario, <c>ActionContext.Batch</c> y los errores del compilador <c>DF0220</c>–<c>DF0224</c>.
+/// Wizards and worksheets: in-memory state, open and "Next" that roll back, "Finish" that commits (or nothing if it
+/// fails), steps with <c>When</c>, the default batch, new lines, each user's last batch, <c>ActionContext.Batch</c> and
+/// compiler errors <c>DF0220</c>–<c>DF0224</c>.
 /// </summary>
 public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixture<WizardsTestEnvironment>
 {
@@ -142,13 +142,13 @@ public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixtu
         var runner = session.Services.GetRequiredService<WizardRunner>();
         var page = PageOf(session, "SetupWizard");
         var logs = (await Rows(session, "Log")).Count;
-        // El estado no tiene origen (no es una tabla virtual que se lee) y aun así la página se abre.
+        // The state has no source (it is not a virtual table that is read) and the page still opens.
         Assert.True(session.Services.GetRequiredService<TableService>().CanOpen(page));
 
         var state = await runner.OpenAsync(page, [new ListFilter("Name", ListOperator.Equals, "FIRST")]);
         Assert.Equal("FIRST", Get(state, "Name"));
         Assert.Equal(1, Get(state, "Count"));
-        // Sin Advanced, el último paso no se muestra.
+        // Without Advanced, the last step is not shown.
         Assert.Equal(["Welcome", "Basics"], WizardRunner.Steps(page, state).Select(s => s.Caption));
         Set(state, "Advanced", true);
         Assert.Equal(3, WizardRunner.Steps(page, state).Count);
@@ -163,10 +163,10 @@ public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixtu
         Assert.Equal("That name is taken.", taken.Message);
         Set(state, "Name", "SECOND");
         await runner.NextAsync(page, basics, state);
-        // Abrir y «Next» escribieron en el registro y se revirtieron.
+        // Open and "Next" wrote to the log and were rolled back.
         Assert.Equal(logs, (await Rows(session, "Log")).Count);
 
-        // Un Finish que lanza no deja nada; el bueno escribe y devuelve su mensaje.
+        // A Finish that throws leaves nothing; the good one writes and returns its message.
         Set(state, "Note", "FAIL");
         var failed = await Assert.ThrowsAsync<PlatformException>(() => runner.FinishAsync(page, state));
         Assert.Equal("Finish failed.", failed.Message);
@@ -178,7 +178,7 @@ public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixtu
         Assert.Equal("SECOND", Get(config, "Name"));
         Assert.Equal(3, Get(config, "Count"));
 
-        // Al volver a abrirlo, OnOpenAsync lee lo guardado.
+        // When reopened, OnOpenAsync reads what was saved.
         Assert.Equal("SECOND", Get(await runner.OpenAsync(page), "Name"));
     }
 
@@ -212,13 +212,13 @@ public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixtu
         await AddLine("OTHER", 99);
         await AddLine("DEFAULT", 50, owner: "SOMEONE");
 
-        // El último lote de cada usuario.
+        // Each user's last batch.
         Assert.Null(await sheets.LastBatchAsync(page));
         await sheets.RememberAsync(page, "OTHER");
         await sheets.RememberAsync(page, "DEFAULT");
         Assert.Equal("DEFAULT", await sheets.LastBatchAsync(page));
 
-        // «Post» recibe las líneas del lote y del usuario, nada más.
+        // "Post" receives the lines of the batch and the user, nothing else.
         var runner = session.Services.GetRequiredService<PageActionRunner>();
         var post = page.Actions.Single(a => a.Name == "Post");
         var outcome = await runner.RunAsync(page, post, ActionTarget.None with { Batch = WorksheetService.Filters(page, "DEFAULT"), BatchKey = "DEFAULT" });

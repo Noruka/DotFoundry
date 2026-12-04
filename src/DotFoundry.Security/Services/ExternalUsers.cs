@@ -8,46 +8,52 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Lo que dice un proveedor de identidad externo de una persona: su <c>sub</c>, su correo y su nombre.
-/// <c>EmailVerifiedByProvider</c>: si el propio proveedor dijo que el correo está verificado (<c>email_verified</c>), no la configuración
-/// (<c>TrustEmail</c>). Solo así se enlaza por correo a alguien del personal de la plataforma (auditoría S-15, 03/12/2026).
+/// What an external identity provider says about a person: their <c>sub</c>, email and name.
+/// <c>EmailVerifiedByProvider</c>: whether the provider itself said the email is verified (<c>email_verified</c>), not the
+/// configuration (<c>TrustEmail</c>). Only then is a platform staff member linked by email.
 /// </summary>
 public sealed record ExternalPerson(string? Subject, string? Email, bool EmailVerified, string? Name, bool EmailVerifiedByProvider = true);
 
-/// <summary>Una organización de una persona según el proveedor: su id externo (GUID) o su código, y su papel en ella.</summary>
+/// <summary>
+/// An organization of a person according to the provider: its external id (GUID) or its code, and the person's role in
+/// it.
+/// </summary>
 public sealed record ExternalMembership(string Organization, string? Role);
 
-/// <summary>Cómo enlazar una persona externa con su usuario sombra.</summary>
+/// <summary>How to link an external person to their shadow user.</summary>
 public sealed record ExternalLinkOptions
 {
-    /// <summary>Si se crea el usuario cuando no existe (el Hub siempre; el modo Oidc solo con <c>NewUsers=Create</c>).</summary>
+    /// <summary>
+    /// Whether the user is created when it does not exist (always with the Hub; in Oidc mode only with
+    /// <c>NewUsers=Create</c>).
+    /// </summary>
     public bool CreateUsers { get; init; } = true;
 
-    /// <summary>Si tiene valores, solo entran correos de esos dominios.</summary>
+    /// <summary>If set, only emails from these domains are accepted.</summary>
     public IReadOnlyCollection<string> AllowedEmailDomains { get; init; } = [];
 }
 
-/// <summary>El resultado de enlazar: el usuario sombra, o el código del motivo por el que no puede entrar.</summary>
+/// <summary>The result of linking: the shadow user, or the code of the reason the person cannot sign in.</summary>
 public sealed record ExternalLinkResult(AppUser? User, string? Error)
 {
     public static ExternalLinkResult Denied(string error) => new(null, error);
 }
 
 /// <summary>
-/// Los usuarios sombra de un proveedor de identidad externo (24/11/2026 con el Hub; común al Hub y al modo Oidc desde el
-/// 26/11/2026): cada persona tiene un <see cref="AppUser"/> local con sus roles y conjuntos de permisos, enlazado por el
-/// <c>sub</c> del proveedor (<see cref="AppUser.ExternalSubject"/>). La primera vez se enlaza por el correo verificado con
-/// un usuario que ya existía o, si se permite, se crea uno sin roles. Un correo ya enlazado a otro <c>sub</c> no entra
-/// (DF0363). Si el proveedor da las organizaciones, se copian como miembros locales con origen externo: se añaden, cambian
-/// de papel y se quitan según lo que diga, y un propietario nuevo recibe su SUPER por defecto en los entornos de la
-/// organización.
+/// The shadow users of an external identity provider (shared by the Hub and Oidc mode): each person has a local
+/// <see cref="AppUser"/> with their roles and permission sets, linked by the provider's <c>sub</c>
+/// (<see cref="AppUser.ExternalSubject"/>). The first time, the person is linked by verified email to an existing user
+/// or, if allowed, a user without roles is created. An email already linked to another <c>sub</c> cannot sign in
+/// (DF0363). If the provider supplies organizations, they are copied as local members with an external source: they are
+/// added, change role and are removed as the provider says, and a new owner gets their default SUPER in the
+/// organization's environments.
 /// </summary>
 public sealed class ExternalUsers(UserManager<AppUser> users, UserService service, OrganizationMembers members, LicensingState licensing,
     RoleAssignments assignments, ControlPlaneService control)
 {
     /// <summary>
-    /// El usuario sombra de <paramref name="person"/>, enlazado o creado si hace falta. <paramref name="memberships"/> null deja
-    /// las organizaciones como están (se gestionan en el centro de administración).
+    /// The shadow user of <paramref name="person"/>, linked or created if needed. A null <paramref name="memberships"/>
+    /// leaves organizations as they are (they are managed in the admin center).
     /// </summary>
     public async Task<ExternalLinkResult> LinkAsync(ExternalPerson person, ExternalLinkOptions options, IReadOnlyCollection<ExternalMembership>? memberships = null,
         Action<AppUser>? update = null, CancellationToken cancellationToken = default)
@@ -61,9 +67,10 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
             user = await users.FindByEmailAsync(email);
             if (user is not null && user.ExternalSubject is not null && user.ExternalSubject != person.Subject)
                 return ExternalLinkResult.Denied(IdentityErrors.SubjectConflict);
-            // El personal (Administrator, Technician) no se enlaza por un correo que solo da por bueno la configuración: con
-            // un proveedor que no verifica correos, cualquiera que pusiera ese correo en su cuenta entraría como administrador.
-            // Se enlaza por su identificador (DOTFOUNDRY_ADMIN_SUBJECT para el primero) o se le da el papel después.
+            // Staff (Administrator, Technician) are not linked by an email that only the configuration trusts: with a
+            // provider that does not verify emails, anyone who put that email on their account would sign in as an
+            // administrator. Link them by identifier (DOTFOUNDRY_ADMIN_SUBJECT for the first one) or grant the role
+            // later.
             if (user is not null && user.ExternalSubject is null && !person.EmailVerifiedByProvider
                 && (await users.GetRolesAsync(user)).Any(r => SecurityDefaults.StaffRoles.Contains(r, StringComparer.Ordinal)))
                 return ExternalLinkResult.Denied(IdentityErrors.SubjectConflict);
@@ -78,7 +85,7 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
             if (!options.CreateUsers)
                 return ExternalLinkResult.Denied(IdentityErrors.UserNotAllowed);
             if (await users.FindByEmailAsync(email) is not null)
-                // Existe un usuario con ese correo, pero el proveedor no lo da por verificado: no se enlaza a ciegas.
+                // A user with that email exists, but the provider does not vouch for it: do not link blindly.
                 return ExternalLinkResult.Denied(IdentityErrors.SubjectConflict);
             user = new AppUser
             {
@@ -101,7 +108,7 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
         return new ExternalLinkResult(user, null);
     }
 
-    /// <summary>Deja los miembros locales con origen externo como dicen las organizaciones de la persona.</summary>
+    /// <summary>Makes the local members with an external source match the person's organizations.</summary>
     public async Task SyncMembersAsync(Guid userId, IReadOnlyCollection<ExternalMembership> memberships, CancellationToken cancellationToken = default)
     {
         var wanted = memberships
@@ -118,7 +125,10 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
                 environments.Where(e => string.Equals(e.Environment.CustomerCode, organization, StringComparison.OrdinalIgnoreCase)).Select(e => e.Environment.Name), cancellationToken);
     }
 
-    /// <summary>El código del cliente de una organización externa: por su id externo (GUID) o por su código; null si no es de la plataforma.</summary>
+    /// <summary>
+    /// The customer code of an external organization: by external id (GUID) or by code; null if it is not in the
+    /// platform.
+    /// </summary>
     public string? CustomerCodeOf(string organization)
     {
         if (string.IsNullOrWhiteSpace(organization)) return null;
@@ -127,7 +137,7 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
         return licensing.Customer(value.ToLowerInvariant())?.Code;
     }
 
-    /// <summary>Lee un valor <c>id</c> o <c>id|rol</c> del claim de organizaciones.</summary>
+    /// <summary>Parses an <c>id</c> or <c>id|role</c> value of the organizations claim.</summary>
     public static ExternalMembership? ParseMembership(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -135,7 +145,7 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
         return parts[0].Length == 0 ? null : new ExternalMembership(parts[0], parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null);
     }
 
-    /// <summary>Si el correo es de uno de los dominios permitidos (sin lista, todos).</summary>
+    /// <summary>Whether the email belongs to one of the allowed domains (no list: all).</summary>
     public static bool DomainAllowed(string? email, IReadOnlyCollection<string> domains)
     {
         if (domains.Count == 0) return true;
@@ -146,24 +156,28 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
     }
 }
 
-/// <summary>Los códigos de error del inicio de sesión con un proveedor externo (26/11/2026, tramo <c>DF0360</c>–<c>DF0369</c>).</summary>
+/// <summary>Error codes for sign-in with an external provider (range <c>DF0360</c>–<c>DF0369</c>).</summary>
 public static class IdentityErrors
 {
-    /// <summary>Falta <c>Authority</c> o <c>ClientId</c> con el modo Oidc, o la autoridad no es https fuera de desarrollo.</summary>
+    /// <summary>
+    /// <c>Authority</c> or <c>ClientId</c> is missing in Oidc mode, or the authority is not https outside development.
+    /// </summary>
     public const string OidcMisconfigured = "DF0360";
 
-    /// <summary>No se puede leer la configuración del proveedor o falla el canje del código.</summary>
+    /// <summary>The provider configuration cannot be read or the code redemption fails.</summary>
     public const string ProviderUnavailable = "DF0361";
 
-    /// <summary>La persona no puede entrar: no tiene usuario, su dominio no está permitido o está bloqueada.</summary>
+    /// <summary>
+    /// The person cannot sign in: they have no user, their domain is not allowed or they are blocked.
+    /// </summary>
     public const string UserNotAllowed = "DF0362";
 
-    /// <summary>El correo ya está enlazado a otra identidad, o el token no trae identificador o correo.</summary>
+    /// <summary>The email is already linked to another identity, or the token has no identifier or email.</summary>
     public const string SubjectConflict = "DF0363";
 
-    /// <summary>Con inicio de sesión externo no hay contraseñas locales.</summary>
+    /// <summary>With external sign-in there are no local passwords.</summary>
     public const string ExternalPasswords = "DF0364";
 
-    /// <summary>Los códigos de este tramo que puede ver quien inicia sesión.</summary>
+    /// <summary>The codes of this range that the person signing in can see.</summary>
     public static readonly string[] SignInErrors = [ProviderUnavailable, UserNotAllowed, SubjectConflict];
 }

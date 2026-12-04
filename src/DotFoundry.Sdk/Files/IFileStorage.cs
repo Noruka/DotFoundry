@@ -3,43 +3,43 @@ using DotFoundry.Tables;
 namespace DotFoundry.Files;
 
 /// <summary>
-/// Los archivos del entorno (15/10/2026): adjuntos de un registro y archivos
-/// de los campos <see cref="MediaAttribute"/>. Los bytes van al almacenamiento configurado (disco local o un servicio
-/// compatible con S3), bajo el prefijo del entorno, así que copiar un entorno copia sus archivos y borrarlo los borra; la
-/// fila de cada archivo (<c>dotfoundry.stored_file</c>) es de la empresa de la sesión. Se pide por inyección en una acción de
-/// página, un suscriptor o un job; dentro de ellos, el alta y la baja forman parte de su transacción.
+/// The environment's files: record attachments and <see cref="MediaAttribute"/> field files. The bytes go to the
+/// configured storage (local disk or an S3-compatible service) under the environment prefix, so copying an environment
+/// copies its files and deleting it deletes them; each file's row (<c>dotfoundry.stored_file</c>) belongs to the session's
+/// company. Get it through injection in a page action, a subscriber or a job; inside them, adding and deleting files is
+/// part of their transaction.
 /// </summary>
 public interface IFileStorage
 {
     /// <summary>
-    /// Guarda un archivo suelto, para asignarlo a un campo <see cref="MediaAttribute"/> (<c>cliente.Logo = archivo.Id</c>).
-    /// <paramref name="table"/> y <paramref name="field"/> dicen de qué campo es: la descarga exige poder leer esa tabla y la
-    /// limpieza lo borra cuando ninguna fila lo referencia. Sin ellos, cualquier usuario con sesión puede descargarlo.
+    /// Stores a standalone file to assign to a <see cref="MediaAttribute"/> field (<c>customer.Logo = file.Id</c>).
+    /// <paramref name="table"/> and <paramref name="field"/> name the field it belongs to: downloading requires read access
+    /// to that table and the cleanup deletes it when no row references it. Without them, any signed-in user can download it.
     /// </summary>
     Task<StoredFileInfo> SaveAsync(string fileName, string? contentType, Stream content, Type? table = null, string? field = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Adjunta un archivo a un registro. Borrar el registro borra sus adjuntos.</summary>
+    /// <summary>Attaches a file to a record. Deleting the record deletes its attachments.</summary>
     Task<StoredFileInfo> AttachAsync(TableEntity record, string fileName, string? contentType, Stream content, CancellationToken cancellationToken = default);
 
-    /// <summary>Los adjuntos de un registro, del más antiguo al más reciente.</summary>
+    /// <summary>A record's attachments, oldest first.</summary>
     Task<IReadOnlyList<StoredFileInfo>> AttachmentsAsync(TableEntity record, CancellationToken cancellationToken = default);
 
-    /// <summary>Un archivo de la empresa de la sesión, o null si no existe.</summary>
+    /// <summary>A file of the session's company, or null if it does not exist.</summary>
     Task<StoredFileInfo?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Abre el contenido de un archivo para leerlo; <see cref="PlatformException"/> si no existe.</summary>
+    /// <summary>Opens a file's content for reading; <see cref="PlatformException"/> if it does not exist.</summary>
     Task<Stream> OpenReadAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Borra un archivo (un adjunto o el de un campo). Si no existe, no hace nada.</summary>
+    /// <summary>Deletes a file (an attachment or a field's file). Does nothing if it does not exist.</summary>
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>La dirección de descarga del archivo en la aplicación (<c>/files/{id}</c>): comprueba la sesión y los permisos.</summary>
+    /// <summary>The file's download address in the application (<c>/files/{id}</c>): checks the session and permissions.</summary>
     string DownloadUrl(Guid id);
 }
 
-/// <summary>Lo que se sabe de un archivo guardado: nombre, tipo, tamaño, huella SHA-256 y quién y cuándo lo subió.</summary>
+/// <summary>What is known about a stored file: name, type, size, SHA-256 hash, and who uploaded it and when.</summary>
 public sealed record StoredFileInfo(Guid Id, string FileName, string ContentType, long Size, string Sha256, DateTimeOffset CreatedAt, Guid CreatedBy)
 {
-    /// <summary>Si es una imagen (por su tipo de contenido): la UI la previsualiza.</summary>
+    /// <summary>Whether it is an image (by content type): the UI previews it.</summary>
     public bool IsImage => ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 }

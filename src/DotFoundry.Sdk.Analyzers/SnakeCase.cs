@@ -2,7 +2,7 @@ using System.Text;
 
 namespace DotFoundry.Sdk.Analyzers;
 
-/// <summary>Copia de <c>DotFoundry.Metadata.Identifiers.ToSnakeCase</c>: el analizador no puede referenciar el framework.</summary>
+/// <summary>Copy of <c>DotFoundry.Metadata.Identifiers.ToSnakeCase</c>: the analyzer cannot reference the framework.</summary>
 public static class SnakeCase
 {
     public static string From(string name)

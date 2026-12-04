@@ -11,8 +11,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Pages;
 
 /// <summary>
-/// El último lote que un usuario abrió en cada diario de cada empresa (03/12/2026): el diario abre por él cuando la
-/// dirección no lleva lote. Sin fila, el primero.
+/// The last batch each user opened in each worksheet of each company: the worksheet opens on it when the address has no
+/// batch. Without a row, the first one.
 /// </summary>
 [Table("worksheet_state"), Caption("Worksheet State"), NoChangeLog]
 public class WorksheetState : TableEntity
@@ -20,7 +20,7 @@ public class WorksheetState : TableEntity
     [Key, Field("user_id"), Caption("User")]
     public Guid UserId { get; set; }
 
-    /// <summary>El nombre de la página (el de su tipo).</summary>
+    /// <summary>The page name (its type name).</summary>
     [Key, MaxLength(300), Field("page"), Caption("Page")]
     public string Page { get; set; } = string.Empty;
 
@@ -29,23 +29,23 @@ public class WorksheetState : TableEntity
 }
 
 /// <summary>
-/// Lo propio de un diario (<see cref="WorksheetPage{TLine}"/>, 03/12/2026): sus lotes (y crear el de por defecto), los
-/// filtros fijos del lote abierto y del usuario, los valores de una línea nueva y el último lote de cada usuario. Las
-/// líneas se leen y se escriben con <see cref="TableService"/> como en cualquier lista.
+/// Worksheet-specific logic (<see cref="WorksheetPage{TLine}"/>): its batches (and creating the default one), the fixed
+/// filters for the open batch and the user, the values of a new line and each user's last batch. Lines are read and
+/// written through <see cref="TableService"/> as in any list.
 /// </summary>
 public sealed class WorksheetService(TableService tables, IDbContextFactory<PlatformDbContext> factory, ICurrentUser user)
 {
-    /// <summary>La declaración del diario de <paramref name="page"/>.</summary>
+    /// <summary>The worksheet declaration of <paramref name="page"/>.</summary>
     public static WorksheetLayout Layout(PageMetadata page)
         => page.Layout.Worksheet ?? throw new InvalidOperationException($"'{page.ClrType.Name}' is not a worksheet.");
 
-    /// <summary>El campo del lote en la línea, o null si el diario no tiene lotes.</summary>
+    /// <summary>The batch field on the line, or null if the worksheet has no batches.</summary>
     public static FieldMetadata? BatchField(PageMetadata page)
         => Layout(page).BatchField is { } property ? page.Table.Field(property) : null;
 
     /// <summary>
-    /// Los lotes que se pueden elegir, por su clave. Con <c>createDefault</c> y la tabla de lotes vacía, crea antes ese lote
-    /// (si quien abre puede insertar en ella; si no, la lista sale vacía).
+    /// The selectable batches, by key. With <c>createDefault</c> and an empty batch table, creates that batch first (if the
+    /// user can insert into it; otherwise the list is empty).
     /// </summary>
     public async Task<IReadOnlyList<string>> BatchesAsync(PageMetadata page, MetadataModel model, CancellationToken cancellationToken = default)
     {
@@ -64,7 +64,7 @@ public sealed class WorksheetService(TableService tables, IDbContextFactory<Plat
         return [.. rows.Select(r => Convert.ToString(key.GetValue(r), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty)];
     }
 
-    /// <summary>Los filtros fijos de las líneas del lote <paramref name="batch"/> (y, con <c>PerUser</c>, del usuario).</summary>
+    /// <summary>The fixed filters for the lines of batch <paramref name="batch"/> (and, with <c>PerUser</c>, of the user).</summary>
     public static IReadOnlyList<ListFilter> Filters(PageMetadata page, string? batch)
     {
         var filters = new List<ListFilter>();
@@ -75,7 +75,7 @@ public sealed class WorksheetService(TableService tables, IDbContextFactory<Plat
         return filters;
     }
 
-    /// <summary>Una línea nueva: el lote, el código de quien la crea (con <c>PerUser</c>) y los valores de <c>NewLine</c>.</summary>
+    /// <summary>A new line: the batch, the creator's user code (with <c>PerUser</c>) and the <c>NewLine</c> values.</summary>
     public void Prepare(PageMetadata page, TableEntity line, string? batch)
     {
         var layout = Layout(page);
@@ -86,7 +86,7 @@ public sealed class WorksheetService(TableService tables, IDbContextFactory<Plat
         layout.NewLine?.Invoke(line);
     }
 
-    /// <summary>El último lote que el usuario abrió en este diario y esta empresa, o null.</summary>
+    /// <summary>The last batch the user opened in this worksheet and company, or null.</summary>
     public async Task<string?> LastBatchAsync(PageMetadata page, CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
@@ -96,7 +96,7 @@ public sealed class WorksheetService(TableService tables, IDbContextFactory<Plat
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>Recuerda el lote abierto para la próxima vez.</summary>
+    /// <summary>Remembers the open batch for next time.</summary>
     public Task RememberAsync(PageMetadata page, string batch, CancellationToken cancellationToken = default)
         => UnitOfWorkScope.RunAsync(factory, async context =>
         {

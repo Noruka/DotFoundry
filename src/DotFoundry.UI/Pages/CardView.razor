@@ -19,17 +19,17 @@
 @inject DotFoundry.Runtime.Pages.PageTriggerRunner Triggers
 
 @*
-    Ficha genérica: los grupos de campos que declara la CardPage, cada uno en una tarjeta, con Borrar y Volver. Guardado
-    automático (Shiruka, 10/10/2026 y 17/10/2026), sin botón Save: al salir de un campo el valor se valida
-    (OnValidate) y queda en el registro; si no se acepta, el error queda bajo el campo y lo escrito no se pierde. El
-    registro se escribe (Modify) cuando hace falta: al salir de la página (Back, una miga, Ctrl+K, atrás del navegador),
-    antes de ejecutar una acción, al recargar y cuando una subpágina lo necesita (añadir, editar o abrir una línea); si no
-    se puede, no se sale y el motivo se enseña. Una fila nueva («new» en la ruta) nace con los valores por defecto de C# y
-    se inserta en cuanto su clave está completa (al salir del campo clave), o con [Page(DelayedInsert = true)]
-    cuando se sale de ella o la necesita una subpágina; la dirección pasa entonces a la de la fila sin desmontar la ficha.
-    La fila se lee con su versión (xmin); si alguien la cambió entre medias, se avisa y se puede recargar.
-    Personalización (13/11/2026): los grupos, sus campos, las subpáginas y los FactBoxes salen en el orden y con lo oculto
-    que guardaron el perfil y el usuario (PersonalizedLayout); el botón «Personalize» abre el editor.
+    Generic card: the field groups the CardPage declares, each in its own card, with Delete and Back. Autosave, with no
+    Save button: leaving a field validates the value (OnValidate) and keeps it in the record; if it is rejected, the
+    error stays under the field and the typed text is kept. The record is written (Modify) when needed: when leaving
+    the page (Back, a breadcrumb, Ctrl+K, browser back), before running an action, on reload and when a subpage needs
+    it (adding, editing or opening a line); if it cannot be written, navigation stops and the reason is shown. A new
+    row ("new" in the route) starts with the C# default values and is inserted as soon as its key is complete (on
+    leaving the key field), or, with [Page(DelayedInsert = true)], when leaving it or when a subpage needs it; the
+    address then changes to the row's without unmounting the card.
+    The row is read with its version (xmin); if someone changed it in the meantime, a warning offers a reload.
+    Personalization: groups, their fields, subpages and FactBoxes follow the order and hidden items saved by the
+    profile and the user (PersonalizedLayout); the "Personalize" button opens the editor.
 *@
 @if (_personalizing)
 {
@@ -37,7 +37,7 @@
 }
 @if (_openError is not null)
 {
-    @* IOnOpenPage se negó a abrir la página (03/12/2026): su motivo en lugar de la ficha. *@
+    @* IOnOpenPage refused to open the page: show its reason instead of the card. *@
     <BbEmpty Title="@Page.Caption" Description="@_openError" data-open-refused="@Page.Name">
         <BbButton Variant="ButtonVariant.Outline" OnClick="BackAsync">@T("Back")</BbButton>
     </BbEmpty>
@@ -54,7 +54,8 @@ else if (_entity is null)
 }
 else
 {
-    @* Recargar o cerrar la pestaña con cambios sin escribir: el navegador pregunta antes (lo de dentro de la app lo guarda OnLeavingAsync). *@
+    @* Reloading or closing the tab with unwritten changes: the browser asks first (in-app navigation is handled by
+       OnLeavingAsync). *@
     <NavigationLock ConfirmExternalNavigation="@_dirty" />
     <div class="flex flex-col gap-5" data-card="@Page.Name">
         <PageHeader Title="@RecordTitle()" Bookmark="Page" Eyebrow="@Page.Caption" Crumbs="@Crumbs()">
@@ -63,7 +64,7 @@ else
                 {
                     <BbBadge Variant="BadgeVariant.Info">@T("New")</BbBadge>
                 }
-                @* Estado del guardado: guardando, cambios por escribir, guardado o sin guardar por un error. *@
+                @* Save status: saving, pending changes, saved, or not saved because of an error. *@
                 @if (_busy)
                 {
                     <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="saving"><BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Saving")" /> @T("Saving…")</BbBadge>
@@ -85,7 +86,7 @@ else
 
         <ActionBar Label="@T("{0} actions", Page.Caption)">
             <ChildContent>
-                @* Sin botón de guardar: la ficha se guarda sola. Sin permiso de borrar no hay Delete. *@
+                @* No Save button: the card saves itself. Without delete permission there is no Delete. *@
                 <ActionGroup Name="record" Position="20" Visible="@CanDelete">
                     @if (CanDelete)
                     {
@@ -95,7 +96,8 @@ else
                         </BbButton>
                     }
                 </ActionGroup>
-                @* No se deshabilitan mientras se guarda: el clic que sigue al blur de un campo esperaría al guardado (BeforeRun) en vez de perderse. *@
+                @* Not disabled while saving: the click that follows a field's blur waits for the save (BeforeRun)
+                   instead of being lost. *@
                 <PageActions Page="Page" Position="40" Target="@(IsNew ? ActionTarget.None : ActionTarget.Record(Page.Table, _entity.SystemId))" Record="@(IsNew ? null : _stored)" Disabled="@(_errors.Count > 0)"
                              BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
                 <ActionGroup Name="back" Position="50">
@@ -106,7 +108,7 @@ else
                 </ActionGroup>
             </ChildContent>
             <Trailing>
-                @* A la derecha: recargar, personalizar y los paneles. *@
+                @* Right side: reload, personalize and the panes. *@
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="ReloadAsync" Disabled="@(_busy || IsNew)" AriaLabel="@T("Reload")" data-refresh>
@@ -128,7 +130,7 @@ else
                 }
                 @if (HasStart)
                 {
-                    @* Plegar o desplegar el panel izquierdo de la página (page.Start(...)). *@
+                    @* Toggle the page's left pane (page.Start(...)). *@
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="@(_startOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleStart" aria-pressed="@(_startOpen ? "true" : "false")" AriaLabel="@T("Side panel")" data-toggle="start">
@@ -140,7 +142,7 @@ else
                 }
                 @if (HasFactBoxes)
                 {
-                    @* Plegar o desplegar el panel de FactBoxes (derecha). *@
+                    @* Toggle the FactBox pane (right). *@
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
@@ -176,7 +178,7 @@ else
             </BbAlert>
         }
 
-        @* La ficha entre sus dos paneles plegables: el izquierdo de la página (Start) y el de FactBoxes a la derecha. *@
+        @* The card between its two collapsible panes: the page's left one (Start) and the FactBox pane on the right. *@
         <div class="flex items-start gap-5">
         @if (HasStart && !IsNew)
         {
@@ -185,16 +187,16 @@ else
             </SidePane>
         }
         <div class="flex min-w-0 flex-1 flex-col gap-5">
-        @* El contenido en el orden del árbol (25/11/2026): grupos (los seguidos, como tarjetas, FastTabs o pestañas, según
-           Layout(...)), subpáginas, filas y pestañas. Las subpáginas no se muestran hasta que el registro existe (o, con
-           DelayedInsert, hasta que su clave está completa), porque todavía no hay con qué enlazar. Reciben la ficha en
-           cascada: antes de tocar una línea, la cabecera se guarda. *@
+        @* Content in tree order: groups (consecutive ones as cards, FastTabs or tabs, per Layout(...)), subpages, rows
+           and tabs. Subpages are not shown until the record exists (or, with DelayedInsert, until its key is complete)
+           because there is nothing to link them to yet. They receive the card as a cascading value: before a line is
+           touched, the header is saved. *@
         <CascadingValue Value="_host" IsFixed="true">
             <PageElementsView Host="Page" Elements="Page.Layout.Content" Record="_entity" ShowParts="@(!IsNew || (Page.DelayedInsert && KeyComplete))"
                               Selections="_selections" Groups="_groups" PartOrder="_personalization.Parts" GroupRun="GroupRun" />
         </CascadingValue>
 
-        @* Una fila virtual sin marcas de sistema (la configuración del usuario, un trabajo) no las enseña. *@
+        @* A virtual row without system stamps (the user's settings, a job) does not show them. *@
         @if (!IsNew && _entity.SystemCreatedAt != default)
         {
             <BbTypographyMuted>
@@ -202,7 +204,7 @@ else
             </BbTypographyMuted>
         }
         </div>
-        @* El panel de FactBoxes, solo cuando el registro existe (una ficha nueva aún no tiene con qué enlazar). *@
+        @* The FactBox pane, only once the record exists (a new card has nothing to link to yet). *@
         @if (HasFactBoxes && !IsNew)
         {
             <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
@@ -214,7 +216,9 @@ else
 }
 
 @code {
-    /// <summary>La ficha sin interfaz (fila, versión, cambios pendientes, errores y guardado), la misma que usa el kit de pruebas.</summary>
+    /// <summary>
+    /// The UI-less card (row, version, pending changes, errors and saving), the same one the test kit uses.
+    /// </summary>
     private CardSession _card = null!;
     private TableEntity? _entity => _card.Entity;
     private TableEntity? _stored => _card.Stored;
@@ -228,12 +232,14 @@ else
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
     [Parameter, EditorRequired] public string Record { get; set; } = PageRoutes.New;
-    /// <summary>Filtros de igualdad de la dirección (el enlace de la subpágina desde la que se abrió): rellenan la fila nueva.</summary>
+    /// <summary>
+    /// Equality filters from the address (the link of the subpage it was opened from): they fill the new row.
+    /// </summary>
     [Parameter] public IReadOnlyList<ListFilter>? Defaults { get; set; }
 
     private bool IsNew => _card.IsNew;
 
-    // ---- Guardado ----
+    // ---- Saving ----
     private RecordHost _host = null!;
     private IDisposable? _leaving;
     private string _loaded = string.Empty;
@@ -241,7 +247,7 @@ else
     private HashSet<string> _openGroups = [];
 
     /// <summary>
-    /// Una serie de grupos seguidos del contenido: tarjetas apiladas, FastTabs plegables o pestañas, según Layout(...).
+    /// A run of consecutive groups in the content: stacked cards, collapsible FastTabs or tabs, per Layout(...).
     /// </summary>
     private RenderFragment<IReadOnlyList<PageGroupLayout>> GroupRun => run => __builder =>
     {
@@ -259,7 +265,7 @@ else
                                         <ChildContent>
                                             <span class="flex flex-1 flex-wrap items-center gap-x-6 gap-y-1 pr-4">
                                                 <span>@Page.Text(group.Caption)</span>
-                                                @* Plegado, la cabecera resume los campos promovidos. *@
+                                                @* When collapsed, the header summarizes the promoted fields. *@
                                                 @if (!_openGroups.Contains(key))
                                                 {
                                                     foreach (var item in group.Fields.Where(f => f.Importance == Importance.Promoted))
@@ -274,7 +280,8 @@ else
                                             </span>
                                         </ChildContent>
                                     </BbAccordionTrigger>
-                                    @* Sin ForceMount: un grupo plegado no monta sus editores (Quill, subida de archivos…) hasta abrirse. *@
+                                    @* No ForceMount: a collapsed group does not mount its editors (Quill, file
+                                       upload…) until opened. *@
                                     <BbAccordionContent ForceMount="false" Class="px-1">
                                         @if (group.Description is not null)
                                         {
@@ -313,7 +320,7 @@ else
                 </BbCard>
                 break;
             default:
-                @* Cada grupo se pliega: el estado lo recuerda CardFolds por página. *@
+                @* Each group collapses; CardFolds remembers the state per page. *@
                 foreach (var (group, index) in RunGroups(run))
                 {
                     <FoldableCard @key="group.Caption" Title="@Page.Text(group.Caption)" Description="@(group.Description is null ? null : Page.Text(group.Description))"
@@ -328,11 +335,11 @@ else
 
     };
 
-    /// <summary>Los grupos de una serie que se muestran para la fila (Visible del grupo), cada uno con su posición en el código.</summary>
+    /// <summary>The groups of a run shown for the row (group Visible), each with its position in code.</summary>
     private IEnumerable<(PageGroupLayout Group, int Index)> RunGroups(IReadOnlyList<PageGroupLayout> run)
         => run.Select(g => (g, GroupIndex(g))).Where(g => _entity is null || g.g.VisibleWhen is null || g.g.VisibleWhen(_entity));
 
-    /// <summary>Un FastTab se pliega o despliega: se guarda en CardFolds para que la ficha lo recuerde al volver.</summary>
+    /// <summary>A FastTab is collapsed or expanded: stored in CardFolds so the card remembers it on return.</summary>
     private void OnGroupsChanged(IReadOnlyList<PageGroupLayout> run, HashSet<string> open)
     {
         foreach (var (group, index) in RunGroups(run))
@@ -349,8 +356,8 @@ else
     private static string GroupKey(int index) => $"group-{index}";
 
     /// <summary>
-    /// Los campos de un grupo en una rejilla de una o dos columnas. Los de importancia Additional van debajo, plegados
-    /// bajo «Show more»; los editores anchos y los marcados FullWidth ocupan las dos columnas.
+    /// The fields of a group in a one- or two-column grid. Additional-importance fields go below, collapsed under
+    /// "Show more"; wide editors and fields marked FullWidth span both columns.
     /// </summary>
     private RenderFragment<(PageGroupLayout Group, string Key)> FieldGrid => context =>
         @<div class="flex flex-col gap-4">
@@ -394,8 +401,8 @@ else
     };
 
     /// <summary>
-    /// Los grupos que se muestran para la fila (Visible del grupo), en el orden personalizado y con solo sus campos visibles,
-    /// cada uno con su posición en el código, que da su clave.
+    /// The groups shown for the row (group Visible), in the personalized order and with only their visible fields,
+    /// each with its position in code, which gives its key.
     /// </summary>
     private IEnumerable<(PageGroupLayout Group, int Index)> VisibleGroups()
         => _groups.Select(g => (g, GroupIndex(g))).Where(g => _entity is null || g.g.VisibleWhen is null || g.g.VisibleWhen(_entity));
@@ -407,17 +414,17 @@ else
         return -1;
     }
 
-    // ---- Personalización (13/11/2026) ----
+    // ---- Personalization ----
 
-    /// <summary>Lo personalizado de la página (la del perfil con la del usuario encima).</summary>
+    /// <summary>The page's personalization (the profile's, with the user's on top).</summary>
     private PagePersonalization _personalization = PagePersonalization.Empty;
-    /// <summary>Los grupos personalizados: ordenados, sin los ocultos y con sus campos visibles.</summary>
+    /// <summary>The personalized groups: ordered, without hidden ones and with their visible fields.</summary>
     private IReadOnlyList<PageGroupLayout> _groups = [];
     private bool _personalizing;
 
     protected override async Task OnInitializedAsync()
     {
-        // Al abrir la página, antes de leer la fila (03/12/2026): IOnOpenPage puede negarse.
+        // On opening the page, before reading the row: IOnOpenPage may refuse.
         try
         {
             await Triggers.OpenAsync(Page);
@@ -430,7 +437,7 @@ else
         await LoadPersonalizationAsync();
     }
 
-    /// <summary>Por qué IOnOpenPage no dejó abrir la página, o null.</summary>
+    /// <summary>Why IOnOpenPage did not allow the page to open, or null.</summary>
     private string? _openError;
 
     private async Task LoadPersonalizationAsync()
@@ -441,7 +448,7 @@ else
         }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.PostgresException or InvalidOperationException)
         {
-            _personalization = PagePersonalization.Empty; // sin personalización, como en el código
+            _personalization = PagePersonalization.Empty; // no personalization: as declared in code
         }
         ApplyPersonalization();
     }
@@ -449,7 +456,8 @@ else
     private void ApplyPersonalization()
     {
         _groups = PersonalizedLayout.VisibleGroups(Page, _personalization);
-        // Con FastTabs, los grupos se abren salvo los plegados (en el código o al personalizar); el usuario los pliega y despliega a voluntad.
+        // With FastTabs, groups start open except those collapsed in code or by personalization; the user toggles
+        // them freely.
         _openGroups = [.. VisibleGroups().Where(x => Folds.IsOpen(Page.Name, x.Group.Caption, !x.Group.Collapsed)).Select(x => GroupKey(x.Index))];
     }
 
@@ -464,10 +472,10 @@ else
 
     private bool _factBoxOpen;
     private bool _startOpen;
-    /// <summary>Las filas elegidas en las subpáginas de la ficha, para las que siguen a otra (FromPart).</summary>
+    /// <summary>The rows selected in the card's subpages, for subpages that follow another one (FromPart).</summary>
     private readonly PartSelections _selections = new();
 
-    /// <summary>Si la ficha tiene panel izquierdo con alguna subpágina que quien actúa puede ver.</summary>
+    /// <summary>Whether the card has a left pane with any subpage the current user can see.</summary>
     private bool HasStart => PageParts.Any(Page, PartArea.Start, Models.Current, Permissions);
 
     private void ToggleStart()
@@ -476,7 +484,7 @@ else
         Panes.Set(Page.Name, PaneSide.Start, _startOpen);
     }
 
-    /// <summary>Solo cuentan los FactBoxes que quien actúa puede ver (página ejecutable y tabla legible).</summary>
+    /// <summary>Only FactBoxes the current user can see count (runnable page and readable table).</summary>
     private bool HasFactBoxes => PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions)
         || ((Page.Layout.Attachments || (Page.Layout.ChangeLog && ChangeLogFactBox.Allowed(Models.Current, Permissions))) && Tables.Can(Page.Table, TablePermission.Read));
     private bool KeyComplete => _card.KeyComplete;
@@ -494,17 +502,21 @@ else
         _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
         _startOpen = HasStart && Panes.IsOpen(Page.Name, PaneSide.Start);
         ApplyPersonalization();
-        // Al salir de la página se guardan los cambios pendientes; si no se puede, la navegación no sigue.
+        // Leaving the page saves pending changes; if that fails, navigation does not continue.
         _leaving = Navigation.RegisterLocationChangingHandler(OnLeavingAsync);
         _host = new RecordHost(EnsureSavedAsync);
-        // La inspección de página (Ctrl+Alt+F1) lee el registro de la ficha en el momento de abrirse.
+        // Page inspection (Ctrl+Alt+F1) reads the card's record when it opens.
         Inspection.Track(this, Page, () => _entity);
     }
 
-    /// <summary>La fila de la dirección; si ya es la que se muestra (una fila nueva recién guardada) no se vuelve a leer y no se pierde lo escrito.</summary>
+    /// <summary>
+    /// The address's row; if it is already the one shown (a new row just saved), it is not read again so nothing
+    /// typed is lost.
+    /// </summary>
     /// <remarks>
-    /// Solo cuenta un cambio de la dirección: mientras PageHost resuelve la clave nueva vuelve a pintar con la anterior
-    /// («new»), y releerla vaciaría la ficha recién insertada (y lo que el origen de una tabla virtual solo da al crearla).
+    /// Only an address change counts: while PageHost resolves the new key it re-renders with the previous one ("new"),
+    /// and reading it again would empty the just-inserted card (and what a virtual table's source only returns on
+    /// create).
     /// </remarks>
     protected override Task OnParametersSetAsync()
     {
@@ -518,17 +530,17 @@ else
     private bool _leaveBlocked;
 
     /// <summary>
-    /// Al salir de la página se escribe lo pendiente. Si no se puede (un error, o una fila nueva con lo escrito pero sin la
-    /// clave completa) se avisa y no se sale; si se insiste sin cambiar nada, se sale y se descarta.
+    /// On leaving the page, pending changes are written. If that fails (an error, or a new row with typed values but
+    /// an incomplete key) a warning is shown and navigation stops; leaving again without changes discards them.
     /// </summary>
     private async ValueTask OnLeavingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
         if (_openError is not null || _deleted) return;
-        // Sin cambiar la dirección: una navegación dentro de este manejador cancelaría la que se está haciendo.
+        // Without changing the address: navigating inside this handler would cancel the navigation in progress.
         if (await FlushAsync(updateAddress: false) || _leaveBlocked)
         {
-            // Escrito lo pendiente, la página puede pedir quedarse (IOnQueryClosePage, 03/12/2026); no al abrir una hija ni
-            // cuando solo cambia la dirección (una fila nueva recién insertada).
+            // Once pending changes are written, the page may ask to stay (IOnQueryClosePage); not when opening a child
+            // or when only the address changes (a just-inserted new row).
             if (!Pages.OpeningChild && !Pages.IsReplacing(context.TargetLocation) && Page.OnQueryClosePage && !await QueryCloseAsync())
             {
                 Pages.ChildCancelled();
@@ -545,10 +557,10 @@ else
 
     private string MissingKey() => _card.MissingKey();
 
-    /// <summary>La fila se acaba de borrar: al volver a la lista no queda nada que escribir ni que preguntar.</summary>
+    /// <summary>The row was just deleted: returning to the list leaves nothing to write or ask.</summary>
     private bool _deleted;
 
-    /// <summary>IOnQueryClosePage de la página: false si pide quedarse o falla (el error se enseña).</summary>
+    /// <summary>The page's IOnQueryClosePage: false if it asks to stay or fails (the error is shown).</summary>
     private async Task<bool> QueryCloseAsync()
     {
         try
@@ -563,8 +575,8 @@ else
     }
 
     /// <summary>
-    /// El botón «…» de un campo (AssistEdit): el método de la página con la fila en pantalla; lo que deje en ella queda
-    /// pendiente. Devuelve el error que va bajo el campo, o null.
+    /// A field's "…" button (AssistEdit): the page method with the on-screen row; whatever it leaves in the row stays
+    /// pending. Returns the error shown under the field, or null.
     /// </summary>
     private async Task<string?> AssistAsync(PageFieldLayout item)
     {
@@ -580,8 +592,9 @@ else
     }
 
     /// <summary>
-    /// Termina el guardado en curso y escribe lo pendiente (<see cref="CardSession.FlushAsync"/>); false si queda algo sin
-    /// escribir. Antes espera al cambio cuya validación aún corre (el blur justo antes del clic).
+    /// Finishes the save in progress and writes pending changes (<see cref="CardSession.FlushAsync"/>); false if
+    /// something remains unwritten. First waits for a change whose validation is still running (the blur before the
+    /// click).
     /// </summary>
     private async Task<bool> FlushAsync(bool updateAddress = true)
     {
@@ -594,8 +607,8 @@ else
     }
 
     /// <summary>
-    /// Una subpágina necesita la cabecera escrita (va a añadir, editar o abrir una línea, o a ejecutar una acción): con
-    /// DelayedInsert y una clave numerada por serie o autoincremental, este es el momento de crearla.
+    /// A subpage needs the header written (it is about to add, edit or open a line, or run an action): with
+    /// DelayedInsert and a key numbered by a number series or auto-increment, this is when the header is created.
     /// </summary>
     private async Task<bool> EnsureSavedAsync()
     {
@@ -603,17 +616,20 @@ else
         var wasNew = IsNew;
         var saved = await _card.EnsureSavedAsync();
         AfterSave(wasNew, updateAddress: true);
-        // La subpágina sigue con los parámetros nuevos (la clave numerada al insertar, que lleva su enlace).
+        // The subpage continues with the new parameters (the key numbered on insert, which carries its link).
         StateHasChanged();
         await Task.Yield();
         return saved;
     }
 
-    /// <summary>Una fila recién insertada se anuncia y pasa a su dirección (PageHost resuelve la clave y deja esta ficha montada).</summary>
+    /// <summary>
+    /// A just-inserted row is announced and moves to its address (PageHost resolves the key and keeps this card
+    /// mounted).
+    /// </summary>
     private void AfterSave(bool wasNew, bool updateAddress)
     {
-        // Dos escrituras seguidas de una fila nueva (elegir un campo y escribir otro enseguida) vieron las dos la fila sin
-        // insertar: solo la primera la anuncia y cambia la dirección.
+        // Two quick writes of a new row (picking one field and typing another right away) both saw the row
+        // uninserted: only the first one announces it and changes the address.
         if (!wasNew || IsNew || _entity is null || _loaded == _entity.SystemId.ToString()) return;
         Toasts.Success(T("Row created."), Page.Table.Caption);
         _loaded = _entity.SystemId.ToString();
@@ -621,7 +637,9 @@ else
             Pages.Replace(PageRoutes.For(Models.Current, Page, _entity));
     }
 
-    /// <summary>Recargar desde la barra: primero se escribe lo pendiente (si no se puede, no se recarga y no se pierde).</summary>
+    /// <summary>
+    /// Reload from the bar: pending changes are written first (if that fails, no reload and nothing is lost).
+    /// </summary>
     private async Task ReloadAsync()
     {
         if (await FlushAsync())
@@ -636,12 +654,15 @@ else
         _poll.Dispose();
     }
 
-    // ---- Relectura sola (RefreshWhile) ----
+    // ---- Automatic refresh (RefreshWhile) ----
 
     private readonly CancellationTokenSource _poll = new();
     private bool _polling;
 
-    /// <summary>Si la fila cumple el RefreshWhile de la ficha, se relee dentro de un rato; si para entonces hay cambios sin guardar, se espera.</summary>
+    /// <summary>
+    /// If the row meets the card's RefreshWhile, it is re-read after a while; if there are unsaved changes by then,
+    /// it waits.
+    /// </summary>
     private void SchedulePoll()
     {
         if (_polling || IsNew || _stored is null || Page.Layout.RefreshWhen is not { } when || !when(_stored))
@@ -676,8 +697,8 @@ else
         if (_openError is not null) return;
         if (Record == PageRoutes.New)
         {
-            // Abierta desde una subpágina: el registro nuevo hereda los campos del enlace (CustomerNo = el cliente de la ficha);
-            // después lo rellena IOnNewRecord de la página.
+            // Opened from a subpage: the new record inherits the link fields (CustomerNo = the card's customer);
+            // then the page's IOnNewRecord fills it.
             await _card.NewAsync(Defaults);
             return;
         }
@@ -690,14 +711,17 @@ else
         SchedulePoll();
     }
 
-    /// <summary>Un cambio en vuelo: el evento de cambio del campo llega antes que el clic en una acción o en Back, pero su validación es asíncrona.</summary>
+    /// <summary>
+    /// A change in flight: the field's change event arrives before the click on an action or Back, but its validation
+    /// is async.
+    /// </summary>
     private int _changing;
 
     private void Changing() => _changing++;
 
     /// <summary>
-    /// Al salir de un campo, el resultado de su validación pasa a la ficha: aceptado, queda pendiente y una fila nueva con la
-    /// clave completa se inserta (salvo con DelayedInsert).
+    /// On leaving a field, its validation result goes to the card: if accepted it stays pending, and a new row with a
+    /// complete key is inserted (except with DelayedInsert).
     /// </summary>
     private async Task Validated(FieldMetadata field, string? error)
     {
@@ -706,7 +730,7 @@ else
         var wasNew = IsNew;
         await _card.ValidatedAsync(field, error);
         AfterSave(wasNew, updateAddress: true);
-        // Cambiar la clave de una fila guardada es renombrarla (03/12/2026): se confirma y se escribe ya, con su dirección nueva.
+        // Changing a saved row's key renames it: confirmed and written immediately, with its new address.
         if (error is null && field.IsKey && _card.KeyChanged)
             await RenameAsync();
     }
@@ -730,14 +754,16 @@ else
         StateHasChanged();
     }
 
-    /// <summary>La ficha guarda sus cambios antes de ejecutar una acción sobre la fila; si no se puede, la acción no corre.</summary>
+    /// <summary>
+    /// The card saves its changes before running an action on the row; if it cannot, the action does not run.
+    /// </summary>
     private async Task<bool> SaveBeforeActionAsync()
     {
         if (IsNew) return true;
         return await FlushAsync();
     }
 
-    /// <summary>Tras una acción, la fila se vuelve a leer: la acción puede haberla cambiado.</summary>
+    /// <summary>After an action, the row is read again: the action may have changed it.</summary>
     private Task OnActionExecuted(ActionOutcome outcome) => IsNew ? Task.CompletedTask : LoadAsync();
 
     private async Task DeleteAsync()
@@ -754,7 +780,7 @@ else
         }
     }
 
-    /// <summary>Inicio › extensión › lista (si la hay) › registro.</summary>
+    /// <summary>Home › extension › list (if any) › record.</summary>
     private IReadOnlyList<PageHeader.Crumb> Crumbs()
     {
         var crumbs = new List<PageHeader.Crumb> { new(Page.Extension.Name) };
@@ -764,13 +790,16 @@ else
         return crumbs;
     }
 
-    /// <summary>La clave de la fila; una página de configuración (una sola fila, clave vacía) lleva su caption.</summary>
+    /// <summary>The row's key; a setup page (a single row, empty key) shows its caption.</summary>
     private string RecordTitle() => IsNew ? T("New {0}", Page.Table.Caption.ToLowerInvariant())
         : Page.Table.IsSetup ? Page.Caption
         : FieldDisplay.Key(Page.Table, _entity!);
 
     private string ListUrl() => PageRoutes.ListFor(Models.Current, Page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home;
 
-    /// <summary>Atrás por el historial si se llegó desde la app (la lista, una subpágina, el inicio); por enlace directo, a la lista.</summary>
+    /// <summary>
+    /// Back through history if reached from within the app (the list, a subpage, home); from a direct link, to the
+    /// list.
+    /// </summary>
     private Task BackAsync() => Pages.BackAsync(ListUrl());
 }

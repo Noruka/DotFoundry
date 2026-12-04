@@ -9,7 +9,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Platform;
 
-/// <summary>Qué se puede hacer con una extensión de la galería en este entorno.</summary>
+/// <summary>What can be done with a gallery extension in this environment.</summary>
 public enum GalleryStatus
 {
     [Style(FieldStyle.StandardAccent)] Available,
@@ -19,8 +19,8 @@ public enum GalleryStatus
 }
 
 /// <summary>
-/// Una extensión publicada en una galería del entorno (03/12/2026): un paquete NuGet que depende de DotFoundry.Sdk. Tabla
-/// virtual que se lee de las galerías (<see cref="GalleryPackageSource"/>) y se cruza con lo instalado.
+/// An extension published in one of the environment's galleries: a NuGet package that depends on DotFoundry.Sdk. A virtual
+/// table read from the galleries (<see cref="GalleryPackageSource"/>) and merged with what is installed.
 /// </summary>
 [Table("gallery_package", Type = TableType.Virtual), Caption("Gallery Extension")]
 public class GalleryPackage : TableEntity
@@ -40,7 +40,7 @@ public class GalleryPackage : TableEntity
     [MaxLength(200), Field("authors"), Caption("Publisher")]
     public string? Authors { get; set; }
 
-    /// <summary>La versión que se instalaría: la compatible más nueva; si ninguna lo es, la más nueva publicada.</summary>
+    /// <summary>The version that would be installed: the newest compatible one; if none is, the newest published.</summary>
     [MaxLength(50), Field("version"), Caption("Version")]
     public string Version { get; set; } = string.Empty;
 
@@ -50,7 +50,7 @@ public class GalleryPackage : TableEntity
     [MaxLength(50), Field("installed_version"), Caption("Installed version")]
     public string? InstalledVersion { get; set; }
 
-    /// <summary>El rango de DotFoundry.Sdk que pide esa versión.</summary>
+    /// <summary>The DotFoundry.Sdk range that version requires.</summary>
     [MaxLength(100), Field("required_sdk"), Caption("Required SDK")]
     public string? RequiredSdk { get; set; }
 
@@ -67,7 +67,7 @@ public class GalleryPackage : TableEntity
     public string? ProjectUrl { get; set; }
 }
 
-/// <summary>Una versión publicada de una extensión de la galería.</summary>
+/// <summary>A published version of a gallery extension.</summary>
 [Table("gallery_package_version", Type = TableType.Virtual), Caption("Gallery Extension Version")]
 public class GalleryPackageVersion : TableEntity
 {
@@ -80,7 +80,7 @@ public class GalleryPackageVersion : TableEntity
     [Key, MaxLength(50), Field("version"), Caption("Version")]
     public string Version { get; set; } = string.Empty;
 
-    /// <summary>La posición de la versión, de la más nueva (1) a la más antigua: el texto de la versión no ordena bien.</summary>
+    /// <summary>The version's position, from newest (1) to oldest: the version text does not sort correctly.</summary>
     [Field("rank"), Caption("No.")]
     public int Rank { get; set; }
 
@@ -101,8 +101,8 @@ public class GalleryPackageVersion : TableEntity
 }
 
 /// <summary>
-/// La galería de extensiones del entorno (03/12/2026): lo que ofrecen las galerías NuGet configuradas en el centro de
-/// administración, con «Install» (la versión compatible más nueva), «Update» y «Refresh». La ficha lista las versiones.
+/// The environment's extension gallery: what the NuGet galleries configured in the admin center offer, with "Install"
+/// (the newest compatible version), "Update" and "Refresh". The card lists the versions.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Extension gallery")]
 public class GalleryPackageList : ListPage<GalleryPackage>
@@ -183,7 +183,7 @@ public class GalleryPackageCard : CardPage<GalleryPackage>
     public bool CanUpdate(GalleryPackage package) => package.Status == GalleryStatus.UpdateAvailable;
 }
 
-/// <summary>Las versiones de una extensión de la galería, en su ficha; «Install this version» instala una concreta.</summary>
+/// <summary>A gallery extension's versions, on its card; "Install this version" installs a specific one.</summary>
 [Page, Caption("Gallery extension versions")]
 public class GalleryVersionPart : ListPartPage<GalleryPackageVersion>
 {
@@ -206,7 +206,7 @@ public class GalleryVersionPart : ListPartPage<GalleryPackageVersion>
     public bool CanInstall(GalleryPackageVersion version) => version.Compatible && !version.Installed;
 }
 
-/// <summary>Lo que hacen las acciones de la galería.</summary>
+/// <summary>What the gallery actions do.</summary>
 internal static class GalleryActions
 {
     public static async Task InstallAsync(string feed, string packageId, string? version, ActionContext context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
@@ -244,8 +244,8 @@ internal static class GalleryActions
 }
 
 /// <summary>
-/// Las extensiones de las galerías del entorno, cruzadas con lo instalado. Solo lectura: se instala con las acciones. Para
-/// quien administra el entorno, como la página <i>Extensions</i>.
+/// The extensions in the environment's galleries, merged with what is installed. Read-only: installing goes through the
+/// actions. For whoever administers the environment, like the <i>Extensions</i> page.
 /// </summary>
 public sealed class GalleryPackageSource(ExtensionGalleryService gallery, IAdminCenterAccess access, EnvironmentAccessor session) : TableSource<GalleryPackage>
 {
@@ -287,7 +287,7 @@ public sealed class GalleryPackageSource(ExtensionGalleryService gallery, IAdmin
     }
 }
 
-/// <summary>Las versiones de una extensión de la galería: se leen con la galería y el paquete del enlace de la ficha.</summary>
+/// <summary>A gallery extension's versions: read with the gallery and package from the card link.</summary>
 public sealed class GalleryPackageVersionSource(ExtensionGalleryService gallery, IAdminCenterAccess access, EnvironmentAccessor session) : TableSource<GalleryPackageVersion>
 {
     public override TableOperations Operations => TableOperations.Read;

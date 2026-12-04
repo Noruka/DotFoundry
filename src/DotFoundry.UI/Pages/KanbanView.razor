@@ -10,11 +10,11 @@
 @inject PagePanes Panes
 
 @*
-    Página de kanban (punto 5, 15/10/2026): una columna por valor del campo Column (los miembros del enumerado o las filas
-    de la tabla relacionada), cada una una lista de Sortable de Blueprint conectada con las demás. Soltar una tarjeta en
-    otra columna valida y guarda ese campo como la ficha (una columna con Limit llena la rechaza); con Order, el orden
-    dentro de la columna se guarda renumerando 10, 20… Un error devuelve la tarjeta a su sitio. Clic selecciona (FactBoxes
-    y acciones), doble clic abre la ficha.
+    Kanban page: one column per value of the Column field (the enum members or the related table's rows), each a
+    Blueprint Sortable list connected to the others. Dropping a card in another column validates and saves that field
+    as the card page would (a full column with a Limit rejects it); with Order, the order within the column is saved
+    by renumbering 10, 20… An error returns the card to its place. Click selects (FactBoxes and actions), double-click
+    opens the card.
 *@
 <div class="flex flex-col gap-5" data-kanban="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
@@ -130,7 +130,7 @@
 
 @code {
     private IReadOnlyList<KanbanColumn>? _columns;
-    /// <summary>Las tarjetas de cada columna como listas que el Sortable reordena; las columnas leídas no cambian.</summary>
+    /// <summary>Each column's cards as lists the Sortable reorders; the columns read do not change.</summary>
     private Dictionary<string, List<TableEntity>> _cards = [];
     private PageMetadata? _card;
     private TableEntity? _current;
@@ -139,7 +139,7 @@
     private bool _canInsert;
     private bool _factBoxOpen;
     private string? _error;
-    /// <summary>La tarjeta que sale de una columna (OnRemove) a la espera de la columna que la recibe (OnAdd).</summary>
+    /// <summary>The card leaving a column (OnRemove), waiting for the column that receives it (OnAdd).</summary>
     private (KanbanColumn Column, TableEntity Row)? _moving;
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
@@ -179,7 +179,7 @@
         }
     }
 
-    /// <summary>Reordenar dentro de la misma columna (solo con campo de orden).</summary>
+    /// <summary>Reorder within the same column (only with an order field).</summary>
     private async Task OnUpdateAsync(KanbanColumn column, (int OldIndex, int NewIndex) move)
     {
         var cards = _cards[column.Id];
@@ -208,7 +208,9 @@
         await SaveAsync(moving.Row, column, cards);
     }
 
-    /// <summary>Guarda la columna (y el orden) de la tarjeta; con error, el tablero vuelve a leerse tal como está en la base.</summary>
+    /// <summary>
+    /// Saves the card's column (and order); on error, the board is read again as it is in the database.
+    /// </summary>
     private async Task SaveAsync(TableEntity row, KanbanColumn column, List<TableEntity> cards)
     {
         _busy = true;

@@ -7,13 +7,13 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Excel;
 
 /// <summary>
-/// Valores entre una celda de Excel y un campo (20/11/2026). Al escribir, los números, fechas y booleanos van con su tipo y
-/// los enumerados por su caption; al leer, la celda se convierte al tipo del campo: un número o una fecha de Excel, o un
-/// texto en el idioma de quien importa (o invariante). Una celda vacía es el valor en blanco del campo.
+/// Values between an Excel cell and a field. On write, numbers, dates and booleans keep their type and enums use their
+/// caption; on read, the cell is converted to the field type: an Excel number or date, or text in the importer's
+/// language (or invariant). An empty cell is the field's blank value.
 /// </summary>
 public static class ExcelValues
 {
-    /// <summary>Lo que se escribe en la celda para un valor: el mismo valor, o su texto si Excel no tiene ese tipo.</summary>
+    /// <summary>What is written to the cell for a value: the value itself, or its text if Excel has no such type.</summary>
     public static object? ToCell(FieldMetadata field, object? value) => value switch
     {
         null => null,
@@ -24,7 +24,7 @@ public static class ExcelValues
         _ => value,
     };
 
-    /// <summary>El valor de una celda en el tipo del campo; lanza <see cref="FieldValidationException"/> si no se puede leer.</summary>
+    /// <summary>The cell value in the field's type; throws <see cref="FieldValidationException"/> if it cannot be read.</summary>
     public static object? Convert(object? cell, FieldMetadata field)
     {
         var type = field.ClrType;
@@ -95,7 +95,7 @@ public static class ExcelValues
         throw new FieldValidationException(field.Key, T("{0} cannot be imported from Excel.", field.Caption));
     }
 
-    /// <summary>Si el campo admite null: un tipo anulable o una referencia declarada con <c>?</c>.</summary>
+    /// <summary>Whether the field accepts null: a nullable type or a reference declared with <c>?</c>.</summary>
     public static bool AcceptsNull(FieldMetadata field)
         => field.ClrType.IsValueType ? Nullable.GetUnderlyingType(field.ClrType) is not null : IsNullableReference(field);
 
@@ -131,7 +131,7 @@ public static class ExcelValues
         _ => throw Invalid(cell, field),
     };
 
-    /// <summary>Un valor de un enumerado extensible por su caption (en el idioma de quien importa o en el del código), su nombre o su ordinal.</summary>
+    /// <summary>An extensible enum value by caption (in the importer's or the code's language), name or ordinal.</summary>
     private static object Extensible(object cell, EnumMetadata values, FieldMetadata field)
     {
         if (cell is double number && number % 1 == 0 && values.FindOrdinal((long)number) is { Obsolete: null } byOrdinal)
@@ -144,7 +144,7 @@ public static class ExcelValues
                 string.Join(", ", values.Selectable.Select(v => v.Caption))));
     }
 
-    /// <summary>Un miembro por su caption (en el idioma de quien importa o en el del código), su nombre o su número; en <c>[Flags]</c>, varios separados por comas.</summary>
+    /// <summary>A member by caption (in the importer's or the code's language), name or number; for <c>[Flags]</c>, several separated by commas.</summary>
     private static object Enumeration(object cell, Type type, FieldMetadata field)
     {
         if (cell is double number && Enum.IsDefined(type, System.Convert.ChangeType(number, Enum.GetUnderlyingType(type), CultureInfo.InvariantCulture)))

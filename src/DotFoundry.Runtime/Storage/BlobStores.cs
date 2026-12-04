@@ -5,18 +5,18 @@ using Amazon.S3.Model;
 
 namespace DotFoundry.Runtime.Storage;
 
-/// <summary>Dónde guarda la plataforma los bytes de los archivos (sección <c>Storage</c> de la configuración).</summary>
+/// <summary>Where the platform stores file bytes (the <c>Storage</c> configuration section).</summary>
 public enum StorageProvider
 {
-    /// <summary>Una carpeta del servidor (<see cref="StorageOptions.LocalPath"/>): desarrollo, pruebas o un solo servidor con volumen.</summary>
+    /// <summary>A server folder (<see cref="StorageOptions.LocalPath"/>): development, tests or a single server with a volume.</summary>
     Local,
-    /// <summary>Un servicio compatible con S3 (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi...).</summary>
+    /// <summary>An S3-compatible service (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi...).</summary>
     S3,
 }
 
 /// <summary>
-/// Configuración del almacenamiento de archivos (15/10/2026). En un despliegue, variables <c>Storage__Provider</c>,
-/// <c>Storage__S3__ServiceUrl</c>, <c>Storage__S3__Bucket</c>, etc. (ver <c>docs/despliegue.md</c>).
+/// File storage configuration. In a deployment, the variables <c>Storage__Provider</c>, <c>Storage__S3__ServiceUrl</c>,
+/// <c>Storage__S3__Bucket</c>, etc. (see <c>docs/despliegue.md</c>).
 /// </summary>
 public sealed class StorageOptions
 {
@@ -24,15 +24,15 @@ public sealed class StorageOptions
 
     public StorageProvider Provider { get; set; } = StorageProvider.Local;
 
-    /// <summary>Carpeta del proveedor local; relativa, se resuelve desde la carpeta de trabajo del proceso.</summary>
+    /// <summary>Folder of the local provider; a relative path resolves from the process working directory.</summary>
     public string LocalPath { get; set; } = "App_Data/storage";
 
-    /// <summary>Tamaño máximo de un archivo subido, en bytes (50 MB por defecto).</summary>
+    /// <summary>Maximum size of an uploaded file, in bytes (50 MB by default).</summary>
     public long MaxFileSize { get; set; } = 50L * 1024 * 1024;
 
     /// <summary>
-    /// Horas que la limpieza respeta un archivo sin referenciar o un objeto sin fila antes de borrarlo: un archivo recién
-    /// subido a un campo aún no guardado, o una subida a medias, no se pierden.
+    /// Hours the cleanup spares an unreferenced file or an object without a row before deleting it, so a file just
+    /// uploaded to an unsaved field, or an upload in progress, is not lost.
     /// </summary>
     public int OrphanGraceHours { get; set; } = 24;
 
@@ -41,60 +41,59 @@ public sealed class StorageOptions
 
 public sealed class S3StorageOptions
 {
-    /// <summary>Dirección del servicio (<c>https://s3.eu-west-1.amazonaws.com</c>, <c>http://minio:9000</c>...). Vacía, AWS por la región.</summary>
+    /// <summary>Service address (<c>https://s3.eu-west-1.amazonaws.com</c>, <c>http://minio:9000</c>...). Empty means AWS by region.</summary>
     public string? ServiceUrl { get; set; }
     public string Region { get; set; } = "us-east-1";
     public string? AccessKey { get; set; }
     public string? SecretKey { get; set; }
     public string Bucket { get; set; } = string.Empty;
-    /// <summary>Direcciones <c>servicio/bucket/clave</c> en vez de <c>bucket.servicio/clave</c>: lo que piden MinIO y la mayoría de compatibles.</summary>
+    /// <summary>Use <c>service/bucket/key</c> addresses instead of <c>bucket.service/key</c>: required by MinIO and most compatible services.</summary>
     public bool ForcePathStyle { get; set; } = true;
-    /// <summary>Prefijo común de todas las claves en el bucket (para compartirlo con otras aplicaciones); vacío, ninguno.</summary>
+    /// <summary>Common prefix for every key in the bucket (to share it with other applications); empty means none.</summary>
     public string Prefix { get; set; } = string.Empty;
     /// <summary>
-    /// Descargar con un enlace firmado y temporal directo al servicio (el navegador no pasa por la aplicación). Sin él, la
-    /// aplicación lee el objeto y lo envía: hace falta si el servicio no es accesible desde el navegador (una red interna).
+    /// Download through a temporary signed link straight to the service (the browser bypasses the application). Without
+    /// it, the application reads the object and sends it: required when the browser cannot reach the service (an internal network).
     /// </summary>
     public bool PresignedDownloads { get; set; } = true;
     public int DownloadLinkMinutes { get; set; } = 5;
 }
 
-/// <summary>Un objeto del almacenamiento: su clave completa, tamaño y última modificación.</summary>
+/// <summary>A storage object: its full key, size and last modification.</summary>
 public sealed record BlobInfo(string Key, long Size, DateTimeOffset LastModified);
 
-/// <summary>El almacenamiento no respondió como se esperaba (sin conexión, sin permisos, bucket inexistente...).</summary>
+/// <summary>The storage did not respond as expected (no connection, no permissions, missing bucket...).</summary>
 public sealed class StorageException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// El almacén de bytes, sin saber nada de entornos ni de tablas: claves con <c>/</c>, como en S3. Lo usan
-/// <see cref="FileStorage"/> (los archivos de una sesión), el aprovisionamiento (copiar o vaciar el prefijo de un entorno)
-/// y la limpieza.
+/// The byte store, unaware of environments and tables: keys use <c>/</c>, as in S3. Used by <see cref="FileStorage"/>
+/// (a session's files), provisioning (copying or emptying an environment's prefix) and the cleanup.
 /// </summary>
 public interface IBlobStore
 {
     Task PutAsync(string key, Stream content, long length, string contentType, CancellationToken cancellationToken = default);
 
-    /// <summary>El contenido del objeto, o null si no existe.</summary>
+    /// <summary>The object's content, or null if it does not exist.</summary>
     Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
 
     IAsyncEnumerable<BlobInfo> ListAsync(string prefix, CancellationToken cancellationToken = default);
 
-    /// <summary>Copia cada objeto de <paramref name="sourcePrefix"/> a <paramref name="targetPrefix"/> (en S3, en el propio servicio). Devuelve cuántos.</summary>
+    /// <summary>Copies every object from <paramref name="sourcePrefix"/> to <paramref name="targetPrefix"/> (on S3, within the service). Returns how many.</summary>
     Task<int> CopyPrefixAsync(string sourcePrefix, string targetPrefix, CancellationToken cancellationToken = default);
 
-    /// <summary>Borra todos los objetos del prefijo. Devuelve cuántos.</summary>
+    /// <summary>Deletes every object under the prefix. Returns how many.</summary>
     Task<int> DeletePrefixAsync(string prefix, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Un enlace temporal de descarga directa, o null si la descarga tiene que pasar por la aplicación. Con
-    /// <paramref name="inline"/>, el navegador lo muestra en lugar de descargarlo (solo se pide para lo que se puede previsualizar).
+    /// A temporary direct download link, or null if the download must go through the application. With
+    /// <paramref name="inline"/>, the browser displays it instead of downloading it (only requested for previewable files).
     /// </summary>
     Uri? DownloadUri(string key, string fileName, string contentType, bool inline = false);
 }
 
-/// <summary>Los objetos en una carpeta del servidor: la clave es la ruta relativa.</summary>
+/// <summary>Objects in a server folder: the key is the relative path.</summary>
 public sealed class LocalDiskBlobStore : IBlobStore
 {
     private readonly string _root;
@@ -111,7 +110,7 @@ public sealed class LocalDiskBlobStore : IBlobStore
     {
         var path = PathOf(key);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // Se escribe aparte y se mueve: nadie lee nunca un archivo a medias.
+        // Written aside and then moved, so nobody ever reads a partial file.
         var temporary = path + ".uploading";
         await using (var target = File.Create(temporary))
             await content.CopyToAsync(target, cancellationToken);
@@ -169,7 +168,7 @@ public sealed class LocalDiskBlobStore : IBlobStore
 
     private IEnumerable<string> Files(string prefix)
     {
-        // El prefijo puede acabar en carpeta («env/x/») o a mitad de nombre: se recorre desde su carpeta y se filtra.
+        // The prefix may end at a folder ("env/x/") or mid-name: walk from its folder and filter.
         var slash = prefix.LastIndexOf('/');
         var folder = slash < 0 ? _root : PathOf(prefix[..slash]);
         if (!Directory.Exists(folder)) return [];
@@ -191,7 +190,7 @@ public sealed class LocalDiskBlobStore : IBlobStore
     }
 }
 
-/// <summary>Los objetos en un bucket de un servicio compatible con S3 (AWSSDK.S3).</summary>
+/// <summary>Objects in a bucket of an S3-compatible service (AWSSDK.S3).</summary>
 public sealed class S3BlobStore : IBlobStore, IDisposable
 {
     private readonly AmazonS3Client _client;
@@ -205,7 +204,7 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         var config = new AmazonS3Config
         {
             ForcePathStyle = options.ForcePathStyle,
-            // Los servicios compatibles no siempre entienden las sumas de verificación por trozos que AWSSDK 4 manda por defecto.
+            // Compatible services do not always understand the chunked checksums AWSSDK 4 sends by default.
             RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
             ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
         };
@@ -270,7 +269,7 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         var count = 0;
         await foreach (var blob in ListAsync(sourcePrefix, cancellationToken))
         {
-            // CopyObject: el servicio copia sin que los bytes pasen por la aplicación.
+            // CopyObject: the service copies without the bytes passing through the application.
             var target = targetPrefix + blob.Key[sourcePrefix.Length..];
             await Call(() => _client.CopyObjectAsync(new CopyObjectRequest
             {
@@ -322,7 +321,7 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         return new Uri(_client.GetPreSignedURL(request));
     }
 
-    /// <summary>Cabecera de descarga (o de vista en línea) con el nombre original (también con caracteres no ASCII, RFC 6266).</summary>
+    /// <summary>Download (or inline view) header with the original name (non-ASCII characters included, RFC 6266).</summary>
     public static string ContentDisposition(string fileName, bool inline = false)
     {
         var ascii = new string(fileName.Select(c => c is >= ' ' and < (char)127 and not '"' and not '\\' ? c : '_').ToArray());

@@ -6,11 +6,11 @@ using DotFoundry.Tables;
 
 namespace Northwind.Crm;
 
-// ---- Servicios (inyectables) ----
+// ---- Injectable services ----
 
 public sealed record MonthForecast(DateOnly Month, decimal Weighted);
 
-/// <summary>Previsión del embudo: el importe ponderado de las oportunidades abiertas por mes de cierre previsto.</summary>
+/// <summary>Pipeline forecast: the weighted amount of open opportunities per expected closing month.</summary>
 public interface IPipelineForecast
 {
     IReadOnlyList<MonthForecast> NextMonths(IQueryable<Opportunity> opportunities, int months);
@@ -28,7 +28,7 @@ public sealed class PipelineForecast(TimeProvider clock) : IPipelineForecast
         return Enumerable.Range(0, months).Select(i =>
         {
             var month = first.AddMonths(i);
-            // Lo atrasado (cierre previsto ya pasado) cuenta en el mes en curso.
+            // Overdue deals (expected close already past) count in the current month.
             var weighted = open.Where(o => i == 0 ? o.ExpectedClose < month.AddMonths(1) : o.ExpectedClose >= month && o.ExpectedClose < month.AddMonths(1))
                 .Sum(o => o.WeightedAmount);
             return new MonthForecast(month, weighted);
@@ -41,15 +41,14 @@ public sealed class CrmStartup : IExtensionStartup
     public void ConfigureServices(IServiceCollection services) => services.AddScoped<IPipelineForecast, PipelineForecast>();
 }
 
-// ---- Instalación: datos de demostración por empresa ----
+// ---- Installation: demo data per company ----
 
 public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
 {
     public override async Task OnInstallPerCompanyAsync(LifecycleContext context)
     {
         if (context.Data.Query<Account>().Any()) return;
-        // Las series de cuentas y oportunidades y la configuración que las usa. Los datos de partida traen su número
-        // escrito, así que las series admiten números manuales.
+        // The demo data comes with explicit numbers, so the series allow manual numbers.
         await numbers.EnsureAsync("NW-ACC", "Northwind accounts", "NW-5000", manualNos: true);
         await numbers.EnsureAsync("NW-OPP", "Northwind opportunities", "OPP-00001", manualNos: true);
         var setup = await context.Data.SetupAsync<CrmSetup>();
@@ -84,7 +83,7 @@ public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
     }
 }
 
-// ---- Permisos ----
+// ---- Permissions ----
 
 [PermissionSet("NW-CRM", "Northwind CRM: full access")]
 public sealed class CrmPermissions : PermissionSetDefinition
@@ -98,7 +97,7 @@ public sealed class CrmReadPermissions : PermissionSetDefinition
     protected override void Build(PermissionSetBuilder permissions) => permissions.AllTables(TablePermission.Read).AllPages().AllReports();
 }
 
-// ---- Role Center del comercial ----
+// ---- Sales representative Role Center ----
 
 [Caption("Open opportunities")]
 public class OpenOpportunitiesCue : CueWidget<Opportunity>

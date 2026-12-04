@@ -2,11 +2,11 @@
 @implements IDisposable
 
 @*
-    Panel lateral plegable (filtros y el panel izquierdo de la página a la izquierda, FactBoxes a la derecha) con animación de anchura al mostrarse y
-    ocultarse. Blueprint solo anima el plegado en vertical (BbCollapsible), así que el panel es un contenedor de reparto
-    con utilidades de transición de Tailwind: al abrir, el contenido se monta y la anchura crece; al cerrar, la anchura
-    baja a cero y el contenido se desmonta pasada la duración de la transición (Blazor no expone transitionend), para
-    que un panel cerrado no siga consultando datos ni ocupando el hueco del flex.
+    Collapsible side pane (filters and the page's left pane on the left, FactBoxes on the right) that animates its width
+    when shown and hidden. Blueprint only animates vertical collapse (BbCollapsible), so the pane is a layout container
+    with Tailwind transition utilities: on open, the content mounts and the width grows; on close, the width shrinks to
+    zero and the content unmounts after the transition duration (Blazor does not expose transitionend), so a closed
+    pane stops querying data and no longer takes up the flex gap.
 *@
 <div class="@Classes" data-side-pane="@(Open ? "open" : "closed")">
     @if (_mounted)
@@ -20,13 +20,13 @@
     private bool _mounted;
     private CancellationTokenSource? _unmount;
 
-    /// <summary>Si el panel está desplegado.</summary>
+    /// <summary>Whether the pane is expanded.</summary>
     [Parameter] public bool Open { get; set; }
 
-    /// <summary>Anchura del panel abierto (una clase de Tailwind, la misma que lleve su contenido).</summary>
+    /// <summary>Width of the open pane (a Tailwind class, the same one its content uses).</summary>
     [Parameter] public string Width { get; set; } = "w-72";
 
-    /// <summary>Lado en el que va el panel; cerrado, su margen anula el hueco (gap-5) del contenedor flex.</summary>
+    /// <summary>Side the pane sits on; when closed, its margin cancels the flex container's gap (gap-5).</summary>
     [Parameter] public PaneSide Side { get; set; } = PaneSide.Filters;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }

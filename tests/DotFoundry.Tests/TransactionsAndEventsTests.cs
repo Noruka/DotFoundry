@@ -15,9 +15,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Bloqueos, confirmación a mitad y eventos (03/12/2026, puntos 2.6 y 3.1 del repaso): <c>ForUpdate</c> y <c>LockTable</c>,
-/// la espera máxima de un bloqueo, <c>CommitAsync</c> y dónde se niega, <c>OnBeforeValidate</c> y <c>ValidateAsync</c> desde
-/// código, los eventos de acción y <see cref="HandledEvent"/>.
+/// Locks, mid-transaction commits and events: <c>ForUpdate</c> and <c>LockTable</c>, the lock timeout,
+/// <c>CommitAsync</c> and where it is refused, <c>OnBeforeValidate</c> and <c>ValidateAsync</c> from code, action events
+/// and <see cref="HandledEvent"/>.
 /// </summary>
 public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
@@ -141,7 +141,9 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Las filas de la tabla con esos códigos, en una consulta con o sin bloqueo (por reflexión: el tipo es dinámico).</summary>
+    /// <summary>
+    /// The table rows with those codes, queried with or without a lock (via reflection: the type is dynamic).
+    /// </summary>
     private static Task<List<TableEntity>> ReadAsync(PlatformDbContext db, string code, LockWait? wait)
         => (Task<List<TableEntity>>)typeof(TransactionsAndEventsTests).GetMethod(nameof(ReadTypedAsync), BindingFlags.NonPublic | BindingFlags.Static)!
             .MakeGenericMethod(Counter).Invoke(null, [db, code, wait])!;
@@ -185,7 +187,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         await ReadAsync(first, "Q1", LockWait.Wait);
 
         await using var tx2 = await second.Database.BeginTransactionAsync();
-        // Cada transacción abre con la espera máxima de la plataforma.
+        // Each transaction starts with the platform's lock timeout.
         Assert.Equal("10s", await second.Database.SqlQueryRaw<string>("SHOW lock_timeout").ToListAsync().ContinueWith(t => t.Result.Single()));
         var error = await Assert.ThrowsAnyAsync<Exception>(() => ReadAsync(second, "Q1", LockWait.NoWait));
         Assert.Equal(PostgresErrorCodes.LockNotAvailable, Assert.IsType<PostgresException>(error.InnerException ?? error).SqlState);
@@ -196,7 +198,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         Assert.Single(await ReadAsync(second, "Q2", LockWait.SkipLocked));
         await tx3.RollbackAsync();
 
-        // Con una espera corta, la segunda sesión se rinde y el usuario ve el mensaje de bloqueo.
+        // With a short timeout, the second session gives up and the user sees the lock message.
         await using var tx4 = await second.Database.BeginTransactionAsync();
         await second.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '300ms'");
         var timeout = await Assert.ThrowsAnyAsync<Exception>(() => ReadAsync(second, "Q1", LockWait.Wait));
@@ -232,7 +234,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         var tracked = (await ReadAsync(unit.Context, "LT1", null)).Single();
         var lockTable = typeof(IDataContext).GetMethod(nameof(IDataContext.LockTable))!.MakeGenericMethod(Counter);
         lockTable.Invoke(unit.Context.Data, null);
-        // FindAsync relee bloqueada la copia que ya rastreaba.
+        // FindAsync rereads, locked, the copy it was already tracking.
         var find = typeof(IDataContext).GetMethod(nameof(IDataContext.FindAsync))!.MakeGenericMethod(Counter);
         var found = await (dynamic)find.Invoke(unit.Context.Data, [new object?[] { "LT1" }])!;
         Assert.Same(tracked, (object)found);
@@ -244,7 +246,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         Assert.True(unit.Context.Committed);
         await using (await other.Database.BeginTransactionAsync())
             Assert.Single(await ReadAsync(other, "LT1", LockWait.NoWait));
-        // Tras el commit la tabla ya no se bloquea sola.
+        // After the commit, the table no longer locks on its own.
         await ReadAsync(unit.Context, "LT1", null);
         await using (await other.Database.BeginTransactionAsync())
             Assert.Single(await ReadAsync(other, "LT1", LockWait.NoWait));
@@ -272,12 +274,12 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
 
         var row = NewCounter("C1");
         await tables.SaveAsync(table, row, null);
-        // Lo confirmado antes del error queda; lo de después, no. La interfaz sabe que tiene que recargar.
+        // What was committed before the error stays; what came after does not. The UI knows it must reload.
         var failed = await Assert.ThrowsAsync<PartlyCommittedException>(() => runner.RunAsync(page, Action("CommitThenFail"), ActionTarget.Record(table, row.SystemId)));
         Assert.Contains("Failed after the commit.", failed.Message);
         Assert.Equal(100, ValueOf((await tables.FindAsync(table, row.SystemId))!.Entity));
 
-        // En un gancho de inserción, en un suscriptor de un evento de tabla y en una validación, no.
+        // Not in an insert hook, a table event subscriber or a validation.
         var hook = await Assert.ThrowsAsync<PlatformException>(() => tables.SaveAsync(table, NewCounter("COMMIT"), null));
         Assert.Contains("while records are being saved", hook.Message);
         var sub = NewCounter("SUBCOMMIT");
@@ -289,7 +291,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         var events = session.ServiceProvider.GetRequiredService<EventDispatcher>();
         var validation = await Assert.ThrowsAsync<PlatformException>(() => events.ValidateAsync(row, table.Field("Value"), -1));
         Assert.Contains("while a field is being validated", validation.Message);
-        // Dentro de la transacción compartida de una inserción profunda, tampoco.
+        // Nor inside the shared transaction of a deep insert.
         var shared = await Assert.ThrowsAsync<PlatformException>(() => tables.InTransactionAsync(() => runner.RunAsync(page, Action("Commit"), ActionTarget.Record(table, row.SystemId))));
         Assert.Contains("several records together", shared.Message);
     }
@@ -315,14 +317,14 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         await events.ValidateAsync(row, limit, 300m);
         Assert.Equal(["Before:300", "OnValidate", "After:300"], Trace);
 
-        // Un suscriptor de antes que rechaza: el campo vuelve a su valor y el error sale junto a él.
+        // A rejecting before-subscriber: the field reverts to its value and the error is shown next to it.
         Trace.Clear();
         var error = await Assert.ThrowsAsync<FieldValidationException>(() => events.ValidateAsync(row, limit, 2000m));
         Assert.Equal("Limit", error.FieldName);
         Assert.Equal(300m, limit.GetValue(row));
         Assert.Equal(["Before:2000"], Trace);
 
-        // Desde el código, el mismo camino: data.ValidateAsync dentro de la acción.
+        // From code, the same path: data.ValidateAsync inside the action.
         Trace.Clear();
         await session.ServiceProvider.GetRequiredService<PageActionRunner>().RunAsync(page, page.Actions.Single(a => a.Name == "SetLimit"), ActionTarget.Record(table, row.SystemId));
         Assert.Equal(["Before:500", "OnValidate", "After:500"], Trace);
@@ -366,7 +368,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         Assert.Equal(["Before", "After:True:1"], Trace);
         Assert.Equal(50, await Stored(replaced.SystemId));
 
-        // Un HandledEvent: el primer suscriptor que lo resuelve corta la cadena y el publicador ve su valor.
+        // A HandledEvent: the first subscriber that handles it stops the chain and the publisher sees its value.
         var discountType = Package.GetType("TxEv.Discount")!;
         var discount = (HandledEvent)Activator.CreateInstance(discountType)!;
         await using var db = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync();

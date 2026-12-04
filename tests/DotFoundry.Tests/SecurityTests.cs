@@ -17,7 +17,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Permisos efectivos, reglas de las acciones y tickets de inicio de sesión: lógica pura, sin base de datos.</summary>
+/// <summary>Effective permissions, action rules and sign-in tickets: pure logic, no database.</summary>
 public class PermissionTests
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -115,7 +115,7 @@ public class PermissionTests
         Assert.False(ActionPermissions.IsAllowed(permissions, List, "dotfoundry.extension_package:Modify"));
         Assert.True(ActionPermissions.IsAllowed(permissions, List, $"Modify, page:{typeof(CustomerList).FullName}"));
         Assert.False(ActionPermissions.IsAllowed(permissions, List, $"page:{typeof(CustomerCard).FullName}"));
-        // Sin permiso de ejecutar la página no hay acción, declare lo que declare.
+        // Without permission to run the page there is no action, whatever it declares.
         var none = PrincipalPermissions.For(EffectivePermissions.None, Models);
         Assert.False(ActionPermissions.IsAllowed(none, List, null));
         Assert.True(ActionPermissions.IsAllowed(PrincipalPermissions.For(EffectivePermissions.Super, Models), List, "Delete, page:X"));
@@ -133,7 +133,7 @@ public class PermissionTests
         var user = new DevelopmentUser();
         Assert.False(await new PermissionActionAuthorizer(reader).IsAllowedAsync(list, block, user));
         Assert.True(await new PermissionActionAuthorizer(editor).IsAllowedAsync(list, block, user));
-        // Sin permiso sobre la página, ninguna acción (ni las que no declaran permiso).
+        // Without permission on the page, no action (not even those that declare no permission).
         var noPage = PrincipalPermissions.For(EffectivePermissions.From([Table("acme_customers.customer", true, true, true, true)]), Models);
         Assert.False(await new PermissionActionAuthorizer(noPage).IsAllowedAsync(list, block, user));
     }
@@ -141,7 +141,7 @@ public class PermissionTests
     [Fact]
     public async Task An_action_without_permission_takes_the_one_of_its_area()
     {
-        // 03/12/2026, auditoría S-02: sin Permission, Process pide Modify sobre la tabla de la página y el resto, Read.
+        // Without Permission, Process requires Modify on the page's table and the rest, Read.
         var model = MetadataCompiler.Compile(typeof(Customer).Assembly);
         var list = model.FindPage(typeof(CustomerList).FullName!)!;
         var unblock = list.Actions.Single(a => a.Name == nameof(CustomerList.Unblock));
@@ -158,7 +158,7 @@ public class PermissionTests
     [Fact]
     public void A_scope_without_identity_is_anonymous_unless_it_is_a_platform_process()
     {
-        // 03/12/2026, auditoría S-03: antes un ámbito sin circuito ni petición actuaba como el sistema, con todos los permisos.
+        // A scope without a circuit or request must not act as the system with all permissions.
         var services = new ServiceCollection().AddScoped<DotFoundry.Runtime.Security.ScopeIdentity>().BuildServiceProvider();
         using var scope = services.CreateScope();
         var http = new Microsoft.AspNetCore.Http.HttpContextAccessor();
@@ -218,7 +218,7 @@ public class PermissionTests
     }
 }
 
-/// <summary>Con PostgreSQL: el arranque de la seguridad, la caché de permisos y la negativa de TableService.</summary>
+/// <summary>With PostgreSQL: security startup, the permission cache and TableService's denial.</summary>
 public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -273,7 +273,7 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.True(await users.CheckPasswordAsync(user, "Root12345"));
         Assert.Contains(SecurityDefaults.AdministratorRole, await users.GetRolesAsync(user));
         Assert.Equal("ROOT", user.UserCode);
-        // La propia web es un cliente público de OpenIddict (código + PKCE), creado una sola vez.
+        // The web app itself is a public OpenIddict client (code + PKCE), created only once.
         var applications = check.ServiceProvider.GetRequiredService<OpenIddict.Abstractions.IOpenIddictApplicationManager>();
         Assert.NotNull(await applications.FindByClientIdAsync(FirstPartyClient.ClientId));
         Assert.Single(await db.PermissionSets.Where(s => s.Code == SecurityDefaults.SuperPermissionSet).ToListAsync());
@@ -292,7 +292,7 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         var service = scope.ServiceProvider.GetRequiredService<UserService>();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var accounts = new AccountSecurity(users);
-        // 03/12/2026, auditoría S-04: el alta con contraseña la deja provisional; cambiarla quita la marca.
+        // Creating a user with a password makes it temporary; changing it clears the flag.
         var user = await service.CreateAsync($"twostep-{Guid.NewGuid():N}@example.com", "Two Step", "Provisional-1234", []);
         Assert.True(await accounts.MustChangePasswordAsync(user));
         await service.ChangePasswordAsync(user.Id, "Provisional-1234", "My-own-password-1");
@@ -300,7 +300,7 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         await service.ResetPasswordAsync(user.Id, "Reset-by-admin-1");
         Assert.True(await accounts.MustChangePasswordAsync(user));
 
-        // La app de autenticación: clave nueva, el primer código la activa y da diez códigos de recuperación de un solo uso.
+        // The authenticator app: a new key, the first code activates it and yields ten one-time recovery codes.
         user = (await users.FindByIdAsync(user.Id.ToString()))!;
         var (_, uri) = await accounts.NewAuthenticatorAsync(user, "DotFoundry");
         Assert.StartsWith("otpauth://totp/DotFoundry:", uri);
@@ -316,11 +316,11 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         await accounts.DisableTwoFactorAsync(user);
         Assert.False(await users.GetTwoFactorEnabledAsync(user));
         Assert.Null(await accounts.AuthenticatorAsync(user, "DotFoundry"));
-        // La prueba del arranque cuenta los usuarios de la base compartida.
+        // The startup test counts the users in the shared database.
         await users.DeleteAsync(user);
     }
 
-    /// <summary>El código TOTP (RFC 6238, SHA-1, 30 s, 6 cifras) de una clave en base32, como lo calcula la app.</summary>
+    /// <summary>The TOTP code (RFC 6238, SHA-1, 30 s, 6 digits) of a base32 key, as the app computes it.</summary>
     private static string Totp(string base32)
     {
         const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -355,7 +355,7 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         var models = new MetadataModelProvider(Model);
         var anonymous = await db.Roles.SingleAsync(r => r.Name == SecurityDefaults.AnonymousRole);
         Assert.True(anonymous.IsSystem);
-        // Recién creado no tiene conjuntos: un visitante no abre nada.
+        // Newly created, it has no permission sets: a visitor opens nothing.
         Assert.False(new PrincipalPermissions(new Visitor(), cache, models).CanRun(typeof(CustomerList)));
 
         var set = await new PermissionSetService(db, cache).SaveAsync(null, "public-customers", "Public customer list", [
@@ -391,7 +391,8 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         var cache = _services.GetRequiredService<PermissionCache>();
         cache.Invalidate();
         var models = new MetadataModelProvider(Model);
-        // Un rol sin conjuntos: la persona abre «My settings» por LOGIN; un cliente M2M con el mismo rol, no.
+        // A role without permission sets: a person opens "My settings" through LOGIN; an M2M client with that role
+        // does not.
         var person = new PrincipalPermissions(new Signed(client: false), cache, models);
         Assert.True(person.CanRun(typeof(DotFoundry.Security.Platform.UserSettingsCard)));
         Assert.True(person.CanTable($"{SecurityDefaults.Schema}.user_settings", TablePermission.Modify));
@@ -415,7 +416,7 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         var set = await sets.SaveAsync(null, "readers", "Read customers", [
             new PermissionEntryInput(PermissionObjectType.Table, "acme_customers.customer", true, false, false, false, false),
             new PermissionEntryInput(PermissionObjectType.Page, typeof(CustomerList).FullName!, false, false, false, false, true),
-            new PermissionEntryInput(PermissionObjectType.Table, "dotfoundry.extension_package", false, false, false, false, false),   // vacía: no se guarda
+            new PermissionEntryInput(PermissionObjectType.Table, "dotfoundry.extension_package", false, false, false, false, false),   // empty: not saved
         ]);
         Assert.Equal("READERS", set.Code);
         Assert.Equal(2, set.Entries.Count);
@@ -453,7 +454,7 @@ public class SecurityDatabaseTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Equal(1, await full.DeleteAsync(table, [saved.Entity.SystemId]));
     }
 
-    /// <summary>Factoría mínima sobre la base de la prueba, con el reloj falso.</summary>
+    /// <summary>Minimal factory over the test database, with the fake clock.</summary>
     private sealed class Factory(PostgresFixture pg, MetadataModel model, TimeProvider time) : IDbContextFactory<PlatformDbContext>
     {
         public PlatformDbContext CreateDbContext() => pg.CreateContext(model, time: time);

@@ -9,26 +9,26 @@ using Microsoft.Extensions.Options;
 namespace DotFoundry.UI.Branding;
 
 /// <summary>
-/// El icono de la pestaña (25/11/2026). Por defecto, <c>/favicon.svg</c> se dibuja con el icono de Lucide de la marca
-/// (<see cref="BrandingOptions.Icon"/>) en el color del tema sobre un cuadrado redondeado, el mismo que la cabecera; las
-/// versiones en mapa de bits (<c>favicon.ico</c>, <c>apple-touch-icon.png</c>)
-/// van ya hechas en <c>wwwroot/favicon</c> con el icono por defecto. Quien vende su app pone su propio archivo en
-/// <see cref="BrandingOptions.Favicon"/> (y, si quiere, <see cref="BrandingOptions.AppleTouchIcon"/>) y se usa ese.
+/// The browser tab icon. By default, <c>/favicon.svg</c> is drawn with the brand's Lucide icon
+/// (<see cref="BrandingOptions.Icon"/>) in the theme color on a rounded square, the same as the header; the bitmap
+/// versions (<c>favicon.ico</c>, <c>apple-touch-icon.png</c>) ship prebuilt in <c>wwwroot/favicon</c> with the default
+/// icon. A white-label app puts its own file in <see cref="BrandingOptions.Favicon"/> (and, optionally,
+/// <see cref="BrandingOptions.AppleTouchIcon"/>) and that one is used.
 /// </summary>
 public static class Favicon
 {
-    /// <summary>Dónde están las versiones en mapa de bits del icono por defecto (recursos estáticos de DotFoundry.UI).</summary>
+    /// <summary>Where the bitmap versions of the default icon are (DotFoundry.UI static assets).</summary>
     public const string StaticFolder = "/_content/DotFoundry.UI/favicon/";
 
     /// <summary>
-    /// El SVG del icono: <paramref name="icon"/> (nombre de Lucide; si no existe, <c>anvil</c>) en
-    /// <paramref name="foreground"/> sobre un cuadrado de <paramref name="background"/>. Con <paramref name="rounded"/> las
-    /// esquinas van redondeadas (pestaña); sin él, el cuadrado entero (el sistema lo recorta, como en iOS).
+    /// The icon SVG: <paramref name="icon"/> (Lucide name; if it does not exist, <c>anvil</c>) in
+    /// <paramref name="foreground"/> on a <paramref name="background"/> square. With <paramref name="rounded"/> the
+    /// corners are rounded (browser tab); without it, the full square (the OS crops it, as on iOS).
     /// </summary>
     public static string Svg(string? icon, string background, string foreground, bool rounded = true)
     {
         var body = LucideIconData.GetIcon(icon ?? "") ?? LucideIconData.GetIcon(BrandingOptions.DefaultIcon) ?? "";
-        // Los iconos de Lucide dibujan con currentColor: el color va en el grupo que los envuelve.
+        // Lucide icons draw with currentColor: the color goes on the wrapping group.
         var radius = rounded ? " rx=\"7\"" : "";
         return $"""
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
@@ -38,7 +38,10 @@ public static class Favicon
             """;
     }
 
-    /// <summary><c>/favicon.svg</c> (dibujado), y <c>/favicon.ico</c> y <c>/apple-touch-icon.png</c>, que piden los navegadores por su cuenta.</summary>
+    /// <summary>
+    /// <c>/favicon.svg</c> (drawn), plus <c>/favicon.ico</c> and <c>/apple-touch-icon.png</c>, which browsers request
+    /// on their own.
+    /// </summary>
     public static IEndpointRouteBuilder MapDotFoundryFavicon(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/favicon.svg", (HttpContext http, IOptions<BrandingOptions> options) =>
@@ -48,8 +51,9 @@ public static class Favicon
             http.Response.Headers.CacheControl = "public, max-age=86400";
             return Results.Text(Svg(branding.Icon, branding.IconBackground, branding.IconForeground), "image/svg+xml");
         }).AllowAnonymous();
-        // Con un icono dibujado distinto del de DotFoundry no valen los mapas de bits hechos: el .ico pasa al SVG y no hay
-        // icono de iOS salvo el que se configure.
+        // With a drawn icon other than DotFoundry's, the prebuilt bitmaps do not match: the .ico redirects to the SVG
+        // and
+        // there is no iOS icon unless one is configured.
         endpoints.MapGet("/favicon.ico", (IOptions<BrandingOptions> options) =>
         {
             var branding = options.Value;

@@ -6,10 +6,9 @@
 @inject TableService Tables
 
 @*
-    Panel de filtros de una lista (Shiruka, 10/10/2026): plegable a la izquierda del grid, un
-    cuadro por campo con la sintaxis de filtros (a..b, a*, <>a, a|b, ''). Escribe en el mismo estado de filtros que
-    las cabeceras del DataGrid, así que lo puesto aquí se ve en la columna y al revés. Un texto que no se entiende se
-    señala bajo el campo y no toca el filtro.
+    A list's filter pane: collapsible, left of the grid, one box per field using the filter syntax (a..b, a*, <>a, a|b,
+    ''). It writes to the same filter state as the DataGrid headers, so a filter set here shows in the column and vice
+    versa. Text that cannot be parsed is flagged under the field and does not change the filter.
 *@
 <BbCard Class="w-72 shrink-0" data-filter-pane>
     <BbCardHeader Class="flex flex-row items-center justify-between gap-2">
@@ -19,7 +18,7 @@
     <BbCardContent Class="flex flex-col gap-6">
         @if (Page.Layout.Views.Count > 0)
         {
-            @* Vistas de la lista: cada una abre la lista con sus filtros en la dirección. *@
+            @* List views: each one opens the list with its filters in the address. *@
             <BbFieldSet data-views>
                 <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Views")</BbFieldLegend>
                 <div class="flex flex-col gap-1">
@@ -41,7 +40,7 @@
         </BbFieldGroup>
         @if (Hidden().Count > 0)
         {
-            @* El panel empieza solo con los filtros puestos y se añaden los que hagan falta. *@
+            @* The pane starts with only the active filters; more are added as needed. *@
             <BbFieldSet data-add-filter>
                 <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Add filter")</BbFieldLegend>
                 <BbSelect TValue="string" Value="@_newField" ValueChanged="AddAsync" Options="Hidden()" AriaLabel="@T("Add filter")" Class="w-full" />
@@ -49,7 +48,8 @@
         }
         @if (_totals.Any(Shown))
         {
-            @* Campos FlowFilter: no filtran filas, cambian los totales de los campos calculados que los usan. *@
+            @* FlowFilter fields: they do not filter rows, they change the totals of the calculated fields that use
+               them. *@
             <BbFieldSet data-filter-totals>
                 <BbFieldLegend Variant="FieldLegendVariant.Label">@T("Filter totals by")</BbFieldLegend>
                 <BbFieldGroup>
@@ -69,30 +69,31 @@
     private readonly Dictionary<string, string> _drafts = [];
     private List<(FieldMetadata Field, string Caption)> _fields = [];
     private List<(FieldMetadata Field, string Caption)> _totals = [];
-    /// <summary>Los campos que el usuario añadió desde el selector, además de los que ya tienen filtro.</summary>
+    /// <summary>The fields the user added from the picker, besides those that already have a filter.</summary>
     private readonly HashSet<string> _added = new(StringComparer.Ordinal);
     private string _newField = string.Empty;
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
     [Parameter, EditorRequired] public DataGridState<TableEntity> State { get; set; } = null!;
-    /// <summary>Se dispara cuando el panel cambia un filtro; la lista vuelve a pedir datos.</summary>
+    /// <summary>Raised when the pane changes a filter; the list requests data again.</summary>
     [Parameter] public EventCallback Changed { get; set; }
 
     protected override void OnParametersSet()
     {
-        // Las columnas, y después los campos de filtro declarados que no son columnas.
+        // The columns, then the declared filter fields that are not columns.
         var seen = new HashSet<string>(StringComparer.Ordinal);
         _fields = [];
         _totals = [];
         foreach (var layout in Page.Layout.Columns.Concat(Page.Layout.FilterFields))
         {
-            // Una variable de página o un computed de memoria no están en la base de datos: no se filtran.
+            // A page variable or an in-memory computed field is not in the database: it cannot be filtered.
             if (layout.IsVariable || Page.Table.FindField(layout.Property)?.IsInMemory == true) continue;
             var field = Page.Table.Field(layout.Property);
             if (!seen.Add(field.Key)) continue;
             (field.IsFlowFilter ? _totals : _fields).Add((field, Page.TextOrNull(layout.Caption) ?? field.Caption));
         }
-        // Todos los campos FlowFilter de la tabla se ofrecen bajo «Filter totals by», aunque la página no los declare.
+        // All the table's FlowFilter fields are offered under "Filter totals by", even if the page does not declare
+        // them.
         foreach (var field in Page.Table.FlowFilterFields)
         {
             if (seen.Add(field.Key))
@@ -104,8 +105,8 @@
     {
         var field = entry.Field;
         var error = _errors.GetValueOrDefault(field.Key);
-        // El selector múltiple solo si el filtro es una lista de claves o nombres (A|B) o no hay filtro; cualquier otra
-        // expresión (<>A, comodines, fechas) se escribe en la caja de texto, para que se vea y se pueda cambiar.
+        // The multi-select only if the filter is a list of keys or names (A|B) or empty; any other expression (<>A,
+        // wildcards, dates) goes in the text box, so it stays visible and editable.
         var listed = IsList(field);
         var lookup = listed && field.Relation is not null && Tables.CanLookup(field);
         var enumType = listed && field.Enum is { } values ? values.ClrType : null;
@@ -116,12 +117,12 @@
             </div>
             @if (lookup)
             {
-                @* Una tabla relacionada: autocompletar con las claves de esa tabla. *@
+                @* A related table: autocomplete with that table's keys. *@
                 <FilterLookup Field="field" Values="SelectedValues(field)" ValuesChanged="@(v => ApplyValuesAsync(field, v))" AriaLabel="@entry.Caption" />
             }
             else if (enumType is not null)
             {
-                @* Un enumerado: desplegable con varias opciones; las elegidas van a la expresión como «A|B». *@
+                @* An enum: multi-option dropdown; the chosen ones go into the expression as "A|B". *@
                 <BbMultiSelect TValue="string" Values="@SelectedValues(field)" ValuesChanged="@(v => ApplyValuesAsync(field, v))" Options="FieldDisplay.Options(field)"
                                AriaLabel="@entry.Caption" MatchTriggerWidth="true" Class="w-full" data-filter-enum="@field.Key" />
             }
@@ -137,12 +138,15 @@
         </BbField>
     };
 
-    /// <summary>La vista cuyos filtros son exactamente los puestos ahora, o null.</summary>
+    /// <summary>The view whose filters are exactly the current ones, or null.</summary>
     private ListViewLayout? ActiveView => Page.Layout.Views.FirstOrDefault(view =>
         view.Filters.Count == State.Filtering.ActiveFilterCount
         && view.Filters.All(f => Page.Table.FindField(f.Property) is { } target && ListFilterSyntax.Matches(target, State.Filtering.GetFilter(target.Key), f.Value as string ?? string.Empty)));
 
-    /// <summary>Abre la lista con los filtros de la vista (o sin filtros) en la dirección, como un enlace: atrás vuelve a la anterior.</summary>
+    /// <summary>
+    /// Opens the list with the view's filters (or none) in the address, like a link: back returns to the previous
+    /// one.
+    /// </summary>
     private void OpenView(ListViewLayout? view)
     {
         var filters = view?.Filters.Select(f => ListFilter.Of(Page.Table.Field(f.Property).Key, (string)f.Value!)).ToList();
@@ -151,10 +155,10 @@
 
     private static string Id(FieldMetadata field) => $"filter-{field.Key.Replace('.', '-')}";
 
-    /// <summary>Lo que el usuario escribió si no se entendió; si no, el filtro vigente en la columna.</summary>
+    /// <summary>What the user typed if it could not be parsed; otherwise the column's current filter.</summary>
     private string Text(FieldMetadata field) => _drafts.TryGetValue(field.Key, out var draft) ? draft : ListFilterSyntax.Format(field, State.Filtering.GetFilter(field.Key));
 
-    /// <summary>Un campo se muestra si tiene filtro puesto o el usuario lo añadió; el resto se ofrece en el selector.</summary>
+    /// <summary>A field is shown if it has a filter or the user added it; the rest are offered in the picker.</summary>
     private bool Shown((FieldMetadata Field, string Caption) entry) => _added.Contains(entry.Field.Key) || State.Filtering.GetFilter(entry.Field.Key) is not null;
 
     private List<BlazorBlueprint.Primitives.SelectOption<string>> Hidden()
@@ -167,7 +171,7 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Quita el campo del panel y su filtro.</summary>
+    /// <summary>Removes the field from the pane, with its filter.</summary>
     private async Task RemoveAsync(FieldMetadata field)
     {
         _added.Remove(field.Key);
@@ -177,18 +181,20 @@
         await Changed.InvokeAsync();
     }
 
-    /// <summary>Si el filtro puesto es una lista simple (<c>A|B</c>) o ninguno: lo que el selector múltiple sabe mostrar.</summary>
+    /// <summary>
+    /// Whether the current filter is a simple list (<c>A|B</c>) or empty: what the multi-select can show.
+    /// </summary>
     private bool IsList(FieldMetadata field)
     {
         var condition = State.Filtering.GetFilter(field.Key);
         return condition is null || (condition.Value is not FilterText && condition.Operator is BlazorBlueprint.Primitives.Filtering.FilterOperator.Equals or BlazorBlueprint.Primitives.Filtering.FilterOperator.In);
     }
 
-    /// <summary>Las claves o los nombres de enumerado que tiene puestos el filtro, si es una lista simple (<c>A|B</c>).</summary>
+    /// <summary>The keys or enum names in the current filter, if it is a simple list (<c>A|B</c>).</summary>
     private IReadOnlyList<string> SelectedValues(FieldMetadata field)
     {
         var condition = State.Filtering.GetFilter(field.Key);
-        // Una expresión que no es una lista (<>A, fechas, comodines) no se puede mostrar como selección: se queda como está.
+        // An expression that is not a list (<>A, dates, wildcards) cannot be shown as a selection: it stays as is.
         if (condition is null || condition.Value is FilterText) return [];
         if (condition.Operator is not (BlazorBlueprint.Primitives.Filtering.FilterOperator.Equals or BlazorBlueprint.Primitives.Filtering.FilterOperator.In)) return [];
         IEnumerable<object?> values = condition.Value is System.Collections.IEnumerable list and not string ? list.Cast<object?>() : [condition.Value];
@@ -203,7 +209,7 @@
         _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
     };
 
-    /// <summary>Un selector múltiple escribe la lista de claves o nombres como «A|B»; vacío quita el filtro.</summary>
+    /// <summary>A multi-select writes the list of keys or names as "A|B"; empty removes the filter.</summary>
     private Task ApplyValuesAsync(FieldMetadata field, IEnumerable<string>? values)
         => ApplyAsync(field, values is null ? null : string.Join("|", values));
 

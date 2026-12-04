@@ -7,13 +7,14 @@ using static DotFoundry.Globalization.Translations;
 namespace Fabrikam.Vehicles;
 
 /// <summary>
-/// Suscriptores de eventos de tabla de OTRA extensión:
-/// corren dentro de la transacción del que guarda, con los mismos servicios que una acción. Si uno lanza, se
-/// revierte todo y el error llega al usuario que guardaba el cliente.
+/// Table event subscribers on ANOTHER extension's table: they run inside the saving transaction, with the same
+/// services as an action. If one throws, everything rolls back and the error reaches the user saving the customer.
 /// </summary>
 public class CustomerEvents
 {
-    /// <summary>Un cliente con vehículos no se borra (como un <c>OnBeforeDeleteEvent</c> que lanza Error).</summary>
+    /// <summary>
+    /// A customer with vehicles cannot be deleted (an <c>OnBeforeDeleteEvent</c> that throws an error).
+    /// </summary>
     [EventSubscriber(typeof(Customer), TableEvent.OnBeforeDelete)]
     public void PreventDeleteWithVehicles(Customer customer, IDataContext data)
     {
@@ -21,7 +22,7 @@ public class CustomerEvents
             throw new PlatformException(T("Customer {0} still has vehicles; reassign them before deleting it.", customer.No));
     }
 
-    /// <summary>Al bloquear un cliente se desvinculan sus vehículos; el cambio va en la misma transacción.</summary>
+    /// <summary>Blocking a customer unlinks its vehicles; the change goes in the same transaction.</summary>
     [EventSubscriber(typeof(Customer), TableEvent.OnBeforeModify)]
     public void ReleaseVehiclesWhenBlocked(Customer customer, IDataContext data)
     {
@@ -30,7 +31,10 @@ public class CustomerEvents
             vehicle.CustomerNo = null;
     }
 
-    /// <summary>Por campo, al aceptar un valor en la ficha (<c>OnAfterValidateEvent</c>): un descuento alto exige gestor de flota.</summary>
+    /// <summary>
+    /// Per field, when a value is accepted on the card (<c>OnAfterValidateEvent</c>): a high discount requires a fleet
+    /// manager.
+    /// </summary>
     [EventSubscriber(typeof(Customer), TableEvent.OnAfterValidate, Field = nameof(CustomerFleet.FleetDiscount))]
     public void RequireManagerForBigDiscounts(Customer customer)
     {
@@ -41,25 +45,28 @@ public class CustomerEvents
 }
 
 /// <summary>
-/// Un suscriptor de una acción de página de OTRA extensión (03/12/2026): corre antes de «Toggle blocked» de la ficha de
-/// cliente de Acme, en su misma transacción, y recibe lo mismo que la acción. Podría rechazarla lanzando o sustituirla
-/// poniendo <see cref="HandledEvent.Handled"/>; aquí solo avisa de lo que hará <see cref="CustomerEvents.ReleaseVehiclesWhenBlocked"/>.
+/// A subscriber to a page action of ANOTHER extension: runs before "Toggle blocked" on Acme's customer card, in the
+/// same transaction, and receives the same input as the action. It could reject it by throwing or replace it by
+/// setting <see cref="HandledEvent.Handled"/>; here it only announces what
+/// <see cref="CustomerEvents.ReleaseVehiclesWhenBlocked"/> will do.
 /// </summary>
 public class CustomerCardActions
 {
     [EventSubscriber(typeof(CustomerCard), nameof(CustomerCard.ToggleBlocked), ActionEvent.OnBefore)]
     public void WarnAboutVehicles(Customer customer, ActionContext<Customer> context, IDataContext data)
     {
-        if (customer.Blocked) return;   // la acción va a desbloquearlo
+        if (customer.Blocked) return;   // the action is about to unblock it
         var vehicles = data.Query<Vehicle>().Count(v => v.CustomerNo == customer.No);
         if (vehicles > 0) context.Message(T("{0} vehicle(s) of {1} will be released.", vehicles, customer.Name));
     }
 }
 
-/// <summary>Un evento de integración: lo publica quien retira un vehículo y lo escucha quien quiera, en la misma transacción.</summary>
+/// <summary>
+/// An integration event: published by whoever retires a vehicle and handled by anyone, in the same transaction.
+/// </summary>
 public sealed record VehicleRetired(string Plate, string? CustomerNo, decimal Mileage) : IIntegrationEvent;
 
-/// <summary>Quien escucha <see cref="VehicleRetired"/>; aquí la propia extensión, pero podría ser otra.</summary>
+/// <summary>A listener for <see cref="VehicleRetired"/>; here the extension itself, but it could be another.</summary>
 public class VehicleRetiredHandler
 {
     [EventSubscriber]

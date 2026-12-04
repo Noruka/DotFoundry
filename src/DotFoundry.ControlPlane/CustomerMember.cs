@@ -3,33 +3,33 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.ControlPlane;
 
-/// <summary>El papel de una persona en una organización (26/11/2026).</summary>
+/// <summary>A person's role in an organization.</summary>
 public enum OrganizationRole
 {
-    /// <summary>Entra en los entornos de la organización con los roles que le asignen allí.</summary>
+    /// <summary>Signs in to the organization's environments with the roles assigned there.</summary>
     Member,
 
-    /// <summary>Administra la organización en el centro de administración: sus entornos, sus miembros y sus clientes de la API.</summary>
+    /// <summary>Manages the organization in the admin center: its environments, members and API clients.</summary>
     Owner,
 }
 
-/// <summary>De dónde sale un miembro: del propio centro de administración o del proveedor de identidad externo (el Hub o el modo Oidc con organizaciones).</summary>
+/// <summary>Where a member comes from: the admin center itself or the external identity provider (the Hub, or Oidc mode with organizations).</summary>
 public enum MemberSource
 {
-    /// <summary>Lo da de alta un propietario o el personal de la plataforma en el centro de administración.</summary>
+    /// <summary>Added by an owner or by platform staff in the admin center.</summary>
     Local,
 
     /// <summary>
-    /// Lo copia la plataforma de las organizaciones que da el proveedor de identidad (el Hub o el claim del modo Oidc) al
-    /// iniciar sesión o con sus avisos; el proveedor manda y aquí no se edita. Antes se llamaba <c>Hub</c> (mismo valor).
+    /// Copied by the platform from the organizations the identity provider supplies (the Hub, or the Oidc mode claim) at
+    /// sign-in or through its webhooks; the provider is the source of truth and it cannot be edited here. Formerly named <c>Hub</c> (same value).
     /// </summary>
     External,
 }
 
 /// <summary>
-/// Un miembro de una organización (un cliente de la plataforma, 26/11/2026): el usuario de la plataforma, por su id en la
-/// seguridad, y su papel. Quien no es miembro no entra en los entornos de la organización, salvo el personal de la
-/// plataforma (superadministradores y técnicos). Con organizaciones externas (Hub, Oidc con claim) las filas son la copia local de lo que da el proveedor.
+/// A member of an organization (a platform customer): the platform user, by their security id, and their role.
+/// Non-members cannot sign in to the organization's environments, except platform staff (super administrators and
+/// technicians). With external organizations (Hub, Oidc with claim) the rows are the local copy of what the provider supplies.
 /// </summary>
 [Table("customer_member", DataPerCompany = false), Caption("Organization Member")]
 public class CustomerMember : TableEntity
@@ -37,7 +37,7 @@ public class CustomerMember : TableEntity
     [Key, MaxLength(40), Field("customer_code"), Caption("Organization")]
     public string CustomerCode { get; set; } = string.Empty;
 
-    /// <summary>El id del usuario en <c>dotfoundry_security.user</c>.</summary>
+    /// <summary>The user id in <c>dotfoundry_security.user</c>.</summary>
     [Key, Field("user_id"), Caption("User")]
     public Guid UserId { get; set; }
 

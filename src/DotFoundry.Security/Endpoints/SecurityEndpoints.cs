@@ -20,12 +20,12 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace DotFoundry.Security.Endpoints;
 
 /// <summary>
-/// Endpoints HTTP de la seguridad (punto 11 del plan SaaS, 15/10/2026): la pantalla de inicio de sesión abre la sesión del
-/// servidor de identidad (<c>/account/signin</c>, con un ticket de un solo uso) y la web entra por OpenID Connect contra
-/// él: <c>/account/challenge</c> → <c>/connect/authorize</c> (código y PKCE) → <c>/signin-oidc</c>, que deja la cookie de
-/// Identity. <c>/connect/token</c> canjea ese código y emite los tokens de los clientes M2M (<c>client_credentials</c>);
-/// <c>/connect/logout</c> cierra las dos sesiones y <c>/connect/userinfo</c> dice quién es el portador. <c>/api/me</c>
-/// es la plantilla de los endpoints de la API.
+/// Security HTTP endpoints: the sign-in screen opens the identity server session (<c>/account/signin</c>, with a
+/// single-use ticket) and the web app signs in with OpenID Connect against it: <c>/account/challenge</c> →
+/// <c>/connect/authorize</c> (code and PKCE) → <c>/signin-oidc</c>, which sets the Identity cookie.
+/// <c>/connect/token</c> redeems that code and issues tokens for M2M clients (<c>client_credentials</c>);
+/// <c>/connect/logout</c> ends both sessions and <c>/connect/userinfo</c> says who the bearer is. <c>/api/me</c>
+/// is the template for API endpoints.
 /// </summary>
 public static class SecurityEndpoints
 {
@@ -49,16 +49,16 @@ public static class SecurityEndpoints
         endpoints.MapMethods(EndSessionPath, [HttpMethods.Get, HttpMethods.Post], EndSessionAsync).AllowAnonymous().DisableAntiforgery();
         endpoints.MapMethods(UserInfoPath, [HttpMethods.Get, HttpMethods.Post], UserInfoAsync).AllowAnonymous().DisableAntiforgery();
         endpoints.MapGet("/api/me", Me).RequireAuthorization(SecurityDefaults.ApiPolicy);
-        // Lo que no existe bajo /connect o /api es un 404 de verdad: sin esto lo recogería la ruta comodín de las
-        // páginas (PageHost, /{*Path}) y un cliente vería la web con «Page not found» y estado 200.
+        // Anything missing under /connect or /api is a real 404: otherwise the pages catch-all route (PageHost,
+        // /{*Path}) would pick it up and a client would get the web app with "Page not found" and status 200.
         endpoints.Map("/connect/{**rest}", () => Results.NotFound()).AllowAnonymous();
         endpoints.Map("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();
         return endpoints;
     }
 
     /// <summary>
-    /// Canjea el ticket que emitió la pantalla de inicio de sesión y abre la sesión del servidor de identidad; la vuelta
-    /// suele ser <c>/connect/authorize</c>, que con esa sesión ya emite el código para la web.
+    /// Redeems the ticket issued by the sign-in screen and opens the identity server session; the return URL is
+    /// usually <c>/connect/authorize</c>, which with that session issues the code for the web app.
     /// </summary>
     private static async Task<IResult> SignInAsync(HttpContext http, string? ticket, string? returnUrl, LoginTickets tickets, UserManager<AppUser> users)
     {
@@ -73,12 +73,15 @@ public static class SecurityEndpoints
         identity.AddClaim(new Claim(Claims.Name, user.Email ?? user.UserName ?? ""));
         identity.AddClaim(new Claim(SecurityStampClaim, await users.GetSecurityStampAsync(user)));
         await http.SignInAsync(SecurityDefaults.SsoScheme, new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = opened.Persistent });
-        // El idioma y la región del usuario (punto 17) quedan en la cookie de cultura desde el primer pintado.
+        // The user's language and region go into the culture cookie so the first render already uses them.
         UserCultures.Apply(http, user);
         return Results.LocalRedirect(Local(returnUrl));
     }
 
-    /// <summary>Aplica el idioma y la región guardados del usuario («My settings») y vuelve, con recarga completa, a donde estaba.</summary>
+    /// <summary>
+    /// Applies the user's saved language and region ("My settings") and returns, with a full reload, to where they
+    /// were.
+    /// </summary>
     private static async Task<IResult> CultureAsync(HttpContext http, string? returnUrl, UserManager<AppUser> users)
     {
         var id = http.User.FindFirstValue(Claims.Subject) ?? http.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -87,12 +90,15 @@ public static class SecurityEndpoints
         return Results.LocalRedirect(Local(returnUrl));
     }
 
-    /// <summary>El sello de seguridad de Identity en la sesión del servidor: si cambia (contraseña, bloqueo), la sesión deja de valer.</summary>
+    /// <summary>
+    /// Identity's security stamp in the server session: if it changes (password, lockout), the session is no longer
+    /// valid.
+    /// </summary>
     private const string SecurityStampClaim = "dotfoundry:security_stamp";
 
     /// <summary>
-    /// Iniciar sesión con el proveedor. <c>prompt</c> admite <c>select_account</c> («Cambiar de cuenta», muestra el selector
-    /// de cuentas del proveedor) y <c>login</c> (vuelve a pedir la contraseña); cualquier otro valor se ignora (26/11/2026).
+    /// Signs in with the provider. <c>prompt</c> accepts <c>select_account</c> ("Switch account", shows the provider's
+    /// account picker) and <c>login</c> (asks for the password again); any other value is ignored.
     /// </summary>
     private static IResult Challenge(string? returnUrl, string? prompt)
     {
@@ -101,15 +107,15 @@ public static class SecurityEndpoints
         return Results.Challenge(properties, [SecurityDefaults.OidcScheme]);
     }
 
-    /// <summary>El <c>prompt</c> de «Cambiar de cuenta».</summary>
+    /// <summary>The "Switch account" <c>prompt</c>.</summary>
     public const string SelectAccountPrompt = "select_account";
 
-    /// <summary>El <c>prompt</c> que vuelve a pedir la contraseña.</summary>
+    /// <summary>The <c>prompt</c> that asks for the password again.</summary>
     public const string LoginPrompt = "login";
 
     /// <summary>
-    /// Salir: se cierran la sesión de la web y la del servidor de identidad. Con un proveedor externo (el Hub o el modo Oidc, 26/11/2026)
-    /// también la del proveedor, que cierra todas las cuentas guardadas en el navegador y vuelve a la pantalla de entrada.
+    /// Signs out of the web app and the identity server. With an external provider (the Hub or Oidc mode) also of the
+    /// provider, which signs out every account saved in the browser and returns to the sign-in screen.
     /// </summary>
     private static async Task<IResult> SignOutAsync(HttpContext http, string? ticket, LoginTickets tickets, SignInManager<AppUser> signIn, PlatformIdentityOptions identity)
     {
@@ -123,9 +129,9 @@ public static class SecurityEndpoints
     }
 
     /// <summary>
-    /// <c>/connect/authorize</c>: con sesión en el servidor (y su sello de seguridad vigente) emite el código; sin ella,
-    /// manda a la pantalla de inicio de sesión, que vuelve aquí. Los clientes los da de alta la plataforma, así que no
-    /// hay pantalla de consentimiento.
+    /// <c>/connect/authorize</c>: with a server session (and a current security stamp) issues the code; without one,
+    /// redirects to the sign-in screen, which comes back here. Clients are registered by the platform, so there is no
+    /// consent screen.
     /// </summary>
     private static async Task<IResult> AuthorizeAsync(HttpContext http, UserManager<AppUser> users)
     {
@@ -140,7 +146,7 @@ public static class SecurityEndpoints
                 return Forbid(Errors.LoginRequired, "The user is not signed in.");
             if (session.Succeeded)
                 await http.SignOutAsync(SecurityDefaults.SsoScheme);
-            // A iniciar sesión y de vuelta aquí con los mismos parámetros (sin prompt=login, para no pedirlo otra vez).
+            // Sign in and come back here with the same parameters (without prompt=login, so it is not asked again).
             var parameters = (http.Request.HasFormContentType ? http.Request.Form.AsEnumerable() : http.Request.Query.AsEnumerable())
                 .Where(p => p.Key != Parameters.Prompt)
                 .Select(p => KeyValuePair.Create(p.Key, p.Value.ToString()));
@@ -150,7 +156,9 @@ public static class SecurityEndpoints
         return Results.SignIn(new ClaimsPrincipal(await UserIdentityAsync(users, user!, request.GetScopes())), properties: null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
-    /// <summary>La identidad de una persona en sus tokens: id, nombre, correo y roles según los ámbitos pedidos.</summary>
+    /// <summary>
+    /// A person's identity in their tokens: id, name, email and roles according to the requested scopes.
+    /// </summary>
     private static async Task<ClaimsIdentity> UserIdentityAsync(UserManager<AppUser> users, AppUser user, IEnumerable<string> scopes)
     {
         var identity = new ClaimsIdentity(TokenValidationParameters.DefaultAuthenticationType, Claims.Name, Claims.Role);
@@ -174,10 +182,10 @@ public static class SecurityEndpoints
     }
 
     /// <summary>
-    /// <c>/connect/logout</c>: cierra la sesión de la web y la del servidor, y vuelve a donde diga el cliente (o al inicio de
-    /// sesión). Solo con un <c>id_token_hint</c> que OpenIddict validó (03/12/2026, auditoría S-10): sin él, un enlace o una
-    /// imagen de otro sitio podría cerrar la sesión de quien lo abre; entonces no se cierra nada y se vuelve al inicio. La
-    /// aplicación cierra la suya con <see cref="SignOutPath"/> y un ticket.
+    /// <c>/connect/logout</c>: ends the web app and server sessions and returns to where the client says (or to sign-in).
+    /// Only with an <c>id_token_hint</c> validated by OpenIddict: without it, a link or an image on another site could sign
+    /// out whoever opens it, so nothing is signed out and the user goes back to the start. The application signs out
+    /// of its own session with <see cref="SignOutPath"/> and a ticket.
     /// </summary>
     private static async Task<IResult> EndSessionAsync(HttpContext http, SignInManager<AppUser> signIn)
     {
@@ -189,7 +197,7 @@ public static class SecurityEndpoints
         return Results.SignOut(new AuthenticationProperties { RedirectUri = LoginPath }, [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
     }
 
-    /// <summary><c>/connect/userinfo</c>: los datos del portador del token, según sus ámbitos.</summary>
+    /// <summary><c>/connect/userinfo</c>: the token bearer's data, according to its scopes.</summary>
     private static async Task<IResult> UserInfoAsync(HttpContext http, UserManager<AppUser> users)
     {
         var result = await http.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -213,8 +221,8 @@ public static class SecurityEndpoints
     }
 
     /// <summary>
-    /// La identidad de un cliente M2M: la que lleva su token y la que recibe un trabajo que pidió (03/12/2026, auditoría
-    /// S-02, <see cref="Services.UserImpersonation"/>): roles, entornos y organización leídos de nuevo.
+    /// The identity of an M2M client: the one in its token and the one a job it requested runs as
+    /// (<see cref="Services.UserImpersonation"/>): roles, environments and organization, read fresh.
     /// </summary>
     public static async Task<ClaimsIdentity> ClientIdentityAsync(IOpenIddictApplicationManager applications, ApiClientService clients, object application)
     {
@@ -227,22 +235,22 @@ public static class SecurityEndpoints
         identity.SetClaim(SecurityDefaults.ClientIdClaim, clientId);
         identity.SetClaim(ActiveApiClients.StampClaim, ActiveApiClients.StampOf(application));
         identity.SetClaims(Claims.Role, [.. await clients.RolesOfAsync(id)]);
-        // Un cliente limitado a unos entornos lo lleva en el token; la API OData lo comprueba en cada petición.
+        // A client limited to some environments carries them in the token; the OData API checks them on every request.
         identity.SetClaims(DotFoundry.Runtime.Api.ApiService.EnvironmentClaim, [.. await clients.EnvironmentsOfAsync(application)]);
-        // El cliente de una organización (26/11/2026) solo entra en los entornos de esa organización.
+        // An organization's client only gets into that organization's environments.
         if (await clients.OrganizationOfAsync(application) is { } organization)
             identity.SetClaim(DotFoundry.Runtime.Api.ApiService.OrganizationClaim, organization);
         return identity;
     }
 
-    /// <summary>Solo rutas locales, para que el retorno no lleve a otro sitio.</summary>
+    /// <summary>Local paths only, so the return URL cannot lead to another site.</summary>
     public static string Local(string? returnUrl)
         => !string.IsNullOrEmpty(returnUrl) && returnUrl[0] == '/' && (returnUrl.Length == 1 || returnUrl[1] is not ('/' or '\\'))
            && !returnUrl.Any(char.IsControl) ? returnUrl : "/";
 
     /// <summary>
-    /// <c>/connect/token</c>: el código de la web (con PKCE; los datos de la persona se vuelven a leer, por si cambiaron) y
-    /// client credentials para los clientes M2M; cualquier otro grant se rechaza.
+    /// <c>/connect/token</c>: the web app's code (with PKCE; the person's data is read again in case it changed) and
+    /// client credentials for M2M clients; any other grant is rejected.
     /// </summary>
     private static async Task<IResult> ExchangeAsync(HttpContext http, IOpenIddictApplicationManager applications, ApiClientService clients, UserManager<AppUser> users)
     {
@@ -257,7 +265,8 @@ public static class SecurityEndpoints
         }
         if (request.IsClientCredentialsGrantType())
         {
-            // El cliente ya fue autenticado por OpenIddict (client_id + client_secret); aquí se decide qué lleva el token.
+            // OpenIddict has already authenticated the client (client_id + client_secret); here we decide what the
+            // token carries.
             var application = await applications.FindByClientIdAsync(request.ClientId!) ?? throw new InvalidOperationException("The application cannot be found.");
             var identity = await ClientIdentityAsync(applications, clients, application);
             identity.SetScopes(request.GetScopes());
@@ -275,7 +284,9 @@ public static class SecurityEndpoints
         }),
         [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
-    /// <summary>Quién lleva el token y qué tablas puede leer: la primera API de la plataforma y la plantilla de las siguientes.</summary>
+    /// <summary>
+    /// Who holds the token and which tables they can read: the platform's first API and the template for the next ones.
+    /// </summary>
     private static IResult Me(ICurrentUser user, IPermissions permissions, IMetadataModelProvider models) => Results.Ok(new
     {
         id = user.UserId,

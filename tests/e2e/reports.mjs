@@ -1,8 +1,8 @@
-// Recorrido de los informes (13/11/2026) sobre las muestras Northwind (DotFoundry:SampleExtensions=true): Ctrl+K los lista,
-// la petición pinta opciones y filtros, «Vista previa» enseña el PDF en el iframe, «PDF» y «Excel» descargan, el
-// segundo plano deja el informe en la bandeja y el trabajo lo termina, y una ficha abre su informe con su fila.
-// Falla si la consola o la red dan errores. Las muestras no traen facturas: sin una en subscription_invoice (por
-// ejemplo, «Bill now» en una suscripción a la que ya le toca facturar) el paso de la factura se salta.
+// Reports on the Northwind samples (installed by install-samples.mjs): Ctrl+K lists them, the request page renders
+// options and filters, "Preview" shows the PDF in the iframe, "PDF" and "Excel" download, running in the background puts
+// the report in the inbox and the job finishes it, and a card opens its report with its row.
+// Fails on console or network errors. The samples include no invoices: without one in subscription_invoice (for
+// example, "Bill now" on a subscription that is due) the invoice step is skipped.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
@@ -26,7 +26,7 @@ await step('Ctrl+K lists the reports with the pages', async () => {
   await page.waitForTimeout(800);
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder('Type a page name or a command…').fill('Sales Pipeline');
-  // El kanban de oportunidades también se llama así: el informe es el del grupo «Reports and analysis», el último.
+  // The opportunity kanban has the same name: the report is the one in the "Reports and analysis" group, the last.
   await page.getByRole('option', { name: /Sales Pipeline/ }).nth(1).waitFor();
   await shot('reports-command');
   await page.getByRole('option', { name: /Sales Pipeline/ }).nth(1).click();
@@ -72,7 +72,7 @@ await step('in the background the report goes to the inbox and finishes', async 
   await page.locator('[data-report-queued]').waitFor();
   await page.locator('[data-action="open-inbox"]').click();
   await page.getByRole('heading', { name: 'Report Inbox', exact: true }).waitFor();
-  // La lista se relee mientras haya informes en cola o en curso (RefreshWhile).
+  // The list refreshes while reports are queued or running (RefreshWhile).
   await page.getByText('Completed', { exact: true }).first().waitFor({ timeout: 30000 });
   await page.locator('[data-media]').first().waitFor();
   await shot('reports-inbox');

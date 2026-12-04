@@ -13,7 +13,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Tablas de configuración y series numéricas (Shiruka, 15/10/2026, puntos 14 y 8 del plan SaaS): metadatos y aritmética.</summary>
+/// <summary>Setup tables and number series: metadata and arithmetic.</summary>
 public class NumberSeriesCompilerTests
 {
     [Theory]
@@ -44,7 +44,7 @@ public class NumberSeriesCompilerTests
         var no = account.Field(nameof(Account.No));
         Assert.Equal((setup, nameof(CrmSetup.AccountNos)), (no.NumberSeries!.Setup, no.NumberSeries.SetupField.Property.Name));
         Assert.Empty(account.KeyToFill);
-        // [NoSeriesCode] es una relación con dotfoundry.no_series (si la plataforma está en el modelo).
+        // [NoSeriesCode] is a relation to dotfoundry.no_series (if the platform is in the model).
         Assert.Equal(model.Table(typeof(NoSeries)), setup.Field(nameof(CrmSetup.AccountNos)).Relation!.Table);
         Assert.True(model.FindPage(typeof(CrmSetupPage).FullName!) is { Kind: DotFoundry.Pages.PageKind.Card });
     }
@@ -74,7 +74,7 @@ public class NumberSeriesCompilerTests
     }
 }
 
-/// <summary>Series numéricas contra PostgreSQL: el servicio, la numeración al insertar y la configuración de una sola fila.</summary>
+/// <summary>Number series against PostgreSQL: the service, numbering on insert and the single-row setup.</summary>
 public class NumberSeriesRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(NoSeries).Assembly);
@@ -107,9 +107,9 @@ public class NumberSeriesRuntimeTests(PostgresFixture pg) : IClassFixture<Postgr
         Assert.Equal("INV-2026-001", await numbers.PeekNextNoAsync("INV", day));
         Assert.Equal("INV-2026-001", await numbers.GetNextNoAsync("INV", day));
         Assert.Equal("INV-2026-002", await numbers.GetNextNoAsync("INV", day));
-        // La línea de 2027 manda a partir de su fecha.
+        // The 2027 line applies from its starting date.
         Assert.Equal("INV-2027-001", await numbers.GetNextNoAsync("INV", new DateOnly(2027, 2, 1)));
-        // Orden de fecha: en una línea ya usada el 15/10 no se numera con una fecha anterior.
+        // Date order: a line already used on 10/15 does not number with an earlier date.
         var order = await Assert.ThrowsAsync<PlatformException>(() => numbers.GetNextNoAsync("INV", day.AddDays(-1)));
         Assert.Contains("on a date before 2026-10-15", order.Message);
         await Assert.ThrowsAsync<PlatformException>(() => numbers.GetNextNoAsync("NOPE"));
@@ -141,12 +141,12 @@ public class NumberSeriesRuntimeTests(PostgresFixture pg) : IClassFixture<Postgr
 
         await using (var rolledBack = await UnitOfWorkScope.BeginAsync(Contexts))
             Assert.Equal("G001", await new NumberSeriesService(rolledBack.Context).GetNextNoAsync("GAP"));
-        // Sin completar el ámbito se revierte: el número vuelve a estar libre.
+        // Without completing the scope it rolls back: the number is free again.
         await using var first = await UnitOfWorkScope.BeginAsync(Contexts);
         Assert.Equal("G001", await new NumberSeriesService(first.Context).GetNextNoAsync("GAP"));
         await first.Context.SaveChangesAsync();
 
-        // Otro usuario espera a que el primero confirme (la línea está bloqueada) y toma el siguiente.
+        // Another user waits for the first to commit (the line is locked) and takes the next one.
         var second = Task.Run(async () =>
         {
             await using var scope = await UnitOfWorkScope.BeginAsync(Contexts);
@@ -177,7 +177,7 @@ public class NumberSeriesRuntimeTests(PostgresFixture pg) : IClassFixture<Postgr
     }
 }
 
-/// <summary>Numeración y configuración de la muestra del CRM en un entorno completo.</summary>
+/// <summary>Numbering and setup of the CRM sample in a full environment.</summary>
 public class NumberSeriesSampleTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]
@@ -193,16 +193,16 @@ public class NumberSeriesSampleTests(PostgresFixture pg) : IClassFixture<Postgre
         var tables = session.ServiceProvider.GetRequiredService<TableService>();
         var accounts = model.Table(typeof(Account));
 
-        // La instalación creó las series y la configuración; los datos de partida llevan número escrito (Manual Nos.).
+        // Installation created the series and the setup; the seed data has explicit numbers (Manual Nos.).
         var setup = (CrmSetup)(await tables.ListAsync(model.Table(typeof(CrmSetup)), new ListQuery())).Items.Single();
         Assert.Equal(("NW-ACC", "NW-OPP", ""), (setup.AccountNos, setup.OpportunityNos, setup.PrimaryKey));
 
-        // Una cuenta nueva sin número toma el siguiente de la serie, también por TableService (la ficha).
+        // A new account without a number takes the series' next one, also through TableService (the card).
         var first = (Account)(await tables.SaveAsync(accounts, new Account { Name = "Adventure Works" }, null)).Entity;
         var second = (Account)(await tables.SaveAsync(accounts, new Account { Name = "Wide World" }, null)).Entity;
         Assert.Equal(("NW-5000", "NW-5001"), (first.No, second.No));
 
-        // Escrita a mano, solo si la serie lo admite.
+        // Entered by hand, only if the series allows it.
         await using (var context = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync())
         {
             await context.Set<NoSeries>().Where(s => s.Code == "NW-ACC").ExecuteUpdateAsync(s => s.SetProperty(x => x.ManualNos, false));
@@ -210,7 +210,7 @@ public class NumberSeriesSampleTests(PostgresFixture pg) : IClassFixture<Postgre
         var manual = await Assert.ThrowsAsync<FieldValidationException>(() => tables.SaveAsync(accounts, new Account { No = "MY-1", Name = "Manual" }, null));
         Assert.Equal(nameof(Account.No), manual.FieldName);
 
-        // Dos filas nuevas en la misma transacción (IDataContext.Add numera al añadir y no chocan).
+        // Two new rows in the same transaction (IDataContext.Add numbers on add and they do not collide).
         await using (var scope = await UnitOfWorkScope.BeginAsync(session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>()))
         {
             scope.Context.Data.Add(new Account { Name = "A" });
@@ -220,7 +220,7 @@ public class NumberSeriesSampleTests(PostgresFixture pg) : IClassFixture<Postgre
         var numbered = (await tables.ListAsync(accounts, new ListQuery { Filters = [new ListFilter(nameof(Account.Name), ListOperator.In, new object[] { "A", "B" })] })).Items.Cast<Account>().Select(a => a.No).Order();
         Assert.Equal(["NW-5002", "NW-5003"], numbered);
 
-        // La acción «New opportunity» ya no compone el número: lo da la serie, y el cierre sale de la configuración.
+        // "New opportunity" does not build the number: the series assigns it; the close date comes from the setup.
         var runner = session.ServiceProvider.GetRequiredService<PageActionRunner>();
         var card = model.FindPage(typeof(AccountCard).FullName!)!;
         var outcome = await runner.RunAsync(card, card.FindAction("NewOpportunity")!, ActionTarget.Rows(accounts, [first.SystemId]));
@@ -228,7 +228,7 @@ public class NumberSeriesSampleTests(PostgresFixture pg) : IClassFixture<Postgre
         var opportunity = (Opportunity)(await tables.ListAsync(model.Table(typeof(Opportunity)), new ListQuery { Filters = [new ListFilter(nameof(Opportunity.AccountNo), ListOperator.Equals, "NW-5000")] })).Items.Single();
         Assert.Equal("OPP-00001", opportunity.No);
 
-        // Sin serie en la configuración, el error que lo explica.
+        // Without a series in the setup, the error that explains it.
         setup.AccountNos = null;
         await tables.SaveAsync(model.Table(typeof(CrmSetup)), setup, (await tables.FindAsync(model.Table(typeof(CrmSetup)), setup.SystemId))!.Version);
         var missing = await Assert.ThrowsAsync<FieldValidationException>(() => tables.SaveAsync(accounts, new Account { Name = "No series" }, null));

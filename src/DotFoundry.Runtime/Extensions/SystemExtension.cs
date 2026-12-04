@@ -1,7 +1,7 @@
 using DotFoundry.Extensions;
 
-// La propia plataforma es una extensión de sistema: sus tablas (paquetes instalados) viven en el esquema «dotfoundry» y pasan
-// por el mismo compilador de metadatos y el mismo sincronizador que las de cualquier extensión.
+// The platform itself is a system extension: its tables (installed packages) live in the "dotfoundry" schema and go
+// through the same metadata compiler and schema synchronizer as any extension's.
 [assembly: Extension(DotFoundry.Runtime.Extensions.SystemExtension.Id, Name = "DotFoundry System", Schema = "dotfoundry")]
 
 namespace DotFoundry.Runtime.Extensions;

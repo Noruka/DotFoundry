@@ -16,20 +16,20 @@ using static DotFoundry.Tests.Support.ApiClient;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Suscripciones a cambios de la API (webhooks) sobre las páginas API de <c>Northwind.Crm</c>: el <i>handshake</i>, lo que ve
-/// cada cliente, los avisos que salen de cada cambio confirmado (y no de los revertidos), reintentos, desactivación y la
-/// defensa contra URLs internas.
+/// Subscriptions to API changes (webhooks) over the <c>Northwind.Crm</c> API pages: the <i>handshake</i>, what each
+/// client sees, the notifications sent for each committed change (not for rolled-back ones), retries, deactivation and
+/// protection against internal URLs.
 /// </summary>
 public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Hook = "https://hooks.test/crm";
 
-    /// <summary>Un receptor de webhooks en memoria: responde el <i>handshake</i> y guarda los avisos.</summary>
+    /// <summary>An in-memory webhook receiver: answers the <i>handshake</i> and stores the notifications.</summary>
     private sealed class Receiver : HttpMessageHandler
     {
         public ConcurrentQueue<(string Url, JsonElement Body)> Notifications { get; } = new();
         public ConcurrentQueue<string> Handshakes { get; } = new();
-        /// <summary>El cuerpo tal como llegó y sus cabeceras de firma (03/12/2026).</summary>
+        /// <summary>The body as it arrived and its signature headers.</summary>
         public ConcurrentQueue<(string Text, string? Timestamp, string? Signature)> Signed { get; } = new();
         public HttpStatusCode NotificationStatus { get; set; } = HttpStatusCode.Accepted;
         public bool EchoToken { get; set; } = true;
@@ -62,7 +62,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     private async Task<Setup> StartAsync(Action<WebhookOptions>? configure = null)
     {
         var receiver = new Receiver();
-        // En segundos enteros: PostgreSQL guarda microsegundos y las horas se comparan tal cual.
+        // Whole seconds: PostgreSQL stores microseconds and the times are compared as is.
         var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
         var options = new WebhookOptions { AllowHttp = true };
         configure?.Invoke(options);
@@ -72,7 +72,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             services.AddHttpClient(WebhookOptions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => receiver);
         }, SampleExtensionsCompilerTests.Assemblies);
         await PlatformServices.StartAsync(provider);
-        // Cada prueba empieza sin suscripciones ni cambios pendientes de otra.
+        // Each test starts without subscriptions or pending changes from another.
         await using (var scope = provider.CreateAsyncScope())
         {
             var registry = scope.ServiceProvider.GetRequiredService<EnvironmentRegistry>();
@@ -130,7 +130,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(404, (await SubscriptionsAsync(setup, "GET", $"subscriptions('{id}')", client: "other")).Status);
         Assert.Equal(404, (await SubscriptionsAsync(setup, "DELETE", $"subscriptions('{id}')", client: "other", ifMatch: "*")).Status);
 
-        // Renovar: otros tres días desde ahora, con la etag que se leyó.
+        // Renew: another three days from now, with the etag that was read.
         setup.Clock.Advance(TimeSpan.FromDays(2));
         var etag = created.Json.GetProperty("@odata.etag").GetString();
         Assert.Equal(428, (await SubscriptionsAsync(setup, "PATCH", $"subscriptions('{id}')", new { clientState = "new" })).Status);
@@ -143,7 +143,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(204, (await SubscriptionsAsync(setup, "DELETE", $"subscriptions('{id}')", ifMatch: renewed.Json.GetProperty("@odata.etag").GetString())).Status);
         Assert.Empty((await SubscriptionsAsync(setup, "GET")).Json.GetProperty("value").EnumerateArray());
 
-        // El recurso también se escribe, con «/api/» delante, o con la dirección completa del entorno.
+        // The resource can also be written with "/api/" in front, or with the environment's full address.
         foreach (var prefix in new[] { "/api/", "api/", "https://host/default/production/api/" })
         {
             var other = await SubscriptionsAsync(setup, "POST", body: new { notificationUrl = Hook, resource = $"{prefix}{Route}/{setup.Company}/accounts" });
@@ -160,7 +160,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         await using var setup = await StartAsync();
 
         static string Target(ApiResponse response) => response.Json.GetProperty("error").GetProperty("target").GetString()!;
-        // Una parte no es un conjunto de primer nivel; la empresa tiene que existir; la ruta, publicarse.
+        // A part is not a top-level entity set; the company must exist; the route must be published.
         var part = await SubscriptionsAsync(setup, "POST", body: new { notificationUrl = Hook, resource = $"{Route}/{setup.Company}/accounts(00000000-0000-0000-0000-000000000001)/contacts" });
         Assert.Equal(400, part.Status);
         Assert.Equal("resource", Target(part));
@@ -168,14 +168,14 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(400, (await SubscriptionsAsync(setup, "POST", body: new { notificationUrl = Hook, resource = $"acme/none/v1.0/{setup.Company}/accounts" })).Status);
         Assert.Equal(400, (await SubscriptionsAsync(setup, "POST", body: new { notificationUrl = Hook, resource = $"{Route}/{setup.Company}/accounts", expirationDateTime = "2030-01-01" })).Status);
 
-        // El receptor tiene que devolver el token.
+        // The receiver must echo the token.
         setup.Receiver.EchoToken = false;
         var handshake = await SubscribeAsync(setup);
         Assert.Equal(400, handshake.Status);
         Assert.Equal("notificationUrl", Target(handshake));
         Assert.Contains("validationToken", handshake.Json.GetProperty("error").GetProperty("message").GetString());
 
-        // Sin client_id no hay suscripciones (solo los clientes M2M); y fuera de subscriptions no hay nada.
+        // Without client_id there are no subscriptions (M2M clients only); and outside subscriptions there is nothing.
         Assert.Equal(403, (await SubscriptionsAsync(setup, "GET", client: "")).Status);
         Assert.Equal(404, (await SubscriptionsAsync(setup, "GET", "things")).Status);
     }
@@ -197,7 +197,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.True(WebhookAddresses.IsPrivate(IPAddress.Parse("192.168.1.10")));
         Assert.True(WebhookAddresses.IsPrivate(IPAddress.Parse("::ffff:172.20.0.5")));
         Assert.True(WebhookAddresses.IsPrivate(IPAddress.Parse("fd00::1")));
-        // IPv4 escondida en NAT64 o 6to4 (03/12/2026, auditoría S-08), y Teredo.
+        // IPv4 hidden in NAT64 or 6to4, and Teredo.
         Assert.True(WebhookAddresses.IsPrivate(IPAddress.Parse("64:ff9b::a9fe:a9fe")));
         Assert.True(WebhookAddresses.IsPrivate(IPAddress.Parse("2002:c0a8:0101::1")));
         Assert.False(WebhookAddresses.IsPrivate(IPAddress.Parse("2002:1432:0201::1")));
@@ -219,15 +219,15 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var createdId = created.Json.GetProperty("id").GetString();
         var existing = (await SendAsync(setup.Provider, "GET", $"{company}/accounts?$filter=number eq 'NW-1000'")).Json.GetProperty("value")[0];
         var existingId = existing.GetProperty("id").GetString();
-        // Dos cambios de la misma fila se funden en un aviso.
+        // Two changes to the same row merge into one notification.
         await SendAsync(setup.Provider, "PATCH", $"{company}/accounts({existingId})", new { city = "Porto" }, "*");
         await SendAsync(setup.Provider, "PATCH", $"{company}/accounts({existingId})", new { city = "Faro" }, "*");
-        // Creada y borrada antes del aviso: nada.
+        // Created and deleted before the notification: nothing.
         var brief = await SendAsync(setup.Provider, "POST", $"{company}/accounts", new { displayName = "Brief Ltd", type = "Prospect" });
         Assert.Equal(204, (await SendAsync(setup.Provider, "DELETE", $"{company}/accounts({brief.Json.GetProperty("id").GetString()})", ifMatch: "*")).Status);
-        // Otra tabla (contactos) no es de esta suscripción.
+        // Another table (contacts) is not part of this subscription.
         await SendAsync(setup.Provider, "POST", $"{company}/accounts({createdId})/contacts", new { displayName = "Not Notified" });
-        // Revertido: un grupo atómico que falla no deja rastro.
+        // Rolled back: a failing atomic group leaves no trace.
         await SendAsync(setup.Provider, "POST", "$batch", new
         {
             requests = new object[]
@@ -241,7 +241,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(1, await setup.DispatchAsync());
         var (url, body) = Assert.Single(setup.Receiver.Notifications);
         Assert.Equal(Hook, url);
-        // Firmado con la clave de la suscripción (auditoría S-08); la clave no se vuelve a leer.
+        // Signed with the subscription's key; the key cannot be read back.
         var (text, timestamp, signature) = Assert.Single(setup.Receiver.Signed);
         Assert.Equal(setup.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(), timestamp);
         Assert.Equal(WebhookSignature.Compute(signingSecret, Encoding.UTF8.GetBytes(text), long.Parse(timestamp!)), signature);
@@ -256,18 +256,18 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             [$"{Route}/{company}/accounts({existingId})"] = "updated",
         }, changes);
 
-        // Nada nuevo: nada que avisar, y la bandeja queda vacía.
+        // Nothing new: nothing to notify, and the outbox stays empty.
         Assert.Equal(0, await setup.DispatchAsync());
         Assert.Single(setup.Receiver.Notifications);
         Assert.Equal(0, await ChangesAsync(setup));
 
-        // Un borrado llega como deleted.
+        // A delete arrives as deleted.
         Assert.Equal(204, (await SendAsync(setup.Provider, "DELETE", $"{company}/accounts({createdId})", ifMatch: "*")).Status);
         Assert.Equal(1, await setup.DispatchAsync());
         var deleted = setup.Receiver.Notifications.Last().Body.GetProperty("value")[0];
         Assert.Equal("deleted", deleted.GetProperty("changeType").GetString());
 
-        // Los avisos escriben la suscripción, pero la etag que guardó el cliente sigue valiendo para borrarla.
+        // Notifications write the subscription, but the etag the client stored is still valid for deleting it.
         Assert.Equal(204, (await SubscriptionsAsync(setup, "DELETE", $"subscriptions('{id}')", ifMatch: subscribed.Json.GetProperty("@odata.etag").GetString())).Status);
     }
 
@@ -301,11 +301,11 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(1, failing.Attempts);
         Assert.Contains("500", failing.LastError);
         Assert.Equal(setup.Clock.GetUtcNow().AddSeconds(30), failing.NextAttemptAt);
-        // Antes de la espera no se vuelve a intentar.
+        // No retry before the wait is over.
         Assert.Equal(0, await setup.DispatchAsync());
         Assert.Single(setup.Receiver.Notifications);
 
-        // Sigue fallando durante más de 36 horas: se desactiva.
+        // Still failing after more than 36 hours: it is deactivated.
         for (var i = 0; i < 40; i++)
         {
             setup.Clock.Advance(TimeSpan.FromHours(1));
@@ -318,7 +318,7 @@ public class ApiWebhookTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         await setup.DispatchAsync();
         Assert.Equal(tries, setup.Receiver.Notifications.Count);
 
-        // Renovar la reactiva (el receptor acaba de responder al handshake).
+        // Renewing reactivates it (the receiver has just answered the handshake).
         setup.Receiver.NotificationStatus = HttpStatusCode.OK;
         var renewed = await SubscriptionsAsync(setup, "PATCH", $"subscriptions('{id}')", new { }, ifMatch: "*");
         Assert.Equal(200, renewed.Status);

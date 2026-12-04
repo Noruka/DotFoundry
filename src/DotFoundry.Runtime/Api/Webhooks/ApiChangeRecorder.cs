@@ -6,18 +6,18 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Api.Webhooks;
 
 /// <summary>
-/// Apunta en <see cref="ApiChange"/> los cambios de las tablas que tienen alguna suscripción activa, dentro de la misma
-/// transacción que los produce (lo llama <c>EventDispatcher.AfterSaveAsync</c>): un cambio revertido nunca se avisa y uno
-/// confirmado nunca se pierde. Sin suscripciones no escribe nada. Las tablas suscritas de cada entorno se guardan en memoria
-/// unos segundos; <see cref="Invalidate"/> las olvida al crear o borrar una suscripción en esta instancia (las demás
-/// instancias del host las releen al caducar).
+/// Records in <see cref="ApiChange"/> the changes to tables that have an active subscription, inside the same transaction
+/// that produces them (called by <c>EventDispatcher.AfterSaveAsync</c>): a rolled-back change is never notified and a
+/// committed one is never lost. Without subscriptions it writes nothing. Each environment's subscribed tables are cached
+/// for a few seconds; <see cref="Invalidate"/> clears them when a subscription is created or deleted on this instance
+/// (other host instances reload them when the cache expires).
 /// </summary>
 public sealed class ApiChangeRecorder(TimeProvider time)
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(15);
     private readonly ConcurrentDictionary<string, (HashSet<string> Tables, DateTimeOffset LoadedAt)> _subscribed = new(StringComparer.Ordinal);
 
-    /// <summary>Olvida las tablas suscritas de la base de datos de un entorno.</summary>
+    /// <summary>Forgets the subscribed tables of an environment's database.</summary>
     public void Invalidate(string database) => _subscribed.TryRemove(database, out _);
 
     public async Task RecordAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, CancellationToken cancellationToken)
@@ -42,14 +42,14 @@ public sealed class ApiChangeRecorder(TimeProvider time)
             if (change.Entity is ApiChange or ApiSubscription) continue;
             var table = model.FindTable(change.Entity.GetType());
             if (table is null) continue;
-            // Un cambio en la fila de una extensión de tabla es un cambio de la fila que extiende (misma SystemId).
+            // A change in a table extension row is a change to the row it extends (same SystemId).
             var target = table.Extends ?? table;
             if (!cached.Tables.Contains(target.QualifiedName)) continue;
             var type = (change.State, table.Extends) switch
             {
                 (EntityState.Deleted, null) => ApiChangeType.Deleted,
                 (EntityState.Added, null) => ApiChangeType.Created,
-                (EntityState.Deleted, _) => (ApiChangeType?)null,  // la base también se borra (o se quitó solo la extensión: no se ve en la API)
+                (EntityState.Deleted, _) => (ApiChangeType?)null,  // the base row is deleted too (or only the extension was removed: not visible in the API)
                 _ => ApiChangeType.Updated,
             };
             if (type is null) continue;

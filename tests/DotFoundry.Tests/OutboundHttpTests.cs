@@ -8,10 +8,10 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Llamadas salientes de las extensiones (03/12/2026, punto 3.4 del repaso): solo a los hosts declarados y por HTTPS.</summary>
+/// <summary>Outbound calls from extensions: only to declared hosts and over HTTPS.</summary>
 public class OutboundHttpTests
 {
-    /// <summary>El servidor de mentira: contesta 200 a todo y cuenta las llamadas que le llegan.</summary>
+    /// <summary>The fake server: answers 200 to everything and counts the calls it receives.</summary>
     private sealed class Echo : HttpMessageHandler
     {
         public int Calls;

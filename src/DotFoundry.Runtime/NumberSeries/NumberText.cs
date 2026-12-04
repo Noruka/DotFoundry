@@ -5,14 +5,14 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.NumberSeries;
 
 /// <summary>
-/// Aritmética de los números de una serie: el número es el último tramo de dígitos del texto
-/// («INV-2026-0009» → 0009), que se incrementa conservando el prefijo, el sufijo y el ancho («INV-2026-0010»; «A99» → «A100»).
+/// Number series arithmetic: the number is the last run of digits in the text ("INV-2026-0009" → 0009), incremented
+/// keeping prefix, suffix and width ("INV-2026-0010"; "A99" → "A100").
 /// </summary>
 public static class NumberText
 {
     public static bool HasNumber(string text) => text.Any(char.IsAsciiDigit);
 
-    /// <summary>El texto con su último tramo de dígitos aumentado en <paramref name="by"/>.</summary>
+    /// <summary>The text with its last run of digits increased by <paramref name="by"/>.</summary>
     public static string Increment(string text, int by)
     {
         var (start, length) = LastNumber(text) ?? throw new PlatformException(T("{0} does not contain a number to increment.", text));
@@ -21,7 +21,7 @@ public static class NumberText
         return string.Concat(text.AsSpan(0, start), digits, text.AsSpan(start + length));
     }
 
-    /// <summary>Compara dos números de la misma serie por su valor (con el mismo prefijo, «A9» &lt; «A10»); si no, como texto.</summary>
+    /// <summary>Compares two numbers of the same series by value (with the same prefix, "A9" &lt; "A10"); otherwise as text.</summary>
     public static int Compare(string a, string b)
     {
         if (LastNumber(a) is { } x && LastNumber(b) is { } y && a[..x.Start] == b[..y.Start])

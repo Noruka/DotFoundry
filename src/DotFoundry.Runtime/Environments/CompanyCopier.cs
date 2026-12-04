@@ -17,14 +17,14 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Environments;
 
 /// <summary>
-/// «Copy company» (20/11/2026): crea una empresa con todos los datos de otra del mismo entorno.
-/// <see cref="StartAsync"/> registra la empresa nueva en estado <see cref="CompanyStatus.Copying"/> y encola la copia en la
-/// cola <c>environments</c>; <see cref="CopyAsync"/> la hace en una sola transacción, con una sentencia
-/// <c>insert … select</c> por tabla por empresa (las de <c>CopyWithCompany = false</c> no), en orden de dependencias. Cada fila
-/// copiada recibe un <c>SystemId</c> nuevo y toda columna <c>uuid</c> que apuntaba a una fila copiada (una relación a
-/// <c>SystemId</c>, una extensión de tabla, un adjunto, un campo <c>[Media]</c>) apunta a la copia. Los archivos se copian
-/// como objetos nuevos del almacenamiento. Los pasos de instalación por empresa no se ejecutan (los datos ya vienen
-/// copiados); se publica <see cref="CompanyCopied"/> para que una extensión ajuste lo suyo.
+/// "Copy company": creates a company with all the data of another one in the same environment.
+/// <see cref="StartAsync"/> registers the new company as <see cref="CompanyStatus.Copying"/> and queues the copy on the
+/// <c>environments</c> queue; <see cref="CopyAsync"/> performs it in a single transaction, with one
+/// <c>insert … select</c> per per-company table (except those with <c>CopyWithCompany = false</c>), in dependency order.
+/// Each copied row gets a new <c>SystemId</c> and every <c>uuid</c> column that pointed to a copied row (a relation to
+/// <c>SystemId</c>, a table extension, an attachment, a <c>[Media]</c> field) points to the copy. Files are copied as new
+/// storage objects. Per-company install steps do not run (the data is already copied); <see cref="CompanyCopied"/> is
+/// published so an extension can adjust its own data.
 /// </summary>
 public sealed class CompanyCopier(
     IDbContextFactory<PlatformDbContext> factory,
@@ -38,8 +38,8 @@ public sealed class CompanyCopier(
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
     /// <summary>
-    /// Registra <paramref name="target"/> como copia de <paramref name="source"/> y encola la copia (sin cola de trabajos, la
-    /// hace al momento). Hace falta el permiso de crear empresas.
+    /// Registers <paramref name="target"/> as a copy of <paramref name="source"/> and queues the copy (without a job queue,
+    /// copies right away). Requires the permission to create companies.
     /// </summary>
     public async Task<Company> StartAsync(string source, string target, string? displayName, CancellationToken cancellationToken = default)
     {
@@ -78,8 +78,8 @@ public sealed class CompanyCopier(
     }
 
     /// <summary>
-    /// Copia los datos y deja la empresa <see cref="CompanyStatus.Active"/>; si algo falla no queda nada copiado y la empresa
-    /// queda <see cref="CompanyStatus.Failed"/> con el error. Corre en el entorno de la sesión (el trabajo lo fija).
+    /// Copies the data and leaves the company <see cref="CompanyStatus.Active"/>; if anything fails nothing is copied and the
+    /// company is left <see cref="CompanyStatus.Failed"/> with the error. Runs in the session's environment (set by the job).
     /// </summary>
     public async Task CopyAsync(string source, string target, CancellationToken cancellationToken = default)
     {
@@ -103,12 +103,12 @@ public sealed class CompanyCopier(
             .SetProperty(c => c.StatusMessage, message), CancellationToken.None);
     }
 
-    /// <summary>Las tablas que copia «Copy company», en orden: cada una después de las que referencia (las compañeras, tras su tabla).</summary>
+    /// <summary>The tables "Copy company" copies, in order: each after the ones it references (companions after their table).</summary>
     public static IReadOnlyList<TableMetadata> TablesToCopy(MetadataModel model) => InDependencyOrder(model, t => t.CopyWithCompany);
 
     /// <summary>
-    /// Las tablas por empresa (y sus compañeras) que cumplen <paramref name="include"/>, cada una después de las que
-    /// referencia: el orden para copiar; al revés, el orden para borrar (<see cref="CompanyService.DeleteAsync"/>).
+    /// The per-company tables (and their companions) that satisfy <paramref name="include"/>, each after the ones it
+    /// references: the copy order; reversed, the delete order (<see cref="CompanyService.DeleteAsync"/>).
     /// </summary>
     public static IReadOnlyList<TableMetadata> InDependencyOrder(MetadataModel model, Func<TableMetadata, bool> include)
     {
@@ -123,12 +123,12 @@ public sealed class CompanyCopier(
         var visiting = new HashSet<TableMetadata>();
         void Visit(TableMetadata table)
         {
-            if (ordered.Contains(table) || !visiting.Add(table)) return; // un ciclo se copia en el orden en que llega
+            if (ordered.Contains(table) || !visiting.Add(table)) return; // a cycle is copied in arrival order
             if (table.Extends is { } extended && set.Contains(extended)) Visit(extended);
-            // Las relaciones de sus compañeras cuentan como suyas: la compañera se borra en cascada con la fila base, así que la
-            // base tiene que ir después (al copiar) y antes (al borrar) de lo que la compañera referencia.
+            // Companion relations count as the base table's: the companion is cascade-deleted with the base row, so the base must
+            // come after (when copying) and before (when deleting) whatever the companion references.
             var fields = table.Fields.Concat(table.Extensions.Where(set.Contains).SelectMany(e => e.Fields));
-            // También las relaciones condicionales (03/12/2026): sin clave foránea, pero el orden mantiene las referencias.
+            // Conditional relations too: no foreign key, but the order keeps references valid.
             foreach (var related in fields.SelectMany(f => f.Relations).Select(r => r.Table).Distinct())
                 if (set.Contains(related) && related != table && related.Extends != table) Visit(related);
             ordered.Add(table);
@@ -149,10 +149,10 @@ public sealed class CompanyCopier(
         var model = context.Metadata;
         var tables = TablesToCopy(model);
         var files = model.FindTable(typeof(StoredFile));
-        // Los archivos de tablas que no se copian (la bandeja de informes) se quedan: su fila no tendría a quién pertenecer.
+        // Files of tables that are not copied (the report inbox) stay: their row would have no owner.
         var skipped = model.Tables.Where(t => t.DataPerCompany && !t.CopyWithCompany).Select(t => t.QualifiedName).ToList();
 
-#pragma warning disable EF1002 // esquemas, tablas y columnas salen de los metadatos y de la base, entre comillas; los valores van como parámetros
+#pragma warning disable EF1002 // schemas, tables and columns come from metadata and the database, quoted; values are parameters
         await context.Database.ExecuteSqlRawAsync($"create temp table {Strip(MapTable)} (old uuid primary key, new uuid not null) on commit drop", cancellationToken);
         foreach (var table in tables.Where(t => t.Extends is null))
             await context.Database.ExecuteSqlRawAsync(
@@ -180,7 +180,7 @@ public sealed class CompanyCopier(
         await CopyInstallStateAsync(context, source, target, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
-        // El evento de la copia, en su misma transacción y ya en la empresa nueva.
+        // The copy event, in the same transaction and already in the new company.
         context.CurrentCompany = target;
         await using (var execution = ExtensionExecution.Begin(context, services, session.Current.Services))
             await services.GetRequiredService<EventDispatcher>().PublishAsync(new CompanyCopied(source, target), cancellationToken);
@@ -189,8 +189,8 @@ public sealed class CompanyCopier(
     }
 
     /// <summary>
-    /// Copia cada archivo de la empresa con su id nuevo (el del mapa). Un objeto que falta se salta: la fila copiada queda
-    /// como la original, sin contenido. Si la transacción no se confirma, la limpieza recoge los objetos copiados.
+    /// Copies each company file under its new id (from the map). A missing object is skipped: the copied row stays like the
+    /// original, without content. If the transaction does not commit, the cleanup collects the copied objects.
     /// </summary>
     private async Task<int> CopyFilesAsync(PlatformDbContext context, TableMetadata? files, string source, CancellationToken cancellationToken)
     {
@@ -223,8 +223,8 @@ public sealed class CompanyCopier(
     }
 
     /// <summary>
-    /// Las extensiones ya están instaladas en la empresa nueva (sus datos vienen copiados): se apunta como en la de origen, y
-    /// sus etiquetas de upgrade por empresa se copian, para que el ciclo de vida no vuelva a instalar ni a actualizar.
+    /// Extensions are already installed in the new company (their data is copied): it is recorded as in the source company,
+    /// and its per-company upgrade tags are copied so the lifecycle neither installs nor upgrades again.
     /// </summary>
     private static async Task CopyInstallStateAsync(PlatformDbContext context, string source, string target, CancellationToken cancellationToken)
     {
@@ -241,7 +241,7 @@ public sealed class CompanyCopier(
 
     private sealed record Column(string Name, bool IsUuid);
 
-    /// <summary>Las columnas de la tabla en la base (también las de campos ya quitados del código), menos las generadas siempre.</summary>
+    /// <summary>The table's columns in the database (including those of fields already removed from code), except always-generated ones.</summary>
     private static async Task<List<Column>> ColumnsAsync(PlatformDbContext context, TableMetadata table, CancellationToken cancellationToken)
     {
         var columns = new List<Column>();
@@ -280,7 +280,7 @@ public sealed class CompanyCopier(
     private static string Strip(string table) => table["pg_temp.".Length..];
 }
 
-/// <summary>La copia de empresas en la cola <c>environments</c>: abre un ámbito en el entorno y copia.</summary>
+/// <summary>Company copy on the <c>environments</c> queue: opens a scope in the environment and copies.</summary>
 public sealed class CompanyJobs(EnvironmentRegistry registry, IServiceScopeFactory scopes)
 {
     [Queue(EnvironmentJobs.Queue), AutomaticRetry(Attempts = 0)]

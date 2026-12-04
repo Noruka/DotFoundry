@@ -1,4 +1,4 @@
-#pragma warning disable EF1001 // EntityQueryProvider es API interna de EF Core, pero pública y pensada para extenderse.
+#pragma warning disable EF1001 // EntityQueryProvider is EF Core internal API, but public and designed to be extended.
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -9,16 +9,16 @@ using Microsoft.EntityFrameworkCore.Query.Internal;
 namespace DotFoundry.Data;
 
 /// <summary>
-/// Proveedor de consultas de <see cref="DataContext"/>: antes de ejecutar una consulta, si el contexto tiene cambios sin
-/// escribir, los guarda (<c>SaveChanges</c> dentro de la transacción de la unidad de trabajo) para que la consulta los vea.
-/// Así una acción puede añadir filas y consultarlas, o cambiar un estado y contar por él, sin llamar a
-/// <c>SaveChangesAsync</c> entre medias (Shiruka, 15/10/2026: «un middleware para guardar los cambios pendientes»). No guarda
-/// mientras el propio guardado está en marcha (un gancho o un suscriptor que consulta): ahí la consulta ve la base tal cual.
-/// Es un <see cref="EntityQueryProvider"/>, así que <c>AsNoTracking</c>, <c>Include</c> y los métodos asíncronos de EF Core siguen funcionando.
+/// Query provider of <see cref="DataContext"/>: before running a query, if the context has unwritten changes, it
+/// saves them (<c>SaveChanges</c> inside the unit of work's transaction) so the query sees them.
+/// This way an action can add rows and query them, or change a status and count by it, without calling
+/// <c>SaveChangesAsync</c> in between. It does not save
+/// while the save itself is in progress (a hook or a subscriber that queries): then the query sees the database as is.
+/// It is an <see cref="EntityQueryProvider"/>, so <c>AsNoTracking</c>, <c>Include</c> and EF Core's async methods keep working.
 /// </summary>
 public sealed class PendingChangesQueryProvider(PlatformDbContext context) : EntityQueryProvider(context.GetService<IQueryCompiler>()), DotFoundry.Linq.IAsyncQueryExecutor
 {
-    // Los operadores asíncronos del SDK (DotFoundry.Linq.AsyncQueryable) llegan por aquí, con lo pendiente guardado antes.
+    // The SDK async operators (DotFoundry.Linq.AsyncQueryable) come through here, with pending changes saved first.
     Task<TResult> DotFoundry.Linq.IAsyncQueryExecutor.ExecuteValueAsync<TResult>(Expression expression, CancellationToken cancellationToken)
         => ExecuteAsync<Task<TResult>>(expression, cancellationToken);
 

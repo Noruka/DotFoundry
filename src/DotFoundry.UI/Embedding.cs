@@ -6,10 +6,10 @@ using DotFoundry.UI.Services;
 namespace DotFoundry.UI;
 
 /// <summary>
-/// Cabeceras de las páginas incrustadas (13/11/2026, <c>/{tenant}/{entorno}/embed/{página}</c>): solo las pueden meter en un
-/// iframe la propia aplicación y los orígenes de <c>DotFoundry:Embedding:AllowedOrigins</c> (<c>frame-ancestors</c>; se quita el
-/// <c>X-Frame-Options</c> que pone la protección antifalsificación), el token de la dirección no sale en el
-/// <c>Referer</c> y la respuesta no se guarda en caché.
+/// Headers for embedded pages (<c>/{tenant}/{environment}/embed/{page}</c>): only the application itself and the origins
+/// in <c>DotFoundry:Embedding:AllowedOrigins</c> can put them in an iframe (<c>frame-ancestors</c>; the
+/// <c>X-Frame-Options</c> set by antiforgery protection is removed), the token in the URL does not leak through
+/// <c>Referer</c>, and the response is not cached.
 /// </summary>
 public static class Embedding
 {

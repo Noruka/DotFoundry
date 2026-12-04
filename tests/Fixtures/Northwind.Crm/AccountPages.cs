@@ -59,9 +59,9 @@ public class AccountList : ListPage<Account>
     }
 }
 
-// Inserción diferida (DelayedInsert): la cuenta nueva no se numera ni se inserta al escribir el primer campo, sino al salir
-// de la ficha o al añadir su primer contacto. Incrustable (13/11/2026): otra
-// aplicación la abre de solo lectura con el enlace que da la acción embedLink de la API.
+// DelayedInsert: a new account is numbered and inserted when the user leaves the card or adds its first contact, not
+// when the first field is typed. Embeddable: another application opens it read-only with the link from the API's
+// embedLink action.
 [Page(DelayedInsert = true, Access = PageAccess.Embedded), Caption("Account Card")]
 [PageReport(typeof(SalesPipelineReport), Promoted = true)]
 public class AccountCard : CardPage<Account>
@@ -111,16 +111,15 @@ public class AccountCard : CardPage<Account>
         card.Part<AccountOpportunitiesPart>().Caption("Opportunities").Link<Opportunity>(o => o.AccountNo, a => a.No);
         card.Part<AccountActivitiesPart>().Caption("Activities").Link<Activity>(x => x.AccountNo, a => a.No);
         card.FactBox<AccountStatisticsFactBox>();
-        // Sigue al contacto elegido en la subpágina de contactos (FromPart, 25/11/2026); sin fila elegida, lo pide.
+        // Follows the contact selected in the contacts part; with no row selected it prompts for one.
         card.FactBox<ContactDetailsFactBox>().Caption("Selected contact").FromPart<AccountContactsPart>();
-        // Los últimos cambios de la cuenta en un FactBox (registro de cambios, 20/11/2026).
         card.ChangeLog();
     }
 
     [PageAction("New opportunity", Icon = "circle-plus", Promoted = true, Permission = "northwind_crm.opportunity:Insert")]
     public async Task NewOpportunity(Account account, ActionContext<Account> context)
     {
-        // El número lo da la serie «Opportunity Nos.» al añadir; los meses hasta el cierre, la configuración del CRM.
+        // The "Opportunity Nos." series assigns the number on insert; the months to close come from the CRM setup.
         var setup = await context.Data.SetupAsync<CrmSetup>();
         var opportunity = new Opportunity
         {
@@ -134,8 +133,8 @@ public class AccountCard : CardPage<Account>
     }
 
     /// <summary>
-    /// Encola un correo de bienvenida a la cuenta en el buzón de la configuración del CRM (03/12/2026) y lo apunta en las
-    /// actividades. Va en la transacción de la acción: si algo falla, ni correo ni actividad.
+    /// Queues a welcome email to the account from the CRM setup's email account and logs it as an activity. Both run in
+    /// the action's transaction: if anything fails, neither the email nor the activity is kept.
     /// </summary>
     [PageAction("Send welcome email", Icon = "mail", Promoted = true, Enabled = nameof(HasEmail), Permission = "Modify",
         Tooltip = "Queues a welcome email to the account; the email outbox sends it.")]
@@ -164,7 +163,7 @@ public class AccountCard : CardPage<Account>
     }
 }
 
-/// <summary>Los datos de contacto de una persona, para el panel derecho de la ficha de cuenta (sigue al contacto elegido).</summary>
+/// <summary>A person's contact details for the account card's FactBox pane (follows the selected contact).</summary>
 [Page, Caption("Contact Details")]
 public class ContactDetailsFactBox : FactBoxPage<Contact>
 {
@@ -195,7 +194,7 @@ public class AccountStatisticsFactBox : FactBoxPage<Account>
     }
 }
 
-/// <summary>La jerarquía de cuentas (grupos, filiales) como árbol: un diagrama con <c>Parent</c> sobre la propia tabla.</summary>
+/// <summary>Account hierarchy (groups, subsidiaries) as a tree: a diagram with <c>Parent</c> on the same table.</summary>
 [Page(UsageCategory.ReportsAndAnalysis, Access = PageAccess.Embedded), Caption("Account Hierarchy")]
 public class AccountHierarchy : DiagramPage<Account>
 {
@@ -217,7 +216,7 @@ public class AccountHierarchy : DiagramPage<Account>
     }
 }
 
-/// <summary>La configuración del CRM (<c>/crm-setup</c>): siempre su única fila, sin New ni Delete.</summary>
+/// <summary>CRM setup (<c>/crm-setup</c>): always its single row, with no New or Delete.</summary>
 [Page(UsageCategory.Administration), Caption("CRM Setup")]
 public class CrmSetupPage : SetupPage<CrmSetup>
 {
@@ -232,7 +231,7 @@ public class CrmSetupPage : SetupPage<CrmSetup>
         card.Group("Email", g => g.Field(s => s.EmailAccount).Help("The email account the CRM writes from. Empty: the default account of the environment."));
     }
 
-    /// <summary>El asistente con los mismos valores, paso a paso (03/12/2026).</summary>
+    /// <summary>The wizard with the same values, step by step.</summary>
     [PageAction("Setup wizard", Icon = "wand-sparkles", Promoted = true, Area = ActionArea.Navigation)]
     public void OpenWizard(ActionContext<CrmSetup> context) => context.Open<CrmSetupWizard>();
 }

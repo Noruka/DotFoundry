@@ -7,9 +7,10 @@
 @inject DialogService Dialogs
 
 @*
-    FactBox «Attachments» (15/10/2026): los adjuntos del registro con
-    su descarga, el borrado y una zona para subir más. Pulsar un nombre abre el visor (13/11/2026) en un BbSheet ancho. Leerlos exige poder leer la tabla; adjuntar y borrar, modificarla.
-    La descarga es un enlace con «download» (el router de Blazor no lo intercepta) a /files/{id}.
+    "Attachments" FactBox: the record's attachments with download, delete and a drop zone to upload more. Clicking a
+    name opens the viewer in a wide BbSheet. Reading requires read permission on the table; attaching and deleting
+    require modify permission.
+    Download is a link with "download" (so the Blazor router does not intercept it) to /files/{id}.
 *@
 <div class="flex flex-col gap-3" data-attachments>
     @if (_items is { Count: > 0 })
@@ -23,7 +24,7 @@
                     </BbItemMedia>
                     <BbItemContent>
                         <BbItemTitle Class="line-clamp-1 break-all">
-                            @* Pulsar el nombre abre el visor (13/11/2026), con anterior y siguiente para recorrer los adjuntos. *@
+                            @* Clicking the name opens the viewer, with previous/next to step through the attachments. *@
                             <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 text-start" OnClick="@(() => _viewing = file.Id)" data-action="preview-attachment">@file.FileName</BbButton>
                         </BbItemTitle>
                         <BbItemDescription>@FieldDisplay.Size(file.Size) · @file.CreatedAt.ToLocalTime().ToString("g")</BbItemDescription>
@@ -102,7 +103,7 @@
 
     private StoredFileInfo? Viewing => _viewing is { } id ? _items?.FirstOrDefault(f => f.Id == id) : null;
 
-    /// <summary>El adjunto anterior o siguiente en el visor, dando la vuelta.</summary>
+    /// <summary>The previous or next attachment in the viewer, wrapping around.</summary>
     private void Step(int delta)
     {
         if (_items is not { Count: > 0 } || _viewing is not { } id) return;
@@ -110,9 +111,9 @@
         _viewing = _items[((index + delta) % _items.Count + _items.Count) % _items.Count].Id;
     }
 
-    /// <summary>La tabla de la página (la del registro).</summary>
+    /// <summary>The page's table (the record's).</summary>
     [Parameter, EditorRequired] public TableMetadata Table { get; set; } = null!;
-    /// <summary>El registro, ya guardado.</summary>
+    /// <summary>The record, already saved.</summary>
     [Parameter, EditorRequired] public TableEntity Record { get; set; } = null!;
 
     protected override async Task OnParametersSetAsync()
@@ -156,7 +157,7 @@
         }
         finally
         {
-            _files = null; // la zona vuelve a quedar vacía: lo adjuntado se ve en la lista
+            _files = null; // clear the drop zone: the attached files show in the list
             _busy = false;
             await LoadAsync();
         }

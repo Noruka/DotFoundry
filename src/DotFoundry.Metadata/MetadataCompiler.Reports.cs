@@ -7,13 +7,13 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Metadata;
 
-/// <summary>Los informes (13/11/2026): dataset, opciones, diseños y su colocación en páginas. Códigos <c>DF0250</c>–<c>DF0256</c>.</summary>
+/// <summary>Reports: dataset, options, layouts and their placement on pages. Codes <c>DF0250</c>–<c>DF0256</c>.</summary>
 public static partial class MetadataCompiler
 {
     [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,49}$")]
     private static partial Regex ReportName();
 
-    /// <summary>Los caracteres que Excel no admite en el nombre de una hoja.</summary>
+    /// <summary>Characters Excel does not allow in a sheet name.</summary>
     private static readonly char[] SheetForbidden = ['[', ']', ':', '*', '?', '/', '\\'];
 
     private static IEnumerable<Type> ReportTypes(Assembly assembly) =>
@@ -118,7 +118,7 @@ public static partial class MetadataCompiler
 
         item.RequestFilters = [.. layout.RequestFilters.Select(f => ReportField(reportType, table, f, "RequestFilters", errors)).OfType<FieldMetadata>()];
         var order = layout.OrderBy.Select(o => (Field: ReportField(reportType, table, o.Field, "OrderBy", errors), o.Descending)).Where(o => o.Field is not null).Select(o => (o.Field!, o.Descending)).ToList();
-        // Siempre termina en la clave: el orden es estable y la lectura por lotes no repite ni salta filas.
+        // Always ends with the key: the order is stable and batched reading neither repeats nor skips rows.
         foreach (var key in table.BusinessKey.Where(k => order.All(o => o.Item1 != k)))
             order.Add((key, false));
         item.OrderBy = order;
@@ -145,7 +145,7 @@ public static partial class MetadataCompiler
         return item;
     }
 
-    /// <summary>Un campo de la tabla del nivel elegido con una expresión; si no lo es (o no se puede filtrar ni ordenar), <c>DF0254</c>.</summary>
+    /// <summary>A field of the chosen level's table with an expression; if it is not one (or cannot be filtered or sorted), <c>DF0254</c>.</summary>
     private static FieldMetadata? ReportField(Type reportType, TableMetadata table, LambdaExpression selector, string what, List<MetadataError> errors)
     {
         var body = selector.Body is UnaryExpression { NodeType: ExpressionType.Convert } unary ? unary.Operand : selector.Body;
@@ -159,8 +159,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// El enlace de un nivel con su padre: igualdades entre un campo del hijo y uno del padre unidas con <c>&amp;&amp;</c>. El campo
-    /// del hijo se filtra en SQL, así que es una columna; el del padre se lee de la fila ya cargada.
+    /// The link between a level and its parent: equalities between a child field and a parent field joined with <c>&amp;&amp;</c>. The
+    /// child field is filtered in SQL, so it is a column; the parent field is read from the already loaded row.
     /// </summary>
     private static IReadOnlyList<(FieldMetadata, FieldMetadata)> ReportLink(Type reportType, LambdaExpression link, TableMetadata parent, TableMetadata child, List<MetadataError> errors)
     {
@@ -328,7 +328,7 @@ public static partial class MetadataCompiler
         return type == typeof(byte) || type == typeof(short) || type == typeof(int) || type == typeof(long) || type == typeof(float) || type == typeof(double) || type == typeof(decimal);
     }
 
-    /// <summary>Los informes que una página coloca con <see cref="PageReportAttribute"/>.</summary>
+    /// <summary>The reports a page places with <see cref="PageReportAttribute"/>.</summary>
     private static List<PageMetadata> CompilePageReports(List<PageMetadata> pages, IReadOnlyList<ReportMetadata> reports, List<MetadataError> errors)
     {
         var byType = reports.ToDictionary(r => r.ClrType);

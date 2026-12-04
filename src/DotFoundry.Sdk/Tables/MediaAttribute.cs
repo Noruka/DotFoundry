@@ -1,11 +1,10 @@
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Campo que guarda un archivo del almacenamiento del entorno (15/10/2026): la
-/// columna es un <c>Guid?</c> con el identificador del archivo (<see cref="Files.IFileStorage"/>) y los bytes viven en el
-/// almacenamiento (disco local o S3), no en la fila. La ficha lo edita con el control <c>File</c> (por defecto) o
-/// <c>Image</c>; la lista y los FactBoxes enlazan la descarga. Un archivo que ya no referencia ningún campo lo borra la
-/// limpieza diaria. En otro tipo es el error <c>DF0085</c>.
+/// Field that stores a file from the environment's storage: the column is a <c>Guid?</c> with the file identifier
+/// (<see cref="Files.IFileStorage"/>) and the bytes live in storage (local disk or S3), not in the row. The card edits it
+/// with the <c>File</c> control (default) or <c>Image</c>; lists and FactBoxes link to the download. A file no longer
+/// referenced by any field is deleted by the daily cleanup. On another type it is error <c>DF0085</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class MediaAttribute : Attribute;

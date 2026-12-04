@@ -10,18 +10,18 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// Calcula los campos computed de memoria (<c>Value</c>, <c>ValueAsync</c>, <c>Batch</c>; 03/12/2026, punto 2.1 del repaso) de
-/// las filas ya leídas, en el orden en que la tabla los define. Corre como código de extensión (<see cref="ExtensionExecution"/>,
-/// con los permisos de quien actúa) en la transacción en curso del servicio de tabla o en una unidad de trabajo que nunca se
-/// confirma: lo que el código cambie se revierte. En una lista, un campo que falla se queda con su valor por defecto y el
-/// error vuelve como aviso; desde el código (<see cref="IDataContext.CalcFieldsAsync{TEntity}(TEntity, System.Linq.Expressions.Expression{Func{TEntity, object}}[])"/>) lanza.
+/// Computes the in-memory computed fields (<c>Value</c>, <c>ValueAsync</c>, <c>Batch</c>) of rows already read, in the
+/// order the table defines them. Runs as extension code (<see cref="ExtensionExecution"/>, with the acting user's
+/// permissions) in the table service's current transaction or in a unit of work that is never committed, so anything the
+/// code changes is rolled back. On a list, a failing field keeps its default value and the error comes back as a warning;
+/// from code (<see cref="IDataContext.CalcFieldsAsync{TEntity}(TEntity, System.Linq.Expressions.Expression{Func{TEntity, object}}[])"/>) it throws.
 /// </summary>
 public sealed class ComputedFieldsRunner(IDbContextFactory<PlatformDbContext> factory, ICurrentUser user, TimeProvider time,
     IServiceProvider? services = null, Environments.EnvironmentAccessor? session = null, ILogger<ComputedFieldsRunner>? log = null)
 {
     /// <summary>
-    /// Los computed de memoria de <paramref name="table"/> que admite <paramref name="include"/> para <paramref name="rows"/>; devuelve
-    /// un aviso por campo que falló (ya registrado en el log).
+    /// The in-memory computed fields of <paramref name="table"/> accepted by <paramref name="include"/> for
+    /// <paramref name="rows"/>; returns one warning per failed field (already logged).
     /// </summary>
     public async Task<IReadOnlyList<string>> ApplyAsync(TableMetadata table, IReadOnlyList<TableEntity> rows, Func<FieldMetadata, bool>? include = null, CancellationToken cancellationToken = default)
     {
@@ -37,7 +37,7 @@ public sealed class ComputedFieldsRunner(IDbContextFactory<PlatformDbContext> fa
             await using var scope = shared is null ? await UnitOfWorkScope.BeginAsync(factory, cancellationToken) : null;
             await using var execution = ExtensionExecution.Begin(shared ?? scope!.Context, services ?? ExtensionExecution.EmptyHost, session?.Current.Services);
             failures = await EvaluateAsync(execution, user, time.GetUtcNow(), table, fields, rows, throwOnError: false, cancellationToken);
-            // Sin CompleteAsync: el ámbito propio se revierte al cerrarse.
+            // No CompleteAsync: the scope rolls back when disposed.
         }
         foreach (var (field, error) in failures)
             log?.LogWarning(error, "Computed field {Table}.{Field} failed", table.ClrType.Name, field.Property.Name);
@@ -45,8 +45,8 @@ public sealed class ComputedFieldsRunner(IDbContextFactory<PlatformDbContext> fa
     }
 
     /// <summary>
-    /// Vuelve a calcular los computed <c>Value</c> de una fila en memoria (la ficha, después de aceptar un campo): no leen datos,
-    /// así que siguen al momento a lo que se escribe. Uno que falla se queda con su valor por defecto.
+    /// Recomputes the <c>Value</c> computed fields of an in-memory row (the card, after a field is accepted): they read no
+    /// data, so they track edits immediately. A failing one keeps its default value.
     /// </summary>
     public static void ApplyValues(TableMetadata table, TableEntity entity)
         => ApplyValues([.. table.MemoryComputedFields.Where(f => f.Computed!.Kind == ComputedKind.Value)], [entity]);
@@ -69,7 +69,7 @@ public sealed class ComputedFieldsRunner(IDbContextFactory<PlatformDbContext> fa
 
     /// <summary>
     /// <see cref="IDataContext.CalcFieldsAsync{TEntity}(IReadOnlyList{TEntity}, System.Linq.Expressions.Expression{Func{TEntity, object}}[])"/>:
-    /// en la ejecución en curso sobre el contexto (o una nueva sin servicios de extensión), y lanza si algo falla.
+    /// in the current execution over the context (or a new one without extension services); throws if anything fails.
     /// </summary>
     public static async Task EvaluateInAsync(PlatformDbContext context, TableMetadata table, IReadOnlyList<TableEntity> rows, IReadOnlyList<FieldMetadata> fields, CancellationToken cancellationToken)
     {
@@ -86,7 +86,7 @@ public sealed class ComputedFieldsRunner(IDbContextFactory<PlatformDbContext> fa
     {
         var failures = new List<(FieldMetadata, Exception)>();
         var context = new RecordContext(execution.Data, user, now, cancellationToken);
-        // El cálculo es código de la extensión de la tabla: lee con los permisos de quien actúa más los indirectos que declara.
+        // The calculation is code of the table's extension: it reads with the acting user's permissions plus its declared indirect ones.
         using var frame = execution.EnterCode(table.ClrType);
         foreach (var field in fields)
         {
@@ -120,7 +120,7 @@ public sealed class ComputedFieldsRunner(IDbContextFactory<PlatformDbContext> fa
         => field.ClrType.IsValueType && Nullable.GetUnderlyingType(field.ClrType) is null ? Activator.CreateInstance(field.ClrType) : null;
 }
 
-/// <summary>El enganche de <see cref="PlatformDbContext.ComputedFields"/>: <see cref="ComputedFieldsRunner.EvaluateInAsync"/>.</summary>
+/// <summary>The <see cref="PlatformDbContext.ComputedFields"/> hook: <see cref="ComputedFieldsRunner.EvaluateInAsync"/>.</summary>
 public sealed class CodeComputedFields : IComputedFieldsEvaluator
 {
     public static readonly CodeComputedFields Instance = new();

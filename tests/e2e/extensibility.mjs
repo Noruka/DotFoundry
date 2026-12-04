@@ -1,9 +1,9 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
-// Fase 3: con Fabrikam instalado (extensions.mjs), la ficha y la lista de clientes de Acme enseñan los campos que Fabrikam
-// añade con su extensión de tabla y de página, el gancho de la extensión y el suscriptor OnAfterValidate responden al
-// editar, la instalación por empresa sembró un vehículo, un suscriptor impide borrar un cliente con vehículos, la
-// acción con servicio inyectado informa, y el conjunto de permisos declarado en código aparece como del sistema.
+// Cross-extension extensibility: with Fabrikam installed (extensions.mjs), Acme's customer card and list show the fields
+// Fabrikam adds with its table and page extensions, the extension's trigger and the OnAfterValidate subscriber respond
+// to edits, the per-company install seeded a vehicle, a subscriber prevents deleting a customer with vehicles, the
+// action with an injected service reports, and the permission set declared in code appears as a system one.
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -18,7 +18,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 const layer = () => page.locator('[data-card]');
 const row = (text) => page.locator('tbody tr').filter({ hasText: text });
-const deleteRow = async (text) => { await row(text).getByRole('checkbox').click(); await page.getByRole('button', { name: /Delete 1/ }).click(); await page.locator('[role="dialog"], [role="alertdialog"]').getByRole('button', { name: 'Delete' }).click(); };   // la ficha es una capa sobre la lista, que tiene sus propios «Filter …»
+const deleteRow = async (text) => { await row(text).getByRole('checkbox').click(); await page.getByRole('button', { name: /Delete 1/ }).click(); await page.locator('[role="dialog"], [role="alertdialog"]').getByRole('button', { name: 'Delete' }).click(); };   // the card is a layer over the list, which has its own "Filter …"
 const typeInto = async (field, text) => { await field.click(); await page.waitForTimeout(200); await field.press('Control+A'); await field.pressSequentially(text, { delay: 40 }); await page.waitForTimeout(800); await field.press('Tab'); await page.waitForTimeout(400); };
 
 await signIn(page, base);
@@ -40,24 +40,24 @@ await step('extension column and filter field in the customer list', async () =>
 await step('new customer with extension fields and the OnAfterValidate subscriber', async () => {
   await page.getByRole('button', { name: 'New' }).click();
   await page.getByRole('heading', { name: 'New customer' }).waitFor(); await page.waitForTimeout(400);
-  await page.getByRole('heading', { name: 'Fleet' }).waitFor();                      // el grupo añadido por Fabrikam
+  await page.getByRole('heading', { name: 'Fleet' }).waitFor();                      // the group added by Fabrikam
   await fillField('No', 'X001');
-  await page.getByText('Row created.').waitFor();                                     // guardado automático al completar la clave
+  await page.getByText('Row created.').waitFor();                                     // autosave once the key is complete
   await fillField('Name', 'Extended Co.');
-  await page.locator('#field-CustomerFleet-FleetManager').waitFor();                 // colocado detrás de E-Mail
+  await page.locator('#field-CustomerFleet-FleetManager').waitFor();                 // placed after E-Mail
   const discount = layer().getByLabel('Fleet Discount %', { exact: true });
   await typeInto(discount, '80');
-  await page.getByText('The fleet discount is between 0 and 50 %.').waitFor();       // OnValidate de la extensión de tabla
+  await page.getByText('The fleet discount is between 0 and 50 %.').waitFor();       // table extension OnValidate
   await typeInto(discount, '30');
-  await page.getByText('Discounts above 20 % need a fleet manager.').waitFor();      // suscriptor OnAfterValidate
+  await page.getByText('Discounts above 20 % need a fleet manager.').waitFor();      // OnAfterValidate subscriber
   await shot('72-customer-card-validate');
   await fillField('CustomerFleet-FleetManager', 'Ana');
   await typeInto(discount, '30');
   await page.getByText('Discounts above 20 % need a fleet manager.').waitFor({ state: 'detached' });
-  await page.locator('[data-save-state="pending"]').waitFor();   // se escribe al salir (Back)
+  await page.locator('[data-save-state="pending"]').waitFor();   // written on leave (Back)
   await shot('73-customer-card-saved');
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('row', { name: /X001/ }).getByText('30.00').waitFor();         // la columna de la extensión en la lista
+  await page.getByRole('row', { name: /X001/ }).getByText('30.00').waitFor();         // the extension column in the list
 });
 await step('sort by the extension column', async () => {
   await page.getByRole('columnheader', { name: 'Fleet Discount %' }).click();
@@ -79,7 +79,7 @@ await step('vehicle for the customer, then the subscriber blocks the delete', as
   await page.getByPlaceholder('Search…').fill('X001');
   await page.getByRole('option', { name: /X001/ }).click();
   await page.locator('[data-save-state="pending"]').waitFor();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();   // escribe lo pendiente (un page.goto lo perdería)
+  await page.getByRole('button', { name: 'Back', exact: true }).click();   // writes pending changes (a page.goto would lose them)
   await page.getByRole('heading', { name: 'Vehicles' }).waitFor();
   await page.goto(base + '/customers');
   await page.getByText('X001').waitFor();
@@ -99,7 +99,7 @@ await step('permission set declared in code', async () => {
   await page.goto(base + '/permission-sets');
   await page.getByRole('heading', { name: 'Permission sets', level: 1 }).waitFor();
   await page.getByRole('row', { name: /FLEET/ }).getByText('Fleet management').waitFor();
-  await page.getByRole('row', { name: /FLEET/ }).getByText('Yes', { exact: true }).waitFor();   // de sistema
+  await page.getByRole('row', { name: /FLEET/ }).getByText('Yes', { exact: true }).waitFor();   // system
   await shot('77-permission-sets');
 });
 await step('clean up', async () => {

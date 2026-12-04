@@ -19,8 +19,9 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// El centro de administración (26/11/2026): quién entra y qué ve (superadministrador, técnico, propietario), qué páginas son
-/// del centro y cuáles de los entornos, y que un propietario no borra producciones ni toca organizaciones ajenas.
+/// The admin center: who gets in and what they see (super administrator, technician, owner), which pages belong to the
+/// center and which to the environments, and that an owner cannot delete production environments or touch other
+/// organizations.
 /// </summary>
 public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -55,7 +56,7 @@ public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.False(AdminCenter.IsCenterPage(typeof(ExtensionPackageList)));
         Assert.False(AdminCenter.IsCenterPage(typeof(DotFoundry.Security.Platform.PlatformUserList)));
         Assert.False(AdminCenter.IsCenterPage(typeof(CustomerList)));
-        // Sin entorno (pruebas sin sesión) todo vale.
+        // Without an environment (tests without a session) everything is allowed.
         Assert.True(AdminCenter.Fits(typeof(CustomerList), null));
     }
 
@@ -106,7 +107,7 @@ public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<Postgres
         var client = new ClaimsPrincipal(new ClaimsIdentity([new Claim(SecurityDefaults.ClientIdClaim, "m2m"), new Claim(ClaimTypes.Role, SecurityDefaults.AdministratorRole)], "test"));
         Assert.False(PlatformAdminCenterAccess.Of(client, members, licensing).IsAllowed);
 
-        // Pertenencia: el miembro entra en los entornos de su organización, no en los de otra; el personal, en todos.
+        // Membership: a member enters the environments of their organization, not another's; staff enter all of them.
         var membership = new OrganizationEnvironmentMembership(members, licensing);
         var production = registry.Default;
         Assert.False(membership.IsMember(Signed(memberId), production));
@@ -145,9 +146,9 @@ public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.Contains(AdminCenterErrors.ProductionDelete, denied.Message);
         var foreign = await Assert.ThrowsAsync<DotFoundry.Security.PermissionDeniedException>(() => Environments(theirs).DeleteAsync(row, default));
         Assert.Contains(AdminCenterErrors.NotYourOrganization, foreign.Message);
-        // Crear una organización es del personal de la plataforma.
+        // Creating an organization is reserved to platform staff.
         await Assert.ThrowsAsync<DotFoundry.Security.PermissionDeniedException>(() => Customers(mine).InsertAsync(new PlatformCustomer { Code = "northwind", Name = "Northwind" }, default));
-        // Un propietario crea un sandbox en su organización, no en la de otro.
+        // An owner creates a sandbox in their own organization, not in someone else's.
         var sandbox = await Environments(mine).InsertAsync(new PlatformEnvironment { Name = "owner-sandbox", CustomerCode = production.CustomerCode, Type = EnvironmentType.Sandbox, FirstCompany = "Main" }, default);
         Assert.Equal(EnvironmentType.Sandbox, sandbox.Type);
         await Assert.ThrowsAsync<DotFoundry.Security.PermissionDeniedException>(() =>
@@ -155,7 +156,9 @@ public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 }
 
-/// <summary>Los roles por ámbito (26/11/2026): en una organización o en un entorno, y el SUPER por defecto del propietario, que se puede quitar.</summary>
+/// <summary>
+/// Scoped roles: in an organization or an environment, and the owner's default SUPER, which can be removed.
+/// </summary>
 public class AdminCenterRoleTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private ServiceProvider _services = null!;
@@ -202,28 +205,28 @@ public class AdminCenterRoleTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Equal([SecurityDefaults.SuperuserRole], assignments.RolesIn(userId, "contoso", "contoso-prod"));
         Assert.Empty(assignments.RolesIn(userId, "fabrikam", "contoso-prod"));
 
-        // Quitado dentro del entorno, no vuelve solo.
+        // Once removed inside the environment, it does not come back on its own.
         await assignments.RemoveAsync(userId, SecurityDefaults.SuperuserRole, "contoso", "contoso-prod");
         await assignments.GrantOwnerDefaultsAsync(userId, "contoso", ["contoso-prod", "contoso-test"]);
         Assert.Empty(assignments.RolesIn(userId, "contoso", "contoso-prod"));
         Assert.Equal([SecurityDefaults.SuperuserRole], assignments.RolesIn(userId, "contoso", "contoso-test"));
 
-        // Un rol en toda la organización vale en todos sus entornos.
+        // A role for the whole organization applies in all its environments.
         await assignments.AddAsync(userId, SecurityDefaults.SuperuserRole, "contoso", null);
         Assert.Equal([SecurityDefaults.SuperuserRole], assignments.RolesIn(userId, "contoso", "contoso-prod"));
         await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => assignments.AddAsync(userId, SecurityDefaults.SuperuserRole, "contoso", null));
 
-        // Los roles de la plataforma no se asignan en una organización (DF0356).
+        // Platform roles are not assigned within an organization (DF0356).
         var platform = await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => assignments.AddAsync(userId, SecurityDefaults.AdministratorRole, "contoso", null));
         Assert.Contains(AdminCenterErrors.PlatformRole, platform.Message);
 
-        // Un rol de otra organización tampoco.
+        // Nor is a role from another organization.
         using (var scope = _services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<RoleService>().SaveAsync(null, "Fabrikam clerk", null, [], customerCode: "fabrikam");
         var foreign = await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => assignments.AddAsync(userId, "Fabrikam clerk", "contoso", null));
         Assert.Contains(AdminCenterErrors.NotYourOrganization, foreign.Message);
 
-        // Borrar el entorno se lleva sus asignaciones y su marca.
+        // Deleting the environment removes its assignments and its marker.
         await assignments.ForgetEnvironmentAsync("contoso-test");
         Assert.DoesNotContain(assignments.Of(userId, "contoso"), a => a.EnvironmentName == "contoso-test");
     }

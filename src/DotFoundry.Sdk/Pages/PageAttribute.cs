@@ -1,9 +1,9 @@
 namespace DotFoundry.Pages;
 
 /// <summary>
-/// Marca una clase como página. Su identidad es el nombre completo del tipo; no hay ids numéricos. La categoría de uso
-/// decide si la página aparece en el buscador (Ctrl+K) y en qué grupo
-/// (Shiruka, 10/10/2026): sin categoría no se busca, aunque se siga abriendo desde otras páginas (una ficha desde su lista).
+/// Marks a class as a page. Its identity is the full type name; there are no numeric ids. The usage category decides
+/// whether the page appears in the search (Ctrl+K) and in which group: without a category it is not searchable, although
+/// it can still be opened from other pages (a card from its list).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class PageAttribute(UsageCategory category = UsageCategory.None) : Attribute
@@ -11,62 +11,61 @@ public sealed class PageAttribute(UsageCategory category = UsageCategory.None) :
     public UsageCategory Category { get; } = category;
 
     /// <summary>
-    /// Inserción diferida: la fila nueva no se inserta al completar su clave
-    /// sino al salir de ella. En una lista o subpágina de lista (Shiruka, 11/10/2026), «New» añade una línea vacía en el
-    /// propio grid en vez de abrir la ficha; el usuario la rellena celda a celda y la fila se inserta al salir de la línea
-    /// (pasar a otra fila, otra línea nueva, dejar de editar o salir de la página); la lista debe mostrar editables los
-    /// campos de la clave que no sean autoincrementales ni lleguen por el enlace de la subpágina (<c>DF0071</c>). En una
-    /// ficha (Shiruka, 17/10/2026), el registro nuevo se inserta al salir de la página o cuando una subpágina lo necesita
-    /// (añadir la primera línea). Por defecto no: una lista abre la ficha con «New» y una ficha
-    /// inserta en cuanto la clave está completa. Solo en <c>ListPage</c>, <c>ListPartPage</c> y <c>CardPage</c>.
+    /// Delayed insert: a new row is not inserted when its key is complete but when the user leaves it. In a list or list
+    /// part, "New" adds an empty line in the grid itself instead of opening the card; the user fills it cell by cell and
+    /// the row is inserted when leaving the line (moving to another row, adding another new line, ending editing or
+    /// leaving the page). The list must show as editable the key fields that are neither auto-increment nor supplied by
+    /// the part's link (<c>DF0071</c>). In a card, the new record is inserted when leaving the page or when a part needs
+    /// it (adding the first line). Off by default: a list opens the card on "New" and a card inserts as soon as the key is
+    /// complete. Only on <c>ListPage</c>, <c>ListPartPage</c> and <c>CardPage</c>.
     /// </summary>
     public bool DelayedInsert { get; set; }
 
     /// <summary>
-    /// Quién abre la página (punto 2, 15/10/2026). <see cref="PageAccess.Public"/> la sirve también sin sesión en
-    /// <c>/{tenant}/{entorno}/public/{página}</c>, con un diseño sin la cabecera de la aplicación: un formulario de alta
-    /// (<c>CardPage</c>: abrir un ticket, pedir una reserva) o una lista de solo lectura (<c>ListPage</c>: horarios, servicios).
-    /// Lo que un visitante puede leer o insertar lo dan los conjuntos de permisos del rol del sistema <c>Anonymous</c>.
-    /// Sin acciones, subpáginas ni FactBoxes (<c>DF0088</c>).
+    /// Who can open the page. <see cref="PageAccess.Public"/> also serves it without a session at
+    /// <c>/{tenant}/{environment}/public/{page}</c>, with a layout without the application header: a sign-up form
+    /// (<c>CardPage</c>: open a ticket, request a booking) or a read-only list (<c>ListPage</c>: timetables, services).
+    /// What a visitor can read or insert is granted by the permission sets of the <c>Anonymous</c> system role.
+    /// No actions, parts or FactBoxes (<c>DF0088</c>).
     /// </summary>
     public PageAccess Access { get; set; }
 
     /// <summary>
-    /// Si los usuarios (y los perfiles) pueden personalizar la página: ocultar, ordenar y ensanchar columnas, ordenar y
-    /// ocultar grupos, subpáginas y FactBoxes (13/11/2026). Por defecto sí.
+    /// Whether users (and profiles) can personalize the page: hide, reorder and widen columns, reorder and hide groups,
+    /// parts and FactBoxes. True by default.
     /// </summary>
     public bool Personalizable { get; set; } = true;
 
     /// <summary>
-    /// «Export to Excel» en la barra de una lista (20/11/2026): la vista actual
-    /// (filtros, orden y columnas) con todas las filas que cumplen los filtros, o solo las seleccionadas. Por defecto sí en
-    /// toda <c>ListPage</c> y <c>ListPartPage</c>; <c>false</c> lo quita. En otra clase de página no vale (<c>DF0257</c>).
+    /// "Export to Excel" in a list's action bar: the current view (filters, sort order and columns) with all rows matching
+    /// the filters, or only the selected ones. On by default for every <c>ListPage</c> and <c>ListPartPage</c>;
+    /// <c>false</c> removes it. Not allowed on other page kinds (<c>DF0257</c>).
     /// </summary>
     public bool ExcelExport { get; set; } = true;
 
     /// <summary>
-    /// «Import from Excel» en la barra de una lista (20/11/2026): añade o actualiza filas desde un <c>.xlsx</c> (el que se
-    /// exportó sirve de plantilla), todo o nada y con las mismas validaciones que la ficha. Por defecto sí en toda
-    /// <c>ListPage</c> y <c>ListPartPage</c>, y solo se ve con permiso de insertar o modificar; <c>false</c> lo quita. En otra
-    /// clase de página no vale (<c>DF0257</c>).
+    /// "Import from Excel" in a list's action bar: adds or updates rows from an <c>.xlsx</c> (an exported file works as a
+    /// template), all or nothing and with the same validations as the card. On by default for every <c>ListPage</c> and
+    /// <c>ListPartPage</c>, and only shown with insert or modify permission; <c>false</c> removes it. Not allowed on other
+    /// page kinds (<c>DF0257</c>).
     /// </summary>
     public bool ExcelImport { get; set; } = true;
 }
 
-/// <summary>Quién puede abrir una página: solo usuarios con sesión, o también visitantes sin sesión.</summary>
+/// <summary>Who can open a page: only signed-in users, or also visitors without a session.</summary>
 public enum PageAccess
 {
     Internal,
     Public,
     /// <summary>
-    /// Se abre también incrustada en otra aplicación (13/11/2026, en un iframe), sin sesión, con un enlace
-    /// firmado y de corta duración que da un cliente de la API (<see cref="IEmbedLinks"/>). Solo una ficha (un registro) o un
-    /// diagrama; incrustada es de solo lectura, con los permisos del cliente que pidió el enlace.
+    /// Can also be opened embedded in another application (in an iframe), without a session, through a signed,
+    /// short-lived link issued to an API client (<see cref="IEmbedLinks"/>). Only a card (one record) or a diagram; when
+    /// embedded it is read-only, with the permissions of the client that requested the link.
     /// </summary>
     Embedded,
 }
 
-/// <summary>Grupo del buscador en el que aparece una página; <see cref="None"/> la deja fuera de la búsqueda.</summary>
+/// <summary>Search group in which a page appears; <see cref="None"/> leaves it out of the search.</summary>
 public enum UsageCategory
 {
     None,
@@ -79,8 +78,8 @@ public enum UsageCategory
 }
 
 /// <summary>
-/// Cómo pagina una lista. Toda lista declarativa va paginada siempre (Shiruka, 10/10/2026); el desarrollador solo elige
-/// entre páginas numeradas o desplazamiento infinito.
+/// How a list pages its rows. Every declarative list is always paged; the developer only chooses between numbered
+/// pages and infinite scroll.
 /// </summary>
 public enum PagingMode
 {
@@ -89,138 +88,133 @@ public enum PagingMode
 }
 
 /// <summary>
-/// Control con el que se pinta un campo. El framework elige uno por el tipo .NET (<see cref="Default"/>) y el desarrollador
-/// puede fijarlo con <c>Control(...)</c>. Cada valor se corresponde con un componente de Blazor Blueprint del motor de UI
-/// (ver <c>docs/componentes.md</c>): los de edición se usan en la ficha y, en listas y FactBoxes, su versión de solo
-/// lectura; los marcados como «solo lectura» no se editan nunca. El compilador de metadatos rechaza un control que no
-/// encaja con el tipo del campo (<c>DF0040</c>).
+/// Control used to render a field. The framework picks one from the .NET type (<see cref="Default"/>) and the developer
+/// can set it with <c>Control(...)</c>. Each value maps to a Blazor Blueprint component of the UI engine
+/// (see <c>docs/componentes.md</c>): editing controls are used on the card and, in lists and FactBoxes, their read-only
+/// version; those marked "read-only" are never editable. The metadata compiler rejects a control that does not fit the
+/// field's type (<c>DF0040</c>).
 /// </summary>
 public enum FieldControl
 {
     Default,
-    /// <summary>Cuadro de texto de una línea (<c>BbInput</c>). Cualquier tipo; es el control de reserva.</summary>
+    /// <summary>Single-line text box (<c>BbInput</c>). Any type; the fallback control.</summary>
     Text,
-    /// <summary>Texto de varias líneas (<c>BbTextarea</c>), con contador si el campo tiene longitud máxima. Solo <c>string</c>.</summary>
+    /// <summary>Multi-line text (<c>BbTextarea</c>), with a counter if the field has a maximum length. Only <c>string</c>.</summary>
     Textarea,
-    /// <summary>Número sin botones (<c>BbNumericInput</c>). Tipos numéricos.</summary>
+    /// <summary>Number without buttons (<c>BbNumericInput</c>). Numeric types.</summary>
     Number,
-    /// <summary>Importe con separadores de miles (<c>BbCurrencyInput</c>). Tipos numéricos.</summary>
+    /// <summary>Amount with thousands separators (<c>BbCurrencyInput</c>). Numeric types.</summary>
     Currency,
-    /// <summary>Fecha por segmentos con calendario (<c>BbDateInput</c>) o fecha y hora (<c>BbDateTimePicker</c>). <c>DateOnly</c>, <c>DateTime</c>, <c>DateTimeOffset</c>.</summary>
+    /// <summary>Segmented date with calendar (<c>BbDateInput</c>) or date and time (<c>BbDateTimePicker</c>). <c>DateOnly</c>, <c>DateTime</c>, <c>DateTimeOffset</c>.</summary>
     Date,
-    /// <summary>Interruptor (<c>BbSwitch</c>). Solo <c>bool</c>.</summary>
+    /// <summary>Switch (<c>BbSwitch</c>). Only <c>bool</c>.</summary>
     Switch,
-    /// <summary>Desplegable de opciones (<c>BbSelect</c>). Enumerados.</summary>
+    /// <summary>Option dropdown (<c>BbSelect</c>). Enums.</summary>
     Select,
-    /// <summary>Desplegable con búsqueda paginada sobre la tabla relacionada (<see cref="DotFoundry.Tables.TableRelationAttribute"/>).</summary>
+    /// <summary>Dropdown with paged search over the related table (<see cref="DotFoundry.Tables.TableRelationAttribute"/>).</summary>
     Lookup,
 
-    // ---- Añadidos (10/10/2026) ----
-
-    /// <summary>Hora por segmentos con reloj (<c>BbTimeInput</c>). Solo <c>TimeOnly</c>; es el control por defecto de ese tipo.</summary>
+    /// <summary>Segmented time with clock (<c>BbTimeInput</c>). Only <c>TimeOnly</c>; the default control for that type.</summary>
     Time,
-    /// <summary>Número con botones de más y menos (<c>BbNumericInput</c> con botones); <c>Range</c> fija mínimo, máximo y paso. Tipos numéricos.</summary>
+    /// <summary>Number with plus and minus buttons (<c>BbNumericInput</c> with buttons); <c>Range</c> sets minimum, maximum and step. Numeric types.</summary>
     Stepper,
-    /// <summary>Barra deslizante (<c>BbSlider</c>); <c>Range</c> fija mínimo, máximo y paso (sin él, de 0 a 100). Tipos numéricos no anulables.</summary>
+    /// <summary>Slider (<c>BbSlider</c>); <c>Range</c> sets minimum, maximum and step (0 to 100 without it). Non-nullable numeric types.</summary>
     Slider,
-    /// <summary>Valoración con estrellas (<c>BbRating</c>); el máximo es el de <c>Range</c> (5 sin él). <c>int</c> o <c>double</c>.</summary>
+    /// <summary>Star rating (<c>BbRating</c>); the maximum is <c>Range</c>'s (5 without it). <c>int</c> or <c>double</c>.</summary>
     Rating,
-    /// <summary>Casilla de verificación (<c>BbCheckbox</c>). Solo <c>bool</c>.</summary>
+    /// <summary>Checkbox (<c>BbCheckbox</c>). Only <c>bool</c>.</summary>
     Checkbox,
-    /// <summary>Botones de opción (<c>BbRadioGroup</c>), para enumerados con pocas opciones.</summary>
+    /// <summary>Radio buttons (<c>BbRadioGroup</c>), for enums with few options.</summary>
     Radio,
-    /// <summary>Botones conmutables en fila (<c>BbToggleGroup</c>), para enumerados con pocas opciones.</summary>
+    /// <summary>Row of toggle buttons (<c>BbToggleGroup</c>), for enums with few options.</summary>
     ToggleGroup,
-    /// <summary>Selección múltiple con etiquetas (<c>BbMultiSelect</c>). Enumerados con <c>[Flags]</c>; es su control por defecto.</summary>
+    /// <summary>Multiple selection with tags (<c>BbMultiSelect</c>). Enums with <c>[Flags]</c>; their default control.</summary>
     MultiSelect,
-    /// <summary>Etiquetas libres (<c>BbTagInput</c>), guardadas en el texto separadas por comas. Solo <c>string</c>.</summary>
+    /// <summary>Free tags (<c>BbTagInput</c>), stored in the text separated by commas. Only <c>string</c>.</summary>
     Tags,
-    /// <summary>Selector de color (<c>BbColorPicker</c>); guarda el color en hexadecimal (<c>#RRGGBB</c>). Solo <c>string</c>.</summary>
+    /// <summary>Color picker (<c>BbColorPicker</c>); stores the color in hexadecimal (<c>#RRGGBB</c>). Only <c>string</c>.</summary>
     Color,
-    /// <summary>Texto con máscara (<c>BbMaskedInput</c>): <c>Mask("AA-9999")</c>, con 9 = dígito, A = letra, * = ambos. Solo <c>string</c>.</summary>
+    /// <summary>Masked text (<c>BbMaskedInput</c>): <c>Mask("AA-9999")</c>, with 9 = digit, A = letter, * = either. Only <c>string</c>.</summary>
     Masked,
-    /// <summary>Correo electrónico (<c>BbInput</c> de tipo e-mail); en listas se muestra como enlace <c>mailto:</c>. Solo <c>string</c>.</summary>
+    /// <summary>Email address (<c>BbInput</c> of type email); shown in lists as a <c>mailto:</c> link. Only <c>string</c>.</summary>
     Email,
-    /// <summary>Dirección web (<c>BbInput</c> de tipo URL); en listas se muestra como enlace que abre en otra pestaña. Solo <c>string</c>.</summary>
+    /// <summary>Web address (<c>BbInput</c> of type URL); shown in lists as a link that opens in a new tab. Only <c>string</c>.</summary>
     Url,
-    /// <summary>Teléfono (<c>BbInput</c> de tipo teléfono); en listas se muestra como enlace <c>tel:</c>. Solo <c>string</c>.</summary>
+    /// <summary>Phone number (<c>BbInput</c> of type tel); shown in lists as a <c>tel:</c> link. Only <c>string</c>.</summary>
     Phone,
-    /// <summary>Contraseña u otro secreto (<c>BbInput</c> de tipo password); en listas no se muestra el valor. Solo <c>string</c>.</summary>
+    /// <summary>Password or other secret (<c>BbInput</c> of type password); the value is not shown in lists. Only <c>string</c>.</summary>
     Password,
-    /// <summary>Texto enriquecido (<c>BbRichTextEditor</c>); guarda HTML saneado. Solo <c>string</c>; ocupa todo el ancho.</summary>
+    /// <summary>Rich text (<c>BbRichTextEditor</c>); stores sanitized HTML. Only <c>string</c>; takes the full width.</summary>
     RichText,
-    /// <summary>Markdown con vista previa (<c>BbMarkdownEditor</c>). Solo <c>string</c>; ocupa todo el ancho.</summary>
+    /// <summary>Markdown with preview (<c>BbMarkdownEditor</c>). Only <c>string</c>; takes the full width.</summary>
     Markdown,
-    /// <summary>Archivo (<c>BbFileUpload</c>) guardado en la columna. Solo <c>byte[]</c>.</summary>
+    /// <summary>File (<c>BbFileUpload</c>) stored in the column. Only <c>byte[]</c>.</summary>
     File,
-    /// <summary>Imagen: subida con <c>BbFileUpload</c> y mostrada con <c>BbImage</c> si el campo es <c>byte[]</c>; mostrada desde su dirección si es <c>string</c>.</summary>
+    /// <summary>Image: uploaded with <c>BbFileUpload</c> and shown with <c>BbImage</c> if the field is <c>byte[]</c>; shown from its URL if it is <c>string</c>.</summary>
     Image,
 
-    // ---- Solo lectura: se muestran, no se editan ----
+    // ---- Read-only: displayed, never edited ----
 
-    /// <summary>Insignia (<c>BbBadge</c>) con el estilo del valor (<see cref="FieldStyle"/>, <see cref="DotFoundry.Tables.StyleAttribute"/>). Enumerados, <c>bool</c> y texto.</summary>
+    /// <summary>Badge (<c>BbBadge</c>) with the value's style (<see cref="FieldStyle"/>, <see cref="DotFoundry.Tables.StyleAttribute"/>). Enums, <c>bool</c> and text.</summary>
     Badge,
-    /// <summary>Barra de progreso (<c>BbProgress</c>) hasta el máximo de <c>Range</c> (100 sin él). Tipos numéricos.</summary>
+    /// <summary>Progress bar (<c>BbProgress</c>) up to <c>Range</c>'s maximum (100 without it). Numeric types.</summary>
     Progress,
-    /// <summary>Código de barras (<c>BbBarcode</c>, Code 128; <c>Format("Ean13")</c> elige otra simbología). Solo <c>string</c>.</summary>
+    /// <summary>Barcode (<c>BbBarcode</c>, Code 128; <c>Format("Ean13")</c> picks another symbology). Only <c>string</c>.</summary>
     Barcode,
-    /// <summary>Código QR (<c>BbQrCode</c>) con el valor del campo. Solo <c>string</c>.</summary>
+    /// <summary>QR code (<c>BbQrCode</c>) with the field's value. Only <c>string</c>.</summary>
     QrCode,
 
-    // ---- 13/11/2026 ----
-
     /// <summary>
-    /// Archivo con visor (13/11/2026): en la ficha, el archivo de un campo <c>[Media]</c> con su vista previa debajo (un PDF
-    /// en el visor del navegador, una imagen con <c>BbImage</c>); en listas, el enlace. Solo <c>[Media]</c> (DF0322).
+    /// File with viewer: on the card, the file of a <c>[Media]</c> field with its preview below (a PDF in the browser's
+    /// viewer, an image with <c>BbImage</c>); in lists, the link. Only <c>[Media]</c> (DF0322).
     /// </summary>
     Preview,
 }
 
 /// <summary>
-/// Estilo visual de un valor. Lo lleva un valor de enumeración
-/// (<see cref="DotFoundry.Tables.StyleAttribute"/>) o un campo de página (<c>Style(...)</c>) y la UI lo traduce a la variante
-/// de insignia de Blazor Blueprint.
+/// Visual style of a value. Set on an enum value (<see cref="DotFoundry.Tables.StyleAttribute"/>) or on a page field
+/// (<c>Style(...)</c>); the UI maps it to a Blazor Blueprint badge variant.
 /// </summary>
 public enum FieldStyle
 {
-    /// <summary>Sin énfasis (insignia secundaria).</summary>
+    /// <summary>No emphasis (secondary badge).</summary>
     Standard,
-    /// <summary>Con el color principal.</summary>
+    /// <summary>With the primary color.</summary>
     StandardAccent,
-    /// <summary>Destacado.</summary>
+    /// <summary>Emphasized.</summary>
     Strong,
-    /// <summary>Favorable (verde).</summary>
+    /// <summary>Favorable (green).</summary>
     Favorable,
-    /// <summary>Desfavorable (rojo).</summary>
+    /// <summary>Unfavorable (red).</summary>
     Unfavorable,
-    /// <summary>Atención (ámbar).</summary>
+    /// <summary>Attention (amber).</summary>
     Attention,
-    /// <summary>Ambiguo o informativo (azul).</summary>
+    /// <summary>Ambiguous or informational (blue).</summary>
     Ambiguous,
-    /// <summary>Secundario, en segundo plano (contorno).</summary>
+    /// <summary>Secondary, in the background (outline).</summary>
     Subordinate,
 }
 
 /// <summary>
-/// Importancia de un campo en la ficha: los campos adicionales se ocultan
-/// bajo «Show more» dentro de su grupo hasta que el usuario los despliega.
+/// Importance of a field on the card: additional fields are hidden under "Show more" within their group until the user
+/// expands them.
 /// </summary>
 public enum Importance
 {
     Standard,
-    /// <summary>Se oculta tras «Show more» en la ficha.</summary>
+    /// <summary>Hidden behind "Show more" on the card.</summary>
     Additional,
-    /// <summary>Se promociona: también se muestra en la cabecera plegada del grupo (FastTabs).</summary>
+    /// <summary>Promoted: also shown in the collapsed group header (FastTabs).</summary>
     Promoted,
 }
 
-/// <summary>Cómo se reparten los grupos de una ficha.</summary>
+/// <summary>How a card's groups are laid out.</summary>
 public enum CardLayout
 {
-    /// <summary>Una tarjeta por grupo, una debajo de otra.</summary>
+    /// <summary>One card per group, stacked vertically.</summary>
     Cards,
-    /// <summary>FastTabs: grupos plegables (<c>BbAccordion</c>), con los campos promocionados en la cabecera.</summary>
+    /// <summary>FastTabs: collapsible groups (<c>BbAccordion</c>), with promoted fields in the header.</summary>
     FastTabs,
-    /// <summary>Pestañas (<c>BbTabs</c>): un grupo por pestaña.</summary>
+    /// <summary>Tabs (<c>BbTabs</c>): one group per tab.</summary>
     Tabs,
 }

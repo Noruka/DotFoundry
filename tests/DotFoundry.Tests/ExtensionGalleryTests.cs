@@ -15,7 +15,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Galerías de extensiones (03/12/2026): protocolo NuGet v3, compatibilidad con el SDK, instalación y actualizaciones.</summary>
+/// <summary>Extension galleries: NuGet v3 protocol, SDK compatibility, installation and updates.</summary>
 public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static readonly PlatformSdkVersion Sdk = new(NuGetVersion.Parse("1.2.0"));
@@ -34,13 +34,13 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Equal("Tests", found[0].Authors);
         Assert.Equal(42, found[0].TotalDownloads);
 
-        // De la más nueva a la más antigua, por versión y no por texto.
+        // Newest to oldest, by version and not by text.
         var versions = await client.VersionsAsync(connection, "Acme.Tools");
         Assert.Equal(["1.10.0", "1.9.0", "1.0.0"], versions.Select(v => v.Version.ToNormalizedString()));
         Assert.Equal("DotFoundry.Sdk", Assert.Single(Assert.Single(versions[0].DependencyGroups).Dependencies).Id);
         Assert.Empty(await client.VersionsAsync(connection, "missing.package"));
 
-        // Con las páginas del registro fuera del índice se piden una a una.
+        // With the registration pages outside the index, they are requested one by one.
         feed.PagedRegistrations = true;
         Assert.Equal(3, (await client.VersionsAsync(connection, "acme.tools")).Count);
 
@@ -57,7 +57,7 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         var feed = new FakeNuGetFeed("https://pkgs.dev.azure.com/org/_packaging/feed/nuget") { Password = "secret", DownloadHost = "https://blob.storage.test" }.Add("acme.tools", "1.0.0");
         var client = Client(feed);
 
-        // Sin credenciales, o con otras, la galería contesta 401 y el error lo dice.
+        // Without credentials, or with wrong ones, the gallery returns 401 and the error says so.
         var anonymous = await Assert.ThrowsAsync<PackageFeedException>(() => client.EndpointsAsync(new FeedConnection(feed.Url)));
         Assert.Equal(PackageFeedErrors.Unauthorized, anonymous.Code);
         Assert.Contains("asks for credentials", anonymous.Message);
@@ -68,7 +68,7 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         await client.VersionsAsync(connection, "acme.tools");
         await client.DownloadAsync(connection, "acme.tools", NuGetVersion.Parse("1.0.0"), ExtensionPackageService.MaxPackageSize);
         Assert.All(feed.Requests.Where(r => r.Url.StartsWith("https://pkgs.dev.azure.com")).Skip(2), r => Assert.NotNull(r.Authorization));
-        // La descarga está en otro servidor: el token no viaja hasta allí.
+        // The download is on another server: the token does not travel there.
         var download = Assert.Single(feed.Requests, r => r.Url.StartsWith("https://blob.storage.test"));
         Assert.Null(download.Authorization);
     }
@@ -80,11 +80,11 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
             => new("acme.tools", NuGetVersion.Parse(version), listed, null, null, null, [new FeedDependencyGroup(framework, [new FeedDependency(dependency, range)])]);
 
         var versions = ExtensionGalleryService.Interpret([
-            Version("3.0.0", "[2.0.0, )"),               // pide un SDK más nuevo
+            Version("3.0.0", "[2.0.0, )"),               // requires a newer SDK
             Version("2.1.0-beta", "[1.0.0, )"),          // preliminar
             Version("2.0.0", "[1.2.0, )"),
-            Version("1.9.0", "[1.0.0, )", listed: false), // retirada de la galería
-            Version("1.5.0", "[1.0.0, 1.1.0]"),          // con tope: no admite la 1.2
+            Version("1.9.0", "[1.0.0, )", listed: false), // unlisted from the gallery
+            Version("1.5.0", "[1.0.0, 1.1.0]"),          // capped: does not accept 1.2
             Version("1.0.0", "[1.0.0, )", dependency: "Other.Sdk"),
         ]);
         Assert.Equal(5, versions.Count);
@@ -96,7 +96,7 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Equal("2.0.0", package.Best(Sdk, prerelease: false)!.Version.ToNormalizedString());
         Assert.Equal("2.1.0-beta", package.Best(Sdk, prerelease: true)!.Version.ToNormalizedString());
 
-        // Estados de la fila de la galería según lo instalado.
+        // Gallery row states based on what is installed.
         GalleryStatus Status(string? installed) => GalleryPackageSource.Row(package, false,
             installed is null ? new Dictionary<string, string>() : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Acme.Tools"] = installed }, Sdk).Status;
         Assert.Equal(GalleryStatus.Available, Status(null));
@@ -146,12 +146,12 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         var job = session.ServiceProvider.GetRequiredService<ExtensionValidationJob>();
         var models = session.ServiceProvider.GetRequiredService<IMetadataModelProvider>();
 
-        // Datos que no valen: nombre, dirección y organización.
+        // Invalid data: name, address and organization.
         await Assert.ThrowsAsync<FieldValidationException>(() => feeds.SaveAsync(new PackageFeedInput("x", feed.Url, null, true, null, null, null, false), insert: true));
         await Assert.ThrowsAsync<FieldValidationException>(() => feeds.SaveAsync(new PackageFeedInput("private", "http://feed.test/index.json", null, true, null, null, null, false), insert: true));
         await Assert.ThrowsAsync<FieldValidationException>(() => feeds.SaveAsync(new PackageFeedInput("private", feed.Url, "nobody", true, null, null, null, false), insert: true));
 
-        // La galería privada guarda el token cifrado; otra de otra organización no la ve este entorno.
+        // The private gallery stores the token encrypted; this environment does not see another organization's gallery.
         var saved = await feeds.SaveAsync(new PackageFeedInput("private", feed.Url, environment.CustomerCode, true, "pat", "secret", null, false), insert: true);
         Assert.NotNull(saved.ProtectedSecret);
         Assert.DoesNotContain("secret", saved.ProtectedSecret);
@@ -163,23 +163,23 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Equal(PackageFeedErrors.FeedNotAvailable, foreign.Code);
         Assert.NotNull((await feeds.TestAsync("private")).Search);
 
-        // Solo salen los paquetes que dependen de DotFoundry.Sdk.
+        // Only packages that depend on DotFoundry.Sdk are listed.
         var content = Assert.Single(await gallery.BrowseAsync());
         Assert.Null(content.Error);
         Assert.Equal(["fabrikam.future", "fabrikam.vehicles"], content.Packages.Select(p => p.Id));
 
-        // La tabla virtual de la página: estados y versiones.
+        // The page's virtual table: states and versions.
         var tables = session.ServiceProvider.GetRequiredService<DotFoundry.Runtime.TableService>();
         var rows = (await tables.ListAsync(models.Current.Table(typeof(GalleryPackage)), DotFoundry.Data.Querying.ListQuery.All)).Items.Cast<GalleryPackage>().ToList();
         Assert.Equal(GalleryStatus.Incompatible, rows.Single(r => r.PackageId == "fabrikam.future").Status);
         Assert.Equal(GalleryStatus.Available, rows.Single(r => r.PackageId == "fabrikam.vehicles").Status);
 
-        // Lo que no es una extensión o pide otro SDK no se descarga.
+        // Anything that is not an extension or requires another SDK is not downloaded.
         Assert.Equal(PackageFeedErrors.IncompatibleSdk, (await Assert.ThrowsAsync<PackageFeedException>(() => gallery.InstallAsync("private", "fabrikam.future"))).Code);
         Assert.Equal(PackageFeedErrors.IncompatibleSdk, (await Assert.ThrowsAsync<PackageFeedException>(() => gallery.InstallAsync("private", "Newtonsoft.Json"))).Code);
         Assert.Equal(PackageFeedErrors.PackageNotFound, (await Assert.ThrowsAsync<PackageFeedException>(() => gallery.InstallAsync("private", "missing.package"))).Code);
 
-        // Instalar: se descarga, queda como subido con su origen y la validación lo instala sola.
+        // Install: it is downloaded, stays as uploaded with its source and validation installs it on its own.
         var downloaded = await gallery.InstallAsync("private", "fabrikam.vehicles");
         Assert.Equal(PackageStatus.Uploaded, downloaded.Status);
         Assert.Equal("private", downloaded.Source);
@@ -191,15 +191,15 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Contains(models.Current.Extensions, e => e.Id == "fabrikam.vehicles");
         await Assert.ThrowsAsync<InvalidOperationException>(() => gallery.InstallAsync("private", "fabrikam.vehicles"));
 
-        // Al día: sin actualizaciones.
+        // Up to date: no updates.
         Assert.Empty(await gallery.CheckUpdatesAsync());
         Assert.Equal(clock.GetUtcNow(), (await packages.ListAsync()).Single(p => p.SystemId == downloaded.SystemId).UpdateCheckedAt);
 
-        // Se publican una 1.1.0 compatible, una 2.0.0 que pide otro SDK y una preliminar: la actualización es la 1.1.0.
+        // A compatible 1.1.0, a 2.0.0 that requires another SDK and a prerelease are published: the update is 1.1.0.
         feed.Add("fabrikam.vehicles", "1.1.0", "[1.0.0, )", TestPackages.Vehicles("1.1.0", "[Field(\"doors\")] public int Doors { get; set; } = 4;"))
             .Add("fabrikam.vehicles", "2.0.0", "[9.0.0, )")
             .Add("fabrikam.vehicles", "1.2.0-beta", "[1.0.0, )");
-        Assert.Empty(await gallery.CheckUpdatesAsync());   // lo leído sigue en memoria
+        Assert.Empty(await gallery.CheckUpdatesAsync());   // what was read stays in memory
         clock.Advance(TimeSpan.FromMinutes(11));
         var update = Assert.Single(await gallery.CheckUpdatesAsync());
         Assert.Equal(new ExtensionUpdate("fabrikam.vehicles", "1.0.0", "1.1.0", "private"), update);
@@ -214,7 +214,7 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Equal([false, true, true, true], versionRows.Select(v => v.Compatible));
         Assert.True(versionRows[3].Installed);
 
-        // «Update» descarga esa versión y, validada, sustituye a la anterior.
+        // "Update" downloads that version and, once validated, replaces the previous one.
         var newer = await gallery.UpdateAsync(downloaded.SystemId);
         Assert.Equal("1.1.0", newer.Version);
         await job.ValidateAsync(environment.Name, newer.SystemId, CancellationToken.None);
@@ -225,12 +225,12 @@ public class ExtensionGalleryTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.NotNull(models.Current.Tables.Single(t => t.Name == "vehicle").Field("Doors"));
         Assert.Empty(await gallery.CheckUpdatesAsync());
 
-        // Una galería que deja de aceptar el token no rompe la lista: su contenido trae el error.
+        // A gallery that stops accepting the token does not break the list: its content carries the error.
         feed.Password = "rotated";
         var failed = Assert.Single(await gallery.BrowseAsync(refresh: true));
         Assert.Contains(PackageFeedErrors.Unauthorized, failed.Error);
 
-        // Desactivada, el entorno deja de verla.
+        // Once disabled, the environment no longer sees it.
         await feeds.SaveAsync(new PackageFeedInput("private", feed.Url, environment.CustomerCode, false, "pat", null, null, false), insert: false);
         Assert.Empty(await gallery.FeedsAsync());
         Assert.NotNull((await feeds.ListAsync()).Single(f => f.Name == "private").ProtectedSecret);

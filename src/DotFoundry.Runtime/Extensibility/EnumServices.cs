@@ -4,7 +4,7 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Extensibility;
 
-/// <summary>Los valores de los enumerados extensibles de un modelo (<see cref="IEnumValues"/> del SDK, 13/11/2026).</summary>
+/// <summary>The values of a model's extensible enums (the SDK's <see cref="IEnumValues"/>).</summary>
 public sealed class EnumValues(MetadataModel model) : IEnumValues
 {
     public IReadOnlyList<T> All<T>() where T : ExtensibleEnum<T>
@@ -20,8 +20,8 @@ public sealed class EnumValues(MetadataModel model) : IEnumValues
 }
 
 /// <summary>
-/// Las implementaciones por valor (<see cref="IEnumImplementations"/>): la clase del valor, la <c>Default</c> o, para un ordinal
-/// desconocido, la <c>UnknownValue</c> de <see cref="ImplementsAttribute"/>, creada con los servicios de la ejecución en curso.
+/// Per-value implementations (<see cref="IEnumImplementations"/>): the value's class, the <c>Default</c> or, for an unknown
+/// ordinal, the <c>UnknownValue</c> of <see cref="ImplementsAttribute"/>, created with the current execution's services.
 /// </summary>
 public sealed class EnumImplementations(MetadataModel model, IServiceProvider services) : IEnumImplementations
 {
@@ -33,7 +33,7 @@ public sealed class EnumImplementations(MetadataModel model, IServiceProvider se
         return (TInterface)(creator is not null ? creator.CreateInstance(type) : Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance(services, type));
     }
 
-    /// <summary>La clase que implementa <paramref name="contract"/> para ese valor, o un error que dice qué falta.</summary>
+    /// <summary>The class implementing <paramref name="contract"/> for that value, or an error stating what is missing.</summary>
     public static Type Resolve(MetadataModel model, IExtensibleEnum value, Type contract)
     {
         var enumeration = model.Enum(value.GetType());

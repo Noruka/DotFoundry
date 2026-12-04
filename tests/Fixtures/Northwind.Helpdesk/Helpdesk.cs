@@ -9,15 +9,15 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Helpdesk;
 
-// ---- Eventos ----
+// ---- Events ----
 
-/// <summary>Lo publica quien resuelve un ticket; aquí lo escucha el propio helpdesk para dejar constancia en el CRM.</summary>
+/// <summary>Published when a ticket is resolved; the helpdesk itself subscribes to it to log the resolution in the CRM.</summary>
 public sealed record TicketResolved(int TicketNo, string AccountNo, string Subject, string ResolvedBy) : IIntegrationEvent;
 
 /// <summary>
-/// Los suscriptores leen cuentas y políticas de SLA y escriben en tickets y actividades del CRM aunque quien abre el ticket
-/// no pueda hacerlo directamente (un visitante del formulario público): lo declaran como permisos indirectos, y los conjuntos
-/// que los conceden dicen <c>Indirect</c>.
+/// The subscribers read accounts and SLA policies and write tickets and CRM activities even when the user opening the
+/// ticket cannot do so directly (a visitor of the public form): they declare indirect permissions, and the permission sets
+/// that grant them say <c>Indirect</c>.
 /// </summary>
 [IndirectPermission(typeof(Account), TablePermission.Read)]
 [IndirectPermission(typeof(SlaPolicy), TablePermission.Read)]
@@ -25,7 +25,7 @@ public sealed record TicketResolved(int TicketNo, string AccountNo, string Subje
 [IndirectPermission(typeof(Activity), TablePermission.Insert)]
 public class TicketEvents
 {
-    /// <summary>Al abrir un ticket: fecha de apertura y vencimientos según el nivel de soporte de la cuenta y la prioridad.</summary>
+    /// <summary>On ticket creation: opening date and due dates from the account's support tier and the priority.</summary>
     [EventSubscriber(typeof(Ticket), TableEvent.OnBeforeInsert)]
     public async Task ApplySla(Ticket ticket, IDataContext data, TimeProvider clock)
     {
@@ -33,11 +33,11 @@ public class TicketEvents
         await SlaCalculator.ApplyAsync(ticket, data);
     }
 
-    /// <summary>Al cambiar la prioridad en la ficha, los vencimientos se recalculan (un <c>OnAfterValidate</c> por campo).</summary>
+    /// <summary>Changing the priority on the card recalculates the due dates (a per-field <c>OnAfterValidate</c>).</summary>
     [EventSubscriber(typeof(Ticket), TableEvent.OnAfterValidate, Field = nameof(Ticket.Priority))]
     public Task PriorityChanged(Ticket ticket, IDataContext data) => SlaCalculator.ApplyAsync(ticket, data);
 
-    /// <summary>La primera respuesta de un agente al cliente cuenta para el SLA y pasa el ticket de «New» a «Open».</summary>
+    /// <summary>An agent's first reply to the customer counts for the SLA and moves the ticket from "New" to "Open".</summary>
     [EventSubscriber(typeof(TicketMessage), TableEvent.OnAfterInsert)]
     public void FirstResponse(TicketMessage message, IDataContext data, TimeProvider clock)
     {
@@ -48,7 +48,7 @@ public class TicketEvents
         if (ticket.Status == TicketStatus.New) ticket.SetStatus(TicketStatus.Open, clock.GetUtcNow());
     }
 
-    /// <summary>Una cuenta del CRM con tickets abiertos no se borra (evento de tabla de otra extensión).</summary>
+    /// <summary>A CRM account with open tickets cannot be deleted (a table event from another extension).</summary>
     [EventSubscriber(typeof(Account), TableEvent.OnBeforeDelete)]
     public void KeepAccountsWithOpenTickets(Account account, IDataContext data)
     {
@@ -57,7 +57,7 @@ public class TicketEvents
             throw new PlatformException(T("{0} has {1} open ticket(s); resolve them before deleting the account.", account.Name, open));
     }
 
-    /// <summary>Al resolver, una actividad en el CRM (escritura en una tabla de otra extensión, en la misma transacción).</summary>
+    /// <summary>On resolve, adds a CRM activity (a write to another extension's table, in the same transaction).</summary>
     [EventSubscriber]
     public void LogResolution(TicketResolved resolved, IDataContext data)
         => data.Add(new Activity
@@ -91,7 +91,7 @@ internal static class SlaCalculator
     }
 }
 
-// ---- Job: vigilancia del SLA cada 15 minutos ----
+// ---- Job: SLA watch every 15 minutes ----
 
 [Job("sla-monitor", Caption = "Flag tickets past their SLA", Cron = "*/15 * * * *")]
 public sealed class SlaMonitorJob(TimeProvider clock) : IJob
@@ -102,13 +102,13 @@ public sealed class SlaMonitorJob(TimeProvider clock) : IJob
         foreach (var ticket in context.Data.Query<Ticket>().Where(t => !Ticket.Done.Contains(t.Status) && !t.Breached && t.DueAt < now))
         {
             ticket.Breached = true;
-            if (ticket.Priority < TicketPriority.Urgent) ticket.Priority++;   // escala al incumplir
+            if (ticket.Priority < TicketPriority.Urgent) ticket.Priority++;   // escalate on breach
         }
         await context.Data.SaveChangesAsync(context.CancellationToken);
     }
 }
 
-// ---- Instalación y actualización ----
+// ---- Installation and upgrade ----
 
 public sealed class HelpdeskLifecycle : ExtensionLifecycle
 {
@@ -123,7 +123,7 @@ public sealed class HelpdeskLifecycle : ExtensionLifecycle
         }
         await context.Data.SaveChangesAsync(context.CancellationToken);
 
-        // Tickets de demostración si el CRM sembró sus cuentas (el CRM se instala antes: es una dependencia).
+        // Demo tickets only if the CRM seeded its accounts (the CRM installs first because it is a dependency).
         if (context.Data.Query<Ticket>().Any() || !context.Data.Query<Account>().Any(a => a.No == "NW-1010")) return;
         var premium = context.Data.Query<Account>().First(a => a.No == "NW-1010");
         await context.Data.LoadExtensionsAsync(premium, context.CancellationToken);
@@ -135,7 +135,7 @@ public sealed class HelpdeskLifecycle : ExtensionLifecycle
         await context.Data.SaveChangesAsync(context.CancellationToken);
     }
 
-    /// <summary>La versión 1.0 no traía prioridad urgente en el nivel básico; la actualización la añade una sola vez.</summary>
+    /// <summary>Version 1.0 had no urgent priority in the basic tier; the upgrade adds it once.</summary>
     public override async Task OnUpgradePerCompanyAsync(UpgradeContext context)
     {
         const string tag = "NW-HELPDESK-URGENT-SLA-2026-10";
@@ -147,7 +147,7 @@ public sealed class HelpdeskLifecycle : ExtensionLifecycle
         await context.SetTagAsync(tag);
     }
 
-    /// <summary>La matriz por defecto: cuanto mejor el nivel y más alta la prioridad, menos horas.</summary>
+    /// <summary>Default matrix: the better the tier and the higher the priority, the fewer hours.</summary>
     internal static IEnumerable<SlaPolicy> DefaultPolicies()
     {
         foreach (var tier in Enum.GetValues<SupportTier>())
@@ -166,7 +166,7 @@ public sealed class HelpdeskLifecycle : ExtensionLifecycle
     }
 }
 
-// ---- Permisos ----
+// ---- Permissions ----
 
 [PermissionSet("NW-HELPDESK-AGENT", "Northwind Helpdesk: agent")]
 public sealed class HelpdeskAgentPermissions : PermissionSetDefinition
@@ -190,7 +190,7 @@ public sealed class HelpdeskAdminPermissions : PermissionSetDefinition
     protected override void Build(PermissionSetBuilder permissions) => permissions.AllTables(TablePermission.All).AllPages();
 }
 
-// ---- Role Center del agente ----
+// ---- Agent Role Center ----
 
 [Caption("New tickets")]
 public class NewTicketsCue : CueWidget<Ticket>

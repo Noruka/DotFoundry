@@ -8,9 +8,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Reports;
 
 /// <summary>
-/// Cómo sale un valor en un informe: el mismo texto que en una celda de lista (sí/no traducido, el caption de un
-/// enumerado, fechas y números en la región del usuario, <c>[DecimalPlaces]</c> y <c>[BlankZero]</c>). Lo usan los dos
-/// motores; el Excel solo para enumerados y booleanos, el resto va con su tipo real.
+/// How a value appears in a report: the same text as in a list cell (translated yes/no, an enum caption, dates and
+/// numbers in the user's region, <c>[DecimalPlaces]</c> and <c>[BlankZero]</c>). Both engines use it; Excel only for
+/// enums and booleans, everything else keeps its real type.
 /// </summary>
 public static class ReportValues
 {
@@ -20,7 +20,7 @@ public static class ReportValues
         return t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(decimal) || t == typeof(double) || t == typeof(float) || t == typeof(byte);
     }
 
-    /// <summary>Texto de un valor de una columna.</summary>
+    /// <summary>Text of a column value.</summary>
     public static string Text(ReportColumnMetadata column, object? value)
     {
         if (column.Field is { } field)
@@ -32,7 +32,7 @@ public static class ReportValues
         return Text(value, value is decimal ? "N2" : null);
     }
 
-    /// <summary>Texto de un valor suelto.</summary>
+    /// <summary>Text of a standalone value.</summary>
     public static string Text(object? value, string? format = null) => value switch
     {
         null => string.Empty,
@@ -46,7 +46,7 @@ public static class ReportValues
         _ => value.ToString() ?? string.Empty,
     };
 
-    /// <summary>El caption de un miembro de enumerado (<c>[Caption]</c> traducido o el nombre en palabras); en <c>[Flags]</c>, los activos.</summary>
+    /// <summary>The caption of an enum member (the translated <c>[Caption]</c> or the name split into words); for <c>[Flags]</c>, the set members.</summary>
     public static string Caption(Enum value)
     {
         var type = value.GetType();
@@ -63,7 +63,7 @@ public static class ReportValues
     private static string Member(Type type, string name)
         => Of(type.Assembly, type.GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetCustomAttribute<CaptionAttribute>()?.Key ?? Words(name));
 
-    /// <summary>«GovernmentBody» → «Government Body».</summary>
+    /// <summary>"GovernmentBody" → "Government Body".</summary>
     public static string Words(string name)
     {
         var text = new System.Text.StringBuilder(name.Length + 4);
@@ -76,21 +76,21 @@ public static class ReportValues
         return text.ToString();
     }
 
-    /// <summary>La alineación de una columna: la declarada o, sin ella, los números a la derecha.</summary>
+    /// <summary>A column's alignment: the declared one or, without it, numbers to the right.</summary>
     public static ReportAlign Align(ReportColumnMetadata column, ReportAlign? declared)
         => declared ?? (IsNumeric(column.ValueType) ? ReportAlign.Right : ReportAlign.Left);
 
-    /// <summary>El caption de una columna en un diseño: el declarado (traducido con el ensamblado del informe) o el suyo.</summary>
+    /// <summary>A column caption in a layout: the declared one (translated with the report's assembly) or its own.</summary>
     public static string Caption(ReportColumnMetadata column, string? captionKey)
         => captionKey is null ? column.Caption : Of(column.Item.ReportType.Assembly, captionKey);
 
-    /// <summary>Un texto fijo del diseño, traducido con el catálogo del ensamblado del informe.</summary>
+    /// <summary>A fixed layout text, translated with the report assembly's catalog.</summary>
     public static string Literal(ReportMetadata report, string text) => Of(report.ClrType.Assembly, text);
 
-    /// <summary>Un valor como número para sumarlo en un total, o null si no lo es.</summary>
+    /// <summary>A value as a number to add to a total, or null if it is not one.</summary>
     public static decimal? Number(object? value) => value is not null && IsNumeric(value.GetType()) ? Convert.ToDecimal(value, CultureInfo.InvariantCulture) : null;
 
-    /// <summary>El nombre del archivo de un informe: su caption y la fecha, sin caracteres que no admita un nombre de archivo.</summary>
+    /// <summary>A report's file name: its caption and the date, without characters a file name cannot contain.</summary>
     public static string FileName(ReportMetadata report, DateTimeOffset now, string extension)
     {
         var invalid = Path.GetInvalidFileNameChars();

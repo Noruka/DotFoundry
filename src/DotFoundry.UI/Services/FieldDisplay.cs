@@ -10,16 +10,16 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Cómo se muestra y se edita un campo según su tipo .NET: el texto de una celda, el tipo de filtro del DataGrid, las
-/// opciones de un enumerado y el control de la ficha cuando el desarrollador deja <see cref="FieldControl.Default"/>.
-/// La cultura es la del hilo (la del navegador llegará con i18n).
+/// How a field is displayed and edited based on its .NET type: a cell's text, the DataGrid filter type, an enum's
+/// options and the card control when the developer leaves <see cref="FieldControl.Default"/>.
+/// Uses the current thread's culture.
 /// </summary>
 public static class FieldDisplay
 {
     /// <summary>
-    /// La moneda que se pasa a <c>BbCurrencyInput</c> para escribir y leer importes con los separadores de la región del
-    /// usuario (punto 17): el componente formatea con la cultura de su moneda, no con la del circuito. Se elige la moneda
-    /// cuyo formato es el de la región; si no, la de su país; sin región conocida, USD como hasta ahora.
+    /// The currency passed to <c>BbCurrencyInput</c> to type and read amounts with the separators of the user's region:
+    /// the component formats with its currency's culture, not the circuit's. The currency whose format matches the
+    /// region is chosen; failing that, its country's; with no known region, USD.
     /// </summary>
     public static string InputCurrency
     {
@@ -41,8 +41,8 @@ public static class FieldDisplay
         type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(decimal) || type == typeof(double) || type == typeof(float);
 
     /// <summary>
-    /// Texto de un valor de un campo, con sus propiedades de la tabla (12/11/2026): vacío para el 0 con <c>[BlankZero]</c> y,
-    /// si la página no da formato, los decimales de <c>[DecimalPlaces]</c>.
+    /// A field value's text, with its table properties: empty for 0 with <c>[BlankZero]</c> and, if the page gives no
+    /// format, the decimals of <c>[DecimalPlaces]</c>.
     /// </summary>
     public static string Text(FieldMetadata field, object? value, string? format = null)
     {
@@ -51,7 +51,7 @@ public static class FieldDisplay
         return Text(value, format ?? field.DecimalPlaces?.Format);
     }
 
-    /// <summary>Texto de una celda o de un valor de solo lectura.</summary>
+    /// <summary>Text of a cell or a read-only value.</summary>
     public static string Text(object? value, string? format = null) => value switch
     {
         null => string.Empty,
@@ -68,8 +68,8 @@ public static class FieldDisplay
     };
 
     /// <summary>
-    /// Texto de un valor enumerado: el <c>[Caption]</c> del miembro o su nombre separado en palabras («GovernmentBody» →
-    /// «Government Body»). En un enumerado <c>[Flags]</c>, los valores activos separados por comas y el cero, vacío.
+    /// Text of an enum value: the member's <c>[Caption]</c> or its name split into words ("GovernmentBody" →
+    /// "Government Body"). For a <c>[Flags]</c> enum, the set values separated by commas, and empty for zero.
     /// </summary>
     public static string Caption(Enum value)
     {
@@ -82,13 +82,15 @@ public static class FieldDisplay
         return string.Join(", ", FlagNames(type, value).Select(n => MemberCaption(type, n)));
     }
 
-    /// <summary>Caption de un miembro de un enumerado por su nombre: <c>[Caption]</c> si lo tiene; si no, el nombre en palabras.</summary>
+    /// <summary>
+    /// Caption of an enum member by name: <c>[Caption]</c> if present; otherwise the name split into words.
+    /// </summary>
     public static string MemberCaption(Type enumType, string name)
         => DotFoundry.Globalization.Translations.Of(enumType.Assembly, enumType.GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetCustomAttribute<CaptionAttribute>()?.Key ?? Caption(name));
 
     public static bool IsFlags(Type type) => type.IsEnum && type.IsDefined(typeof(FlagsAttribute), false);
 
-    /// <summary>Nombres de los bits de un valor <c>[Flags]</c> (solo los miembros de un bit, sin cero ni combinaciones).</summary>
+    /// <summary>Bit names of a <c>[Flags]</c> value (single-bit members only, no zero or combinations).</summary>
     public static IReadOnlyList<string> FlagNames(Type enumType, Enum? value)
     {
         if (value is null) return [];
@@ -96,7 +98,7 @@ public static class FieldDisplay
         return [.. SingleFlags(enumType).Where(f => (bits & f.Bits) == f.Bits).Select(f => f.Name)];
     }
 
-    /// <summary>El valor <c>[Flags]</c> que resulta de activar los bits con esos nombres.</summary>
+    /// <summary>The <c>[Flags]</c> value resulting from setting the bits with those names.</summary>
     public static object FlagsFrom(Type enumType, IEnumerable<string>? names)
     {
         long bits = 0;
@@ -110,7 +112,7 @@ public static class FieldDisplay
             .Select(n => (Name: n, Bits: Convert.ToInt64(Enum.Parse(enumType, n), CultureInfo.InvariantCulture)))
             .Where(f => f.Bits != 0 && (f.Bits & (f.Bits - 1)) == 0);
 
-    /// <summary>Tamaño en bytes legible («12,3 KB»), para los campos binarios.</summary>
+    /// <summary>Human-readable size in bytes ("12.3 KB"), for binary fields.</summary>
     public static string Size(long bytes) => bytes switch
     {
         < 1024 => $"{bytes} B",
@@ -130,7 +132,7 @@ public static class FieldDisplay
         return text.ToString();
     }
 
-    /// <summary>Tipo de filtro del DataGrid para el campo.</summary>
+    /// <summary>DataGrid filter type for the field.</summary>
     public static FilterFieldType FilterType(FieldMetadata field)
     {
         var type = Underlying(field);
@@ -143,8 +145,8 @@ public static class FieldDisplay
     }
 
     /// <summary>
-    /// Opciones de un campo enumerado, por nombre (el valor que entiende <c>TableQuery</c>). En un <c>[Flags]</c>, solo los
-    /// miembros de un bit, que son los que se marcan uno a uno.
+    /// Options of an enum field, by name (the value <c>TableQuery</c> understands). For <c>[Flags]</c>, only the
+    /// single-bit members, which are the ones checked one by one.
     /// </summary>
     public static IReadOnlyList<SelectOption<string>> Options(FieldMetadata field)
     {
@@ -152,14 +154,19 @@ public static class FieldDisplay
         if (!EnumMetadata.IsEnum(type)) return [];
         if (IsFlags(type))
             return [.. SingleFlags(type).Select(f => new SelectOption<string>(f.Name, MemberCaption(type, f.Name)))];
-        // Los valores del entorno (también los que añaden las extensiones instaladas), sin los obsoletos.
+        // The environment's values (including those added by installed extensions), without obsolete ones.
         return [.. field.Enum!.Selectable.Select(v => new SelectOption<string>(v.Name, v.Caption))];
     }
 
-    /// <summary>Control de la ficha: el fijado por el desarrollador o el que corresponde al tipo (<see cref="FieldControls.Resolve"/>).</summary>
+    /// <summary>
+    /// Card control: the one set by the developer or the one matching the type (<see cref="FieldControls.Resolve"/>).
+    /// </summary>
     public static FieldControl Control(FieldMetadata field, PageFieldLayout layout) => FieldControls.Resolve(field, layout);
 
-    /// <summary>Estilo con el que se pinta un valor como insignia: el calculado por la página, el fijo, el <c>[Style]</c> del miembro del enumerado o el estándar.</summary>
+    /// <summary>
+    /// Style for rendering a value as a badge: computed by the page, fixed, the enum member's <c>[Style]</c>, or
+    /// standard.
+    /// </summary>
     public static FieldStyle Style(PageFieldLayout layout, TableEntity? entity, object? value)
     {
         if (layout.StyleSelector is not null && entity is not null)
@@ -173,7 +180,7 @@ public static class FieldDisplay
         return FieldStyle.Standard;
     }
 
-    /// <summary>La variante de <c>BbBadge</c> de cada <see cref="FieldStyle"/>.</summary>
+    /// <summary>The <c>BbBadge</c> variant for each <see cref="FieldStyle"/>.</summary>
     public static BlazorBlueprint.Components.BadgeVariant BadgeVariant(FieldStyle style) => style switch
     {
         FieldStyle.StandardAccent => BlazorBlueprint.Components.BadgeVariant.Soft,
@@ -186,11 +193,13 @@ public static class FieldDisplay
         _ => BlazorBlueprint.Components.BadgeVariant.Secondary,
     };
 
-    /// <summary>Etiquetas de un campo de texto con <see cref="FieldControl.Tags"/>: separadas por comas.</summary>
+    /// <summary>Tags of a text field with <see cref="FieldControl.Tags"/>: comma-separated.</summary>
     public static IReadOnlyList<string> Tags(object? value)
         => value is string text ? [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)] : [];
 
-    /// <summary>URL <c>data:</c> de una imagen guardada en un campo binario (PNG, JPEG, GIF, WebP o SVG por su cabecera).</summary>
+    /// <summary>
+    /// <c>data:</c> URL of an image stored in a binary field (PNG, JPEG, GIF, WebP or SVG by its header).
+    /// </summary>
     public static string? ImageUrl(object? value) => value switch
     {
         string url when url.Length > 0 => url,
@@ -208,10 +217,13 @@ public static class FieldDisplay
         return "application/octet-stream";
     }
 
-    /// <summary>La clave de la fila como texto («C001», o varias partes separadas por «·»); la empresa no se muestra, es la de la sesión.</summary>
+    /// <summary>
+    /// The row's key as text ("C001", or several parts separated by "·"); the company is not shown, it is the
+    /// session's.
+    /// </summary>
     public static string Key(TableMetadata table, TableEntity entity)
     {
-        // Sin clave propia (un usuario, un cliente de la API) la clave es el SystemId: se nombra la fila por su primer texto.
+        // Without an own key (a user, an API client) the key is the SystemId: the row is named by its first text field.
         if (!table.BusinessKey.Any() && table.Fields.FirstOrDefault(f => f.ClrType == typeof(string) && !f.IsSystem && !f.IsCalculated) is { } name
             && name.GetValue(entity) is string { Length: > 0 } text)
             return text;

@@ -1,8 +1,7 @@
-// Recorrido de la navegación por URL (Shiruka, 10/10/2026): la ficha de una fila es una dirección legible
-// (/customers/C001), el botón atrás del navegador vuelve a la lista, las direcciones antiguas (/page/…) redirigen, una
-// fila nueva se inserta sola al completar la clave y su dirección pasa a ser la de la fila, los cambios pendientes se
-// guardan al salir de la página, y el modo «Edit list» edita celda a celda. Capturas en claro y oscuro. Requiere al menos
-// una fila en Customers.
+// URL navigation: a row's card is a readable address (/customers/C001), the browser back button returns to the list,
+// old addresses (/page/…) redirect, a new row inserts itself once the key is complete and its address becomes the
+// row's, pending changes are saved when leaving the page, and "Edit list" mode edits cell by cell. Screenshots in light
+// and dark. Requires at least one row in Customers.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -23,7 +22,7 @@ const layers = () => page.locator('[data-card]');
 const psql = (sql) => execSync(`psql -h localhost -U postgres -d dotfoundry_env_default_production -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const list = base + '/customers';
 
-// La plataforma exige sesión: se entra con el administrador de desarrollo (signin.mjs).
+// The platform requires a session: sign in as the development administrator (signin.mjs).
 await signIn(page, base);
 
 await step('old address redirects to the readable one', async () => {
@@ -35,7 +34,7 @@ await step('old address redirects to the readable one', async () => {
 await step('a row click opens its card; shift and ctrl clicks select instead; the key and Detail still open', async () => {
   const row = page.locator('tbody tr').first();
   const first = (await row.locator('td').nth(1).innerText()).trim();
-  // Un clic sin tecla en la fila abre su ficha.
+  // A plain click on the row opens its card.
   await row.locator('td').nth(3).click();
   await layers().first().getByRole('heading', { level: 1 }).waitFor();
   if (!page.url().endsWith('/customers/' + encodeURIComponent(first))) throw new Error('row click opened ' + page.url());
@@ -43,7 +42,7 @@ await step('a row click opens its card; shift and ctrl clicks select instead; th
   await shot('stack-card-light');
   await page.goBack();
   await layers().first().waitFor({ state: 'detached' });
-  // Mayús+clic selecciona (sin abrir); Ctrl+clic añade otra fila.
+  // Shift+click selects (without opening); Ctrl+click adds another row.
   await page.keyboard.down('Shift');
   await page.locator('tbody tr').nth(1).locator('td').nth(3).click();
   await page.keyboard.up('Shift');
@@ -54,20 +53,20 @@ await step('a row click opens its card; shift and ctrl clicks select instead; th
   await page.getByRole('button', { name: 'Delete 2', exact: true }).waitFor();
   if (!page.url().endsWith('/customers')) throw new Error('shift or ctrl click navigated to ' + page.url());
   await page.getByRole('button', { name: 'Clear selection' }).click();
-  // Detalle abre la línea seleccionada (la de la casilla marcada), desde una carga limpia de la lista.
+  // Detail opens the selected line (the checked one), from a fresh list load.
   await page.goto(base + '/customers');
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
-  // La casilla no abre la ficha: solo selecciona.
+  // The checkbox does not open the card: it only selects.
   await page.locator('tbody tr').first().getByRole('checkbox').click();
   await page.waitForTimeout(300);
   if (!page.url().endsWith('/customers')) throw new Error('checkbox click navigated to ' + page.url());
-  // El de la barra de la lista (el primero en la página; las subpáginas de los FactBoxes también tienen Detalle).
-  await page.locator('[data-action="detail"]').first().click();   // icono de la barra, con su tooltip
+  // The list bar's button (the first on the page; FactBox parts also have Detail).
+  await page.locator('[data-action="detail"]').first().click();   // bar icon, with its tooltip
   await layers().first().getByRole('heading', { level: 1 }).waitFor();
   if (!page.url().endsWith('/customers/' + encodeURIComponent(first))) throw new Error('Detail opened ' + page.url());
   await page.goBack();
   await layers().first().waitFor({ state: 'detached' });
-  await page.locator('tbody tr').first().getByRole('checkbox').click();   // deselecciona
+  await page.locator('tbody tr').first().getByRole('checkbox').click();   // deselect
 });
 await step('browser back returns to the list, Back too', async () => {
   await page.locator('tbody tr').first().locator('td').nth(1).getByRole('button').click();
@@ -89,24 +88,24 @@ await step('a direct link to a card opens it and Back goes to its list', async (
   await page.waitForURL(/\/customers$/);
 });
 await step('new row is inserted when its key is complete and the address follows', async () => {
-  // Una pasada anterior que falló antes de borrar su C900 lo deja: se quita antes de crearlo.
+  // A previous run that failed before deleting C900 leaves it behind: remove it before creating it.
   psql("delete from acme_customers.customer where no = 'C900'");
-  await page.getByRole('button', { name: 'New' }).first().click();  // el primero: el de la lista, no el del FactBox de contactos
+  await page.getByRole('button', { name: 'New' }).first().click();  // the first: the list's, not the contacts FactBox's
   await page.waitForURL(/\/customers\/new$/);
   await layers().first().getByRole('heading', { name: 'New customer' }).waitFor();
   await page.waitForTimeout(300);
   await fillField('No', 'C900');
   await page.getByText('Row created.').waitFor();
   await page.waitForURL(/\/customers\/C900$/);
-  // La ficha sigue montada y el foco en el campo siguiente: se sigue escribiendo sin más.
+  // The card stays mounted with focus on the next field, so typing just continues.
   if ((await page.evaluate(() => document.activeElement?.id)) !== 'field-Name') throw new Error('focus lost after the insert');
-  await fillField('Name', 'Apilado S.L.');
-  // El cambio queda en el registro y se escribe al salir de la página o cuando hace falta.
+  await fillField('Name', 'Stacked Ltd');
+  // The change stays on the record and is written when leaving the page or when needed.
   await layers().first().locator('[data-save-state="pending"]').waitFor();
   await layers().first().getByRole('heading', { name: 'C900' }).waitFor();
 });
-// Al enfocarse, el campo numérico quita el formato y vuelve a pintar el valor: Ctrl+A justo después del clic podía no
-// seleccionar nada (se quedaba «1000.00» delante de lo escrito). Se espera un momento antes de seleccionar.
+// On focus the numeric field strips formatting and re-renders the value: Ctrl+A right after the click could select
+// nothing (leaving "1000.00" before the typed text). Wait a moment before selecting.
 await step('a field validation error keeps what was typed and the row unsaved', async () => {
   const credit = page.getByLabel('Credit Limit', { exact: true });
   await credit.click(); await page.waitForTimeout(300); await credit.press('Control+A'); await credit.pressSequentially('-5', { delay: 40 }); await page.waitForTimeout(800); await credit.press('Tab'); await page.waitForTimeout(400);
@@ -119,45 +118,45 @@ await step('a field validation error keeps what was typed and the row unsaved', 
 await step('reload writes the pending changes first', async () => {
   await layers().first().getByRole('button', { name: 'Reload', exact: true }).click();
   await layers().first().locator('[data-save-state="saved"]').waitFor();
-  if (await page.getByLabel('Name', { exact: true }).inputValue() !== 'Apilado S.L.') throw new Error('name lost on reload');
+  if (await page.getByLabel('Name', { exact: true }).inputValue() !== 'Stacked Ltd') throw new Error('name lost on reload');
   if (!(await page.getByLabel('Credit Limit', { exact: true }).inputValue()).includes('2')) throw new Error('credit limit lost on reload');
 });
 await step('leaving the page saves the pending change', async () => {
-  // Sin salir del campo (sin blur): Back guarda lo pendiente antes de irse.
-  await page.locator('#field-Email').fill('apilado@example.com');
+  // Without leaving the field (no blur): Back saves pending changes before leaving.
+  await page.locator('#field-Email').fill('stacked@example.com');
   await layers().first().getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
-  await page.locator('tbody tr').filter({ hasText: 'Apilado S.L.' }).getByText('apilado@example.com').waitFor();
+  await page.locator('tbody tr').filter({ hasText: 'Stacked Ltd' }).getByText('stacked@example.com').waitFor();
 });
 await step('edit list: a cell opens on click and saves on Enter', async () => {
   await page.locator('[data-list="Acme.Customers.CustomerList"] [data-toggle="edit"]').first().click();
   const target = page.locator('tbody tr').filter({ hasText: 'C900' });
-  await target.locator('td').nth(2).click();                      // la celda Name, no la fila
+  await target.locator('td').nth(2).click();                      // the Name cell, not the row
   const name = target.locator('#field-Name');
   await name.waitFor();
-  await page.waitForTimeout(300);   // el grid mueve el foco al editor en cuanto se pinta
+  await page.waitForTimeout(300);   // the grid moves focus to the editor as soon as it renders
   if (await page.evaluate(() => document.activeElement?.id) !== 'field-Name') throw new Error('focus is not in the cell editor');
   await shot('stack-edit-list-light');
-  await name.fill('Apilado en línea S.L.'); await name.press('Enter');   // Enter acepta la celda; la fila se escribe al salir de ella
-  await page.locator('tbody tr').filter({ hasText: 'Apilado en línea S.L.' }).waitFor();
+  await name.fill('Stacked Inline Ltd'); await name.press('Enter');   // Enter accepts the cell; the row is written when leaving it
+  await page.locator('tbody tr').filter({ hasText: 'Stacked Inline Ltd' }).waitFor();
   await page.waitForTimeout(400);
-  if (psql("select name from acme_customers.customer where no = 'C900'") !== 'Apilado S.L.') throw new Error('the row was written before leaving it');
-  // Pasar a otra celda abre esa y deja guardada la anterior; Escape la cierra sin cambiar nada.
+  if (psql("select name from acme_customers.customer where no = 'C900'") !== 'Stacked Ltd') throw new Error('the row was written before leaving it');
+  // Moving to another cell opens it and keeps the previous one; Escape closes it without changes.
   await target.locator('td').nth(4).click();
   await target.locator('#field-CreditLimit').waitFor();
   await page.keyboard.press('Escape');
   await target.locator('#field-CreditLimit').waitFor({ state: 'detached' });
-  await page.locator('[data-list="Acme.Customers.CustomerList"] [data-toggle="edit"]').first().click();   // el mismo botón vuelve a solo lectura
+  await page.locator('[data-list="Acme.Customers.CustomerList"] [data-toggle="edit"]').first().click();   // the same button returns to read-only
   await page.waitForTimeout(300);
   if (await target.locator('#field-Name').count()) throw new Error('still editing after View');
-  if (psql("select name from acme_customers.customer where no = 'C900'") !== 'Apilado en línea S.L.') throw new Error('leaving the row did not write it');
+  if (psql("select name from acme_customers.customer where no = 'C900'") !== 'Stacked Inline Ltd') throw new Error('leaving the row did not write it');
   await page.reload();
-  await page.locator('tbody tr').filter({ hasText: 'Apilado en línea S.L.' }).waitFor();   // persistido
+  await page.locator('tbody tr').filter({ hasText: 'Stacked Inline Ltd' }).waitFor();   // persisted
 });
 await step('dark mode card', async () => {
   await page.evaluate(() => localStorage.setItem('bb-theme', JSON.stringify({ isDarkMode: true })));
   await page.goto(list);
-  await page.locator('tbody tr').filter({ hasText: 'Apilado en línea' }).locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
+  await page.locator('tbody tr').filter({ hasText: 'Stacked Inline' }).locator('td').nth(1).getByRole('button').click();   // the key opens the card
   await layers().first().getByRole('heading', { name: 'C900' }).waitFor();
   await page.waitForTimeout(600);
   await shot('stack-card-dark');
@@ -167,13 +166,13 @@ await step('dark mode card', async () => {
 });
 await step('delete from the card returns to the list', async () => {
   await page.goto(list);
-  await page.locator('tbody tr').filter({ hasText: 'Apilado en línea' }).locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
-  await layers().first().getByRole('button', { name: 'Delete', exact: true }).first().click();  // el de la ficha, no el de la subpágina de contactos
+  await page.locator('tbody tr').filter({ hasText: 'Stacked Inline' }).locator('td').nth(1).getByRole('button').click();   // the key opens the card
+  await layers().first().getByRole('button', { name: 'Delete', exact: true }).first().click();  // the card's, not the contacts part's
   await page.getByRole('alertdialog').filter({ hasText: 'Delete C900?' }).getByRole('button', { name: 'Delete' }).click();
   await page.getByText('Row deleted.').waitFor();
   await layers().first().waitFor({ state: 'detached' });
   await page.waitForURL(/\/customers$/);
-  await page.getByText('Apilado en línea').waitFor({ state: 'detached' });
+  await page.getByText('Stacked Inline').waitFor({ state: 'detached' });
 });
 console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console/http errors');
 await browser.close();

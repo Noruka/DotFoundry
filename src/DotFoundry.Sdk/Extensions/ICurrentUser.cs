@@ -3,43 +3,41 @@ using System.Security.Claims;
 namespace DotFoundry.Extensions;
 
 /// <summary>
-/// Quién actúa: una persona con sesión (cookie), un cliente máquina a máquina (token de OpenIddict) o un proceso del
-/// sistema (un job de Hangfire, el arranque). Los campos de sistema de las tablas se rellenan con <see cref="UserId"/>.
+/// Who is acting: a signed-in person (cookie), a machine-to-machine client (OpenIddict token) or a system process (a
+/// Hangfire job, startup). Table system fields are filled with <see cref="UserId"/>.
 /// </summary>
 public interface ICurrentUser
 {
-    /// <summary>Id del usuario o del cliente M2M, o <see cref="Guid.Empty"/> si actúa un proceso.</summary>
+    /// <summary>Id of the user or M2M client, or <see cref="Guid.Empty"/> when a process is acting.</summary>
     Guid UserId { get; }
     string DisplayName { get; }
 
-    /// <summary>La identidad con sus claims (roles incluidos). Un proceso tiene una identidad anónima.</summary>
+    /// <summary>The identity with its claims (roles included). A process has an anonymous identity.</summary>
     ClaimsPrincipal Principal { get; }
 
-    /// <summary>Nombres de los roles de quien actúa (claims de rol).</summary>
+    /// <summary>Role names of the caller (role claims).</summary>
     IReadOnlyCollection<string> Roles { get; }
 
     /// <summary>
-    /// El código corto de la persona (<c>ADMIN</c>, <c>EVA</c>), el que guardan
-    /// los campos <see cref="Tables.UserCodeAttribute"/> y al que se refiere el filtro <c>%me</c>. Null para un cliente
-    /// M2M o un proceso del sistema.
+    /// The person's short code (<c>ADMIN</c>, <c>EVA</c>), the one stored by <see cref="Tables.UserCodeAttribute"/> fields
+    /// and referred to by the <c>%me</c> filter. Null for an M2M client or a system process.
     /// </summary>
     string? UserCode { get; }
 }
 
 /// <summary>
-/// Entorno actual: cada entorno (Production o Sandbox) de un cliente es su
-/// propia base de datos y tiene sus propias extensiones instaladas y sus empresas. Lo fija la sesión del usuario o el job.
+/// Current environment: each environment (Production or Sandbox) of a customer is its own database, with its own
+/// installed extensions and companies. Set by the user's session or the job.
 /// </summary>
 public interface ITenantContext
 {
-    /// <summary>Nombre del entorno actual (<c>production</c>, <c>sandbox-pruebas</c>...).</summary>
+    /// <summary>Name of the current environment (<c>production</c>, <c>sandbox-test</c>...).</summary>
     string TenantId { get; }
 }
 
 /// <summary>
-/// Empresa actual dentro del entorno. Las tablas por empresa se filtran por ella
-/// y las filas nuevas se le asignan. <c>null</c> cuando actúa un proceso sin empresa (un job de plataforma, el centro de
-/// administración): entonces no se filtra nada.
+/// Current company within the environment. Per-company tables are filtered by it and new rows are assigned to it.
+/// <c>null</c> when a process without a company is acting (a platform job, the admin center): nothing is filtered then.
 /// </summary>
 public interface ICompanyContext
 {

@@ -1,46 +1,46 @@
 namespace DotFoundry.Hub;
 
 /// <summary>
-/// Sección <c>DotFoundry:Hub</c>: lo que DotFoundry necesita del Hub además de la sección <c>Hub</c> del SDK. Desde la guía
-/// del Hub (26/11/2026) no lleva direcciones ni client id: el SDK encuentra el Hub, su autoridad y su proyecto por el
-/// Discovery, y el client id de la web se pide al Hub por el nombre de la aplicación.
+/// <c>DotFoundry:Hub</c> section: what DotFoundry needs from the Hub besides the SDK's <c>Hub</c> section. It holds
+/// no URLs or client id: the SDK finds the Hub, its authority and its project through
+/// Discovery, and the web client id is requested from the Hub by application name.
 /// </summary>
 public sealed class HubSettings
 {
     public const string Section = "DotFoundry:Hub";
 
-    /// <summary>El producto que se usa si no hay <c>Hub:ProductKey</c> ni <c>DotFoundry:Licensing:BaseProduct</c>.</summary>
+    /// <summary>The product used if there is no <c>Hub:ProductKey</c> or <c>DotFoundry:Licensing:BaseProduct</c>.</summary>
     public const string DefaultProduct = "dotfoundry";
 
     /// <summary>
-    /// El nombre de la aplicación web de DotFoundry en el Hub (Blazor Server con secreto, dada de alta a mano en el
-    /// producto). Su client id lo da <c>IHubApplications</c>; el secreto va en <see cref="ClientSecret"/>.
+    /// The name of the DotFoundry web application in the Hub (Blazor Server with a secret, registered manually in the
+    /// product). <c>IHubApplications</c> supplies its client id; the secret goes in <see cref="ClientSecret"/>.
     /// </summary>
     public string WebApplication { get; set; } = "DotFoundry Web";
 
-    /// <summary>El secreto de la aplicación web (user-secrets en local, variable secreta en el despliegue).</summary>
+    /// <summary>The web application secret (user-secrets locally, a secret variable in deployment).</summary>
     public string? ClientSecret { get; set; }
 
-    /// <summary>Los ámbitos que pide la web al iniciar sesión, además del de la audiencia del proyecto del Hub.</summary>
+    /// <summary>The scopes the web requests at sign-in, in addition to the Hub project's audience scope.</summary>
     public string[] Scopes { get; set; } = ["openid", "profile", "email"];
 
-    /// <summary>El tipo de evento del latido de un entorno; vacío, <c>{producto base}.environment</c>.</summary>
+    /// <summary>The event type of an environment heartbeat; empty means <c>{base product}.environment</c>.</summary>
     public string? EnvironmentEventType { get; set; }
 
-    /// <summary>Dónde recibe los avisos del Hub.</summary>
+    /// <summary>Where the Hub webhooks are received.</summary>
     public string WebhooksPath { get; set; } = "/hub/webhooks";
 
-    /// <summary>Lo que se guardan en memoria las organizaciones de una persona leídas del Hub.</summary>
+    /// <summary>How long a person's organizations read from the Hub are cached in memory.</summary>
     public TimeSpan OrganizationCache { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>El ámbito que hace que el token de acceso lleve la audiencia del proyecto del Hub.</summary>
+    /// <summary>The scope that makes the access token carry the Hub project's audience.</summary>
     public static string ProjectAudienceScope(string projectId) => $"urn:zitadel:iam:org:project:id:{projectId}:aud";
 
-    /// <summary>El tipo del latido para un producto base.</summary>
+    /// <summary>The heartbeat type for a base product.</summary>
     public string EventTypeFor(string product) => string.IsNullOrWhiteSpace(EnvironmentEventType) ? $"{product}.environment" : EnvironmentEventType;
 }
 
-/// <summary>Los claims que pone el Hub en sus tokens.</summary>
+/// <summary>The claims the Hub puts in its tokens.</summary>
 public static class HubClaims
 {
     public const string Subject = "sub";

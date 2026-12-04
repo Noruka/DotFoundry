@@ -4,21 +4,21 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Pages;
 
-// Punto 5 (15/10/2026): calendario, kanban y Gantt como tipos de página declarados con el SDK, igual que DiagramPage<T>.
-// Se pintan con componentes de Blazor Blueprint (BbScheduler, BbSortable, BbGantt); cada cambio que hace el usuario
-// (mover una cita, pasar una tarjeta de columna, estirar una barra) valida el campo como la ficha y guarda la fila.
+// Calendar, kanban and Gantt are page kinds declared with the SDK, like DiagramPage<T>. They are rendered with Blazor
+// Blueprint components (BbScheduler, BbSortable, BbGantt); every change the user makes (moving an appointment, dragging
+// a card to another column, stretching a bar) validates the field as the card does and saves the row.
 
-/// <summary>Vista con la que se abre un calendario.</summary>
+/// <summary>View a calendar opens with.</summary>
 public enum CalendarView
 {
     Day,
     Week,
-    /// <summary>De lunes a viernes.</summary>
+    /// <summary>Monday to Friday.</summary>
     WorkWeek,
     Month,
 }
 
-/// <summary>Cuánto tiempo ocupa cada columna del Gantt al abrirlo.</summary>
+/// <summary>How much time each Gantt column covers when it opens.</summary>
 public enum GanttScale
 {
     Day,
@@ -28,10 +28,10 @@ public enum GanttScale
 }
 
 /// <summary>
-/// Página de calendario: cada fila es una cita con inicio y fin (o duración), en vistas de día, semana y mes y, si se
-/// declara <see cref="CalendarBuilder{TEntity}.Resource{TValue}"/>, con un carril por recurso. Arrastrar una cita cambia su
-/// fecha (y su recurso) y estirarla su fin, validando los campos como la ficha; doble clic abre la ficha y un hueco crea
-/// una fila nueva con esa fecha.
+/// Calendar page: each row is an appointment with a start and an end (or duration), in day, week and month views and,
+/// if <see cref="CalendarBuilder{TEntity}.Resource{TValue}"/> is declared, with one lane per resource. Dragging an
+/// appointment changes its date (and resource) and stretching it changes its end, validating the fields as the card
+/// does; double-click opens the card and clicking an empty slot creates a new row with that date.
 /// </summary>
 public abstract class CalendarPage<TEntity> : PageDefinition where TEntity : TableEntity
 {
@@ -49,9 +49,9 @@ public abstract class CalendarPage<TEntity> : PageDefinition where TEntity : Tab
 }
 
 /// <summary>
-/// Página de kanban: una columna por valor de un campo (un enumerado o una relación) y una tarjeta por fila. Pasar una
-/// tarjeta a otra columna valida y guarda ese campo, como si se cambiara en la ficha; con <see cref="KanbanBuilder{TEntity}.Order{TValue}"/>
-/// también se guarda su orden dentro de la columna.
+/// Kanban page: one column per value of a field (an enum or a relation) and one card per row. Moving a card to another
+/// column validates and saves that field, as if it were changed on the card; with
+/// <see cref="KanbanBuilder{TEntity}.Order{TValue}"/> its position within the column is saved too.
 /// </summary>
 public abstract class KanbanPage<TEntity> : PageDefinition where TEntity : TableEntity
 {
@@ -69,9 +69,10 @@ public abstract class KanbanPage<TEntity> : PageDefinition where TEntity : Table
 }
 
 /// <summary>
-/// Página de Gantt: una barra por fila entre su inicio y su fin, con su avance, jerarquía por un campo padre y dependencias
-/// leídas de una tabla de enlaces. Arrastrar o estirar una barra cambia las fechas (y el avance, si se declara); con
-/// <see cref="GanttBuilder{TEntity}.Editable(bool, bool)"/> las dependencias se crean arrastrando de una barra a otra.
+/// Gantt page: one bar per row between its start and end, with its progress, a hierarchy through a parent field and
+/// dependencies read from a link table. Dragging or stretching a bar changes the dates (and the progress, if declared);
+/// with <see cref="GanttBuilder{TEntity}.Editable(bool, bool)"/> dependencies are created by dragging from one bar to
+/// another.
 /// </summary>
 public abstract class GanttPage<TEntity> : PageDefinition where TEntity : TableEntity
 {
@@ -90,14 +91,14 @@ public abstract class GanttPage<TEntity> : PageDefinition where TEntity : TableE
 
 public static class PlanningDefaults
 {
-    /// <summary>Filas que lee como máximo un calendario por periodo visible, un Gantt o cada columna de un kanban.</summary>
+    /// <summary>Maximum rows read by a calendar per visible period, by a Gantt, or by each kanban column.</summary>
     public const int MaxRows = 200;
 
-    /// <summary>Tope absoluto de filas de una de estas páginas (no se paginan).</summary>
+    /// <summary>Absolute row limit for these pages (they are not paged).</summary>
     public const int MaxRowsLimit = 1000;
 }
 
-/// <summary>Lo común a calendario, kanban y Gantt: título, campos, color, filtros fijos, ficha y FactBoxes.</summary>
+/// <summary>Common to calendar, kanban and Gantt: title, fields, color, fixed filters, card and FactBoxes.</summary>
 public abstract class PlanningBuilder<TEntity, TSelf> where TEntity : TableEntity where TSelf : PlanningBuilder<TEntity, TSelf>
 {
     private protected readonly List<FieldBuilder> FieldList = [];
@@ -115,14 +116,14 @@ public abstract class PlanningBuilder<TEntity, TSelf> where TEntity : TableEntit
 
     private TSelf Self => (TSelf)this;
 
-    /// <summary>Campo que da título a cada cita, tarjeta o tarea. Obligatorio.</summary>
+    /// <summary>Field that gives each appointment, card or task its title. Required.</summary>
     public TSelf Title<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         TitleProperty = ExpressionHelper.Property(selector);
         return Self;
     }
 
-    /// <summary>Un campo más que se enseña con el título, con el control que toque (<c>Control(FieldControl.Badge)</c>…).</summary>
+    /// <summary>One more field shown with the title, with the appropriate control (<c>Control(FieldControl.Badge)</c>…).</summary>
     public FieldBuilder Field<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         var field = new FieldBuilder(ExpressionHelper.Property(selector));
@@ -131,8 +132,8 @@ public abstract class PlanningBuilder<TEntity, TSelf> where TEntity : TableEntit
     }
 
     /// <summary>
-    /// Campo que da color a cada elemento: el <see cref="FieldStyle"/> de su valor, por el <see cref="StyleAttribute"/> del
-    /// miembro del enumerado o, en un booleano, favorable si es cierto. Los colores son los del tema.
+    /// Field that colors each element: the <see cref="FieldStyle"/> of its value, from the enum member's
+    /// <see cref="StyleAttribute"/> or, for a boolean, favorable when true. The colors come from the theme.
     /// </summary>
     public TSelf Color<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -140,17 +141,17 @@ public abstract class PlanningBuilder<TEntity, TSelf> where TEntity : TableEntit
         return Self;
     }
 
-    /// <summary>Filtro fijo sobre las filas, con los mismos operadores que los widgets.</summary>
+    /// <summary>Fixed filter on the rows, with the same operators as widgets.</summary>
     public TSelf Where<TValue>(Expression<Func<TEntity, TValue>> field, FilterOperator op, object? value = null, object? valueEnd = null)
     {
         FilterList.Add(new WidgetFilter(ExpressionHelper.Property(field), op, value, valueEnd));
         return Self;
     }
 
-    /// <summary>Filtro fijo con la sintaxis de filtros (<c>"&lt;&gt;Closed"</c>, <c>"t..+1M"</c>).</summary>
+    /// <summary>Fixed filter in filter syntax (<c>"&lt;&gt;Closed"</c>, <c>"t..+1M"</c>).</summary>
     public TSelf Where<TValue>(Expression<Func<TEntity, TValue>> field, string filter) => Where(field, FilterOperator.Matches, filter);
 
-    /// <summary>Orden en que se leen las filas; por defecto, el de la clave primaria.</summary>
+    /// <summary>Order in which rows are read; by default, the primary key's.</summary>
     public TSelf OrderBy<TValue>(Expression<Func<TEntity, TValue>> selector, bool descending = false)
     {
         OrderProperty = ExpressionHelper.Property(selector);
@@ -158,28 +159,28 @@ public abstract class PlanningBuilder<TEntity, TSelf> where TEntity : TableEntit
         return Self;
     }
 
-    /// <summary>Cuántas filas se leen como máximo (de 1 a 1000; 200 por defecto). Estas páginas no se paginan.</summary>
+    /// <summary>Maximum number of rows read (1 to 1000; 200 by default). These pages are not paged.</summary>
     public TSelf MaxRows(int count)
     {
         MaxRowsValue = Math.Clamp(count, 1, PlanningDefaults.MaxRowsLimit);
         return Self;
     }
 
-    /// <summary>Con <c>false</c>, solo lectura: no se arrastra nada (la ficha sigue abriéndose).</summary>
+    /// <summary>With <c>false</c>, read-only: nothing can be dragged (the card still opens).</summary>
     public TSelf Editable(bool editable = true)
     {
         EditableValue = editable;
         return Self;
     }
 
-    /// <summary>Ficha que se abre con doble clic; por defecto, la primera ficha de la tabla.</summary>
+    /// <summary>Card opened on double-click; by default, the table's first card.</summary>
     public TSelf CardPage<TPage>() where TPage : CardPage<TEntity>
     {
         CardPageType = typeof(TPage);
         return Self;
     }
 
-    /// <summary>FactBox en el panel lateral derecho, que sigue al elemento seleccionado.</summary>
+    /// <summary>FactBox in the right side pane, which follows the selected element.</summary>
     public PartBuilder<TEntity> FactBox<TPart>() where TPart : PageDefinition
     {
         var part = new PartBuilder<TEntity>(typeof(TPart), PartArea.FactBox);
@@ -202,7 +203,7 @@ public abstract class PlanningBuilder<TEntity, TSelf> where TEntity : TableEntit
         };
 }
 
-/// <summary>Declara un calendario: de dónde salen el inicio y el fin de cada cita, su título, color y recurso, y cómo se abre.</summary>
+/// <summary>Declares a calendar: where each appointment's start and end come from, its title, color and resource, and how it opens.</summary>
 public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, CalendarBuilder<TEntity>> where TEntity : TableEntity
 {
     private PropertyInfo? _start;
@@ -218,8 +219,8 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
     internal CalendarBuilder() { }
 
     /// <summary>
-    /// Inicio de la cita: un <see cref="DateTime"/> o <see cref="DateTimeOffset"/> (en UTC) o un <see cref="DateOnly"/> (la
-    /// cita ocupa el día entero). Obligatorio.
+    /// Start of the appointment: a <see cref="DateTime"/> or <see cref="DateTimeOffset"/> (in UTC) or a
+    /// <see cref="DateOnly"/> (the appointment takes the whole day). Required.
     /// </summary>
     public CalendarBuilder<TEntity> Start<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -228,7 +229,7 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
         return this;
     }
 
-    /// <summary>Inicio en dos campos: el día (<see cref="DateOnly"/>) y la hora (<see cref="TimeOnly"/>), en la hora de la empresa (UTC).</summary>
+    /// <summary>Start split in two fields: the day (<see cref="DateOnly"/>) and the time (<see cref="TimeOnly"/>), in company time (UTC).</summary>
     public CalendarBuilder<TEntity> Start<TDate, TTime>(Expression<Func<TEntity, TDate>> date, Expression<Func<TEntity, TTime>> time)
     {
         _start = ExpressionHelper.Property(date);
@@ -237,8 +238,9 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
     }
 
     /// <summary>
-    /// Fin de la cita: del mismo tipo que el inicio o, con inicio en día y hora, un <see cref="TimeOnly"/> del mismo día. Sin
-    /// fin ni duración, la cita dura un hueco (<see cref="Slots"/>) o, si es de día entero, el día.
+    /// End of the appointment: the same type as the start or, with a start split in day and time, a <see cref="TimeOnly"/>
+    /// on the same day. Without an end or a duration, the appointment lasts one slot (<see cref="Slots"/>) or, if it is
+    /// all-day, the day.
     /// </summary>
     public CalendarBuilder<TEntity> End<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -247,7 +249,7 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
         return this;
     }
 
-    /// <summary>Duración en minutos (un entero), en lugar de un campo de fin.</summary>
+    /// <summary>Duration in minutes (an integer), instead of an end field.</summary>
     public CalendarBuilder<TEntity> Duration(Expression<Func<TEntity, int>> minutes)
     {
         _duration = ExpressionHelper.Property(minutes);
@@ -256,9 +258,9 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
     }
 
     /// <summary>
-    /// Campo del recurso (una sala, una persona): un carril por recurso en las vistas de día y semana, y un filtro de
-    /// recursos en la barra. Si el campo tiene <c>[TableRelation]</c>, los recursos son las filas de esa tabla; si es un
-    /// enumerado, sus valores. Arrastrar una cita a otro carril cambia este campo.
+    /// Resource field (a room, a person): one lane per resource in the day and week views, and a resource filter in the
+    /// toolbar. If the field has <c>[TableRelation]</c>, the resources are the rows of that table; if it is an enum, its
+    /// values. Dragging an appointment to another lane changes this field.
     /// </summary>
     public CalendarBuilder<TEntity> Resource<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -266,10 +268,10 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
         return this;
     }
 
-    /// <summary>Vista con la que se abre (semana por defecto); el usuario la cambia en la barra.</summary>
+    /// <summary>View it opens with (week by default); the user changes it in the toolbar.</summary>
     public CalendarBuilder<TEntity> View(CalendarView view) { _view = view; return this; }
 
-    /// <summary>Horas que enseñan las vistas de día y semana (de 8 a 18 por defecto).</summary>
+    /// <summary>Hours shown by the day and week views (8 to 18 by default).</summary>
     public CalendarBuilder<TEntity> Hours(int from, int to)
     {
         _startHour = Math.Clamp(from, 0, 23);
@@ -277,7 +279,7 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
         return this;
     }
 
-    /// <summary>Tamaño del hueco en minutos (30 por defecto): la rejilla y el paso al arrastrar o estirar una cita.</summary>
+    /// <summary>Slot size in minutes (30 by default): the grid and the step when dragging or stretching an appointment.</summary>
     public CalendarBuilder<TEntity> Slots(int minutes)
     {
         _slotMinutes = minutes is 5 or 10 or 15 or 20 or 30 or 60 or 120 ? minutes : 30;
@@ -293,7 +295,7 @@ public sealed class CalendarBuilder<TEntity> : PlanningBuilder<TEntity, Calendar
     }
 }
 
-/// <summary>Declara un kanban: el campo de las columnas, qué lleva cada tarjeta, límites por columna y el orden.</summary>
+/// <summary>Declares a kanban: the column field, what each card shows, per-column limits and the order.</summary>
 public sealed class KanbanBuilder<TEntity> : PlanningBuilder<TEntity, KanbanBuilder<TEntity>> where TEntity : TableEntity
 {
     private PropertyInfo? _column;
@@ -306,8 +308,8 @@ public sealed class KanbanBuilder<TEntity> : PlanningBuilder<TEntity, KanbanBuil
     internal KanbanBuilder() { }
 
     /// <summary>
-    /// Campo de las columnas: un enumerado (una columna por valor, en su orden) o un campo con <c>[TableRelation]</c> (una
-    /// columna por fila de la tabla relacionada). Obligatorio.
+    /// Column field: an enum (one column per value, in order) or a field with <c>[TableRelation]</c> (one column per row
+    /// of the related table). Required.
     /// </summary>
     public KanbanBuilder<TEntity> Column<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -315,7 +317,7 @@ public sealed class KanbanBuilder<TEntity> : PlanningBuilder<TEntity, KanbanBuil
         return this;
     }
 
-    /// <summary>Solo estas columnas, en este orden (los valores del enumerado o las claves de la tabla relacionada).</summary>
+    /// <summary>Only these columns, in this order (the enum values or the keys of the related table).</summary>
     public KanbanBuilder<TEntity> Columns(params object[] values)
     {
         _columns.Clear();
@@ -323,21 +325,21 @@ public sealed class KanbanBuilder<TEntity> : PlanningBuilder<TEntity, KanbanBuil
         return this;
     }
 
-    /// <summary>Límite de tarjetas de una columna (el WIP de un tablero): la cabecera lo enseña y una columna llena no admite más.</summary>
+    /// <summary>Card limit of a column (a board's WIP limit): the header shows it and a full column accepts no more.</summary>
     public KanbanBuilder<TEntity> Limit(object column, int cards)
     {
         _limits[column] = Math.Max(1, cards);
         return this;
     }
 
-    /// <summary>Campo que se escribe en pequeño bajo el título (un código, un cliente).</summary>
+    /// <summary>Field written in small print under the title (a code, a customer).</summary>
     public KanbanBuilder<TEntity> Subtitle<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         _subtitle = ExpressionHelper.Property(selector);
         return this;
     }
 
-    /// <summary>Campo que se pinta como insignia en la cabecera de la tarjeta (un estado, una prioridad).</summary>
+    /// <summary>Field rendered as a badge in the card header (a status, a priority).</summary>
     public FieldBuilder Badge<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         var field = new FieldBuilder(ExpressionHelper.Property(selector));
@@ -347,8 +349,8 @@ public sealed class KanbanBuilder<TEntity> : PlanningBuilder<TEntity, KanbanBuil
     }
 
     /// <summary>
-    /// Campo entero con la posición de la tarjeta en su columna: las tarjetas se ordenan por él y, al soltar una, se
-    /// renumeran las de su columna (10, 20, 30…). Sin él, el orden es el de <c>OrderBy</c> y no se guarda.
+    /// Integer field with the card's position in its column: cards are sorted by it and, when one is dropped, the cards
+    /// of its column are renumbered (10, 20, 30…). Without it, the order is <c>OrderBy</c>'s and is not saved.
     /// </summary>
     public KanbanBuilder<TEntity> Order<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
@@ -366,7 +368,7 @@ public sealed class KanbanBuilder<TEntity> : PlanningBuilder<TEntity, KanbanBuil
     }
 }
 
-/// <summary>Declara un Gantt: inicio, fin y avance de cada tarea, jerarquía, dependencias y escala.</summary>
+/// <summary>Declares a Gantt: each task's start, end and progress, hierarchy, dependencies and scale.</summary>
 public sealed class GanttBuilder<TEntity> : PlanningBuilder<TEntity, GanttBuilder<TEntity>> where TEntity : TableEntity
 {
     private PropertyInfo? _start;
@@ -381,35 +383,35 @@ public sealed class GanttBuilder<TEntity> : PlanningBuilder<TEntity, GanttBuilde
 
     internal GanttBuilder() { }
 
-    /// <summary>Inicio de la tarea (<see cref="DateOnly"/>, <see cref="DateTime"/> o <see cref="DateTimeOffset"/>). Obligatorio.</summary>
+    /// <summary>Start of the task (<see cref="DateOnly"/>, <see cref="DateTime"/> or <see cref="DateTimeOffset"/>). Required.</summary>
     public GanttBuilder<TEntity> Start<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         _start = ExpressionHelper.Property(selector);
         return this;
     }
 
-    /// <summary>Fin de la tarea, del mismo tipo que el inicio (un día entero incluido si es <see cref="DateOnly"/>). Obligatorio.</summary>
+    /// <summary>End of the task, of the same type as the start (the whole day included if it is <see cref="DateOnly"/>). Required.</summary>
     public GanttBuilder<TEntity> End<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         _end = ExpressionHelper.Property(selector);
         return this;
     }
 
-    /// <summary>Avance en porcentaje (un número de 0 a 100); arrastrar el relleno de la barra lo cambia.</summary>
+    /// <summary>Progress as a percentage (a number from 0 to 100); dragging the bar's fill changes it.</summary>
     public GanttBuilder<TEntity> Progress<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         _progress = ExpressionHelper.Property(selector);
         return this;
     }
 
-    /// <summary>Campo que identifica la tarea para el padre y las dependencias; por defecto, la clave primaria si tiene un solo campo.</summary>
+    /// <summary>Field that identifies the task for the parent and dependencies; by default, the primary key if it has a single field.</summary>
     public GanttBuilder<TEntity> Key<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         _key = ExpressionHelper.Property(selector);
         return this;
     }
 
-    /// <summary>Campo con la tarea padre (del tipo de la clave, anulable): las tareas con hijos son resúmenes que se pliegan.</summary>
+    /// <summary>Field with the parent task (of the key's type, nullable): tasks with children are collapsible summaries.</summary>
     public GanttBuilder<TEntity> Parent<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         _parent = ExpressionHelper.Property(selector);
@@ -417,8 +419,8 @@ public sealed class GanttBuilder<TEntity> : PlanningBuilder<TEntity, GanttBuilde
     }
 
     /// <summary>
-    /// Dependencias desde una tabla de enlaces: cada fila es una flecha (fin a inicio) de la tarea cuya clave vale
-    /// <paramref name="from"/> a la que vale <paramref name="to"/>. Los dos campos tienen el tipo del campo clave.
+    /// Dependencies from a link table: each row is an arrow (finish to start) from the task whose key equals
+    /// <paramref name="from"/> to the one that equals <paramref name="to"/>. Both fields have the key field's type.
     /// </summary>
     public GanttBuilder<TEntity> Links<TLink>(Expression<Func<TLink, object?>> from, Expression<Func<TLink, object?>> to) where TLink : TableEntity
     {
@@ -426,10 +428,10 @@ public sealed class GanttBuilder<TEntity> : PlanningBuilder<TEntity, GanttBuilde
         return this;
     }
 
-    /// <summary>Escala con la que se abre (días por defecto); el usuario la cambia en la barra.</summary>
+    /// <summary>Scale it opens with (days by default); the user changes it in the toolbar.</summary>
     public GanttBuilder<TEntity> Scale(GanttScale scale) { _scale = scale; return this; }
 
-    /// <summary>Por separado: mover y estirar barras (<paramref name="dates"/>) y crear o borrar dependencias (<paramref name="links"/>).</summary>
+    /// <summary>Separately: moving and stretching bars (<paramref name="dates"/>) and creating or deleting dependencies (<paramref name="links"/>).</summary>
     public GanttBuilder<TEntity> Editable(bool dates, bool links)
     {
         EditableValue = dates;
@@ -448,7 +450,7 @@ public sealed class GanttBuilder<TEntity> : PlanningBuilder<TEntity, GanttBuilde
     }
 }
 
-/// <summary>Lo que comparten las tres declaraciones: título, campos, color, filtros fijos, máximo de filas y si se puede editar.</summary>
+/// <summary>What the three declarations share: title, fields, color, fixed filters, maximum rows and whether it is editable.</summary>
 public sealed record PlanningCommon(
     PropertyInfo Title,
     IReadOnlyList<PageFieldLayout> Fields,
@@ -457,7 +459,7 @@ public sealed record PlanningCommon(
     int MaxRows,
     bool Editable);
 
-/// <summary>Resultado de <c>Build</c> de un calendario.</summary>
+/// <summary>Result of a calendar's <c>Build</c>.</summary>
 public sealed record CalendarLayout(
     PlanningCommon Common,
     PropertyInfo Start,
@@ -470,7 +472,7 @@ public sealed record CalendarLayout(
     int EndHour,
     int SlotMinutes);
 
-/// <summary>Resultado de <c>Build</c> de un kanban.</summary>
+/// <summary>Result of a kanban's <c>Build</c>.</summary>
 public sealed record KanbanLayout(
     PlanningCommon Common,
     PropertyInfo Column,
@@ -480,7 +482,7 @@ public sealed record KanbanLayout(
     IReadOnlyList<PageFieldLayout> Badges,
     PropertyInfo? Order);
 
-/// <summary>Resultado de <c>Build</c> de un Gantt.</summary>
+/// <summary>Result of a Gantt's <c>Build</c>.</summary>
 public sealed record GanttLayout(
     PlanningCommon Common,
     PropertyInfo Start,
@@ -493,5 +495,5 @@ public sealed record GanttLayout(
     bool CreateLinks,
     bool DeleteLinks);
 
-/// <summary>Las dependencias de un Gantt leídas de una tabla aparte: origen y destino por la clave de la tarea.</summary>
+/// <summary>A Gantt's dependencies read from a separate table: source and target by the task key.</summary>
 public sealed record GanttLinkLayout(Type LinkTable, PropertyInfo From, PropertyInfo To);

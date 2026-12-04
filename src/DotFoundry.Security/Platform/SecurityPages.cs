@@ -8,11 +8,12 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Security.Platform;
 
-// ---- Usuarios ----
+// ---- Users ----
 
 /// <summary>
-/// Los usuarios del entorno (26/11/2026): los miembros de su organización, con los roles que tienen en este entorno o en
-/// toda la organización. Dar de alta aquí hace miembro a la persona (y la crea si no existe, salvo con el Hub).
+/// The environment's users: the members of its organization, with the roles they have in this environment or in the
+/// whole organization. Adding one here makes the person a member (and creates them if they do not exist, except with
+/// the Hub).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Users")]
 public class PlatformUserList : ListPage<PlatformUser>
@@ -72,7 +73,7 @@ public class PlatformUserRolePart : ListPartPage<PlatformUserRole>
 
 // ---- Roles ----
 
-/// <summary>Los roles: cada uno junta conjuntos de permisos y se asigna a usuarios y a clientes de la API.</summary>
+/// <summary>The roles: each one groups permission sets and is assigned to users and API clients.</summary>
 [Page(UsageCategory.Administration), Caption("Roles")]
 public class PlatformRoleList : ListPage<PlatformRole>
 {
@@ -121,9 +122,11 @@ public class PlatformRolePermissionSetPart : ListPartPage<PlatformRolePermission
     }
 }
 
-// ---- Conjuntos de permisos ----
+// ---- Permission sets ----
 
-/// <summary>Los conjuntos de permisos: qué tablas (leer, insertar, modificar, borrar) y qué páginas (ejecutar) conceden.</summary>
+/// <summary>
+/// The permission sets: which tables (read, insert, modify, delete) and which pages (execute) they grant.
+/// </summary>
 [Page(UsageCategory.Administration), Caption("Permission sets")]
 public class PlatformPermissionSetList : ListPage<PlatformPermissionSet>
 {
@@ -192,12 +195,12 @@ public class PlatformObjectList : ListPage<PlatformObject>
     }
 }
 
-// ---- Clientes de la API ----
+// ---- API clients ----
 
 /// <summary>
-/// Credenciales para integraciones: clientes máquina a máquina que piden tokens en <c>/connect/token</c> con
-/// <c>client_credentials</c>. El secreto se ve una vez, al crear el cliente o al pedir uno nuevo. Viven en el centro de
-/// administración, cada uno en su organización (26/11/2026): solo entra en los entornos de ella.
+/// Credentials for integrations: machine-to-machine clients that request tokens at <c>/connect/token</c> with
+/// <c>client_credentials</c>. The secret is shown once, when the client is created or a new one is requested. They live
+/// in the admin center, each in its organization: a client only gets into that organization's environments.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("API clients"), AdminCenterPage]
 public class PlatformApiClientList : ListPage<PlatformApiClient>
@@ -259,11 +262,11 @@ internal static class ApiClientActions
     }
 }
 
-// ---- Miembros y usuarios de la plataforma (centro de administración) ----
+// ---- Members and platform users (admin center) ----
 
 /// <summary>
-/// Los miembros de las organizaciones que administra quien la abre (26/11/2026): quién entra en sus entornos y quién es
-/// propietario. Con el Hub, los miembros vienen de él y aquí solo se leen (DF0354).
+/// The members of the organizations administered by whoever opens it: who gets into their environments and who is an
+/// owner. With the Hub, members come from it and are read-only here (DF0354).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Members"), AdminCenterPage]
 public class OrganizationMemberList : ListPage<OrganizationMember>
@@ -313,7 +316,7 @@ public class OrganizationMemberPart : ListPartPage<OrganizationMember>
     }
 }
 
-/// <summary>Los miembros en la ficha de la organización (la página es del runtime, los miembros de la seguridad).</summary>
+/// <summary>The members on the organization card (the page belongs to the runtime, the members to security).</summary>
 [ExtendsPage(typeof(PlatformCustomerCard))]
 public class PlatformCustomerCardMembers : PageExtension<PlatformCustomer>
 {
@@ -322,8 +325,8 @@ public class PlatformCustomerCardMembers : PageExtension<PlatformCustomer>
 }
 
 /// <summary>
-/// Los usuarios de toda la plataforma (26/11/2026), solo para su personal: sus roles de plataforma (superadministrador,
-/// técnico) y las organizaciones de las que son miembros. Un técnico no cambia al personal de la plataforma (DF0352).
+/// All platform users, for platform staff only: their platform roles (super administrator, technician) and the
+/// organizations they are members of. A technician cannot change platform staff (DF0352).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Platform users"), AdminCenterPage]
 public class CenterUserList : ListPage<CenterUser>
@@ -350,7 +353,7 @@ public class CenterUserList : ListPage<CenterUser>
     public bool IsLinked(CenterUser user) => user.External;
 }
 
-/// <summary>Las acciones comunes de la lista y la ficha de usuarios de la plataforma.</summary>
+/// <summary>The actions shared by the platform users list and card.</summary>
 internal static class CenterUserActions
 {
     public static async Task UnlinkAsync(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
@@ -398,9 +401,11 @@ public class CenterUserRolePart : ListPartPage<CenterUserRole>
     }
 }
 
-// ---- Mi configuración ----
+// ---- My settings ----
 
-/// <summary>«My settings»: el idioma y la región de quien la abre. «Apply» recarga la aplicación con ellos.</summary>
+/// <summary>
+/// "My settings": the language and region of whoever opens it. "Apply" reloads the application with them.
+/// </summary>
 [Page(UsageCategory.Administration), Caption("My settings")]
 public class UserSettingsCard : SetupPage<UserSettings>
 {
@@ -414,7 +419,7 @@ public class UserSettingsCard : SetupPage<UserSettings>
             g.Field(s => s.TimeZone).Help("Where your days, weeks and months start in charts by period. Empty: the one of your browser.");
             g.Field(s => s.Example).ReadOnly();
         });
-        // Verificación en dos pasos (03/12/2026, auditoría S-04): «Set up» muestra el QR y la clave; «Turn on» pide el primer código.
+        // Two-step verification: "Set up" shows the QR code and the key; "Turn on" asks for the first code.
         card.Group("Security", g =>
         {
             g.Field(s => s.TwoStepVerification).ReadOnly().Help("When it is on, signing in also asks for the 6-digit code of an authenticator app.");
@@ -457,7 +462,7 @@ public class UserSettingsCard : SetupPage<UserSettings>
     private static async Task<Model.AppUser> Me(UserService users, DotFoundry.Extensions.ICurrentUser me)
         => await users.FindAsync(me.UserId) ?? throw new PlatformException(T("Only a signed-in user has settings."));
 
-    /// <summary>El nombre con el que la app guarda la cuenta: el de la marca del host.</summary>
+    /// <summary>The name the app stores the account under: the host's brand name.</summary>
     internal static string Issuer(Microsoft.Extensions.Configuration.IConfiguration configuration)
         => configuration["DotFoundry:Branding:Name"] is { Length: > 0 } name ? name : "DotFoundry";
 

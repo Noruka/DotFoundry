@@ -1,10 +1,10 @@
-// Inserción en línea y campos autoincrementales (Shiruka, 11/10/2026): en una página con [Page(DelayedInsert = true)]
-// «New» añade una línea vacía arriba del grid en modo edición, se rellena celda a celda y se inserta al salir de la línea
-// (pasar a otra fila, otra línea nueva, dejar de editar); el número de la clave autoincremental lo pone PostgreSQL y la
-// celda no se edita. Una línea sin tocar se descarta; una a la que le falta un dato no deja salir. En la ficha del
-// cliente, la subpágina de comentarios hereda el cliente del enlace. Una lista sin DelayedInsert («Customers») sigue
-// abriendo la ficha con «New». Crea sus clientes LN01 y LN02 (los comentarios se borran con ellos, en cascada).
-// Capturas lines-*.png en claro.
+// Inline insert and auto-increment fields: on a page with [Page(DelayedInsert = true)], "New" adds an empty line at
+// the top of the grid in edit mode; it is filled cell by cell and inserted when leaving the line (moving to another
+// row, another new line, or leaving edit mode). PostgreSQL assigns the auto-increment key and that cell is not
+// editable. An untouched line is discarded; a line missing a value cannot be left. On the customer card, the comments
+// part inherits the linked customer. A list without DelayedInsert ("Customers") still opens the card on "New".
+// Creates customers LN01 and LN02 (their comments are deleted with them, by cascade).
+// Screenshots lines-*.png in light mode.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { execSync } from 'node:child_process';
@@ -15,7 +15,7 @@ const psql = (sql) => execSync(`psql -h localhost -U postgres -d ${db} -Atc "${s
 const seed = () => {
   psql("delete from acme_customers.customer where no like 'LN0%'");
   psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values " +
-    [['LN01', 'Línea Uno'], ['LN02', 'Línea Dos']].map(([n, name]) => `('Main', '${n}', '${name}', 100, false, 0, gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead')`).join(','));
+    [['LN01', 'Line One'], ['LN02', 'Line Two']].map(([n, name]) => `('Main', '${n}', '${name}', 100, false, 0, gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead')`).join(','));
 };
 const browser = await chromium.launch();
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1400, height: 900 } });
@@ -31,16 +31,16 @@ const comments = (sql = '') => psql(`select count(*) from acme_customers.custome
 const grid = page.locator('[data-list="Acme.Customers.CustomerCommentList"]');
 const rows = () => grid.locator('tbody tr');
 
-// Elige un cliente en el desplegable con búsqueda de la celda abierta.
+// Picks a customer in the open cell's searchable dropdown.
 const chooseCustomer = async (scope, no) => {
   await scope.getByRole('combobox', { name: 'Customer No.' }).click();
   await page.getByPlaceholder('Search…').fill(no);
   await page.getByRole('option', { name: new RegExp(no) }).click();
   await page.getByRole('option').first().waitFor({ state: 'detached' });
 };
-// Abre una celda con el lápiz del grid (una celda vacía no tiene texto que pulsar).
+// Opens a cell with the grid's pencil (an empty cell has no text to click).
 const openCell = (scope, title) => scope.getByRole('button', { name: 'Edit ' + title, exact: true }).click();
-// Escribe en la celda abierta de la línea y la acepta con Enter.
+// Types into the line's open cell and accepts it with Enter.
 const typeCell = async (scope, id, text) => {
   const input = scope.locator('#field-' + id);
   await input.waitFor();
@@ -66,7 +66,7 @@ await step('New adds an empty line on top in edit mode, with the auto-increment 
   await page.waitForTimeout(500);
   const before = await rows().count();
   await grid.getByRole('button', { name: 'New', exact: true }).click();
-  // La primera celda que se rellena (el cliente) se abre sola; el número de entrada no tiene editor.
+  // The first fillable cell (the customer) opens by itself; the entry number has no editor.
   await grid.getByRole('combobox', { name: 'Customer No.' }).waitFor();
   if (await grid.locator('[data-toggle="edit"][aria-pressed="true"]').count() !== 1) throw new Error('not in edit mode');
   if (await grid.locator('#field-EntryNo').count()) throw new Error('the auto-increment key has an editor');
@@ -79,32 +79,32 @@ await step('New adds an empty line on top in edit mode, with the auto-increment 
 await step('the line is not inserted cell by cell, only when leaving it', async () => {
   const line = rows().first();
   await openCell(line, 'Comment');
-  await typeCell(line, 'Comment', 'Primera línea');
+  await typeCell(line, 'Comment', 'First line');
   await page.waitForTimeout(400);
   if (comments() !== '0') throw new Error('inserted before leaving the line');
-  // Otra línea nueva es salir de la anterior: se inserta y PostgreSQL le da su número.
+  // Another new line leaves the previous one: it is inserted and PostgreSQL assigns its number.
   await grid.getByRole('button', { name: 'New', exact: true }).click();
   await grid.getByRole('combobox', { name: 'Customer No.' }).waitFor();
   await page.getByText(/Line not inserted/).waitFor({ state: 'detached', timeout: 1000 }).catch(() => {});
   if (comments() !== '1') throw new Error('the first line was not inserted when leaving it: ' + comments());
-  const entry = psql("select entry_no from acme_customers.customer_comment where comment = 'Primera línea'");
-  await rows().nth(1).filter({ hasText: 'Primera línea' }).getByText(entry, { exact: true }).waitFor();
+  const entry = psql("select entry_no from acme_customers.customer_comment where comment = 'First line'");
+  await rows().nth(1).filter({ hasText: 'First line' }).getByText(entry, { exact: true }).waitFor();
 });
 
 await step('a line missing data cannot be left, and the user keeps what they typed', async () => {
-  // La línea nueva tiene el cliente vacío: OnInsert lo exige al salir.
+  // The new line has no customer: OnInsert requires it on leave.
   const line = rows().first();
   await page.keyboard.press('Escape');
   await openCell(line, 'Comment');
   await typeCell(line, 'Comment', 'Sin cliente');
-  await grid.locator('[data-toggle="edit"]').click();   // dejar de editar es salir de la línea
+  await grid.locator('[data-toggle="edit"]').click();   // leaving edit mode leaves the line
   await page.getByText('Line not inserted').first().waitFor();
   if (await grid.locator('[data-toggle="edit"][aria-pressed="true"]').count() !== 1) throw new Error('left edit mode with a pending line');
   await rows().first().getByText('Sin cliente').waitFor();
   await shot('lines-missing-data');
   await openCell(rows().first(), 'Customer No.');
   await chooseCustomer(rows().first(), 'LN02');
-  await rows().first().getByRole('button', { name: 'Save', exact: true }).click();   // aceptar la celda (Escape la descartaría)
+  await rows().first().getByRole('button', { name: 'Save', exact: true }).click();   // accept the cell (Escape would discard it)
   await grid.locator('[data-toggle="edit"]').click();
   await grid.locator('[data-toggle="edit"][aria-pressed="false"]').waitFor();
   if (comments() !== '2') throw new Error('expected two comments, got ' + comments());
@@ -125,74 +125,75 @@ await step('an untouched new line is discarded when leaving it', async () => {
 await step('an existing line edits cell by cell but its key does not open', async () => {
   await grid.locator('[data-toggle="edit"]').click();
   await grid.locator('[data-toggle="edit"][aria-pressed="true"]').waitFor();
-  const row = rows().filter({ hasText: 'Primera línea' });
-  await row.getByText('Primera línea', { exact: true }).click();   // pulsar el valor abre la celda
-  await typeCell(row, 'Comment', 'Primera línea editada');
+  const row = rows().filter({ hasText: 'First line' });
+  await row.getByText('First line', { exact: true }).click();   // clicking the value opens the cell
+  await typeCell(row, 'Comment', 'First line edited');
   await page.waitForTimeout(500);
-  // La fila se escribe al salir de ella, no celda a celda.
-  if (comments("and comment = 'Primera línea editada'") !== '0') throw new Error('the row was written before leaving it');
-  await row.locator('td').nth(1).click();   // EntryNo: autoincremental, sin editor
+  // The row is written when leaving it, not cell by cell.
+  if (comments("and comment = 'First line edited'") !== '0') throw new Error('the row was written before leaving it');
+  await row.locator('td').nth(1).click();   // EntryNo: auto-increment, no editor
   await page.waitForTimeout(300);
   if (await row.locator('#field-EntryNo').count()) throw new Error('the key of a saved row opened');
-  await grid.locator('[data-toggle="edit"]').click();   // dejar de editar es salir de la fila
+  await grid.locator('[data-toggle="edit"]').click();   // leaving edit mode leaves the row
   await page.waitForTimeout(500);
-  if (comments("and comment = 'Primera línea editada'") !== '1') throw new Error('edit not saved when leaving the row');
+  if (comments("and comment = 'First line edited'") !== '1') throw new Error('edit not saved when leaving the row');
 });
 
 await step('in the customer card, a new comment line inherits the customer from the link', async () => {
   await page.goto(base + '/customers/LN01');
   const part = page.locator('[data-part="Acme.Customers.CustomerCommentsPart"]');
   await part.waitFor();
-  await part.locator('tbody tr').filter({ hasText: 'Primera línea editada' }).waitFor();
-  // Un cambio de la cabecera queda pendiente; añadir una línea lo escribe antes.
+  await part.locator('tbody tr').filter({ hasText: 'First line edited' }).waitFor();
+  // A header change stays pending; adding a line writes it first.
   await page.waitForTimeout(400);
   const name = page.locator('#field-Name');
-  await name.fill('Cliente con líneas'); await name.press('Tab');
+  await name.fill('Customer with lines'); await name.press('Tab');
   await page.locator('[data-card] [data-save-state="pending"]').first().waitFor();
-  if (psql("select name from acme_customers.customer where no = 'LN01'") === 'Cliente con líneas') throw new Error('the header was written before it was needed');
+  if (psql("select name from acme_customers.customer where no = 'LN01'") === 'Customer with lines') throw new Error('the header was written before it was needed');
   await part.getByRole('button', { name: 'New', exact: true }).click();
   await page.locator('[data-card] [data-save-state="saved"]').first().waitFor();
-  if (psql("select name from acme_customers.customer where no = 'LN01'") !== 'Cliente con líneas') throw new Error('adding a line did not write the header');
-  // Sin columna de cliente: la primera celda que se abre es la fecha.
+  if (psql("select name from acme_customers.customer where no = 'LN01'") !== 'Customer with lines') throw new Error('adding a line did not write the header');
+  // No customer column: the first cell that opens is the date.
   await part.locator('#field-Date').waitFor();
   await page.keyboard.press('Escape');
   const line = part.locator('tbody tr').first();
   await openCell(line, 'Comment');
-  await typeCell(line, 'Comment', 'Desde la ficha');
+  await typeCell(line, 'Comment', 'From the card');
   await shot('lines-card-part');
-  // Salir de la página (Back de la ficha) inserta la línea pendiente.
+  // Leaving the page (the card's Back) inserts the pending line.
   await page.locator('[data-card]').first().getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
   await page.goto(base + '/customer-comments');
   await page.getByRole('heading', { name: 'Customer Comments' }).waitFor();
-  if (comments("and customer_no = 'LN01' and comment = 'Desde la ficha'") !== '1') throw new Error('the part line was not inserted with the linked customer');
-  await rows().filter({ hasText: 'Desde la ficha' }).waitFor();
+  if (comments("and customer_no = 'LN01' and comment = 'From the card'") !== '1') throw new Error('the part line was not inserted with the linked customer');
+  await rows().filter({ hasText: 'From the card' }).waitFor();
   await shot('lines-list');
 });
 
 await step('a DelayedInsert card is inserted only when a line needs it, and the line gets its number', async () => {
-  // La ficha de cuenta del CRM lleva [Page(DelayedInsert = true)] y numera la cuenta con una serie: escribir el nombre no
-  // la inserta; añadir el primer contacto la inserta (numerada), la dirección pasa a la suya y el contacto hereda el número.
+  // The CRM account card has [Page(DelayedInsert = true)] and numbers the account from a series: typing the name does
+  // not insert it; adding the first contact inserts it (numbered), the URL switches to its own, and the contact
+  // inherits the number.
   const accounts = (name) => psql(`select coalesce(string_agg(no, ','), '') from northwind_crm.account where name = '${name}'`);
-  psql("delete from northwind_crm.account where name = 'Diferida S.L.'");
+  psql("delete from northwind_crm.account where name = 'Delayed Ltd'");
   await page.goto(base + '/accounts/new');
   await page.locator('[data-card]').first().getByRole('heading', { name: 'New account' }).waitFor();
   await page.waitForTimeout(500);
   const name = page.locator('#field-Name');
-  await name.fill('Diferida S.L.'); await name.press('Tab');
+  await name.fill('Delayed Ltd'); await name.press('Tab');
   await page.locator('[data-card] [data-save-state="pending"]').first().waitFor();
   await page.waitForTimeout(500);
-  if (accounts('Diferida S.L.') !== '') throw new Error('the account was inserted before it was needed');
+  if (accounts('Delayed Ltd') !== '') throw new Error('the account was inserted before it was needed');
   if (!page.url().endsWith('/accounts/new')) throw new Error('address changed before the insert: ' + page.url());
   const contacts = page.locator('[data-part="Northwind.Crm.AccountContactsPart"]');
   await contacts.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByText('Row created.').waitFor();
-  const no = accounts('Diferida S.L.');
+  const no = accounts('Delayed Ltd');
   if (!no || no.includes(',')) throw new Error('account rows: ' + no);
   await page.locator('[data-card]').first().getByRole('heading', { name: 'New contact' }).waitFor();
   if (!decodeURIComponent(page.url()).includes(`AccountNo=${no}`)) throw new Error('the new contact does not carry the account: ' + page.url());
   await shot('lines-delayed-card');
-  // Atrás vuelve a la cuenta ya insertada (su dirección sustituyó a la de «new»).
+  // Back returns to the inserted account (its address replaced the "new" one).
   await page.goBack();
   await page.locator('[data-card]').first().getByRole('heading', { name: no }).waitFor();
   psql(`delete from northwind_crm.account where no = '${no}'`);

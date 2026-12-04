@@ -7,30 +7,36 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Security.Services;
 
-/// <summary>Un usuario con sus roles, para la pantalla de usuarios.</summary>
+/// <summary>A user with their roles, for the users screen.</summary>
 public sealed record UserSummary(Guid Id, string Email, string DisplayName, IReadOnlyList<string> Roles, bool Locked, string? UserCode = null);
 
-/// <summary>Alta, edición, contraseña, bloqueo y borrado de usuarios (página «Users», <c>PlatformUserList</c>).</summary>
+/// <summary>
+/// Creates, edits, sets passwords for, blocks and deletes users ("Users" page, <c>PlatformUserList</c>).
+/// </summary>
 public sealed partial class UserService(SecurityDbContext db, UserManager<AppUser> users)
 {
     [GeneratedRegex("^[A-Z0-9][A-Z0-9._-]{0,49}$")]
     private static partial Regex CodePattern();
 
-    /// <summary>Un código de usuario en su forma guardada (mayúsculas, sin espacios); null si viene vacío.</summary>
+    /// <summary>A user code in its stored form (uppercase, no spaces); null if empty.</summary>
     public static string? NormalizeCode(string? code)
     {
         var normalized = code?.Trim().ToUpperInvariant();
         return string.IsNullOrEmpty(normalized) ? null : normalized;
     }
 
-    /// <summary>Lanza si el código no tiene la forma de un código de usuario (letras, cifras, punto, guion, hasta 50).</summary>
+    /// <summary>
+    /// Throws if the code does not have the shape of a user code (letters, digits, dot, hyphen, up to 50).
+    /// </summary>
     public static void CheckCode(string code)
     {
         if (!CodePattern().IsMatch(code))
             throw new PlatformException(T("'{0}' is not a valid user code: use up to 50 letters, digits, '.', '_' or '-'.", code));
     }
 
-    /// <summary>Un código libre a partir del correo (<c>eva.ruiz@…</c> → <c>EVA.RUIZ</c>, y <c>EVA.RUIZ2</c> si ya existe).</summary>
+    /// <summary>
+    /// A free code based on the email (<c>eva.ruiz@…</c> → <c>EVA.RUIZ</c>, and <c>EVA.RUIZ2</c> if taken).
+    /// </summary>
     public async Task<string> SuggestCodeAsync(string email, Guid? except = null, CancellationToken cancellationToken = default)
     {
         var local = email.Split('@')[0].ToUpperInvariant();
@@ -44,7 +50,7 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
             if (!taken.Contains(stem + i)) return stem + i;
     }
 
-    /// <summary>Da código a los usuarios que no lo tienen (los creados antes de existir el campo); lo llama el arranque.</summary>
+    /// <summary>Gives a code to users without one (created before the field existed); called at startup.</summary>
     public async Task EnsureCodesAsync(CancellationToken cancellationToken = default)
     {
         foreach (var user in await db.Users.Where(u => u.UserCode == null).OrderBy(u => u.Email).ToListAsync(cancellationToken))
@@ -80,23 +86,29 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
 
     public Task<AppUser?> FindAsync(Guid id) => users.FindByIdAsync(id.ToString());
 
-    /// <summary>El usuario con ese correo, si existe.</summary>
+    /// <summary>The user with that email, if any.</summary>
     public Task<AppUser?> FindByEmailAsync(string email) => users.FindByEmailAsync(email.Trim());
 
-    /// <summary>Los usuarios enlazados con un proveedor externo (el Hub o el modo Oidc): tienen <see cref="AppUser.ExternalSubject"/>.</summary>
+    /// <summary>
+    /// The users linked to an external provider (the Hub or Oidc mode): they have
+    /// <see cref="AppUser.ExternalSubject"/>.
+    /// </summary>
     public async Task<HashSet<Guid>> ExternalIdsAsync(CancellationToken cancellationToken = default)
         => [.. await db.Users.AsNoTracking().Where(u => u.ExternalSubject != null).Select(u => u.Id).ToListAsync(cancellationToken)];
 
-    /// <summary>Da de alta un usuario; sin código, se propone uno a partir del correo; sin contraseña, no puede entrar hasta que se le ponga.</summary>
+    /// <summary>
+    /// Creates a user; without a code, one is proposed from the email; without a password, they cannot sign in until
+    /// one is set.
+    /// </summary>
     public async Task<AppUser> CreateAsync(string email, string displayName, string? password, IReadOnlyCollection<string> roles, string? userCode = null)
     {
         email = email.Trim();
         if (email.Length == 0) throw new PlatformException(T("The user needs an email."));
         var user = new AppUser { Id = Guid.CreateVersion7(), UserName = email, Email = email, EmailConfirmed = true, DisplayName = displayName.Trim(), LockoutEnabled = true,
             UserCode = await CodeForAsync(userCode, email, null) };
-        // Sin contraseña (la ficha de usuario la pide después) el usuario existe pero no puede iniciar sesión.
+        // Without a password (the user card asks for it later) the user exists but cannot sign in.
         RoleService.Check(password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password));
-        // La contraseña la puso otro: la persona la cambia al entrar por primera vez (03/12/2026, auditoría S-04).
+        // Someone else set the password: the person changes it on first sign-in.
         if (password is not null)
             await new AccountSecurity(users).RequirePasswordChangeAsync(user);
         if (roles.Count > 0)
@@ -105,8 +117,8 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
     }
 
     /// <summary>
-    /// Cambia el nombre, el código y los roles. Al cambiar los roles o el código se renueva el sello de seguridad: su cookie
-    /// se reevalúa en la siguiente validación. Cambiar el código no cambia las filas que guardaban el anterior.
+    /// Changes the name, code and roles. Changing roles or the code renews the security stamp, so the user's cookie is
+    /// re-evaluated at the next validation. Changing the code does not change rows that stored the previous one.
     /// </summary>
     public async Task UpdateAsync(Guid id, string displayName, IReadOnlyCollection<string> roles, string? userCode = null)
     {
@@ -132,10 +144,9 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
         await new AccountSecurity(users).RequirePasswordChangeAsync(user);
     }
 
-    /// <summary>Bloquea (sin fecha de fin) o desbloquea; un usuario bloqueado no puede iniciar sesión y su cookie deja de valer.</summary>
     /// <summary>
-    /// Quita el enlace con la identidad externa (26/11/2026): la próxima vez que la persona entre por el proveedor se vuelve a
-    /// enlazar por su correo, por ejemplo después de cambiar de proveedor. Cierra sus sesiones abiertas.
+    /// Removes the link to the external identity: the next time the person signs in through the provider they are linked
+    /// again by email, for example after switching providers. Ends their open sessions.
     /// </summary>
     public async Task UnlinkExternalAsync(Guid id)
     {
@@ -146,6 +157,9 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
         RoleService.Check(await users.UpdateSecurityStampAsync(user));
     }
 
+    /// <summary>
+    /// Blocks (with no end date) or unblocks; a blocked user cannot sign in and their cookie stops being valid.
+    /// </summary>
     public async Task SetLockedAsync(Guid id, bool locked)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new PlatformException(T("The user no longer exists."));
@@ -161,7 +175,7 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
         RoleService.Check(await users.DeleteAsync(user));
     }
 
-    /// <summary>Cambio de contraseña del propio usuario (menú de usuario).</summary>
+    /// <summary>The user's own password change (user menu).</summary>
     public async Task ChangePasswordAsync(Guid id, string current, string password)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new PlatformException(T("The user no longer exists."));
@@ -170,8 +184,8 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
     }
 
     /// <summary>
-    /// Idioma y región del propio usuario («My settings», punto 17); null deja el del navegador. Se aplican con una recarga
-    /// completa a <see cref="UserCultures.Path"/>, que escribe la cookie de cultura.
+    /// The user's own language and region ("My settings"); null leaves the browser's. They are applied with a full reload
+    /// to <see cref="UserCultures.Path"/>, which writes the culture cookie.
     /// </summary>
     public async Task SetCultureAsync(Guid id, string? language, string? region)
     {
@@ -186,8 +200,8 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
     }
 
     /// <summary>
-    /// Zona horaria del propio usuario («My settings», 13/11/2026; identificador IANA); null deja la del navegador. Se aplica
-    /// al momento en la sesión (<see cref="DotFoundry.Runtime.UserTimeZone.Preferred"/>) y en las siguientes al abrirlas.
+    /// The user's own time zone ("My settings"; IANA identifier); null leaves the browser's. It applies immediately to the
+    /// session (<see cref="DotFoundry.Runtime.UserTimeZone.Preferred"/>) and to later sessions when they open.
     /// </summary>
     public async Task SetTimeZoneAsync(Guid id, string? timeZone)
     {

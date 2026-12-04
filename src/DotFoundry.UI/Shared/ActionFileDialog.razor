@@ -1,7 +1,7 @@
 @*
-    El archivo de una acción que lo recibe (ActionFile): se abre con DialogService antes de
-    ejecutarla, el usuario elige o arrastra el archivo y el diálogo se cierra con su contenido en memoria. Cancelar no ejecuta
-    la acción. Solo Blueprint: BbFileUpload con UploadHandler, que lee el archivo y cierra el diálogo.
+    The file for an action that takes one (ActionFile): opened with DialogService before running it; the user picks or
+    drops the file and the dialog closes with its content in memory. Cancel does not run the action. Blueprint only:
+    BbFileUpload with UploadHandler, which reads the file and closes the dialog.
 *@
 <div class="flex flex-col gap-4" data-action-file="@Action">
     <BbFileUpload Accept="@Accept" MaxFileSize="MaxFileSize" AutoUpload="true" ShowPreview="false" UploadHandler="ReadAsync" OnUploadFinished="FinishedAsync"
@@ -20,7 +20,7 @@
 @code {
     [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
 
-    /// <summary>El nombre de la acción (para los recorridos e2e).</summary>
+    /// <summary>The action name (for e2e walkthroughs).</summary>
     [Parameter] public string? Action { get; set; }
     [Parameter] public string? Accept { get; set; }
     [Parameter] public long MaxFileSize { get; set; } = PageActionAttribute.DefaultMaxFileSize;

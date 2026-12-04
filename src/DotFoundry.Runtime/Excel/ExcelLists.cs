@@ -23,44 +23,44 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Excel;
 
-/// <summary>Límites de Excel en las listas (20/11/2026): cuántas filas se exportan al momento, cuántas se importan y el lote de lectura.</summary>
+/// <summary>Excel limits for lists: rows exported immediately, rows imported, and the read batch size.</summary>
 public sealed record ExcelLimits(int MaxExportRows = 50_000, int MaxImportRows = 10_000, int BatchSize = 1_000);
 
-/// <summary>Qué hace una importación con una fila cuya clave ya existe.</summary>
+/// <summary>What an import does with a row whose key already exists.</summary>
 public enum ExcelImportMode
 {
-    /// <summary>La fila cuya clave existe se actualiza; el resto se añade.</summary>
+    /// <summary>A row whose key exists is updated; the rest are added.</summary>
     [Caption("Add and update")] AddAndUpdate,
-    /// <summary>Todas se añaden; una clave que ya existe es un error de su fila.</summary>
+    /// <summary>Every row is added; an existing key is an error on that row.</summary>
     [Caption("Add only")] AddOnly,
 }
 
-/// <summary>Lo que pide «Import from Excel» tras elegir el archivo (la petición de la importación).</summary>
+/// <summary>What "Import from Excel" asks for after the file is chosen (the import request).</summary>
 [Table("excel_import_options", Type = TableType.Virtual), Caption("Import from Excel")]
 public class ExcelImportOptions : TableEntity
 {
     [Field("mode"), Caption("Mode")]
     public ExcelImportMode Mode { get; set; }
 
-    /// <summary>Solo comprueba las filas, como la prueba previa: no escribe nada aunque no haya errores.</summary>
+    /// <summary>Only checks the rows, like a dry run: writes nothing even if there are no errors.</summary>
     [Field("validate_only"), Caption("Only check, do not import")]
     public bool ValidateOnly { get; set; }
 }
 
-/// <summary>Un error de una fila importada: su número en la hoja, la columna (su cabecera) si es de un campo y el mensaje.</summary>
+/// <summary>An error on an imported row: its sheet row number, the column (its header) if field-related, and the message.</summary>
 public sealed record ExcelImportError(int Row, string? Column, string Message);
 
 /// <summary>
-/// El resultado de una importación: cuántas filas se añadieron, actualizaron o quedaron igual, los errores y si se escribió.
-/// Con errores no se escribe nada (<see cref="Written"/> false) y <see cref="ErrorFile"/> es el mismo libro con una columna
-/// «Error» para corregir y volver a subir.
+/// The result of an import: rows added, modified or unchanged, the errors, and whether anything was written.
+/// With errors nothing is written (<see cref="Written"/> false) and <see cref="ErrorFile"/> is the same workbook with an
+/// "Error" column to fix and upload again.
 /// </summary>
 public sealed record ExcelImportResult(int Added, int Modified, int Unchanged, IReadOnlyList<ExcelImportError> Errors, bool Written)
 {
     public ActionFile? ErrorFile { get; init; }
 }
 
-/// <summary>Más filas de las que se exportan al momento: la UI ofrece hacerlo en segundo plano.</summary>
+/// <summary>More rows than can be exported immediately: the UI offers to run it in the background.</summary>
 public sealed class ExcelExportTooLargeException(int rows, int limit)
     : PlatformException(T("{0} rows are more than the {1} that can be exported at once.", rows.ToString("N0", CultureInfo.CurrentCulture), limit.ToString("N0", CultureInfo.CurrentCulture)))
 {
@@ -68,12 +68,12 @@ public sealed class ExcelExportTooLargeException(int rows, int limit)
 }
 
 /// <summary>
-/// Exportar e importar Excel desde las listas (20/11/2026), sin código en
-/// la extensión. Exportar lee la vista (filtros, búsqueda, orden y columnas) por lotes con
-/// <see cref="TableService"/> y los permisos de quien actúa; por encima de <see cref="ExcelLimits.MaxExportRows"/> va a la
-/// bandeja de informes como un trabajo. Importar empareja las columnas por la hoja <c>_dotfoundry</c> (o por cabecera), y pasa
-/// cada fila por lo mismo que la ficha (validación de cada campo, <see cref="TableService.SaveAsync(PageMetadata, TableEntity, uint?, CancellationToken)"/>)
-/// dentro de una sola transacción: o entran todas o ninguna.
+/// Excel export and import from lists, with no code in the extension. Export reads the view (filters, search, sort and
+/// columns) in batches through <see cref="TableService"/> with the acting user's permissions; above
+/// <see cref="ExcelLimits.MaxExportRows"/> it goes to the report inbox as a job. Import matches columns via the
+/// <c>_dotfoundry</c> sheet (or by header) and runs each row through the same path as the card (field validation,
+/// <see cref="TableService.SaveAsync(PageMetadata, TableEntity, uint?, CancellationToken)"/>)
+/// inside a single transaction: either every row goes in or none does.
 /// </summary>
 public sealed class ExcelListService(
     IMetadataModelProvider models,
@@ -87,35 +87,35 @@ public sealed class ExcelListService(
     EnvironmentAccessor? session = null,
     IDbContextFactory<PlatformDbContext>? factory = null)
 {
-    /// <summary>El nombre con el que una exportación en segundo plano queda en la bandeja de informes.</summary>
+    /// <summary>The name under which a background export appears in the report inbox.</summary>
     public const string InboxReport = "@excel";
 
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    /// <summary>Si la instalación genera y lee Excel (<c>AddDotFoundryReporting</c>).</summary>
+    /// <summary>Whether the installation generates and reads Excel (<c>AddDotFoundryReporting</c>).</summary>
     public bool Supported => workbook is not null;
 
     public ExcelLimits Limits => limits;
 
-    /// <summary>Si quien actúa ve «Export to Excel» en la lista.</summary>
+    /// <summary>Whether the acting user sees "Export to Excel" on the list.</summary>
     public bool CanExport(PageMetadata page) => Supported && page.ExcelExport && tables.CanRead(page.Table);
 
-    /// <summary>Si quien actúa ve «Import from Excel» en la lista: hace falta poder insertar o modificar.</summary>
+    /// <summary>Whether the acting user sees "Import from Excel" on the list: requires insert or modify permission.</summary>
     public bool CanImport(PageMetadata page) => Supported && page.ExcelImport && (tables.Can(page.Table, TablePermission.Insert) || tables.Can(page.Table, TablePermission.Modify));
 
-    /// <summary>Las columnas de la lista tal como las declara (sin variables de página ni campos que no se pueden escribir en una celda).</summary>
+    /// <summary>The list's declared columns (excluding page variables and fields that cannot be written to a cell).</summary>
     public static IReadOnlyList<ExcelColumn> Columns(PageMetadata page)
         => [.. page.Layout.Columns.Select(c => (Layout: c, Field: page.FindField(c.Property)))
             .Where(c => c.Field is not null && Exportable(c.Field))
             .Select(c => new ExcelColumn(c.Field!, c.Layout.Caption is { } caption ? Of(page.ClrType.Assembly, caption) : c.Field!.Caption))];
 
-    /// <summary>Un campo que va a una celda: ni variable de página, ni binario, ni archivo, ni filtro de totales.</summary>
+    /// <summary>A field that goes into a cell: not a page variable, binary, file or totals filter.</summary>
     public static bool Exportable(FieldMetadata field)
         => !field.IsVariable && !field.IsMedia && !field.IsFlowFilter && !field.IsSecret && field.ClrType != typeof(byte[]) && field.ClrType != typeof(JsonDocument);
 
     /// <summary>
-    /// Exporta las filas de <paramref name="query"/> (filtros, búsqueda y orden; sin tramo) con las <paramref name="columns"/>.
-    /// Lanza <see cref="ExcelExportTooLargeException"/> si pasan de <see cref="ExcelLimits.MaxExportRows"/>.
+    /// Exports the rows of <paramref name="query"/> (filters, search and sort; no paging) with <paramref name="columns"/>.
+    /// Throws <see cref="ExcelExportTooLargeException"/> above <see cref="ExcelLimits.MaxExportRows"/>.
     /// </summary>
     public async Task<ExcelFile> ExportAsync(PageMetadata page, IReadOnlyList<ExcelColumn> columns, ListQuery query, CancellationToken cancellationToken = default)
     {
@@ -123,7 +123,7 @@ public sealed class ExcelListService(
         return await ExportTableAsync(page.Table, page.Caption, page.Name, columns, query, cancellationToken);
     }
 
-    /// <summary>Exporta filas de una tabla sin pasar por una lista (<see cref="IExcelExport"/>): el título es el nombre de la hoja y del archivo.</summary>
+    /// <summary>Exports table rows without a list (<see cref="IExcelExport"/>): the title names the sheet and the file.</summary>
     public async Task<ExcelFile> ExportTableAsync(TableMetadata table, string title, string? pageName, IReadOnlyList<ExcelColumn> columns, ListQuery query, CancellationToken cancellationToken)
     {
         var engine = Engine();
@@ -145,8 +145,8 @@ public sealed class ExcelListService(
     }
 
     /// <summary>
-    /// Deja la exportación en la bandeja de informes de quien la pide y la encola en la cola <c>reports</c>, que la genera como
-    /// él (sus permisos, su idioma). Devuelve el número de la entrada.
+    /// Puts the export in the requester's report inbox and enqueues it on the <c>reports</c> queue, which renders it as that
+    /// user (their permissions and language). Returns the entry number.
     /// </summary>
     public async Task<int> EnqueueExportAsync(PageMetadata page, IReadOnlyList<ExcelColumn> columns, ListQuery query, CancellationToken cancellationToken = default)
     {
@@ -177,7 +177,7 @@ public sealed class ExcelListService(
         return entry.EntryNo;
     }
 
-    /// <summary>Genera la exportación guardada en una entrada de la bandeja (lo llama <see cref="ReportRunner.RunEntryAsync"/>), sin límite de filas.</summary>
+    /// <summary>Renders the export stored in an inbox entry (called by <see cref="ReportRunner.RunEntryAsync"/>), with no row limit.</summary>
     public async Task<ReportOutput> RenderStoredAsync(string request, CancellationToken cancellationToken = default)
     {
         var stored = JsonSerializer.Deserialize<StoredExport>(request) ?? throw new PlatformException(T("The export request cannot be read."));
@@ -192,9 +192,9 @@ public sealed class ExcelListService(
     }
 
     /// <summary>
-    /// Importa un libro en la lista. <paramref name="defaults"/> son los filtros fijos de la lista (el enlace de una subpágina),
-    /// que rellenan las filas nuevas como en «New». Todo en una transacción: con un solo error, o con
-    /// <paramref name="validateOnly"/>, no se escribe nada.
+    /// Imports a workbook into the list. <paramref name="defaults"/> are the list's fixed filters (a subpage link), which
+    /// fill new rows as "New" does. Everything runs in one transaction: with a single error, or with
+    /// <paramref name="validateOnly"/>, nothing is written.
     /// </summary>
     public async Task<ExcelImportResult> ImportAsync(PageMetadata page, byte[] content, ExcelImportMode mode, bool validateOnly = false,
         IReadOnlyList<ListFilter>? defaults = null, CancellationToken cancellationToken = default)
@@ -233,7 +233,7 @@ public sealed class ExcelListService(
                     string? column = null;
                     try
                     {
-                        // La fila existente por su clave (solo en «Add and update» y con toda la clave en el archivo).
+                        // The existing row by its key (only in "Add and update" and when the file has the whole key).
                         TableRecord? existing = null;
                         if (byKey)
                         {
@@ -253,14 +253,14 @@ public sealed class ExcelListService(
                         if (existing is null)
                             Pages.PartLinks.ApplyDefaults(entity, defaults);
                         var changed = false;
-                        // La clave primero (en una fila nueva), luego el resto en el orden de la página, como quien rellena la ficha.
+                        // Key first (on a new row), then the rest in page order, as a user fills in the card.
                         foreach (var cell in columns.OrderBy(c => c.Field.IsKey ? 0 : 1))
                         {
                             if (existing is not null && cell.Field.IsKey) continue;
                             if (!cell.Writable) continue;
                             column = cell.Caption;
                             var value = ExcelValues.Convert(row.Values[cell.Index], cell.Field);
-                            // Un enumerado extensible obligatorio en una celda vacía conserva su valor (el por defecto en una fila nueva).
+                            // A required extensible enum in an empty cell keeps its value (the default on a new row).
                             if (value is null && cell.Field.Enum is { IsExtensible: true } && !ExcelValues.AcceptsNull(cell.Field)) continue;
                             if (Same(cell.Field.GetValue(entity), value)) continue;
                             await dispatcher.ValidateAsync(entity, cell.Field, value, cancellationToken);
@@ -306,13 +306,13 @@ public sealed class ExcelListService(
         return new ExcelImportResult(added, modified, unchanged, errors, Written: true);
     }
 
-    /// <summary>Una columna del archivo emparejada con un campo de la tabla: su posición, su cabecera y si se escribe.</summary>
+    /// <summary>A file column matched to a table field: its position, its header and whether it is written.</summary>
     private sealed record MatchedColumn(int Index, string Caption, FieldMetadata Field, bool Writable);
 
     /// <summary>
-    /// Empareja cada columna del archivo con un campo: por la hoja <c>_dotfoundry</c>; si no, por la cabecera (el caption de la
-    /// página o del campo, en el idioma del usuario o en el del código) o por el nombre de la propiedad. Lo que no empareja
-    /// se ignora. Se escriben los campos que se editan en la lista: ni los calculados, ni los de sistema, ni los de solo lectura.
+    /// Matches each file column to a field: via the <c>_dotfoundry</c> sheet; otherwise by header (the page or field caption,
+    /// in the user's language or the code's) or by property name. Unmatched columns are ignored. Only fields editable on the
+    /// list are written: not computed, system or read-only fields.
     /// </summary>
     private static List<MatchedColumn> Match(PageMetadata page, ExcelReadSheet sheet)
     {
@@ -347,7 +347,7 @@ public sealed class ExcelListService(
 
     private sealed class RollbackImport : Exception;
 
-    /// <summary>Un nombre de archivo con el título y la fecha, sin caracteres que no admita un nombre de archivo.</summary>
+    /// <summary>A file name with the title and date, stripped of characters not allowed in file names.</summary>
     private string FileName(string title, string extension)
     {
         var invalid = Path.GetInvalidFileNameChars();
@@ -355,14 +355,14 @@ public sealed class ExcelListService(
         return $"{(name.Length == 0 ? "Export" : name)} {time.GetUtcNow().ToLocalTime():yyyy-MM-dd HHmm}.{extension}";
     }
 
-    /// <summary>Una exportación en segundo plano guardada en la bandeja: la página, sus columnas y la consulta con valores de texto.</summary>
+    /// <summary>A background export stored in the inbox: the page, its columns and the query with text values.</summary>
     private sealed record StoredExport(string Page, List<string> Columns, List<StoredFilter> Filters, List<ListSort> Sort, string? Search, List<string>? SearchIn)
     {
         public static string Write(PageMetadata page, IReadOnlyList<ExcelColumn> columns, ListQuery query)
             => JsonSerializer.Serialize(new StoredExport(page.Name, [.. columns.Select(c => c.Field.Key)], [.. query.Filters.Select(StoredFilter.From)], [.. query.Sort], query.Search, [.. query.SearchIn]));
     }
 
-    /// <summary>Un filtro guardado con su valor como texto invariante (o una lista de textos); <c>TableQuery.Convert</c> lo vuelve a su tipo.</summary>
+    /// <summary>A filter stored with its value as invariant text (or a list of texts); <c>TableQuery.Convert</c> restores its type.</summary>
     private sealed record StoredFilter(string Property, ListOperator Operator, JsonElement? Value, JsonElement? ValueEnd)
     {
         public static StoredFilter From(ListFilter filter) => new(filter.Property, filter.Operator, Encode(filter.Value), Encode(filter.ValueEnd));
@@ -399,8 +399,8 @@ public sealed class ExcelListService(
 }
 
 /// <summary>
-/// <see cref="IExcelExport"/> para las extensiones: la lista de la tabla (la primera instalada) da las columnas por defecto
-/// y los filtros se escriben con la sintaxis de filtros.
+/// <see cref="IExcelExport"/> for extensions: the table's list (the first installed) supplies the default columns and
+/// filters use the filter syntax.
 /// </summary>
 public sealed class ExcelExport(IMetadataModelProvider models, ExcelListService lists) : IExcelExport
 {

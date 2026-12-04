@@ -4,44 +4,44 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Pages;
 
-/// <summary>Tipos de widget de un Role Center. Cada uno lo pinta un componente del motor de UI.</summary>
+/// <summary>Role Center widget kinds. Each one is rendered by a UI engine component.</summary>
 public enum WidgetKind
 {
-    /// <summary>Indicador: un recuento o una suma que, al pulsarlo, abre la lista filtrada.</summary>
+    /// <summary>Cue: a count or a sum that opens the filtered list when clicked.</summary>
     Cue,
-    /// <summary>Lista resumida: las primeras filas de una tabla con unas columnas, con la ficha al pulsar una fila.</summary>
+    /// <summary>Summary list: the first rows of a table with some columns, opening the card when a row is clicked.</summary>
     List,
-    /// <summary>Gráfico: filas agrupadas por un campo, contadas o sumadas.</summary>
+    /// <summary>Chart: rows grouped by a field, counted or summed.</summary>
     Chart,
-    /// <summary>Enlaces rápidos a páginas o direcciones.</summary>
+    /// <summary>Quick links to pages or addresses.</summary>
     Links,
-    /// <summary>Un valor que calcula la extensión en C# (<see cref="ValueWidget{T}"/>), con o sin comparación con otro periodo.</summary>
+    /// <summary>A value computed by the extension in C# (<see cref="ValueWidget{T}"/>), with or without comparison to another period.</summary>
     Value,
 }
 
-/// <summary>Qué se calcula sobre las filas de un indicador o de cada grupo de un gráfico.</summary>
+/// <summary>What is computed over the rows of a cue or of each chart group.</summary>
 public enum WidgetAggregate
 {
     Count,
     Sum,
 }
 
-/// <summary>Cómo se dibuja un gráfico.</summary>
+/// <summary>How a chart is drawn.</summary>
 public enum ChartKind
 {
     Bar,
     HorizontalBar,
     Pie,
     Donut,
-    /// <summary>Una línea por serie; pensado para la evolución por periodo.</summary>
+    /// <summary>One line per series; meant for trends over periods.</summary>
     Line,
-    /// <summary>Como la línea, con el área rellena (apilada si hay series).</summary>
+    /// <summary>Like the line, with the area filled (stacked if there are series).</summary>
     Area,
-    /// <summary>Barras con las series apiladas.</summary>
+    /// <summary>Bars with stacked series.</summary>
     StackedBar,
 }
 
-/// <summary>Tramo de tiempo para agrupar o acotar por una fecha. Las semanas empiezan el lunes; los cortes, en la zona horaria del usuario.</summary>
+/// <summary>Time span to group or bound by a date. Weeks start on Monday; boundaries are in the user's time zone.</summary>
 public enum DatePeriod
 {
     Day,
@@ -51,16 +51,16 @@ public enum DatePeriod
     Year,
 }
 
-/// <summary>Con qué periodo se compara un indicador.</summary>
+/// <summary>Which period a cue is compared with.</summary>
 public enum Comparison
 {
-    /// <summary>El periodo inmediatamente anterior (el mes pasado frente a este).</summary>
+    /// <summary>The immediately preceding period (last month versus this one).</summary>
     PreviousPeriod,
-    /// <summary>El mismo periodo del año anterior (noviembre del año pasado frente a este noviembre).</summary>
+    /// <summary>The same period of the previous year (last year's November versus this November).</summary>
     SamePeriodLastYear,
 }
 
-/// <summary>Qué dirección de cambio es buena: la variación sale en verde si va hacia ahí y en rojo si va al revés.</summary>
+/// <summary>Which direction of change is good: the variation shows green if it goes that way and red otherwise.</summary>
 public enum Better
 {
     Higher,
@@ -68,8 +68,8 @@ public enum Better
 }
 
 /// <summary>
-/// Operadores de los filtros fijos de un widget. Son los mismos nombres que los filtros de las listas, de modo que el
-/// runtime los traduce por nombre y el indicador abre la lista con ese mismo filtro puesto.
+/// Operators of a widget's fixed filters. They have the same names as list filters, so the runtime maps them by name
+/// and the cue opens the list with the same filter applied.
 /// </summary>
 public enum FilterOperator
 {
@@ -87,34 +87,34 @@ public enum FilterOperator
     In,
     IsTrue,
     IsFalse,
-    /// <summary>Un periodo relativo a hoy: <c>Value</c> es el nombre (<c>Today</c>, <c>ThisWeek</c>, <c>LastMonth</c>…).</summary>
+    /// <summary>A period relative to today: <c>Value</c> is its name (<c>Today</c>, <c>ThisWeek</c>, <c>LastMonth</c>…).</summary>
     DateIs,
-    /// <summary>En los últimos N: <c>Value</c> la cantidad y <c>ValueEnd</c> la unidad (<c>Days</c>, <c>Weeks</c>, <c>Months</c>…).</summary>
+    /// <summary>In the last N: <c>Value</c> is the amount and <c>ValueEnd</c> the unit (<c>Days</c>, <c>Weeks</c>, <c>Months</c>…).</summary>
     InLast,
     /// <summary>
-    /// Un filtro con la sintaxis de filtros en <c>Value</c> (<c>Open|Pending</c>, <c>&lt;t</c>, <c>-CM..CM</c>,
-    /// <c>&lt;&gt;''</c>); las fechas relativas se resuelven cada vez que se calcula el widget.
+    /// A filter in filter syntax in <c>Value</c> (<c>Open|Pending</c>, <c>&lt;t</c>, <c>-CM..CM</c>, <c>&lt;&gt;''</c>);
+    /// relative dates are resolved every time the widget is computed.
     /// </summary>
     Matches,
 }
 
 /// <summary>
-/// Base de todo widget de un Role Center. Un widget es una clase C# con atributos, como una página: se identifica por su
-/// nombre completo de tipo, lleva <c>[Caption]</c> y cualquier extensión puede declarar los suyos. El catálogo de widgets
-/// del tenant es la unión de los declarados por las extensiones instaladas, y cada usuario elige cuáles tener en su inicio.
+/// Base of every Role Center widget. A widget is a C# class with attributes, like a page: it is identified by its full
+/// type name, carries <c>[Caption]</c>, and any extension can declare its own. The tenant's widget catalog is the union
+/// of those declared by the installed extensions, and each user chooses which ones to have on their home page.
 /// </summary>
 public abstract class Widget
 {
     public abstract WidgetKind Kind { get; }
 
-    /// <summary>Tabla sobre la que trabaja el widget, o null si no lee datos (enlaces).</summary>
+    /// <summary>Table the widget works on, or null if it reads no data (links).</summary>
     public virtual Type? EntityType => null;
 
-    /// <summary>Ejecuta <c>Build</c> y devuelve la declaración; la llama el compilador de metadatos.</summary>
+    /// <summary>Runs <c>Build</c> and returns the declaration; called by the metadata compiler.</summary>
     public abstract WidgetLayout BuildLayout();
 }
 
-/// <summary>Indicador: un número grande (recuento de filas o suma de un campo, con filtros fijos) que abre la lista filtrada.</summary>
+/// <summary>Cue: a big number (row count or sum of a field, with fixed filters) that opens the filtered list.</summary>
 public abstract class CueWidget<TEntity> : Widget where TEntity : TableEntity
 {
     public override WidgetKind Kind => WidgetKind.Cue;
@@ -130,7 +130,7 @@ public abstract class CueWidget<TEntity> : Widget where TEntity : TableEntity
     }
 }
 
-/// <summary>Lista resumida: las primeras filas de una tabla, con la ficha al pulsar una fila y la lista completa en «View all».</summary>
+/// <summary>Summary list: the first rows of a table, opening the card when a row is clicked and the full list with "View all".</summary>
 public abstract class ListWidget<TEntity> : Widget where TEntity : TableEntity
 {
     public override WidgetKind Kind => WidgetKind.List;
@@ -146,7 +146,7 @@ public abstract class ListWidget<TEntity> : Widget where TEntity : TableEntity
     }
 }
 
-/// <summary>Gráfico: las filas agrupadas por un campo y contadas o sumadas; pulsar un tramo abre la lista filtrada por ese grupo.</summary>
+/// <summary>Chart: rows grouped by a field and counted or summed; clicking a segment opens the list filtered by that group.</summary>
 public abstract class ChartWidget<TEntity> : Widget where TEntity : TableEntity
 {
     public override WidgetKind Kind => WidgetKind.Chart;
@@ -162,7 +162,7 @@ public abstract class ChartWidget<TEntity> : Widget where TEntity : TableEntity
     }
 }
 
-/// <summary>Enlaces rápidos: páginas de la plataforma o direcciones.</summary>
+/// <summary>Quick links: platform pages or addresses.</summary>
 public abstract class LinksWidget : Widget
 {
     public override WidgetKind Kind => WidgetKind.Links;
@@ -178,16 +178,16 @@ public abstract class LinksWidget : Widget
 }
 
 /// <summary>
-/// Widget de valor: una cifra que calcula la extensión en C#, con el tipo declarado (<c>int</c>, <c>long</c>,
-/// <c>decimal</c>, <c>double</c> o <c>TimeSpan</c>; DF0325) y comprobado por el compilador de C#, como un <c>computed</c>
-/// de Vue. <see cref="ComputeAsync"/> recibe el periodo que toca (<see cref="ValueWidgetBuilder.Period"/>) y corre dentro de
-/// una transacción que se revierte; con <see cref="ValueWidgetBuilder.Compare"/> se llama también con el periodo anterior.
+/// Value widget: a figure computed by the extension in C#, with a declared type (<c>int</c>, <c>long</c>,
+/// <c>decimal</c>, <c>double</c> or <c>TimeSpan</c>; DF0325) checked by the C# compiler. <see cref="ComputeAsync"/>
+/// receives the relevant period (<see cref="ValueWidgetBuilder.Period"/>) and runs inside a transaction that is rolled
+/// back; with <see cref="ValueWidgetBuilder.Compare"/> it is also called with the previous period.
 /// </summary>
 public abstract class ValueWidget<T> : Widget where T : struct
 {
     public override WidgetKind Kind => WidgetKind.Value;
 
-    /// <summary>El valor del periodo; <paramref name="period"/> abarca todo el tiempo si el widget no declara periodo.</summary>
+    /// <summary>The period's value; <paramref name="period"/> covers all time if the widget declares no period.</summary>
     protected abstract Task<T> ComputeAsync(IDataContext data, WidgetPeriod period, CancellationToken cancellationToken);
 
     protected virtual void Build(ValueWidgetBuilder value) { }
@@ -199,7 +199,7 @@ public abstract class ValueWidget<T> : Widget where T : struct
         return builder.ToLayout(typeof(T));
     }
 
-    /// <summary>Lo llama el runtime; devuelve el valor ya convertido a <c>decimal</c> (un <c>TimeSpan</c>, en segundos).</summary>
+    /// <summary>Called by the runtime; returns the value converted to <c>decimal</c> (a <c>TimeSpan</c>, in seconds).</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public async Task<decimal> ComputeValueAsync(IDataContext data, WidgetPeriod period, CancellationToken cancellationToken)
     {
@@ -214,10 +214,10 @@ public abstract class ValueWidget<T> : Widget where T : struct
 }
 
 /// <summary>
-/// El tramo de tiempo que calcula un <see cref="ValueWidget{T}"/>: de <see cref="Start"/> (incluido) a <see cref="End"/>
-/// (excluido), como instantes UTC de los cortes en la zona horaria del usuario. <see cref="StartDate"/> y
-/// <see cref="EndDate"/> son las mismas fronteras como fechas, para los campos <c>DateOnly</c>. Sin periodo declarado
-/// (<see cref="IsAll"/>), abarca todo el tiempo.
+/// The time span a <see cref="ValueWidget{T}"/> computes: from <see cref="Start"/> (inclusive) to <see cref="End"/>
+/// (exclusive), as UTC instants of the boundaries in the user's time zone. <see cref="StartDate"/> and
+/// <see cref="EndDate"/> are the same boundaries as dates, for <c>DateOnly</c> fields. Without a declared period
+/// (<see cref="IsAll"/>), it covers all time.
 /// </summary>
 public sealed record WidgetPeriod(DateTimeOffset Start, DateTimeOffset End, DateOnly StartDate, DateOnly EndDate, DatePeriod? Kind)
 {
@@ -225,14 +225,14 @@ public sealed record WidgetPeriod(DateTimeOffset Start, DateTimeOffset End, Date
 
     public static WidgetPeriod All { get; } = new(DateTimeOffset.MinValue, DateTimeOffset.MaxValue, DateOnly.MinValue, DateOnly.MaxValue, null);
 
-    /// <summary>Si un instante cae dentro del tramo.</summary>
+    /// <summary>Whether an instant falls within the span.</summary>
     public bool Contains(DateTimeOffset instant) => instant >= Start && instant < End;
 
-    /// <summary>Si una fecha cae dentro del tramo.</summary>
+    /// <summary>Whether a date falls within the span.</summary>
     public bool Contains(DateOnly date) => date >= StartDate && date < EndDate;
 }
 
-/// <summary>Lo común a los widgets que leen una tabla: filtros fijos y la página que abren.</summary>
+/// <summary>Common to widgets that read a table: fixed filters and the page they open.</summary>
 public abstract class DataWidgetBuilder<TEntity, TBuilder> where TEntity : TableEntity where TBuilder : DataWidgetBuilder<TEntity, TBuilder>
 {
     private protected readonly List<WidgetFilter> Filters = [];
@@ -240,7 +240,7 @@ public abstract class DataWidgetBuilder<TEntity, TBuilder> where TEntity : Table
     private protected string? OpensHref;
     private protected string? IconName;
 
-    /// <summary>Filtro fijo sobre un campo; un indicador lo lleva también a la lista que abre.</summary>
+    /// <summary>Fixed filter on a field; a cue also applies it to the list it opens.</summary>
     public TBuilder Where<TValue>(Expression<Func<TEntity, TValue>> field, FilterOperator op, object? value = null, object? valueEnd = null)
     {
         Filters.Add(new WidgetFilter(ExpressionHelper.Property(field), op, value, valueEnd));
@@ -248,13 +248,13 @@ public abstract class DataWidgetBuilder<TEntity, TBuilder> where TEntity : Table
     }
 
     /// <summary>
-    /// Filtro fijo con la sintaxis de filtros: <c>Where(t =&gt; t.DueDate, "&lt;t")</c> (vencidas),
-    /// <c>Where(t =&gt; t.State, "Open|Pending")</c>. El compilador lo valida contra el tipo del campo (DF0082).
+    /// Fixed filter in filter syntax: <c>Where(t =&gt; t.DueDate, "&lt;t")</c> (overdue),
+    /// <c>Where(t =&gt; t.State, "Open|Pending")</c>. The compiler validates it against the field's type (DF0082).
     /// </summary>
     public TBuilder Where<TValue>(Expression<Func<TEntity, TValue>> field, string filter)
         => Where(field, FilterOperator.Matches, filter);
 
-    /// <summary>Lista que se abre al pulsar; por defecto, la primera lista de la tabla.</summary>
+    /// <summary>List opened on click; by default, the table's first list.</summary>
     public TBuilder OpensPage<TPage>() where TPage : ListPage<TEntity>
     {
         OpensPageType = typeof(TPage);
@@ -262,7 +262,7 @@ public abstract class DataWidgetBuilder<TEntity, TBuilder> where TEntity : Table
         return (TBuilder)this;
     }
 
-    /// <summary>Dirección que se abre al pulsar, para lo que no es una página declarativa (el panel <c>/jobs</c>, una web externa).</summary>
+    /// <summary>Address opened on click, for targets that are not declarative pages (the <c>/jobs</c> dashboard, an external site).</summary>
     public TBuilder OpensUrl(string href)
     {
         OpensHref = href;
@@ -270,7 +270,7 @@ public abstract class DataWidgetBuilder<TEntity, TBuilder> where TEntity : Table
         return (TBuilder)this;
     }
 
-    /// <summary>Icono de Lucide (<c>users</c>, <c>wallet</c>…) que acompaña al widget.</summary>
+    /// <summary>Lucide icon (<c>users</c>, <c>wallet</c>…) shown with the widget.</summary>
     public TBuilder Icon(string name)
     {
         IconName = name;
@@ -287,10 +287,10 @@ public sealed class CueBuilder<TEntity> : DataWidgetBuilder<TEntity, CueBuilder<
 
     internal CueBuilder() { }
 
-    /// <summary>Cuenta las filas que cumplen los filtros (es lo que hace si no se dice nada).</summary>
+    /// <summary>Counts the rows that match the filters (the default).</summary>
     public CueBuilder<TEntity> Count() { _aggregate = WidgetAggregate.Count; _value = null; return this; }
 
-    /// <summary>Suma un campo numérico de las filas que cumplen los filtros.</summary>
+    /// <summary>Sums a numeric field of the rows that match the filters.</summary>
     public CueBuilder<TEntity> Sum<TValue>(Expression<Func<TEntity, TValue>> field)
     {
         _aggregate = WidgetAggregate.Sum;
@@ -298,15 +298,15 @@ public sealed class CueBuilder<TEntity> : DataWidgetBuilder<TEntity, CueBuilder<
         return this;
     }
 
-    /// <summary>Formato .NET del número (<c>N0</c>, <c>C2</c>).</summary>
+    /// <summary>.NET number format (<c>N0</c>, <c>C2</c>).</summary>
     public CueBuilder<TEntity> Format(string format) { _format = format; return this; }
 
-    /// <summary>Texto corto bajo la cifra.</summary>
+    /// <summary>Short text under the figure.</summary>
     public CueBuilder<TEntity> Description(string text) { _description = text; return this; }
 
     /// <summary>
-    /// Cuenta (o suma) solo las filas del periodo actual según una fecha: <c>Period(d =&gt; d.DecidedAt, DatePeriod.Month)</c>
-    /// es «este mes». Pulsar el indicador abre la lista con ese tramo puesto. El campo tiene que ser una fecha (DF0323).
+    /// Counts (or sums) only the rows of the current period by a date: <c>Period(d =&gt; d.DecidedAt, DatePeriod.Month)</c>
+    /// is "this month". Clicking the cue opens the list with that range applied. The field must be a date (DF0323).
     /// </summary>
     public CueBuilder<TEntity> Period<TValue>(Expression<Func<TEntity, TValue>> date, DatePeriod period)
     {
@@ -315,7 +315,7 @@ public sealed class CueBuilder<TEntity> : DataWidgetBuilder<TEntity, CueBuilder<
         return this;
     }
 
-    /// <summary>Muestra la variación frente a otro periodo, en verde o en rojo según <paramref name="better"/>. Exige <see cref="Period"/> (DF0324).</summary>
+    /// <summary>Shows the variation against another period, green or red according to <paramref name="better"/>. Requires <see cref="Period"/> (DF0324).</summary>
     public CueBuilder<TEntity> Compare(Comparison comparison = Comparison.PreviousPeriod, Better better = Better.Higher)
     {
         _compare = comparison;
@@ -324,8 +324,8 @@ public sealed class CueBuilder<TEntity> : DataWidgetBuilder<TEntity, CueBuilder<
     }
 
     /// <summary>
-    /// Convierte la cifra en una tasa: lo que cumple además los filtros de <paramref name="numerator"/> entre el total
-    /// (<c>Rate(r =&gt; r.Where(d =&gt; d.Result, "Approved"))</c> es la tasa de aprobación). Se muestra como porcentaje.
+    /// Turns the figure into a rate: the rows that also match <paramref name="numerator"/>'s filters divided by the total
+    /// (<c>Rate(r =&gt; r.Where(d =&gt; d.Result, "Approved"))</c> is the approval rate). Shown as a percentage.
     /// </summary>
     public CueBuilder<TEntity> Rate(Action<RateBuilder<TEntity>> numerator)
     {
@@ -380,7 +380,7 @@ public sealed class ListWidgetBuilder<TEntity> : DataWidgetBuilder<TEntity, List
         return this;
     }
 
-    /// <summary>Cuántas filas se muestran (de 1 a 50; 5 por defecto).</summary>
+    /// <summary>How many rows are shown (1 to 50; 5 by default).</summary>
     public ListWidgetBuilder<TEntity> Take(int rows)
     {
         _take = Math.Clamp(rows, 1, WidgetDefaults.MaxListRows);
@@ -412,7 +412,7 @@ public sealed class ChartBuilder<TEntity> : DataWidgetBuilder<TEntity, ChartBuil
     private int _periods = WidgetDefaults.Periods;
     private PropertyInfo? _series;
 
-    /// <summary>Campo por el que se agrupan las filas (un enumerado, un texto, un sí/no).</summary>
+    /// <summary>Field the rows are grouped by (an enum, a text, a yes/no).</summary>
     public ChartBuilder<TEntity> GroupBy<TValue>(Expression<Func<TEntity, TValue>> field)
     {
         _groupBy = ExpressionHelper.Property(field);
@@ -421,8 +421,8 @@ public sealed class ChartBuilder<TEntity> : DataWidgetBuilder<TEntity, ChartBuil
     }
 
     /// <summary>
-    /// Agrupa por periodos de una fecha (día, semana, mes, trimestre o año), los últimos <see cref="Periods"/> hasta el
-    /// actual, con 0 en los que no tienen filas. El campo tiene que ser una fecha (DF0323).
+    /// Groups by periods of a date (day, week, month, quarter or year), the last <see cref="Periods"/> up to the current
+    /// one, with 0 for those without rows. The field must be a date (DF0323).
     /// </summary>
     public ChartBuilder<TEntity> GroupBy<TValue>(Expression<Func<TEntity, TValue>> date, DatePeriod period)
     {
@@ -431,14 +431,14 @@ public sealed class ChartBuilder<TEntity> : DataWidgetBuilder<TEntity, ChartBuil
         return this;
     }
 
-    /// <summary>Cuántos periodos se dibujan, terminando en el actual (12 por defecto, de 1 a 60).</summary>
+    /// <summary>How many periods are drawn, ending with the current one (12 by default, 1 to 60).</summary>
     public ChartBuilder<TEntity> Periods(int count)
     {
         _periods = Math.Clamp(count, 1, WidgetDefaults.MaxPeriods);
         return this;
     }
 
-    /// <summary>Segunda agrupación: una serie por valor del campo (barras apiladas, una línea por valor). No vale en tarta ni anillo (DF0324).</summary>
+    /// <summary>Second grouping: one series per value of the field (stacked bars, one line per value). Not allowed on pie or donut (DF0324).</summary>
     public ChartBuilder<TEntity> Series<TValue>(Expression<Func<TEntity, TValue>> field)
     {
         _series = ExpressionHelper.Property(field);
@@ -456,7 +456,7 @@ public sealed class ChartBuilder<TEntity> : DataWidgetBuilder<TEntity, ChartBuil
 
     public ChartBuilder<TEntity> Kind(ChartKind kind) { _chart = kind; return this; }
 
-    /// <summary>Formato .NET de los valores en la información emergente.</summary>
+    /// <summary>.NET format of the values in the tooltip.</summary>
     public ChartBuilder<TEntity> Format(string format) { _format = format; return this; }
 
     internal WidgetLayout ToLayout()
@@ -486,14 +486,14 @@ public sealed class LinksBuilder
 
     internal LinksBuilder() { }
 
-    /// <summary>Enlace a una página declarativa (una lista, o una ficha que abre un registro nuevo).</summary>
+    /// <summary>Link to a declarative page (a list, or a card that opens a new record).</summary>
     public LinksBuilder Page<TPage>(string? caption = null, string? icon = null, string? description = null) where TPage : PageDefinition
     {
         _links.Add(new WidgetLink(typeof(TPage), null, caption, icon, description));
         return this;
     }
 
-    /// <summary>Enlace a una dirección de la plataforma (el panel <c>/jobs</c>) o externa.</summary>
+    /// <summary>Link to a platform address (the <c>/jobs</c> dashboard) or an external one.</summary>
     public LinksBuilder Url(string href, string caption, string? icon = null, string? description = null)
     {
         _links.Add(new WidgetLink(null, href, caption, icon, description));
@@ -510,7 +510,7 @@ public sealed class LinksBuilder
     };
 }
 
-/// <summary>Los filtros que se añaden al numerador de una tasa (<see cref="CueBuilder{TEntity}.Rate"/>).</summary>
+/// <summary>The filters added to a rate's numerator (<see cref="CueBuilder{TEntity}.Rate"/>).</summary>
 public sealed class RateBuilder<TEntity> where TEntity : TableEntity
 {
     internal List<WidgetFilter> Filters { get; } = [];
@@ -523,12 +523,12 @@ public sealed class RateBuilder<TEntity> where TEntity : TableEntity
         return this;
     }
 
-    /// <summary>Filtro con la sintaxis de filtros (<c>"Approved"</c>, <c>"Open|Pending"</c>).</summary>
+    /// <summary>Filter in filter syntax (<c>"Approved"</c>, <c>"Open|Pending"</c>).</summary>
     public RateBuilder<TEntity> Where<TValue>(Expression<Func<TEntity, TValue>> field, string filter)
         => Where(field, FilterOperator.Matches, filter);
 }
 
-/// <summary>Cómo se presenta un <see cref="ValueWidget{T}"/>: periodo, comparación, formato y a dónde lleva.</summary>
+/// <summary>How a <see cref="ValueWidget{T}"/> is presented: period, comparison, format and where it leads.</summary>
 public sealed class ValueWidgetBuilder
 {
     private DatePeriod? _period;
@@ -543,10 +543,10 @@ public sealed class ValueWidgetBuilder
 
     internal ValueWidgetBuilder() { }
 
-    /// <summary>Calcula el periodo actual (este mes, esta semana…) en lugar de todo el tiempo.</summary>
+    /// <summary>Computes the current period (this month, this week…) instead of all time.</summary>
     public ValueWidgetBuilder Period(DatePeriod period) { _period = period; return this; }
 
-    /// <summary>Muestra la variación frente a otro periodo. Exige <see cref="Period"/> (DF0324).</summary>
+    /// <summary>Shows the variation against another period. Requires <see cref="Period"/> (DF0324).</summary>
     public ValueWidgetBuilder Compare(Comparison comparison = Comparison.PreviousPeriod, Better better = Better.Higher)
     {
         _compare = comparison;
@@ -554,7 +554,7 @@ public sealed class ValueWidgetBuilder
         return this;
     }
 
-    /// <summary>Formato .NET del número (<c>N0</c>, <c>P1</c>); un <c>TimeSpan</c> sin formato se escribe como duración.</summary>
+    /// <summary>.NET number format (<c>N0</c>, <c>P1</c>); a <c>TimeSpan</c> without a format is written as a duration.</summary>
     public ValueWidgetBuilder Format(string format) { _format = format; return this; }
 
     public ValueWidgetBuilder Description(string text) { _description = text; return this; }
@@ -562,12 +562,12 @@ public sealed class ValueWidgetBuilder
     public ValueWidgetBuilder Icon(string name) { _icon = name; return this; }
 
     /// <summary>
-    /// Tabla que lee el cálculo: el widget solo se ofrece y se pinta a quien puede leerla (el código de extensión no pasa por
-    /// los permisos, así que es lo que evita enseñar una cifra de datos que el usuario no ve).
+    /// Table the computation reads: the widget is only offered and rendered to users who can read it (extension code does
+    /// not go through permissions, so this is what prevents showing a figure from data the user cannot see).
     /// </summary>
     public ValueWidgetBuilder Reads<TEntity>() where TEntity : TableEntity { _reads.Add(typeof(TEntity)); return this; }
 
-    /// <summary>Página que se abre al pulsar la cifra.</summary>
+    /// <summary>Page opened when clicking the figure.</summary>
     public ValueWidgetBuilder OpensPage<TPage>() where TPage : PageDefinition { _opens = typeof(TPage); _href = null; return this; }
 
     public ValueWidgetBuilder OpensUrl(string href) { _href = href; _opens = null; return this; }
@@ -590,43 +590,43 @@ public static class WidgetDefaults
 {
     public const int ListRows = 5;
     public const int MaxListRows = 50;
-    /// <summary>Periodos de un gráfico por fecha si no se dice otra cosa.</summary>
+    /// <summary>Default number of periods of a date chart.</summary>
     public const int Periods = 12;
     public const int MaxPeriods = 60;
-    /// <summary>Series de un gráfico: las de más peso; el resto se suma en «Other».</summary>
+    /// <summary>Series of a chart: the largest ones; the rest are added up under "Other".</summary>
     public const int MaxSeries = 8;
 }
 
-/// <summary>Filtro fijo de un widget: propiedad, operador y valor (del tipo del campo o su texto).</summary>
+/// <summary>Fixed filter of a widget: property, operator and value (of the field's type or its text).</summary>
 public sealed record WidgetFilter(PropertyInfo Property, FilterOperator Operator, object? Value = null, object? ValueEnd = null);
 
-/// <summary>Un enlace rápido: a una página por su tipo o a una dirección.</summary>
+/// <summary>A quick link: to a page by its type or to an address.</summary>
 public sealed record WidgetLink(Type? PageType, string? Href, string? Caption, string? Icon, string? Description);
 
-/// <summary>Resultado inmutable de <c>Build</c> de un widget: lo que el runtime consulta y el motor de UI pinta.</summary>
+/// <summary>Immutable result of a widget's <c>Build</c>: what the runtime queries and the UI engine renders.</summary>
 public sealed record WidgetLayout(WidgetKind Kind, IReadOnlyList<WidgetFilter> Filters, Type? OpensPageType, string? OpensHref, string? Icon)
 {
     public WidgetAggregate Aggregate { get; init; } = WidgetAggregate.Count;
-    /// <summary>Campo sumado cuando <see cref="Aggregate"/> es <see cref="WidgetAggregate.Sum"/>.</summary>
+    /// <summary>Field summed when <see cref="Aggregate"/> is <see cref="WidgetAggregate.Sum"/>.</summary>
     public PropertyInfo? ValueProperty { get; init; }
     public PropertyInfo? GroupBy { get; init; }
-    /// <summary>Si el gráfico agrupa <see cref="GroupBy"/> por periodos de fecha, cuáles.</summary>
+    /// <summary>If the chart groups <see cref="GroupBy"/> by date periods, which ones.</summary>
     public DatePeriod? GroupPeriod { get; init; }
-    /// <summary>Cuántos periodos dibuja un gráfico por fecha, terminando en el actual.</summary>
+    /// <summary>How many periods a date chart draws, ending with the current one.</summary>
     public int Periods { get; init; } = WidgetDefaults.Periods;
-    /// <summary>Segunda agrupación del gráfico: una serie por valor.</summary>
+    /// <summary>Second grouping of the chart: one series per value.</summary>
     public PropertyInfo? SeriesBy { get; init; }
-    /// <summary>La fecha que acota un indicador al periodo actual (<see cref="Period"/>).</summary>
+    /// <summary>The date that bounds a cue to the current period (<see cref="Period"/>).</summary>
     public PropertyInfo? PeriodProperty { get; init; }
-    /// <summary>El periodo actual de un indicador o de un widget de valor.</summary>
+    /// <summary>The current period of a cue or a value widget.</summary>
     public DatePeriod? Period { get; init; }
     public Comparison? Compare { get; init; }
     public Better Better { get; init; } = Better.Higher;
-    /// <summary>Filtros del numerador si el indicador es una tasa.</summary>
+    /// <summary>Numerator filters if the cue is a rate.</summary>
     public IReadOnlyList<WidgetFilter>? RateFilters { get; init; }
-    /// <summary>El tipo que devuelve un <see cref="ValueWidget{T}"/>.</summary>
+    /// <summary>The type returned by a <see cref="ValueWidget{T}"/>.</summary>
     public Type? ValueType { get; init; }
-    /// <summary>Tablas que tiene que poder leer quien ve un widget de valor.</summary>
+    /// <summary>Tables a viewer of a value widget must be able to read.</summary>
     public IReadOnlyList<Type> Reads { get; init; } = [];
     public ChartKind Chart { get; init; } = ChartKind.Bar;
     public string? Format { get; init; }
@@ -636,7 +636,7 @@ public sealed record WidgetLayout(WidgetKind Kind, IReadOnlyList<WidgetFilter> F
     public bool OrderDescending { get; init; }
     public int Take { get; init; } = WidgetDefaults.ListRows;
     public IReadOnlyList<WidgetLink> Links { get; init; } = [];
-    /// <summary>Tamaño con el que el widget entra en un Role Center si no se dice otro (columnas de 12, filas del grid).</summary>
+    /// <summary>Size the widget takes in a Role Center unless told otherwise (columns out of 12, grid rows).</summary>
     public int DefaultColumnSpan { get; init; } = 3;
     public int DefaultRowSpan { get; init; } = 3;
 }

@@ -86,7 +86,8 @@ public class AnalyzerTests
             public class EntryCard2 : CardPage<Entry> { protected override void Build(CardBuilder<Entry> card) => card.Group("General", g => g.Field(e => e.Code)); }
             """;
         var diagnostics = await AnalyzeAsync(source);
-        // Counter no es clave (y además es el segundo de la tabla), Other.No es long y EntryBox no es lista ni ficha.
+        // Counter is not a key (and is the table's second field), Other.No is long and EntryBox is neither a list
+        // nor a card.
         Assert.Equal(["DF0070", "DF0070", "DF0070", "DF0071"], diagnostics.Select(d => d.Id).Order());
         Assert.Contains(diagnostics, d => d.Id == "DF0070" && d.GetMessage().Contains("'Counter'"));
         Assert.Contains(diagnostics, d => d.Id == "DF0070" && d.GetMessage().Contains("'No'"));
@@ -94,7 +95,7 @@ public class AnalyzerTests
     }
 
     [Fact]
-    public async Task Reports_without_a_valid_report_name_are_WK0250()
+    public async Task Reports_without_a_valid_report_name_are_DF0250()
     {
         const string source = """
             using System.ComponentModel.DataAnnotations;
@@ -253,7 +254,7 @@ public class AnalyzerTests
     }
 
     [Fact]
-    public async Task Reports_badly_written_repeated_and_own_dependencies_WK0290()
+    public async Task Reports_badly_written_repeated_and_own_dependencies_DF0290()
     {
         const string source = """
             using DotFoundry.Extensions;
@@ -269,7 +270,7 @@ public class AnalyzerTests
     }
 
     [Fact]
-    public async Task Reports_extensible_enums_and_extensions_written_wrong_WK0170_WK0173()
+    public async Task Reports_extensible_enums_and_extensions_written_wrong_DF0170_DF0173()
     {
         const string source = """
             using DotFoundry.Tables;
@@ -356,7 +357,7 @@ public class AnalyzerTests
         var document = project.AddDocument("Customer.cs", SourceText.From(source));
         var fix = new AddNameAttributeCodeFix();
 
-        // Una corrección a la vez (como lo haría el editor), hasta que no queden DF0001/DF0002.
+        // One fix at a time (as the editor would do), until no DF0001/DF0002 remains.
         for (var i = 0; i < 10; i++)
         {
             var text = (await document.GetTextAsync()).ToString();

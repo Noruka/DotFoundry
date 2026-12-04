@@ -7,9 +7,9 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Platform;
 
 /// <summary>
-/// Empresas del entorno como página de la plataforma (15/10/2026), *Companies*. Crear una
-/// empresa corre los pasos de instalación por empresa de las extensiones; borrarla borra sus filas en todas las tablas
-/// por empresa (<see cref="CompanySource"/>). «Open» cambia la sesión a esa empresa.
+/// The environment's companies as a platform page, *Companies*. Creating a company runs the extensions' per-company install
+/// steps; deleting it deletes its rows in every per-company table (<see cref="CompanySource"/>). "Open" switches the
+/// session to that company.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Companies")]
 public class CompanyList : ListPage<Company>
@@ -22,7 +22,7 @@ public class CompanyList : ListPage<Company>
         list.Column(c => c.StatusMessage);
         list.CardPage<CompanyCard>();
         list.OrderBy(c => c.Name);
-        // Una copia en curso se relee sola hasta que termina (20/11/2026).
+        // A copy in progress reloads itself until it finishes.
         list.RefreshWhile(c => c.Status == CompanyStatus.Copying);
     }
 
@@ -58,7 +58,7 @@ public class CompanyCard : CardPage<Company>
     public bool IsActive(Company company) => CompanyActions.IsActive(company);
 }
 
-/// <summary>Lo que pide «Copy»: el nombre de la empresa nueva (las mismas reglas que «New») y su nombre visible.</summary>
+/// <summary>What "Copy" asks for: the new company's name (same rules as "New") and its display name.</summary>
 [Table("copy_company_options", Type = TableType.Virtual), Caption("Copy Company")]
 public class CopyCompanyOptions : TableEntity
 {
@@ -71,12 +71,12 @@ public class CopyCompanyOptions : TableEntity
 
 internal static class CompanyActions
 {
-    /// <summary>A la página de inicio del entorno con <c>?company=</c>: la dirección del entorno guarda la empresa y recarga.</summary>
+    /// <summary>To the environment's home page with <c>?company=</c>: the environment address stores the company and reloads.</summary>
     public static void Open(Company company, ActionContext context) => context.Hyperlink("?company=" + Uri.EscapeDataString(company.Name));
 
     public static bool IsActive(Company company) => company.Status == CompanyStatus.Active;
 
-    /// <summary>Registra la copia y la encola; la lista muestra la empresa nueva en «Copying» hasta que termina.</summary>
+    /// <summary>Records the copy and enqueues it; the list shows the new company as "Copying" until it finishes.</summary>
     public static async Task CopyAsync(Company company, CopyCompanyOptions options, CompanyCopier copier, ActionContext context)
     {
         if (string.IsNullOrWhiteSpace(options.NewName))
@@ -88,7 +88,7 @@ internal static class CompanyActions
     }
 }
 
-/// <summary>Crear y borrar empresas pasa por <see cref="CompanyService"/> (instalación por empresa, borrado de sus datos); cambiar el nombre visible, por EF Core.</summary>
+/// <summary>Creating and deleting companies goes through <see cref="CompanyService"/> (per-company install, data deletion); changing the display name, through EF Core.</summary>
 public sealed class CompanySource(CompanyService companies) : TableSource<Company>
 {
     public override async Task<Company> InsertAsync(Company row, CancellationToken cancellationToken)

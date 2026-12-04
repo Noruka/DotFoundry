@@ -1,5 +1,5 @@
 using DotFoundry.Extensions;
 
-// El id de la extensión es el id del paquete NuGet (PackageId en el csproj); la validación lo comprueba.
-// Dependencies: la extensión de la que toma la tabla Customer (debe estar instalada antes).
+// The extension id is the NuGet package id (PackageId in the csproj); validation checks it.
+// Dependencies: the extension that provides the Customer table (must be installed first).
 [assembly: Extension("fabrikam.vehicles", Name = "Fabrikam Vehicles", Dependencies = ["acme.customers>=1.0"])]

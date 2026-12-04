@@ -4,19 +4,19 @@ using DotFoundry.Pages;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// La disposición de una página como árbol de elementos con nombre (25/11/2026): cómo se funden en él las extensiones de
-/// página (los atajos de siempre y las anclas <c>AddAfter</c>/<c>AddBefore</c>/<c>AddFirst</c>/<c>AddLast</c>/<c>Modify</c>) y
-/// qué reglas comprueba (<c>DF0022</c>–<c>DF0026</c>).
+/// A page layout as a tree of named elements: how page extensions merge into it
+/// (the usual shortcuts and the <c>AddAfter</c>/<c>AddBefore</c>/<c>AddFirst</c>/<c>AddLast</c>/<c>Modify</c> anchors) and
+/// which rules it checks (<c>DF0022</c>–<c>DF0026</c>).
 /// </summary>
 public static partial class MetadataCompiler
 {
-    /// <summary>Un elemento del árbol mientras se funde: los contenedores tienen hijos y los grupos, campos.</summary>
+    /// <summary>A tree element during merging: containers have children and groups have fields.</summary>
     private sealed class ElementNode
     {
         public required PageElement Element { get; set; }
         public List<ElementNode>? Children { get; init; }
         public List<PageFieldLayout>? Fields { get; init; }
-        /// <summary>Una zona (Content, Start o End): raíz del árbol, sin elemento propio que reconstruir.</summary>
+        /// <summary>An area (Content, Start or End): tree root, with no element of its own to rebuild.</summary>
         public bool IsZone { get; init; }
         public string Name => Element.Name;
 
@@ -38,7 +38,7 @@ public static partial class MetadataCompiler
         };
     }
 
-    /// <summary>Las tres zonas de una página, mutables, con las búsquedas por nombre que usan las anclas.</summary>
+    /// <summary>The three areas of a page, mutable, with the lookups by name that anchors use.</summary>
     private sealed class ElementTree(PageLayout layout)
     {
         public ElementNode Content { get; } = ElementNode.Zone(PageZones.Content, layout.Content);
@@ -47,7 +47,7 @@ public static partial class MetadataCompiler
 
         private IEnumerable<ElementNode> Zones => [Content, Start, End];
 
-        /// <summary>El elemento con ese nombre y el contenedor donde está; null si no hay.</summary>
+        /// <summary>The element with that name and its container; null if none.</summary>
         public (ElementNode Parent, ElementNode Node)? Find(string name)
         {
             foreach (var zone in Zones)
@@ -65,7 +65,7 @@ public static partial class MetadataCompiler
             return null;
         }
 
-        /// <summary>El grupo que contiene un campo con ese nombre (el primero, si se repite) y su posición; null si no hay.</summary>
+        /// <summary>The group containing a field with that name (the first, if repeated) and its position; null if none.</summary>
         public (ElementNode Group, int Index)? FindField(Func<PageFieldLayout, bool> match)
         {
             foreach (var group in Groups())
@@ -84,7 +84,7 @@ public static partial class MetadataCompiler
             _ => null,
         };
 
-        /// <summary>Todos los grupos del contenido, en orden.</summary>
+        /// <summary>All content groups, in order.</summary>
         public IEnumerable<ElementNode> Groups() => Descendants(Content).Where(n => n.Fields is not null);
 
         public static IEnumerable<ElementNode> Descendants(ElementNode node)
@@ -96,7 +96,7 @@ public static partial class MetadataCompiler
             }
         }
 
-        /// <summary>Detrás del último grupo del primer nivel del contenido, o al final si no hay grupos (donde iban siempre).</summary>
+        /// <summary>After the last top-level content group, or at the end if there are no groups (the default position).</summary>
         public void AddGroupAfterLast(ElementNode group)
         {
             var last = Content.Children!.FindLastIndex(n => n.Element is GroupElement);
@@ -112,8 +112,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Funde en el árbol lo que añade una extensión: campos (junto a otro, en un grupo o en el último), grupos (detrás del
-    /// último grupo), subpáginas y FactBoxes (al final de su zona), elementos con ancla y, por último, los <c>Modify</c>.
+    /// Merges what an extension adds into the tree: fields (next to another field, in a group or in the last one), groups
+    /// (after the last group), subpages and FactBoxes (at the end of their area), anchored elements and, finally, <c>Modify</c>.
     /// </summary>
     private static PageLayout ExtendElements(Type type, PageMetadata page, PageLayout layout, PageExtensionLayout added, Func<PropertyInfo, string, bool> known, List<MetadataError> errors)
     {
@@ -175,7 +175,7 @@ public static partial class MetadataCompiler
 
     private static void PlaceElements(Type type, PageMetadata page, ElementTree tree, PlacedElements placed, Func<PropertyInfo, string, bool> known, List<MetadataError> errors)
     {
-        // Los campos de lo que se añade (sueltos o en grupos) tienen que ser de la tabla o de sus extensiones.
+        // Added fields (loose or in groups) must belong to the table or its extensions.
         var fields = PageLayoutTree.Flatten(placed.Elements).SelectMany(e => e switch
         {
             FieldElement field => [field.Field],
@@ -213,7 +213,7 @@ public static partial class MetadataCompiler
             InsertElements(type, found.Parent, placed.Position == ElementPosition.After ? index + 1 : index, placed, errors);
             return;
         }
-        // Junto a un campo: solo campos, en su grupo.
+        // Next to a field: only fields, in its group.
         if (tree.FindField(f => f.ElementName == placed.Anchor) is { } field)
         {
             InsertFields(type, page, field.Group.Fields!, placed.Position == ElementPosition.After ? field.Index + 1 : field.Index, placed, errors);
@@ -226,7 +226,7 @@ public static partial class MetadataCompiler
     {
         foreach (var element in placed.Elements)
         {
-            // En unas pestañas solo van pestañas; una pestaña suelta, solo en unas pestañas.
+            // Tabs only contain tabs; a loose tab only goes inside tabs.
             if ((container.Element is TabsElement && !container.IsZone) != element is TabElement)
             {
                 errors.Add(new(MetadataErrorCodes.ElementNotAllowed, element is TabElement
@@ -294,8 +294,8 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// Las reglas del árbol de una página ya fundida con sus extensiones: nombres únicos (<c>DF0022</c>), cada elemento en
-    /// un sitio que lo admite (<c>DF0024</c>) y <c>Span</c> solo dentro de una fila y de 1 a 12 (<c>DF0025</c>).
+    /// The tree rules of a page already merged with its extensions: unique names (<c>DF0022</c>), each element in
+    /// a place that accepts it (<c>DF0024</c>) and <c>Span</c> only inside a row and from 1 to 12 (<c>DF0025</c>).
     /// </summary>
     private static void ValidateElements(PageMetadata page, List<MetadataError> errors)
     {

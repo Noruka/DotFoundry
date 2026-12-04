@@ -1,7 +1,7 @@
 @*
-    Cabecera común de todas las páginas: migas de pan (Inicio › extensión › página), título, descripción y acciones a la
-    derecha. Solo componentes de Blazor Blueprint (Breadcrumb, Typography); los contenedores de reparto llevan utilidades
-    de Tailwind (tools/tailwind), como en los ejemplos de la propia guía.
+    Common header of every page: breadcrumbs (Home › extension › page), title, description and actions on the right.
+    Only Blazor Blueprint components (Breadcrumb, Typography); layout containers use Tailwind utilities
+    (tools/tailwind), as in the guide's own examples.
 *@
 <div class="flex flex-col gap-3">
     @if (Crumbs.Count > 0)
@@ -53,7 +53,7 @@
 </div>
 
 @code {
-    /// <summary>Un tramo de las migas: con Href enlaza; sin él es la página actual.</summary>
+    /// <summary>A breadcrumb segment: with Href it links; without it, it is the current page.</summary>
     public sealed record Crumb(string Label, string? Href = null);
 
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
@@ -61,7 +61,9 @@
     [Parameter] public string? Description { get; set; }
     [Parameter] public IReadOnlyList<Crumb> Crumbs { get; set; } = [];
     [Parameter] public RenderFragment? Badges { get; set; }
-    /// <summary>La página que se puede marcar como favorita (la estrella junto al título) y que se apunta como reciente.</summary>
+    /// <summary>
+    /// The page that can be bookmarked as a favorite (the star next to the title) and is recorded as recent.
+    /// </summary>
     [Parameter] public PageMetadata? Bookmark { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
 }

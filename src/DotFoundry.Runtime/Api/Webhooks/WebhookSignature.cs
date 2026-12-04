@@ -5,24 +5,25 @@ using System.Text;
 namespace DotFoundry.Runtime.Api.Webhooks;
 
 /// <summary>
-/// La firma de los avisos de cambios (03/12/2026, auditoría S-08). Cada aviso lleva:
+/// The signature of change notifications. Each notification carries:
 /// <list type="bullet">
-/// <item><c>X-DotFoundry-Timestamp</c>: segundos Unix del envío.</item>
-/// <item><c>X-DotFoundry-Signature</c>: <c>v1=</c> y el HMAC-SHA256 en hexadecimal de <c>{timestamp}.{cuerpo}</c>, con la clave
-/// <c>signingSecret</c> que devolvió la creación de la suscripción.</item>
+/// <item><c>X-DotFoundry-Timestamp</c>: Unix seconds when it was sent.</item>
+/// <item><c>X-DotFoundry-Signature</c>: <c>v1=</c> followed by the hex HMAC-SHA256 of <c>{timestamp}.{body}</c>, keyed with
+/// the <c>signingSecret</c> returned when the subscription was created.</item>
 /// </list>
-/// El receptor recalcula la firma con el cuerpo tal como llegó, la compara en tiempo constante y rechaza los avisos de más de
-/// cinco minutos (así no se reenvía uno capturado). <c>clientState</c> sigue llegando, pero ya no es la única prueba.
+/// The receiver recomputes the signature over the body as received, compares it in constant time and rejects
+/// notifications older than five minutes (so a captured one cannot be replayed). <c>clientState</c> is still sent, but it
+/// is no longer the only proof.
 /// </summary>
 public static class WebhookSignature
 {
     public const string TimestampHeader = "X-DotFoundry-Timestamp";
     public const string SignatureHeader = "X-DotFoundry-Signature";
 
-    /// <summary>Una clave nueva: 32 bytes aleatorios en base64url.</summary>
+    /// <summary>A new key: 32 random bytes in base64url.</summary>
     public static string NewSecret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    /// <summary>La firma de un cuerpo en un momento.</summary>
+    /// <summary>The signature of a body at a point in time.</summary>
     public static string Compute(string secret, byte[] body, long timestamp)
     {
         var prefix = Encoding.UTF8.GetBytes(timestamp.ToString(CultureInfo.InvariantCulture) + ".");

@@ -5,12 +5,12 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Buscador de las listas, drill-down de los campos calculados y lookup con la lista completa (03/12/2026, puntos 4.1–4.3
-/// del repaso). Códigos <c>DF0140</c>–<c>DF0142</c>.
+/// List search box, drill-down of calculated fields and lookup with the full list.
+/// Codes <c>DF0140</c>–<c>DF0142</c>.
 /// </summary>
 public static partial class MetadataCompiler
 {
-    /// <summary><c>SearchIn</c>: solo campos de la tabla de la página que la lupa puede buscar (<c>DF0140</c>).</summary>
+    /// <summary><c>SearchIn</c>: only fields of the page's table that the search box can search (<c>DF0140</c>).</summary>
     private static void ValidateSearch(PageMetadata page, List<MetadataError> errors)
     {
         if (page.Layout.SearchIn is not { } fields)
@@ -25,7 +25,7 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary><c>[Table(DrillDownPage/LookupPage = …)]</c>: una lista de esa misma tabla (<c>DF0141</c>, <c>DF0142</c>).</summary>
+    /// <summary><c>[Table(DrillDownPage/LookupPage = …)]</c>: a list of that same table (<c>DF0141</c>, <c>DF0142</c>).</summary>
     private static void ValidateTablePages(IEnumerable<TableMetadata> tables, IReadOnlyDictionary<Type, PageMetadata> pagesByType, List<MetadataError> errors)
     {
         foreach (var table in tables)

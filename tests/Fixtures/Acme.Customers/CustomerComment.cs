@@ -5,9 +5,9 @@ using DotFoundry.Tables;
 namespace Acme.Customers;
 
 /// <summary>
-/// Comentario sobre un cliente: la muestra de un campo autoincremental
-/// (<see cref="EntryNo"/>, la clave, que numera PostgreSQL) y de la inserción en línea (las dos páginas de abajo llevan
-/// <c>DelayedInsert</c>: «New» añade una línea en el grid en vez de abrir una ficha).
+/// A comment on a customer: the sample of an auto-increment field (<see cref="EntryNo"/>, the key, numbered by
+/// PostgreSQL) and of inline insertion (both pages below use <c>DelayedInsert</c>: "New" adds a line in the grid
+/// instead of opening a card).
 /// </summary>
 [Table("customer_comment"), Caption("Customer Comment")]
 public class CustomerComment : TableEntity
@@ -35,7 +35,7 @@ public class CustomerComment : TableEntity
     }
 }
 
-/// <summary>Todos los comentarios, con inserción en línea: el número de cliente se escribe en la propia línea.</summary>
+/// <summary>All comments, with inline insertion: the customer number is entered on the line itself.</summary>
 [Page(UsageCategory.Lists, DelayedInsert = true), Caption("Customer Comments")]
 public class CustomerCommentList : ListPage<CustomerComment>
 {
@@ -49,7 +49,7 @@ public class CustomerCommentList : ListPage<CustomerComment>
     }
 }
 
-/// <summary>Los comentarios de un cliente dentro de su ficha: la línea nueva hereda el cliente del enlace.</summary>
+/// <summary>A customer's comments inside its card: the new line inherits the customer from the link.</summary>
 [Page(DelayedInsert = true), Caption("Comments")]
 public class CustomerCommentsPart : ListPartPage<CustomerComment>
 {

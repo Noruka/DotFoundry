@@ -10,8 +10,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Punto 5.1 del repaso: dependencias con versión mínima, sin bajadas de versión, desinstalar con dependientes y arranque
-/// que no se detiene por un paquete con una dependencia rota.
+/// Dependencies with a minimum version, no downgrades, uninstalling with dependents, and a startup that does not stop
+/// because of a package with a broken dependency.
 /// </summary>
 public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -63,7 +63,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 
     [Fact]
-    public void Compiler_reports_WK0290_for_bad_repeated_or_own_dependencies()
+    public void Compiler_reports_DF0290_for_bad_repeated_or_own_dependencies()
     {
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(
             Extension("wk.base", "1.0.0"),
@@ -73,7 +73,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 
     [Fact]
-    public void Compiler_reports_WK0291_for_missing_or_too_old_dependencies()
+    public void Compiler_reports_DF0291_for_missing_or_too_old_dependencies()
     {
         MetadataCompiler.Compile(Extension("wk.base2", "1.2.0"), Extension("wk.ok", "1.0.0", "wk.base2>=1.2"));
 
@@ -87,7 +87,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
     }
 
     [Fact]
-    public void Compiler_reports_WK0292_once_per_cycle()
+    public void Compiler_reports_DF0292_once_per_cycle()
     {
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(
             Extension("wk.a", "1.0.0", "wk.b"), Extension("wk.b", "1.0.0", "wk.c"), Extension("wk.c", "1.0.0", "wk.a"))).Errors;
@@ -99,7 +99,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
 
     // --- Validador ----------------------------------------------------------------------------------------------------
 
-    /// <summary>Una extensión con una tabla, como imagen para empaquetar.</summary>
+    /// <summary>An extension with one table, as an image to package.</summary>
     private static byte[] Image(string id, string version, string table, string dependencies = "", string extra = "", IEnumerable<byte[]>? references = null)
         => DynamicAssembly.CompileBytes(id, $$"""
             [assembly: Extension("{{id}}", Dependencies = new string[] { {{dependencies}} })]
@@ -130,12 +130,12 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         var base110 = DynamicAssembly.Load(Image("vv.base", "1.1.0", "vv_item"), "VvBase");
         var dependent = DynamicAssembly.Load(Image("vv.dep", "1.0.0", "vv_note", "\"vv.base>=1.1\""), "VvDep");
 
-        // El nuspec dice 1.2.0 y el ensamblado 1.1.0.
+        // The nuspec says 1.2.0 and the assembly 1.1.0.
         var mismatch = validator.Validate(Package("vv.base", "1.2.0", Image("vv.base", "1.1.0", "vv_item")), [system]);
         Assert.False(mismatch.IsValid);
         Assert.Contains(mismatch.Messages, m => m.StartsWith("ERR The package version 1.2.0 must equal the assembly version 1.1.0"));
 
-        // Dependencia demasiado vieja.
+        // Dependency too old.
         var needsNew = validator.Validate(Package("vv.other", "1.0.0", Image("vv.other", "1.0.0", "vv_other", "\"vv.base>=2.0\"")), [system, base110]);
         Assert.False(needsNew.IsValid);
         Assert.Contains(needsNew.Messages, m => m.StartsWith("ERR Dependency 'vv.base' must be 2.0.0 or later; 1.1.0 is installed"));
@@ -143,7 +143,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.True(fine.IsValid, fine.Report);
         Assert.Contains(fine.Messages, m => m == "OK  Dependency 'vv.base' >= 1.1.0 is installed (1.1.0).");
 
-        // Bajar de versión no se permite; la misma versión avisa; una mayor actualiza.
+        // Downgrades are not allowed; the same version warns; a higher one updates.
         var lower = validator.Validate(Package("vv.base", "1.0.0", Image("vv.base", "1.0.0", "vv_item")), [system, base110]);
         Assert.False(lower.IsValid);
         Assert.Contains(lower.Messages, m => m.StartsWith("ERR Version 1.0.0 is lower than the installed 1.1.0"));
@@ -154,13 +154,13 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.True(higher.IsValid, higher.Report);
         Assert.Contains(higher.Messages, m => m == "OK  Upgrades the installed version 1.1.0 to 1.2.0.");
 
-        // Una instalada que depende de ella pide más de lo que trae el paquete (una 1.1.0 que pasa a… 1.1.0 vale; con
-        // vv.dep pidiendo >= 1.1, sustituir vv.base por una versión menor ya lo rechaza la regla de bajada).
+        // An installed extension that depends on it requires more than the package provides (with vv.dep requiring
+        // >= 1.1, replacing vv.base with a lower version is already rejected by the downgrade rule).
         var withDependent = validator.Validate(Package("vv.base", "1.1.5", Image("vv.base", "1.1.5", "vv_item")), [system, base110, dependent]);
         Assert.True(withDependent.IsValid, withDependent.Report);
     }
 
-    // --- Catálogo -----------------------------------------------------------------------------------------------------
+    // --- Catalog ------------------------------------------------------------------------------------------------------
 
     [Fact]
     public async Task Install_replace_uninstall_and_startup_respect_dependencies()
@@ -184,7 +184,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
             return row;
         }
 
-        // La base y una extensión que depende de ella con una relación a su tabla.
+        // The base and an extension that depends on it with a relation to its table.
         var base1 = await Upload("lc.base", "1.0.0", Image("lc.base", "1.0.0", "lc_item"));
         await service.InstallAsync(base1.SystemId);
         var baseImage = Image("lc.base", "1.1.0", "lc_item", extra: "[MaxLength(30)] [Field(\"name\")] public string Name { get; set; } = \"\";");
@@ -195,7 +195,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         await service.InstallAsync(dep.SystemId);
         Assert.Contains(models.Current.Extensions, e => e.Id == "lc.dep");
 
-        // Una versión nueva de la base vuelve a cargar la dependiente, que enlaza con el ensamblado nuevo.
+        // A new version of the base reloads the dependent, which binds to the new assembly.
         var base2 = await Upload("lc.base", "1.1.0", baseImage);
         await service.InstallAsync(base2.SystemId);
         var note = models.Current.Tables.Single(t => t.Name == "lc_note");
@@ -203,7 +203,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.NotNull(item.Field("Name"));
         Assert.Same(item, note.Field("ItemCode").Relation!.Table);
 
-        // Bajar de versión: la validación lo marca inválido y la instalación lo rechaza aunque se fuerce el estado.
+        // Downgrade: validation marks it invalid and installation rejects it even if the state is forced.
         var older = await Upload("lc.base", "1.0.1", Image("lc.base", "1.0.1", "lc_item"), expectValid: false);
         Assert.Contains("lower than the installed 1.1.0", older.Report);
         await using (var context = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync())
@@ -213,7 +213,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.NotNull(models.Current.Tables.Single(t => t.Name == "lc_item").Field("Name"));
         Assert.Contains(models.Current.Extensions, e => e.Id == "lc.dep");
 
-        // Desinstalar la base con una dependiente instalada se rechaza con su nombre; con dependientes, salen las dos.
+        // Uninstalling the base with an installed dependent is rejected naming it; with dependents, both go.
         var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => service.UninstallAsync(base2.SystemId));
         Assert.Contains("lc.dep", blocked.Message);
         var removed = await service.UninstallAsync(base2.SystemId, withDependents: true);
@@ -223,7 +223,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.Equal(PackageStatus.Uninstalled, rows.Single(p => p.SystemId == dep.SystemId).Status);
         Assert.Contains("Uninstalled with lc.base", rows.Single(p => p.SystemId == dep.SystemId).Report);
 
-        // Arranque con una dependencia que falta: la dependiente queda Failed y el entorno arranca igual.
+        // Startup with a missing dependency: the dependent stays Failed and the environment starts anyway.
         await service.InstallAsync(base2.SystemId);
         await service.InstallAsync(dep.SystemId);
         await using (var context = await session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync())
@@ -265,7 +265,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
             return await context.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.columns WHERE table_schema = 'sp_base'").SingleAsync();
         }
 
-        // Primera versión: crea el esquema y la tabla; validar no crea nada.
+        // First version: creates the schema and the table; validating creates nothing.
         var first = await Validate("1.0.0", "[MaxLength(40)] [Field(\"note\")] public string Note { get; set; } = \"\";");
         Assert.Equal(PackageStatus.Valid, first.Status);
         Assert.Contains("OK  Schema:", first.Report);
@@ -276,18 +276,18 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         var installedColumns = await ColumnsAsync();
         Assert.True(installedColumns > 0);
 
-        // Una columna nueva: se lista con su tipo.
+        // A new column: listed with its type.
         var added = await Validate("1.1.0", "[MaxLength(40)] [Field(\"note\")] public string Note { get; set; } = \"\"; [Field(\"qty\")] public int Qty { get; set; }");
         Assert.Equal(PackageStatus.Valid, added.Status);
         Assert.Contains("+ column sp_base.sp_item.qty (integer, default 0)", added.Report);
         Assert.Equal(installedColumns, await ColumnsAsync());
 
-        // Acortar una columna es destructivo: el paquete queda inválido antes de instalarlo.
+        // Shortening a column is destructive: the package is invalid before installing it.
         var shorter = await Validate("1.2.0", "[MaxLength(10)] [Field(\"note\")] public string Note { get; set; } = \"\";");
         Assert.Equal(PackageStatus.Invalid, shorter.Status);
         Assert.Contains("ERR Schema: destructive change sp_base.sp_item.note", shorter.Report);
 
-        // Un borrado declarado se aplica, pero avisa de que pierde los datos.
+        // A declared drop is applied, but warns that it loses data.
         var removed = await Validate("1.3.0", "[Obsoleted(ObsoleteState.Removed), MaxLength(40)] [Field(\"note\")] public string Note { get; set; } = \"\";");
         Assert.Equal(PackageStatus.Valid, removed.Status);
         Assert.Contains("- column sp_base.sp_item.note (declared removed: its data is deleted)", removed.Report);

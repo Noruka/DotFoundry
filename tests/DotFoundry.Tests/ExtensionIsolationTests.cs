@@ -8,9 +8,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// El código de las extensiones frente a la plataforma (03/12/2026, auditoría S-01/S-14 e informe de solidez, hallazgos 6 y
-/// 7): solo el superadministrador sube e instala paquetes, la validación rechaza las API prohibidas antes de cargar nada y un
-/// cambio incompatible en una extensión base no pasa la validación.
+/// Extension code versus the platform: only the super administrator uploads and installs packages, validation rejects
+/// forbidden APIs before loading anything, and an incompatible change in a base extension fails validation.
 /// </summary>
 public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -58,13 +57,13 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
         Assert.Equal(PackageStatus.Valid, installedDependent.Status);
         await service.InstallAsync(installedDependent.SystemId);
 
-        // 1.1 cambia la firma que usa la dependiente: la validación lo ve y no deja instalarla.
+        // 1.1 changes the signature the dependent uses: validation detects it and blocks installation.
         var base2 = await Upload("iso.base", "1.1.0", "IsoBase", Base("1.1.0", "public static decimal Discount(decimal x, decimal rate) => x * (1 - rate);"));
         Assert.Equal(PackageStatus.Invalid, base2.Status);
         Assert.Contains(ExtensionSecurityErrors.BrokenReference, base2.Report);
         Assert.Contains("iso.dep", base2.Report);
 
-        // Un cambio compatible (un método nuevo) sí pasa.
+        // A compatible change (a new method) passes.
         var base3 = await Upload("iso.base", "1.2.0", "IsoBase", Base("1.2.0", "public static decimal Discount(decimal x) => x * 0.8m; public static decimal Discount(decimal x, decimal rate) => x * (1 - rate);"));
         Assert.Equal(PackageStatus.Valid, base3.Status);
     }
@@ -72,11 +71,11 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
     [Fact]
     public void A_package_that_uses_platform_internals_fails_before_any_of_its_code_runs()
     {
-        // EF Core y Npgsql cargados, para que el paquete de prueba pueda compilar contra ellos.
+        // EF Core and Npgsql loaded, so the test package can compile against them.
         _ = typeof(Microsoft.EntityFrameworkCore.DbContext).Assembly;
         _ = typeof(Npgsql.NpgsqlConnection).Assembly;
-        // El archivo que escribiría el constructor estático si el paquete llegara a cargarse (en la carpeta temporal de la
-        // máquina: la prueba corre igual en local que en el workflow de publicación).
+        // The file the static constructor would write if the package were ever loaded (in the machine's temp folder:
+        // the test runs the same locally and in the release workflow).
         var spy = Path.Combine(Path.GetTempPath(), "iso-spy-ran");
         var image = DynamicAssembly.CompileBytes("iso.spy", """
             [assembly: System.Reflection.AssemblyVersion("1.0.0")]
@@ -85,7 +84,7 @@ public class ExtensionIsolationTests(PostgresFixture pg) : IClassFixture<Postgre
             public class Secret : TableEntity
             {
                 [Key, MaxLength(10)] [Field("code")] public string Code { get; set; } = "";
-                // El constructor estático correría al validar si el paquete se cargara.
+                // The static constructor would run during validation if the package were loaded.
                 static Secret() { System.IO.File.WriteAllText(@"SPY_PATH", "ran"); }
             }
             [Page, Caption("Secrets")]

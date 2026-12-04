@@ -5,9 +5,9 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Projects;
 
-// Diario de horas (versión 1.2, 03/12/2026): las horas se escriben en un lote y «Post» las pasa a partes de horas.
+// Time journal (version 1.2): hours are entered in a batch and "Post" turns them into timesheet entries.
 
-/// <summary>Un lote del diario de horas: cada equipo o semana escribe en el suyo.</summary>
+/// <summary>A time journal batch: each team or week writes to its own.</summary>
 [Table("time_journal_batch"), Caption("Time Journal Batch")]
 public class TimeJournalBatch : TableEntity
 {
@@ -20,7 +20,7 @@ public class TimeJournalBatch : TableEntity
     public string? Description { get; set; }
 }
 
-/// <summary>Una línea del diario de horas: lo que será un parte de horas al registrar el lote.</summary>
+/// <summary>A time journal line: becomes a timesheet entry when the batch is posted.</summary>
 [Table("time_journal_line"), Caption("Time Journal Line")]
 public class TimeJournalLine : TableEntity
 {
@@ -77,8 +77,8 @@ public class TimeJournalBatchList : ListPage<TimeJournalBatch>
 }
 
 /// <summary>
-/// El diario de horas: las líneas de un lote, editables en el grid, con el total de horas; «Post» crea un parte de horas
-/// por línea y vacía el lote.
+/// The time journal: a batch's lines, editable in the grid, with the total hours; "Post" creates one timesheet entry
+/// per line and empties the batch.
 /// </summary>
 [Page(UsageCategory.Tasks), Caption("Time Journal")]
 public class TimeJournal : WorksheetPage<TimeJournalLine>

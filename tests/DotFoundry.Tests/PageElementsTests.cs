@@ -6,12 +6,12 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// La disposición de una página como árbol de elementos con nombre (25/11/2026): zonas, filas, pestañas, subpáginas en
-/// cualquier sitio, las anclas de las extensiones de página y sus errores DF0022–DF0026.
+/// A page layout as a tree of named elements: zones, rows, tabs, subpages anywhere, page extension anchors and errors
+/// DF0022–DF0026.
 /// </summary>
 public class PageElementsTests
 {
-    // Las páginas usan expresiones; el ensamblado debe estar cargado antes de compilarlas con Roslyn.
+    // Pages use expressions; the assembly must be loaded before compiling them with Roslyn.
     private static readonly Assembly Expressions = typeof(System.Linq.Expressions.Expression).Assembly;
 
     private const string Tables = """
@@ -79,7 +79,7 @@ public class PageElementsTests
         var tab = Assert.Single(Assert.IsType<TabsElement>(layout.Content[3]).Tabs);
         Assert.Equal("Amounts", tab.Name);
 
-        // Grupos y subpáginas se siguen derivando del árbol, cada subpágina con el área de su zona.
+        // Groups and subpages are still derived from the tree, each subpage with its zone's area.
         Assert.Equal(["General", "Notes", "Money"], layout.Groups.Select(g => g.Caption));
         Assert.Equal([("OrderLines", PartArea.Content), ("OrderTotals", PartArea.Content), ("ItemDetails", PartArea.Start), ("TotalsBox", PartArea.FactBox)],
             layout.Parts.Select(p => (p.ElementName, p.Area)));
@@ -144,7 +144,7 @@ public class PageElementsTests
         var layout = Page(model, "OrderCard").Layout;
         Assert.Equal(["General", "Money", "OrderTotals", "OrderLines", "Notes"], layout.Content.Select(e => e.Name));
         Assert.True(layout.Content[^1].Hidden);
-        // Oculto, el grupo ya no se pinta ni sale en los grupos de la página.
+        // Hidden, the group is no longer rendered nor listed among the page's groups.
         Assert.Equal(["General", "Importes"], layout.Groups.Select(g => g.Caption));
         Assert.True(layout.Groups[1].Collapsed);
         Assert.Equal(["No", "Note", "CustomerNo"], layout.Groups[0].Fields.Select(f => f.Property.Name));

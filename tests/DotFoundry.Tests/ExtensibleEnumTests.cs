@@ -1,4 +1,4 @@
-#pragma warning disable EF1002, EF1003 // el esquema y los valores salen de los metadatos de la prueba
+#pragma warning disable EF1002, EF1003 // the schema and values come from the test metadata
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -18,13 +18,13 @@ using DotFoundry.UI.Services;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Enumerados extensibles (punto 2.2 del repaso, 13/11/2026 y 20/11/2026): <see cref="ExtensibleEnum{T}"/> con los valores que
-/// le añaden otras extensiones (<see cref="ExtendsEnumAttribute"/>), guardado por ordinal, filtros, API, valores desconocidos
-/// e implementaciones por valor; códigos <c>DF0170</c>–<c>DF0175</c>.
+/// Extensible enums: <see cref="ExtensibleEnum{T}"/> with the values other extensions add
+/// (<see cref="ExtendsEnumAttribute"/>), stored by ordinal, filters, API, unknown values and per-value
+/// implementations; codes <c>DF0170</c>–<c>DF0175</c>.
 /// </summary>
 public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
-    // La tabla y el enumerado de la extensión base; las pruebas que la amplían compilan otro ensamblado que la referencia.
+    // The base extension's table and enum; tests that extend it compile another assembly that references it.
     private const string Base = """
         public interface IShipping { string Carrier(); }
         public sealed class Walk : IShipping { public string Carrier() => "walk"; }
@@ -58,7 +58,9 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
         }
         """;
 
-    /// <summary>La extensión base y, si se pide, otra que le añade valores, cargadas como las carga el catálogo.</summary>
+    /// <summary>
+    /// The base extension and, if requested, another that adds values, loaded the way the catalog loads them.
+    /// </summary>
     private static (Assembly Base, Assembly? Drones) Load(string id, bool withDrones = true, string extra = "")
     {
         var image = DynamicAssembly.CompileBytes(id, Base, assemblyName: $"{id}.Base");
@@ -117,7 +119,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
         Assert.Same(values, field.Enum);
         Assert.Same(values, model.Tables.Single(t => t.Name == "order").Field("Fallback").Enum);
 
-        // Por nombre, caption u ordinal, sin distinguir mayúsculas; un ordinal sin nombre es un valor desconocido, siempre el mismo.
+        // By name, caption or ordinal, case-insensitive; an unnamed ordinal is an unknown value, always the same one.
         var drone = Value(drones!.GetType("DroneShipping")!, "Drone");
         Assert.Same(drone, values.Parse("drone"));
         Assert.Same(drone, values.Parse("50000"));
@@ -129,7 +131,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
         Assert.Same(unknown, values.Parse("9"));
         Assert.Equal("9", values.NameOf(unknown));
 
-        // Sin la extensión que lo añade, el mismo ordinal no tiene nombre: el modelo de cada entorno lleva lo suyo.
+        // Without the extension that adds it, the same ordinal has no name: each environment's model carries its own.
         var alone = MetadataCompiler.Compile(baseAssembly);
         Assert.Equal(3, alone.Enum(type).Values.Count);
         Assert.True(((IExtensibleEnum)alone.Enum(type).FromOrdinal(50000)).IsUnknown);
@@ -175,7 +177,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
     }
 
     [Fact]
-    public void A_kanban_column_that_no_installed_extension_declares_is_WK0175()
+    public void A_kanban_column_that_no_installed_extension_declares_is_DF0175()
     {
         var assembly = DynamicAssembly.Compile("t.enum5", """
             public sealed class Lane : ExtensibleEnum<Lane> { public static readonly Lane Open = Value(0); public static readonly Lane Done = Value(1); }
@@ -357,7 +359,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
         Assert.Equal(["O2", "O3"], (await service.ListAsync(order, new ListQuery { Filters = [new ListFilter("Method", ListOperator.NotEquals, "Pickup")], Sort = [new ListSort("No")] }))
             .Items.Select(i => (string)order.Field("No").GetValue(i)!));
 
-        // Lo que se lee es la misma instancia que declara el campo, así que == compara valores (también en LINQ).
+        // What is read is the same instance that declares the field, so == compares values (in LINQ too).
         var read = await service.FindAsync(order, (await service.ListAsync(order, new ListQuery { Filters = [new ListFilter("No", ListOperator.Equals, "O3")] })).Items.Single().SystemId);
         Assert.Same(drone, order.Field("Method").GetValue(read!.Entity));
         var query = typeof(ExtensibleEnumTests).GetMethod(nameof(CountWhere), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(order.ClrType, type);
@@ -368,7 +370,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
             Assert.Equal(0, query.Invoke(null, [context, order.Field("Method").Property, Value(type, "Pigeon")]));
         }
 
-        // Desinstalada la extensión de los drones, la fila sigue ahí con un valor desconocido que se lee y se vuelve a guardar igual.
+        // With the drones extension uninstalled, the row keeps an unknown value that is read and saved back unchanged.
         var alone = MetadataCompiler.Compile(baseAssembly);
         var aloneOrder = alone.Tables.Single(t => t.Name == "order");
         var aloneService = new TableService(new Factory(pg, alone), TimeProvider.System);

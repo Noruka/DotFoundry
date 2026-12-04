@@ -6,8 +6,8 @@ using static DotFoundry.Globalization.Translations;
 namespace Northwind.Subscriptions;
 
 /// <summary>
-/// La factura imprimible de una suscripción (13/11/2026): una página por factura con su cabecera, la suscripción que factura
-/// y los importes. Se abre desde la lista y la ficha de facturas con la fila (o la selección) como filtro.
+/// Printable subscription invoice: one page per invoice with its header, the subscription it bills and the amounts.
+/// Opened from the invoice list and card with the row (or the selection) as the filter.
 /// </summary>
 [Report("subscription-invoice", UsageCategory.Documents), Caption("Subscription Invoice")]
 public class SubscriptionInvoiceReport : ReportDefinition

@@ -1,9 +1,9 @@
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Completa los datos de la extensión: lo que vino por la línea de órdenes se comprueba y lo que falta se pregunta (con su
-/// valor por defecto entre corchetes; Enter lo acepta) o, sin preguntas, toma el valor por defecto. Un valor no válido
-/// se vuelve a preguntar; por la línea de órdenes es un error <c>DF</c>.
+/// Completes the extension details: command-line values are validated, and missing ones are asked for (with the default
+/// in brackets; Enter accepts it) or, in non-interactive mode, take their default. An invalid answer is asked again; an
+/// invalid command-line value is a <c>DF</c> error.
 /// </summary>
 public sealed class NewExtensionWizard(TextReader input, TextWriter output, bool interactive)
 {
@@ -38,7 +38,7 @@ public sealed class NewExtensionWizard(TextReader input, TextWriter output, bool
         return options;
     }
 
-    /// <summary>En modo con preguntas, enseña el resumen y pide confirmación.</summary>
+    /// <summary>In interactive mode, shows the summary and asks for confirmation.</summary>
     public bool Confirm(NewExtensionOptions options)
     {
         if (!interactive) return true;
@@ -92,7 +92,7 @@ public sealed class NewExtensionWizard(TextReader input, TextWriter output, bool
             var answer = input.ReadLine();
             if (answer is null)
             {
-                // Fin de la entrada: vale el valor por defecto, si lo hay y es válido.
+                // End of input: fall back to the default, if there is one and it is valid.
                 output.WriteLine();
                 if (defaultValue is null) return null;
                 if (validate(defaultValue) is { } error) throw new CliException(code, error);

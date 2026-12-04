@@ -1,10 +1,9 @@
 @*
-    Barra de acciones de una página: una franja propia bajo la cabecera y separada del
-    contenido, donde conviven las operaciones del CRUD (Nuevo, Guardar, Borrar) con las acciones de la página. Es el
-    Button Group de Blazor Blueprint; dentro, cada sección es un ActionGroup, que pinta su BbButtonGroupSeparator solo
-    si hay otra sección visible delante (ActionBarSections), así los grupos vacíos desaparecen con su separador. Lo que
-    va a la derecha (contadores, estado, FactBoxes) se pasa en Trailing. Todos los botones son planos (Ghost, Small),
-    centrados en una sola fila de altura fija.
+    A page's action bar: its own strip under the header, separated from the content, where the CRUD operations (New,
+    Save, Delete) sit alongside the page's actions. It is the Blazor Blueprint Button Group; inside, each section is an
+    ActionGroup, which renders its BbButtonGroupSeparator only if another visible section precedes it
+    (ActionBarSections), so empty groups disappear along with their separator. What goes on the right (counters,
+    status, FactBoxes) is passed in Trailing. All buttons are flat (Ghost, Small), centered in a single fixed-height row.
 *@
 <CascadingValue Value="this" IsFixed="true">
     <BbButtonGroup AriaLabel="@Label" Class="@($"min-h-12 w-full flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-border bg-card px-2 py-1.5 text-card-foreground {Class}".TrimEnd())" data-action-bar>
@@ -20,12 +19,12 @@
     private readonly List<ActionGroup> _groups = [];
 
     [Parameter] public string Label { get; set; } = T("Actions");
-    /// <summary>Clases añadidas al grupo (una subpágina embebida quita el borde y el redondeo).</summary>
+    /// <summary>Classes added to the group (an embedded subpage removes the border and rounding).</summary>
     [Parameter] public string? Class { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Trailing { get; set; }
 
-    /// <summary>Orden y visibilidad de los grupos, para saber cuál lleva separador.</summary>
+    /// <summary>Group order and visibility, to know which one gets a separator.</summary>
     internal ActionBarSections Sections { get; } = new();
 
     internal void Register(ActionGroup group, bool visible, int position)
@@ -34,7 +33,7 @@
         Sections.Add(group, visible, position);
     }
 
-    /// <summary>Un grupo cambió de visibilidad o de posición: los demás vuelven a decidir su separador.</summary>
+    /// <summary>A group changed visibility or position: the others decide their separator again.</summary>
     internal void SetVisible(ActionGroup group, bool visible, int position)
     {
         if (Sections.Set(group, visible, position))

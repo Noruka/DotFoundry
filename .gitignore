@@ -7,11 +7,11 @@ obj/
 TestResults/
 node_modules
 
-# Claves y certificados generados en desarrollo (DOTFOUNDRY_KEYS_PATH)
+# Keys and certificates generated in development (DOTFOUNDRY_KEYS_PATH)
 keys/
 
-# Archivos del almacenamiento local en desarrollo
+# Local file storage in development
 App_Data/
 
-# Variables y contraseñas de una instancia (ver .env.example)
+# Instance variables and passwords (see .env.example)
 .env

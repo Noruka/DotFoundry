@@ -6,10 +6,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.Reports;
 
 /// <summary>
-/// Marca una clase como informe (13/11/2026). <paramref name="name"/> es su
-/// identidad en el entorno y su dirección (<c>/reports/customer-statement</c>): minúsculas, cifras, <c>-</c> y <c>_</c>, de
-/// 1 a 50 caracteres, sin repetirse entre extensiones (<c>DF0250</c>). Con una categoría de uso sale en el buscador
-/// (Ctrl+K), como una página.
+/// Marks a class as a report. <paramref name="name"/> is its identity in the environment and its address
+/// (<c>/reports/customer-statement</c>): lowercase letters, digits, <c>-</c> and <c>_</c>, 1 to 50 characters, unique
+/// across extensions (<c>DF0250</c>). With a usage category it appears in the search (Ctrl+K), like a page.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ReportAttribute(string name, UsageCategory category = UsageCategory.None) : Attribute
@@ -19,45 +18,45 @@ public sealed class ReportAttribute(string name, UsageCategory category = UsageC
     public UsageCategory Category { get; } = category;
 
     /// <summary>
-    /// Siempre en segundo plano: el resultado va a la bandeja de informes del usuario en vez de descargarse al momento.
-    /// Para informes que tardan (muchas filas, cálculos con consultas). Sin él, el usuario puede elegirlo en la petición.
+    /// Always in the background: the result goes to the user's report inbox instead of downloading immediately.
+    /// For slow reports (many rows, computations with queries). Without it, the user can choose it on the request page.
     /// </summary>
     public bool Background { get; set; }
 }
 
-/// <summary>Las opciones de un informe que no pide nada: su petición solo tiene los filtros y el formato.</summary>
+/// <summary>The options of a report that asks for nothing: its request page only has the filters and the format.</summary>
 public sealed class NoReportOptions;
 
 /// <summary>
-/// Base común de los informes; la usa el compilador de metadatos. Un informe deriva de <see cref="ReportDefinition{TOptions}"/>
-/// (con opciones) o de <see cref="ReportDefinition"/> (sin ellas).
+/// Common base of reports, used by the metadata compiler. A report derives from <see cref="ReportDefinition{TOptions}"/>
+/// (with options) or from <see cref="ReportDefinition"/> (without).
 /// </summary>
 public abstract class ReportBase
 {
-    /// <summary>La clase de las opciones: una tabla virtual sin origen o <see cref="NoReportOptions"/>.</summary>
+    /// <summary>The options class: a virtual table without a source, or <see cref="NoReportOptions"/>.</summary>
     public abstract Type OptionsType { get; }
 
-    /// <summary>Ejecuta <c>Dataset</c>, <c>Pdf</c> y <c>Excel</c> y devuelve la declaración; lo llama el compilador de metadatos.</summary>
+    /// <summary>Runs <c>Dataset</c>, <c>Pdf</c> and <c>Excel</c> and returns the declaration; called by the metadata compiler.</summary>
     public abstract ReportLayout BuildLayout();
 }
 
 /// <summary>
-/// Un informe con opciones: <typeparamref name="TOptions"/> es una tabla virtual sin origen
-/// (<c>[Table("x", Type = TableType.Virtual)]</c>), igual que las opciones de una acción. Declara el dataset (qué filas lee,
-/// <see cref="Dataset"/>) y, si quiere, un diseño PDF (<see cref="Pdf"/>) y uno Excel (<see cref="Excel"/>); sin ellos sale uno
-/// por defecto con las columnas del dataset.
+/// A report with options: <typeparamref name="TOptions"/> is a virtual table without a source
+/// (<c>[Table("x", Type = TableType.Virtual)]</c>), like an action's options. It declares the dataset (which rows it
+/// reads, <see cref="Dataset"/>) and, optionally, a PDF layout (<see cref="Pdf"/>) and an Excel layout
+/// (<see cref="Excel"/>); without them a default one is generated with the dataset's columns.
 /// </summary>
 public abstract class ReportDefinition<TOptions> : ReportBase where TOptions : class
 {
     public sealed override Type OptionsType => typeof(TOptions);
 
-    /// <summary>Qué filas lee el informe: un árbol de tablas enlazadas.</summary>
+    /// <summary>Which rows the report reads: a tree of linked tables.</summary>
     protected abstract void Dataset(DatasetBuilder<TOptions> dataset);
 
-    /// <summary>El diseño PDF. Sin declararlo, una tabla por cada nivel del dataset.</summary>
+    /// <summary>The PDF layout. If not declared, one table per dataset data item.</summary>
     protected virtual void Pdf(PdfLayout<TOptions> pdf) => pdf.Default();
 
-    /// <summary>El diseño Excel. Sin declararlo, una hoja por cada nivel del dataset.</summary>
+    /// <summary>The Excel layout. If not declared, one sheet per dataset data item.</summary>
     protected virtual void Excel(ExcelLayout<TOptions> excel) => excel.Default();
 
     public sealed override ReportLayout BuildLayout()
@@ -72,12 +71,12 @@ public abstract class ReportDefinition<TOptions> : ReportBase where TOptions : c
     }
 }
 
-/// <summary>Un informe sin opciones: la petición solo tiene los filtros del dataset y el formato.</summary>
+/// <summary>A report without options: the request page only has the dataset filters and the format.</summary>
 public abstract class ReportDefinition : ReportDefinition<NoReportOptions>;
 
 /// <summary>
-/// Lo que ve el código de un informe mientras se ejecuta (las columnas calculadas asíncronas y los textos del diseño):
-/// las opciones, los datos de su unidad de trabajo, quién lo ejecuta y la fila de cada nivel padre.
+/// What a report's code sees while it runs (async computed columns and layout texts): the options, the data of its unit
+/// of work, who runs it and the row of each parent data item.
 /// </summary>
 public abstract class ReportScope
 {
@@ -94,92 +93,92 @@ public abstract class ReportScope
         CancellationToken = cancellationToken;
     }
 
-    /// <summary>Las opciones sin tipo; el código usa <see cref="ReportScope{TOptions}.Options"/>.</summary>
+    /// <summary>The untyped options; code uses <see cref="ReportScope{TOptions}.Options"/>.</summary>
     public object OptionsObject { get; }
 
-    /// <summary>Consultas dentro de la transacción del informe (de solo lectura: se revierte al terminar).</summary>
+    /// <summary>Queries inside the report's transaction (read-only: it is rolled back at the end).</summary>
     public IDataContext Data { get; }
 
     public ICurrentUser User { get; }
 
-    /// <summary>La empresa en la que se ejecuta el informe.</summary>
+    /// <summary>The company the report runs in.</summary>
     public string? CompanyName { get; }
 
-    /// <summary>El momento en que empezó el informe (el mismo para todas las filas).</summary>
+    /// <summary>The moment the report started (the same for all rows).</summary>
     public DateTimeOffset Now { get; }
 
     public CancellationToken CancellationToken { get; }
 
-    /// <summary>La fila actual del nivel padre de la tabla <typeparamref name="TParent"/>, o null si no hay (o no es un padre).</summary>
+    /// <summary>The current row of the parent data item of table <typeparamref name="TParent"/>, or null if there is none (or it is not a parent).</summary>
     public TParent? Parent<TParent>() where TParent : TableEntity => (TParent?)_parents(typeof(TParent));
 }
 
-/// <summary>El ámbito de un informe con sus opciones tipadas.</summary>
+/// <summary>A report's scope with its typed options.</summary>
 public sealed class ReportScope<TOptions>(TOptions options, IDataContext data, ICurrentUser user, string? companyName, DateTimeOffset now, Func<Type, TableEntity?> parents, CancellationToken cancellationToken)
     : ReportScope(options, data, user, companyName, now, parents, cancellationToken) where TOptions : class
 {
     public TOptions Options { get; } = options;
 }
 
-/// <summary>Resultado inmutable de <c>BuildLayout</c>: lo que el compilador valida y el motor de informes ejecuta.</summary>
+/// <summary>Immutable result of <c>BuildLayout</c>: what the compiler validates and the report engine runs.</summary>
 public sealed record ReportLayout(Type OptionsType, IReadOnlyList<DataItemLayout> Items, PdfDocumentLayout Pdf, ExcelWorkbookLayout Excel);
 
-/// <summary>Formato de salida de un informe.</summary>
+/// <summary>Output format of a report.</summary>
 public enum ReportFormat
 {
     Pdf,
     Excel,
 }
 
-/// <summary>Un informe ya generado: el archivo y cuántas filas leyó.</summary>
+/// <summary>A generated report: the file and how many rows it read.</summary>
 public sealed record ReportOutput(string FileName, string ContentType, byte[] Content, int Rows)
 {
-    /// <summary>Como el archivo de una acción, para entregarlo con <see cref="ActionContext.Download"/>.</summary>
+    /// <summary>As an action file, to deliver it with <see cref="ActionContext.Download"/>.</summary>
     public ActionFile ToFile() => new(FileName, ContentType, Content);
 }
 
 /// <summary>
-/// Genera informes desde código (13/11/2026): una acción lo pide por inyección de
-/// dependencias y entrega el archivo con <see cref="ActionContext.Download"/> o lo guarda con <c>IFileStorage</c>. Comprueba
-/// el permiso de ejecutar el informe y lee los datos con los permisos de quien actúa.
+/// Generates reports from code: an action resolves it through dependency injection and delivers the file with
+/// <see cref="ActionContext.Download"/> or stores it with <c>IFileStorage</c>. It checks the permission to run the report
+/// and reads the data with the permissions of the acting user.
 /// </summary>
 public interface IReportRunner
 {
     /// <summary>
-    /// Genera el informe. <paramref name="options"/> son sus opciones (null: los valores por defecto); <paramref name="filters"/>
-    /// son filtros por tabla del dataset y campo (<c>[typeof(Customer)] = { ["No"] = "C0001|C0002" }</c>), los mismos
-    /// que el usuario escribe en la petición.
+    /// Generates the report. <paramref name="options"/> are its options (null: the defaults); <paramref name="filters"/>
+    /// are filters per dataset table and field (<c>[typeof(Customer)] = { ["No"] = "C0001|C0002" }</c>), the same ones the
+    /// user types on the request page.
     /// </summary>
     Task<ReportOutput> RenderAsync<TReport>(ReportFormat format, object? options = null, IReadOnlyDictionary<Type, IReadOnlyDictionary<string, string>>? filters = null,
         CancellationToken cancellationToken = default) where TReport : ReportBase;
 }
 
 /// <summary>
-/// Pone un informe en el área de informes de una página (13/11/2026): lo abre
-/// con la petición y con la fila de la ficha (o la selección de la lista) como filtro del primer nivel del dataset, cuya
-/// tabla debe ser la de la página (<c>DF0256</c>). Se puede repetir para varios informes.
+/// Puts a report in a page's reports area: it opens the request page with the card's row (or the list selection) as a
+/// filter on the dataset's first data item, whose table must be the page's (<c>DF0256</c>). Can be repeated for several
+/// reports.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class PageReportAttribute(Type reportType) : Attribute
 {
     public Type ReportType { get; } = reportType;
 
-    /// <summary>Área de la barra de acciones; por defecto, «Reports».</summary>
+    /// <summary>Area of the action bar; "Reports" by default.</summary>
     public ActionArea Area { get; set; } = ActionArea.Reports;
 
-    /// <summary>Botón propio en vez de entrada del menú del área.</summary>
+    /// <summary>A button of its own instead of an entry in the area's menu.</summary>
     public bool Promoted { get; set; }
 
-    /// <summary>Icono de Lucide; por defecto <c>printer</c>.</summary>
+    /// <summary>Lucide icon; <c>printer</c> by default.</summary>
     public string? Icon { get; set; }
 
-    /// <summary>Texto del botón; por defecto, el caption del informe.</summary>
+    /// <summary>Button text; by default, the report's caption.</summary>
     public string? Caption { get; set; }
 }
 
 internal static class ReportExpressions
 {
-    /// <summary>La propiedad de <c>x =&gt; x.Campo</c>, admitiendo la conversión a object.</summary>
+    /// <summary>The property of <c>x =&gt; x.Field</c>, allowing a conversion to object.</summary>
     public static PropertyInfo Property(System.Linq.Expressions.LambdaExpression selector, Type entityType)
     {
         var body = selector.Body is System.Linq.Expressions.UnaryExpression { NodeType: System.Linq.Expressions.ExpressionType.Convert } unary ? unary.Operand : selector.Body;

@@ -5,9 +5,9 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Environments;
 
 /// <summary>
-/// Una empresa del entorno. Es común a todo el entorno
-/// (<c>DataPerCompany = false</c>): la lista de empresas es la misma para todas. El nombre es la clave y lo que llevan las
-/// filas de las tablas por empresa en su columna <c>company_name</c>.
+/// A company of the environment. Shared across the environment (<c>DataPerCompany = false</c>): the company list is the
+/// same for all companies. The name is the key and is what rows of per-company tables store in their
+/// <c>company_name</c> column.
 /// </summary>
 [Table("company", DataPerCompany = false), Caption("Company")]
 public class Company : TableEntity
@@ -19,14 +19,14 @@ public class Company : TableEntity
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Si la empresa se puede usar (20/11/2026). Una copia nace <see cref="CompanyStatus.Copying"/> y no se abre ni se elige
-    /// hasta quedar <see cref="CompanyStatus.Active"/>; si falla, <see cref="CompanyStatus.Failed"/> con el error en
-    /// <see cref="StatusMessage"/>, y se puede borrar.
+    /// Whether the company can be used. A copy starts as <see cref="CompanyStatus.Copying"/> and cannot be opened or selected
+    /// until it is <see cref="CompanyStatus.Active"/>; if it fails, it becomes <see cref="CompanyStatus.Failed"/> with the error
+    /// in <see cref="StatusMessage"/>, and can be deleted.
     /// </summary>
     [Field("status"), Caption("Status")]
     public CompanyStatus Status { get; set; }
 
-    /// <summary>De dónde se copió y cuántas filas, o el error de una copia fallida.</summary>
+    /// <summary>Where it was copied from and how many rows, or the error of a failed copy.</summary>
     [MaxLength(500), Field("status_message"), Caption("Status Message")]
     public string? StatusMessage { get; set; }
 
@@ -37,7 +37,7 @@ public class Company : TableEntity
     }
 }
 
-/// <summary>Estado de una empresa: en uso, copiándose o con la copia fallida.</summary>
+/// <summary>A company's status: in use, being copied, or failed copy.</summary>
 public enum CompanyStatus
 {
     [Style(FieldStyle.Favorable)] Active,

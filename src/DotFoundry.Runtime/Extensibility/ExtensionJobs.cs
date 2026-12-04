@@ -12,29 +12,28 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Extensibility;
 
 /// <summary>
-/// Ejecuta los jobs declarados por las extensiones (<see cref="JobAttribute"/>) en Hangfire, cola <c>extensions</c>. Desde el
-/// 03/12/2026 todo pasa por la cola de trabajos del entorno: el despachador (<see cref="JobQueue.JobQueueDispatcher"/>) toma las
-/// entradas que tocan y encola <see cref="RunEntryAsync"/>, que abre el registro, corre el job en su propia unidad de trabajo
-/// (con la empresa de la entrada, como quien la puso preparada) y deja la entrada preparada para la siguiente vez, borrada o
-/// en error. <see cref="RunAsync(string, string, string?, Dictionary{string, string}?, Guid?, CancellationToken)"/> ejecuta un
-/// job directamente (el kit de pruebas y lo que quedara encolado de antes).
+/// Runs the jobs declared by extensions (<see cref="JobAttribute"/>) on Hangfire, queue <c>extensions</c>. Everything goes
+/// through the environment's job queue: the dispatcher (<see cref="JobQueue.JobQueueDispatcher"/>) picks the entries that
+/// are due and enqueues <see cref="RunEntryAsync"/>, which opens the log entry, runs the job in its own unit of work (with
+/// the entry's company, as whoever set it to ready) and leaves the entry ready for next time, deleted or in error.
+/// <see cref="RunAsync(string, string, string?, Dictionary{string, string}?, Guid?, CancellationToken)"/> runs a job
+/// directly (the test kit and anything enqueued by older versions).
 /// <para>
-/// 03/12/2026 (auditoría S-02 e informe de solidez, hallazgo 9): un job encolado desde el código corre como quien lo encoló
-/// (sus permisos, su código de usuario), y no corre si esa persona o ese cliente ya no existe; los programados corren como
-/// el sistema. Una ejecución tiene un tiempo máximo (el de la entrada, <c>DF0386</c>); una entrada en proceso no se vuelve a
-/// tomar, así que un recurrente no se solapa consigo mismo.
+/// A job enqueued from code runs as whoever enqueued it (their permissions and user code) and does not run if that person
+/// or client no longer exists; scheduled jobs run as the system. A run has a timeout (the entry's, <c>DF0386</c>); an
+/// entry in process is not picked again, so a recurring job never overlaps with itself.
 /// </para>
 /// </summary>
 public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceScopeFactory scopes, ILogger<ExtensionJobRunner> logger, IServiceProvider services, TimeProvider time)
 {
     public const string Queue = "extensions";
 
-    /// <summary>Una ejecución encolada antes del 03/12/2026, sin quien la pidió: corre como el sistema.</summary>
+    /// <summary>A run enqueued by an older version, without a requester: runs as the system.</summary>
     [Hangfire.Queue(Queue)]
     public Task RunAsync(string environment, string jobId, string? company, Dictionary<string, string>? parameters, CancellationToken cancellationToken)
         => RunAsync(environment, jobId, company, parameters, null, cancellationToken);
 
-    /// <summary>Una ejecución encolada o aplazada desde el código (<see cref="IJobScheduler"/>), como <paramref name="userId"/>.</summary>
+    /// <summary>A run enqueued or delayed from code (<see cref="IJobScheduler"/>), as <paramref name="userId"/>.</summary>
     [Hangfire.Queue(Queue)]
     public async Task RunAsync(string environment, string jobId, string? company, Dictionary<string, string>? parameters, Guid? userId, CancellationToken cancellationToken)
     {
@@ -50,10 +49,10 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
     }
 
     /// <summary>
-    /// Ejecuta una entrada de la cola que el despachador pasó a «In Process» (03/12/2026): abre su línea del registro y publica
-    /// <see cref="JobQueueEntryStarting"/>, corre el job y, en otra transacción, cierra el registro y deja la entrada preparada
-    /// para la siguiente vez (recurrente), la borra (de un solo uso) o la reintenta o la da por fallida; después publica
-    /// <see cref="JobQueueEntryFinished"/> o <see cref="JobQueueEntryFailed"/>. Una entrada que ya no está en proceso no se ejecuta.
+    /// Runs a queue entry the dispatcher moved to "In Process": opens its log line and publishes
+    /// <see cref="JobQueueEntryStarting"/>, runs the job and, in another transaction, closes the log line and leaves the entry
+    /// ready for next time (recurring), deletes it (one-off), or retries it or marks it failed; then publishes
+    /// <see cref="JobQueueEntryFinished"/> or <see cref="JobQueueEntryFailed"/>. An entry no longer in process is not run.
     /// </summary>
     [Hangfire.Queue(Queue), AutomaticRetry(Attempts = 0)]
     public async Task RunEntryAsync(string environment, Guid entryId, CancellationToken cancellationToken)
@@ -145,8 +144,8 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
     }
 
     /// <summary>
-    /// Un intento fallido: si quedan intentos, preparada pasados los segundos de espera; si no, en error con el mensaje (un
-    /// recurrente en error no vuelve a correr hasta que alguien lo ponga preparado). Devuelve si se reintentará.
+    /// A failed attempt: if attempts remain, ready after the retry delay; otherwise in error with the message (a recurring
+    /// entry in error does not run again until someone sets it to ready). Returns whether it will be retried.
     /// </summary>
     public static bool Fail(JobQueue.JobQueueEntry entry, string error, DateTimeOffset now)
     {
@@ -163,7 +162,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         return false;
     }
 
-    /// <summary>Publica un evento de la cola como el sistema, en la empresa de la entrada; un suscriptor que falla solo se apunta.</summary>
+    /// <summary>Publishes a queue event as the system, in the entry's company; a failing subscriber is only logged.</summary>
     private async Task PublishAsync<TEvent>(EnvironmentRuntime runtime, string? company, TEvent e, CancellationToken cancellationToken) where TEvent : DotFoundry.Events.IIntegrationEvent
     {
         if (!runtime.Models.Current.SubscribersOf(typeof(TEvent)).Any()) return;
@@ -182,7 +181,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         }
     }
 
-    /// <summary>Corre el job una vez; false si quien lo encoló ya no existe o no puede entrar (no corre).</summary>
+    /// <summary>Runs the job once; false if whoever enqueued it no longer exists or cannot sign in (it does not run).</summary>
     private async Task<bool> RunOnceAsync(EnvironmentRuntime runtime, JobMetadata job, string? company, Dictionary<string, string> parameters, Guid? userId,
         int timeoutMinutes, JobQueueEntryInfo? entry, CancellationToken cancellationToken)
     {
@@ -204,7 +203,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         logger.LogInformation("Job {Job} starting in {Environment}/{Company} as {User}.", job.Id, runtime.Name, company ?? "(environment)", user.DisplayName);
         try
         {
-            // El job corre con los permisos de quien lo encoló (o del sistema) más los indirectos que declara (03/12/2026).
+            // The job runs with the enqueuer's permissions (or the system's) plus the indirect ones it declares.
             var frame = execution.EnterCode(job.ClrType.GetMethod(nameof(IJob.RunAsync)), job.ClrType);
             try
             {
@@ -234,8 +233,8 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
 }
 
 /// <summary>
-/// Quita de Hangfire los recurrentes que registraba cada job con cron antes de la cola de trabajos (03/12/2026): ahora la
-/// programación está en las entradas del entorno. Se llama al arrancar; sin Hangfire (pruebas) no hace nada.
+/// Removes from Hangfire the recurring jobs that older versions registered for each cron job: scheduling now lives in the
+/// environment's entries. Called at startup; without Hangfire (tests) it does nothing.
 /// </summary>
 public static class LegacyRecurringJobs
 {
@@ -253,9 +252,9 @@ public static class LegacyRecurringJobs
 }
 
 /// <summary>
-/// El <see cref="IJobScheduler"/> de la plataforma (03/12/2026): crea en la cola de trabajos del entorno una entrada de un solo
-/// uso, preparada para ahora o pasado el retraso, como quien actúa, en la transacción en curso (una acción que se revierte no
-/// deja entrada). Al confirmar despierta al despachador, que no espera al minuto.
+/// The platform's <see cref="IJobScheduler"/>: creates a one-off entry in the environment's job queue, ready now or after
+/// the delay, as the acting user, in the current transaction (an action that rolls back leaves no entry). On commit it
+/// wakes the dispatcher so it does not wait for the next minute.
 /// </summary>
 public sealed class HangfireJobScheduler(IServiceProvider services, EnvironmentAccessor session) : IJobScheduler
 {
@@ -270,7 +269,7 @@ public sealed class HangfireJobScheduler(IServiceProvider services, EnvironmentA
         var job = session.Current.Models.Current.FindJob(typeof(TJob))
             ?? throw new InvalidOperationException($"{typeof(TJob).Name} is not a declared job of an installed extension (needs [Job]).");
         var target = job.PerCompany ? company ?? session.CompanyName : null;
-        // Quien lo encola (una persona o un cliente M2M); un proceso del sistema no tiene id y su job corre como el sistema.
+        // Who enqueues it (a person or an M2M client); a system process has no id and its job runs as the system.
         var current = services.GetService<ICurrentUser>();
         var user = current?.UserId is { } id && id != Guid.Empty ? id : (Guid?)null;
         if (ExtensionExecution.Current is { } execution)

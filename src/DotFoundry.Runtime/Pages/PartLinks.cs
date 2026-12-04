@@ -7,15 +7,15 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Pages;
 
 /// <summary>
-/// Los enlaces de una subpágina con su registro anfitrión como filtros (<c>campo de la subpágina = valor del anfitrión</c>),
-/// que filtran la subpágina y, al abrir una ficha nueva desde ella con esos filtros, rellenan el registro nuevo.
+/// A subpage's links to its host record as filters (<c>subpage field = host value</c>), which filter the subpage and,
+/// when a new card is opened from it with those filters, fill the new record.
 /// </summary>
 public static class PartLinks
 {
     public static IReadOnlyList<ListFilter> Filters(IReadOnlyList<PartLink> links, TableEntity? host)
         => host is null ? [] : [.. links.Select(l => new ListFilter(l.PartProperty.Name, ListOperator.Equals, l.HostProperty.GetValue(host)))];
 
-    /// <summary>Aplica a un registro nuevo los filtros de igualdad con los que se abrió su ficha (los del enlace de la subpágina).</summary>
+    /// <summary>Applies to a new record the equality filters its card was opened with (the subpage link's).</summary>
     public static void ApplyDefaults(TableEntity entity, IReadOnlyList<ListFilter>? filters)
     {
         foreach (var filter in filters ?? [])
@@ -29,8 +29,8 @@ public static class PartLinks
 }
 
 /// <summary>
-/// Qué subpáginas de una página ve quien actúa: las instaladas cuya página puede ejecutar y cuya tabla puede leer
-/// (una subpágina es una página más a efectos de permisos).
+/// Which of a page's subpages the acting user sees: installed ones whose page they can run and whose table they can read
+/// (a subpage is just another page for permissions).
 /// </summary>
 public static class PageParts
 {

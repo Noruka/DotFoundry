@@ -5,8 +5,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.RoleCenters;
 
 /// <summary>
-/// Perfil: un código y el Role Center (página de inicio) que abre. Las filas nacen de los
-/// <c>[Profile]</c> de los Role Centers instalados y después el administrador las edita desde la lista de perfiles.
+/// Profile: a code and the Role Center (home page) it opens. Rows are created from the <c>[Profile]</c> attributes of
+/// the installed Role Centers, and the administrator then edits them from the profile list.
 /// </summary>
 [Table("profile", DataPerCompany = false), Caption("Profile")]
 public class Profile : TableEntity
@@ -19,12 +19,12 @@ public class Profile : TableEntity
     [Field("caption"), Caption("Caption")]
     public string Caption { get; set; } = string.Empty;
 
-    /// <summary>Nombre completo del tipo del Role Center.</summary>
+    /// <summary>Full type name of the Role Center.</summary>
     [MaxLength(300)]
     [Field("role_center"), Caption("Role Center")]
     public string RoleCenter { get; set; } = string.Empty;
 
-    /// <summary>Perfil de los usuarios que no tienen ninguno asignado.</summary>
+    /// <summary>Profile of users who have none assigned.</summary>
     [Field("is_default"), Caption("Default")]
     public bool IsDefault { get; set; }
 
@@ -43,7 +43,7 @@ public class Profile : TableEntity
     }
 }
 
-/// <summary>Qué perfil tiene asignado cada usuario; sin fila, el perfil por defecto.</summary>
+/// <summary>The profile assigned to each user; without a row, the default profile.</summary>
 [Table("user_profile", DataPerCompany = false), Caption("User Profile")]
 public class UserProfile : TableEntity
 {
@@ -57,8 +57,8 @@ public class UserProfile : TableEntity
 }
 
 /// <summary>
-/// La disposición de widgets que un usuario se ha hecho en un Role Center (añadidos, quitados, movidos o redimensionados).
-/// Sin fila, se usa la disposición por defecto del Role Center. <see cref="Layout"/> es JSON (<see cref="WidgetSlot"/>).
+/// The widget layout a user has made on a Role Center (widgets added, removed, moved or resized). Without a row, the Role
+/// Center's default layout is used. <see cref="Layout"/> is JSON (<see cref="WidgetSlot"/>).
 /// </summary>
 [Table("role_center_layout", DataPerCompany = false), Caption("Role Center Layout"), NoChangeLog]
 public class RoleCenterUserLayout : TableEntity
@@ -74,7 +74,7 @@ public class RoleCenterUserLayout : TableEntity
     public string Layout { get; set; } = "[]";
 }
 
-/// <summary>Un widget en la disposición de un usuario: su nombre y dónde está (columna y fila desde 1).</summary>
+/// <summary>A widget in a user's layout: its name and position (column and row, from 1).</summary>
 public sealed record WidgetSlot(string Widget, int Column, int Row, int ColumnSpan, int RowSpan);
 
 [Page(UsageCategory.Administration), Caption("Profiles")]

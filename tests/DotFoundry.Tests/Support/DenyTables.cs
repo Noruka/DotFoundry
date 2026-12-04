@@ -2,7 +2,9 @@ using DotFoundry.Security;
 
 namespace DotFoundry.Tests.Support;
 
-/// <summary>Permisos de prueba: todo permitido salvo leer (o lo que sea) las tablas dichas; ninguna página se niega.</summary>
+/// <summary>
+/// Test permissions: everything allowed except reading (or whatever is given) the listed tables; no page is denied.
+/// </summary>
 public sealed class DenyTables(params Type[] denied) : IPermissions
 {
     public bool IsSuper => false;

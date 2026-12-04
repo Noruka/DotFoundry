@@ -4,9 +4,9 @@ using DotFoundry.Globalization;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Los textos propios de los componentes de Blazor Blueprint («Loading…», «Previous», «No results found.») en el idioma del
-/// usuario (punto 17): las mismas traducciones de la plataforma (<see cref="Translations"/>), con la clave de Blueprint
-/// (<c>DataGrid.Loading</c>) en <c>Translations/blueprint.{idioma}.json</c> de DotFoundry.UI; lo que falta sale en inglés.
+/// Blazor Blueprint components' own texts ("Loading…", "Previous", "No results found.") in the user's language:
+/// the platform's translations (<see cref="Translations"/>), keyed by the Blueprint key (<c>DataGrid.Loading</c>) in
+/// DotFoundry.UI's <c>Translations/blueprint.{language}.json</c>; anything missing falls back to English.
 /// </summary>
 public sealed class DotFoundryBbLocalizer : DefaultBbLocalizer
 {

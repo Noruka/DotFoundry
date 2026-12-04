@@ -7,11 +7,11 @@ using DotFoundry.Runtime.Licensing;
 namespace DotFoundry.UI;
 
 /// <summary>
-/// La sesión (entorno y empresa) viaja en dos cookies que la raíz de la aplicación lee al abrir el circuito. Un componente
-/// interactivo no puede escribir cookies, así que cambiar de empresa o de entorno navega con recarga completa a
-/// <c>/session/select</c>, que las fija y vuelve a la página pedida, igual que hace el inicio de sesión. El entorno de una
-/// página va además en su dirección (<see cref="EnvironmentAddress"/>), que manda sobre la cookie; la cookie recuerda el
-/// último para abrir <c>/</c> y los enlaces sin prefijo.
+/// The session (environment and company) travels in two cookies the app root reads when opening the circuit. An
+/// interactive component cannot write cookies, so switching company or environment navigates with a full reload to
+/// <c>/session/select</c>, which sets them and returns to the requested page, as sign-in does. A page's environment
+/// also goes in its address (<see cref="EnvironmentAddress"/>), which wins over the cookie; the cookie remembers the
+/// last one to open <c>/</c> and links without a prefix.
 /// </summary>
 public static class SessionEndpoints
 {
@@ -19,7 +19,9 @@ public static class SessionEndpoints
     public const string CompanyCookie = "dotfoundry-company";
     public const string SelectPath = "/session/select";
 
-    /// <summary>La dirección que cambia la sesión: entorno (opcional), empresa (opcional) y a dónde volver.</summary>
+    /// <summary>
+    /// The address that changes the session: environment (optional), company (optional) and where to return.
+    /// </summary>
     public static string SelectUrl(string? environment, string? company, string returnUrl)
     {
         var query = new List<string>();
@@ -29,21 +31,21 @@ public static class SessionEndpoints
         return $"{SelectPath}?{string.Join("&", query)}";
     }
 
-    /// <summary>Cómo se escriben las cookies de la sesión: un año, solo HTTP, Lax.</summary>
+    /// <summary>How the session cookies are written: one year, HTTP only, Lax.</summary>
     public static CookieOptions CookieOptions(HttpContext http)
         => new() { HttpOnly = true, IsEssential = true, SameSite = SameSiteMode.Lax, Secure = http.Request.IsHttps, Expires = DateTimeOffset.UtcNow.AddYears(1) };
 
     public static IEndpointRouteBuilder MapDotFoundrySession(this IEndpointRouteBuilder endpoints)
     {
-        // Solo con sesión iniciada y solo hacia un entorno del que se es miembro (auditoría S-11, 03/12/2026): un enlace de
-        // otro sitio no puede cambiarle el entorno a nadie ni sacarle de la aplicación.
+        // Only with a signed-in session and only to an environment the user is a member of: a link from another site
+        // cannot switch anyone's environment or take them out of the app.
         endpoints.MapGet(SelectPath, (HttpContext http, EnvironmentRegistry registry, IEnvironmentMembership membership, string? environment, string? company, string? returnUrl) =>
         {
             var options = CookieOptions(http);
             if (environment is not null && registry.Find(environment) is { } runtime && (runtime.IsControlPlane || membership.IsMember(http.User, runtime)))
             {
                 http.Response.Cookies.Append(EnvironmentCookie, runtime.Name, options);
-                // Otro entorno tiene otras empresas: la cookie de empresa caduca salvo que venga una nueva.
+                // Another environment has other companies: the company cookie expires unless a new one comes along.
                 if (company is null) http.Response.Cookies.Delete(CompanyCookie);
             }
             if (company is { Length: > 0 and <= 30 })

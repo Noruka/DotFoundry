@@ -8,14 +8,14 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Projects;
 
-// ---- Eventos ----
+// ---- Events ----
 
-/// <summary>Una tarea terminada: lo publica la acción «Done» y lo escucha quien quiera (aquí, las dependencias).</summary>
+/// <summary>A task was finished: published by the "Done" action; any subscriber may listen (here, the dependencies).</summary>
 public sealed record TaskCompleted(int TaskNo, string ProjectCode) : IIntegrationEvent;
 
 public class TaskEvents
 {
-    /// <summary>Dos tareas no dependen la una de la otra en los dos sentidos.</summary>
+    /// <summary>Two tasks cannot depend on each other in both directions.</summary>
     [EventSubscriber(typeof(TaskDependency), TableEvent.OnBeforeInsert)]
     public void CheckDependency(TaskDependency dependency, IDataContext data)
     {
@@ -23,7 +23,7 @@ public class TaskEvents
             throw new PlatformException(T("The two tasks already depend on each other the other way round."));
     }
 
-    /// <summary>No se empieza una tarea bloqueada por otra sin terminar (al aceptar el estado en la ficha).</summary>
+    /// <summary>A task blocked by an unfinished task cannot start (checked when the state is accepted on the card).</summary>
     [EventSubscriber(typeof(ProjectTask), TableEvent.OnAfterValidate, Field = nameof(ProjectTask.State))]
     public void RespectBlockers(ProjectTask task, IDataContext data)
     {
@@ -34,7 +34,7 @@ public class TaskEvents
             throw new FieldValidationException(nameof(ProjectTask.State), T("{0} task(s) must be finished first.", blockers));
     }
 
-    /// <summary>Imputar horas a una tarea sin empezar la pasa a «In progress»: alguien ya está trabajando en ella.</summary>
+    /// <summary>Logging hours on a task that has not started moves it to "In progress": someone is already working on it.</summary>
     [EventSubscriber(typeof(TimeEntry), TableEvent.OnAfterInsert)]
     public void ReopenOnTime(TimeEntry entry, IDataContext data)
     {
@@ -43,7 +43,7 @@ public class TaskEvents
         if (task is { State: TaskState.ToDo }) task.MoveTo(TaskState.InProgress);
     }
 
-    /// <summary>Cuando se termina la última tarea abierta, el proyecto activo pasa a revisión de cierre (una nota en su descripción).</summary>
+    /// <summary>When the last open task is finished, the active project moves to closing review (a note in its description).</summary>
     [EventSubscriber]
     public void LastTaskDone(TaskCompleted completed, IDataContext data)
     {
@@ -55,7 +55,7 @@ public class TaskEvents
     }
 }
 
-// ---- Servicios ----
+// ---- Services ----
 
 public sealed record AssigneeLoad(string Assignee, decimal Hours);
 
@@ -64,7 +64,7 @@ public interface IWorkloadService
     IReadOnlyList<AssigneeLoad> OpenHoursByAssignee(IDataContext data);
 }
 
-/// <summary>Horas pendientes por persona: lo estimado menos lo ya imputado, de las tareas abiertas.</summary>
+/// <summary>Remaining hours per person: estimate minus hours already logged, over open tasks.</summary>
 public sealed class WorkloadService : IWorkloadService
 {
     public IReadOnlyList<AssigneeLoad> OpenHoursByAssignee(IDataContext data)
@@ -84,7 +84,7 @@ public sealed class ProjectsStartup : IExtensionStartup
     public void ConfigureServices(IServiceCollection services) => services.AddScoped<IWorkloadService, WorkloadService>();
 }
 
-// ---- Instalación ----
+// ---- Installation ----
 
 public sealed class ProjectsLifecycle : ExtensionLifecycle
 {
@@ -122,11 +122,11 @@ public sealed class ProjectsLifecycle : ExtensionLifecycle
     }
 }
 
-// ---- Actualización ----
+// ---- Upgrade ----
 
 /// <summary>
-/// La versión 1.1 (15/10/2026) añade el inicio de cada tarea (para el Gantt) y su posición en el tablero; la actualización
-/// rellena las tareas que ya existían una sola vez por empresa.
+/// Version 1.1 adds each task's start (for the Gantt chart) and its board position; the upgrade fills in existing tasks
+/// once per company.
 /// </summary>
 public sealed class ProjectsUpgrade
 {
@@ -146,7 +146,7 @@ public sealed class ProjectsUpgrade
     }
 }
 
-// ---- Permisos ----
+// ---- Permissions ----
 
 [PermissionSet("NW-PROJECTS", "Northwind Projects: project manager")]
 public sealed class ProjectManagerPermissions : PermissionSetDefinition
@@ -169,7 +169,7 @@ public sealed class TeamMemberPermissions : PermissionSetDefinition
         .Page<TimeJournal>().Page<TimeJournalBatchList>();
 }
 
-// ---- Role Center del jefe de proyecto ----
+// ---- Project manager Role Center ----
 
 [Caption("Active projects")]
 public class ActiveProjectsCue : CueWidget<Project>

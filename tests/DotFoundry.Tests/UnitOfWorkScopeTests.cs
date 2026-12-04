@@ -24,29 +24,29 @@ public class UnitOfWorkScopeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var factory = new Factory(pg);
         await using (var setup = factory.CreateDbContext()) await pg.Synchronizer(setup).SynchronizeAsync();
 
-        // Acción que termina: dos SaveChanges dentro, un commit al cerrar.
+        // An action that completes: two SaveChanges inside, one commit on close.
         await UnitOfWorkScope.RunAsync(factory, async db =>
         {
-            db.Add(new Customer { No = "U1", Name = "Uno" });
+            db.Add(new Customer { No = "U1", Name = "One" });
             await db.SaveChangesAsync();
-            db.Add(new Customer { No = "U2", Name = "Dos" });
+            db.Add(new Customer { No = "U2", Name = "Two" });
         });
 
-        // Acción que falla después de guardar: nada queda.
+        // An action that fails after saving: nothing remains.
         await Assert.ThrowsAsync<FieldValidationException>(() => UnitOfWorkScope.RunAsync(factory, async db =>
         {
-            db.Add(new Customer { No = "U3", Name = "Tres" });
+            db.Add(new Customer { No = "U3", Name = "Three" });
             await db.SaveChangesAsync();
-            db.Add(new Customer { Name = "sin número" }); // OnInsert lo rechaza
+            db.Add(new Customer { Name = "no number" }); // OnInsert rejects it
         }));
 
-        // Commit intermedio explícito: lo anterior queda aunque lo siguiente falle.
+        // Explicit intermediate commit: earlier work stays even if later work fails.
         await Assert.ThrowsAsync<PlatformException>(async () =>
         {
             await using var scope = await UnitOfWorkScope.BeginAsync(factory);
-            scope.Context.Add(new Customer { No = "U4", Name = "Cuatro" });
+            scope.Context.Add(new Customer { No = "U4", Name = "Four" });
             await scope.CommitAsync();
-            scope.Context.Add(new Customer { No = "U5", Name = "Cinco" });
+            scope.Context.Add(new Customer { No = "U5", Name = "Five" });
             throw new PlatformException("boom");
         });
 

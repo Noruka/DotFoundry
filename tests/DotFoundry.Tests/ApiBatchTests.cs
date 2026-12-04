@@ -5,7 +5,9 @@ using static DotFoundry.Tests.Support.ApiClient;
 
 namespace DotFoundry.Tests;
 
-/// <summary><c>$batch</c> en JSON sobre las páginas API de <c>Northwind.Crm</c>: orden, grupos atómicos, referencias y límites.</summary>
+/// <summary>
+/// JSON <c>$batch</c> over the <c>Northwind.Crm</c> API pages: ordering, atomic groups, references and limits.
+/// </summary>
 public class ApiBatchTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private async Task<(ServiceProvider Provider, string Company)> StartAsync()
@@ -49,7 +51,7 @@ public class ApiBatchTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Equal(responses["1"].GetProperty("body").GetProperty("number").GetString(), responses["2"].GetProperty("body").GetProperty("accountNumber").GetString());
         var listed = responses["3"].GetProperty("body").GetProperty("value")[0];
         Assert.Equal("Eva Batch", listed.GetProperty("contacts")[0].GetProperty("displayName").GetString());
-        // Una etag vieja falla sola; el lote sigue.
+        // A stale etag fails on its own; the batch continues.
         Assert.Equal(412, Status(responses["4"]));
         Assert.Equal("PreconditionFailed", responses["4"].GetProperty("body").GetProperty("error").GetProperty("code").GetString());
         Assert.Equal(200, Status(responses["5"]));
@@ -78,7 +80,7 @@ public class ApiBatchTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
             new { id = "g", method = "GET", url = $"{accounts}?$top=1" },
         ]));
 
-        // e escribe una propiedad calculada: falla, y con ella todo el grupo.
+        // e writes a computed property: it fails, and the whole group with it.
         foreach (var id in new[] { "a", "b", "c", "d", "e" })
         {
             Assert.Equal(400, Status(responses[id]));

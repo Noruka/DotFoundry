@@ -7,9 +7,9 @@ using MimeKit;
 namespace DotFoundry.Tests.Support;
 
 /// <summary>
-/// Un servidor SMTP mínimo en proceso (sin TLS ni autenticación) para las pruebas del correo: contesta <c>EHLO</c>,
-/// <c>MAIL</c>, <c>RCPT</c>, <c>DATA</c> y <c>QUIT</c>, guarda los mensajes que acepta y, con <see cref="RcptReply"/>, simula un
-/// rechazo temporal (<c>451</c>) o definitivo (<c>550</c>) de los destinatarios.
+/// A minimal in-process SMTP server (no TLS or authentication) for the email tests: answers <c>EHLO</c>, <c>MAIL</c>,
+/// <c>RCPT</c>, <c>DATA</c> and <c>QUIT</c>, stores the messages it accepts and, with <see cref="RcptReply"/>,
+/// simulates a temporary (<c>451</c>) or permanent (<c>550</c>) recipient rejection.
 /// </summary>
 public sealed class FakeSmtpServer : IAsyncDisposable
 {
@@ -25,7 +25,7 @@ public sealed class FakeSmtpServer : IAsyncDisposable
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
-    /// <summary>Lo que contesta a cada <c>RCPT TO</c>; por defecto, aceptado.</summary>
+    /// <summary>The reply to each <c>RCPT TO</c>; accepted by default.</summary>
     public string RcptReply { get; set; } = "250 OK";
 
     public ConcurrentQueue<MimeMessage> Messages { get; } = new();

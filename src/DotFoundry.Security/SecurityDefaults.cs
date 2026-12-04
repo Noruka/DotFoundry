@@ -1,71 +1,74 @@
 namespace DotFoundry.Security;
 
-/// <summary>Nombres fijos del modelo de seguridad: el esquema, el rol y el conjunto de permisos del administrador.</summary>
+/// <summary>Fixed names of the security model: the schema, and the administrator's role and permission set.</summary>
 public static class SecurityDefaults
 {
-    /// <summary>Esquema de PostgreSQL con usuarios, roles, conjuntos de permisos y clientes de OpenIddict.</summary>
+    /// <summary>PostgreSQL schema with users, roles, permission sets and OpenIddict clients.</summary>
     public const string Schema = "dotfoundry_security";
 
-    /// <summary>Rol con el conjunto SUPER; el panel de trabajos y las pantallas de administración lo exigen.</summary>
+    /// <summary>Role with the SUPER set; the jobs dashboard and the administration screens require it.</summary>
     public const string AdministratorRole = "Administrator";
 
     /// <summary>
-    /// Rol del sistema de los técnicos de la plataforma (26/11/2026): como el superadministrador (SUPER en todos los entornos
-    /// y todo el centro de administración), salvo gestionar superadministradores y técnicos.
+    /// System role of platform technicians: like the super administrator (SUPER in every environment and the whole
+    /// admin center), except managing super administrators and technicians.
     /// </summary>
     public const string TechnicianRole = "Technician";
 
     /// <summary>
-    /// Rol del sistema con el conjunto SUPER para asignarlo en una organización o en un entorno (26/11/2026): es el que
-    /// reciben por defecto los propietarios en los entornos de su organización, y se les puede quitar.
+    /// System role with the SUPER set, to assign in an organization or an environment: owners get it by default in
+    /// their organization's environments, and it can be removed.
     /// </summary>
     public const string SuperuserRole = "Superuser";
 
-    /// <summary>Los roles que valen en toda la plataforma: no se asignan en una organización ni en un entorno (DF0356).</summary>
+    /// <summary>
+    /// The roles that apply across the whole platform: they are not assigned in an organization or environment
+    /// (DF0356).
+    /// </summary>
     public static readonly string[] PlatformRoles = [AdministratorRole, TechnicianRole, AnonymousRole];
 
-    /// <summary>Los roles del personal de la plataforma, que entra en todos los entornos.</summary>
+    /// <summary>The platform staff roles, which get into every environment.</summary>
     public static readonly string[] StaffRoles = [AdministratorRole, TechnicianRole];
 
     /// <summary>
-    /// Rol del sistema de los visitantes sin sesión de las páginas públicas (<c>[Page(Access = PageAccess.Public)]</c>).
-    /// Nace sin conjuntos de permisos: el administrador le da los que quiera abrir al público.
+    /// System role of anonymous visitors of public pages (<c>[Page(Access = PageAccess.Public)]</c>).
+    /// It starts with no permission sets: the administrator grants the ones to open to the public.
     /// </summary>
     public const string AnonymousRole = "Anonymous";
 
-    /// <summary>Conjunto de permisos que lo puede todo.</summary>
+    /// <summary>Permission set that can do everything.</summary>
     public const string SuperPermissionSet = "SUPER";
 
     /// <summary>
-    /// Conjunto que tiene todo usuario con sesión, sin asignarlo (15/10/2026): abrir «My
-    /// settings» y cambiar su idioma y su región. Lo crea y lo mantiene el arranque; no se edita.
+    /// Set every signed-in user has without assignment: open "My settings" and change their language and region.
+    /// Created and maintained at startup; not editable.
     /// </summary>
     public const string LoginPermissionSet = "LOGIN";
 
-    /// <summary>Nombre de objeto que abarca todas las tablas o todas las páginas en una entrada de un conjunto.</summary>
+    /// <summary>Object name that covers all tables or all pages in a permission set entry.</summary>
     public const string AnyObject = "*";
 
-    /// <summary>Claim con el id del cliente máquina a máquina que actúa (el <c>client_id</c> de OpenIddict).</summary>
+    /// <summary>Claim with the id of the acting machine-to-machine client (the OpenIddict <c>client_id</c>).</summary>
     public const string ClientIdClaim = "dotfoundry:client_id";
 
-    /// <summary>Ámbito de OpenIddict que da acceso a la API de la plataforma.</summary>
+    /// <summary>OpenIddict scope that grants access to the platform API.</summary>
     public const string ApiScope = "dotfoundry";
 
-    /// <summary>Directiva de autorización que exige el rol de administrador (cookie o token).</summary>
+    /// <summary>Authorization policy that requires the administrator role (cookie or token).</summary>
     public const string AdministratorPolicy = "DotFoundry.Administrator";
 
-    /// <summary>Directiva de autorización para la API: un token de OpenIddict válido de un cliente M2M.</summary>
+    /// <summary>Authorization policy for the API: a valid OpenIddict token of an M2M client.</summary>
     public const string ApiPolicy = "DotFoundry.Api";
 
     /// <summary>
-    /// Cookie de la sesión en el servidor de identidad (OpenIddict): la escribe la pantalla de inicio de sesión y la lee
-    /// <c>/connect/authorize</c>. La sesión de la aplicación es otra, la cookie de Identity que pone el cliente OIDC.
+    /// Identity server (OpenIddict) session cookie: written by the sign-in screen and read by
+    /// <c>/connect/authorize</c>. The application session is a different one, the Identity cookie set by the OIDC client.
     /// </summary>
     public const string SsoScheme = "DotFoundry.Sso";
 
-    /// <summary>La web como cliente OpenID Connect de su propio servidor (código y PKCE).</summary>
+    /// <summary>The web app as an OpenID Connect client of its own server (code and PKCE).</summary>
     public const string OidcScheme = "DotFoundry.Oidc";
 
-    /// <summary>Ámbitos de OpenID Connect que pide la web: perfil, correo y roles.</summary>
+    /// <summary>OpenID Connect scopes the web app requests: profile, email and roles.</summary>
     public static readonly string[] UserScopes = ["openid", "profile", "email", "roles"];
 }

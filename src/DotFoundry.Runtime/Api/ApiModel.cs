@@ -9,20 +9,20 @@ using DotFoundry.Pages;
 
 namespace DotFoundry.Runtime.Api;
 
-/// <summary>Una página API dentro del modelo EDM de su ruta: su tipo de entidad y su conjunto.</summary>
+/// <summary>An API page within its route's EDM model: its entity type and its entity set.</summary>
 public sealed record ApiEntity(PageMetadata Page, ApiMetadata Api, EdmEntityType Type, EdmEntitySet Set);
 
 /// <summary>
-/// El modelo EDM de una ruta de API (<c>{publisher}/{group}/{version}</c>) de un entorno: el conjunto <c>companies</c> y uno
-/// por página API, con sus propiedades, navegaciones a las partes y acciones enlazadas, en el espacio de nombres
-/// <c>DotFoundry</c>. Se construye de los metadatos del entorno y se guarda por modelo: al
-/// instalar una extensión el modelo es otro y se construye de nuevo.
+/// The EDM model of an environment's API route (<c>{publisher}/{group}/{version}</c>): the <c>companies</c> set and one
+/// per API page, with their properties, navigations to parts and bound actions, in the <c>DotFoundry</c> namespace. Built
+/// from the environment's metadata and cached per model: installing an extension produces a new model, which is built
+/// again.
 /// </summary>
 public sealed class ApiModel
 {
     public const string Namespace = "DotFoundry";
 
-    /// <summary>El tipo de los campos JSON: complejo y abierto (sus claves son propiedades dinámicas).</summary>
+    /// <summary>The type of JSON fields: complex and open (their keys are dynamic properties).</summary>
     public const string JsonType = "jsonObject";
     public const string CompaniesSet = "companies";
 
@@ -39,7 +39,7 @@ public sealed class ApiModel
     public EdmEntitySet Companies { get; private set; } = null!;
     public IReadOnlyDictionary<string, ApiEntity> Sets => _sets;
 
-    /// <summary>El modelo de la ruta en ese modelo de metadatos, o null si ninguna página API la publica.</summary>
+    /// <summary>The route's model for that metadata model, or null if no API page publishes it.</summary>
     public static ApiModel? For(MetadataModel model, string publisher, string group, string version)
     {
         var route = $"{publisher}/{group}/{version}";
@@ -50,7 +50,7 @@ public sealed class ApiModel
         });
     }
 
-    /// <summary>Las rutas publicadas en el modelo (para la lista de APIs).</summary>
+    /// <summary>The routes published in the model (for the API list).</summary>
     public static IReadOnlyList<string> Routes(MetadataModel model)
         => model.Pages.Where(p => p.Api is not null).Select(p => p.Api!.Route).Distinct().Order(StringComparer.Ordinal).ToList();
 
@@ -58,7 +58,7 @@ public sealed class ApiModel
 
     public ApiEntity? Find(PageMetadata page) => _sets.Values.FirstOrDefault(e => e.Page.ClrType == page.ClrType);
 
-    /// <summary>El documento <c>$metadata</c> (CSDL en XML).</summary>
+    /// <summary>The <c>$metadata</c> document (CSDL in XML).</summary>
     public string Csdl()
     {
         if (_csdl is not null) return _csdl;
@@ -68,7 +68,7 @@ public sealed class ApiModel
             if (!CsdlWriter.TryWriteCsdl(Edm, writer, CsdlTarget.OData, out var errors))
                 throw new InvalidOperationException("The API model is not valid: " + string.Join("; ", errors.Select(e => e.ErrorMessage)));
         }
-        // StringBuilder escribe utf-16 en la declaración XML; el documento se sirve en UTF-8.
+        // StringBuilder writes utf-16 in the XML declaration; the document is served as UTF-8.
         return _csdl = builder.ToString().Replace("encoding=\"utf-16\"", "encoding=\"utf-8\"");
     }
 
@@ -102,7 +102,7 @@ public sealed class ApiModel
             result._sets[api.EntitySetName] = new ApiEntity(page, api, type, set);
         }
 
-        // Navegaciones a las partes y acciones enlazadas, cuando ya existen todos los tipos.
+        // Navigations to parts and bound actions, once all types exist.
         foreach (var entity in result._sets.Values.ToList())
         {
             foreach (var part in entity.Api.Parts)
@@ -120,7 +120,7 @@ public sealed class ApiModel
             {
                 var action = new EdmAction(Namespace, name, returnType: null, isBound: true, entitySetPathExpression: null);
                 action.AddParameter("bindingParameter", new EdmEntityTypeReference(entity.Type, isNullable: false));
-                // Las opciones de la acción son sus parámetros, todos opcionales: los que no llegan quedan con su valor por defecto.
+                // The action's options are its parameters, all optional: missing ones keep their default value.
                 foreach (var parameter in ApiMetadata.Parameters(metadata))
                     action.AddOptionalParameter(parameter.Name, TypeReference(parameter.Field, enums, edm, nullable: true));
                 edm.AddElement(action);
@@ -133,7 +133,7 @@ public sealed class ApiModel
     {
         var type = FieldControls.Underlying(field.ClrType);
         nullable |= !field.IsRequired || field.IsCalculated || Nullable.GetUnderlyingType(field.ClrType) is not null;
-        // Un enumerado viaja por nombre; un ExtensibleEnum lleva los valores que añaden las extensiones instaladas en el entorno.
+        // An enum travels by name; an ExtensibleEnum includes the values added by the extensions installed in the environment.
         if (field.Enum is { } values)
         {
             if (!enums.TryGetValue(type, out var enumType))
@@ -146,7 +146,7 @@ public sealed class ApiModel
             }
             return new EdmEnumTypeReference(enumType, nullable);
         }
-        // Un documento JSON va tal cual: un tipo complejo abierto sin propiedades, para que $filter llegue a sus claves (values/department).
+        // A JSON document goes as is: an open complex type without properties, so $filter can reach its keys (values/department).
         if (type == typeof(System.Text.Json.JsonDocument))
         {
             if (edm.FindDeclaredType($"{Namespace}.{JsonType}") is not EdmComplexType json)
@@ -157,13 +157,13 @@ public sealed class ApiModel
             return new EdmComplexTypeReference(json, isNullable: true);
         }
         var kind = Kind(type);
-        // La longitud de un texto con [MaxLength] va en el $metadata (MaxLength="50"; 12/11/2026).
+        // The length of a text field with [MaxLength] goes into $metadata (MaxLength="50").
         if (kind == EdmPrimitiveTypeKind.String && field.MaxLength is { } maxLength)
             return EdmCoreModel.Instance.GetString(isUnbounded: false, maxLength, isUnicode: true, nullable);
         return EdmCoreModel.Instance.GetPrimitive(kind, nullable);
     }
 
-    /// <summary>El tipo primitivo de OData de un tipo .NET de campo.</summary>
+    /// <summary>The OData primitive type for a .NET field type.</summary>
     public static EdmPrimitiveTypeKind Kind(Type type) => type switch
     {
         _ when type == typeof(string) => EdmPrimitiveTypeKind.String,

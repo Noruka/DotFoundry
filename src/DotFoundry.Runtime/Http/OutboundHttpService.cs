@@ -14,71 +14,70 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Http;
 
 /// <summary>
-/// Las llamadas salientes de las extensiones, sección <c>DotFoundry:Outbound</c> (en un despliegue, <c>DotFoundry__Outbound__*</c>;
-/// 03/12/2026, punto 3.4 del repaso).
+/// Outbound calls from extensions, section <c>DotFoundry:Outbound</c> (in a deployment, <c>DotFoundry__Outbound__*</c>).
 /// </summary>
 public sealed class OutboundOptions
 {
     public const string Section = "DotFoundry:Outbound";
 
-    /// <summary>El nombre del <see cref="HttpClient"/> de la plataforma por el que salen.</summary>
+    /// <summary>The name of the platform <see cref="HttpClient"/> the calls go through.</summary>
     public const string HttpClientName = "dotfoundry-outbound";
 
-    /// <summary>Tiempo máximo de una llamada (30 s).</summary>
+    /// <summary>Maximum duration of a call (30 s).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>Tamaño máximo de la respuesta que se lee en memoria (10 MB).</summary>
+    /// <summary>Maximum response size read into memory (10 MB).</summary>
     public long MaxResponseBytes { get; set; } = 10 * 1024 * 1024;
 
     /// <summary>
-    /// Si se admiten destinos en redes privadas, de <i>loopback</i> o de enlace local (por defecto no). Para un servicio de la
-    /// misma red que el servidor; como en los webhooks, es una decisión del operador de la instancia.
+    /// Whether destinations on private, loopback or link-local networks are allowed (default no). For a service on the same
+    /// network as the server; as with webhooks, this is the instance operator's decision.
     /// </summary>
     public bool AllowPrivateNetworks { get; set; }
 
-    /// <summary>Si se admite <c>http://</c> (solo pruebas; por defecto no).</summary>
+    /// <summary>Whether <c>http://</c> is allowed (tests only; default no).</summary>
     public bool AllowHttp { get; set; }
 }
 
-/// <summary>Códigos de las llamadas salientes.</summary>
+/// <summary>Outbound call error codes.</summary>
 public static class OutboundErrors
 {
-    /// <summary>Una llamada a un host que no declara ninguna extensión instalada, sin HTTPS o a una dirección bloqueada.</summary>
+    /// <summary>A call to a host no installed extension declares, without HTTPS, or to a blocked address.</summary>
     public const string Denied = "DF0126";
 }
 
 /// <summary>
-/// <see cref="IOutboundHttp"/> de la plataforma: un <see cref="HttpClient"/> sobre el manejador común (sin redirecciones ni
-/// cookies, conexión rechazada si el nombre resuelve a una dirección privada) con <see cref="OutboundHostHandler"/> delante,
-/// que solo deja salir a los hosts que declaran las extensiones instaladas con <see cref="OutboundHostAttribute"/>.
+/// The platform's <see cref="IOutboundHttp"/>: an <see cref="HttpClient"/> over the shared handler (no redirects or
+/// cookies, connection refused if the name resolves to a private address) fronted by <see cref="OutboundHostHandler"/>,
+/// which only lets calls through to hosts declared by installed extensions with <see cref="OutboundHostAttribute"/>.
 /// </summary>
 public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, IMetadataModelProvider models, OutboundOptions options, ILogger<OutboundHttpService> logger) : IOutboundHttp
 {
     public HttpClient CreateClient()
     {
         var handler = new OutboundHostHandler(OutboundHosts.Of(models.Current), options, logger) { InnerHandler = handlers.CreateHandler(OutboundOptions.HttpClientName) };
-        // El manejador interno es del grupo de la fábrica: no se desecha con el cliente.
+        // The inner handler belongs to the factory's pool: it must not be disposed with the client.
         return new HttpClient(handler, disposeHandler: false) { Timeout = options.Timeout, MaxResponseContentBufferSize = options.MaxResponseBytes };
     }
 }
 
-/// <summary>Los hosts que declaran las extensiones de un modelo, y la regla de cómo se escribe uno.</summary>
+/// <summary>The hosts declared by a model's extensions, and the rule for writing one.</summary>
 public static class OutboundHosts
 {
     private static readonly ConditionalWeakTable<MetadataModel, IReadOnlyList<string>> Cache = new();
 
-    /// <summary>Los hosts declarados por las extensiones del modelo (en minúsculas; <c>*.x</c> para subdominios).</summary>
+    /// <summary>The hosts declared by the model's extensions (lower case; <c>*.x</c> for subdomains).</summary>
     public static IReadOnlyList<string> Of(MetadataModel model) => Cache.GetValue(model, m =>
         [.. m.Extensions.SelectMany(e => Declared(e.Assembly)).Distinct(StringComparer.Ordinal)]);
 
-    /// <summary>Lo que declara un ensamblado con <see cref="OutboundHostAttribute"/>.</summary>
+    /// <summary>What an assembly declares with <see cref="OutboundHostAttribute"/>.</summary>
     public static IEnumerable<string> Declared(Assembly assembly)
         => assembly.GetCustomAttributes<OutboundHostAttribute>().Select(a => a.Host.Trim().ToLowerInvariant());
 
-    /// <summary>Si es un host válido: letras, dígitos, guiones y puntos, con un <c>*.</c> delante como mucho.</summary>
+    /// <summary>Whether it is a valid host: letters, digits, hyphens and dots, with at most a leading <c>*.</c>.</summary>
     public static bool IsValid(string host) => MetadataCompiler.IsValidOutboundHost(host);
 
-    /// <summary>Si <paramref name="host"/> está entre los declarados (exacto o subdominio de un <c>*.x</c>).</summary>
+    /// <summary>Whether <paramref name="host"/> is among the declared ones (exact or a subdomain of a <c>*.x</c>).</summary>
     public static bool Allows(IReadOnlyList<string> declared, string host)
     {
         host = host.ToLowerInvariant();
@@ -92,7 +91,7 @@ public static class OutboundHosts
     }
 }
 
-/// <summary>Comprueba cada petición (host declarado, HTTPS) y la deja en el registro con su resultado y su duración.</summary>
+/// <summary>Checks each request (declared host, HTTPS) and logs it with its outcome and duration.</summary>
 public sealed class OutboundHostHandler(IReadOnlyList<string> declared, OutboundOptions options, ILogger logger) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -124,7 +123,7 @@ public sealed class OutboundHostHandler(IReadOnlyList<string> declared, Outbound
 
 public static class OutboundHttpServiceCollectionExtensions
 {
-    /// <summary>El <see cref="IOutboundHttp"/> de las extensiones y su manejador común, con la misma defensa contra SSRF que los webhooks.</summary>
+    /// <summary>The extensions' <see cref="IOutboundHttp"/> and its shared handler, with the same SSRF defense as webhooks.</summary>
     public static IServiceCollection AddDotFoundryOutboundHttp(this IServiceCollection services, OutboundOptions options)
     {
         services.AddSingleton(options);

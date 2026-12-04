@@ -3,7 +3,9 @@ using DotFoundry.Security.Model;
 
 namespace DotFoundry.Security.Services;
 
-/// <summary>Los usuarios de la plataforma para los campos <c>[UserCode]</c> (<see cref="IUserDirectory"/>), leídos de Identity.</summary>
+/// <summary>
+/// The platform users for <c>[UserCode]</c> fields (<see cref="IUserDirectory"/>), read from Identity.
+/// </summary>
 public sealed class UserDirectory(SecurityDbContext db) : IUserDirectory
 {
     public async Task<IReadOnlyList<PlatformUser>> SearchAsync(string? text, int skip, int take, CancellationToken cancellationToken = default)

@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <!-- Packaged for the test kit (DotFoundry.Testing): extensions do not reference it. -->
     <PackageId>DotFoundry.Security</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
     <RootNamespace>DotFoundry.Security</RootNamespace>
-    <Description>Autenticación propia (Identity sobre PostgreSQL), servidor de tokens OpenIddict (clientes M2M y código con PKCE) y permisos RBAC por conjuntos de permisos.</Description>
+    <Description>Built-in authentication (Identity on PostgreSQL), OpenIddict token server (M2M clients and authorization code with PKCE) and RBAC through permission sets.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -13,7 +13,7 @@
     <PackageReference Include="OpenIddict.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="OpenIddict.EntityFrameworkCore" />
-    <!-- Solo para generar las migraciones del esquema de seguridad con `dotnet ef` (ver docs/seguridad.md). -->
+    <!-- Only to generate the security schema migrations with `dotnet ef` (see docs/seguridad.md). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

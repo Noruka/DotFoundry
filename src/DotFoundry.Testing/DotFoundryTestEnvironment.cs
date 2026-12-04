@@ -17,48 +17,55 @@ using Xunit;
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// Un entorno de DotFoundry para pruebas, como el del host pero sin web ni Hangfire: una base de datos PostgreSQL propia
-/// (plano de control y entorno <c>production</c>, con el nombre de la base como prefijo), las extensiones de
-/// <see cref="Configure"/> instaladas por el mismo camino que en la plataforma (esquema, Install por entorno y por empresa,
-/// conjuntos de permisos, servicios de <c>IExtensionStartup</c>) y todo borrado al terminar.
+/// A DotFoundry environment for tests, like the host's but without web or Hangfire: its own PostgreSQL database (control
+/// plane and <c>production</c> environment, prefixed with the database name), the extensions from
+/// <see cref="Configure"/> installed the same way as on the platform (schema, per-environment and per-company Install,
+/// permission sets, <c>IExtensionStartup</c> services), and everything dropped at the end.
 /// </summary>
 /// <remarks>
-/// Con xUnit v3 se usa como fixture de clase o de colección (<c>IClassFixture&lt;MiEntorno&gt;</c>, donde <c>MiEntorno</c>
-/// deriva de esta clase y sobrescribe <see cref="Configure"/>). Sin base de datos (DF0300), <see cref="Session"/> y
-/// <see cref="Admin"/> saltan la prueba con <c>Assert.Skip</c> en vez de fallar.
+/// With xUnit v3 it is used as a class or collection fixture (<c>IClassFixture&lt;MyEnvironment&gt;</c>, where
+/// <c>MyEnvironment</c> derives from this class and overrides <see cref="Configure"/>). Without a database (DF0300),
+/// <see cref="Session"/> and <see cref="Admin"/> skip the test with <c>Assert.Skip</c> instead of failing.
 /// </remarks>
 public class DotFoundryTestEnvironment : IAsyncLifetime
 {
     private readonly DotFoundryTestOptions _options = new();
-    private readonly string _database = $"dotfoundry_test_{Guid.NewGuid():N}"[..38]; // 22 cifras: con «_default_production» cabe en los 63 caracteres de PostgreSQL
+    // 22 hex digits: with "_default_production" the name fits PostgreSQL's 63-character limit.
+    private readonly string _database = $"dotfoundry_test_{Guid.NewGuid():N}"[..38];
     private ServiceProvider? _provider;
     private EnvironmentRuntime? _runtime;
     private string? _admin;
 
-    /// <summary>Los jobs que el código encoló o programó con <c>IJobScheduler</c> (no se ejecutan solos: ver <see cref="TestSession.RunJobAsync{TJob}"/>).</summary>
+    /// <summary>
+    /// The jobs the code enqueued or scheduled with <c>IJobScheduler</c> (they do not run on their own: see
+    /// <see cref="TestSession.RunJobAsync{TJob}"/>).
+    /// </summary>
     public TestJobScheduler Jobs { get; } = new();
 
-    /// <summary>Hay base de datos para las pruebas.</summary>
+    /// <summary>A database is available for the tests.</summary>
     public bool IsAvailable => _provider is not null;
 
-    /// <summary>El nombre de la base de datos de la prueba; las del entorno llevan este prefijo y se borran con ella.</summary>
+    /// <summary>The test database name; the environment databases carry this prefix and are dropped with it.</summary>
     public string DatabaseName => _database;
 
-    /// <summary>La primera empresa del entorno: la de las sesiones que no piden otra.</summary>
+    /// <summary>The environment's first company: the one used by sessions that do not ask for another.</summary>
     public string DefaultCompany => _options.Companies.FirstOrDefault() ?? Defaults.DefaultCompanyName;
 
     private static readonly PlatformOptions Defaults = new();
 
-    /// <summary>El reloj del entorno (el de <see cref="DotFoundryTestOptions.UseClock"/>).</summary>
+    /// <summary>The environment's clock (the one from <see cref="DotFoundryTestOptions.UseClock"/>).</summary>
     public TimeProvider Clock => _options.Clock;
 
-    /// <summary>Qué extensiones instalar y con qué empresas, reloj y servicios sustituidos. Lo sobrescribe cada entorno de prueba.</summary>
+    /// <summary>
+    /// Which extensions to install and with which companies, clock and replaced services. Each test environment
+    /// overrides it.
+    /// </summary>
     protected virtual void Configure(DotFoundryTestOptions options) { }
 
-    /// <summary>El entorno ya montado; lanza DF0300 si no hay base de datos.</summary>
+    /// <summary>The environment once set up; throws DF0300 if there is no database.</summary>
     public EnvironmentRuntime Runtime => _runtime ?? throw Unavailable();
 
-    /// <summary>El modelo de metadatos vigente del entorno (las extensiones instaladas y la plataforma).</summary>
+    /// <summary>The environment's current metadata model (the installed extensions and the platform).</summary>
     public MetadataModel Model => Runtime.Models.Current;
 
     public IServiceProvider Services => _provider ?? throw Unavailable();
@@ -67,7 +74,8 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
     {
         Configure(_options);
         CheckDependencies(_options.Extensions);
-        // El modelo se comprueba antes de tocar la base: una extensión que no compila falla aunque no haya PostgreSQL.
+        // The model is checked before touching the database: an extension that does not compile fails even without
+        // PostgreSQL.
         if (_options.Extensions.Count > 0)
             DotFoundryAssert.CompilesWithoutErrors(_options.Extensions[^1], [.. _options.Extensions.SkipLast(1)]);
         _admin = _options.ConnectionString;
@@ -126,8 +134,8 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
     }
 
     /// <summary>
-    /// Una sesión como un usuario: código (<c>%me</c>, campos <c>[UserCode]</c>), empresa (por defecto la primera) y
-    /// conjuntos de permisos declarados por las extensiones (<c>[PermissionSet]</c>). Sin conjuntos, con todos los permisos.
+    /// A session as a user: code (<c>%me</c>, <c>[UserCode]</c> fields), company (the first one by default) and
+    /// permission sets declared by the extensions (<c>[PermissionSet]</c>). Without sets, with all permissions.
     /// </summary>
     public TestSession Session(string user = "TEST", string? company = null, params string[] permissionSets)
     {
@@ -136,15 +144,15 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
         return new TestSession(this, Scope(company ?? DefaultCompany, identity), identity, company ?? DefaultCompany);
     }
 
-    /// <summary>Una sesión con todos los permisos en la empresa por defecto, para preparar datos.</summary>
+    /// <summary>A session with all permissions in the default company, to prepare data.</summary>
     public TestSession Admin => Session("ADMIN");
 
-    /// <summary>Si no hay base de datos, salta la prueba (xUnit v3) con el motivo DF0300.</summary>
+    /// <summary>Without a database, skips the test (xUnit v3) with reason DF0300.</summary>
     public void SkipIfUnavailable() => Assert.SkipUnless(IsAvailable, Unavailable().Message);
 
     /// <summary>
-    /// Deja el entorno como recién instalado: vacía las tablas de las extensiones bajo prueba (las de la plataforma no),
-    /// olvida su instalación y vuelve a ejecutar Install y los upgrades. Útil entre pruebas de una fixture compartida.
+    /// Resets the environment to freshly installed: empties the tables of the extensions under test (not the platform's),
+    /// forgets their installation and runs Install and the upgrades again. Useful between tests of a shared fixture.
     /// </summary>
     public async Task ResetAsync(CancellationToken cancellationToken = default)
     {
@@ -190,14 +198,16 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
     private DotFoundryTestException Unavailable() => new(DotFoundryTestErrors.DatabaseUnavailable,
         $"No PostgreSQL for the tests: set {DotFoundryTestOptions.ConnectionStringVariable} (an admin connection that can create databases) or UseConnectionString.");
 
-    /// <summary>Las dependencias declaradas (<c>[Extension(Dependencies = …)]</c>) tienen que estar entre las extensiones del entorno.</summary>
+    /// <summary>
+    /// The declared dependencies (<c>[Extension(Dependencies = …)]</c>) must be among the environment's extensions.
+    /// </summary>
     private static void CheckDependencies(IReadOnlyList<Assembly> extensions)
     {
         var ids = extensions.Select(a => a.GetCustomAttribute<ExtensionAttribute>()?.Id).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var assembly in extensions)
         {
             var declared = assembly.GetCustomAttribute<ExtensionAttribute>();
-            // «id» o «id>=versión»: aquí solo cuenta que esté; la versión mínima la comprueba el compilador (DF0301).
+            // "id" or "id>=version": only presence matters here; the compiler checks the minimum version (DF0301).
             foreach (var dependency in declared?.Dependencies ?? [])
                 if (ExtensionDependency.TryParse(dependency, out var parsed, out _) && !ids.Contains(parsed.Id))
                     throw new DotFoundryTestException(DotFoundryTestErrors.DependencyMissing,
@@ -205,7 +215,7 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
         }
     }
 
-    /// <summary>Los permisos efectivos de unos conjuntos declarados en código (SUPER los da todos).</summary>
+    /// <summary>The effective permissions of some sets declared in code (SUPER grants all of them).</summary>
     private static IPermissions Permissions(EnvironmentRuntime runtime, IReadOnlyList<string> codes)
     {
         if (codes.Contains("SUPER", StringComparer.OrdinalIgnoreCase))
@@ -221,7 +231,9 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
         return DotFoundry.Security.Services.PrincipalPermissions.For(DotFoundry.Security.Services.EffectivePermissions.From(entries), runtime.Models);
     }
 
-    /// <summary>Los servicios de la plataforma tal como los registra el host, sin Hangfire ni web, con la identidad de la sesión de prueba.</summary>
+    /// <summary>
+    /// The platform services as the host registers them, without Hangfire or web, with the test session's identity.
+    /// </summary>
     private ServiceProvider BuildServices(string control)
     {
         var services = new ServiceCollection();

@@ -12,17 +12,17 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Runtime.Personalization;
 
 /// <summary>
-/// Lee y guarda la personalización de las páginas (13/11/2026): la del perfil del usuario con la suya encima. Cada usuario
-/// guarda la suya sin más permiso; la de un perfil exige poder modificar <c>dotfoundry.page_personalization</c> (un administrador).
+/// Reads and saves page personalization: the user's profile with the user's own on top. Each user saves their own without
+/// extra permission; a profile's requires modify permission on <c>dotfoundry.page_personalization</c> (an administrator).
 /// </summary>
 public sealed class PersonalizationService(IDbContextFactory<PlatformDbContext> factory, IPermissions? permissions = null)
 {
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    /// <summary>Si quien actúa puede personalizar las páginas de un perfil.</summary>
+    /// <summary>Whether the acting user can personalize a profile's pages.</summary>
     public bool CanPersonalizeProfiles => _permissions.Can(typeof(PagePersonalizationEntry), TablePermission.Modify);
 
-    /// <summary>La personalización vigente de la página para el usuario: la de su perfil con la suya encima.</summary>
+    /// <summary>The page personalization in effect for the user: their profile's with their own on top.</summary>
     public async Task<PagePersonalization> LoadAsync(PageMetadata page, Guid userId, CancellationToken cancellationToken = default)
     {
         if (!page.Personalizable) return PagePersonalization.Empty;
@@ -37,7 +37,7 @@ public sealed class PersonalizationService(IDbContextFactory<PlatformDbContext> 
         return PagePersonalization.Merge(ofProfile, ofUser);
     }
 
-    /// <summary>La personalización guardada de un ámbito, tal cual (sin fusionar), o vacía.</summary>
+    /// <summary>The stored personalization of a scope, as is (not merged), or empty.</summary>
     public async Task<PagePersonalization> ReadAsync(PageMetadata page, PersonalizationScope scope, string owner, CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
@@ -45,7 +45,7 @@ public sealed class PersonalizationService(IDbContextFactory<PlatformDbContext> 
         return PagePersonalization.FromJson(row?.Content);
     }
 
-    /// <summary>Guarda (o, vacía, borra) la personalización de la página del usuario o de un perfil.</summary>
+    /// <summary>Saves (or, when empty, deletes) the page personalization of the user or a profile.</summary>
     public Task SaveAsync(PageMetadata page, PersonalizationScope scope, string owner, PagePersonalization personalization, CancellationToken cancellationToken = default)
     {
         if (!page.Personalizable)
@@ -69,14 +69,14 @@ public sealed class PersonalizationService(IDbContextFactory<PlatformDbContext> 
         }, cancellationToken);
     }
 
-    /// <summary>El perfil del usuario: el asignado o, si no, el por defecto (o null si no hay perfiles).</summary>
+    /// <summary>The user's profile: the assigned one or else the default (or null if there are no profiles).</summary>
     public async Task<string?> ProfileCodeAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         return await ProfileCodeAsync(context, userId, cancellationToken);
     }
 
-    /// <summary>Los perfiles, para elegir cuál personalizar.</summary>
+    /// <summary>The profiles, to choose which one to personalize.</summary>
     public async Task<IReadOnlyList<(string Code, string Caption)>> ProfilesAsync(CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
@@ -93,8 +93,8 @@ public sealed class PersonalizationService(IDbContextFactory<PlatformDbContext> 
 }
 
 /// <summary>
-/// Favoritos y páginas recientes de cada usuario (13/11/2026), para el buscador (Ctrl+K): una fila por usuario y página con la
-/// marca de favorito y la última vez que la abrió.
+/// Each user's favorite and recent pages, for the search (Ctrl+K): one row per user and page with the favorite flag and
+/// when it was last opened.
 /// </summary>
 [Table("user_page_bookmark", DataPerCompany = false), Caption("User Page Bookmark"), NoChangeLog]
 public class UserPageBookmark : TableEntity
@@ -113,20 +113,20 @@ public class UserPageBookmark : TableEntity
     public DateTimeOffset? LastOpened { get; set; }
 }
 
-/// <summary>Lo que el buscador enseña antes de escribir: los favoritos y las últimas páginas abiertas.</summary>
+/// <summary>What the search shows before typing: favorites and the last opened pages.</summary>
 public sealed record PageBookmarks(IReadOnlyList<string> Favorites, IReadOnlyList<string> Recent);
 
-/// <summary>Guarda y lee los favoritos y las páginas recientes del usuario.</summary>
+/// <summary>Saves and reads the user's favorite and recent pages.</summary>
 public sealed class PageBookmarkService(IDbContextFactory<PlatformDbContext> factory, TimeProvider time)
 {
-    /// <summary>Cuántas páginas recientes se enseñan.</summary>
+    /// <summary>How many recent pages are shown.</summary>
     public const int RecentCount = 10;
 
-    /// <summary>Apunta que el usuario abrió la página.</summary>
+    /// <summary>Records that the user opened the page.</summary>
     public Task TouchAsync(Guid userId, string page, CancellationToken cancellationToken = default)
         => UpdateAsync(userId, page, row => row.LastOpened = time.GetUtcNow(), cancellationToken);
 
-    /// <summary>Marca o desmarca la página como favorita.</summary>
+    /// <summary>Marks or unmarks the page as a favorite.</summary>
     public Task SetFavoriteAsync(Guid userId, string page, bool favorite, CancellationToken cancellationToken = default)
         => UpdateAsync(userId, page, row => row.Favorite = favorite, cancellationToken);
 
@@ -136,7 +136,7 @@ public sealed class PageBookmarkService(IDbContextFactory<PlatformDbContext> fac
         return await context.Set<UserPageBookmark>().AsNoTracking().AnyAsync(b => b.UserId == userId && b.Page == page && b.Favorite, cancellationToken);
     }
 
-    /// <summary>Los favoritos (por orden de nombre de página) y las últimas <see cref="RecentCount"/> abiertas, la más reciente primero.</summary>
+    /// <summary>The favorites (ordered by page name) and the last <see cref="RecentCount"/> opened, most recent first.</summary>
     public async Task<PageBookmarks> ListAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);

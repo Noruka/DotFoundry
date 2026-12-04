@@ -1,12 +1,12 @@
-// La lupa de las listas, el drill-down de los calculados y el lookup con la lista completa (03/12/2026, puntos 4.1–4.3 del
-// repaso), sobre Acme (node install-samples.mjs antes). Siembra con psql los clientes SRCH1…SRCH3 y facturas de SRCH1:
-// - la lupa de *Customers* busca «Lupa» y deja dos filas con su recuento y «Filtered», «4321» encuentra el límite de crédito,
-//   la búsqueda sigue al volver de la ficha y Escape la quita;
-// - el saldo de SRCH1 en la lista es un enlace que abre *Sales Invoices* filtrada por el cliente (atrás vuelve) y en la
-//   ficha el número de facturas también;
-// - en una factura nueva, «Select from full list» abre la lista de clientes en un diálogo, la lupa busca SRCH3, se marca y
-//   «OK» la pone en el campo, que se guarda al salir.
-// Capturas search-*.png en claro y oscuro. Borra lo que crea. Falla si la consola o la red dan errores.
+// List search, FlowField drill-down and the full-list lookup, on Acme (run install-samples.mjs first). Seeds customers
+// SRCH1…SRCH3 and invoices for SRCH1 with psql:
+// - the search box on *Customers* searches "magnifier" and leaves two rows with their count and "Filtered"; "4321" finds
+//   the credit limit; the search persists when returning from the card and Escape clears it;
+// - SRCH1's balance in the list is a link that opens *Sales Invoices* filtered by the customer (back returns), and so is
+//   the invoice count on the card;
+// - on a new invoice, "Select from full list" opens the customer list in a dialog, the search finds SRCH3, it is checked
+//   and "OK" puts it in the field, which is saved on leave.
+// Screenshots search-*.png in light and dark. Deletes what it creates. Fails on console or network errors.
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -22,7 +22,7 @@ const cleanup = () => {
 cleanup();
 const who = "'00000000-0000-0000-0000-00000000dead'";
 psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values "
-  + [['SRCH1', 'Lupa Uno', 4321], ['SRCH2', 'Lupa Dos', 100], ['SRCH3', 'Elegido Tres', 100]]
+  + [['SRCH1', 'Magnifier One', 4321], ['SRCH2', 'Magnifier Two', 100], ['SRCH3', 'Chosen Three', 100]]
     .map(([no, name, limit]) => `('Main', '${no}', '${name}', ${limit}, false, 0, gen_random_uuid(), now(), ${who}, now(), ${who})`).join(','));
 psql("insert into acme_customers.sales_invoice (no, customer_no, posting_date, amount, open, company_name, system_id, system_created_at, system_modified_at) values "
   + "('SRCH-1', 'SRCH1', current_date, 300, true, 'Main', gen_random_uuid(), now(), now()), ('SRCH-2', 'SRCH1', current_date, 200, false, 'Main', gen_random_uuid(), now(), now())");
@@ -47,8 +47,8 @@ const rows = () => page.locator('[data-list] tbody tr');
 const shown = async () => (await rows().allInnerTexts()).filter(t => /SRCH\d/.test(t)).map(t => t.match(/SRCH\d/)[0]);
 const search = async (text) => {
   if (!(await page.locator('[data-search]').count())) await page.locator('[data-toggle="search"]').click();
-  // Con el host recién arrancado, lo escrito justo al abrir el cuadro se puede perder: se vuelve a escribir hasta que la
-  // lista lo marca como filtrada.
+  // On a freshly started host, text typed right as the box opens can be lost: retype until the list shows as
+  // filtered.
   const filtered = page.getByText('Filtered', { exact: true });
   for (let i = 0; i < 5; i++) {
     await page.locator('[data-search]').fill('');
@@ -61,7 +61,7 @@ const search = async (text) => {
 await step('the search box filters the list as you type, with count and Filtered', async () => {
   await page.goto(base + '/customers');
   await page.getByRole('heading', { name: 'Customers', level: 1 }).waitFor();
-  await search('lupa');
+  await search('magnifier');
   await until(async () => JSON.stringify(await shown()) === '["SRCH1","SRCH2"]' && (await rows().count()) === 2);
   await page.getByText('2 rows', { exact: true }).waitFor();
   await page.getByText('Filtered', { exact: true }).waitFor();
@@ -95,9 +95,9 @@ await step('a calculated field opens the rows behind it (drill-down)', async () 
   await shot('search-drilldown-invoices');
   await page.goBack();
   await page.getByRole('heading', { name: 'Customers', level: 1 }).waitFor();
-  // En la ficha, el número de facturas también.
+  // On the card, the invoice count too.
   await page.goto(base + '/customers/SRCH1');
-  await page.locator('[data-card]').getByText('Statistics', { exact: true }).click();   // el grupo empieza plegado
+  await page.locator('[data-card]').getByText('Statistics', { exact: true }).click();   // the group starts collapsed
   await page.locator('[data-card] [data-drill-down="InvoiceCount"]').first().click();
   await page.getByRole('heading', { name: 'Sales Invoices', level: 1 }).waitFor();
 });
@@ -110,7 +110,7 @@ await step('Select from full list picks a customer in a dialog', async () => {
   const dialog = page.locator('[data-lookup-dialog]');
   await dialog.waitFor();
   await dialog.locator('[data-toggle="search"]').click();
-  await dialog.locator('[data-search]').fill('Elegido');
+  await dialog.locator('[data-search]').fill('Chosen');
   await until(async () => (await dialog.locator('tbody tr').count()) === 1);
   await dialog.locator('tbody tr').first().click();
   await shot('search-lookup-dialog');
@@ -118,7 +118,7 @@ await step('Select from full list picks a customer in a dialog', async () => {
   await dialog.waitFor({ state: 'detached' });
   await page.getByRole('combobox', { name: 'Customer No.' }).getByText('SRCH3').waitFor();
   await shot('search-lookup-picked');
-  // Entra como lo elegido en el desplegable: se guarda al salir.
+  // It enters as if picked in the dropdown: saved on leave.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await until(() => psql("select customer_no from acme_customers.sales_invoice where no = 'SRCH-9'") === 'SRCH3');
 });

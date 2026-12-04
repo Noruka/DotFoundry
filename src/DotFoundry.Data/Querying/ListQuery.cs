@@ -1,8 +1,8 @@
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Operadores de filtro de una columna de lista. Son los mismos nombres que usa el DataGrid de Blazor Blueprint, de modo que
-/// la UI los traduce por nombre, pero este tipo no depende de la librería: lo mismo servirá para OData o para una API.
+/// Filter operators of a list column. They use the same names as the Blazor Blueprint DataGrid, so
+/// the UI maps them by name, but this type does not depend on the library: it works the same for OData or an API.
 /// </summary>
 public enum ListOperator
 {
@@ -27,52 +27,52 @@ public enum ListOperator
     IsFalse,
     DateIs,
     DateIsNot,
-    /// <summary>Texto con comodines: <c>*</c> cualquier texto, <c>?</c> un carácter (<c>\*</c> y <c>\?</c>, literales).</summary>
+    /// <summary>Text with wildcards: <c>*</c> any text, <c>?</c> one character (<c>\*</c> and <c>\?</c> are literals).</summary>
     Like,
     /// <summary>
-    /// Un filtro con la sintaxis de filtros en <see cref="ListFilter.Value"/> (<c>Open|Pending</c>, <c>&lt;t</c>,
-    /// <c>1000..5000&amp;&lt;&gt;2500</c>), que se analiza con <see cref="DotFoundry.Metadata.FilterExpression"/> cada vez que se consulta.
+    /// A filter in filter syntax in <see cref="ListFilter.Value"/> (<c>Open|Pending</c>, <c>&lt;t</c>,
+    /// <c>1000..5000&amp;&lt;&gt;2500</c>), parsed with <see cref="DotFoundry.Metadata.FilterExpression"/> on every query.
     /// </summary>
     Matches,
     /// <summary>
-    /// El buscador de una lista (03/12/2026): el texto de <see cref="ListFilter.Value"/> en cualquiera de los campos de
-    /// <see cref="ListFilter.ValueEnd"/> (sus claves separadas por comas), con O. Va con los demás filtros, así que contar,
-    /// borrar «todas las que coinciden», las acciones y la exportación ven lo mismo que la lista. Ver <see cref="ListFilter.Search"/>.
+    /// A list search box: the text in <see cref="ListFilter.Value"/> in any of the fields in
+    /// <see cref="ListFilter.ValueEnd"/> (their keys, comma-separated), combined with OR. It goes with the other filters, so counting,
+    /// deleting "all matching", actions and export see the same as the list. See <see cref="ListFilter.Search"/>.
     /// </summary>
     Search,
 }
 
-/// <summary>Orden por un campo (nombre de la propiedad de la entidad).</summary>
+/// <summary>Sort by a field (entity property name).</summary>
 public sealed record ListSort(string Property, bool Descending = false);
 
 /// <summary>
-/// Filtro sobre un campo (nombre de la propiedad). <see cref="Value"/> admite el tipo del campo o su texto; para
-/// <see cref="ListOperator.Between"/> el final va en <see cref="ValueEnd"/>; para <see cref="ListOperator.In"/> y
-/// <see cref="ListOperator.NotIn"/>, <see cref="Value"/> es una colección; para <see cref="ListOperator.InLast"/> e
-/// <see cref="ListOperator.InNext"/>, la cantidad en <see cref="Value"/> y la unidad (Days, Weeks, Months, Hours, Minutes,
-/// Seconds) en <see cref="ValueEnd"/>; para <see cref="ListOperator.DateIs"/>, el periodo (Today, ThisWeek, LastMonth…);
-/// para <see cref="ListOperator.Matches"/>, el texto del filtro con la sintaxis de filtros.
+/// Filter on a field (property name). <see cref="Value"/> accepts the field type or its text; for
+/// <see cref="ListOperator.Between"/> the end goes in <see cref="ValueEnd"/>; for <see cref="ListOperator.In"/> and
+/// <see cref="ListOperator.NotIn"/>, <see cref="Value"/> is a collection; for <see cref="ListOperator.InLast"/> and
+/// <see cref="ListOperator.InNext"/>, the amount in <see cref="Value"/> and the unit (Days, Weeks, Months, Hours, Minutes,
+/// Seconds) in <see cref="ValueEnd"/>; for <see cref="ListOperator.DateIs"/>, the period (Today, ThisWeek, LastMonth…);
+/// for <see cref="ListOperator.Matches"/>, the filter text in filter syntax.
 /// </summary>
 public sealed record ListFilter(string Property, ListOperator Operator, object? Value = null, object? ValueEnd = null)
 {
-    /// <summary>Un filtro con la sintaxis de filtros sobre el campo (<c>ListFilter.Of("Status", "Open|Pending")</c>).</summary>
+    /// <summary>A filter-syntax filter on the field (<c>ListFilter.Of("Status", "Open|Pending")</c>).</summary>
     public static ListFilter Of(string property, string filter) => new(property, ListOperator.Matches, filter);
 
-    /// <summary>La propiedad de un filtro <see cref="ListOperator.Search"/>: no es la de ningún campo.</summary>
+    /// <summary>The property of a <see cref="ListOperator.Search"/> filter: it is not any field's.</summary>
     public const string SearchProperty = "*";
 
     /// <summary>
-    /// El buscador: <paramref name="text"/> en cualquiera de <paramref name="fields"/> (claves de campo). El texto se busca
-    /// como «contiene» en los de texto; en números, fechas, sí/no y enumerados, solo si se entiende como un valor de ese tipo
-    /// (un enumerado, por su caption en el idioma del usuario).
+    /// The search box: <paramref name="text"/> in any of <paramref name="fields"/> (field keys). The text is matched
+    /// as "contains" in text fields; in numbers, dates, yes/no and enums, only if it parses as a value of that type
+    /// (an enum, by its caption in the user's language).
     /// </summary>
     public static ListFilter Search(IEnumerable<string> fields, string text) => new(SearchProperty, ListOperator.Search, text.Trim(), string.Join(",", fields));
 
-    /// <summary>Si es el filtro del buscador (<see cref="Search"/>).</summary>
+    /// <summary>Whether it is the search box filter (<see cref="Search"/>).</summary>
     public bool IsSearch => Operator == ListOperator.Search;
 }
 
-/// <summary>Lo que pide una lista: filtros por campo, orden y el tramo de filas.</summary>
+/// <summary>What a list requests: field filters, sort order and the row range.</summary>
 public sealed record ListQuery
 {
     public IReadOnlyList<ListFilter> Filters { get; init; } = [];
@@ -80,15 +80,15 @@ public sealed record ListQuery
     public int Skip { get; init; }
     public int? Take { get; init; }
 
-    /// <summary>Texto de búsqueda libre: «contiene» en cualquiera de los campos de <see cref="SearchIn"/> (el buscador de un lookup).</summary>
+    /// <summary>Free search text: "contains" in any of the fields in <see cref="SearchIn"/> (a lookup's search box).</summary>
     public string? Search { get; init; }
 
-    /// <summary>Campos de texto (nombres de propiedad) en los que busca <see cref="Search"/>.</summary>
+    /// <summary>Text fields (property names) <see cref="Search"/> searches in.</summary>
     public IReadOnlyList<string> SearchIn { get; init; } = [];
 
     /// <summary>
-    /// Una condición más, ya como expresión sobre la fila (el <c>$filter</c> de OData, con O, Y y NO anidados), que se añade a
-    /// los filtros. Los campos se leen con <see cref="TableQuery.ValueOf"/> para que los calculados y los de extensión valgan.
+    /// One more condition, already as an expression over the row (OData <c>$filter</c>, with nested OR, AND and NOT), added to
+    /// the filters. Fields are read with <see cref="TableQuery.ValueOf"/> so calculated and extension fields work.
     /// </summary>
     public ListCondition? Condition { get; init; }
 
@@ -97,8 +97,8 @@ public sealed record ListQuery
     public bool HasFilters => Filters.Count > 0;
 }
 
-/// <summary>Construye el cuerpo de una condición sobre <paramref name="entity"/>; <paramref name="sources"/> da las raíces de otras tablas.</summary>
+/// <summary>Builds the body of a condition over <paramref name="entity"/>; <paramref name="sources"/> provides the roots of other tables.</summary>
 public delegate System.Linq.Expressions.Expression ListCondition(System.Linq.Expressions.ParameterExpression entity, Func<DotFoundry.Metadata.TableMetadata, IQueryable>? sources);
 
-/// <summary>Un filtro que no se puede aplicar al campo (operador que no le corresponde o valor que no se puede leer).</summary>
+/// <summary>A filter that cannot be applied to the field (an operator that does not fit it or a value that cannot be parsed).</summary>
 public sealed class ListQueryException(string message) : Exception(message);

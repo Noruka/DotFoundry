@@ -2,13 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DotFoundry.Runtime.Email;
 
-/// <summary>Los servicios del correo saliente (03/12/2026).</summary>
+/// <summary>Outgoing email services.</summary>
 public static class EmailServiceCollectionExtensions
 {
     /// <summary>
-    /// Conectores, envío de la bandeja y limpieza. Con <paramref name="dispatch"/>, el envío corre como servicio de fondo (el
-    /// host); sin él (pruebas), se llama a mano con <see cref="EmailDispatcher.RunOnceAsync"/>. <c>IEmail</c> lo da la
-    /// ejecución de cada acción, suscriptor o job, sobre su unidad de trabajo.
+    /// Connectors, outbox sending and cleanup. With <paramref name="dispatch"/>, sending runs as a background service (the
+    /// host); without it (tests), it is called by hand with <see cref="EmailDispatcher.RunOnceAsync"/>. <c>IEmail</c> is
+    /// provided by each action, subscriber or job execution, on its unit of work.
     /// </summary>
     public static IServiceCollection AddDotFoundryEmail(this IServiceCollection services, EmailOptions options, bool dispatch)
     {

@@ -11,63 +11,63 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime;
 
-/// <summary>Una fila leída para editarla: la entidad y la versión (<c>xmin</c>) con la que se comprobará la concurrencia al guardar.</summary>
+/// <summary>A row read for editing: the entity and the version (<c>xmin</c>) used to check concurrency on save.</summary>
 public sealed record TableRecord(TableEntity Entity, uint Version)
 {
-    /// <summary>Los campos computed de memoria que fallaron al leer la fila: se quedan vacíos y la UI lo avisa.</summary>
+    /// <summary>In-memory computed fields that failed while reading the row: they stay empty and the UI warns about it.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
-/// <summary>Una página de una lista: las filas pedidas y, si se pidió, cuántas hay en total con esos filtros.</summary>
+/// <summary>A page of a list: the requested rows and, if requested, the total count matching the filters.</summary>
 public sealed record TablePage(IReadOnlyList<TableEntity> Items, int Total)
 {
-    /// <summary>Los campos computed de memoria que fallaron en el tramo: se quedan vacíos y la UI lo avisa.</summary>
+    /// <summary>In-memory computed fields that failed in the range: they stay empty and the UI warns about it.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
 /// <summary>
-/// Operaciones genéricas sobre una tabla conocida por sus metadatos, las que necesita el cliente genérico (lista y ficha)
-/// y mañana OData: leer una página con filtros y orden, buscar una fila, guardarla con control de concurrencia y borrar
-/// una selección. Cada escritura es una acción de usuario y va en su propio <see cref="UnitOfWorkScope"/>, así que los
-/// ganchos de la entidad (<c>OnInsert</c>, <c>OnModify</c>, <c>OnDelete</c>) corren dentro de la transacción.
-/// Cada operación comprueba antes el permiso de tabla de quien actúa (<see cref="IPermissions"/>: leer, insertar,
-/// modificar o borrar); sin seguridad registrada (pruebas) se permite todo.
-/// Una tabla virtual (<see cref="TableType.Virtual"/>) lee y escribe por su <see cref="TableSource{TEntity}"/> y se filtra,
-/// ordena y pagina en memoria; en una tabla normal con origen, las escrituras que este sobrescribe sustituyen a EF Core
-/// (15/10/2026, ver <see cref="TableSources"/>).
+/// Generic operations on a table known by its metadata, as needed by the generic client (list and card) and the API:
+/// read a page with filters and sorting, find a row, save it with concurrency control and delete a selection. Each write
+/// is a user action in its own <see cref="UnitOfWorkScope"/>, so the entity hooks (<c>OnInsert</c>, <c>OnModify</c>,
+/// <c>OnDelete</c>) run inside the transaction.
+/// Each operation first checks the caller's table permission (<see cref="IPermissions"/>: read, insert, modify or
+/// delete); without security registered (tests) everything is allowed.
+/// A virtual table (<see cref="TableType.Virtual"/>) reads and writes through its <see cref="TableSource{TEntity}"/> and is
+/// filtered, sorted and paged in memory; on a normal table with a source, the writes the source overrides replace EF Core
+/// (see <see cref="TableSources"/>).
 /// </summary>
 public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, TimeProvider time, IPermissions? permissions = null, DotFoundry.Extensions.ICurrentUser? user = null, TableSources? sources = null,
     Extensibility.ComputedFieldsRunner? computed = null)
 {
     private readonly Extensibility.ComputedFieldsRunner _computed = computed ?? new(factory, user ?? new DevelopmentUser(), time);
 
-    /// <summary>El usuario de <c>%me</c> en los filtros de lo que se consulta (<see cref="FilterExpression.ForUser"/>).</summary>
+    /// <summary>The user for <c>%me</c> in query filters (<see cref="FilterExpression.ForUser"/>).</summary>
     private IDisposable Me() => FilterExpression.ForUser(user?.UserCode);
 
     private const string Version = "xmin";
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
-    // La transacción en curso de InTransactionAsync: las lecturas y escrituras de dentro la comparten.
+    // The current InTransactionAsync transaction: reads and writes inside it share it.
     private static readonly AsyncLocal<UnitOfWorkScope?> Transaction = new();
 
     /// <summary>
-    /// El contexto de la transacción de <see cref="InTransactionAsync{T}"/> en curso, o null. La validación de campos
-    /// (<c>EventDispatcher.ValidateAsync</c>) lo usa para ver lo que se acaba de escribir en ella.
+    /// The context of the current <see cref="InTransactionAsync{T}"/> transaction, or null. Field validation
+    /// (<c>EventDispatcher.ValidateAsync</c>) uses it to see what was just written in it.
     /// </summary>
     public static PlatformDbContext? CurrentTransaction => Transaction.Value?.Context;
 
     /// <summary>
-    /// Ejecuta varias operaciones como una sola acción de usuario: todo lo que este servicio lee y escribe dentro comparte
-    /// una unidad de trabajo, cada guardado se escribe al momento (con sus ganchos, numeración y claves) y el conjunto se
-    /// confirma al terminar o se revierte entero si algo lanza. Es la inserción profunda de la API (un documento con sus
-    /// líneas). Dentro de otra, se une a ella.
+    /// Runs several operations as a single user action: everything this service reads and writes inside shares one unit of
+    /// work, each save is written immediately (with its hooks, numbering and keys) and the whole is committed at the end or
+    /// rolled back entirely if anything throws. This is the API's deep insert (a document with its lines). Inside another
+    /// one, it joins it.
     /// </summary>
     public async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default)
     {
         if (Transaction.Value is not null)
             return await work();
         await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);
-        // Confirmar a mitad dejaría medio documento: la transacción es de quien la abrió (03/12/2026).
+        // Committing halfway would leave half a document: the transaction belongs to whoever opened it.
         scope.Context.CommitDenied = DotFoundry.Globalization.Translations.T("You cannot commit inside a request that saves several records together.");
         Transaction.Value = scope;
         try
@@ -82,7 +82,7 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         }
     }
 
-    /// <summary>Un contexto para leer: el de la transacción en curso (sin cerrarlo) o uno nuevo.</summary>
+    /// <summary>A context for reading: the current transaction's (without closing it) or a new one.</summary>
     private async Task<ContextLease> ReadContextAsync(bool tracking, CancellationToken cancellationToken)
     {
         if (Transaction.Value is { } scope)
@@ -113,7 +113,7 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         }
     }
 
-    /// <summary>Las filas de un tramo con sus filtros y orden; <paramref name="count"/> pide además el total (una consulta más).</summary>
+    /// <summary>The rows of a range with its filters and sort; <paramref name="count"/> also requests the total (one more query).</summary>
     public async Task<TablePage> ListAsync(TableMetadata table, ListQuery query, bool count = true, CancellationToken cancellationToken = default)
     {
         using var me = Me();
@@ -138,9 +138,9 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
-    /// Los totales de la barra bajo una lista, en el orden de <paramref name="totals"/>, sobre las filas que cumplen los filtros
-    /// y la búsqueda de <paramref name="query"/> (sin su orden ni su tramo); con <paramref name="selection"/>, solo esas filas.
-    /// Un calculado que quien actúa no puede calcular (<see cref="CanCalculate"/>) da null, como su columna.
+    /// The totals bar under a list, in the order of <paramref name="totals"/>, over the rows matching the filters and search
+    /// of <paramref name="query"/> (without its sort or range); with <paramref name="selection"/>, only those rows.
+    /// A computed field the caller cannot calculate (<see cref="CanCalculate"/>) gives null, like its column.
     /// </summary>
     public async Task<IReadOnlyList<decimal?>> TotalsAsync(TableMetadata table, ListQuery query, IReadOnlyList<(FieldMetadata Field, TotalKind Kind)> totals,
         IReadOnlyCollection<Guid>? selection = null, CancellationToken cancellationToken = default)
@@ -174,7 +174,7 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         return results;
     }
 
-    /// <summary>Cuántas filas cumplen los filtros (para «seleccionar todas las que coinciden»).</summary>
+    /// <summary>How many rows match the filters (for "select all matching").</summary>
     public async Task<int> CountAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, CancellationToken cancellationToken = default)
     {
         using var me = Me();
@@ -188,7 +188,7 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         return await TableQuery.CountAsync(TableQuery.Where(context.Query(table, FlowScope.From(table, filters, now)), table, filters, now, context.Query), cancellationToken);
     }
 
-    /// <summary>La fila con ese <c>SystemId</c>, o null si no existe.</summary>
+    /// <summary>The row with that <c>SystemId</c>, or null if it does not exist.</summary>
     public async Task<TableRecord?> FindAsync(TableMetadata table, Guid systemId, CancellationToken cancellationToken = default)
     {
         _permissions.Require(table.ClrType, TablePermission.Read);
@@ -203,30 +203,30 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         var rows = await FlowFields.LoadAsync(TableQuery.Where(context.Query(table), table, [BySystemId(table, [systemId])], time.GetUtcNow()), table, context.Query, CanCalculate, CanRead, new FlowScope(time.GetUtcNow()), cancellationToken);
         if (rows.Count == 0)
             return null;
-        // La fila de una consulta no se rastrea ni tiene versión: es de solo lectura.
+        // A query row is not tracked and has no version: it is read-only.
         if (table.IsQuery)
             return new TableRecord(rows[0], VirtualVersion);
         return new TableRecord(rows[0], context.Entry(rows[0]).Property<uint>(Version).CurrentValue) { Warnings = await _computed.ApplyAsync(table, rows, cancellationToken: cancellationToken) };
     }
 
     /// <summary>
-    /// ¿Puede quien actúa leer la tabla origen del campo calculado? Sin ese permiso el campo se queda sin calcular
-    /// (calcularlo exige leer la tabla de la que sale el dato).
+    /// Whether the caller can read the source table of the computed field. Without that permission the field stays
+    /// uncalculated (calculating it requires reading the table the data comes from).
     /// </summary>
     public bool CanCalculate(FieldMetadata field)
         => field.CalculationSources().All(source => _permissions.Can(source.ClrType, TablePermission.Read)) && (!field.IsExtensionField || CanRead(field.Owner));
 
-    /// <summary>¿Puede quien actúa leer la tabla compañera de una extensión de tabla? Sin ese permiso, sus campos se quedan vacíos.</summary>
+    /// <summary>Whether the caller can read the companion table of a table extension. Without that permission, its fields stay empty.</summary>
     public bool CanRead(TableMetadata table) => _permissions.Can(table.ClrType, TablePermission.Read);
 
     /// <summary>
-    /// ¿Puede quien actúa hacer eso en la tabla? Sus permisos de tabla y, si la tabla tiene origen
-    /// (<see cref="TableSource{TEntity}"/>), que el origen le dé acceso y haga esa operación. Es lo que decide si la UI pinta
-    /// «New», «Delete», «Edit list» o la ficha editable, y si una página sale en el buscador.
+    /// Whether the caller can do that on the table: their table permissions and, if the table has a source
+    /// (<see cref="TableSource{TEntity}"/>), that the source grants access and supports the operation. Decides whether the
+    /// UI shows "New", "Delete", "Edit list" or an editable card, and whether a page appears in search.
     /// </summary>
     public bool Can(TableMetadata table, TablePermission permission)
     {
-        // Una consulta solo se lee (03/12/2026).
+        // A query is read-only.
         if (table.IsQuery)
             return permission == TablePermission.Read && _permissions.Can(table.ClrType, TablePermission.Read);
         if (!_permissions.Can(table.ClrType, permission))
@@ -243,23 +243,24 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
-    /// ¿Puede quien actúa abrir la página? Que pueda ejecutarla y, si su tabla tiene origen, que el origen le dé acceso (las
-    /// pantallas de la plataforma, solo para administradores); el estado de un asistente vive en memoria y no tiene origen. Es lo que filtra el buscador y lo que comprueba la página al abrirse.
+    /// Whether the caller can open the page: they can run it and, if its table has a source, the source grants access (the
+    /// platform screens, admins only); a wizard's state lives in memory and has no source. Used to filter search and
+    /// checked when the page opens.
     /// </summary>
     public bool CanOpen(PageMetadata page)
         => _permissions.CanRun(page.ClrType) && (page.Kind == PageKind.Wizard || (sources?.Find(page.Table) is not { } source ? !page.Table.IsVirtual || sources is null : source.Access));
 
-    /// <summary>La fila de una consulta no se inserta, cambia, renombra ni borra (<c>DF0277</c>).</summary>
+    /// <summary>A query row cannot be inserted, changed, renamed or deleted (<c>DF0277</c>).</summary>
     private static void RejectQuery(TableMetadata table)
     {
         if (table.IsQuery)
             throw new PlatformException(DotFoundry.Globalization.Translations.T("{0} is a query; a query is read-only.", table.Caption) + " (DF0277)");
     }
 
-    /// <summary>Versión de una fila virtual: los orígenes no llevan control de concurrencia, el último que guarda gana.</summary>
+    /// <summary>Version of a virtual row: sources have no concurrency control, the last save wins.</summary>
     public const uint VirtualVersion = 0;
 
-    /// <summary>Las filas del origen de una tabla virtual, como consulta en memoria con el tipo de la tabla.</summary>
+    /// <summary>The rows of a virtual table's source, as an in-memory query typed as the table.</summary>
     private async Task<IQueryable> VirtualRowsAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, CancellationToken cancellationToken)
     {
         var rows = await RequireSources().ReadAsync(table, filters, cancellationToken);
@@ -269,18 +270,18 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     private TableSources RequireSources() => sources
         ?? throw new InvalidOperationException("Virtual tables need the TableSources service (AddDotFoundryPlatform registers it).");
 
-    /// <summary>¿Puede quien actúa leer la tabla a la que apunta la relación del campo (para el desplegable de la ficha)?</summary>
+    /// <summary>Whether the caller can read the table the field's relation points to (for the card's lookup).</summary>
     public bool CanLookup(FieldMetadata field)
         => field.Relation is null || _permissions.Can(field.Relation.Table.ClrType, TablePermission.Read);
 
-    /// <summary>Como <see cref="CanLookup(FieldMetadata)"/> con la relación que vale para esa fila (las condicionales dependen de ella).</summary>
+    /// <summary>Same as <see cref="CanLookup(FieldMetadata)"/> with the relation that applies to that row (conditional ones depend on it).</summary>
     public bool CanLookup(FieldMetadata field, TableEntity? row)
         => RelationChecks.RelationFor(field, row is null ? null : EntityTools.Owner(row, field)) is not { } relation || _permissions.Can(relation.Table.ClrType, TablePermission.Read);
 
     /// <summary>
-    /// Renombra una fila (03/12/2026): cambia su clave a <paramref name="newKey"/> (los valores de los campos <c>[Key]</c>, sin
-    /// la empresa) comprobando que nadie la cambió desde <paramref name="version"/>; las filas que la referencian cambian con
-    /// ella. Pasa por <c>OnRename</c> y los eventos de renombrar, no por <c>OnModify</c>. Devuelve la fila con su nueva versión.
+    /// Renames a row: changes its key to <paramref name="newKey"/> (the <c>[Key]</c> field values, without the company),
+    /// checking nobody changed it since <paramref name="version"/>; rows that reference it change with it. Goes through
+    /// <c>OnRename</c> and the rename events, not <c>OnModify</c>. Returns the row with its new version.
     /// </summary>
     public async Task<TableRecord> RenameAsync(TableMetadata table, Guid systemId, uint version, IReadOnlyList<object?> newKey, CancellationToken cancellationToken = default)
     {
@@ -311,10 +312,10 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         return await FindAsync(table, systemId, cancellationToken) ?? throw new PlatformException(T("The row no longer exists. It may have been deleted by someone else."));
     }
 
-    /// <summary>Ordenar o filtrar por un campo calculado cuya tabla origen no se puede leer revelaría el dato: se rechaza.</summary>
+    /// <summary>Sorting or filtering by a computed field whose source table cannot be read would reveal the data, so it is rejected.</summary>
     private void RequireFlowSources(TableMetadata table, ListQuery query)
     {
-        // El buscador lleva sus campos en ValueEnd: se comprueban como los filtros.
+        // Search carries its fields in ValueEnd: they are checked like the filters.
         var searched = query.Filters.Where(f => f.IsSearch).SelectMany(f => (f.ValueEnd?.ToString() ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries));
         foreach (var name in query.Filters.Select(f => f.Property).Concat(searched).Concat(query.Sort.Select(s => s.Property)))
         {
@@ -327,13 +328,13 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
-    /// La fila de la tabla relacionada a la que apunta el valor de un campo con relación, o null si no existe
-    /// (el desplegable de la ficha la muestra; comprobar el valor al guardar lo hace la clave foránea).
+    /// The related table row a relation field's value points to, or null if it does not exist (the card's lookup shows it;
+    /// the foreign key checks the value on save).
     /// </summary>
     public Task<TableEntity?> FindRelatedAsync(FieldMetadata field, object? value, CancellationToken cancellationToken = default)
         => FindRelatedAsync(field, value, null, cancellationToken);
 
-    /// <summary>Como <see cref="FindRelatedAsync(FieldMetadata, object?, CancellationToken)"/> con la relación que vale para la fila <paramref name="row"/>.</summary>
+    /// <summary>Same as <see cref="FindRelatedAsync(FieldMetadata, object?, CancellationToken)"/> with the relation that applies to <paramref name="row"/>.</summary>
     public async Task<TableEntity?> FindRelatedAsync(FieldMetadata field, object? value, TableEntity? row, CancellationToken cancellationToken = default)
     {
         var relation = RelationChecks.RelationFor(field, row is null ? null : EntityTools.Owner(row, field));
@@ -345,22 +346,22 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
-    /// Guarda desde una página: como <see cref="SaveAsync(TableMetadata, TableEntity, uint?, CancellationToken)"/>, pero antes
-    /// comprueba sobre la fila guardada las reglas <c>Editable</c> de la página y de sus campos, para que un cambio que la
-    /// pantalla no permite tampoco entre por otro camino (un borrador forzado en el navegador, la API).
+    /// Saves from a page: like <see cref="SaveAsync(TableMetadata, TableEntity, uint?, CancellationToken)"/>, but first
+    /// checks the page's and its fields' <c>Editable</c> rules against the stored row, so a change the screen does not
+    /// allow cannot come in another way (a draft forced in the browser, the API).
     /// </summary>
     public async Task<TableRecord> SaveAsync(PageMetadata page, TableEntity entity, uint? version, CancellationToken cancellationToken = default)
     {
         if (version is not null && page.HasEditableRules && await FindAsync(page.Table, entity.SystemId, cancellationToken) is { } stored)
         {
-            // Las condiciones por método miran el estado de la página, que viaja con la fila de la pantalla (03/12/2026).
+            // Method-based conditions look at the page state, which travels with the screen's row.
             Pages.PageStateStore.CopyStamp(page, entity, stored.Entity);
             CheckEditable(page, stored.Entity, entity);
         }
         return await SaveAsync(page.Table, entity, version, cancellationToken);
     }
 
-    /// <summary>Lanza si <paramref name="changed"/> cambia algo que las reglas <c>Editable</c> no permiten en <paramref name="stored"/>.</summary>
+    /// <summary>Throws if <paramref name="changed"/> changes something the <c>Editable</c> rules do not allow in <paramref name="stored"/>.</summary>
     public static void CheckEditable(PageMetadata page, TableEntity stored, TableEntity changed)
     {
         var differs = page.Table.AllFields.Where(f => f.IsStored && !f.IsSystem && !Same(f.GetValue(stored), f.GetValue(changed))).ToList();
@@ -377,8 +378,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     private static bool Same(object? a, object? b) => a is byte[] x && b is byte[] y ? x.AsSpan().SequenceEqual(y) : Equals(a, b);
 
     /// <summary>
-    /// Inserta la fila (<paramref name="version"/> null) o la actualiza comprobando que nadie la cambió desde que se leyó;
-    /// si alguien lo hizo, <see cref="DbUpdateConcurrencyException"/>. Devuelve la fila con su nueva versión.
+    /// Inserts the row (<paramref name="version"/> null) or updates it, checking nobody changed it since it was read;
+    /// if someone did, <see cref="DbUpdateConcurrencyException"/>. Returns the row with its new version.
     /// </summary>
     public async Task<TableRecord> SaveAsync(TableMetadata table, TableEntity entity, uint? version, CancellationToken cancellationToken = default)
     {
@@ -394,7 +395,7 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
             if (version is null && entity.SystemId == Guid.Empty && !table.IsVirtual)
                 entity.SystemId = Guid.NewGuid();
             if (version is null) entity.OnInsert(); else entity.OnModify();
-            // Un origen no pasa por EntityHooksInterceptor: las propiedades de campo de la tabla se aplican aquí (12/11/2026).
+            // A source bypasses EntityHooksInterceptor, so the table's field properties are applied here.
             foreach (var rule in table.AllFields.Where(f => f.IsStored && !f.IsSystem && FieldRules.HasRules(f)))
                 rule.SetValue(entity, FieldRules.Apply(rule, rule.GetValue(entity)));
             var fields = table.AllFields.Where(f => !f.IsVariable).ToList();
@@ -402,8 +403,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
             var saved = await RequireSources().WriteAsync(table, operation, entity, cancellationToken);
             if (table.IsVirtual)
             {
-                // Quien guardó sigue editando su objeto: recibe lo que dejó el origen (su SystemId, los campos que calcula),
-                // salvo en los campos que cambió mientras el origen guardaba, que se guardarán después.
+                // The caller keeps editing its object: it receives what the source left (its SystemId, the fields it
+                // computes), except for fields it changed while the source was saving, which are saved later.
                 if (!ReferenceEquals(saved, entity))
                     for (var i = 0; i < fields.Count; i++)
                         if (Same(fields[i].GetValue(entity), sent[i]))
@@ -411,10 +412,10 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
                 entity.SystemId = saved.SystemId;
                 return new TableRecord(entity, VirtualVersion);
             }
-            // Una tabla normal: la fila que dejó el origen, con su versión, para seguir editándola.
+            // A normal table: the row the source left, with its version, to keep editing.
             return await FindAsync(table, saved.SystemId, cancellationToken) ?? throw new PlatformException(T("The row no longer exists. It may have been deleted by someone else."));
         }
-        // Dentro de InTransactionAsync se escribe en su unidad de trabajo, que confirma al final; si no, en una propia.
+        // Inside InTransactionAsync, write in its unit of work, which commits at the end; otherwise in its own.
         var shared = Transaction.Value;
         await using var own = shared is null ? await UnitOfWorkScope.BeginAsync(factory, cancellationToken) : null;
         var scope = shared ?? own!;
@@ -425,14 +426,14 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         }
         else
         {
-            // La fila llega suelta (de la ficha, de la lista o de la API) y se escribe entera; sus valores originales son los de
-            // la base, para que los ganchos y suscriptores tengan el valor anterior (IDataContext.OriginalAsync).
+            // The row arrives detached (from the card, list or API) and is written whole; its original values are the
+            // database's, so hooks and subscribers get the previous value (IDataContext.OriginalAsync).
             entry.State = EntityState.Modified;
             if (await entry.GetDatabaseValuesAsync(cancellationToken) is { } stored)
                 entry.OriginalValues.SetValues(stored);
             entry.Property(Version).OriginalValue = version.Value;
         }
-        // Los ganchos de la tabla corren con los permisos de quien actúa más los indirectos que declara la tabla (03/12/2026).
+        // Table hooks run with the caller's permissions plus the indirect permissions the table declares.
         using var frame = DotFoundry.Data.CodeFrame.Enter(scope.Context, _permissions is AllowAllPermissions ? null : _permissions);
         try
         {
@@ -441,23 +442,23 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violation)
         {
-            // Una clave secundaria única ([Unique], [Index(Unique = true)]), propia o de una extensión de tabla: junto a su primer campo.
+            // A unique secondary key ([Unique], [Index(Unique = true)]), own or from a table extension: shown on its first field.
             if (UniqueIndex(table, violation.ConstraintName) is { } index)
                 throw UniqueViolation(index, entity);
-            // La clave primaria repetida: el mensaje de PostgreSQL no dice nada útil al usuario (y oculta el detalle).
+            // Duplicate primary key: PostgreSQL's message is useless to the user (and hides the details).
             var key = string.Join(" · ", table.BusinessKey.Select(k => k.GetValue(entity)));
             throw new PlatformException(T("{0} '{1}' already exists.", table.Caption, key));
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.StringDataRightTruncation })
         {
-            // Red final (12/11/2026): un texto más largo que su columna que esquivó FieldRules (una columna más corta que su
-            // [MaxLength], un valor escrito por SQL). PostgreSQL no dice qué columna: se busca el texto que no cabe.
+            // Safety net: a text longer than its column that slipped past FieldRules (a column shorter than its
+            // [MaxLength], a value written via SQL). PostgreSQL does not say which column, so look for the text that does not fit.
             throw TooLong(table, entity);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } violation)
         {
-            // La clave foránea de una relación: el valor no existe en la tabla relacionada. Se muestra junto al campo.
-            // También las de los campos de sus extensiones de tabla (la clave foránea es de la tabla compañera).
+            // A relation's foreign key: the value does not exist in the related table. Shown on the field.
+            // Also covers fields from its table extensions (the foreign key belongs to the companion table).
             var field = table.AllFields.FirstOrDefault(f => f.Relation?.ConstraintName == violation.ConstraintName);
             if (field is null) throw;
             var value = field.GetValue(entity);
@@ -471,8 +472,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
-    /// El error de PostgreSQL 22001 (texto demasiado largo) traducido: en el primer campo de texto cuyo valor supera su
-    /// <c>[MaxLength]</c>, con el mensaje de la regla; si ninguno lo supera, un error legible de la tabla.
+    /// PostgreSQL error 22001 (value too long) translated: on the first text field whose value exceeds its
+    /// <c>[MaxLength]</c>, with the rule's message; if none does, a readable table error.
     /// </summary>
     public static PlatformException TooLong(TableMetadata table, TableEntity entity)
     {
@@ -482,11 +483,11 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         return new PlatformException(T("A text value is too long for its field in {0}.", table.Caption));
     }
 
-    /// <summary>La clave secundaria única de la tabla o de sus extensiones con ese nombre de índice, o null.</summary>
+    /// <summary>The unique secondary key of the table or its extensions with that index name, or null.</summary>
     public static IndexMetadata? UniqueIndex(TableMetadata table, string? name)
         => name is null ? null : table.Indexes.Concat(table.Extensions.SelectMany(e => e.Indexes)).FirstOrDefault(i => i.Unique && i.Name == name);
 
-    /// <summary>El error de una clave secundaria repetida, en su primer campo: «Ya hay un Documento con External Id 'X'».</summary>
+    /// <summary>The error for a duplicate secondary key, on its first field: "There is already a document with External Id 'X'".</summary>
     public static FieldValidationException UniqueViolation(IndexMetadata index, TableEntity entity)
     {
         var table = index.Fields[0].Owner.Extends ?? index.Fields[0].Owner;
@@ -496,12 +497,12 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
-    /// Cuántas filas borra como mucho una operación masiva: pasan por sus ganchos en una sola transacción, así que más
-    /// serían memoria y bloqueos largos; por encima se rechaza con <c>DF0384</c> (03/12/2026).
+    /// Maximum rows a bulk operation deletes: they go through their hooks in a single transaction, so more would mean
+    /// memory and long locks; above it, it is rejected with <c>DF0384</c>.
     /// </summary>
     public const int MaxBulkRows = 10_000;
 
-    /// <summary>Borra las filas que cumplen los filtros (toda la selección, también la que no está en pantalla), pasando por <c>OnDelete</c>.</summary>
+    /// <summary>Deletes the rows matching the filters (the whole selection, including rows not on screen), going through <c>OnDelete</c>.</summary>
     public async Task<int> DeleteAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, CancellationToken cancellationToken = default)
     {
         using var me = Me();
@@ -527,13 +528,13 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
             }
             return targets.Count;
         }
-        // Dentro de InTransactionAsync (un grupo atómico de $batch) se borra en su unidad de trabajo; si no, en una propia.
+        // Inside InTransactionAsync (an atomic $batch group), delete in its unit of work; otherwise in its own.
         var shared = Transaction.Value;
         await using var own = shared is null ? await UnitOfWorkScope.BeginAsync(factory, cancellationToken) : null;
         var scope = shared ?? own!;
         var rows = await TableQuery.ToListAsync(TableQuery.Where(scope.Context.Query(table), table, filters, time.GetUtcNow(), scope.Context.Query), MaxBulkRows, cancellationToken);
         scope.Context.RemoveRange(rows);
-        // Los ganchos de la tabla corren con los permisos de quien actúa más los indirectos que declara la tabla (03/12/2026).
+        // Table hooks run with the caller's permissions plus the indirect permissions the table declares.
         using var frame = DotFoundry.Data.CodeFrame.Enter(scope.Context, _permissions is AllowAllPermissions ? null : _permissions);
         try
         {
@@ -542,8 +543,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation } violation)
         {
-            // PostgreSQL 18 informa de una clave ON DELETE RESTRICT con 23001 (restrict_violation); hasta la 17, con 23503.
-            // Una relación con OnDelete = Restrict: alguna fila de otra tabla sigue apuntando a una de las que se borran.
+            // PostgreSQL 18 reports an ON DELETE RESTRICT key with 23001 (restrict_violation); up to 17, with 23503.
+            // A relation with OnDelete = Restrict: some row in another table still points to one being deleted.
             var referencing = scope.Context.Metadata.Tables.SelectMany(t => t.Relations.Select(f => (Table: t, Field: f)))
                 .FirstOrDefault(r => r.Field.Relation!.ConstraintName == violation.ConstraintName);
             if (referencing.Field is null) throw;
@@ -558,11 +559,11 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         return rows.Count;
     }
 
-    /// <summary>Borra las filas con esos <c>SystemId</c>.</summary>
+    /// <summary>Deletes the rows with those <c>SystemId</c> values.</summary>
     public Task<int> DeleteAsync(TableMetadata table, IReadOnlyCollection<Guid> systemIds, CancellationToken cancellationToken = default)
         => systemIds.Count == 0 ? Task.FromResult(0) : DeleteAsync(table, [BySystemId(table, systemIds)], cancellationToken);
 
-    /// <summary>Filtro «SystemId es uno de estos».</summary>
+    /// <summary>Filter "SystemId is one of these".</summary>
     public static ListFilter BySystemId(TableMetadata table, IEnumerable<Guid> systemIds)
         => TableQuery.AnyOf(table.Field(nameof(TableEntity.SystemId)), systemIds.Cast<object>());
 }

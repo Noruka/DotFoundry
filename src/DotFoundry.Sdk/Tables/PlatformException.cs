@@ -1,9 +1,9 @@
 namespace DotFoundry.Tables;
 
-/// <summary>Error de negocio que la UI muestra al usuario sin registro de excepción.</summary>
+/// <summary>Business error that the UI shows to the user without logging an exception.</summary>
 public class PlatformException(string message) : Exception(message);
 
-/// <summary>Valor rechazado por <see cref="TableEntity.OnValidate"/>; la UI lo pinta junto al campo.</summary>
+/// <summary>Value rejected by <see cref="TableEntity.OnValidate"/>; the UI shows it next to the field.</summary>
 public sealed class FieldValidationException(string fieldName, string message) : PlatformException(message)
 {
     public string FieldName { get; } = fieldName;

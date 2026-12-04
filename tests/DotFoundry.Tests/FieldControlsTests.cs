@@ -5,7 +5,9 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Los controles de Blueprint por campo: el que toca por tipo, los que admite cada tipo y los errores DF0040/DF0041.</summary>
+/// <summary>
+/// Blueprint controls per field: the default by type, the ones each type allows, and errors DF0040/DF0041.
+/// </summary>
 public class FieldControlsTests
 {
     private static readonly MetadataModel Model = MetadataCompiler.Compile(typeof(Customer).Assembly);
@@ -59,7 +61,7 @@ public class FieldControlsTests
         => Assert.Equal(accepted, FieldControls.Accepts(control, type));
 
     [Fact]
-    public void Control_that_does_not_fit_the_type_is_WK0040()
+    public void Control_that_does_not_fit_the_type_is_DF0040()
     {
         var assembly = DynamicAssembly.Compile("t.ctl1", """
             [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("stars")] public int Stars { get; set; } }
@@ -72,15 +74,15 @@ public class FieldControlsTests
     }
 
     [Fact]
-    public void Bad_range_mask_or_style_is_WK0041()
+    public void Bad_range_mask_or_style_is_DF0041()
     {
         var assembly = DynamicAssembly.Compile("t.ctl2", """
             [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("qty")] public int Qty { get; set; } [Field("code")] public string? Code { get; set; } }
             public class ThingList : ListPage<Thing> { protected override void Build(ListBuilder<Thing> list) {
                 list.Column(t => t.Qty).Control(FieldControl.Stepper).Range(10, 1);          // Min > Max
-                list.Column(t => t.No).Range(0, 10);                                           // Range en un texto
-                list.Column(t => t.Code).Control(FieldControl.Masked);                         // Masked sin Mask
-                list.Column(t => t.Qty).Control(FieldControl.Rating).Style(FieldStyle.Strong); // Style en un control que no es Badge
+                list.Column(t => t.No).Range(0, 10);                                           // Range on a text
+                list.Column(t => t.Code).Control(FieldControl.Masked);                         // Masked without Mask
+                list.Column(t => t.Qty).Control(FieldControl.Rating).Style(FieldStyle.Strong); // Style on a non-Badge control
             } }
             """);
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors;

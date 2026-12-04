@@ -1,7 +1,7 @@
-// Una galería NuGet v3 mínima para los recorridos (03/12/2026): sirve los .nupkg de una carpeta con índice de servicios,
-// búsqueda, registro (con las dependencias de cada nuspec) y descarga. Con FEED_PASSWORD pide autenticación básica, como
-// un feed privado de Azure DevOps con un token.
-//   node fake-feed.mjs <carpeta> [puerto]        FEED_PASSWORD=secreto node fake-feed.mjs pkgs 8098
+// Minimal NuGet v3 feed for the walkthroughs: serves the .nupkg files of a folder with a service index, search,
+// registration (with each nuspec's dependencies) and download. With FEED_PASSWORD it requires basic authentication, like
+// a private Azure DevOps feed with a token.
+//   node fake-feed.mjs <folder> [port]        FEED_PASSWORD=feed-secret node fake-feed.mjs pkgs 8098
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -12,7 +12,7 @@ const port = Number(process.argv[3] ?? 8098);
 const password = process.env.FEED_PASSWORD;
 const base = `http://localhost:${port}`;
 
-// Lee la carpeta en cada petición: publicar una versión nueva es copiar su .nupkg.
+// Reads the folder on every request, so publishing a new version is just copying its .nupkg.
 function packages() {
   return readdirSync(folder).filter(f => f.endsWith('.nupkg')).map(file => {
     const nuspec = execFileSync('unzip', ['-p', join(folder, file), '*.nuspec'], { encoding: 'utf8' });

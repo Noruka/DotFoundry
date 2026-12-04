@@ -1,9 +1,9 @@
 @using DotFoundry.UI.Pages
 @*
-    Las opciones de una acción que las recibe (una fila de una tabla virtual):
-    se abre con DialogService antes de ejecutarla, con un editor por campo (sus lookups, su OnValidate y sus
-    suscriptores, como en la ficha). Aceptar ejecuta la acción desde aquí: si falla, el error se queda en el diálogo con lo
-    escrito, y si va bien se cierra con el resultado. Cancelar no ejecuta nada.
+    The options of an action that takes them (a row of a virtual table): opened with DialogService before running it,
+    with one editor per field (its lookups, OnValidate and subscribers, as on the card). Accept runs the action from
+    here: on failure the error stays in the dialog with the input, and on success it closes with the result. Cancel
+    runs nothing.
 *@
 <div class="flex flex-col gap-4" data-action-options="@Action">
     @foreach (var field in Fields)
@@ -26,19 +26,21 @@
 @code {
     [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
 
-    /// <summary>El nombre de la acción (para los recorridos e2e).</summary>
+    /// <summary>The action name (for e2e walkthroughs).</summary>
     [Parameter] public string? Action { get; set; }
 
-    /// <summary>El texto del botón que ejecuta: el caption de la acción.</summary>
+    /// <summary>The text of the run button: the action's caption.</summary>
     [Parameter] public string Caption { get; set; } = "";
 
-    /// <summary>La tabla virtual de las opciones.</summary>
+    /// <summary>The options' virtual table.</summary>
     [Parameter, EditorRequired] public TableMetadata Table { get; set; } = null!;
 
-    /// <summary>Las opciones que se editan, con sus valores por defecto.</summary>
+    /// <summary>The options being edited, with their default values.</summary>
     [Parameter, EditorRequired] public TableEntity Options { get; set; } = null!;
 
-    /// <summary>Ejecuta la acción con las opciones: devuelve el error que mostrar, o null si fue bien (y el diálogo se cierra).</summary>
+    /// <summary>
+    /// Runs the action with the options: returns the error to show, or null on success (and the dialog closes).
+    /// </summary>
     [Parameter, EditorRequired] public Func<TableEntity, Task<string?>> Submit { get; set; } = null!;
 
     private readonly Dictionary<string, string> _errors = [];
@@ -46,7 +48,7 @@
     private bool _running;
     private int _changing;
 
-    /// <summary>Los campos que el usuario rellena: los declarados, sin los de sistema ni los obsoletos.</summary>
+    /// <summary>The fields the user fills in: the declared ones, without system or obsolete fields.</summary>
     private IEnumerable<FieldMetadata> Fields => Table.Fields.Where(f => !f.IsSystem && f.Obsolete is null);
 
     private static PageFieldLayout LayoutOf(FieldMetadata field) => new(field.Property, null, FieldControl.Default, null, null, ReadOnly: false);
@@ -54,7 +56,7 @@
     private void Validated(FieldMetadata field, string? error)
     {
         _changing = Math.Max(0, _changing - 1);
-        _error = null; // el error de la acción era por lo que había antes del cambio
+        _error = null; // the action's error referred to the values before this change
         if (error is null) _errors.Remove(field.Key);
         else _errors[field.Key] = error;
     }

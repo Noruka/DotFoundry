@@ -11,8 +11,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Personalización de páginas (13/11/2026): orden, ocultos y anchos sobre lo que declara el código, la del perfil con la
-/// del usuario encima, lo bloqueado que no se oculta, DF0321 y los favoritos y recientes del buscador.
+/// Page personalization: order, hidden fields and widths on top of what the code declares, the profile's with the
+/// user's on top, locked fields that cannot be hidden, DF0321, and the search's favorites and recent pages.
 /// </summary>
 public class PersonalizationTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -56,16 +56,16 @@ public class PersonalizationTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.pers.order", Source));
         var list = Page(model, "Gadgets");
         Assert.Equal(["No", "Name", "Color", "Weight", "Price"], PersonalizedLayout.Columns(list, PagePersonalization.Empty).Select(c => c.Key));
-        // Hidden() del código: oculta, pero se puede mostrar.
+        // Hidden() from code: hides, but it can be shown.
         Assert.True(PersonalizedLayout.Columns(list, PagePersonalization.Empty).Single(c => c.Key == "Weight").Hidden);
 
-        // Guardado antes de que existieran Color y Price, con una clave que ya no existe.
+        // Saved before Color and Price existed, with a key that no longer exists.
         var saved = new PagePersonalization
         {
             Columns = [new("Name", Width: "240px"), new("Gone"), new("No"), new("Weight", Hidden: false)],
         };
         var columns = PersonalizedLayout.Columns(list, saved);
-        // Color va detrás de Name (su anterior en el código) y Price detrás de Weight.
+        // Color goes after Name (its predecessor in code) and Price after Weight.
         Assert.Equal(["Name", "Color", "No", "Weight", "Price"], columns.Select(c => c.Key));
         Assert.Equal("240px", columns[0].Width);
         Assert.False(columns.Single(c => c.Key == "Weight").Hidden);
@@ -101,7 +101,7 @@ public class PersonalizationTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Equal(["Price"], groups[0].Fields.Select(f => f.Property.Name));
         Assert.Equal(["Color", "No", "Name"], groups[1].Fields.Select(f => f.Property.Name));
 
-        // Un grupo oculto no se pinta.
+        // A hidden group is not rendered.
         Assert.Equal(["General"], PersonalizedLayout.VisibleGroups(card, new PagePersonalization { Groups = [new("Details", Hidden: true)] }).Select(g => g.Caption));
     }
 
@@ -142,7 +142,7 @@ public class PersonalizationTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var user = Guid.NewGuid();
         await using (var context = pg.CreateContext(model))
         {
-            // Sin tocar lo de otras pruebas: un perfil propio asignado al usuario y las filas de esta página.
+            // Without touching other tests' data: a dedicated profile assigned to the user and this page's rows.
             if (!await context.Set<Profile>().AnyAsync(p => p.Code == "PERS-SALES"))
                 context.Add(new Profile { Code = "PERS-SALES", Caption = "Sales", RoleCenter = "Home" });
             context.Add(new UserProfile { UserId = user, ProfileCode = "PERS-SALES" });
@@ -162,17 +162,17 @@ public class PersonalizationTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Equal("300px", loaded.Columns.Single().Width);
         Assert.True(loaded.FactBoxes.Single().Hidden);
 
-        // Restaurar el del usuario deja el del perfil.
+        // Restoring the user's personalization leaves the profile's.
         await service.SaveAsync(list, PersonalizationScope.User, user.ToString(), PagePersonalization.Empty);
         Assert.Equal("Color", (await service.LoadAsync(list, user)).Columns.Single().Key);
         Assert.True((await service.ReadAsync(list, PersonalizationScope.User, user.ToString())).IsEmpty);
 
-        // Personalizar un perfil exige poder modificar la tabla.
+        // Personalizing a profile requires permission to modify the table.
         var denied = new PersonalizationService(factory, new DenyTables(typeof(PagePersonalizationEntry)));
         Assert.False(denied.CanPersonalizeProfiles);
         await Assert.ThrowsAsync<DotFoundry.Security.PermissionDeniedException>(() => denied.SaveAsync(list, PersonalizationScope.Profile, "PERS-SALES", PagePersonalization.Empty));
 
-        // Favoritos y recientes.
+        // Favorites and recent pages.
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 13, 9, 0, 0, TimeSpan.Zero));
         var bookmarks = new PageBookmarkService(factory, clock);
         await bookmarks.TouchAsync(user, "A");
@@ -193,7 +193,7 @@ public class PersonalizationTests(PostgresFixture pg) : IClassFixture<PostgresFi
     }
 }
 
-/// <summary>Páginas incrustadas (13/11/2026): solo una ficha o un diagrama, nunca de configuración (DF0326).</summary>
+/// <summary>Embedded pages: only a card or a diagram, never a setup page (DF0326).</summary>
 public class EmbeddedPageCompilerTests
 {
     [Theory]

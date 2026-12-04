@@ -2,7 +2,7 @@ using DotFoundry.UI.Shared;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Las secciones de la barra de acciones: separador solo entre dos secciones visibles, nunca delante de la primera.</summary>
+/// <summary>Action bar sections: a separator only between two visible sections, never before the first one.</summary>
 public class ActionBarTests
 {
     private static readonly object Filters = new(), New = new(), Selection = new(), Promoted = new(), Menus = new(), Back = new();
@@ -24,7 +24,7 @@ public class ActionBarTests
     [Fact]
     public void Hidden_sections_neither_show_a_separator_nor_count_for_the_ones_after_them()
     {
-        // Un lector sin permiso de insertar ni borrar, en una subpágina sin panel de filtros: solo quedan las acciones.
+        // A reader without insert or delete permission, on a subpage without a filter pane: only the actions remain.
         var sections = new ActionBarSections();
         sections.Add(Filters, visible: false);
         sections.Add(New, visible: false);
@@ -47,11 +47,11 @@ public class ActionBarTests
         sections.Add(Promoted, visible: true);
         Assert.True(sections.NeedsSeparator(Promoted));
 
-        // Sin permiso de insertar, las promocionadas pasan a ser la primera sección.
+        // Without insert permission, the promoted actions become the first section.
         Assert.True(sections.Set(New, visible: false));
         Assert.False(sections.NeedsSeparator(Promoted));
 
-        // Volver a poner lo mismo no es un cambio; recuperar la visibilidad sí.
+        // Setting the same value again is not a change; restoring visibility is.
         Assert.False(sections.Set(New, visible: false));
         Assert.True(sections.Set(New, visible: true));
         Assert.True(sections.NeedsSeparator(Promoted));
@@ -60,7 +60,7 @@ public class ActionBarTests
     [Fact]
     public void A_child_component_registered_late_takes_its_declared_position()
     {
-        // La ficha registra Save, Delete y Back antes de que PageActions (asíncrono) registre sus dos secciones.
+        // The card registers Save, Delete and Back before PageActions (async) registers its two sections.
         var sections = new ActionBarSections();
         sections.Add(New, visible: false, position: 10);
         sections.Add(Selection, visible: false, position: 20);
@@ -72,7 +72,7 @@ public class ActionBarTests
         Assert.True(sections.NeedsSeparator(Menus));
         Assert.True(sections.NeedsSeparator(Back));
 
-        // Cambiar la posición reordena; a igual posición manda el orden de registro.
+        // Changing the position reorders; at equal position, registration order wins.
         Assert.True(sections.Set(Back, visible: true, position: 5));
         Assert.False(sections.NeedsSeparator(Back));
         Assert.True(sections.NeedsSeparator(Promoted));
@@ -88,11 +88,11 @@ public class ActionBarTests
         sections.Add(Back, visible: true);
         Assert.False(sections.NeedsSeparator(Back));
 
-        // Una sección no registrada se registra al fijarle la visibilidad, al final del orden.
+        // An unregistered section is registered when its visibility is set, at the end of the order.
         Assert.True(sections.Set(Menus, visible: true));
         Assert.True(sections.NeedsSeparator(Menus));
 
-        // Al quitar la que iba delante, la siguiente deja de llevar separador.
+        // When the preceding section is removed, the next one loses its separator.
         Assert.True(sections.Remove(Back));
         Assert.False(sections.Remove(Back));
         Assert.False(sections.NeedsSeparator(Menus));

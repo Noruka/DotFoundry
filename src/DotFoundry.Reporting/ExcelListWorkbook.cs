@@ -7,13 +7,13 @@ using static DotFoundry.Globalization.Translations;
 namespace DotFoundry.Reporting;
 
 /// <summary>
-/// Los libros de Excel de las listas con ClosedXML (20/11/2026): una hoja con la vista (celdas con su tipo, cabecera en
-/// negrita, autofiltro, primera fila fija) y una hoja oculta <c>_dotfoundry</c> con la tabla, la página y el campo de cada columna,
-/// para que el archivo exportado sirva de plantilla de importación aunque cambien los captions o el idioma.
+/// List Excel workbooks with ClosedXML: one sheet with the view (typed cells, bold header, autofilter, frozen first row)
+/// and a hidden <c>_dotfoundry</c> sheet with each column's table, page and field, so the exported file works as an
+/// import template even if captions or the language change.
 /// </summary>
 public sealed class ExcelListWorkbook : IExcelWorkbook
 {
-    /// <summary>La hoja oculta con lo que dice de dónde sale cada columna.</summary>
+    /// <summary>The hidden sheet that records where each column comes from.</summary>
     public const string MetadataSheet = "_dotfoundry";
 
     private const int MaxWidth = 60;
@@ -95,7 +95,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
         {
             table = Blank(meta.Cell(1, 2).GetString());
             page = Blank(meta.Cell(2, 2).GetString());
-            // Cada columna por su cabecera al exportar: si el usuario movió o quitó columnas, se empareja igual.
+            // Columns are matched by their export header, so it still works if the user moved or removed columns.
             var fields = new Dictionary<string, string>(StringComparer.Ordinal);
             for (var r = 6; !meta.Cell(r, 1).IsEmpty(); r++)
                 fields.TryAdd(meta.Cell(r, 1).GetString(), meta.Cell(r, 2).GetString());
@@ -119,7 +119,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
         using var workbook = Open(content);
         var data = DataSheet(workbook);
         var last = data.LastColumnUsed()?.ColumnNumber() ?? 0;
-        // Una importación anterior ya dejó su columna «Error»: se reutiliza.
+        // A previous import already added its "Error" column: reuse it.
         var column = last > 0 && data.Cell(1, last).GetString() == T("Error") ? last : last + 1;
         data.Cell(1, column).Value = T("Error");
         data.Cell(1, column).Style.Font.Bold = true;
@@ -151,7 +151,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
         }
     }
 
-    /// <summary>La hoja de los datos: la primera visible que no es <c>_dotfoundry</c>.</summary>
+    /// <summary>The data sheet: the first visible one that is not <c>_dotfoundry</c>.</summary>
     private static IXLWorksheet DataSheet(XLWorkbook workbook)
         => workbook.Worksheets.FirstOrDefault(w => w.Name != MetadataSheet && w.Visibility == XLWorksheetVisibility.Visible)
             ?? throw new PlatformException(T("The workbook has no sheet with data."));
@@ -215,7 +215,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
 
     private static string? Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
-    /// <summary>Un nombre de hoja válido: 31 caracteres, sin <c>[ ] : * ? / \</c>.</summary>
+    /// <summary>A valid sheet name: 31 characters, without <c>[ ] : * ? / \</c>.</summary>
     private static string SheetName(string name)
     {
         var clean = new string([.. name.Select(c => "[]:*?/\\".Contains(c) ? ' ' : c)]).Trim();

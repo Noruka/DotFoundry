@@ -5,43 +5,44 @@ using System.Reflection.PortableExecutable;
 
 namespace DotFoundry.Runtime.Extensions;
 
-/// <summary>Un problema que encuentra <see cref="AssemblyInspector"/> en un ensamblado de un paquete.</summary>
+/// <summary>A problem <see cref="AssemblyInspector"/> finds in a package assembly.</summary>
 public sealed record AssemblyFinding(string Code, string Assembly, string Message)
 {
     public override string ToString() => $"{Code} {Assembly}: {Message}";
 }
 
 /// <summary>
-/// Lee los metadatos de los ensamblados de un paquete <b>sin cargarlos</b> (03/12/2026, auditoría S-01 e informe de solidez,
-/// hallazgos 6 y 7), así que ningún código del paquete corre antes de pasar por aquí. Hace dos comprobaciones:
+/// Reads the metadata of a package's assemblies <b>without loading them</b>, so no package code runs before passing
+/// through here. Performs two checks:
 /// <list type="number">
-/// <item><b>API prohibidas</b> (<c>DF0121</c>): una extensión solo habla con la plataforma por <c>DotFoundry.Sdk</c>. No puede
-/// referenciar los ensamblados internos (<c>DotFoundry.*</c> salvo el SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict,
-/// la configuración del host) ni usar archivos, procesos, variables de entorno, sockets, carga de ensamblados, reflexión que
-/// invoca, emisión de código, código nativo o código no verificable. Es una red de seguridad para el código del propio
-/// equipo, no una caja de arena: la frontera de verdad es que solo el superadministrador instala paquetes.</item>
-/// <item><b>Referencias rotas</b> (<c>DF0122</c>): cada tipo y cada miembro que el paquete usa de <c>DotFoundry.Sdk</c> o de otra
-/// extensión existe, con la misma firma, en lo que habrá instalado. .NET solo lo comprueba al ejecutar el método, y un cambio
-/// incompatible en una extensión base pasaba la validación y fallaba después con <c>MissingMethodException</c>.</item>
+/// <item><b>Forbidden APIs</b> (<c>DF0121</c>): an extension talks to the platform only through <c>DotFoundry.Sdk</c>. It
+/// cannot reference internal assemblies (<c>DotFoundry.*</c> except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire,
+/// OpenIddict, host configuration) or use files, processes, environment variables, sockets, assembly loading, invoking
+/// reflection, code emission, native code or unverifiable code. It is a safety net for the team's own code, not a
+/// sandbox: the real boundary is that only the super administrator installs packages.</item>
+/// <item><b>Broken references</b> (<c>DF0122</c>): every type and member the package uses from <c>DotFoundry.Sdk</c> or
+/// another extension exists, with the same signature, in what will be installed. .NET only checks this when the method
+/// runs, so an incompatible change in a base extension would otherwise pass validation and fail later with
+/// <c>MissingMethodException</c>.</item>
 /// </list>
 /// </summary>
 public static class AssemblyInspector
 {
-    /// <summary>Ensamblados del host que una extensión no puede referenciar (prefijos de nombre simple).</summary>
+    /// <summary>Host assemblies an extension cannot reference (simple name prefixes).</summary>
     private static readonly string[] ForbiddenAssemblies =
     [
         "DotFoundry.", "Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore", "Hangfire", "OpenIddict",
         "Microsoft.Extensions.Configuration", "Microsoft.Extensions.Http", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Options", "Dynasoft.",
         "System.Runtime.Loader", "System.Reflection.Emit", "System.Diagnostics.Process", "System.Net.Sockets", "System.IO.Pipes",
         "System.IO.MemoryMappedFiles", "System.IO.FileSystem.Watcher",
-        // dynamic: el enlazador de C# llama por reflexión a lo que sea.
+        // dynamic: the C# binder calls anything through reflection.
         "Microsoft.CSharp",
     ];
 
-    /// <summary>Ensamblados de la plataforma que sí se pueden referenciar aunque empiecen como uno prohibido.</summary>
+    /// <summary>Platform assemblies that may be referenced even though they match a forbidden prefix.</summary>
     private static readonly string[] AllowedAssemblies = ["DotFoundry.Sdk"];
 
-    /// <summary>Tipos prohibidos enteros (nombre completo).</summary>
+    /// <summary>Entirely forbidden types (full name).</summary>
     private static readonly HashSet<string> ForbiddenTypes = new(StringComparer.Ordinal)
     {
         "System.IO.File", "System.IO.FileInfo", "System.IO.Directory", "System.IO.DirectoryInfo", "System.IO.FileSystemInfo",
@@ -55,7 +56,7 @@ public static class AssemblyInspector
         "System.Reflection.Emit.DynamicMethod", "System.Reflection.Emit.AssemblyBuilder", "System.Reflection.Emit.ILGenerator",
     };
 
-    /// <summary>Miembros prohibidos de tipos que sí se pueden usar (tipo, nombres de miembro).</summary>
+    /// <summary>Forbidden members of otherwise allowed types (type, member names).</summary>
     private static readonly Dictionary<string, HashSet<string>> ForbiddenMembers = new(StringComparer.Ordinal)
     {
         ["System.Reflection.Assembly"] = ["Load", "LoadFrom", "LoadFile", "UnsafeLoadFrom", "LoadWithPartialName", "ReflectionOnlyLoad", "ReflectionOnlyLoadFrom", "GetEntryAssembly", "CreateInstance"],
@@ -69,28 +70,28 @@ public static class AssemblyInspector
         ["System.Activator"] = ["CreateInstance", "CreateInstanceFrom"],
         ["System.Linq.Expressions.LambdaExpression"] = ["Compile"],
         ["System.Linq.Expressions.Expression`1"] = ["Compile"],
-        // Las llamadas salientes van por IOutboundHttp (03/12/2026): ni HttpClient ni manejadores propios.
+        // Outbound calls go through IOutboundHttp: no HttpClient or custom handlers.
         ["System.Net.Http.HttpClient"] = [".ctor"],
         ["System.Net.Http.HttpClientHandler"] = [".ctor"],
         ["System.IO.StreamReader"] = [".ctor:string"],
         ["System.IO.StreamWriter"] = [".ctor:string"],
         ["System.GC"] = ["AllocateUninitializedArray"],
-        // El compilador usa Unsafe.As/Add/AsRef para los arrays en línea de las expresiones de colección: solo eso se admite.
+        // The compiler uses Unsafe.As/Add/AsRef for inline arrays in collection expressions: only those are allowed.
         ["System.Runtime.CompilerServices.Unsafe"] = ["Read", "Write", "ReadUnaligned", "WriteUnaligned", "Copy", "CopyBlock", "CopyBlockUnaligned", "InitBlock",
             "InitBlockUnaligned", "AsPointer", "Unbox", "SkipInit", "Subtract", "ByteOffset", "AddByteOffset", "SubtractByteOffset", "NullRef", "BitCast"],
         ["System.Runtime.CompilerServices.RuntimeHelpers"] = ["GetUninitializedObject", "PrepareMethod", "PrepareDelegate", "RunClassConstructor", "RunModuleConstructor", "GetObjectValue"],
     };
 
-    /// <summary>Lo único de <c>System.Environment</c> que una extensión puede usar.</summary>
+    /// <summary>The only parts of <c>System.Environment</c> an extension may use.</summary>
     private static readonly HashSet<string> AllowedEnvironment = new(StringComparer.Ordinal)
     {
         "get_NewLine", "get_TickCount", "get_TickCount64", "get_ProcessorCount", "get_CurrentManagedThreadId", "get_StackTrace",
     };
 
     /// <summary>
-    /// Comprueba los ensamblados de un paquete (nombre simple → bytes). <paramref name="checkAgainst"/> son los ensamblados
-    /// contra los que se resuelven las referencias de <c>DotFoundry.Sdk</c> y de otras extensiones (por nombre simple); sin él
-    /// solo se buscan API prohibidas. <paramref name="shared"/> dice si un nombre lo resuelve el host (y no se inspecciona).
+    /// Checks a package's assemblies (simple name → bytes). <paramref name="checkAgainst"/> are the assemblies that
+    /// references to <c>DotFoundry.Sdk</c> and other extensions resolve against (by simple name); without it only forbidden
+    /// APIs are checked. <paramref name="shared"/> says whether the host resolves a name (and it is not inspected).
     /// </summary>
     public static IReadOnlyList<AssemblyFinding> Inspect(IReadOnlyDictionary<string, byte[]> assemblies, IReadOnlyDictionary<string, Assembly>? checkAgainst = null,
         Func<string, bool>? shared = null)
@@ -128,19 +129,19 @@ public static class AssemblyInspector
                 findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name, message));
         }
 
-        // Ensamblados referenciados.
+        // Referenced assemblies.
         foreach (var handle in reader.AssemblyReferences)
         {
             var reference = reader.GetString(reader.GetAssemblyReference(handle).Name);
             if (own.Contains(reference) || AllowedAssemblies.Contains(reference, StringComparer.OrdinalIgnoreCase))
                 continue;
             if (checkAgainst?.ContainsKey(reference) == true)
-                continue; // otra extensión del entorno
+                continue; // another extension in the environment
             if (ForbiddenAssemblies.FirstOrDefault(p => reference.StartsWith(p, StringComparison.OrdinalIgnoreCase)) is { } prefix)
                 Forbid($"It references {reference}, which belongs to the platform internals; an extension only talks to the platform through DotFoundry.Sdk.");
         }
 
-        // Código nativo y no verificable.
+        // Native and unverifiable code.
         foreach (var handle in reader.MethodDefinitions)
         {
             var method = reader.GetMethodDefinition(handle);
@@ -159,7 +160,7 @@ public static class AssemblyInspector
                 Forbid("It declares IgnoresAccessChecksToAttribute to reach internal members of other assemblies.");
         }
 
-        // Tipos referenciados.
+        // Referenced types.
         foreach (var handle in reader.TypeReferences)
         {
             var full = FullName(reader, handle);
@@ -167,7 +168,7 @@ public static class AssemblyInspector
                 Forbid($"It uses {full}.");
         }
 
-        // Miembros referenciados.
+        // Referenced members.
         foreach (var handle in reader.MemberReferences)
         {
             var member = reader.GetMemberReference(handle);
@@ -178,7 +179,7 @@ public static class AssemblyInspector
                 Forbid($"It uses System.Environment.{memberName} (environment variables, process exit and the like).");
             else if (ForbiddenMembers.TryGetValue(parent, out var members))
             {
-                // new T() se compila como Activator.CreateInstance<T>(): la versión genérica sí vale.
+                // new T() compiles to Activator.CreateInstance<T>(): the generic version is allowed.
                 if (parent == "System.Activator" && GenericArity(reader, member) > 0)
                     continue;
                 if (members.Contains(memberName))
@@ -192,7 +193,7 @@ public static class AssemblyInspector
             CheckReferences(name, reader, checkAgainst, findings);
     }
 
-    // ---- Referencias rotas (DF0122) ----
+    // ---- Broken references (DF0122) ----
 
     private static void CheckReferences(string name, MetadataReader reader, IReadOnlyDictionary<string, Assembly> targets, List<AssemblyFinding> findings)
     {
@@ -285,12 +286,12 @@ public static class AssemblyInspector
         var blob = reader.GetBlobReader(reader.GetTypeSpecification(handle).Signature);
         if (blob.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance)
             return null;
-        blob.ReadSignatureTypeCode(); // class o valuetype
+        blob.ReadSignatureTypeCode(); // class or valuetype
         var inner = blob.ReadTypeHandle();
         return inner.Kind == HandleKind.TypeReference ? resolve((TypeReferenceHandle)inner) : null;
     }
 
-    // ---- Utilidades de metadatos ----
+    // ---- Metadata helpers ----
 
     private static string FullName(MetadataReader reader, TypeReferenceHandle handle)
     {
@@ -343,8 +344,8 @@ public static class AssemblyInspector
     }
 
     /// <summary>
-    /// Nombres de tipo de una firma de metadatos, escritos igual que <see cref="Of(Type)"/> los escribe para un tipo de
-    /// reflexión, para comparar firmas sin cargar el paquete.
+    /// Type names of a metadata signature, written the same way <see cref="Of(Type)"/> writes them for a reflection type,
+    /// so signatures can be compared without loading the package.
     /// </summary>
     private sealed class SignatureNames(MetadataReader reader) : ISignatureTypeProvider<string, object?>
     {
@@ -399,7 +400,7 @@ public static class AssemblyInspector
             ? Name(type.DeclaringType!) + "+" + type.Name
             : (type.Namespace is { Length: > 0 } ns ? ns + "." : string.Empty) + type.Name;
 
-        /// <summary>El nombre de un tipo de reflexión en el formato de la firma.</summary>
+        /// <summary>The name of a reflection type in signature format.</summary>
         public static string Of(Type type)
         {
             if (type.IsGenericParameter)

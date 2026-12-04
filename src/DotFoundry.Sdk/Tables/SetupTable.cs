@@ -3,14 +3,14 @@ using System.ComponentModel.DataAnnotations;
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Tabla de configuración de una sola fila (la configuración de ventas de una extensión, por ejemplo):
-/// la clave es <see cref="PrimaryKey"/>, siempre vacía, y la fila se crea sola con los valores por defecto de C# la primera
-/// vez que se lee (<see cref="IDataContext.SetupAsync{TSetup}"/>) o se abre su página (<c>SetupPage&lt;T&gt;</c>). Por empresa
-/// salvo <c>[Table(…, DataPerCompany = false)]</c>. No declara más campos <c>[Key]</c> (<c>DF0080</c>).
+/// Single-row setup table (an extension's sales setup, for example): the key is <see cref="PrimaryKey"/>, always
+/// empty, and the row is created with the C# default values the first time it is read
+/// (<see cref="IDataContext.SetupAsync{TSetup}"/>) or its page is opened (<c>SetupPage&lt;T&gt;</c>). Per company
+/// unless <c>[Table(…, DataPerCompany = false)]</c>. Declares no other <c>[Key]</c> fields (<c>DF0080</c>).
 /// </summary>
 public abstract class SetupTable : TableEntity
 {
-    /// <summary>La clave de la única fila: siempre el texto vacío.</summary>
+    /// <summary>The key of the single row: always the empty string.</summary>
     [Key, MaxLength(10)]
     [Field("primary_key"), Caption("Primary Key")]
     public string PrimaryKey { get; set; } = string.Empty;

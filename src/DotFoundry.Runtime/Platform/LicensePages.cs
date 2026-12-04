@@ -8,8 +8,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Runtime.Platform;
 
 /// <summary>
-/// La licencia de una extensión cargada en el entorno (24/11/2026):
-/// producto, estado, hasta cuándo y si quien mira ocupa asiento. Tabla virtual sobre <see cref="IEntitlements"/>.
+/// The license of an extension loaded in the environment: product, status, expiry and whether the viewer holds a seat.
+/// A virtual table over <see cref="IEntitlements"/>.
 /// </summary>
 [Table("extension_license", Type = TableType.Virtual), Caption("Extension License")]
 public class ExtensionLicenseEntry : TableEntity
@@ -36,7 +36,7 @@ public class ExtensionLicenseEntry : TableEntity
     public string? Modules { get; set; }
 }
 
-/// <summary>Las licencias de las extensiones del entorno. Sin licenciador, todas salen como libres.</summary>
+/// <summary>The licenses of the environment's extensions. Without a license checker, all show as free.</summary>
 [Page(UsageCategory.Administration), Caption("Extension licenses")]
 public class ExtensionLicenseList : ListPage<ExtensionLicenseEntry>
 {
@@ -53,7 +53,7 @@ public class ExtensionLicenseList : ListPage<ExtensionLicenseEntry>
     }
 }
 
-/// <summary>Una fila por extensión del modelo del entorno de la sesión, con la licencia que ve quien pregunta.</summary>
+/// <summary>One row per extension in the session environment's model, with the license the requester sees.</summary>
 public sealed class ExtensionLicenseSource(IMetadataModelProvider models, IEntitlements entitlements) : TableSource<ExtensionLicenseEntry>
 {
     public override Task<IReadOnlyList<ExtensionLicenseEntry>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)

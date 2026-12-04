@@ -17,12 +17,12 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Reports;
 
-/// <summary>Un motor de salida de informes: recibe el dataset ya leído y devuelve el archivo. Los registra <c>AddDotFoundryReporting</c>.</summary>
+/// <summary>A report output engine: receives the dataset already read and returns the file. Registered by <c>AddDotFoundryReporting</c>.</summary>
 public interface IReportRenderer
 {
     ReportFormat Format { get; }
 
-    /// <summary>Extensión del archivo sin punto (<c>pdf</c>, <c>xlsx</c>).</summary>
+    /// <summary>File extension without the dot (<c>pdf</c>, <c>xlsx</c>).</summary>
     string Extension { get; }
 
     string ContentType { get; }
@@ -31,11 +31,11 @@ public interface IReportRenderer
 }
 
 /// <summary>
-/// Ejecuta informes (13/11/2026): comprueba el permiso de ejecutarlo, lee el dataset con los permisos de quien actúa
-/// (<see cref="ReportReader"/>), carga las imágenes que pinta y pasa el resultado al motor del formato. El código del informe
-/// (columnas calculadas, textos) corre en una ejecución de extensión sobre una unidad de trabajo que se revierte: un informe
-/// no escribe. En segundo plano, la petición se guarda en la bandeja (<see cref="ReportInboxEntry"/>) y la ejecuta
-/// <see cref="ReportJobs"/> en la cola <c>reports</c> como el usuario que la pidió.
+/// Runs reports: checks the run permission, reads the dataset with the caller's permissions (<see cref="ReportReader"/>),
+/// loads the images it renders and passes the result to the format's engine. Report code (computed columns, texts) runs
+/// in an extension execution over a unit of work that is rolled back: a report does not write. In the background, the
+/// request is stored in the inbox (<see cref="ReportInboxEntry"/>) and <see cref="ReportJobs"/> runs it on the
+/// <c>reports</c> queue as the user who requested it.
 /// </summary>
 public sealed class ReportRunner(
     IMetadataModelProvider models,
@@ -51,17 +51,17 @@ public sealed class ReportRunner(
     EnvironmentAccessor? session = null,
     IFileStorage? files = null) : IReportRunner
 {
-    /// <summary>Días que una entrada de la bandeja se guarda.</summary>
+    /// <summary>Days an inbox entry is kept.</summary>
     public const int InboxDays = 30;
 
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
     public bool CanRun(ReportMetadata report) => _permissions.CanRunReport(report.ClrType);
 
-    /// <summary>Los informes que quien actúa puede ejecutar y se buscan (Ctrl+K).</summary>
+    /// <summary>The reports the caller can run and search (Ctrl+K).</summary>
     public IEnumerable<ReportMetadata> Searchable => models.Current.Reports.Where(r => r.Searchable && CanRun(r));
 
-    /// <summary>¿Hay motor para el formato? (sin <c>AddDotFoundryReporting</c>, no hay ninguno).</summary>
+    /// <summary>Whether there is an engine for the format (without <c>AddDotFoundryReporting</c> there is none).</summary>
     public bool Supports(ReportFormat format) => renderers.Any(r => r.Format == format);
 
     public Task<ReportOutput> RenderAsync<TReport>(ReportFormat format, object? options = null, IReadOnlyDictionary<Type, IReadOnlyDictionary<string, string>>? filters = null,
@@ -72,7 +72,7 @@ public sealed class ReportRunner(
         return RenderAsync(report, format, new ReportRequest { Options = options, Filters = filters ?? new Dictionary<Type, IReadOnlyDictionary<string, string>>() }, cancellationToken);
     }
 
-    /// <summary>Genera el informe al momento.</summary>
+    /// <summary>Generates the report immediately.</summary>
     public async Task<ReportOutput> RenderAsync(ReportMetadata report, ReportFormat format, ReportRequest request, CancellationToken cancellationToken = default)
     {
         Require(report);
@@ -82,7 +82,7 @@ public sealed class ReportRunner(
         return new ReportOutput(ReportValues.FileName(report, data.Now, renderer.Extension), renderer.ContentType, content, data.RowCount);
     }
 
-    /// <summary>Lee el dataset (sin pintarlo): lo que reciben los motores, y lo que miran las pruebas.</summary>
+    /// <summary>Reads the dataset without rendering it: what the engines receive, and what tests inspect.</summary>
     public async Task<ReportData> ReadAsync(ReportMetadata report, ReportRequest request, CancellationToken cancellationToken = default)
     {
         Require(report);
@@ -94,13 +94,13 @@ public sealed class ReportRunner(
             options, execution.Data, user, company?.CompanyName, data.Now, (Func<Type, TableEntity?>)(type => data.Current?.SelfOrAncestor(type)?.Entity), cancellationToken)!;
         await new ReportReader(tables, limits).ReadAsync(data, cancellationToken);
         await LoadMediaAsync(data, cancellationToken);
-        // Sin CompleteAsync: lo que el código del informe haya cambiado se revierte.
+        // No CompleteAsync: anything the report code changed is rolled back.
         return data;
     }
 
     /// <summary>
-    /// Deja el informe en la bandeja de quien lo pide y lo encola en segundo plano. Devuelve el número de la entrada. Antes,
-    /// borra las entradas de ese usuario de más de <see cref="InboxDays"/> días.
+    /// Puts the report in the requester's inbox and enqueues it in the background. Returns the entry number. It first
+    /// deletes that user's entries older than <see cref="InboxDays"/> days.
     /// </summary>
     public async Task<int> EnqueueAsync(ReportMetadata report, ReportFormat format, ReportRequest request, CancellationToken cancellationToken = default)
     {
@@ -133,8 +133,8 @@ public sealed class ReportRunner(
     }
 
     /// <summary>
-    /// Ejecuta una entrada de la bandeja (lo llama <see cref="ReportJobs"/> en un ámbito con el usuario que la pidió): la marca
-    /// en curso, genera el informe, guarda el archivo y la marca terminada, o fallida con el error.
+    /// Runs an inbox entry (called by <see cref="ReportJobs"/> in a scope with the requesting user): marks it in progress,
+    /// generates the report, stores the file and marks it completed, or failed with the error.
     /// </summary>
     public async Task RunEntryAsync(int entryNo, CancellationToken cancellationToken = default)
     {
@@ -153,7 +153,7 @@ public sealed class ReportRunner(
         {
             var stored = await LoadEntryAsync(entryNo, cancellationToken);
             ReportOutput output;
-            // Una exportación de una lista a Excel (20/11/2026) va por la misma bandeja.
+            // A list export to Excel goes through the same inbox.
             if (stored.Report == Excel.ExcelListService.InboxReport)
                 output = await services.GetRequiredService<Excel.ExcelListService>().RenderStoredAsync(stored.Request, cancellationToken);
             else
@@ -190,7 +190,7 @@ public sealed class ReportRunner(
         return await context.Set<ReportInboxEntry>().AsNoTracking().SingleAsync(e => e.EntryNo == entryNo, cancellationToken);
     }
 
-    /// <summary>Las opciones del informe: las recibidas (de su clase) o una fila nueva con los valores por defecto.</summary>
+    /// <summary>The report options: those received (of its options class) or a new row with the default values.</summary>
     public static object OptionsOf(ReportMetadata report, object? options)
     {
         var type = report.Options?.ClrType ?? typeof(NoReportOptions);
@@ -211,7 +211,7 @@ public sealed class ReportRunner(
         => renderers.FirstOrDefault(r => r.Format == format)
             ?? throw new PlatformException(T("This installation cannot generate {0} reports.", format));
 
-    /// <summary>Carga los bytes de las imágenes <c>[Media]</c> que pinta el diseño PDF (solo de las filas leídas).</summary>
+    /// <summary>Loads the bytes of the <c>[Media]</c> images the PDF layout renders (only for the rows read).</summary>
     private async Task LoadMediaAsync(ReportData data, CancellationToken cancellationToken)
     {
         if (files is null) return;
@@ -244,13 +244,13 @@ public sealed class ReportRunner(
             }
             catch (PlatformException)
             {
-                // Una imagen que ya no existe sale vacía.
+                // An image that no longer exists renders empty.
             }
         }
     }
 }
 
-/// <summary>La petición de un informe como JSON (para la bandeja y su trabajo): opciones campo a campo, filtros por tabla y filas.</summary>
+/// <summary>A report request as JSON (for the inbox and its job): options field by field, filters by table, and rows.</summary>
 public static class ReportRequestJson
 {
     private sealed record Stored(Dictionary<string, JsonElement>? Options, Dictionary<string, Dictionary<string, string>>? Filters, List<Guid>? Records);
@@ -287,8 +287,8 @@ public static class ReportRequestJson
 }
 
 /// <summary>
-/// Los informes en segundo plano, en la cola <c>reports</c> de Hangfire: abre un ámbito sobre el entorno y la empresa,
-/// se identifica como quien lo pidió (<see cref="Security.IUserImpersonation"/>), con su idioma, y ejecuta la entrada.
+/// Background reports on Hangfire's <c>reports</c> queue: opens a scope on the environment and company, impersonates the
+/// requester (<see cref="Security.IUserImpersonation"/>) with their language, and runs the entry.
 /// </summary>
 public sealed class ReportJobs(EnvironmentRegistry registry, IServiceScopeFactory scopes)
 {
@@ -308,7 +308,7 @@ public sealed class ReportJobs(EnvironmentRegistry registry, IServiceScopeFactor
         var (culture, uiCulture) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
         try
         {
-            // El idioma y la región de quien lo pidió («es-ES|es-ES»): textos, fechas y números como en su pantalla.
+            // The requester's language and region ("es-ES|es-ES"): texts, dates and numbers as on their screen.
             if (entry.Culture?.Split('|') is [{ Length: > 0 } language, ..] parts)
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);

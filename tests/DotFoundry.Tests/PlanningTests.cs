@@ -13,7 +13,7 @@ using DotFoundry.Tests.Support;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Calendario, kanban y Gantt (punto 5): su declaración y validación al compilar (DF0089–DF0091).</summary>
+/// <summary>Calendar, kanban and Gantt: their declaration and validation at compile time (DF0089–DF0091).</summary>
 public class PlanningCompilerTests
 {
     private const string Thing = """
@@ -63,7 +63,7 @@ public class PlanningCompilerTests
         Assert.Equal(FieldControl.Badge, Assert.Single(board.Layout.Kanban.Badges).Control);
         var plan = model.Pages.Single(p => p.ClrType.Name == "Plan");
         Assert.Equal(PageKind.Gantt, plan.Kind);
-        // Con Parent, la clave de las tareas es la clave primaria (texto, como el padre).
+        // With Parent, the task key is the primary key (text, like the parent).
         Assert.Equal("No", MetadataCompiler.GanttKey(plan.Table, plan.Layout.Gantt!)!.Property.Name);
     }
 
@@ -95,7 +95,9 @@ public class PlanningCompilerTests
             """);
 }
 
-/// <summary>Calendario, kanban y Gantt sobre las muestras: mover pasa por las mismas validaciones que la ficha.</summary>
+/// <summary>
+/// Calendar, kanban and Gantt over the samples: moving goes through the same validations as the card.
+/// </summary>
 public class PlanningRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static async Task<(ServiceProvider Provider, EnvironmentRuntime Environment)> StartAsync(PostgresFixture pg)
@@ -105,7 +107,7 @@ public class PlanningRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         return (provider, registry.Environments.Single(e => e.Name == "production"));
     }
 
-    /// <summary>Una empresa nueva por prueba: la instalación por empresa la siembra y las pruebas no se pisan.</summary>
+    /// <summary>A new company per test: the per-company installation seeds it and tests do not interfere.</summary>
     private static async Task<AsyncServiceScope> CompanyAsync(ServiceProvider provider, EnvironmentRuntime environment, string company)
     {
         await using (var admin = PlatformServices.Session(provider, environment, company: null))
@@ -137,19 +139,19 @@ public class PlanningRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Equal(new DateTimeOffset(today.ToDateTime(new TimeOnly(15, 0)), TimeSpan.Zero), interview.Start);
         Assert.Equal("ROOM-A", interview.Resource);
 
-        // Una hora más tarde, en el mismo recurso: inicio y fin cambian.
+        // One hour later, on the same resource: start and end change.
         var later = interview.Start.AddHours(1);
         await planning.MoveAsync(page, interview.Entity.SystemId, later, later.AddHours(1), "ROOM-A");
         var moved = await SingleAsync<Booking>(tables, environment, nameof(Booking.SystemId), interview.Entity.SystemId);
         Assert.Equal((new TimeOnly(16, 0), new TimeOnly(17, 0)), (moved.StartTime, moved.EndTime));
 
-        // Encima de la otra reunión de la sala: el suscriptor de disponibilidad lo rechaza y la fila no cambia.
+        // On top of the room's other meeting: the availability subscriber rejects it and the row does not change.
         var review = data.Items.Single(i => ((Booking)i.Entity).CustomerName == "Northwind sprint review");
         await Assert.ThrowsAsync<PlatformException>(() => planning.MoveAsync(page, interview.Entity.SystemId, review.Start, review.End, "ROOM-A"));
         moved = await SingleAsync<Booking>(tables, environment, nameof(Booking.SystemId), interview.Entity.SystemId);
         Assert.Equal(new TimeOnly(16, 0), moved.StartTime);
 
-        // Un hueco da los valores por defecto de la ficha nueva.
+        // A free slot gives the new card's default values.
         var defaults = PlanningService.NewDefaults(page, later, "ROOM-A");
         Assert.Equal([today, new TimeOnly(16, 0), "ROOM-A"], defaults.Select(d => d.Value));
     }
@@ -173,18 +175,19 @@ public class PlanningRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Equal(["Migrate content", "Launch"], todo.Select(t => t.Title));
         Assert.All(todo, t => Assert.NotNull(t.StartDate));
 
-        // Launch espera a dos tareas sin terminar: el suscriptor del estado rechaza la columna.
+        // Launch waits on two unfinished tasks: the status subscriber rejects the column.
         var launch = todo[1];
         await Assert.ThrowsAsync<FieldValidationException>(() => planning.MoveCardAsync(page, launch.SystemId, TaskState.InProgress, [launch.SystemId, columns[1].Cards[0].SystemId]));
 
-        // Migrate content no espera a nadie: pasa a «In progress», delante de Build pages, y la columna se renumera.
+        // Migrate content waits on nothing: it moves to "In progress", ahead of Build pages, and the column is
+        // renumbered.
         var content = todo[0];
         await planning.MoveCardAsync(page, content.SystemId, TaskState.InProgress, [content.SystemId, columns[1].Cards[0].SystemId]);
         columns = await planning.KanbanAsync(page);
         Assert.Equal(["Migrate content", "Build pages"], columns[1].Cards.Cast<ProjectTask>().Select(t => t.Title));
         Assert.Equal([10, 20], columns[1].Cards.Cast<ProjectTask>().Select(t => t.BoardOrder));
 
-        // «In review» admite cinco: con cinco dentro, la sexta no entra.
+        // "In review" allows five: with five inside, the sixth does not get in.
         var table = environment.Models.Current.FindTable(typeof(ProjectTask))!;
         for (var i = 0; i < 5; i++)
             await tables.SaveAsync(table, new ProjectTask { ProjectCode = "WEB-2026", Title = $"Review {i}", State = TaskState.Review }, null);
@@ -209,18 +212,18 @@ public class PlanningRuntimeTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.True(data.CanCreateLinks && data.CanDeleteLinks);
         var content = data.Tasks.Single(t => ((ProjectTask)t.Entity).Title == "Migrate content");
         var task = (ProjectTask)content.Entity;
-        // El fin de un día entero es exclusivo: la barra acaba al empezar el día siguiente a la fecha.
+        // The end of an all-day item is exclusive: the bar ends when the day after the date starts.
         Assert.Equal(new DateTimeOffset(task.DueDate!.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), content.End);
 
-        // Una semana más tarde, con el avance a la mitad.
+        // A week later, with progress at half.
         await planning.ChangeTaskAsync(page, task.SystemId, content.Start.AddDays(7), content.End.AddDays(7), 0.5);
         var moved = await SingleAsync<ProjectTask>(tables, environment, nameof(ProjectTask.SystemId), task.SystemId);
         Assert.Equal((task.StartDate!.Value.AddDays(7), task.DueDate.Value.AddDays(7), 50), (moved.StartDate, moved.DueDate, moved.PercentComplete));
 
-        // Empezar después de la fecha: la validación de la tabla lo rechaza.
+        // Starting after the date: the table validation rejects it.
         await Assert.ThrowsAsync<FieldValidationException>(() => planning.ChangeTaskAsync(page, task.SystemId, content.End.AddDays(30), content.End.AddDays(31), null));
 
-        // Dependencias: una nueva va a TaskDependency; al revés de una que existe, el suscriptor la rechaza.
+        // Dependencies: a new one goes to TaskDependency; the reverse of an existing one is rejected by the subscriber.
         var pages = data.Tasks.Single(t => ((ProjectTask)t.Entity).Title == "Build pages").Entity;
         var design = data.Tasks.Single(t => ((ProjectTask)t.Entity).Title == "Design system").Entity;
         var link = await planning.AddDependencyAsync(page, moved, pages);

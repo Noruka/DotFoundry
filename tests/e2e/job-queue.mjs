@@ -1,9 +1,9 @@
-// Cola de trabajos (03/12/2026): con Acme y Fabrikam instalados (SAMPLES=acme.customers,fabrikam.vehicles node
-// install-samples.mjs), la instalación sembró una entrada recurrente de «Add daily mileage» para la empresa Main. La lista
-// la enseña; en su ficha se rellena el parámetro km en la subpágina de parámetros (Edit list), «Run Once Now» la ejecuta en
-// segundo plano y su registro sale con Success; «Set On Hold» y «Set Status to Ready» cambian el estado; la dirección
-// antigua background-jobs lleva a la lista. Capturas job-queue-*.png en claro y la lista y la ficha también en oscuro.
-// Deja la entrada preparada y el parámetro vacío (se puede volver a pasar).
+// Job queue: with Acme and Fabrikam installed (SAMPLES=acme.customers,fabrikam.vehicles node install-samples.mjs), the
+// install seeded a recurring "Add daily mileage" entry for company Main. The list shows it; on its card the km parameter
+// is filled in the parameters part (Edit list), "Run Once Now" runs it in the background and its log shows Success;
+// "Set On Hold" and "Set Status to Ready" change the status; the old background-jobs address leads to the list.
+// Screenshots job-queue-*.png in light, plus the list and card in dark.
+// Leaves the entry ready and the parameter empty (the script can be rerun).
 import { chromium } from 'playwright';
 import { execSync } from 'node:child_process';
 import { signIn } from './signin.mjs';
@@ -70,7 +70,7 @@ await step('a parameter is filled in the parameters part', async () => {
   await input.fill('25');
   await input.press('Enter');
   await input.waitFor({ state: 'detached' });
-  await part.locator('[data-toggle="edit"]').click();   // dejar de editar escribe la fila
+  await part.locator('[data-toggle="edit"]').click();   // leaving edit mode writes the row
   await until(() => psql(`select coalesce(value, '') from dotfoundry.job_queue_parameter where entry_id = '${id}' and name = 'km'`) === '25');
 });
 

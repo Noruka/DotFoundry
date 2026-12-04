@@ -5,11 +5,11 @@ using DotFoundry.Tables;
 namespace DotFoundry.Pages;
 
 /// <summary>
-/// Página API (Shiruka, 15/10/2026, punto 4 del plan SaaS): lo que se publica
-/// por OData v4 en <c>/{tenant}/{entorno}/api/{Publisher}/{Group}/{Version}/companies({id})/{EntitySetName}</c>. Nunca se
-/// expone una tabla entera por defecto: solo los campos que declara <c>Build</c>, con sus nombres, y la clave de la entidad es
-/// siempre <c>id</c> (la <c>SystemId</c> de la fila). Los nombres son camelCase; la combinación publicador, grupo, versión y
-/// conjunto es única (<c>DF0086</c>).
+/// API page: what is published over OData v4 at
+/// <c>/{tenant}/{environment}/api/{Publisher}/{Group}/{Version}/companies({id})/{EntitySetName}</c>. A whole table is
+/// never exposed by default: only the fields <c>Build</c> declares, with their names, and the entity key is always
+/// <c>id</c> (the row's <c>SystemId</c>). Names are camelCase; the publisher, group, version and entity set combination
+/// is unique (<c>DF0086</c>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ApiPageAttribute : Attribute
@@ -17,31 +17,31 @@ public sealed class ApiPageAttribute : Attribute
     public string Publisher { get; set; } = string.Empty;
     public string Group { get; set; } = string.Empty;
     public string Version { get; set; } = "v1.0";
-    /// <summary>Nombre de una entidad (singular, <c>account</c>).</summary>
+    /// <summary>Name of an entity (singular, <c>account</c>).</summary>
     public string EntityName { get; set; } = string.Empty;
-    /// <summary>Nombre del conjunto (plural, <c>accounts</c>): el último tramo de la dirección.</summary>
+    /// <summary>Name of the entity set (plural, <c>accounts</c>): the last segment of the address.</summary>
     public string EntitySetName { get; set; } = string.Empty;
     public bool InsertAllowed { get; set; } = true;
     public bool ModifyAllowed { get; set; } = true;
     public bool DeleteAllowed { get; set; } = true;
-    /// <summary>Filas por respuesta como máximo; las siguientes se piden con <c>@odata.nextLink</c>.</summary>
+    /// <summary>Maximum rows per response; the next ones are requested with <c>@odata.nextLink</c>.</summary>
     public int PageSize { get; set; } = 100;
 
     /// <summary>
-    /// Si un cliente de la API se puede suscribir a los cambios del conjunto (<c>…/api/v1.0/subscriptions</c>, los
-    /// webhooks). Por defecto sí; <c>false</c> en un conjunto cuyos cambios no deben salir de la plataforma.
+    /// Whether an API client can subscribe to changes in the entity set (<c>…/api/v1.0/subscriptions</c>, the webhooks).
+    /// True by default; <c>false</c> for an entity set whose changes must not leave the platform.
     /// </summary>
     public bool WebhooksAllowed { get; set; } = true;
 }
 
 /// <summary>
-/// En una acción (<see cref="PageActionAttribute"/>) de una página API: se publica como acción enlazada de OData,
-/// <c>POST …/{conjunto}({id})/DotFoundry.{nombreDelMétodoEnCamelCase}</c>.
+/// On an action (<see cref="PageActionAttribute"/>) of an API page: published as an OData bound action,
+/// <c>POST …/{entitySet}({id})/DotFoundry.{methodNameInCamelCase}</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false)]
 public sealed class ServiceEnabledAttribute : Attribute;
 
-/// <summary>Base de las páginas API (<see cref="ApiPageAttribute"/>).</summary>
+/// <summary>Base class of API pages (<see cref="ApiPageAttribute"/>).</summary>
 public abstract class ApiPage<TEntity> : PageDefinition where TEntity : TableEntity
 {
     public override PageKind Kind => PageKind.Api;
@@ -64,7 +64,7 @@ public sealed class ApiBuilder<TEntity> where TEntity : TableEntity
 
     internal ApiBuilder() { }
 
-    /// <summary>Un campo de la tabla publicado como propiedad; su nombre, por defecto, el de la propiedad en camelCase.</summary>
+    /// <summary>A table field published as a property; its name defaults to the property name in camelCase.</summary>
     public ApiFieldBuilder Field<TValue>(Expression<Func<TEntity, TValue>> selector)
     {
         var field = new ApiFieldBuilder(ExpressionHelper.Property(selector));
@@ -72,7 +72,7 @@ public sealed class ApiBuilder<TEntity> where TEntity : TableEntity
         return field;
     }
 
-    /// <summary>Un campo que añade una extensión de tabla (<see cref="TableExtension{TEntity}"/>).</summary>
+    /// <summary>A field added by a table extension (<see cref="TableExtension{TEntity}"/>).</summary>
     public ApiFieldBuilder Field<TExtension, TValue>(Expression<Func<TExtension, TValue>> selector) where TExtension : TableExtension<TEntity>
     {
         var field = new ApiFieldBuilder(ExpressionHelper.Property(selector));
@@ -81,7 +81,7 @@ public sealed class ApiBuilder<TEntity> where TEntity : TableEntity
     }
 
     /// <summary>
-    /// Otra página API como navegación (<c>$expand=contacts</c> y <c>…/accounts({id})/contacts</c>), enlazada por
+    /// Another API page as a navigation (<c>$expand=contacts</c> and <c>…/accounts({id})/contacts</c>), linked by
     /// <see cref="ApiPartBuilder{THost}.Link"/>.
     /// </summary>
     public ApiPartBuilder<TEntity> Part<TApiPage>(string name) where TApiPage : PageDefinition
@@ -102,10 +102,10 @@ public sealed class ApiFieldBuilder
 
     internal ApiFieldBuilder(PropertyInfo property) => _property = property;
 
-    /// <summary>Nombre de la propiedad en la API (camelCase).</summary>
+    /// <summary>Property name in the API (camelCase).</summary>
     public ApiFieldBuilder Name(string name) { _name = name; return this; }
 
-    /// <summary>Se lee pero no se escribe por la API (los calculados y los de sistema ya lo son).</summary>
+    /// <summary>Readable but not writable through the API (computed and system fields already are).</summary>
     public ApiFieldBuilder ReadOnly() { _readOnly = true; return this; }
 
     internal ApiFieldLayout ToLayout() => new(_property, _name, _readOnly);
@@ -123,7 +123,7 @@ public sealed class ApiPartBuilder<THost> where THost : TableEntity
         _name = name;
     }
 
-    /// <summary>Un campo de la entidad de la parte que debe coincidir con uno del anfitrión; se puede llamar varias veces.</summary>
+    /// <summary>A field of the part's entity that must match one of the host's; can be called several times.</summary>
     public ApiPartBuilder<THost> Link<TPart>(Expression<Func<TPart, object?>> partField, Expression<Func<THost, object?>> hostField) where TPart : TableEntity
     {
         _links.Add(new PartLink(ExpressionHelper.Property(partField), ExpressionHelper.Property(hostField)));
@@ -133,7 +133,7 @@ public sealed class ApiPartBuilder<THost> where THost : TableEntity
     internal ApiPartLayout ToLayout() => new(_page, _name, _links);
 }
 
-/// <summary>Lo que declara una página API.</summary>
+/// <summary>What an API page declares.</summary>
 public sealed record ApiLayout(IReadOnlyList<ApiFieldLayout> Fields, IReadOnlyList<ApiPartLayout> Parts);
 
 public sealed record ApiFieldLayout(PropertyInfo Property, string? Name, bool ReadOnly);

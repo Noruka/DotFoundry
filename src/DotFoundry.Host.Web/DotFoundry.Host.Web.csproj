@@ -2,7 +2,7 @@
   <PropertyGroup>
     <RootNamespace>DotFoundry.Host.Web</RootNamespace>
     <UserSecretsId>dotfoundry-host-web</UserSecretsId>
-    <!-- Dynasoft Hub (24/11/2026): se compila con la integración salvo con -p:DotFoundryHub=false (la versión de código abierto). -->
+    <!-- Dynasoft Hub: the integration is compiled in unless -p:DotFoundryHub=false (the open-source build). -->
     <DotFoundryHub Condition="'$(DotFoundryHub)' == ''">true</DotFoundryHub>
     <DefineConstants Condition="'$(DotFoundryHub)' == 'true'">$(DefineConstants);DOTFOUNDRY_HUB</DefineConstants>
   </PropertyGroup>

@@ -8,14 +8,14 @@ using DotFoundry.Tables;
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// El drill-down de los campos calculados (03/12/2026, punto 4.2 del repaso): pulsar el valor de un campo que suma, cuenta o
-/// lee otra tabla abre la lista de esa tabla filtrada por los filtros del cálculo, con los filtros en la dirección. La lista
-/// es la de <c>[Table(DrillDownPage = …)]</c> o la primera de la tabla; sin lista, o sin permiso para abrirla o leer la tabla,
-/// no hay enlace y el valor se pinta como siempre.
+/// Drill-down for calculated fields: clicking the value of a field that sums, counts or looks up another table opens
+/// that table's list filtered by the calculation's filters, with the filters in the address. The list is the one in
+/// <c>[Table(DrillDownPage = …)]</c> or the table's first list; with no list, or no permission to open it or read the
+/// table, there is no link and the value renders as usual.
 /// </summary>
 public sealed class DrillDowns(IMetadataModelProvider models, TableService tables, IPermissions permissions, PageNavigation pages)
 {
-    /// <summary>La lista que abre el campo, o null si no tiene drill-down para quien la mira.</summary>
+    /// <summary>The list the field opens, or null if it has no drill-down for the current user.</summary>
     public PageMetadata? Target(FieldMetadata field)
     {
         if (field.Flow is not { } flow)
@@ -25,7 +25,9 @@ public sealed class DrillDowns(IMetadataModelProvider models, TableService table
         return tables.CanOpen(page) && permissions.Can(flow.Source.ClrType, TablePermission.Read) ? page : null;
     }
 
-    /// <summary>Abre la lista del campo filtrada para la fila (con los «Filter totals by» de <paramref name="scope"/>).</summary>
+    /// <summary>
+    /// Opens the field's list filtered for the row (with the "Filter totals by" of <paramref name="scope"/>).
+    /// </summary>
     public void Open(FieldMetadata field, TableEntity row, FlowScope? scope = null)
     {
         if (Target(field) is not { } page || FlowFields.DrillDownFilters(field, row, scope) is not { } filters)

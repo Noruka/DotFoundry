@@ -9,9 +9,8 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Email;
 
-// Las páginas del correo saliente (03/12/2026): buzones (lista y ficha con «Send test email» y «Set as default»), la bandeja
-// de salida (lista y ficha de solo lectura con «Retry», «Cancel» y «Show record»), la configuración y el indicador de
-// fallidos del inicio del administrador.
+// Outgoing email pages: email accounts (list and card with "Send test email" and "Set as default"), the outbox (list and
+// read-only card with "Retry", "Cancel" and "Show record"), the setup and the failed emails cue on the administrator's home.
 
 [Page(UsageCategory.Administration), Caption("Email Accounts")]
 public class EmailAccountList : ListPage<EmailAccount>
@@ -73,7 +72,7 @@ public class EmailAccountCard : CardPage<EmailAccount>
         });
     }
 
-    /// <summary>Envía ya, sin pasar por la bandeja, un correo de prueba al usuario actual y apunta el resultado en el buzón.</summary>
+    /// <summary>Sends a test email to the current user right away, bypassing the outbox, and records the result on the account.</summary>
     [PageAction("Send test email", Icon = "mail-check", Promoted = true, Permission = "Modify",
         Tooltip = "Sends a test email to your own address now, without the outbox, and records the result.")]
     public async Task Test(EmailAccount account, ActionContext<EmailAccount> context, EmailDispatcher dispatcher, ICurrentUser user, IUserDirectory users, TimeProvider time)
@@ -135,7 +134,7 @@ public class EmailOutboxList : ListPage<EmailOutboxEntry>
         list.Column(e => e.Company).Width(130);
         list.Column(e => e.SourceKey).Width(180);
         list.FilterField(e => e.SourceRecord);
-        // La fila abre su ficha, pero la bandeja no ofrece «New»: los correos solo se encolan desde el código.
+        // A row opens its card, but the outbox does not offer "New": emails are only queued from code.
         list.OpensCard<EmailOutboxCard>(e => e.EntryNo);
         list.OrderBy(e => e.EntryNo, descending: true);
         list.View("Pending", v => v.Where(e => e.Status, "Queued|Sending"));
@@ -282,7 +281,7 @@ internal static class EmailOutboxActions
         context.Message(count == 0 ? T("Only queued emails can be cancelled.") : T("{0} email(s) cancelled.", count));
     }
 
-    /// <summary>Abre la ficha del registro del correo: la que abre su lista, o la primera ficha de su tabla.</summary>
+    /// <summary>Opens the card of the email's record: the one its list opens, or the table's first card.</summary>
     public static void ShowRecord(EmailOutboxEntry entry, ActionContext context, IServiceProvider services)
     {
         var model = ExtensionExecution.Required.Db.Metadata;
@@ -296,7 +295,7 @@ internal static class EmailOutboxActions
     }
 }
 
-/// <summary>Los correos fallidos, en el inicio del administrador.</summary>
+/// <summary>Failed emails, on the administrator's home.</summary>
 [Caption("Failed emails")]
 public class FailedEmailsCue : CueWidget<EmailOutboxEntry>
 {
@@ -307,7 +306,7 @@ public class FailedEmailsCue : CueWidget<EmailOutboxEntry>
         .OpensPage<EmailOutboxList>();
 }
 
-/// <summary>Ver la bandeja de salida y reintentar o cancelar sus correos.</summary>
+/// <summary>View the outbox and retry or cancel its emails.</summary>
 [PermissionSet("EMAIL-VIEW", "View the email outbox")]
 public sealed class EmailViewPermissions : PermissionSetDefinition
 {
@@ -320,7 +319,7 @@ public sealed class EmailViewPermissions : PermissionSetDefinition
         .Page<EmailOutboxAttachmentsPart>();
 }
 
-/// <summary>Además, los buzones (con sus credenciales) y la configuración del correo.</summary>
+/// <summary>Also the email accounts (with their credentials) and the email setup.</summary>
 [PermissionSet("EMAIL-ADMIN", "Email accounts and outbox")]
 public sealed class EmailAdminPermissions : PermissionSetDefinition
 {

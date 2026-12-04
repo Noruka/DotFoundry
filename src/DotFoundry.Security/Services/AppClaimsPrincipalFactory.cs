@@ -6,8 +6,8 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Añade a la cookie el nombre para mostrar, el código de usuario y, con identidad externa, sus organizaciones y asientos;
-/// los roles los pone la factoría base.
+/// Adds the display name, the user code and, with external identity, the user's organizations and seats to the cookie;
+/// the base factory adds the roles.
 /// </summary>
 public sealed class AppClaimsPrincipalFactory(UserManager<AppUser> users, RoleManager<AppRole> roles, IOptions<IdentityOptions> options)
     : UserClaimsPrincipalFactory<AppUser, AppRole>(users, roles, options)
@@ -18,7 +18,7 @@ public sealed class AppClaimsPrincipalFactory(UserManager<AppUser> users, RoleMa
         identity.AddClaim(new Claim(SecurityClaims.DisplayName, string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? user.UserName ?? "" : user.DisplayName));
         if (!string.IsNullOrEmpty(user.UserCode))
             identity.AddClaim(new Claim(SecurityClaims.UserCode, user.UserCode));
-        // Identidad externa (24/11/2026): organizaciones y asientos que dio el proveedor, para la pertenencia y los asientos.
+        // External identity: organizations and seats from the provider, for membership and seats.
         foreach (var organization in user.ExternalOrganizations)
             identity.AddClaim(new Claim(DotFoundry.Runtime.Licensing.LicensingClaims.Organization, organization));
         foreach (var license in user.ExternalLicenses)

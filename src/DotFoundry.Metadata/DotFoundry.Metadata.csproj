@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Paquete para el kit de pruebas (DotFoundry.Testing): las extensiones no lo referencian. -->
+    <!-- Packaged for the test kit (DotFoundry.Testing); extensions do not reference it. -->
     <PackageId>DotFoundry.Metadata</PackageId>
     <Version>$(DotFoundryVersion)</Version>
     <IsPackable>true</IsPackable>
     <RootNamespace>DotFoundry.Metadata</RootNamespace>
-    <Description>Compila los atributos de los ensamblados en un MetadataModel inmutable y valida ids y objetos.</Description>
+    <Description>Compiles assembly attributes into an immutable MetadataModel and validates ids and objects.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />

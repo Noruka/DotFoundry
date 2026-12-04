@@ -1,8 +1,8 @@
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Las utilidades de Tailwind de una celda de fila (<c>c.Row(...)</c>, 25/11/2026): en pantallas estrechas todo el ancho y a
-/// partir de <c>lg</c> sus columnas de 12. Van escritas enteras para que la compilación de Tailwind las encuentre.
+/// Tailwind utilities for a row cell (<c>c.Row(...)</c>): full width on narrow screens and, from <c>lg</c>, its span of
+/// 12 columns. They are written out in full so the Tailwind build finds them.
 /// </summary>
 public static class ElementSpans
 {

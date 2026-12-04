@@ -16,8 +16,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Permisos en el código de las extensiones (03/12/2026, punto 1.1 del repaso): lo que hace el código corre con los permisos de
-/// quien actúa más los indirectos que declara con <see cref="IndirectPermissionAttribute"/> y que le dan sus conjuntos.
+/// Permissions in extension code: what the code does runs with the permissions of the current user plus the indirect
+/// ones it declares with <see cref="IndirectPermissionAttribute"/> and that the user's permission sets grant.
 /// </summary>
 public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
@@ -47,7 +47,7 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    /// <summary>Permisos de prueba por tabla: directos e indirectos.</summary>
+    /// <summary>Test permissions per table: direct and indirect.</summary>
     private sealed class Fake(Dictionary<Type, TablePermission> direct, Dictionary<Type, TablePermission>? indirect = null, bool super = false) : IPermissions
     {
         public bool Can(Type entityType, TablePermission permission) => super || (direct.GetValueOrDefault(entityType) & permission) == permission;
@@ -76,7 +76,7 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
             Assert.Throws<PermissionDeniedException>(() => Query(db, Ledger));
             Query(db, Invoice);
         }
-        // Fuera de código de extensión (la plataforma ya comprobó con TableService) no se comprueba.
+        // Outside extension code (the platform already checked through TableService) nothing is checked.
         Query(db, Ledger);
     }
 
@@ -86,7 +86,7 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
         if (!pg.IsAvailable) return;
         using var db = pg.CreateContext(Model);
         var poster = new Fake(new() { [Invoice] = TablePermission.Read | TablePermission.Modify }, new() { [Ledger] = TablePermission.Read | TablePermission.Insert });
-        // Con la declaración: lee e inserta en el libro.
+        // With the declaration: reads and inserts into the ledger.
         using (var frame = CodeFrame.Enter(db, poster, Post)!)
         {
             Query(db, Ledger);
@@ -96,7 +96,7 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
         }
         Assert.Equal(TablePermission.None, ((IPermissions)poster).Effective(Ledger));
         db.ChangeTracker.Clear();
-        // Sin la declaración, el permiso indirecto solo no sirve.
+        // Without the declaration, the indirect permission alone is not enough.
         using (var frame = CodeFrame.Enter(db, poster, Plain)!)
         {
             Assert.Throws<PermissionDeniedException>(() => Query(db, Ledger));
@@ -104,7 +104,7 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
             Assert.Throws<PermissionDeniedException>(frame.Check);
         }
         db.ChangeTracker.Clear();
-        // Con la declaración pero sin el permiso indirecto en el conjunto, tampoco.
+        // With the declaration but without the indirect permission in the set, neither.
         var clerk = new Fake(new() { [Invoice] = TablePermission.All });
         using (var frame = CodeFrame.Enter(db, clerk, Post)!)
         {
@@ -119,12 +119,12 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
         if (!pg.IsAvailable) return;
         using var db = pg.CreateContext(Model);
         var poster = new Fake(new() { [Invoice] = TablePermission.All }, new() { [Ledger] = TablePermission.All });
-        // Lo pendiente antes del primer marco es de la plataforma: se da por bueno.
+        // Work pending before the first frame belongs to the platform: it is accepted.
         db.Data.Add(New(Ledger, r => { r.EntryNo = 10; r.InvoiceNo = "P"; }));
         using (var outer = CodeFrame.Enter(db, poster, Post)!)
         {
             db.Data.Add(New(Ledger, r => { r.EntryNo = 11; r.InvoiceNo = "P"; }));
-            // Al abrir uno anidado, lo del de fuera se juzga con el de fuera (que lo declara).
+            // When a nested frame opens, the outer frame's work is judged against the outer frame (which declares it).
             using (var inner = CodeFrame.Enter(db, poster, Plain)!)
             {
                 Assert.Throws<PermissionDeniedException>(() => Query(db, Ledger));
@@ -157,13 +157,13 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var tables = new TableService(factory, TimeProvider.System);
         var saved = await tables.SaveAsync(model.Table(typeof(Customer)), new Customer { No = "CP-" + Guid.NewGuid().ToString("N")[..8], Name = "Code permissions" }, null);
         var list = model.FindPage(typeof(CustomerList).FullName!)!;
-        // Quien puede leer clientes pero no modificarlos: la acción lo intenta y la escritura se rechaza.
+        // A user who can read customers but not modify them: the action tries and the write is rejected.
         var reader = new ServiceCollection().AddSingleton<IPermissions>(new Fake(new() { [typeof(Customer)] = TablePermission.Read })).BuildServiceProvider();
         var runner = new PageActionRunner(factory, new DevelopmentUser(), new AllowAllActions(), TimeProvider.System, reader);
         await Assert.ThrowsAsync<PermissionDeniedException>(() => runner.RunAsync(list, list.FindAction("Block")!, ActionTarget.Rows(model.Table(typeof(Customer)), [saved.Entity.SystemId])));
         var stored = await tables.FindAsync(model.Table(typeof(Customer)), saved.Entity.SystemId);
         Assert.False(((Customer)stored!.Entity).Blocked);
-        // Con Modify, sí.
+        // With Modify, it works.
         var writer = new ServiceCollection().AddSingleton<IPermissions>(new Fake(new() { [typeof(Customer)] = TablePermission.Read | TablePermission.Modify })).BuildServiceProvider();
         await new PageActionRunner(factory, new DevelopmentUser(), new AllowAllActions(), TimeProvider.System, writer)
             .RunAsync(list, list.FindAction("Block")!, ActionTarget.Rows(model.Table(typeof(Customer)), [saved.Entity.SystemId]));
@@ -208,12 +208,12 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var effective = EffectivePermissions.From(entries);
         Assert.False(effective.Can(entry.ObjectName, TablePermission.Read));
         Assert.Equal(TablePermission.Read | TablePermission.Insert, effective.Indirect(entry.ObjectName));
-        // Lo directo cuenta también como indirecto.
+        // Direct permission also counts as indirect.
         var doc = entries.Single(e => e.ObjectName.EndsWith(".doc", StringComparison.Ordinal)).ObjectName;
         Assert.Equal(TablePermission.All, effective.Indirect(doc));
     }
 
-    /// <summary>La lectura se comprueba al pedir la consulta.</summary>
+    /// <summary>Read permission is checked when the query is requested.</summary>
     private static void Query(PlatformDbContext db, Type table)
     {
         try { typeof(DataContext).GetMethod(nameof(DataContext.Query), Type.EmptyTypes)!.MakeGenericMethod(table).Invoke(db.Data, null); }

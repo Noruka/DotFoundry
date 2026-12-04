@@ -1,5 +1,5 @@
-// Las API OData (páginas API de Northwind.Crm) con el token de un cliente M2M: consultas, escritura con etag, acciones,
-// permisos, $batch y suscripciones a cambios (webhooks) con un receptor local (el host de desarrollo admite redes privadas).
+// OData APIs (Northwind.Crm API pages) with an M2M client token: queries, writes with etags, actions, permissions,
+// $batch and change subscriptions (webhooks) with a local receiver (the development host allows private networks).
 import { chromium } from 'playwright';
 import http from 'node:http';
 import { signIn } from './signin.mjs';
@@ -16,7 +16,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
 const stamp = Date.now().toString(36);
 const expect = (cond, message) => { if (!cond) throw new Error(message); };
 
-// Un cliente M2M con un rol, creado en su página; devuelve su token.
+// Creates an M2M client with a role on its page and returns its token.
 const client = async (name, role) => clientToken(page, base, await createApiClient(page, base, name, [role]));
 const call = (token, method, path, data, headers = {}) => page.request.fetch(api + path, {
   method, data, headers: { Authorization: 'Bearer ' + token, ...headers },
@@ -99,7 +99,7 @@ await step('$batch: an atomic group with a deep reference, and a group that roll
   expect(none['@odata.count'] === 0, 'the rolled back account exists');
 });
 
-// Receptor local: responde al handshake con el token y apunta los avisos.
+// Local receiver: answers the handshake with the token and records notifications.
 const received = [];
 const receiver = http.createServer((req, res) => {
   const token = new URL(req.url, 'http://x').searchParams.get('validationToken');

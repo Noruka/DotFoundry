@@ -7,25 +7,25 @@ using DotFoundry.Tables;
 namespace DotFoundry.Pages;
 
 /// <summary>
-/// Lo que reciben los triggers de una página (03/12/2026, punto 3.2 del repaso): los datos, quién la usa, la hora, la
-/// cancelación y las preguntas al usuario (<see cref="IUserDialogs"/>, también por <see cref="Dialogs"/>).
+/// What a page's triggers receive: the data, who is using it, the time, cancellation and questions to the user
+/// (<see cref="IUserDialogs"/>, also through <see cref="Dialogs"/>).
 /// </summary>
 public class PageContext(IDataContext data, ICurrentUser user, DateTimeOffset now, IUserDialogs dialogs, CancellationToken cancellationToken) : IUserDialogs
 {
-    /// <summary>Consultas y cambios. Si se guardan o se revierten depende del trigger (ver cada interfaz).</summary>
+    /// <summary>Queries and changes. Whether they are saved or rolled back depends on the trigger (see each interface).</summary>
     public IDataContext Data { get; } = data;
 
     public ICurrentUser User { get; } = user;
 
-    /// <summary>Ahora, del reloj de la plataforma, en UTC.</summary>
+    /// <summary>Now, from the platform clock, in UTC.</summary>
     public DateTimeOffset Now { get; } = now;
 
-    /// <summary>La fecha de hoy.</summary>
+    /// <summary>Today's date.</summary>
     public DateOnly Today { get; } = DateOnly.FromDateTime(now.UtcDateTime);
 
     public CancellationToken CancellationToken { get; } = cancellationToken;
 
-    /// <summary>Las preguntas al usuario.</summary>
+    /// <summary>Questions to the user.</summary>
     public IUserDialogs Dialogs { get; } = dialogs;
 
     public bool GuiAllowed => Dialogs.GuiAllowed;
@@ -38,38 +38,38 @@ public class PageContext(IDataContext data, ICurrentUser user, DateTimeOffset no
 }
 
 /// <summary>
-/// El contexto de <see cref="IOnOpenPage"/>: además de lo de <see cref="PageContext"/>, los filtros con los que se abre una
-/// lista. <see cref="SetFilter{TEntity}"/> la limita sin que el usuario lo vea ni lo pueda quitar (solo las oportunidades del
-/// comercial); <see cref="SetDefaultFilter{TEntity}"/> la abre filtrada, pero el filtro se ve en la columna y se quita.
-/// En una ficha los filtros no se usan.
+/// The context of <see cref="IOnOpenPage"/>: besides <see cref="PageContext"/>, the filters a list opens with.
+/// <see cref="SetFilter{TEntity}"/> restricts it without the user seeing or being able to remove it (only the
+/// salesperson's opportunities); <see cref="SetDefaultFilter{TEntity}"/> opens it filtered, but the filter shows on the
+/// column and can be removed. Filters are ignored on a card.
 /// </summary>
 public sealed class OpenPageContext(IDataContext data, ICurrentUser user, DateTimeOffset now, IUserDialogs dialogs, CancellationToken cancellationToken)
     : PageContext(data, user, now, dialogs, cancellationToken)
 {
     private readonly List<PageFilter> _filters = [];
 
-    /// <summary>Un filtro que el usuario no ve ni puede quitar, con la sintaxis de filtros (<c>"&gt;100"</c>, <c>"A*|B*"</c>).</summary>
+    /// <summary>A filter the user neither sees nor can remove, in filter syntax (<c>"&gt;100"</c>, <c>"A*|B*"</c>).</summary>
     public void SetFilter<TEntity>(Expression<Func<TEntity, object?>> field, string filter) where TEntity : TableEntity
         => _filters.Add(new PageFilter(ExpressionHelper.Property(field).Name, filter, Hidden: true));
 
     /// <summary>
-    /// Un filtro con el que la lista se abre, que el usuario ve y puede quitar. No se aplica si la dirección ya trae filtros o
-    /// la lista vuelve como se dejó.
+    /// A filter the list opens with, which the user sees and can remove. Not applied if the address already has filters
+    /// or the list is restored to how it was left.
     /// </summary>
     public void SetDefaultFilter<TEntity>(Expression<Func<TEntity, object?>> field, string filter) where TEntity : TableEntity
         => _filters.Add(new PageFilter(ExpressionHelper.Property(field).Name, filter, Hidden: false));
 
-    /// <summary>Los filtros pedidos, en orden.</summary>
+    /// <summary>The requested filters, in order.</summary>
     public IReadOnlyList<PageFilter> Filters => _filters;
 }
 
-/// <summary>Un filtro pedido por <see cref="IOnOpenPage"/>: el campo (nombre de propiedad), el texto del filtro y si está oculto.</summary>
+/// <summary>A filter requested by <see cref="IOnOpenPage"/>: the field (property name), the filter text and whether it is hidden.</summary>
 public sealed record PageFilter(string Field, string Filter, bool Hidden);
 
 /// <summary>
-/// Al abrir la página (lista o ficha), una vez y antes de leer filas. Para fijar filtros (<see cref="OpenPageContext"/>),
-/// preparar el estado de la página (<see cref="PageStateAttribute"/>) o negarse a abrir lanzando un error, que el usuario ve
-/// en lugar de la página. Lo que escriba se confirma.
+/// On opening the page (list or card), once and before reading rows. Used to set filters (<see cref="OpenPageContext"/>),
+/// prepare the page state (<see cref="PageStateAttribute"/>) or refuse to open by throwing an error, which the user sees
+/// instead of the page. Whatever it writes is committed.
 /// </summary>
 public interface IOnOpenPage
 {
@@ -77,10 +77,10 @@ public interface IOnOpenPage
 }
 
 /// <summary>
-/// Al crear una fila nueva desde la página, antes de que el usuario escriba: rellena valores por defecto que dependen de
-/// algo más que la tabla. <c>previous</c> es la fila de encima en una lista editable o una subpágina de líneas
-/// (para copiar de ella la fecha o el tipo), null en una ficha. Lo que escriba en la base de datos se revierte: solo cuenta
-/// lo que deja en <c>record</c>. Un error se enseña en la ficha o la fila.
+/// On creating a new row from the page, before the user types: fills defaults that depend on more than the table.
+/// <c>previous</c> is the row above in an editable list or a lines part (to copy the date or the type from it), null on
+/// a card. Whatever it writes to the database is rolled back: only what it leaves in <c>record</c> counts. An error is
+/// shown on the card or the row.
 /// </summary>
 public interface IOnNewRecord<in TEntity> where TEntity : TableEntity
 {
@@ -88,10 +88,10 @@ public interface IOnNewRecord<in TEntity> where TEntity : TableEntity
 }
 
 /// <summary>
-/// Al salir de la página dentro de la aplicación (Back, una miga, Ctrl+K, el inicio, atrás del navegador), después de
-/// escribir lo pendiente: false deja al usuario en la página (por ejemplo, tras preguntarle con
-/// <see cref="PageContext.ConfirmAsync"/>). No se llama al abrir una página hija desde esta ni al cerrar la pestaña. Lo que
-/// escriba se confirma. <c>record</c> es la fila de la ficha o la seleccionada en la lista, o null.
+/// On leaving the page within the application (Back, a breadcrumb, Ctrl+K, home, the browser's back button), after
+/// writing pending changes: false keeps the user on the page (for example, after asking with
+/// <see cref="PageContext.ConfirmAsync"/>). Not called when opening a child page from this one or when closing the tab.
+/// Whatever it writes is committed. <c>record</c> is the card's row or the one selected in the list, or null.
 /// </summary>
 public interface IOnQueryClosePage<in TEntity> where TEntity : TableEntity
 {
@@ -99,27 +99,27 @@ public interface IOnQueryClosePage<in TEntity> where TEntity : TableEntity
 }
 
 /// <summary>
-/// Estado de la página (03/12/2026): una propiedad pública de la clase de la página que sobrevive entre llamadas. El runtime
-/// crea una instancia nueva para cada trigger, acción, condición <c>Visible</c>/<c>Editable</c> o <c>IAfterGetRecord</c>; el
-/// valor de estas propiedades se copia de una a otra mientras la página está abierta. Se guarda después de cada trigger y
-/// cada acción de la página (no después de <c>IAfterGetRecord</c>, que calcula por fila) y vuelve a su valor inicial al
-/// abrirse otra vez (<see cref="IOnOpenPage"/>). Para un valor por fila, <see cref="PageVariableAttribute"/>.
+/// Page state: a public property of the page class that survives between calls. The runtime creates a new instance for
+/// each trigger, action, <c>Visible</c>/<c>Editable</c> condition or <c>IAfterGetRecord</c>; the value of these
+/// properties is copied from one to the next while the page is open. It is saved after each trigger and each page action
+/// (not after <c>IAfterGetRecord</c>, which computes per row) and goes back to its initial value when the page is opened
+/// again (<see cref="IOnOpenPage"/>). For a per-row value, use <see cref="PageVariableAttribute"/>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = true)]
 public sealed class PageStateAttribute : Attribute;
 
 /// <summary>
-/// Las condiciones <c>Visible("Método")</c> y <c>Editable("Método")</c> de campos, grupos y subpáginas, y el estado que se
-/// les pasa. Lo usan los constructores mientras se construye la página y el runtime al evaluar.
+/// The <c>Visible("Method")</c> and <c>Editable("Method")</c> conditions of fields, groups and parts, and the state
+/// passed to them. Used by the builders while the page is built and by the runtime when evaluating.
 /// </summary>
 internal static class PageConditions
 {
     [ThreadStatic] private static Type? _building;
 
-    /// <summary>La clase de página (o de extensión de página) cuyo <c>Build</c> corre en este hilo.</summary>
+    /// <summary>The page (or page extension) class whose <c>Build</c> runs on this thread.</summary>
     internal static Type? Building => _building;
 
-    /// <summary>Marca la clase cuyo <c>Build</c> va a correr; se cierra con <c>Dispose</c>.</summary>
+    /// <summary>Marks the class whose <c>Build</c> is about to run; closed with <c>Dispose</c>.</summary>
     internal static IDisposable Enter(Type type)
     {
         var previous = _building;
@@ -132,12 +132,12 @@ internal static class PageConditions
         public void Dispose() => _building = previous;
     }
 
-    /// <summary>La clave del estado de <paramref name="type"/> guardado junto a una fila.</summary>
+    /// <summary>The key of <paramref name="type"/>'s state stored alongside a row.</summary>
     internal static string StateKey(Type type) => "$state:" + type.FullName;
 
     /// <summary>
-    /// Una condición por nombre de método de la clase que se está construyendo: <c>bool M()</c> o <c>bool M(T)</c>. Si el
-    /// método no existe o no encaja, el compilador lo dice (<c>DF0203</c>) y aquí la condición deja ver y editar.
+    /// A condition by method name of the class being built: <c>bool M()</c> or <c>bool M(T)</c>. If the method does not
+    /// exist or does not fit, the compiler reports it (<c>DF0203</c>) and here the condition allows viewing and editing.
     /// </summary>
     internal static Func<object, bool> For(string method, string where)
     {
@@ -145,7 +145,7 @@ internal static class PageConditions
         return entity => Evaluate(owner, method, entity);
     }
 
-    /// <summary>Busca el método de la condición: público o no, de instancia, que devuelve bool, sin parámetros o con la fila.</summary>
+    /// <summary>Finds the condition method: public or not, instance, returning bool, with no parameters or with the row.</summary>
     internal static MethodInfo? Find(Type owner, string method, Type? entity)
         => owner.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
             .Where(m => m.Name == method && m.ReturnType == typeof(bool) && !m.IsGenericMethodDefinition)
@@ -168,18 +168,18 @@ internal static class PageConditions
         }
     }
 
-    /// <summary>Las propiedades <see cref="PageStateAttribute"/> de una clase de página.</summary>
+    /// <summary>The <see cref="PageStateAttribute"/> properties of a page class.</summary>
     internal static IEnumerable<PropertyInfo> StateProperties(Type type)
         => type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetCustomAttribute<PageStateAttribute>() is not null && p.CanRead && p.CanWrite);
 
-    /// <summary>Pone en <paramref name="instance"/> el estado guardado junto a la fila, si lo hay.</summary>
+    /// <summary>Sets on <paramref name="instance"/> the state stored alongside the row, if any.</summary>
     internal static void RestoreState(object instance, TableEntity row)
     {
         if (row.PageVariable(StateKey(instance.GetType())) is IReadOnlyDictionary<string, object?> state)
             Restore(instance, state);
     }
 
-    /// <summary>Pone el estado en la instancia (lo que no esté, se deja con su valor inicial).</summary>
+    /// <summary>Sets the state on the instance (anything missing keeps its initial value).</summary>
     internal static void Restore(object instance, IReadOnlyDictionary<string, object?> state)
     {
         foreach (var property in StateProperties(instance.GetType()))
@@ -187,7 +187,7 @@ internal static class PageConditions
                 property.SetValue(instance, value);
     }
 
-    /// <summary>El estado de la instancia ahora.</summary>
+    /// <summary>The instance's current state.</summary>
     internal static Dictionary<string, object?> Capture(object instance)
         => StateProperties(instance.GetType()).ToDictionary(p => p.Name, p => p.GetValue(instance), StringComparer.Ordinal);
 }

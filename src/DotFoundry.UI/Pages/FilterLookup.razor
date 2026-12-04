@@ -3,9 +3,9 @@
 @inject TableService Tables
 
 @*
-    Filtro de un campo con [TableRelation] en el panel de filtros: un selector múltiple que busca en la tabla relacionada en
-    el servidor (lotes de 50, desplazamiento infinito). Elegir varias claves deja «A|B», la sintaxis de filtros. Las claves
-    elegidas se muestran aunque no estén en el lote cargado.
+    Filter for a [TableRelation] field in the filter pane: a multi-select that searches the related table on the server
+    (batches of 50, infinite scroll). Choosing several keys produces "A|B", the filter syntax. Selected keys are shown
+    even if they are not in the loaded batch.
 *@
 <BbMultiSelect TValue="string" Values="@Values" ValuesChanged="@(v => ValuesChanged.InvokeAsync(v?.ToList() ?? []))" Options="_options"
                SearchQueryChanged="SearchAsync" OnLoadMore="LoadMoreAsync" IsLoading="_loading"
@@ -22,7 +22,7 @@
     private int _generation;
 
     [Parameter, EditorRequired] public FieldMetadata Field { get; set; } = null!;
-    /// <summary>Las claves elegidas.</summary>
+    /// <summary>The selected keys.</summary>
     [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
     [Parameter] public EventCallback<IReadOnlyList<string>> ValuesChanged { get; set; }
     [Parameter] public string? AriaLabel { get; set; }
@@ -55,7 +55,7 @@
         {
             _rows = 0;
             _end = false;
-            // Las elegidas primero: si no están en el lote, se buscan por clave.
+            // Selected keys first: if they are not in the batch, they are looked up by key.
             foreach (var value in Values)
             {
                 if (await Tables.FindRelatedAsync(Field, TableQuery.Convert(value, FieldDisplay.Underlying(Field), Field.Enum)) is { } chosen && loaded.All(o => o.Value != value))
@@ -69,7 +69,7 @@
             if (relation.DisplayField is { } display) searchIn.Add(display.Key);
             var query = new ListQuery { Search = _query, SearchIn = searchIn, Skip = _rows, Take = ListBuilderDefaults.InfiniteScrollBatch };
             var page = await Tables.ListAsync(relation.Table, query, count: false);
-            if (generation != _generation) return; // otra búsqueda empezó mientras tanto; su resultado manda
+            if (generation != _generation) return; // another search started meanwhile; its result wins
             foreach (var row in page.Items)
             {
                 var option = Option(row);
@@ -85,7 +85,7 @@
         }
     }
 
-    /// <summary>La clave y, si la tabla tiene campo visible, su texto: «C0001 · Acme».</summary>
+    /// <summary>The key and, if the table has a display field, its text: "C0001 · Acme".</summary>
     private BlazorBlueprint.Primitives.SelectOption<string> Option(TableEntity row)
     {
         var relation = Field.Relation!;

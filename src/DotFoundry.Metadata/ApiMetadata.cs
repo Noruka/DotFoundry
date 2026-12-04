@@ -6,8 +6,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.Metadata;
 
 /// <summary>
-/// Una página API ya validada (<see cref="ApiPageAttribute"/>): su ruta (publicador, grupo, versión), sus nombres, lo que
-/// permite y sus propiedades. La clave de la entidad es siempre <c>id</c>, la <c>SystemId</c> de la fila.
+/// A validated API page (<see cref="ApiPageAttribute"/>): its route (publisher, group, version), its names, what it
+/// allows and its properties. The entity key is always <c>id</c>, the row's <c>SystemId</c>.
 /// </summary>
 public sealed record ApiMetadata(
     string Publisher,
@@ -21,23 +21,23 @@ public sealed record ApiMetadata(
     int PageSize,
     IReadOnlyList<ApiFieldMetadata> Fields)
 {
-    /// <summary>Las otras páginas API que se navegan desde esta (<c>$expand</c>); las resuelve el compilador al final.</summary>
+    /// <summary>The other API pages navigable from this one (<c>$expand</c>); the compiler resolves them at the end.</summary>
     public IReadOnlyList<ApiPartMetadata> Parts { get; init; } = [];
 
-    /// <summary>Las acciones <see cref="ServiceEnabledAttribute"/>, por su nombre en la API (camelCase del método).</summary>
+    /// <summary>The <see cref="ServiceEnabledAttribute"/> actions, by their API name (camelCase of the method).</summary>
     public IReadOnlyDictionary<string, PageActionMetadata> Actions { get; init; } = new Dictionary<string, PageActionMetadata>();
 
-    /// <summary>Si se admiten suscripciones a los cambios del conjunto (webhooks): <see cref="ApiPageAttribute.WebhooksAllowed"/>.</summary>
+    /// <summary>Whether subscriptions to changes in the entity set (webhooks) are allowed: <see cref="ApiPageAttribute.WebhooksAllowed"/>.</summary>
     public bool WebhooksAllowed { get; init; } = true;
 
-    /// <summary>La ruta que agrupa las páginas API publicadas juntas (y su <c>$metadata</c>).</summary>
+    /// <summary>The route grouping the API pages published together (and their <c>$metadata</c>).</summary>
     public string Route => $"{Publisher}/{Group}/{Version}";
 
     public ApiFieldMetadata? FindField(string name) => Fields.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.Ordinal));
 
     /// <summary>
-    /// Los parámetros de una acción <c>[ServiceEnabled]</c>: los campos de sus opciones (<see cref="PageActionMetadata.Options"/>)
-    /// en camelCase, sin los de sistema; vacío si no recibe opciones.
+    /// The parameters of a <c>[ServiceEnabled]</c> action: the fields of its options (<see cref="PageActionMetadata.Options"/>)
+    /// in camelCase, without system fields; empty if it takes no options.
     /// </summary>
     public static IReadOnlyList<ApiFieldMetadata> Parameters(PageActionMetadata action)
         => action.Options is { } options
@@ -45,17 +45,17 @@ public sealed record ApiMetadata(
             : [];
 }
 
-/// <summary>Una propiedad de la API: su nombre y el campo de la tabla (o de una extensión de tabla).</summary>
+/// <summary>An API property: its name and the table field (or table extension field).</summary>
 public sealed record ApiFieldMetadata(string Name, FieldMetadata Field, bool ReadOnly)
 {
-    /// <summary>En un <c>$filter</c> sobre una clave de un campo JSON (<c>attributes/segment</c>), las claves; si no, null.</summary>
+    /// <summary>In a <c>$filter</c> on a key of a JSON field (<c>attributes/segment</c>), the keys; otherwise null.</summary>
     public IReadOnlyList<string>? JsonKeys { get; init; }
 
-    /// <summary>Si se escribe por la API: ni de solo lectura, ni calculada, ni de sistema, ni autoincremental.</summary>
+    /// <summary>Whether it is writable through the API: not read-only, calculated, system or autoincrement.</summary>
     public bool Writable => !ReadOnly && !Field.IsCalculated && !Field.IsSystem && !Field.AutoIncrement && !Field.IsFlowFilter;
 }
 
-/// <summary>Una navegación a otra página API, con sus enlaces (campo de la parte = campo del anfitrión).</summary>
+/// <summary>A navigation to another API page, with its links (part field = host field).</summary>
 public sealed record ApiPartMetadata(string Name, PageMetadata Page, IReadOnlyList<(FieldMetadata Part, FieldMetadata Host)> Links);
 
 public static partial class MetadataCompiler
@@ -66,12 +66,12 @@ public static partial class MetadataCompiler
     [GeneratedRegex("^(v[0-9]+\\.[0-9]+|beta)$")]
     private static partial Regex ApiVersion();
 
-    /// <summary>Nombre de una propiedad o acción en la API: camelCase del nombre en C#.</summary>
+    /// <summary>Name of a property or action in the API: camelCase of the C# name.</summary>
     public static string CamelCase(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 
     /// <summary>
-    /// La propiedad que toda entidad publica con la hora de su último cambio (<c>SystemModifiedAt</c>):
-    /// con <c>$filter=lastModifiedDateTime gt …</c> un cliente pide lo que cambió desde una fecha.
+    /// The property every entity publishes with the time of its last change (<c>SystemModifiedAt</c>):
+    /// with <c>$filter=lastModifiedDateTime gt …</c> a client requests what changed since a date.
     /// </summary>
     public const string LastModifiedProperty = "lastModifiedDateTime";
 
@@ -115,11 +115,11 @@ public static partial class MetadataCompiler
             else if (field.Property.Name != nameof(TableEntity.SystemId))
                 fields.Add(new ApiFieldMetadata(name, field, item.ReadOnly));
         }
-        // La clave siempre es la SystemId, como «id».
+        // The key is always the SystemId, as "id".
         var systemId = table.Field(nameof(TableEntity.SystemId));
         fields.Insert(0, new ApiFieldMetadata("id", systemId, ReadOnly: true));
-        // Y la hora del último cambio, al final, como lastModifiedDateTime (si la página no publica ya SystemModifiedAt).
-        // Una consulta (03/12/2026) no tiene hora de cambio ni se escribe: solo GET, todo de solo lectura y sin suscripciones.
+        // Then the last change time, at the end, as lastModifiedDateTime (unless the page already publishes SystemModifiedAt).
+        // A query has no change time and is not writable: GET only, everything read-only and no subscriptions.
         var query = table.IsQuery;
         if (table.FindField(nameof(TableEntity.SystemModifiedAt)) is { } modified && fields.All(f => f.Field != modified))
             fields.Add(new ApiFieldMetadata(LastModifiedProperty, modified, ReadOnly: true));
@@ -133,7 +133,7 @@ public static partial class MetadataCompiler
         };
     }
 
-    /// <summary>Conjuntos únicos por versión, partes enlazadas a otras páginas API de la misma versión y acciones <c>[ServiceEnabled]</c>.</summary>
+    /// <summary>Entity sets unique per version, parts linked to other API pages of the same version, and <c>[ServiceEnabled]</c> actions.</summary>
     private static List<PageMetadata> CompileApis(List<PageMetadata> pages, List<MetadataError> errors)
     {
         var apis = pages.Where(p => p.Api is not null).ToDictionary(p => p.ClrType);

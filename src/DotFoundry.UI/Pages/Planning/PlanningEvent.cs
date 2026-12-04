@@ -5,8 +5,8 @@ using DotFoundry.Tables;
 namespace DotFoundry.UI.Pages.Planning;
 
 /// <summary>
-/// Una cita del calendario para <c>BbScheduler</c>: el evento de Blueprint más la fila de la que sale y el estilo de su
-/// color. <see cref="Clone"/> copia los campos propios, como pide Blueprint, para que el editor y el arrastre no los pierdan.
+/// A calendar appointment for <c>BbScheduler</c>: the Blueprint event plus its source row and color style.
+/// <see cref="Clone"/> copies the own fields, as Blueprint requires, so the editor and dragging do not lose them.
 /// </summary>
 public sealed class PlanningEvent : SchedulerEvent
 {
@@ -22,10 +22,10 @@ public sealed class PlanningEvent : SchedulerEvent
     }
 }
 
-/// <summary>Utilidades de Tailwind del color de una cita o una tarjeta, sobre las variables del tema (como el diagrama).</summary>
+/// <summary>Tailwind color utilities for an appointment or card, on the theme variables (like the diagram).</summary>
 public static class PlanningStyles
 {
-    /// <summary>Franja fina en el borde de inicio de una cita o una tarjeta; null en el estilo estándar.</summary>
+    /// <summary>Thin stripe on the start edge of an appointment or card; null for the standard style.</summary>
     public static string? Accent(FieldStyle style) => style switch
     {
         FieldStyle.StandardAccent or FieldStyle.Strong => "border-s-2 border-s-primary ps-1.5",

@@ -1,8 +1,8 @@
-// La barra de acciones: una sola fila con los botones centrados, secciones separadas por una
-// línea solo cuando hay otra visible delante (nunca un separador al principio ni dos seguidos), sin grupos vacíos
-// cuando el usuario no puede insertar ni borrar, y las acciones no permitidas fuera de la barra. Crea sus propias
-// filas (AB01…AB03), un conjunto de permisos de solo lectura con un rol y un usuario, y lo borra todo al final.
-// Capturas: actionbar-*.png en claro y oscuro (lista, lista con selección, ficha, subpágina ListPart, lector).
+// Action bar: a single row with centered buttons, sections separated by a line only when another visible section
+// precedes them (never a leading separator or two in a row), no empty groups when the user cannot insert or delete,
+// and disallowed actions kept off the bar. Creates its own rows (AB01…AB03), a read-only permission set with a role
+// and a user, and deletes everything at the end.
+// Screenshots: actionbar-*.png in light and dark (list, list with selection, card, ListPart, reader).
 import { chromium } from 'playwright';
 import { signIn, signOut } from './signin.mjs';
 import { createPermissionSet, createRole, createUser } from './platform.mjs';
@@ -12,8 +12,8 @@ const out = process.env.OUT ?? 'out';
 const db = process.env.DOTFOUNDRY_E2E_DB ?? 'dotfoundry_env_default_production';
 const psql = (sql) => execSync(`psql -h localhost -U postgres -d ${db} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const stamp = Date.now().toString(36);
-const reader = { email: `bar-reader-${stamp}@example.com`, password: 'Reader1234567', name: 'Barra Lectora' };
-// Lo que dejó una ejecución anterior que no llegó al final.
+const reader = { email: `bar-reader-${stamp}@example.com`, password: 'Reader1234567', name: 'Bar Reader' };
+// Leftovers from a previous run that did not finish.
 execSync(`psql -h localhost -U postgres -d dotfoundry -qc "delete from dotfoundry_security.\\"user\\" where \\"Email\\" like 'bar-reader-%@example.com'; delete from dotfoundry_security.role where \\"Name\\" like 'Bar readers %'; delete from dotfoundry_security.permission_set where \\"Code\\" like 'BAR-%' and not \\"IsSystem\\""`);
 psql("delete from acme_customers.customer where no like 'AB0%'");
 psql("insert into acme_customers.customer (company_name, no, name, credit_limit, blocked, kind, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values " +
@@ -29,13 +29,13 @@ await signIn(page, base);
 let failed = 0;
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
-// El tema se lee de localStorage al cargar (como en theme.mjs): el modo oscuro exige recargar la página.
+// The theme is read from localStorage on load (as in theme.mjs), so dark mode needs a page reload.
 const setTheme = async (dark) => { await page.evaluate(d => localStorage.setItem('bb-theme', JSON.stringify({ isDarkMode: d })), dark); };
 const layers = () => page.locator('[data-card]');
 const row = (no) => page.locator('tbody tr').filter({ hasText: no });
 const list = base + '/customers';
 
-// Comprueba la forma de una barra: una fila, botones centrados verticalmente, separadores solo entre secciones visibles.
+// Checks a bar's shape: one row, vertically centered buttons, separators only between visible sections.
 const checkBar = async (bar, { groups }) => {
   const shape = await bar.evaluate((g) => {
     const box = (e) => e.getBoundingClientRect();
@@ -64,14 +64,14 @@ await step('list bar: filters, new, delete, promoted actions and menus in one ro
   await page.waitForTimeout(400);
   await checkBar(bar('Customers actions'), { groups: ['filters', 'new', 'selection', 'promoted', 'menus'] });
   if (await bar('Customers actions').getByRole('button', { name: 'Refresh' }).count() !== 1) throw new Error('Refresh icon missing on the right');
-  // Excel va a la derecha como icono con menú (03/12/2026): con texto en el centro, la barra se partía a 1280 px.
+  // Excel is an icon menu on the right: as a text button in the center, the bar wrapped at 1280 px.
   if (await bar('Customers actions').locator('.ms-auto [data-action="excel"]').count() !== 1) throw new Error('Excel icon missing on the right');
   await shot('actionbar-list-light');
 });
 await step('the filter pane slides open and closed', async () => {
   const pane = page.locator('[data-side-pane]').first();
   await page.locator('[data-toggle="filters"]').first().click();
-  // Anchura intermedia durante la transición y la completa al final; al cerrar, el contenido se desmonta al terminar.
+  // Intermediate width during the transition and full width at the end; on close, content unmounts once finished.
   const widths = [];
   for (let i = 0; i < 8; i++) { widths.push((await pane.boundingBox()).width); await page.waitForTimeout(40); }
   await page.waitForTimeout(400);
@@ -96,11 +96,11 @@ await step('selecting rows keeps a single row and adds the selection tools', asy
   await page.getByRole('button', { name: 'Clear selection' }).click();
 });
 await step('card bar: delete, actions, menus and back; reload and FactBoxes on the right', async () => {
-  await row('AB01').locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
+  await row('AB01').locator('td').nth(1).getByRole('button').click();   // the key opens the card
   const layer = layers().last();
   await layer.getByRole('heading', { name: 'AB01' }).waitFor();
   await page.waitForTimeout(500);
-  // Sin botón Save: la ficha se guarda sola (Shiruka, 10/10/2026).
+  // No Save button: the card saves automatically.
   await checkBar(layer.getByRole('group', { name: 'Customer Card actions' }), { groups: ['record', 'promoted', 'menus', 'back'] });
   if (await layer.getByRole('button', { name: 'Reload' }).count() !== 1) throw new Error('Reload icon missing');
   if (await layer.getByRole('button', { name: 'FactBoxes' }).count() !== 1) throw new Error('FactBoxes icon missing');
@@ -126,7 +126,7 @@ await step('dark mode', async () => {
   await checkBar(bar('Customers actions'), { groups: ['filters', 'new', 'selection', 'promoted', 'menus'] });
   await shot('actionbar-list-selected-dark');
   await page.getByRole('button', { name: 'Clear selection' }).click();
-  await row('AB01').locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
+  await row('AB01').locator('td').nth(1).getByRole('button').click();   // the key opens the card
   const layer = layers().last();
   await layer.getByRole('heading', { name: 'AB01' }).waitFor();
   await page.waitForTimeout(500);
@@ -139,7 +139,7 @@ await step('dark mode', async () => {
   await setTheme(false);
 });
 
-// Un lector: permiso de leer clientes y ejecutar la lista y la ficha, nada más.
+// A reader: may read customers and run the list and the card, nothing else.
 await step('create a read-only role and user', async () => {
   await createPermissionSet(page, base, `BAR-${stamp}`.toUpperCase(), 'Bar readers', [
     { type: 'Table', object: 'acme_customers.customer', permissions: ['Read'] },
@@ -158,13 +158,13 @@ await step('a reader sees neither New nor Delete nor their separators, only filt
   const b = bar('Customers actions');
   if (await b.getByRole('button', { name: 'New', exact: true }).count()) throw new Error('New visible without insert');
   if (await b.getByRole('button', { name: /^Delete/ }).count()) throw new Error('Delete visible without delete permission');
-  // Las acciones de página que el lector no puede ejecutar no se ofrecen: sin permiso declarado, las de Process piden
-  // Modify (03/12/2026), así que no ve ninguna promocionada; las de Reports y Navigation (Read) siguen en los menús.
+  // Page actions the reader cannot run are not offered: without a declared permission, Process actions require
+  // Modify, so no promoted action shows; Reports and Navigation actions (Read) remain in the menus.
   if (await b.getByRole('button', { name: 'Edit list' }).count()) throw new Error('Edit list visible without modify');
   if (await b.getByRole('button', { name: 'Unblock' }).count()) throw new Error('Unblock visible without modify');
   await checkBar(b, { groups: ['filters', 'menus'] });
   await shot('actionbar-reader-list-light');
-  await row('AB01').locator('td').nth(1).getByRole('button').click();   // la clave abre la ficha
+  await row('AB01').locator('td').nth(1).getByRole('button').click();   // the key opens the card
   const layer = layers().last();
   await layer.getByRole('heading', { name: 'AB01' }).waitFor();
   await page.waitForTimeout(500);

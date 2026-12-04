@@ -9,71 +9,76 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.UI;
 
 /// <summary>
-/// Tenant y entorno en la dirección (punto 2, 15/10/2026): toda
-/// página de un entorno vive bajo <c>/{cliente}/{entorno}/…</c> (<c>/default/production/customers/C0001</c>), así que un
-/// enlace dice a qué datos lleva y dos pestañas pueden tener entornos distintos. El prefijo es la base de la aplicación
-/// (<c>&lt;base href="/default/production/"&gt;</c> en App.razor): el enrutador de Blazor ve la misma ruta de siempre
-/// (<c>customers/C0001</c>) y las direcciones de <see cref="PageRoutes"/> son relativas a esa base. Solo las de cuenta
-/// (<c>/account/login</c>…, <see cref="PlatformPageAttribute"/>) no llevan prefijo; las pantallas de administración son
-/// páginas normales del entorno desde el 15/10/2026 (<c>/default/production/users</c>). Una dirección
-/// de entorno sin prefijo (un enlace guardado, <c>/customers</c>) redirige a la misma bajo el último entorno usado, que
-/// recuerda la cookie <see cref="SessionEndpoints.EnvironmentCookie"/>. El centro de administración (26/11/2026) es el
-/// plano de control y vive bajo <c>/admin</c> (<see cref="AdminCenter.PathSegment"/>, código de cliente reservado): sus
-/// páginas son <c>/admin/environments</c>, <c>/admin/organizations</c>… y abrirlo no cambia el entorno recordado.
+/// Tenant and environment in the URL: every page of an environment lives under <c>/{customer}/{environment}/…</c>
+/// (<c>/default/production/customers/C0001</c>), so a link says which data it leads to and two tabs can have different
+/// environments. The prefix is the application base (<c>&lt;base href="/default/production/"&gt;</c> in App.razor): the
+/// Blazor router sees the usual route (<c>customers/C0001</c>) and the URLs from <see cref="PageRoutes"/> are relative
+/// to that base. Only the account pages (<c>/account/login</c>…, <see cref="PlatformPageAttribute"/>) have no prefix;
+/// the administration screens are normal environment pages (<c>/default/production/users</c>). An environment URL
+/// without a prefix (a saved link, <c>/customers</c>) redirects to the same page under the last environment used, which
+/// the <see cref="SessionEndpoints.EnvironmentCookie"/> cookie remembers. The admin center is the control plane and
+/// lives under <c>/admin</c> (<see cref="AdminCenter.PathSegment"/>, a reserved customer code): its pages are
+/// <c>/admin/environments</c>, <c>/admin/organizations</c>… and opening it does not change the remembered environment.
 /// </summary>
 public static class EnvironmentAddress
 {
-    /// <summary>Dónde deja la petición el entorno de su dirección (<see cref="EnvironmentRuntime"/>).</summary>
+    /// <summary>Where the request stores the environment from its URL (<see cref="EnvironmentRuntime"/>).</summary>
     public const string ItemKey = "dotfoundry:address-environment";
 
-    /// <summary>Tramos que, detrás del prefijo, no son páginas: el circuito de Blazor, sus scripts y los recursos de las librerías.</summary>
+    /// <summary>
+    /// Segments after the prefix that are not pages: the Blazor circuit, its scripts and library assets.
+    /// </summary>
     private static readonly string[] Served = ["_blazor", "_framework", "_content"];
 
-    /// <summary>El prefijo de un entorno, sin barra final: <c>/default/production</c>.</summary>
+    /// <summary>An environment's prefix, without a trailing slash: <c>/default/production</c>.</summary>
     public static string Prefix(EnvironmentRuntime environment)
         => environment.IsControlPlane ? AdminPrefix : $"/{Uri.EscapeDataString(environment.CustomerCode)}/{Uri.EscapeDataString(environment.Name)}";
 
-    /// <summary>El prefijo del centro de administración: <c>/admin</c>.</summary>
+    /// <summary>The admin center prefix: <c>/admin</c>.</summary>
     public const string AdminPrefix = "/" + AdminCenter.PathSegment;
 
-    /// <summary>La dirección de una página del centro de administración: <c>/admin/environments</c>.</summary>
+    /// <summary>The URL of an admin center page: <c>/admin/environments</c>.</summary>
     public static string Admin(string page = "") => AdminPrefix + "/" + page;
 
-    /// <summary>La base de la aplicación: el prefijo con barra final, o <c>/</c> fuera de un entorno.</summary>
+    /// <summary>The application base: the prefix with a trailing slash, or <c>/</c> outside an environment.</summary>
     public static string BaseHref(EnvironmentRuntime? environment) => environment is null ? "/" : Prefix(environment) + "/";
 
-    /// <summary>La dirección de inicio de un entorno (su Role Center).</summary>
+    /// <summary>An environment's home URL (its Role Center).</summary>
     public static string Home(EnvironmentRuntime environment) => Prefix(environment) + "/";
 
-    /// <summary>Un entorno de cliente por su tenant y su nombre; el plano de control no tiene dirección.</summary>
+    /// <summary>A customer environment by tenant and name; the control plane has no URL.</summary>
     public static EnvironmentRuntime? Find(EnvironmentRegistry registry, string tenant, string environment)
         => registry.Find(environment) is { IsControlPlane: false } runtime && string.Equals(runtime.CustomerCode, tenant, StringComparison.OrdinalIgnoreCase)
             ? runtime
             : null;
 
-    /// <summary>El entorno de la dirección de la petición, o null si no lleva prefijo.</summary>
+    /// <summary>The environment from the request URL, or null if it has no prefix.</summary>
     public static EnvironmentRuntime? FromRequest(HttpContext? http) => http?.Items[ItemKey] as EnvironmentRuntime;
 
-    /// <summary>A qué entorno lleva una dirección sin prefijo: el de la cookie si es de un cliente, si no el por defecto; null si no hay ninguno.</summary>
+    /// <summary>
+    /// Which environment a URL without a prefix leads to: the cookie's if it belongs to a customer, otherwise the
+    /// default; null if there is none.
+    /// </summary>
     public static EnvironmentRuntime? Remembered(EnvironmentRegistry registry, string? cookie)
         => registry.Find(cookie) is { IsControlPlane: false } remembered ? remembered
             : registry.Default is { IsControlPlane: false } fallback ? fallback
             : null;
 
     /// <summary>
-    /// Antes del enrutado: reconoce el prefijo <c>/{tenant}/{entorno}</c>, lo deja en la petición y, para lo que no es una
-    /// página (el circuito, los scripts), lo quita de la ruta para que encuentre su endpoint de siempre. Los archivos
-    /// (<c>files/{id}</c>) y la API tienen su propio endpoint con el prefijo.
-    /// Abrir una página de un entorno recuerda ese entorno en la cookie (el inicio <c>/</c> vuelve a él), y
-    /// <c>?company=</c> abre esa empresa: se guarda en su cookie y se redirige a la dirección sin el parámetro.
+    /// Before routing: recognizes the <c>/{tenant}/{environment}</c> prefix, stores it in the request and, for what is
+    /// not a page (the circuit, scripts), strips it from the path so it finds its usual endpoint. Files
+    /// (<c>files/{id}</c>) and the API have their own endpoint with the prefix.
+    /// Opening a page of an environment remembers that environment in the cookie (the <c>/</c> home returns to it), and
+    /// <c>?company=</c> opens that company: it is stored in its cookie and the request redirects to the URL without the
+    /// parameter.
     /// </summary>
     public static IApplicationBuilder UseDotFoundryEnvironmentAddress(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {
         var path = http.Request.Path.Value ?? string.Empty;
-        var segments = path.Split('/', 4);   // "", tenant, entorno, resto
+        var segments = path.Split('/', 4);   // "", tenant, environment, rest
         if (segments.Length >= 2 && string.Equals(segments[1], AdminCenter.PathSegment, StringComparison.OrdinalIgnoreCase))
         {
-            // El centro de administración: sin barra final, la base de Blazor no lo cubre.
+            // The admin center: without a trailing slash, the Blazor base does not cover it.
             if (segments.Length == 2 && HttpMethods.IsGet(http.Request.Method))
             {
                 http.Response.Redirect(http.Request.PathBase + AdminPrefix + "/" + http.Request.QueryString);
@@ -100,7 +105,8 @@ public static class EnvironmentAddress
                 if (!string.Equals(http.Request.Cookies[SessionEndpoints.EnvironmentCookie], runtime.Name, StringComparison.Ordinal))
                 {
                     http.Response.Cookies.Append(SessionEndpoints.EnvironmentCookie, runtime.Name, options);
-                    // Otro entorno tiene otras empresas: la de la cookie deja de valer salvo que la dirección traiga una.
+                    // Another environment has other companies: the cookie's company no longer applies unless the URL
+                    // brings one.
                     if (company.Length == 0) http.Response.Cookies.Delete(SessionEndpoints.CompanyCookie);
                 }
                 if (company.Length > 0)
@@ -118,8 +124,8 @@ public static class EnvironmentAddress
     });
 
     /// <summary>
-    /// Después del enrutado: una página de entorno pedida sin prefijo (<c>/</c>, <c>/customers</c>, <c>/page/…</c>) redirige a
-    /// la misma bajo el entorno recordado, con su query. Las páginas de la plataforma y de cuenta se quedan donde están.
+    /// After routing: an environment page requested without a prefix (<c>/</c>, <c>/customers</c>, <c>/page/…</c>)
+    /// redirects to the same page under the remembered environment, with its query. Platform and account pages stay put.
     /// </summary>
     public static IApplicationBuilder UseDotFoundryLegacyAddresses(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {
@@ -134,14 +140,14 @@ public static class EnvironmentAddress
         await next(http);
     });
 
-    /// <summary>Si una página es de un entorno (lleva prefijo) o de la plataforma (las de cuenta).</summary>
+    /// <summary>Whether a page belongs to an environment (has a prefix) or to the platform (account pages).</summary>
     public static bool IsEnvironmentPage(Type page)
         => !page.IsDefined(typeof(PlatformPageAttribute), inherit: true);
 }
 
 /// <summary>
-/// Página de la plataforma, no de un entorno: las de cuenta (iniciar sesión, acceso denegado). Se sirve sin el prefijo
-/// <c>/{tenant}/{entorno}</c> (ver <see cref="EnvironmentAddress"/>).
+/// A platform page, not an environment page: the account pages (sign-in, access denied). Served without the
+/// <c>/{tenant}/{environment}</c> prefix (see <see cref="EnvironmentAddress"/>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = true)]
 public sealed class PlatformPageAttribute : Attribute;

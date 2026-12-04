@@ -8,10 +8,9 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// El estado de autenticación de un circuito de Blazor, contrastado cada minuto con la base de datos (03/12/2026, auditoría
-/// S-03): si la persona se borró, se bloqueó o cambió su sello de seguridad (contraseña, roles, código), el circuito pasa a
-/// anónimo y la página la manda a iniciar sesión. Antes un circuito abierto conservaba la identidad y los permisos de
-/// cuando se abrió.
+/// The authentication state of a Blazor circuit, checked against the database every minute: if the person was deleted,
+/// was locked out or their security stamp changed (password, roles, code), the circuit becomes anonymous and the page
+/// sends them to sign in.
 /// </summary>
 public sealed class RevalidatingIdentityStateProvider(ILoggerFactory loggers, IServiceScopeFactory scopes)
     : RevalidatingServerAuthenticationStateProvider(loggers)

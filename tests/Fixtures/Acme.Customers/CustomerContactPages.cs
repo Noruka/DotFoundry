@@ -4,8 +4,8 @@ using DotFoundry.Tables;
 namespace Acme.Customers;
 
 /// <summary>
-/// Subpágina de lista de contactos: se coloca en la ficha del cliente (contenido) y en el panel lateral de la lista de
-/// clientes, enlazada por <c>CustomerNo = Customer.No</c>. Un contacto nuevo creado desde ella nace con ese número.
+/// Contacts list subpage: placed on the customer card (content) and in the side pane of the customer list, linked by
+/// <c>CustomerNo = Customer.No</c>. A new contact created from it gets that number.
 /// </summary>
 [Page, Caption("Contacts")]
 public class CustomerContactsPart : ListPartPage<CustomerContact>
@@ -38,20 +38,22 @@ public class CustomerContactCard : CardPage<CustomerContact>
     }
 }
 
-/// <summary>FactBox con los datos de crédito del cliente actual (la misma tabla que la página anfitriona: el registro en curso).</summary>
+/// <summary>
+/// FactBox with the current customer's credit data (same table as the host page: the current record).
+/// </summary>
 [Page, Caption("Customer Details")]
 public class CustomerDetailsFactBox : FactBoxPage<Customer>
 {
     protected override void Build(FactBoxBuilder<Customer> factBox)
     {
-        factBox.Field(c => c.Status);                                   // insignia con el estilo del valor
+        factBox.Field(c => c.Status);                                   // badge with the value's style
         factBox.Field(c => c.Kind);
         factBox.Field(c => c.CreditLimit).Format("N2");
         factBox.Field(c => c.Satisfaction).Control(FieldControl.Progress);
         factBox.Field(c => c.Blocked);
         factBox.Field(c => c.CustomerSince);
         factBox.Field(c => c.LastContactAt);
-        factBox.Field(c => c.No).Caption("Barcode").Control(FieldControl.Barcode);   // Code 128 del número de cliente
+        factBox.Field(c => c.No).Caption("Barcode").Control(FieldControl.Barcode);   // Code 128 of the customer number
         factBox.Field(c => c.Website).Control(FieldControl.QrCode);
     }
 }

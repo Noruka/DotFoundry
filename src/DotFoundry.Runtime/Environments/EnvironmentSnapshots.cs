@@ -4,25 +4,25 @@ using DotFoundry.Data;
 
 namespace DotFoundry.Runtime.Environments;
 
-/// <summary>Una base de datos guardada: la papelera de un entorno borrado o la copia de una producción antes de actualizarla.</summary>
+/// <summary>A saved database: the trash of a deleted environment or a copy of production taken before an update.</summary>
 public sealed record EnvironmentSnapshot(string Database, SnapshotKind Kind, string Source, DateTimeOffset CreatedAt, string? Reason);
 
 public enum SnapshotKind
 {
-    /// <summary>La base de un entorno borrado, con otro nombre.</summary>
+    /// <summary>The database of a deleted environment, renamed.</summary>
     Trash,
 
-    /// <summary>Una copia de la base de producción hecha antes de actualizar una extensión.</summary>
+    /// <summary>A copy of the production database taken before an extension update.</summary>
     Backup,
 }
 
 /// <summary>
-/// Que un error no sea definitivo (hallazgo 8 del informe de solidez, 03/12/2026). Borrar un entorno no elimina su base: la
-/// cambia de nombre (<c>{prefijo}t…</c>) y mueve sus archivos a ese nombre. Antes de actualizar una extensión en un
-/// entorno de producción se hace una copia de su base (<c>{prefijo}b…</c>, <c>create database … template …</c>, que
-/// corta un instante las conexiones del entorno). Cada base guardada lleva en su comentario de PostgreSQL de dónde viene y
-/// cuándo se hizo; el job diario las elimina pasados <see cref="PlatformOptions.SnapshotRetentionDays"/> días. Restaurar es
-/// a mano (docs/entornos.md, «Papelera y copias»).
+/// Makes mistakes recoverable. Deleting an environment does not drop its database: it renames it
+/// (<c>{prefix}t…</c>) and moves its files to that name. Before an extension is updated in a production environment its
+/// database is copied (<c>{prefix}b…</c>, <c>create database … template …</c>, which briefly cuts the environment's
+/// connections). Each saved database records its origin and creation time in its PostgreSQL comment; the daily job drops
+/// them after <see cref="PlatformOptions.SnapshotRetentionDays"/> days. Restoring is manual (docs/entornos.md,
+/// "Papelera y copias").
 /// </summary>
 public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformOptions options, TimeProvider time, ILogger<EnvironmentSnapshots> logger,
     Storage.IBlobStore? blobs = null)
@@ -30,7 +30,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
     public const string RecurringJobId = "dotfoundry:environment-snapshots";
     private const string CommentPrefix = "dotfoundry:";
 
-    /// <summary>Copia la base de un entorno de producción antes de cambiarlo; si no se puede, lanza con <c>DF0388</c>.</summary>
+    /// <summary>Copies the database of a production environment before changing it; throws <c>DF0388</c> if it cannot.</summary>
     public async Task<string> BackupAsync(EnvironmentRuntime environment, string reason, CancellationToken cancellationToken = default)
     {
         var source = new NpgsqlConnectionStringBuilder(environment.ConnectionString).Database!;
@@ -39,7 +39,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         {
             NpgsqlConnection.ClearPool(new NpgsqlConnection(environment.ConnectionString));
             await using var admin = await OpenAdminAsync(cancellationToken);
-            // Una sesión puede volver a conectarse entre el corte y la copia: se reintenta unas veces.
+            // A session can reconnect between the disconnect and the copy, so retry a few times.
             for (var attempt = 1; ; attempt++)
             {
                 await TerminateAsync(admin, source, cancellationToken);
@@ -63,7 +63,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         }
     }
 
-    /// <summary>Lleva a la papelera la base de un entorno que se borra (y sus archivos); no hace nada si la base no existe.</summary>
+    /// <summary>Moves the database (and its files) of an environment being deleted to the trash; no-op if it does not exist.</summary>
     public async Task<string?> TrashAsync(string database, CancellationToken cancellationToken = default)
     {
         await using var admin = await OpenAdminAsync(cancellationToken);
@@ -81,7 +81,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         return name;
     }
 
-    /// <summary>Las bases guardadas del servidor.</summary>
+    /// <summary>The saved databases on the server.</summary>
     public async Task<IReadOnlyList<EnvironmentSnapshot>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var admin = await OpenAdminAsync(cancellationToken);
@@ -91,13 +91,13 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         var list = new List<EnvironmentSnapshot>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-            // Solo las de esta instalación (bases de su prefijo): otra que comparta el servidor tiene las suyas.
+            // Only this installation's (its prefix): another installation sharing the server has its own.
             if (Parse(reader.GetString(0), reader.GetString(1)) is { } snapshot && snapshot.Source.StartsWith(options.EnvironmentDatabasePrefix, StringComparison.OrdinalIgnoreCase))
                 list.Add(snapshot);
         return [.. list.OrderBy(s => s.CreatedAt)];
     }
 
-    /// <summary>El job diario: elimina lo guardado hace más de los días de retención.</summary>
+    /// <summary>The daily job: drops anything saved longer ago than the retention period.</summary>
     [Hangfire.AutomaticRetry(Attempts = 0)]
     public async Task PurgeAsync(CancellationToken cancellationToken)
     {
@@ -120,9 +120,9 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
     }
 
     /// <summary>
-    /// Nombre de una base guardada: prefijo, <c>t</c> (papelera) o <c>b</c> (copia), fecha y una huella, sin guion bajo
-    /// detrás del prefijo, así que no coincide con ningún entorno (<c>{prefijo}{cliente}_{entorno}</c>). Cabe en los 63
-    /// caracteres de PostgreSQL acortando el prefijo si hace falta.
+    /// Name of a saved database: prefix, <c>t</c> (trash) or <c>b</c> (backup), date and a hash, with no underscore after
+    /// the prefix, so it never matches an environment (<c>{prefix}{customer}_{environment}</c>). Fits PostgreSQL's 63
+    /// characters by shortening the prefix if needed.
     /// </summary>
     private string NameFor(string kind, string source)
     {
@@ -134,7 +134,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
 
     private static EnvironmentSnapshot? Parse(string database, string comment)
     {
-        // dotfoundry:{tipo}|{origen}|{fecha ISO}|{motivo}
+        // dotfoundry:{kind}|{source}|{ISO date}|{reason}
         var parts = comment[CommentPrefix.Length..].Split('|', 4);
         if (parts.Length < 3 || !Enum.TryParse<SnapshotKind>(parts[0], ignoreCase: true, out var kind)
             || !DateTimeOffset.TryParse(parts[2], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at))

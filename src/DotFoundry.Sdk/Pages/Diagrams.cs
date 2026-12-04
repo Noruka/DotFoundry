@@ -4,83 +4,83 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Pages;
 
-/// <summary>Cómo se colocan los nodos que todavía no tienen una posición guardada.</summary>
+/// <summary>How nodes without a saved position are placed.</summary>
 public enum DiagramArrangement
 {
-    /// <summary>En capas de izquierda a derecha siguiendo los enlaces (los nodos sin enlaces de entrada a la izquierda); sin enlaces, en rejilla.</summary>
+    /// <summary>In layers following the links (nodes without incoming links on the left); without links, in a grid.</summary>
     Layered,
-    /// <summary>En rejilla, por el orden de la tabla.</summary>
+    /// <summary>In a grid, in table order.</summary>
     Grid,
 }
 
-/// <summary>Sentido en el que avanzan las capas del diagrama (y las flechas, en un diagrama en capas).</summary>
+/// <summary>Direction in which the diagram's layers advance (and the arrows, in a layered diagram).</summary>
 public enum DiagramDirection
 {
-    /// <summary>Las capas de izquierda a derecha.</summary>
+    /// <summary>Layers from left to right.</summary>
     LeftToRight,
-    /// <summary>Las capas de arriba abajo (un organigrama).</summary>
+    /// <summary>Layers from top to bottom (an org chart).</summary>
     TopToBottom,
 }
 
-/// <summary>Anchura del nodo.</summary>
+/// <summary>Node width.</summary>
 public enum DiagramNodeSize
 {
-    /// <summary>Estrecho (12 rem): solo título y una o dos líneas.</summary>
+    /// <summary>Narrow (12 rem): only the title and one or two lines.</summary>
     Compact,
     /// <summary>Normal (16 rem).</summary>
     Medium,
-    /// <summary>Ancho (20 rem): para varios campos o textos largos.</summary>
+    /// <summary>Wide (20 rem): for several fields or long texts.</summary>
     Wide,
 }
 
-/// <summary>Forma del nodo (siempre un Item de Blueprint; cambia el borde y el fondo).</summary>
+/// <summary>Node shape (always a Blueprint Item; changes the border and background).</summary>
 public enum DiagramNodeShape
 {
-    /// <summary>Tarjeta con borde y sombra.</summary>
+    /// <summary>Card with border and shadow.</summary>
     Card,
-    /// <summary>Tarjeta con las esquinas muy redondeadas.</summary>
+    /// <summary>Card with strongly rounded corners.</summary>
     Rounded,
-    /// <summary>Sin borde, sobre fondo atenuado.</summary>
+    /// <summary>No border, on a muted background.</summary>
     Plain,
 }
 
-/// <summary>Trazado de las flechas.</summary>
+/// <summary>Arrow routing.</summary>
 public enum DiagramLine
 {
-    /// <summary>Tramos horizontales y verticales en ángulo recto.</summary>
+    /// <summary>Horizontal and vertical segments at right angles.</summary>
     Orthogonal,
-    /// <summary>Recta entre los dos nodos.</summary>
+    /// <summary>Straight line between the two nodes.</summary>
     Straight,
-    /// <summary>Curva suave.</summary>
+    /// <summary>Smooth curve.</summary>
     Curved,
 }
 
-/// <summary>Puntas de las flechas.</summary>
+/// <summary>Arrowheads.</summary>
 public enum DiagramArrows
 {
-    /// <summary>Sin punta (una relación simétrica).</summary>
+    /// <summary>No arrowhead (a symmetric relationship).</summary>
     None,
-    /// <summary>Punta en el destino.</summary>
+    /// <summary>Arrowhead at the target.</summary>
     Forward,
-    /// <summary>Punta en los dos extremos.</summary>
+    /// <summary>Arrowheads at both ends.</summary>
     Both,
 }
 
-/// <summary>Zoom con el que se abre el diagrama.</summary>
+/// <summary>Zoom the diagram opens with.</summary>
 public enum DiagramZoom
 {
-    /// <summary>Encuadra todos los nodos sin ampliar por encima del tamaño natural.</summary>
+    /// <summary>Fits all nodes without zooming beyond natural size.</summary>
     Fit,
-    /// <summary>Tamaño natural (100 %), con el conjunto centrado.</summary>
+    /// <summary>Natural size (100 %), with the whole diagram centered.</summary>
     Natural,
 }
 
 /// <summary>
-/// Página de diagrama (Shiruka, 10/10/2026): las filas de una tabla como nodos que se arrastran, con los enlaces leídos de
-/// una tabla de enlaces o de un campo «padre» de la propia tabla. Se pinta con Z.Blazor.Diagrams. Las posiciones de los
-/// nodos se guardan por empresa en <c>dotfoundry.diagram_layout</c>; doble clic en un nodo abre su ficha. Si se declara una
-/// tabla de enlaces y <see cref="DiagramBuilder{TNode}.Editable(bool)"/>, el usuario crea enlaces arrastrando desde un nodo y los
-/// borra con Suprimir (con los permisos de insertar y borrar en esa tabla).
+/// Diagram page: a table's rows as draggable nodes, with links read from a link table or from a "parent" field of the
+/// table itself. Rendered with Z.Blazor.Diagrams. Node positions are saved per company in
+/// <c>dotfoundry.diagram_layout</c>; double-clicking a node opens its card. If a link table is declared together with
+/// <see cref="DiagramBuilder{TNode}.Editable(bool)"/>, the user creates links by dragging from a node and deletes them
+/// with Delete (with insert and delete permissions on that table).
 /// </summary>
 public abstract class DiagramPage<TNode> : PageDefinition where TNode : TableEntity
 {
@@ -99,26 +99,26 @@ public abstract class DiagramPage<TNode> : PageDefinition where TNode : TableEnt
 
 public static class DiagramDefaults
 {
-    /// <summary>Nodos que se cargan como máximo si la página no dice otra cosa (un diagrama no se pagina).</summary>
+    /// <summary>Maximum nodes loaded unless the page says otherwise (a diagram is not paged).</summary>
     public const int MaxNodes = 200;
 
-    /// <summary>Tope absoluto de nodos de un diagrama.</summary>
+    /// <summary>Absolute cap on a diagram's nodes.</summary>
     public const int MaxNodesLimit = 1000;
 
-    /// <summary>Separación entre nodos de una misma capa (o fila de la rejilla), en píxeles sin zoom.</summary>
+    /// <summary>Spacing between nodes of the same layer (or grid row), in unzoomed pixels.</summary>
     public const double NodeGap = 56;
 
-    /// <summary>Separación entre capas (o columnas de la rejilla), en píxeles sin zoom.</summary>
+    /// <summary>Spacing between layers (or grid columns), in unzoomed pixels.</summary>
     public const double LayerGap = 160;
 
-    /// <summary>Margen alrededor del conjunto al encuadrar, en píxeles.</summary>
+    /// <summary>Margin around the whole diagram when fitting, in pixels.</summary>
     public const double Margin = 64;
 
     public const double MinZoom = 0.2;
     public const double MaxZoom = 2;
 }
 
-/// <summary>Declara un diagrama: qué muestra cada nodo y con qué forma, de dónde salen los enlaces y cómo se pintan, cómo se colocan los nodos y qué puede hacer el usuario.</summary>
+/// <summary>Declares a diagram: what each node shows and its shape, where links come from and how they are drawn, how nodes are placed and what the user can do.</summary>
 public sealed class DiagramBuilder<TNode> where TNode : TableEntity
 {
     private readonly List<FieldBuilder> _fields = [];
@@ -154,7 +154,7 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
 
     internal DiagramBuilder() { }
 
-    /// <summary>Campo que da título al nodo (el nombre). Obligatorio.</summary>
+    /// <summary>Field that gives the node its title (the name). Required.</summary>
     public DiagramBuilder<TNode> Title<TValue>(Expression<Func<TNode, TValue>> selector)
     {
         _title = ExpressionHelper.Property(selector);
@@ -162,8 +162,8 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 
     /// <summary>
-    /// Campo que identifica el nodo para los enlaces (lo que guardan los campos origen y destino de la tabla de enlaces, o el
-    /// campo padre). Por defecto, la clave primaria de la tabla si tiene un solo campo.
+    /// Field that identifies the node for links (what the link table's source and target fields, or the parent field,
+    /// store). Defaults to the table's primary key if it has a single field.
     /// </summary>
     public DiagramBuilder<TNode> Key<TValue>(Expression<Func<TNode, TValue>> selector)
     {
@@ -171,7 +171,7 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>Un campo más que se muestra dentro del nodo, bajo el título, con el control que toque (<c>Control(FieldControl.Badge)</c>…).</summary>
+    /// <summary>An extra field shown inside the node, under the title, with the appropriate control (<c>Control(FieldControl.Badge)</c>…).</summary>
     public FieldBuilder Field<TValue>(Expression<Func<TNode, TValue>> selector)
     {
         var field = new FieldBuilder(ExpressionHelper.Property(selector));
@@ -179,10 +179,10 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return field;
     }
 
-    /// <summary>Icono de Lucide (<c>building-2</c>, <c>user</c>…) que acompaña al título de cada nodo.</summary>
+    /// <summary>Lucide icon (<c>building-2</c>, <c>user</c>…) shown next to each node's title.</summary>
     public DiagramBuilder<TNode> Icon(string name) { _icon = name; return this; }
 
-    /// <summary>Campo que se escribe en pequeño bajo el título (un código, una categoría).</summary>
+    /// <summary>Field written in small text under the title (a code, a category).</summary>
     public DiagramBuilder<TNode> Subtitle<TValue>(Expression<Func<TNode, TValue>> selector)
     {
         _subtitle = ExpressionHelper.Property(selector);
@@ -190,8 +190,8 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 
     /// <summary>
-    /// Campo que se pinta como insignia en la cabecera del nodo, a la derecha del título (un estado). Un enumerado con
-    /// <see cref="StyleAttribute"/> en sus miembros da a cada valor su color.
+    /// Field rendered as a badge in the node header, to the right of the title (a status). An enum with
+    /// <see cref="StyleAttribute"/> on its members gives each value its color.
     /// </summary>
     public FieldBuilder Badge<TValue>(Expression<Func<TNode, TValue>> selector)
     {
@@ -202,9 +202,9 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 
     /// <summary>
-    /// Campo que da color al nodo (una franja en el borde y el icono): el <see cref="FieldStyle"/> del valor, por el
-    /// <see cref="StyleAttribute"/> del miembro del enumerado o, en un booleano, favorable si es cierto. Los colores son los
-    /// del tema (principal, éxito, aviso, peligro, información), así siguen al modo claro y oscuro.
+    /// Field that colors the node (a stripe on the border and the icon): the value's <see cref="FieldStyle"/>, from the enum
+    /// member's <see cref="StyleAttribute"/> or, for a boolean, favorable when true. Colors come from the theme (primary,
+    /// success, warning, danger, info), so they follow light and dark mode.
     /// </summary>
     public DiagramBuilder<TNode> Accent<TValue>(Expression<Func<TNode, TValue>> selector)
     {
@@ -212,18 +212,18 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>Anchura del nodo (normal por defecto).</summary>
+    /// <summary>Node width (normal by default).</summary>
     public DiagramBuilder<TNode> NodeSize(DiagramNodeSize size) { _nodeSize = size; return this; }
 
-    /// <summary>Forma del nodo (tarjeta por defecto).</summary>
+    /// <summary>Node shape (card by default).</summary>
     public DiagramBuilder<TNode> NodeShape(DiagramNodeShape shape) { _nodeShape = shape; return this; }
 
-    /// <summary>Sentido de las capas: de izquierda a derecha (por defecto) o de arriba abajo.</summary>
+    /// <summary>Layer direction: left to right (the default) or top to bottom.</summary>
     public DiagramBuilder<TNode> Direction(DiagramDirection direction) { _direction = direction; return this; }
 
     /// <summary>
-    /// Separación al colocar los nodos, en píxeles sin zoom: entre los nodos de una capa (<paramref name="betweenNodes"/>, 56
-    /// por defecto) y entre capas (<paramref name="betweenLayers"/>, 160 por defecto). En rejilla, entre filas y columnas.
+    /// Spacing when placing nodes, in unzoomed pixels: between nodes of a layer (<paramref name="betweenNodes"/>, 56 by
+    /// default) and between layers (<paramref name="betweenLayers"/>, 160 by default). In a grid, between rows and columns.
     /// </summary>
     public DiagramBuilder<TNode> Spacing(double betweenNodes, double betweenLayers)
     {
@@ -232,10 +232,10 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>Margen alrededor del conjunto al encuadrar (64 píxeles por defecto).</summary>
+    /// <summary>Margin around the whole diagram when fitting (64 pixels by default).</summary>
     public DiagramBuilder<TNode> Margin(double pixels) { _margin = Math.Clamp(pixels, 0, 500); return this; }
 
-    /// <summary>Zoom con el que se abre (encuadrar por defecto) y, opcionalmente, el mínimo y el máximo que admite la rueda (0,2 y 2).</summary>
+    /// <summary>Zoom it opens with (fit by default) and, optionally, the minimum and maximum the mouse wheel allows (0.2 and 2).</summary>
     public DiagramBuilder<TNode> Zoom(DiagramZoom initial, double? min = null, double? max = null)
     {
         _zoom = initial;
@@ -244,16 +244,16 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>Con <c>false</c>, el zoom queda fijo (ni rueda ni encuadre).</summary>
+    /// <summary>With <c>false</c>, the zoom is fixed (no wheel, no fit).</summary>
     public DiagramBuilder<TNode> Zoomable(bool zoomable = true) { _zoomable = zoomable; return this; }
 
-    /// <summary>Con <c>false</c>, los nodos no se arrastran (ni se guardan posiciones ni hay «Arrange»): un diagrama solo de lectura.</summary>
+    /// <summary>With <c>false</c>, nodes cannot be dragged (no saved positions, no "Arrange"): a read-only diagram.</summary>
     public DiagramBuilder<TNode> Movable(bool movable = true) { _movable = movable; return this; }
 
-    /// <summary>Con <c>false</c>, solo se selecciona un nodo a la vez (sin Shift ni caja de selección).</summary>
+    /// <summary>With <c>false</c>, only one node can be selected at a time (no Shift or selection box).</summary>
     public DiagramBuilder<TNode> MultiSelect(bool multiSelect = true) { _multiSelect = multiSelect; return this; }
 
-    /// <summary>Ficha que se abre al hacer doble clic en un nodo; por defecto, la primera ficha de la tabla.</summary>
+    /// <summary>Card opened when double-clicking a node; by default, the table's first card.</summary>
     public DiagramBuilder<TNode> CardPage<TPage>() where TPage : CardPage<TNode>
     {
         _cardPage = typeof(TPage);
@@ -261,9 +261,9 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 
     /// <summary>
-    /// Enlaces desde una tabla aparte: cada fila es una flecha del nodo cuyo <see cref="Key{TValue}"/> vale <paramref name="from"/>
-    /// al que vale <paramref name="to"/> (un organigrama con una tabla de dependencias, una red de clientes). Los dos campos deben
-    /// tener el tipo del campo clave del nodo.
+    /// Links from a separate table: each row is an arrow from the node whose <see cref="Key{TValue}"/> equals
+    /// <paramref name="from"/> to the one that equals <paramref name="to"/> (an org chart with a reporting table, a customer
+    /// network). Both fields must have the type of the node's key field.
     /// </summary>
     public DiagramLinkBuilder Links<TLink>(Expression<Func<TLink, object?>> from, Expression<Func<TLink, object?>> to) where TLink : TableEntity
     {
@@ -273,8 +273,8 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 
     /// <summary>
-    /// Enlaces desde un campo de la propia tabla que apunta al nodo padre (una jerarquía de clientes): una flecha del padre a
-    /// cada hijo. El campo debe tener el tipo del campo clave del nodo (anulable para las raíces).
+    /// Links from a field of the table itself that points to the parent node (a customer hierarchy): an arrow from the
+    /// parent to each child. The field must have the type of the node's key field (nullable for the roots).
     /// </summary>
     public DiagramBuilder<TNode> Parent<TValue>(Expression<Func<TNode, TValue>> selector)
     {
@@ -283,18 +283,18 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>Filtro fijo sobre los nodos (solo los clientes activos), con los mismos operadores que los widgets.</summary>
+    /// <summary>Fixed filter on the nodes (only active customers), with the same operators as widgets.</summary>
     public DiagramBuilder<TNode> Where<TValue>(Expression<Func<TNode, TValue>> field, FilterOperator op, object? value = null, object? valueEnd = null)
     {
         _filters.Add(new WidgetFilter(ExpressionHelper.Property(field), op, value, valueEnd));
         return this;
     }
 
-    /// <summary>Filtro fijo sobre los nodos con la sintaxis de filtros (<c>"&lt;&gt;Closed"</c>, <c>"-CY..t"</c>).</summary>
+    /// <summary>Fixed filter on the nodes in filter syntax (<c>"&lt;&gt;Closed"</c>, <c>"-CY..t"</c>).</summary>
     public DiagramBuilder<TNode> Where<TValue>(Expression<Func<TNode, TValue>> field, string filter)
         => Where(field, FilterOperator.Matches, filter);
 
-    /// <summary>Orden en que se leen (y se colocan) los nodos; por defecto, el de la clave primaria.</summary>
+    /// <summary>Order in which nodes are read (and placed); by default, primary key order.</summary>
     public DiagramBuilder<TNode> OrderBy<TValue>(Expression<Func<TNode, TValue>> selector, bool descending = false)
     {
         _orderBy = ExpressionHelper.Property(selector);
@@ -302,10 +302,10 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>Cómo se colocan los nodos sin posición guardada (por defecto en capas siguiendo los enlaces).</summary>
+    /// <summary>How nodes without a saved position are placed (by default in layers following the links).</summary>
     public DiagramBuilder<TNode> Arrangement(DiagramArrangement arrangement) { _arrangement = arrangement; return this; }
 
-    /// <summary>Cuántos nodos se cargan como máximo (de 1 a 1000; 200 por defecto). Un diagrama no se pagina.</summary>
+    /// <summary>Maximum number of nodes loaded (1 to 1000; 200 by default). A diagram is not paged.</summary>
     public DiagramBuilder<TNode> MaxNodes(int count)
     {
         _maxNodes = Math.Clamp(count, 1, DiagramDefaults.MaxNodesLimit);
@@ -313,12 +313,12 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 
     /// <summary>
-    /// El usuario puede crear enlaces arrastrando desde un nodo a otro y borrar el enlace seleccionado con Suprimir. Solo con
-    /// una tabla de enlaces (<see cref="Links{TLink}"/>); cada cambio inserta o borra una fila con los permisos de esa tabla.
+    /// The user can create links by dragging from one node to another and delete the selected link with Delete. Only with
+    /// a link table (<see cref="Links{TLink}"/>); each change inserts or deletes a row with that table's permissions.
     /// </summary>
     public DiagramBuilder<TNode> Editable(bool editable = true) => Editable(editable, editable);
 
-    /// <summary>Por separado: crear enlaces arrastrando (<paramref name="create"/>) y borrar el seleccionado (<paramref name="delete"/>).</summary>
+    /// <summary>Separately: create links by dragging (<paramref name="create"/>) and delete the selected one (<paramref name="delete"/>).</summary>
     public DiagramBuilder<TNode> Editable(bool create, bool delete)
     {
         _createLinks = create;
@@ -326,7 +326,7 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return this;
     }
 
-    /// <summary>FactBox en el panel lateral derecho, que sigue al nodo seleccionado.</summary>
+    /// <summary>FactBox in the right side panel that follows the selected node.</summary>
     public PartBuilder<TNode> FactBox<TPart>() where TPart : PageDefinition
     {
         var part = new PartBuilder<TNode>(typeof(TPart), PartArea.FactBox);
@@ -346,7 +346,7 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
     }
 }
 
-/// <summary>Cómo se muestra cada enlace de una tabla de enlaces y qué ficha abre.</summary>
+/// <summary>How each link of a link table is shown and which card it opens.</summary>
 public sealed class DiagramLinkBuilder
 {
     private readonly Type _linkTable;
@@ -367,7 +367,7 @@ public sealed class DiagramLinkBuilder
         _to = to;
     }
 
-    /// <summary>Campo de la fila de enlace que se escribe sobre la flecha (un tipo de relación).</summary>
+    /// <summary>Field of the link row written on the arrow (a relationship type).</summary>
     public DiagramLinkBuilder Label<TLink, TValue>(Expression<Func<TLink, TValue>> selector) where TLink : TableEntity
     {
         var property = ExpressionHelper.Property(selector);
@@ -377,31 +377,31 @@ public sealed class DiagramLinkBuilder
         return this;
     }
 
-    /// <summary>Ficha de la fila de enlace, que se abre con doble clic sobre la flecha.</summary>
+    /// <summary>Card of the link row, opened by double-clicking the arrow.</summary>
     public DiagramLinkBuilder CardPage<TPage>() where TPage : PageDefinition
     {
         _cardPage = typeof(TPage);
         return this;
     }
 
-    /// <summary>Con <c>false</c>, la flecha no lleva punta (una relación simétrica); lo mismo que <see cref="Arrows"/> con <see cref="DiagramArrows.None"/>.</summary>
+    /// <summary>With <c>false</c>, the arrow has no head (a symmetric relationship); same as <see cref="Arrows"/> with <see cref="DiagramArrows.None"/>.</summary>
     public DiagramLinkBuilder Directed(bool directed = true) => Arrows(directed ? DiagramArrows.Forward : DiagramArrows.None);
 
-    /// <summary>Puntas de la flecha: en el destino (por defecto), en los dos extremos o ninguna.</summary>
+    /// <summary>Arrowheads: at the target (the default), at both ends or none.</summary>
     public DiagramLinkBuilder Arrows(DiagramArrows arrows) { _arrows = arrows; return this; }
 
-    /// <summary>Trazado: en ángulo recto (por defecto), recto o curvo.</summary>
+    /// <summary>Routing: right-angled (the default), straight or curved.</summary>
     public DiagramLinkBuilder Line(DiagramLine line) { _line = line; return this; }
 
-    /// <summary>Grosor del trazo en píxeles (de 1 a 6; 2 por defecto).</summary>
+    /// <summary>Stroke width in pixels (1 to 6; 2 by default).</summary>
     public DiagramLinkBuilder Width(int pixels) { _width = Math.Clamp(pixels, 1, 6); return this; }
 
-    /// <summary>Con <c>false</c>, no se escribe la etiqueta aunque haya <see cref="Label{TLink,TValue}"/> (queda para el tooltip y la ficha).</summary>
+    /// <summary>With <c>false</c>, no label is written even with <see cref="Label{TLink,TValue}"/> (it stays in the tooltip and card).</summary>
     public DiagramLinkBuilder Labels(bool show = true) { _labels = show; return this; }
 
     /// <summary>
-    /// Campo de la fila de enlace que da color a la flecha: el <see cref="FieldStyle"/> de su valor (por el <see cref="StyleAttribute"/>
-    /// del miembro del enumerado, o favorable en un booleano cierto), con los colores del tema. Suele ser el mismo campo que la etiqueta.
+    /// Field of the link row that colors the arrow: its value's <see cref="FieldStyle"/> (from the enum member's
+    /// <see cref="StyleAttribute"/>, or favorable for a true boolean), with theme colors. Usually the same field as the label.
     /// </summary>
     public DiagramLinkBuilder Style<TLink, TValue>(Expression<Func<TLink, TValue>> selector) where TLink : TableEntity
     {
@@ -415,7 +415,7 @@ public sealed class DiagramLinkBuilder
     internal DiagramLinkLayout ToLayout() => new(_linkTable, _from, _to, _label, _cardPage, _arrows != DiagramArrows.None, _arrows, _line, _width, _labels, _style);
 }
 
-/// <summary>Resultado inmutable de <c>Build</c> de un diagrama: lo que el runtime lee y el motor de UI pinta.</summary>
+/// <summary>Immutable result of a diagram's <c>Build</c>: what the runtime reads and the UI engine renders.</summary>
 public sealed record DiagramLayout(
     PropertyInfo Title,
     PropertyInfo? Key,
@@ -431,14 +431,14 @@ public sealed record DiagramLayout(
     DiagramNodeLayout Node,
     DiagramCanvasLayout Canvas)
 {
-    /// <summary>Si el usuario puede crear o borrar enlaces desde el lienzo (alguna de las dos cosas).</summary>
+    /// <summary>Whether the user can create or delete links from the canvas (either one).</summary>
     public bool EditableLinks => Editable || DeletableLinks;
 }
 
-/// <summary>Cómo se pinta cada nodo: tamaño, forma, subtítulo, insignias de cabecera y campo que le da color.</summary>
+/// <summary>How each node is rendered: size, shape, subtitle, header badges and the field that colors it.</summary>
 public sealed record DiagramNodeLayout(DiagramNodeSize Size, DiagramNodeShape Shape, PropertyInfo? Subtitle, IReadOnlyList<PageFieldLayout> Badges, PropertyInfo? Accent);
 
-/// <summary>El lienzo: sentido y separación de la colocación, margen y zoom, y qué puede hacer el usuario.</summary>
+/// <summary>The canvas: placement direction and spacing, margin and zoom, and what the user can do.</summary>
 public sealed record DiagramCanvasLayout(
     DiagramDirection Direction,
     double NodeGap,
@@ -451,7 +451,7 @@ public sealed record DiagramCanvasLayout(
     bool Movable,
     bool MultiSelect);
 
-/// <summary>Los enlaces de un diagrama leídos de una tabla aparte: origen, destino, etiqueta, ficha y aspecto de la flecha.</summary>
+/// <summary>The links of a diagram read from a separate table: source, target, label, card and arrow style.</summary>
 public sealed record DiagramLinkLayout(
     Type LinkTable,
     PropertyInfo From,

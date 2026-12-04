@@ -8,9 +8,9 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime.Extensions;
 
 /// <summary>
-/// Job de Hangfire (cola <c>validation</c>) que valida un paquete subido y deja el informe en su fila. Corre fuera de la
-/// petición del usuario, en el servidor de jobs; la pantalla de extensiones consulta el estado. El job recibe el nombre
-/// del entorno porque los jobs no tienen sesión: el paquete está en la base de datos de ese entorno.
+/// Hangfire job (queue <c>validation</c>) that validates an uploaded package and stores the report in its row. Runs outside
+/// the user's request, on the job server; the extensions page polls the status. The job receives the environment name
+/// because jobs have no session: the package lives in that environment's database.
 /// </summary>
 public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServiceScopeFactory scopes, ExtensionValidator validator,
     Microsoft.Extensions.Logging.ILogger<ExtensionValidationJob>? logger = null)
@@ -36,7 +36,7 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
             package.Status = PackageStatus.Validating;
             await context.SaveChangesAsync(cancellationToken);
             content = package.Content;
-            // Los paquetes instalados: si alguno depende del que se valida, se vuelve a cargar con él.
+            // The installed packages: any that depends on the one being validated is reloaded with it.
             installed = (await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.Status == PackageStatus.Installed)
                     .Select(p => new { p.ExtensionId, p.Content }).ToListAsync(cancellationToken))
                 .GroupBy(p => p.ExtensionId, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Content, StringComparer.OrdinalIgnoreCase);
@@ -54,7 +54,7 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Un fallo que el validador no esperaba no deja el paquete en «Validating» para siempre: queda inválido con el motivo.
+            // An unexpected failure must not leave the package in "Validating" forever: it becomes invalid with the reason.
             result = new ExtensionValidation(false, null, null, null, [$"ERR The validation failed: {ex.GetType().Name}: {ex.Message}"]);
         }
 
@@ -72,8 +72,8 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
                 package.Name = result.Name;
         }, cancellationToken);
 
-        // Lo descargado de una galería se instala solo si es válido (03/12/2026). Si la instalación falla, el paquete queda
-        // en Failed con el motivo (lo deja el catálogo) y el job no se repite.
+        // Gallery downloads install automatically only if valid. If the install fails, the package is left Failed with the
+        // reason (set by the catalog) and the job is not retried.
         if (install)
         {
             try

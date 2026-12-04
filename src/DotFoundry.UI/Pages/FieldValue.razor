@@ -2,9 +2,9 @@
 @using DotFoundry.UI.Services
 
 @*
-    Un valor de solo lectura pintado con el componente de Blueprint que corresponde a su control: insignia con estilo,
-    barra de progreso, estrellas, enlace, etiquetas, imagen, código de barras o QR; el resto, texto. Lo usan las celdas de
-    las listas, los FactBoxes y la ficha para los controles que no se editan. Con Compact, la versión pequeña para una celda.
+    A read-only value rendered with the Blueprint component matching its control: styled badge, progress bar, stars,
+    link, tags, image, barcode or QR; anything else as text. Used by list cells, FactBoxes and the card for controls
+    that are not edited. With Compact, the small version for a cell.
 *@
 @switch (_control)
 {
@@ -15,7 +15,7 @@
         }
         break;
     case FieldControl.Progress:
-        @* El contenedor a todo el ancho: la barra (Class) va dentro de la fila que Blueprint forma con la etiqueta. *@
+        @* Full-width container: the bar (Class) sits inside the row Blueprint builds with the label. *@
         <div class="@(Compact ? "min-w-28" : "w-full")">
             <BbProgress Value="@ToDouble(_value)" Max="@(Layout.Range?.Max ?? 100)" ShowLabel="true" Class="w-full" />
         </div>
@@ -47,7 +47,7 @@
         </div>
         break;
     case FieldControl.Image when Field.IsMedia:
-        @* Un campo [Media]: la imagen se sirve desde el almacenamiento por su dirección de descarga. *@
+        @* A [Media] field: the image is served from storage by its download address. *@
         @if (_value is Guid image)
         {
             <BbImage Src="@MediaUrl(image)" Alt="@_caption" Fit="ImageFit.Contain" Class="@(Compact ? "h-8 w-8 rounded" : "max-h-48 rounded-md border")" data-media="@image" />
@@ -62,7 +62,8 @@
     case FieldControl.File or FieldControl.Preview when Field.IsMedia:
         @if (_value is Guid file)
         {
-            @* «download»: el router de Blazor no intercepta el enlace y el navegador guarda el archivo con su nombre. *@
+            @* "download": the Blazor router does not intercept the link and the browser saves the file under its
+               name. *@
             <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Href="@MediaUrl(file)" download="" Class="h-auto px-0" data-media="@file">
                 <LucideIcon Name="download" Size="14" />
                 @(FileName ?? T("Download"))
@@ -103,30 +104,37 @@
 
     [Parameter, EditorRequired] public FieldMetadata Field { get; set; } = null!;
     [Parameter, EditorRequired] public PageFieldLayout Layout { get; set; } = null!;
-    /// <summary>El registro, para los estilos calculados; el valor se lee de él si no se pasa <see cref="Value"/>.</summary>
+    /// <summary>
+    /// The record, for calculated styles; the value is read from it if <see cref="Value"/> is not passed.
+    /// </summary>
     [Parameter] public TableEntity? Entity { get; set; }
     [Parameter] public object? Value { get; set; }
-    /// <summary>Versión pequeña, para una celda de lista o la cabecera de un FastTab.</summary>
+    /// <summary>Small version, for a list cell or a FastTab header.</summary>
     [Parameter] public bool Compact { get; set; }
-    /// <summary>En un campo [Media] de archivo, el nombre del archivo para el enlace (la ficha lo conoce); sin él, «Download».</summary>
+    /// <summary>
+    /// For a file [Media] field, the file name for the link (the card knows it); without it, "Download".
+    /// </summary>
     [Parameter] public string? FileName { get; set; }
-    /// <summary>Texto que se muestra cuando no hay valor (en un FactBox, «—»).</summary>
+    /// <summary>Text shown when there is no value (in a FactBox, "—").</summary>
     [Parameter] public string? Placeholder { get; set; }
 
     protected override void OnParametersSet()
     {
         _control = FieldControls.Resolve(Field, Layout);
         _value = Value ?? (Entity is null ? null : Field.GetValue(Entity));
-        // Un enumerado cuyos miembros llevan [Style] se muestra como insignia sin tener que pedirlo en cada página.
+        // An enum whose members carry [Style] shows as a badge without each page having to ask for it.
         if (_control == FieldControl.Select && _value is not null && Field.Enum is { IsFlags: false, HasStyles: true })
             _control = FieldControl.Badge;
-        // El autoincremental de una fila aún sin insertar vale 0 hasta que PostgreSQL lo numera: se muestra vacío.
+        // The auto-increment of a not-yet-inserted row is 0 until PostgreSQL numbers it: show it empty.
         _text = Field.AutoIncrement && _value is 0 ? string.Empty : FieldDisplay.Text(Field, _value, Layout.Format);
-        // El caption de la disposición en el idioma del usuario: se busca en el ensamblado de la tabla y, si no, en todo lo cargado.
+        // The layout caption in the user's language: looked up in the table's assembly and, failing that, in
+        // everything loaded.
         _caption = Layout.Caption is { } caption ? Of(Field.Owner.ClrType.Assembly, caption) : Field.Caption;
     }
 
-    /// <summary>Relativa a la base, así va bajo el prefijo del entorno de la página (ver EnvironmentAddress).</summary>
+    /// <summary>
+    /// Relative to the base, so it goes under the page's environment prefix (see EnvironmentAddress).
+    /// </summary>
     private static string MediaUrl(Guid id) => $"{DotFoundry.Runtime.Storage.FileStorage.DownloadPath.TrimStart('/')}/{id}";
 
     private IEnumerable<string> Items() => _control == FieldControl.Tags
@@ -137,7 +145,7 @@
 
     private int Max(int fallback) => Layout.Range is { } range ? (int)range.Max : fallback;
 
-    /// <summary>La simbología del código de barras va en <c>Format</c> («Ean13», «Code39»…); por defecto, Code 128.</summary>
+    /// <summary>The barcode symbology goes in <c>Format</c> ("Ean13", "Code39"…); Code 128 by default.</summary>
     private BarcodeType BarcodeType() => Enum.TryParse<BarcodeType>(Layout.Format, ignoreCase: true, out var type) ? type : BlazorBlueprint.Primitives.Barcode.BarcodeType.Code128;
 
     private static string StripHtml(string html)

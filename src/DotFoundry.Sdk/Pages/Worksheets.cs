@@ -4,15 +4,15 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Pages;
 
-// Diarios (03/12/2026, punto 4.5 del repaso): una lista que siempre está en edición, con las líneas de un lote, líneas
-// nuevas al final y acciones que reciben todas las líneas del lote (ActionContext.Batch). Qué hace «Post» lo escribe la
-// extensión: el framework da el lote, las líneas y los totales.
+// A worksheet is a list that is always in edit mode, showing the lines of one batch, with new lines at the end and
+// actions that receive all the batch's lines (ActionContext.Batch). What "Post" does is up to the extension: the
+// framework provides the batch, the lines and the totals.
 
 /// <summary>
-/// Página diario: las líneas de <typeparamref name="TLine"/> de un lote, editables celda a celda sin pulsar «Edit list», con
-/// las líneas nuevas al final (se insertan al salir de ellas). El lote se elige arriba y va en la dirección como filtro de
-/// su campo (<c>/time-journal?BatchName=DEFAULT</c>); las acciones reciben todas sus líneas en <c>ActionContext.Batch</c>.
-/// Los totales son los de las columnas (<c>Column(…).Total()</c>).
+/// Worksheet page: the <typeparamref name="TLine"/> lines of a batch, editable cell by cell without clicking "Edit list",
+/// with new lines at the end (inserted when leaving them). The batch is picked at the top and goes in the address as a
+/// filter on its field (<c>/time-journal?BatchName=DEFAULT</c>); actions receive all its lines in
+/// <c>ActionContext.Batch</c>. Totals are the columns' (<c>Column(…).Total()</c>).
 /// <code>
 /// public sealed class TimeJournal : WorksheetPage&lt;TimeJournalLine&gt;
 /// {
@@ -45,8 +45,8 @@ public abstract class WorksheetPage<TLine> : PageDefinition where TLine : TableE
 }
 
 /// <summary>
-/// El constructor de un diario: el de una lista (<c>Column</c>, <c>FilterField</c>, <c>OrderBy</c>, <c>View</c>,
-/// <c>FactBox</c>, <c>Editable</c>…) más el lote, las líneas de cada usuario y los valores de una línea nueva.
+/// A worksheet's builder: a list's (<c>Column</c>, <c>FilterField</c>, <c>OrderBy</c>, <c>View</c>, <c>FactBox</c>,
+/// <c>Editable</c>…) plus the batch, per-user lines and the values of a new line.
 /// </summary>
 public sealed class WorksheetBuilder<TLine> : ListBuilder<TLine> where TLine : TableEntity
 {
@@ -59,10 +59,10 @@ public sealed class WorksheetBuilder<TLine> : ListBuilder<TLine> where TLine : T
     internal WorksheetBuilder() { }
 
     /// <summary>
-    /// El lote: <paramref name="field"/> es un campo de la clave de la línea con <c>[TableRelation(typeof(TBatch))]</c>, y
-    /// <typeparamref name="TBatch"/> una tabla con clave de un solo campo (<c>DF0223</c>). Arriba del diario sale un selector
-    /// con los lotes; el elegido filtra las líneas y rellena las nuevas. Con <paramref name="createDefault"/>, ese lote se crea
-    /// al abrir el diario si la tabla de lotes está vacía.
+    /// The batch: <paramref name="field"/> is a field of the line's key with <c>[TableRelation(typeof(TBatch))]</c>, and
+    /// <typeparamref name="TBatch"/> a table with a single-field key (<c>DF0223</c>). A selector with the batches appears
+    /// at the top of the worksheet; the selected one filters the lines and fills new ones. With
+    /// <paramref name="createDefault"/>, that batch is created when the worksheet opens if the batch table is empty.
     /// </summary>
     public WorksheetBuilder<TLine> Batch<TBatch>(Expression<Func<TLine, string>> field, string? createDefault = null) where TBatch : TableEntity
     {
@@ -73,8 +73,8 @@ public sealed class WorksheetBuilder<TLine> : ListBuilder<TLine> where TLine : T
     }
 
     /// <summary>
-    /// Cada usuario ve y crea solo sus líneas: un filtro fijo <c>%me</c> sobre <paramref name="field"/>, un campo
-    /// <c>[UserCode]</c> (<c>DF0224</c> si no), que las líneas nuevas llevan con el código de quien las crea.
+    /// Each user sees and creates only their own lines: a fixed <c>%me</c> filter on <paramref name="field"/>, a
+    /// <c>[UserCode]</c> field (<c>DF0224</c> otherwise), which new lines get with the creator's code.
     /// </summary>
     public WorksheetBuilder<TLine> PerUser(Expression<Func<TLine, string>> field)
     {
@@ -82,7 +82,7 @@ public sealed class WorksheetBuilder<TLine> : ListBuilder<TLine> where TLine : T
         return this;
     }
 
-    /// <summary>Valores de una línea nueva, después de los del lote y antes de que el usuario escriba.</summary>
+    /// <summary>Values of a new line, after the batch's and before the user types.</summary>
     public WorksheetBuilder<TLine> NewLine(Action<TLine> defaults)
     {
         _newLine = line => defaults((TLine)line);
@@ -95,5 +95,5 @@ public sealed class WorksheetBuilder<TLine> : ListBuilder<TLine> where TLine : T
     };
 }
 
-/// <summary>Declaración de un diario: el campo y la tabla del lote, el lote por defecto, el campo del usuario y los valores de una línea nueva.</summary>
+/// <summary>Declaration of a worksheet: the batch field and table, the default batch, the user field and the values of a new line.</summary>
 public sealed record WorksheetLayout(PropertyInfo? BatchField, Type? BatchTable, string? CreateDefault, PropertyInfo? UserField, Action<object>? NewLine);

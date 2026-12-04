@@ -4,18 +4,18 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime.Licensing;
 
 /// <summary>
-/// Los claims con los que un proveedor de identidad externo (el Hub) dice a qué organizaciones pertenece una persona y qué
-/// asientos ocupa (24/11/2026). Los escribe quien crea la cookie o valida el token; la plataforma solo los lee.
+/// The claims an external identity provider (the Hub) uses to state which organizations a person belongs to and which
+/// seats they hold. Written by whoever creates the cookie or validates the token; the platform only reads them.
 /// </summary>
 public static class LicensingClaims
 {
-    /// <summary>Una organización de la persona: <c>id|rol</c> (<c>owner</c>, <c>admin</c> o <c>member</c>).</summary>
+    /// <summary>One of the person's organizations: <c>id|role</c> (<c>owner</c>, <c>admin</c> or <c>member</c>).</summary>
     public const string Organization = "dotfoundry:org";
 
-    /// <summary>Un asiento que ocupa la persona: <c>organización|producto</c>.</summary>
+    /// <summary>A seat the person holds: <c>organization|product</c>.</summary>
     public const string License = "dotfoundry:license";
 
-    /// <summary>Las organizaciones de una identidad con su rol.</summary>
+    /// <summary>An identity's organizations with their role.</summary>
     public static IEnumerable<(Guid Organization, string Role)> Organizations(ClaimsPrincipal principal)
     {
         foreach (var claim in principal.FindAll(Organization))
@@ -26,7 +26,7 @@ public static class LicensingClaims
         }
     }
 
-    /// <summary>Si una identidad ocupa un asiento del producto en la organización (sin organización, en cualquiera).</summary>
+    /// <summary>Whether an identity holds a seat for the product in the organization (without an organization, in any).</summary>
     public static bool HasSeat(ClaimsPrincipal principal, string product, Guid? organization)
         => principal.FindAll(License).Any(c =>
         {
@@ -37,16 +37,16 @@ public static class LicensingClaims
 }
 
 /// <summary>
-/// Quién puede entrar en un entorno (24/11/2026). Sin proveedor externo, cualquiera con permisos (los conjuntos de
-/// permisos deciden); con el Hub, solo los miembros de la organización del cliente del entorno.
+/// Who can enter an environment. Without an external provider, anyone with permissions (permission sets decide); with the
+/// Hub, only members of the organization of the environment's customer.
 /// </summary>
 public interface IEnvironmentMembership
 {
-    /// <summary>Si la identidad puede trabajar en el entorno.</summary>
+    /// <summary>Whether the identity can work in the environment.</summary>
     bool IsMember(ClaimsPrincipal principal, EnvironmentRuntime environment);
 }
 
-/// <summary>Sin proveedor externo: todo el mundo es miembro de todos los entornos.</summary>
+/// <summary>Without an external provider: everyone is a member of every environment.</summary>
 public sealed class OpenMembership : IEnvironmentMembership
 {
     public bool IsMember(ClaimsPrincipal principal, EnvironmentRuntime environment) => true;

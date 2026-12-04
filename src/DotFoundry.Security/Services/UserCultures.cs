@@ -11,23 +11,25 @@ using DotFoundry.Security.Model;
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// Idioma y región de cada usuario (punto 17 del plan SaaS, 15/10/2026): el
-/// idioma traduce la interfaz (<see cref="CultureInfo.CurrentUICulture"/>, <see cref="Translations"/>) y la región da el
-/// formato de fechas, números y moneda (<see cref="CultureInfo.CurrentCulture"/>). Se guardan en el usuario
-/// (<see cref="AppUser.Language"/>, <see cref="AppUser.Region"/>) y viajan en la cookie de cultura de ASP.NET Core, que se
-/// escribe al iniciar sesión y al cambiarlos (<see cref="Path"/>); el circuito de Blazor toma la cultura de la petición
-/// que lo abre. Sin cookie manda el navegador (<c>Accept-Language</c>, ver <see cref="FromBrowser"/>) y, si no pide ningún
-/// idioma admitido, <c>DotFoundry:Culture</c> (por defecto <c>en-US</c>; Shiruka, 17/10/2026).
+/// Each user's language and region: the language translates the UI (<see cref="CultureInfo.CurrentUICulture"/>,
+/// <see cref="Translations"/>) and the region sets the format of dates, numbers and currency
+/// (<see cref="CultureInfo.CurrentCulture"/>). They are stored on the user (<see cref="AppUser.Language"/>,
+/// <see cref="AppUser.Region"/>) and travel in the ASP.NET Core culture cookie, which is written at sign-in and when they
+/// change (<see cref="Path"/>); the Blazor circuit takes the culture of the request that opens it. Without a cookie the
+/// browser decides (<c>Accept-Language</c>, see <see cref="FromBrowser"/>) and, if it asks for no supported language,
+/// <c>DotFoundry:Culture</c> (default <c>en-US</c>).
 /// </summary>
 public static class UserCultures
 {
-    /// <summary>Recarga completa a esta dirección para aplicar el idioma y la región guardados del usuario (un circuito no escribe cookies).</summary>
+    /// <summary>
+    /// Full reload to this address to apply the user's saved language and region (a circuit cannot write cookies).
+    /// </summary>
     public const string Path = "/account/culture";
 
-    /// <summary>Los idiomas de la interfaz: los que trae la plataforma traducidos.</summary>
+    /// <summary>The UI languages: the ones the platform ships translated.</summary>
     public static IReadOnlyList<string> Languages => Translations.PlatformLanguages;
 
-    /// <summary>Las regiones (formatos) que se ofrecen; cada una con el formato de su país.</summary>
+    /// <summary>The regions (formats) offered; each with its country's format.</summary>
     public static readonly IReadOnlyList<string> Regions =
     [
         "en-US", "en-GB", "en-IE", "en-AU", "en-CA",
@@ -35,31 +37,31 @@ public static class UserCultures
         "ca-ES", "eu-ES", "gl-ES", "pt-PT", "pt-BR", "fr-FR", "de-DE", "it-IT", "nl-NL",
     ];
 
-    /// <summary>La región por defecto de un idioma (la del primer país de la lista con ese idioma).</summary>
+    /// <summary>The default region of a language (the first country in the list with that language).</summary>
     public static string RegionFor(string language)
         => Regions.FirstOrDefault(r => r.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase)) ?? "en-US";
 
-    /// <summary>El nombre de una región para el selector, en su propio idioma («español (España)»).</summary>
+    /// <summary>A region's name for the picker, in its own language ("español (España)").</summary>
     public static string RegionName(string region) => CultureInfo.GetCultureInfo(region).NativeName;
 
-    /// <summary>El nombre de un idioma para el selector, en su propio idioma («English», «español»).</summary>
+    /// <summary>A language's name for the picker, in its own language ("English", "español").</summary>
     public static string LanguageName(string language)
     {
         var name = CultureInfo.GetCultureInfo(language).NativeName;
         return name.Length > 0 ? char.ToUpper(name[0], CultureInfo.GetCultureInfo(language)) + name[1..] : language;
     }
 
-    /// <summary>Idioma admitido o null.</summary>
+    /// <summary>Supported language, or null.</summary>
     public static string? Language(string? language)
         => Languages.FirstOrDefault(l => string.Equals(l, language, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Región admitida o null.</summary>
+    /// <summary>Supported region, or null.</summary>
     public static string? Region(string? region)
         => Regions.FirstOrDefault(r => string.Equals(r, region, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Escribe la cookie de cultura con el idioma y la región del usuario, o la quita si no tiene ninguno (entonces
-    /// manda el navegador). Lo llaman el inicio de sesión y <see cref="Path"/>.
+    /// Writes the culture cookie with the user's language and region, or removes it if they have neither (then the
+    /// browser decides). Called by sign-in and <see cref="Path"/>.
     /// </summary>
     public static void Apply(HttpContext http, AppUser user)
     {
@@ -78,11 +80,11 @@ public static class UserCultures
     }
 
     /// <summary>
-    /// El idioma y la región que pide el navegador en <c>Accept-Language</c>, o null si no pide ningún idioma admitido.
-    /// Se recorren todos los valores por calidad (no solo los tres primeros, como hace ASP.NET Core) y gana el primero
-    /// cuyo idioma tenga traducción, también por su cultura neutra (<c>es-AR</c> da <c>es</c>). La región es la del
-    /// navegador si está en <see cref="Regions"/> y, si no, la del idioma (<see cref="RegionFor"/>): un navegador en
-    /// francés no deja la interfaz en inglés con formatos franceses, cae entero a <c>DotFoundry:Culture</c>.
+    /// The language and region the browser asks for in <c>Accept-Language</c>, or null if it asks for no supported
+    /// language. All values are walked by quality (not just the first three, as ASP.NET Core does) and the first whose
+    /// language has a translation wins, also through its neutral culture (<c>es-AR</c> gives <c>es</c>). The region is
+    /// the browser's if it is in <see cref="Regions"/>, otherwise the language's (<see cref="RegionFor"/>): a French
+    /// browser does not get an English UI with French formats; it falls back entirely to <c>DotFoundry:Culture</c>.
     /// </summary>
     public static (string Region, string Language)? FromBrowser(string? acceptLanguage)
     {
@@ -100,7 +102,7 @@ public static class UserCultures
         return null;
     }
 
-    /// <summary>El navegador como proveedor de cultura: solo devuelve lo admitido (<see cref="FromBrowser"/>).</summary>
+    /// <summary>The browser as a culture provider: only returns supported values (<see cref="FromBrowser"/>).</summary>
     private sealed class BrowserRequestCultureProvider : RequestCultureProvider
     {
         public override Task<ProviderCultureResult?> DetermineProviderCultureResult(HttpContext httpContext)
@@ -110,9 +112,9 @@ public static class UserCultures
     }
 
     /// <summary>
-    /// La cultura de cada petición: la cookie del usuario, el navegador (<see cref="FromBrowser"/>) y, por último,
-    /// <c>DotFoundry:Culture</c> (por defecto <c>en-US</c>). Va antes del enrutado, para que las pantallas de cuenta y el
-    /// circuito ya la tengan.
+    /// The culture of each request: the user's cookie, the browser (<see cref="FromBrowser"/>) and, finally,
+    /// <c>DotFoundry:Culture</c> (default <c>en-US</c>). Goes before routing, so the account screens and the circuit
+    /// already have it.
     /// </summary>
     public static IApplicationBuilder UseDotFoundryLocalization(this IApplicationBuilder app)
     {

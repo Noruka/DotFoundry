@@ -9,14 +9,14 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Bookings;
 
-// ---- Disponibilidad (servicio inyectable) ----
+// ---- Availability (injectable service) ----
 
 public interface IAvailability
 {
-    /// <summary>Por qué no se puede reservar esa cita, o null si el hueco está libre.</summary>
+    /// <summary>Why the booking cannot be made, or null if the slot is free.</summary>
     string? Problem(IDataContext data, Booking booking);
 
-    /// <summary>Horas de inicio libres de un recurso en un día, cada <paramref name="step"/>.</summary>
+    /// <summary>Free start times of a resource on a day, every <paramref name="step"/>.</summary>
     IReadOnlyList<TimeOnly> FreeSlots(IDataContext data, Resource resource, DateOnly day, TimeSpan step);
 }
 
@@ -25,7 +25,7 @@ public sealed class Availability : IAvailability
     public string? Problem(IDataContext data, Booking booking)
     {
         var resource = data.Query<Resource>().FirstOrDefault(r => r.Code == booking.ResourceCode);
-        if (resource is null) return null;   // la clave foránea lo rechazará con su propio mensaje
+        if (resource is null) return null;   // the foreign key rejects it with its own message
         if (!resource.Active) return T("{0} is not active.", resource.Name);
         if (!resource.WorksOn(booking.Date.DayOfWeek)) return T("{0} does not work on {1}s.", resource.Name, booking.Date.DayOfWeek);
         if (booking.StartTime < resource.OpensAt || booking.EndTime > resource.ClosesAt || booking.EndTime <= booking.StartTime)
@@ -60,11 +60,11 @@ public sealed class BookingsStartup : IExtensionStartup
     public void ConfigureServices(IServiceCollection services) => services.AddScoped<IAvailability, Availability>();
 }
 
-// ---- Eventos ----
+// ---- Events ----
 
 public class BookingEvents
 {
-    // Hora de fin, precio y confirmación automática van en los ganchos de Booking; aquí solo lo que necesita un servicio.
+    // End time, price and auto-confirmation live in Booking's triggers; only what needs a service goes here.
 
     [EventSubscriber(typeof(Booking), TableEvent.OnBeforeInsert)]
     public void BeforeInsert(Booking booking, IDataContext data, IAvailability availability) => Check(booking, data, availability);
@@ -82,7 +82,7 @@ public class BookingEvents
     }
 }
 
-// ---- Job: ausencias ----
+// ---- Job: no-shows ----
 
 [Job("mark-no-shows", Caption = "Mark no-shows", Cron = "0 * * * *")]
 public sealed class MarkNoShowsJob(TimeProvider clock) : IJob
@@ -98,7 +98,7 @@ public sealed class MarkNoShowsJob(TimeProvider clock) : IJob
     }
 }
 
-// ---- Instalación ----
+// ---- Installation ----
 
 public sealed class BookingsLifecycle : ExtensionLifecycle
 {
@@ -110,7 +110,7 @@ public sealed class BookingsLifecycle : ExtensionLifecycle
         context.Data.Add(new Resource { Code = "DR-LOPEZ", Name = "Dr. López", Kind = ResourceKind.Person, OpensAt = new(9, 0), ClosesAt = new(17, 0), WorkingDays = everyDay, Color = "#22c55e" });
         context.Data.Add(new Service { Code = "MEET-1H", Name = "Room for one hour", DurationMinutes = 60, Price = 25 });
         context.Data.Add(new Service { Code = "CONSULT", Name = "Consultation", DurationMinutes = 30, BufferMinutes = 10, Price = 60, RequiresConfirmation = true });
-        // Solo por teléfono: no sale en el catálogo público (SourceTableView de PublicServiceList).
+        // Phone only: excluded from the public catalog (SourceTableView of PublicServiceList).
         context.Data.Add(new Service { Code = "EVENT", Name = "Private event", DurationMinutes = 240, Price = 400, RequiresConfirmation = true, Online = false });
         await context.Data.SaveChangesAsync(context.CancellationToken);
         context.Data.Add(new ResourceService { ResourceCode = "ROOM-A", ServiceCode = "MEET-1H" });
@@ -125,7 +125,7 @@ public sealed class BookingsLifecycle : ExtensionLifecycle
     }
 }
 
-// ---- Permisos ----
+// ---- Permissions ----
 
 [PermissionSet("NW-BOOKINGS", "Northwind Bookings: manager")]
 public sealed class BookingsManagerPermissions : PermissionSetDefinition
@@ -142,7 +142,7 @@ public sealed class FrontDeskPermissions : PermissionSetDefinition
         .Page<BookingList>().Page<BookingCard>().Page<BookingResourceFactBox>().Page<ResourceList>().Page<ServiceList>();
 }
 
-// ---- Role Center de recepción ----
+// ---- Front desk Role Center ----
 
 [Caption("Today")]
 public class TodayBookingsCue : CueWidget<Booking>

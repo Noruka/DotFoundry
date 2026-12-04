@@ -6,9 +6,9 @@ namespace DotFoundry.Metadata;
 public static partial class MetadataCompiler
 {
     /// <summary>
-    /// Los enumerados del modelo (13/11/2026): cada <see cref="ExtensibleEnum{T}"/> declarado en una extensión instalada con
-    /// los valores de su clase y los de las clases <see cref="ExtendsEnumAttribute"/> de las demás, y los <c>enum</c> de C# de
-    /// los campos. Comprueba DF0170–DF0174 y deja en cada campo enumerado su <see cref="FieldMetadata.Enum"/>.
+    /// The model's enums: each <see cref="ExtensibleEnum{T}"/> declared in an installed extension with
+    /// the values of its class and of the other extensions' <see cref="ExtendsEnumAttribute"/> classes, and the C# <c>enum</c> types of
+    /// fields. Checks DF0170–DF0174 and sets <see cref="FieldMetadata.Enum"/> on each enum field.
     /// </summary>
     private static Dictionary<Type, EnumMetadata> CompileEnums(List<ExtensionMetadata> extensions, List<TableMetadata> tables, List<MetadataError> errors)
     {
@@ -25,7 +25,7 @@ public static partial class MetadataCompiler
             }
         }
 
-        // Los extensibles de los campos que no declara ninguna extensión del modelo (una librería común) también cuentan.
+        // Extensible enums of fields not declared by any extension in the model (a shared library) count too.
         foreach (var type in tables.SelectMany(t => t.Fields).Select(f => NotNull(f.ClrType)).Where(ExtensibleEnums.IsExtensible).Distinct())
             if (declared.All(d => d.Type != type))
                 declared.Add((type, null));
@@ -72,7 +72,7 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.InvalidEnumExtension, $"'{type.Name}' extends {target.Name}, which is not an enum of an installed extension.", type.FullName));
         }
 
-        // Los enum de C# de los campos: cerrados, iguales en todos los entornos.
+        // C# enums of fields: closed, identical in every environment.
         foreach (var type in tables.SelectMany(t => t.Fields).Select(f => NotNull(f.ClrType)).Where(t => t.IsEnum).Distinct())
             enums[type] = EnumMetadata.Of(type);
 
@@ -83,7 +83,7 @@ public static partial class MetadataCompiler
         static string Owner(EnumValueMetadata value) => value.Extension?.Id ?? value.Field?.DeclaringType?.Name ?? "?";
     }
 
-    /// <summary>DF0174: cada interfaz de <c>[Implements]</c> tiene, para cada valor, una clase que la implementa y se puede crear.</summary>
+    /// <summary>DF0174: for each value, every <c>[Implements]</c> interface has a class that implements it and can be created.</summary>
     private static void ValidateImplementations(EnumMetadata metadata, List<MetadataError> errors)
     {
         var type = metadata.ClrType;
@@ -120,7 +120,7 @@ public static partial class MetadataCompiler
 
     private static Type NotNull(Type type) => Nullable.GetUnderlyingType(type) ?? type;
 
-    /// <summary>Al final de la compilación, los enumerados de las variables de página (no son campos de tabla).</summary>
+    /// <summary>At the end of compilation, the enums of page variables (they are not table fields).</summary>
     private static void AssignEnums(IEnumerable<PageMetadata> pages, Dictionary<Type, EnumMetadata> enums)
     {
         foreach (var variable in pages.SelectMany(p => p.Variables).Where(f => EnumMetadata.IsEnum(f.ClrType)))

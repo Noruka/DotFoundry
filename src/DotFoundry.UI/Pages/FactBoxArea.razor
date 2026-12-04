@@ -7,15 +7,14 @@
 @implements IDisposable
 
 @*
-    Panel lateral derecho de FactBoxes de una lista o una ficha (Shiruka, 10/10/2026): cada
-    subpágina declarada con FactBox<T>() en una tarjeta, enlazada al registro anfitrión por sus Link. Un FactBoxPage sobre
-    la misma tabla muestra el registro en curso; sobre otra tabla, el primer registro que cumple el enlace. Un ListPart se
-    pinta como lista embebida filtrada por el enlace. Solo se pintan los que quien actúa puede ejecutar y leer. Detrás van
-    los adjuntos (Attachments), el visor (Preview, 13/11/2026) del archivo de la fila y su registro de cambios (ChangeLog,
-    20/11/2026). El usuario los ordena y oculta al
-    personalizar la página (13/11/2026, <see cref="Personalized"/>), los del sistema por las claves de FactBoxKeys.
-    Desde el 25/11/2026 pinta también el panel izquierdo (Area = Start, sin los del sistema), y una subpágina con FromPart
-    sigue a la fila elegida en otra subpágina de la página (Selections) en vez de al registro anfitrión.
+    Right-hand FactBox pane of a list or card: each subpage declared with FactBox<T>() in a card, linked to the host
+    record by its Link. A FactBoxPage on the same table shows the current record; on another table, the first record
+    matching the link. A ListPart renders as an embedded list filtered by the link. Only those the current user can
+    run and read are rendered. After them come attachments (Attachments), the row's file viewer (Preview) and its
+    change log (ChangeLog). The user orders and hides them when personalizing the page (<see cref="Personalized"/>),
+    the system ones by their FactBoxKeys keys.
+    It also renders the left pane (Area = Start, without the system ones), and a subpage with FromPart follows the row
+    selected in another subpage of the page (Selections) instead of the host record.
 *@
 <div class="flex w-80 shrink-0 flex-col gap-4" data-factbox-area>
     @foreach (var key in Order())
@@ -121,7 +120,10 @@
         </BbCard>
     };
 
-    /// <summary>Las claves de lo que se pinta, en el orden personalizado y sin lo oculto: los parts por el nombre de su página y los del sistema.</summary>
+    /// <summary>
+    /// The keys of what is rendered, in personalized order and without hidden items: parts by page name, plus the
+    /// system ones.
+    /// </summary>
     private IEnumerable<string> Order()
     {
         var keys = _parts.Select(p => p.Page.Name).ToList();
@@ -133,43 +135,43 @@
         return PersonalizedLayout.Parts(keys, k => k, Personalized);
     }
 
-    /// <summary>El orden y lo oculto de los FactBoxes según la personalización de la página anfitriona.</summary>
+    /// <summary>FactBox order and hidden items per the host page's personalization.</summary>
     [Parameter] public IReadOnlyList<PersonalizedItem> Personalized { get; set; } = [];
     private sealed class Part
     {
-        /// <summary>Su nombre en el árbol de la página.</summary>
+        /// <summary>Its name in the page tree.</summary>
         public required string Name { get; init; }
-        /// <summary>La subpágina cuya fila sigue (FromPart); null, el registro anfitrión.</summary>
+        /// <summary>The subpage whose row it follows (FromPart); null for the host record.</summary>
         public string? FromPart { get; init; }
-        /// <summary>La tabla del registro que sigue.</summary>
+        /// <summary>The table of the record it follows.</summary>
         public required TableMetadata SourceTable { get; init; }
-        /// <summary>El registro que sigue ahora: el anfitrión o la fila elegida en la subpágina de FromPart.</summary>
+        /// <summary>The record it follows now: the host or the row selected in the FromPart subpage.</summary>
         public TableEntity? Source { get; set; }
-        /// <summary>El registro para el que se leyó <see cref="Related"/>.</summary>
+        /// <summary>The record <see cref="Related"/> was read for.</summary>
         public TableEntity? LoadedFor { get; set; }
         public required PageMetadata Page { get; init; }
         public required string Caption { get; init; }
         public required IReadOnlyList<PartLink> Links { get; init; }
-        /// <summary>El <c>Visible</c> del part según el registro anfitrión; null, siempre.</summary>
+        /// <summary>The part's <c>Visible</c> for the host record; null means always.</summary>
         public Func<object, bool>? VisibleWhen { get; init; }
         public IReadOnlyList<ListFilter> Filters { get; set; } = [];
-        /// <summary>Para un FactBox sobre otra tabla: el registro enlazado, leído con el enlace.</summary>
+        /// <summary>For a FactBox on another table: the linked record, read through the link.</summary>
         public TableEntity? Related { get; set; }
     }
 
     private List<Part> _parts = [];
     private PartSelections? _subscribed;
-    /// <summary>El archivo del FactBox «Preview» para el registro: el de su campo [Media] o su primer adjunto.</summary>
+    /// <summary>The file for the "Preview" FactBox: the record's [Media] field or its first attachment.</summary>
     private Guid? _previewFile;
     private string? _loadedFor;
 
-    /// <summary>La página (lista o ficha) que coloca los FactBoxes.</summary>
+    /// <summary>The page (list or card) that hosts the FactBoxes.</summary>
     [Parameter, EditorRequired] public PageMetadata Host { get; set; } = null!;
-    /// <summary>El registro anfitrión: la fila seleccionada en una lista o el registro de la ficha; null si no hay.</summary>
+    /// <summary>The host record: the selected row in a list or the card's record; null if none.</summary>
     [Parameter] public TableEntity? Record { get; set; }
-    /// <summary>El panel que se pinta: el derecho (FactBox, con los del sistema) o el izquierdo (Start).</summary>
+    /// <summary>The pane rendered: the right one (FactBox, with the system ones) or the left one (Start).</summary>
     [Parameter] public PartArea Area { get; set; } = PartArea.FactBox;
-    /// <summary>Las filas elegidas en las subpáginas de la página, para las que siguen a otra (FromPart).</summary>
+    /// <summary>The rows selected in the page's subpages, for subpages that follow another one (FromPart).</summary>
     [Parameter] public PartSelections? Selections { get; set; }
 
     private string RecordKey => Record?.SystemId.ToString() ?? "none";
@@ -178,7 +180,7 @@
     {
         if (_parts.Count == 0)
         {
-            // Un FactBox cuya página no se puede ejecutar o cuya tabla no se puede leer no se pinta.
+            // A FactBox whose page cannot be run or whose table cannot be read is not rendered.
             _parts = PageParts.Allowed(Host, Area, Models.Current, Permissions)
                 .Select(p => new Part
                 {
@@ -196,7 +198,7 @@
         Resolve();
     }
 
-    /// <summary>El registro y los filtros de cada subpágina: los del anfitrión o los de la fila elegida en otra.</summary>
+    /// <summary>The record and filters for each subpage: the host's, or those of the row selected in another.</summary>
     private void Resolve()
     {
         foreach (var part in _parts)
@@ -243,7 +245,7 @@
         await LoadRelatedAsync();
     }
 
-    /// <summary>Los FactBox sobre otra tabla leen su registro una vez por registro que siguen.</summary>
+    /// <summary>FactBoxes on another table read their record once per followed record.</summary>
     private async Task LoadRelatedAsync()
     {
         foreach (var part in _parts.Where(p => p.Page.Kind == PageKind.FactBox && p.Links.Count > 0))

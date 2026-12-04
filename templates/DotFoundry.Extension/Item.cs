@@ -4,7 +4,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Acme.Template;
 
-/// <summary>Una tabla: una clase C# con atributos. El nombre físico va en [Table] y [Field]; el esquema lo crea la plataforma.</summary>
+/// <summary>A table: a C# class with attributes. The physical name goes in [Table] and [Field]; the platform creates the schema.</summary>
 [Table("item"), Caption("Item")]
 public class Item : TableEntity
 {
@@ -16,14 +16,14 @@ public class Item : TableEntity
     [Field("description"), Caption("Description")]
     public string Description { get; set; } = string.Empty;
 
-    // Valor por defecto de una fila nueva: C#, sin gancho Init.
+    // Default values of a new row come from C#; there is no Init hook.
     [Field("unit_price"), Caption("Unit Price")]
     public decimal UnitPrice { get; set; }
 
     [Field("blocked"), Caption("Blocked")]
     public bool Blocked { get; set; }
 
-    // Relación (TableRelation): clave foránea a item_category, desplegable con búsqueda en la ficha. Opcional (string?).
+    // TableRelation: foreign key to item_category, shown as a searchable dropdown on the card. Optional (string?).
     [MaxLength(20)]
     [Field("category_code"), Caption("Category Code")]
     [TableRelation(typeof(ItemCategory), DisplayField = nameof(ItemCategory.Description), OnDelete = RelationDelete.SetNull)]

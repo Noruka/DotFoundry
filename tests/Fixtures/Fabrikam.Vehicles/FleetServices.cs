@@ -8,7 +8,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Fabrikam.Vehicles;
 
-/// <summary>Un servicio: lógica reutilizable que acciones, jobs y suscriptores reciben por inyección.</summary>
+/// <summary>A service: reusable logic that actions, jobs and subscribers receive through injection.</summary>
 public interface IMileageService
 {
     decimal Average(IQueryable<Vehicle> vehicles);
@@ -19,13 +19,15 @@ public sealed class MileageService : IMileageService
     public decimal Average(IQueryable<Vehicle> vehicles) => vehicles.Any() ? Math.Round(vehicles.Average(v => v.Mileage), 0) : 0;
 }
 
-/// <summary>Registra los servicios de la extensión (lo que en un host ASP.NET Core sería <c>Program.cs</c>).</summary>
+/// <summary>Registers the extension's services (what <c>Program.cs</c> would be in an ASP.NET Core host).</summary>
 public sealed class FabrikamStartup : IExtensionStartup
 {
     public void ConfigureServices(IServiceCollection services) => services.AddScoped<IMileageService, MileageService>();
 }
 
-/// <summary>Acciones que reciben servicios: los propios de la extensión y los de la plataforma (<see cref="IEventPublisher"/>).</summary>
+/// <summary>
+/// Actions that receive services: the extension's own and the platform's (<see cref="IEventPublisher"/>).
+/// </summary>
 [ExtendsPage(typeof(VehicleList))]
 public class VehicleFleetActions
 {
@@ -33,7 +35,7 @@ public class VehicleFleetActions
     public void AverageMileage(ActionContext<Vehicle> context, IMileageService mileage)
         => context.Message(T("Average mileage: {0:N0} km.", mileage.Average(context.Data.Query<Vehicle>())));
 
-    /// <summary>Retira los vehículos seleccionados publicando un evento de integración por cada uno.</summary>
+    /// <summary>Retires the selected vehicles, publishing an integration event for each.</summary>
     [PageAction("Retire", Icon = "archive", Confirm = "Retire {count} vehicle(s)?", Destructive = true, Permission = "Delete")]
     public async Task Retire(IQueryable<Vehicle> selected, ActionContext<Vehicle> context, IEventPublisher events)
     {
@@ -46,9 +48,10 @@ public class VehicleFleetActions
 }
 
 /// <summary>
-/// Un job declarado desde la extensión: con <c>Cron</c> la instalación crea en la cola de trabajos una entrada por empresa
-/// (cada día a las 03:00 UTC, con tres intentos separados cinco minutos) que después programa el administrador; también se
-/// encola a mano con <see cref="IJobScheduler"/>. Suma a cada vehículo en servicio los kilómetros del parámetro <c>km</c> (o 100).
+/// A job declared by the extension: with <c>Cron</c>, installation creates one job queue entry per company (daily at
+/// 03:00 UTC, with three attempts five minutes apart) that the administrator then schedules; it can also be enqueued
+/// by hand with <see cref="IJobScheduler"/>. Adds the <c>km</c> parameter's kilometers (or 100) to each vehicle in
+/// service.
 /// </summary>
 [Job("add-daily-mileage", Caption = "Add daily mileage", Cron = "0 3 * * *", MaxAttempts = 3, RerunDelaySeconds = 300)]
 [JobParameter("km", Description = "Kilometres added to each vehicle in service (100 if empty).")]

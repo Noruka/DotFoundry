@@ -6,7 +6,7 @@ using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Personalization;
 
-/// <summary>De quién es una personalización: de un usuario o de un perfil (la base de todos sus usuarios).</summary>
+/// <summary>Who owns a personalization: a user or a profile (the baseline for all its users).</summary>
 public enum PersonalizationScope
 {
     User,
@@ -14,9 +14,9 @@ public enum PersonalizationScope
 }
 
 /// <summary>
-/// La personalización de una página para un usuario o un perfil (13/11/2026). <see cref="Content"/> es JSON
-/// (<see cref="PagePersonalization"/>) con claves estables: una clave que ya no existe se ignora y un campo nuevo aparece en
-/// su sitio del código, así que actualizar una extensión nunca rompe una personalización.
+/// A page's personalization for a user or a profile. <see cref="Content"/> is JSON (<see cref="PagePersonalization"/>)
+/// with stable keys: a key that no longer exists is ignored and a new field appears in its code position, so updating
+/// an extension never breaks a personalization.
 /// </summary>
 [Table("page_personalization", DataPerCompany = false), Caption("Page Personalization"), NoChangeLog]
 public class PagePersonalizationEntry : TableEntity
@@ -25,11 +25,11 @@ public class PagePersonalizationEntry : TableEntity
     [Field("scope"), Caption("Scope")]
     public PersonalizationScope Scope { get; set; }
 
-    /// <summary>El id del usuario o el código del perfil.</summary>
+    /// <summary>The user id or the profile code.</summary>
     [Key, MaxLength(50), Field("owner"), Caption("Owner")]
     public string Owner { get; set; } = string.Empty;
 
-    /// <summary>El nombre de la página (el de su tipo).</summary>
+    /// <summary>The page name (its type name).</summary>
     [Key, MaxLength(300), Field("page"), Caption("Page")]
     public string Page { get; set; } = string.Empty;
 
@@ -37,13 +37,13 @@ public class PagePersonalizationEntry : TableEntity
     public string Content { get; set; } = "{}";
 }
 
-/// <summary>Cómo quedó un elemento al personalizar: su clave, si está oculto y, en una columna, su ancho; en un grupo, si empieza plegado.</summary>
+/// <summary>How an item was personalized: its key, whether it is hidden and, for a column, its width; for a group, whether it starts collapsed.</summary>
 public sealed record PersonalizedItem(string Key, bool Hidden = false, string? Width = null, bool? Collapsed = null);
 
 /// <summary>
-/// Lo personalizado de una página. Cada lista guarda el orden y lo que cambió de sus elementos: las columnas de una lista
-/// (por <see cref="FieldMetadata.Key"/>), los grupos de una ficha (por su caption del código) y los campos de cada grupo,
-/// y las subpáginas y FactBoxes (por el nombre de su página). Una lista vacía es «como en el código».
+/// A page's personalization. Each list stores the order and what changed in its items: a list's columns (by
+/// <see cref="FieldMetadata.Key"/>), a card's groups (by their code caption) and each group's fields, and the subpages
+/// and FactBoxes (by their page name). An empty list means "as in code".
 /// </summary>
 public sealed record PagePersonalization
 {
@@ -62,7 +62,7 @@ public sealed record PagePersonalization
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    /// <summary>Lee el JSON guardado; uno que no se entiende cuenta como vacío (la página sale como en el código).</summary>
+    /// <summary>Reads the stored JSON; unparsable JSON counts as empty (the page shows as in code).</summary>
     public static PagePersonalization FromJson(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return Empty;
@@ -70,7 +70,7 @@ public sealed record PagePersonalization
         catch (JsonException) { return Empty; }
     }
 
-    /// <summary>La del perfil con la del usuario encima: en cada lista, la del usuario si la tiene; si no, la del perfil.</summary>
+    /// <summary>The profile's with the user's on top: for each list, the user's if present; otherwise the profile's.</summary>
     public static PagePersonalization Merge(PagePersonalization profile, PagePersonalization user) => new()
     {
         Columns = user.Columns.Count > 0 ? user.Columns : profile.Columns,
@@ -82,31 +82,31 @@ public sealed record PagePersonalization
     };
 }
 
-/// <summary>Un elemento ya personalizado: el del código, su clave, si se ve, si se puede ocultar y su ancho o plegado.</summary>
+/// <summary>A personalized item: the code item, its key, whether it is visible, whether it can be hidden, and its width or collapse state.</summary>
 public sealed record Personalized<T>(T Item, string Key, bool Hidden, bool Locked, string? Width = null, bool? Collapsed = null);
 
 /// <summary>
-/// Aplica una personalización sobre lo que declara el código: ordena, oculta y ensancha. Las claves que ya no existen se
-/// ignoran; un elemento que el código añadió después se coloca detrás del que le precede en el código. Lo bloqueado (la
-/// clave, los campos obligatorios y lo marcado <c>Locked()</c>) no se oculta nunca.
+/// Applies a personalization over what the code declares: orders, hides and resizes. Keys that no longer exist are
+/// ignored; an item the code added later goes after the item that precedes it in code. Locked items (the key, required
+/// fields and anything marked <c>Locked()</c>) are never hidden.
 /// </summary>
 public static class PersonalizedLayout
 {
-    /// <summary>Las columnas de una lista, todas (también las ocultas, para poder mostrarlas), en el orden personalizado.</summary>
+    /// <summary>All of a list's columns (hidden ones too, so they can be shown), in personalized order.</summary>
     public static IReadOnlyList<Personalized<PageFieldLayout>> Columns(PageMetadata page, PagePersonalization personalization)
         => Order(page.Layout.Columns, c => page.Field(c.Property).Key, c => c.Hidden, c => IsLocked(page, c), personalization.Columns);
 
-    /// <summary>Los grupos de una ficha, todos, en el orden personalizado, con su plegado por defecto.</summary>
+    /// <summary>All of a card's groups, in personalized order, with their default collapse state.</summary>
     public static IReadOnlyList<Personalized<PageGroupLayout>> Groups(PageMetadata page, PagePersonalization personalization)
         => Order(page.Layout.Groups, g => g.Caption, _ => false, _ => false, personalization.Groups);
 
-    /// <summary>Los campos de un grupo, todos, en el orden personalizado.</summary>
+    /// <summary>All of a group's fields, in personalized order.</summary>
     public static IReadOnlyList<Personalized<PageFieldLayout>> Fields(PageMetadata page, PageGroupLayout group, PagePersonalization personalization)
         => Order(group.Fields, f => page.Field(f.Property).Key, f => f.Hidden, f => IsLocked(page, f), personalization.Fields.GetValueOrDefault(group.Caption) ?? []);
 
     /// <summary>
-    /// Los grupos que se ven, en su orden, cada uno con solo sus campos visibles y su plegado personalizado: lo que pinta la
-    /// ficha. Un grupo que se queda sin campos visibles no se pinta.
+    /// The visible groups, in order, each with only its visible fields and its personalized collapse state: what the card
+    /// renders. A group left without visible fields is not rendered.
     /// </summary>
     public static IReadOnlyList<PageGroupLayout> VisibleGroups(PageMetadata page, PagePersonalization personalization)
         => [.. Groups(page, personalization).Where(g => !g.Hidden)
@@ -117,21 +117,21 @@ public static class PersonalizedLayout
             })
             .Where(g => g.Fields.Count > 0 || page.Layout.Groups.Single(o => o.Caption == g.Caption).Fields.Count == 0)];
 
-    /// <summary>Subpáginas o FactBoxes (por el nombre de su página), en su orden y sin los ocultos.</summary>
+    /// <summary>Subpages or FactBoxes (by their page name), in order and without the hidden ones.</summary>
     public static IReadOnlyList<T> Parts<T>(IReadOnlyList<T> parts, Func<T, string> key, IReadOnlyList<PersonalizedItem> saved)
         => [.. Order(parts, key, _ => false, _ => false, saved).Where(p => !p.Hidden).Select(p => p.Item)];
 
-    /// <summary>La clave, los campos obligatorios y lo marcado <c>Locked()</c> no se pueden ocultar.</summary>
+    /// <summary>The key, required fields and anything marked <c>Locked()</c> cannot be hidden.</summary>
     public static bool IsLocked(PageMetadata page, PageFieldLayout item)
     {
         if (item.Locked) return true;
         if (item.IsVariable) return false;
         var field = page.Table.FindField(item.Property);
-        // «Obligatorio» es lo marcado [Required], no cualquier columna NOT NULL (un decimal lo es).
+        // "Required" means marked [Required], not any NOT NULL column (a decimal is one).
         return field is not null && (field.IsKey || field.Property.IsDefined(typeof(RequiredAttribute), true));
     }
 
-    /// <summary>Ordena <paramref name="items"/> según lo guardado y les pone lo personalizado.</summary>
+    /// <summary>Orders <paramref name="items"/> by what was saved and applies the personalization.</summary>
     public static IReadOnlyList<Personalized<T>> Order<T>(IReadOnlyList<T> items, Func<T, string> key, Func<T, bool> hiddenByDefault, Func<T, bool> locked, IReadOnlyList<PersonalizedItem> saved)
     {
         var byKey = new Dictionary<string, T>(StringComparer.Ordinal);
@@ -143,7 +143,7 @@ public static class PersonalizedLayout
             if (!byKey.ContainsKey(setting.Key) || !settings.TryAdd(setting.Key, setting)) continue;
             order.Add(setting.Key);
         }
-        // Lo que el código añadió después de guardar: detrás del que le precede en el código.
+        // Items the code added after saving go after the item that precedes them in code.
         string? previous = null;
         foreach (var item in items)
         {
@@ -162,7 +162,7 @@ public static class PersonalizedLayout
     }
 }
 
-/// <summary>Las claves de los FactBoxes del sistema (adjuntos, visor y registro de cambios) en <see cref="PagePersonalization.FactBoxes"/>.</summary>
+/// <summary>The keys of the system FactBoxes (attachments, preview and change log) in <see cref="PagePersonalization.FactBoxes"/>.</summary>
 public static class FactBoxKeys
 {
     public const string Attachments = "attachments";

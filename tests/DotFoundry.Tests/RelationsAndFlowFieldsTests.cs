@@ -12,8 +12,8 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>
-/// Relaciones entre tablas (clave foránea, también entre extensiones) y campos calculados (subconsulta en la misma consulta
-/// que trae las filas, orden y filtro por ellos).
+/// Table relations (foreign keys, also across extensions) and FlowFields (a subquery in the same query that loads the
+/// rows, sorting and filtering by them).
 /// </summary>
 public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
@@ -119,7 +119,7 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
     [Fact]
     public void A_shared_table_cannot_relate_to_the_key_of_a_per_company_table()
     {
-        // La clave de una tabla por empresa incluye la empresa; una tabla compartida solo puede apuntarla por SystemId (DF0030).
+        // A per-company table's key includes the company; a shared table can only point to it by SystemId (DF0030).
         var source = """
             [Table("other")] public class Other : TableEntity
             {
@@ -145,8 +145,8 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("acme.fk", Customers));
         await using var context = pg.CreateContext(model);
         var report = await pg.Synchronizer(context).SynchronizeAsync();
-        // Entre dos tablas por empresa la clave foránea lleva la empresa delante, como la clave primaria del destino.
-        // Con ON UPDATE CASCADE: renombrar un cliente arrastra sus facturas (03/12/2026).
+        // Between two per-company tables the foreign key leads with the company, like the target's primary key.
+        // With ON UPDATE CASCADE: renaming a customer carries its invoices along.
         Assert.Contains(report.Statements, s => s.Contains("ADD CONSTRAINT fk_invoice_customer_no FOREIGN KEY (company_name, customer_no) REFERENCES acme_fk.customer (company_name, no)")
             && s.Contains("ON UPDATE CASCADE") && s.Contains("ON DELETE RESTRICT"));
         Assert.Empty((await pg.Synchronizer(context).SynchronizeAsync()).Statements);
@@ -154,7 +154,7 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         var service = new TableService(new Factory(pg, model), TimeProvider.System);
         var customer = model.Tables.Single(t => t.Name == "customer");
         var invoice = model.Tables.Single(t => t.Name == "invoice");
-        await service.SaveAsync(customer, Row(customer, ("No", "C1"), ("Name", "Uno")), null);
+        await service.SaveAsync(customer, Row(customer, ("No", "C1"), ("Name", "One")), null);
 
         var missing = await Assert.ThrowsAsync<FieldValidationException>(() => service.SaveAsync(invoice, Row(invoice, ("No", "F1"), ("CustomerNo", "NOPE"), ("Amount", 10m)), null));
         Assert.Equal("CustomerNo", missing.FieldName);
@@ -182,9 +182,9 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         var service = new TableService(new Factory(pg, model), TimeProvider.System);
         var customer = model.Tables.Single(t => t.Name == "customer");
         var invoice = model.Tables.Single(t => t.Name == "invoice");
-        await service.SaveAsync(customer, Row(customer, ("No", "C1"), ("Name", "Uno")), null);
-        await service.SaveAsync(customer, Row(customer, ("No", "C2"), ("Name", "Dos")), null);
-        await service.SaveAsync(customer, Row(customer, ("No", "C3"), ("Name", "Tres")), null);
+        await service.SaveAsync(customer, Row(customer, ("No", "C1"), ("Name", "One")), null);
+        await service.SaveAsync(customer, Row(customer, ("No", "C2"), ("Name", "Two")), null);
+        await service.SaveAsync(customer, Row(customer, ("No", "C3"), ("Name", "Three")), null);
         await service.SaveAsync(invoice, Row(invoice, ("No", "F1"), ("CustomerNo", "C1"), ("Amount", 10m), ("Open", true), ("PostingDate", new DateOnly(2026, 1, 5))), null);
         await service.SaveAsync(invoice, Row(invoice, ("No", "F2"), ("CustomerNo", "C1"), ("Amount", 30m), ("Open", false), ("PostingDate", new DateOnly(2026, 3, 1))), null);
         await service.SaveAsync(invoice, Row(invoice, ("No", "F3"), ("CustomerNo", "C2"), ("Amount", 5m), ("Open", true), ("PostingDate", new DateOnly(2026, 2, 1))), null);
@@ -207,7 +207,7 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         Assert.Null(Get(c3, "AverageAmount"));
         Assert.Null(Get(c3, "FirstInvoiceNo"));
 
-        // Ordenar y filtrar por un campo calculado se traduce a SQL (la subconsulta en ORDER BY y WHERE).
+        // Sorting and filtering by a FlowField translates to SQL (the subquery in ORDER BY and WHERE).
         var byBalance = await service.ListAsync(customer, new ListQuery { Sort = [new ListSort("Balance", Descending: true)] });
         Assert.Equal(["C1", "C2", "C3"], byBalance.Items.Select(c => (string)Get(c, "No")!));
         var withOpen = await service.ListAsync(customer, new ListQuery { Filters = [new ListFilter("HasOpen", ListOperator.IsTrue)] });
@@ -215,13 +215,13 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         var bigger = await service.ListAsync(customer, new ListQuery { Filters = [new ListFilter("Balance", ListOperator.GreaterThan, 6)] });
         Assert.Equal(["C1"], bigger.Items.Select(c => (string)Get(c, "No")!));
 
-        // La ficha también trae los calculados, y guardar no intenta escribirlos.
+        // The card also loads FlowFields, and saving does not try to write them.
         var found = await service.FindAsync(customer, c1.SystemId);
         Assert.Equal(40m, Get(found!.Entity, "Balance"));
-        customer.Field("Name").Property.SetValue(found.Entity, "Uno bis");
+        customer.Field("Name").Property.SetValue(found.Entity, "One bis");
         await service.SaveAsync(customer, found.Entity, found.Version);
 
-        // El buscador del lookup: «contiene» en la clave o en el campo visible.
+        // The lookup search: "contains" on the key or on the displayed field.
         var search = await service.ListAsync(customer, new ListQuery { Search = "bis", SearchIn = ["No", "Name"] });
         Assert.Equal(["C1"], search.Items.Select(c => (string)Get(c, "No")!));
         var searchKey = await service.ListAsync(customer, new ListQuery { Search = "c2", SearchIn = ["No", "Name"] });
@@ -238,10 +238,10 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         var customer = model.Tables.Single(t => t.Name == "customer");
         var invoice = model.Tables.Single(t => t.Name == "invoice");
         var full = new TableService(new Factory(pg, model), TimeProvider.System);
-        await full.SaveAsync(customer, Row(customer, ("No", "P1"), ("Name", "Uno")), null);
+        await full.SaveAsync(customer, Row(customer, ("No", "P1"), ("Name", "One")), null);
         await full.SaveAsync(invoice, Row(invoice, ("No", "PF1"), ("CustomerNo", "P1"), ("Amount", 25m), ("Open", true), ("PostingDate", new DateOnly(2026, 1, 5))), null);
 
-        // Quien no puede leer facturas ve el cliente, pero sus campos calculados llegan sin calcular...
+        // A user who cannot read invoices sees the customer, but its FlowFields arrive uncalculated...
         var limited = new TableService(new Factory(pg, model), TimeProvider.System, new DenyTables(invoice.ClrType));
         Assert.False(limited.CanCalculate(customer.Field("Balance")));
         Assert.True(limited.CanLookup(invoice.Field("CustomerNo")));
@@ -252,11 +252,11 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         Assert.Null(Get(row, "FirstInvoiceNo"));
         Assert.Equal(25m, Get(Assert.Single((await full.ListAsync(customer, new ListQuery { Filters = [new ListFilter("No", ListOperator.Equals, "P1")] })).Items), "Balance"));
 
-        // ...y no puede ordenar ni filtrar por ellos, que revelaría el dato.
+        // ...and cannot sort or filter by them, which would reveal the data.
         await Assert.ThrowsAsync<PermissionDeniedException>(() => limited.ListAsync(customer, new ListQuery { Sort = [new ListSort("Balance")] }));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => limited.CountAsync(customer, [new ListFilter("Balance", ListOperator.GreaterThan, 0)]));
 
-        // Sin leer clientes, la factura no ofrece el desplegable de su cliente.
+        // Without reading customers, the invoice does not offer its customer drop-down.
         var noCustomers = new TableService(new Factory(pg, model), TimeProvider.System, new DenyTables(customer.ClrType));
         Assert.False(noCustomers.CanLookup(invoice.Field("CustomerNo")));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => noCustomers.FindRelatedAsync(invoice.Field("CustomerNo"), "P1"));
@@ -273,7 +273,8 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
             }
             """, assemblyName: "Acme.Base.Dyn");
         var customers = DynamicAssembly.Load(customersImage, "Acme.Base.Dyn");
-        // Carga el ensamblado dependiente en un contexto que resuelve el otro, como hace ExtensionLoadContext con lo instalado.
+        // Loads the dependent assembly in a context that resolves the other, as ExtensionLoadContext does when
+        // installed.
         var context = new ResolvingLoadContext(customers);
         var vehicles = context.LoadFromStream(new MemoryStream(DynamicAssembly.CompileBytes("fabrikam.cars", """
             [Table("vehicle")] public class Vehicle : TableEntity

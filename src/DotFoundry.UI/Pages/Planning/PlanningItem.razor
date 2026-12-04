@@ -1,9 +1,9 @@
 @using DotFoundry.UI.Services
 
 @*
-    Una cita, tarjeta o tarea de las páginas de planificación pintada con el Item de Blueprint: el título (Title de la
-    página), el subtítulo y las insignias del kanban si los hay, y los campos declarados con Field(...) con su control de
-    solo lectura (FieldValue). Chip = la versión mínima que cabe dentro de una cita del calendario.
+    An appointment, card or task of the planning pages rendered with the Blueprint Item: the title (the page's Title),
+    the subtitle and kanban badges if any, and the fields declared with Field(...) with their read-only control
+    (FieldValue). Chip = the minimal version that fits inside a calendar appointment.
 *@
 @{
     var common = Page.Layout.Planning!;
@@ -62,10 +62,10 @@ else
     [Parameter, EditorRequired] public TableEntity Entity { get; set; } = null!;
     [Parameter] public FieldStyle Style { get; set; }
     [Parameter] public bool Selected { get; set; }
-    /// <summary>La versión mínima, dentro de una cita del calendario.</summary>
+    /// <summary>The minimal version, inside a calendar appointment.</summary>
     [Parameter] public bool Chip { get; set; }
 
-    /// <summary>El estilo del campo Color de la página para una fila.</summary>
+    /// <summary>The style of the page's Color field for a row.</summary>
     public static FieldStyle StyleOf(PageMetadata page, TableEntity entity)
         => page.Layout.Planning?.Color is { } color ? Diagrams.DiagramStyles.StyleOf(page.Table.Field(color).GetValue(entity)) : FieldStyle.Standard;
 }

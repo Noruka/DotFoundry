@@ -5,12 +5,12 @@ using DotFoundry.Data;
 namespace DotFoundry.Runtime;
 
 /// <summary>
-/// Una transacción por acción de usuario: el <c>PageHost</c> abre un ámbito alrededor de cada
-/// manejador de evento de Blazor (en OData será un middleware y en Hangfire un filtro de job, los tres con esta clase).
-/// Al abrir, <c>BeginTransaction</c>; dentro se puede llamar a <c>SaveChanges</c> las veces que haga falta; al cerrar sin
-/// excepción, <see cref="CompleteAsync"/> hace el <c>SaveChanges</c> final y confirma; si algo falla, <see cref="DisposeAsync"/>
-/// revierte y la excepción sigue hasta la UI. <see cref="CommitAsync"/> confirma lo hecho y abre otra transacción.
-/// Cada ámbito tiene su propio <see cref="PlatformDbContext"/> de la factoría, nunca uno por circuito.
+/// One transaction per user action: the <c>PageHost</c> opens a scope around each Blazor event handler (the API and
+/// Hangfire jobs use this class too). Opening calls <c>BeginTransaction</c>; inside, <c>SaveChanges</c> can be called as
+/// often as needed; closing without an exception, <see cref="CompleteAsync"/> does the final <c>SaveChanges</c> and
+/// commits; if something fails, <see cref="DisposeAsync"/> rolls back and the exception propagates to the UI.
+/// <see cref="CommitAsync"/> commits the work so far and opens another transaction.
+/// Each scope has its own <see cref="PlatformDbContext"/> from the factory, never one per circuit.
 /// </summary>
 public sealed class UnitOfWorkScope : IAsyncDisposable, ITransactionOwner
 {
@@ -20,7 +20,7 @@ public sealed class UnitOfWorkScope : IAsyncDisposable, ITransactionOwner
     private UnitOfWorkScope(PlatformDbContext context)
     {
         Context = context;
-        // El código de las extensiones confirma a mitad por el contexto (IDataContext.CommitAsync, 03/12/2026).
+        // Extension code commits halfway through the context (IDataContext.CommitAsync).
         context.TransactionOwner = this;
     }
 
@@ -42,7 +42,7 @@ public sealed class UnitOfWorkScope : IAsyncDisposable, ITransactionOwner
         }
     }
 
-    /// <summary>Guarda y confirma lo hecho hasta ahora y abre otra transacción para lo que sigue.</summary>
+    /// <summary>Saves and commits the work so far and opens another transaction for what follows.</summary>
     public async Task CommitAsync(CancellationToken cancellationToken = default)
     {
         await Context.SaveChangesAsync(cancellationToken);
@@ -51,7 +51,7 @@ public sealed class UnitOfWorkScope : IAsyncDisposable, ITransactionOwner
         _transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
     }
 
-    /// <summary>Cierre normal de la acción: <c>SaveChanges</c> final y commit. Después, cerrar el ámbito no revierte nada.</summary>
+    /// <summary>Normal end of the action: final <c>SaveChanges</c> and commit. Closing the scope afterwards rolls nothing back.</summary>
     public async Task CompleteAsync(CancellationToken cancellationToken = default)
     {
         await Context.SaveChangesAsync(cancellationToken);
@@ -59,7 +59,7 @@ public sealed class UnitOfWorkScope : IAsyncDisposable, ITransactionOwner
         _completed = true;
     }
 
-    /// <summary>Ejecuta una acción dentro de un ámbito: si termina, se confirma; si lanza, se revierte y la excepción sigue.</summary>
+    /// <summary>Runs an action inside a scope: if it finishes, it commits; if it throws, it rolls back and the exception propagates.</summary>
     public static async Task RunAsync(IDbContextFactory<PlatformDbContext> factory, Func<PlatformDbContext, Task> action, CancellationToken cancellationToken = default)
     {
         await using var scope = await BeginAsync(factory, cancellationToken);
@@ -74,7 +74,7 @@ public sealed class UnitOfWorkScope : IAsyncDisposable, ITransactionOwner
             if (!_completed)
             {
                 try { await _transaction.RollbackAsync(); }
-                catch (InvalidOperationException) { /* la conexión ya cerró la transacción */ }
+                catch (InvalidOperationException) { /* the connection already closed the transaction */ }
             }
             await _transaction.DisposeAsync();
         }

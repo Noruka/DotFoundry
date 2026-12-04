@@ -143,7 +143,7 @@ Una página puede colocar otras dentro (10/10/2026):
   campo del anfitrión; se puede repetir). El enlace filtra la subpágina sin que el usuario lo vea ni lo pueda quitar, y un
   registro nuevo creado desde ella (**New** navega a su ficha con el enlace en la dirección) nace con esos campos rellenos.
   Las filas se abren en su ficha (`CardPage<T>()`), y al volver atrás la subpágina se vuelve a cargar.
-  Como un grupo de la ficha, se pliega y despliega pulsando cualquier parte de su cabecera (`Shared/FoldableCard`): plegada no carga
+  Como un grupo de la ficha, se pliega y despliega pulsando su título o la flecha (`Shared/FoldableCard`): plegada no carga
   sus filas, y el estado se recuerda por página mientras dura el circuito (`Services/CardFolds`).
 - **`FactBoxPage<T>`** (CardPart): campos de solo lectura (`factBox.Field(c => c.CreditLimit).Format("N2")`) para el panel
   lateral derecho, `list.FactBox<CustomerDetailsFactBox>()` o `card.FactBox<…>()`. Sobre la misma tabla que la página
@@ -336,8 +336,9 @@ nunca rompe una personalización. `[Page(Personalizable = false)]` la desactiva 
 ### Favoritos y recientes
 
 La estrella junto al título de una página que sale en el buscador (con categoría de uso) la marca como favorita; abrirla
-la apunta como reciente. Al abrir `Ctrl+K` salen arriba los grupos «Favorites» y «Recent» (las 10 últimas) del usuario,
-solo con las páginas que sigue pudiendo abrir.
+la apunta como reciente. Al abrir `Ctrl+K`, con la búsqueda aún vacía, solo salen Inicio y los grupos «Favorites» y
+«Recent» (las 10 últimas) del usuario, con las páginas que sigue pudiendo abrir, más una pista para escribir; la lista
+completa de páginas agrupadas por categoría aparece cuando el usuario escribe.
 
 ### Campos de usuario (`[UserCode]`) y `%me`
 

@@ -88,11 +88,14 @@ internal static class CompanyActions
     }
 }
 
-/// <summary>Creating and deleting companies goes through <see cref="CompanyService"/> (per-company install, data deletion); changing the display name, through EF Core.</summary>
+/// <summary>Every company write goes through <see cref="CompanyService"/> (per-company install, data deletion, and the change notice the company picker listens to).</summary>
 public sealed class CompanySource(CompanyService companies) : TableSource<Company>
 {
     public override async Task<Company> InsertAsync(Company row, CancellationToken cancellationToken)
         => await companies.CreateAsync(row.Name, row.DisplayName, cancellationToken);
+
+    public override Task<Company> ModifyAsync(Company row, CancellationToken cancellationToken)
+        => companies.RenameAsync(row.Name, row.DisplayName, cancellationToken);
 
     public override Task DeleteAsync(Company row, CancellationToken cancellationToken) => companies.DeleteAsync(row.Name, cancellationToken);
 }

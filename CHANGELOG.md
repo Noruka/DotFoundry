@@ -8,8 +8,23 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ## [Unreleased]
 
+### Added
+
+- A test fails when a platform UI text has no Spanish translation.
+
+### Changed
+
+- Collapsible card groups, FastTabs and subpages fold and unfold only from their title or chevron; clicking elsewhere
+  in the header no longer toggles them.
+- The page search (`Ctrl+K`) no longer lists every page when it opens: with an empty search it shows Home, the user's
+  favorites and recent pages and a hint; the pages grouped by category appear once the user types.
+- The footer of the application shell shows the platform version next to "Made with DotFoundry".
+
 ### Fixed
 
+- The job queue pages showed their help texts and action messages in English with the UI in Spanish.
+- The company picker in the app bar refreshes as soon as a company is created, copied, renamed or deleted, in every open
+  tab of the environment; a tab whose company is deleted moves to another company.
 - List columns are no longer cut off when they do not fit: every column gets a width (the user's, the page's or one
   computed from the field), the table scrolls horizontally when it is wider than the screen and stretches the columns
   when there is room. Long values end in an ellipsis. Every list's columns can be resized by dragging the header edge.

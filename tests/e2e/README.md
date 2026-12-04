@@ -7,7 +7,7 @@ console error or 4xx/5xx response.
 
 ## Scripts
 
-- `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette.
+- `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette (empty until the user types, then searched).
 - `columns.mjs` (with Northwind CRM installed): list column widths. At 1280 px the accounts list scrolls horizontally
   instead of cutting columns and its last column is reachable; at 2560 px the columns stretch to fill the card; Profiles
   scrolls in a 900 px window; dragging a header edge widens a column, the width survives a reload and "Restore default"
@@ -47,6 +47,9 @@ console error or 4xx/5xx response.
   customer's sandbox lives at `/{guid}/{environment}/`) and delete them (unique names per run). It also copies the
   *Second* company with "Copy", waits for it to go from *Copying* to *Active*, opens the copy with its customers and
   deletes it.
+- `company-picker.mjs`: the app bar's company picker follows company changes without a reload, in the tab that makes
+  them and in another tab: a company created, its display name changed and the company deleted; the tab whose company
+  was deleted moves to another one (creates and deletes its own company).
 - `components.mjs`: declarative Blueprint controls. The customer card in FastTabs (collapsed groups with a summary of
   promoted fields, *Show more*, descriptions and help texts), the new editors (button group, radio, mask, time, tags,
   stars, slider, stepper, multi-select, checkbox, color, rich text, image), styled badges and links in the list, the
@@ -243,6 +246,7 @@ npm run components   # creates and deletes its own customer
 npm run actionbar   # action bar in list, card, ListPart and as a reader
 npm run auth    # leaves a test permission set, role, user and client
 npm run environments   # multi-company and environment pages; screenshots admin-*.png, companies-*.png
+npm run company-picker   # company picker of two tabs; creates and deletes its own company
 npm run admincenter   # admin center: super administrator and owner; leaves an owner-… user
 npm run jobs   # after environments.mjs: platform jobs outside the environment
 npm run extensibility   # after extensions.mjs (Fabrikam installed); screenshots 7*-*.png

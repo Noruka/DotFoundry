@@ -237,4 +237,46 @@ public class EnvironmentsTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         await Assert.ThrowsAsync<PlatformException>(() => companies.DeleteAsync("Main"));
         await Assert.ThrowsAsync<PlatformException>(() => companies.DeleteAsync("Nope"));
     }
+
+    [Fact]
+    public async Task Company_changes_notify_the_open_sessions_of_the_environment()
+    {
+        pg.SkipIfUnavailable();
+        await using var provider = PlatformServices.Build(pg, TimeProvider.System, typeof(Customer).Assembly);
+        var registry = await PlatformServices.StartAsync(provider);
+        var production = registry.Default;
+        var notices = 0;
+        void Count() => notices++;
+        production.CompaniesChanged += Count;
+        // A failing listener (a closed tab) does not stop the others or the change itself.
+        void Fail() => throw new InvalidOperationException("closed circuit");
+        production.CompaniesChanged += Fail;
+        try
+        {
+            await using var session = PlatformServices.Session(provider, production, "Main");
+            var companies = session.ServiceProvider.GetRequiredService<CompanyService>();
+
+            await companies.CreateAsync("Notified", null);
+            Assert.Equal(1, notices);
+
+            var renamed = await companies.RenameAsync("Notified", "  Notified Ltd ");
+            Assert.Equal("Notified Ltd", renamed.DisplayName);
+            Assert.Equal("Notified Ltd", (await companies.ListAsync()).Single(c => c.Name == "Notified").DisplayName);
+            Assert.Equal(2, notices);
+
+            // A rejected change publishes nothing.
+            await Assert.ThrowsAsync<PlatformException>(() => companies.CreateAsync("Notified", null));
+            await Assert.ThrowsAsync<PlatformException>(() => companies.DeleteAsync("Nope"));
+            Assert.Equal(2, notices);
+
+            await companies.DeleteAsync("Notified");
+            Assert.Equal(3, notices);
+            Assert.DoesNotContain(await companies.ListAsync(), c => c.Name == "Notified");
+        }
+        finally
+        {
+            production.CompaniesChanged -= Count;
+            production.CompaniesChanged -= Fail;
+        }
+    }
 }

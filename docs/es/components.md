@@ -116,9 +116,11 @@ control no impide lo rechaza el servidor y el error sale bajo el campo.
 
 `card.Layout(CardLayout.X)` decide cómo se colocan los grupos:
 
-- **`Cards`** (por defecto): una tarjeta por grupo, apiladas. Cada una se pliega y despliega pulsando cualquier parte de su cabecera
-  (`Shared/FoldableCard`, sobre `BbCollapsible`), igual que un FastTab; plegada, sus campos no se montan.
-- **`FastTabs`**: `BbAccordion` múltiple. Cada grupo se pliega; plegado, su
+- **`Cards`** (por defecto): una tarjeta por grupo, apiladas. Cada una se pliega y despliega pulsando su título o la flecha
+  de la derecha (`Shared/FoldableCard`, sobre `BbCollapsible`), igual que un FastTab; el resto de la cabecera no la
+  pliega. Plegada, sus campos no se montan.
+- **`FastTabs`**: un `BbCollapsible` por grupo dentro de una sola tarjeta. Cada grupo se pliega y despliega pulsando su
+  título o la flecha (no el resto de la cabecera); plegado, su
   cabecera resume los campos `Promoted`. Un grupo declarado `.Collapsed()` llega plegado y no monta sus editores hasta abrirse.
 - **`Tabs`**: `BbTabs` con una pestaña por grupo (responsivas: se convierten en desplegable si no caben).
 
@@ -163,7 +165,7 @@ y widgets), `BbEmpty`, `BbSpinner`, `BbSkeleton`, `BbBadge`, `BbCard`, `BbAlert`
 `BbTimeInput`, `BbNumericInput` con botones, `BbSlider`, `BbRating`, `BbCheckbox`, `BbRadioGroup`, `BbToggleGroup`,
 `BbMultiSelect`, `BbTagInput`, `BbColorPicker`, `BbMaskedInput`, `BbInput` de e-mail / URL / teléfono / contraseña,
 `BbRichTextEditor`, `BbMarkdownEditor`, `BbFileUpload`, `BbImage`, `BbBadge` con estilos, `BbProgress`, `BbBarcode`,
-`BbQrCode`, `BbLink`, `BbAccordion` (FastTabs), `BbTabs`, `BbCollapsible` (*Show more*, y los grupos y subpáginas plegables), `BbCardDescription`,
+`BbQrCode`, `BbLink`, `BbTabs`, `BbCollapsible` (*Show more*, FastTabs, y los grupos y subpáginas plegables), `BbCardDescription`,
 `BbFieldDescription` (ayuda), `BbTooltip` (acciones).
 
 ### Añadido el 03/12/2026

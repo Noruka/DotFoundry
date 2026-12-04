@@ -18,6 +18,8 @@ what an extension has to do. The full list of merged pull requests is in each
 
 - The technical documentation is now in English in `docs/`, with a Spanish translation in `docs/es/`. The files have
   English names (for example `docs/errores.md` is now `docs/errors.md`); links to the old names no longer work.
+- The local development launcher (`DotFoundry.Host.AppHost`) moves to Aspire 17: the Aspire 13.6 packages had high
+  and critical advisories. It references the web host by path with `AddDotnetProject`.
 
 ### Security
 

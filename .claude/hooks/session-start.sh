@@ -12,7 +12,7 @@ if ! command -v dotnet >/dev/null 2>&1; then
 fi
 
 cd "$CLAUDE_PROJECT_DIR"
-# The AppHost fails to restore in the container (Aspire vulnerability warnings as errors); do not let that stop PostgreSQL.
+# A failed restore (for example a new package advisory) must not stop PostgreSQL from starting.
 dotnet restore DotFoundry.slnx >/dev/null || true
 
 # Local PostgreSQL for DOTFOUNDRY_TEST_PG (tests create and drop their own databases).

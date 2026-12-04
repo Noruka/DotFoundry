@@ -9,7 +9,7 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("dotfoundry");
 
-builder.AddProject<Projects.DotFoundry_Host_Web>("web")
+builder.AddDotnetProject("web", "../DotFoundry.Host.Web/DotFoundry.Host.Web.csproj")
     .WithReference(database)
     .WaitFor(database)
     .WithExternalHttpEndpoints();

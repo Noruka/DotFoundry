@@ -40,10 +40,12 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The Aspire AppHost is a local development launcher and is not built here: its Aspire packages carry
-      # advisory warnings that TreatWarningsAsErrors turns into restore errors.
       - name: Build the web host
         run: dotnet build src/DotFoundry.Host.Web -c Release
+
+      # The Aspire launcher for local development; building it also fails on package advisories.
+      - name: Build the AppHost
+        run: dotnet build src/DotFoundry.Host.AppHost -c Release
 
       - name: Test
         run: dotnet test --project tests/DotFoundry.Tests -c Release

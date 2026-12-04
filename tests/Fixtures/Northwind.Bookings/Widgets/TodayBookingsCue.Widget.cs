@@ -1,0 +1,12 @@
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Northwind.Bookings;
+
+[Caption("Today")]
+public class TodayBookingsCue : CueWidget<Booking>
+{
+    protected override void Build(CueBuilder<Booking> cue) => cue
+        .Where(b => b.Date, "t").Where(b => b.Status, Booking.ActiveFilter)
+        .Icon("calendar-days").Description("Bookings today").OpensPage<BookingList>();
+}

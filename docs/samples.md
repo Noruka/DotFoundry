@@ -23,6 +23,13 @@ that brings it is published: there `DotFoundryVersion` is bumped in `Directory.B
 `.csproj` files are not copied, because there they reference the package). A new sample goes into both places. The test
 copy can have more than the published one shows if a test needs it, never less.
 
+## Project structure
+
+Every sample follows the [extension project structure](extensions.md#project-structure): one object per file, a
+folder per object type and the type in the file name (`Tables/Account.Table.cs`, `Pages/AccountCard.Page.cs`,
+`PageExtensions/AccountCardSupport.PageExt.cs`, `Widgets/OpenTicketsCue.Widget.cs`…), all in the project's root
+namespace. Each one has its Spanish translation in `Translations/{assembly}.es.json`.
+
 ## How they are loaded
 
 No sample ships with the host (2026-11-25: "I'd rather it be a sample extension, and people can install it if
@@ -137,7 +144,7 @@ impact based on what was seen; choosing which ones to tackle is the maintainer's
 4. **Outgoing integrations and webhooks.** Outgoing calls are covered (2026-12-03): `IOutboundHttp` with
    `[assembly: OutboundHost]` and the service key in a `[Secret]` field. Incoming webhooks are missing (a notification from
    Stripe or an external calendar). Inbound access for third parties (BI, another system) is already there: API pages over
-   OData v4 (2026-10-15), with a sample in `Northwind.Crm/ApiPages.cs`.
+   OData v4 (2026-10-15), with a sample in `Northwind.Crm/Pages/AccountApi.Page.cs`.
 5. ~~**Calendar, kanban and timeline views.**~~ Covered (2026-10-15): `CalendarPage<T>`, `KanbanPage<T>` and
    `GanttPage<T>` over Blueprint's Scheduler, Sortable and Gantt. Bookings has the bookings calendar per
    resource ("Booking Calendar"), CRM the pipeline by stage ("Sales Pipeline") and Projects the task board ("Task

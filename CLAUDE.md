@@ -88,6 +88,9 @@ contradicts one, say so explicitly.
   A test class with a database implements `IClassFixture<PostgresFixture>` and uses its own extension id per test (each
   id is a schema). In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs .NET 10 and starts a local
   PostgreSQL.
+- Extension projects (the template, the samples) keep one object per file in a folder per object type with the type in
+  the file name (`Tables/Customer.Table.cs`, `Pages/CustomerCard.Page.cs`); the table is in `docs/extensions.md`,
+  "Project structure".
 - The sample extensions live here only as a test copy in `tests/Fixtures/` (project references, not published); a change
   to a sample goes there in the pull request and to the DotFoundry-samples repository when the version is released.
 - Browser walkthroughs: `tests/e2e` (Playwright, see its README). Run `install-samples.mjs` first (the host ships no

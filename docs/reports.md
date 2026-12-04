@@ -57,8 +57,8 @@ public class SalesPipelineReport : ReportDefinition<PipelineReportOptions>
 }
 ```
 
-The full sample is in `tests/Fixtures/Northwind.Crm/Reports.cs` (the pipeline and an account listing with the default
-layouts) and `tests/Fixtures/Northwind.Subscriptions/Reports.cs` (the invoice, one per page).
+The full sample is in `tests/Fixtures/Northwind.Crm/Reports/` (the pipeline and an account listing with the default
+layouts) and `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoiceReport.Report.cs` (the invoice, one per page).
 
 - **`[Report("name", category)]`**: the name is the report's identity in the environment and its address
   (`reports/sales-pipeline`); lowercase letters, digits, `-` and `_`, up to 50 characters, unique across extensions

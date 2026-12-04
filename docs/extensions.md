@@ -515,6 +515,60 @@ extension's build process before uploading the package.
 The wizard is tested in `CliTests`: the arguments, the rules, the questions with typed answers and the extension created
 end to end with the repository's template (`--template`, an internal option for that).
 
+### Project structure
+
+An extension project keeps **one object per file**, in a **folder per object type**, and the type goes in the file name
+before `.cs` (2026-12-04). The template, the wizard and the sample extensions follow it; the platform does not check it
+(the compiler only sees classes), but a shared layout makes any extension easy to find one's way around:
+
+```text
+Contoso.Sales/
+  Extension.cs                         [assembly: Extension(...)] and other assembly attributes
+  SalesStartup.Startup.cs              IExtensionStartup
+  Tables/Customer.Table.cs
+  TableExtensions/CustomerLoyalty.TableExt.cs
+  Pages/CustomerList.Page.cs
+  Pages/CustomerCard.Page.cs
+  PageExtensions/CustomerCardLoyalty.PageExt.cs
+  Enums/CustomerKind.Enum.cs
+  ...
+  Translations/Contoso.Sales.es.json
+```
+
+| Object | Base type or attribute | Folder | File suffix |
+| --- | --- | --- | --- |
+| Table | `TableEntity`, `SetupTable` (also virtual tables and the options of a report or dialog) | `Tables/` | `.Table.cs` |
+| Table extension | `TableExtension<T>` | `TableExtensions/` | `.TableExt.cs` |
+| Page | `ListPage<T>`, `CardPage<T>`, `ListPartPage<T>`, `FactBoxPage<T>`, `ApiPage<T>`, `SetupPage<T>`, `WizardPage<T>`, `WorksheetPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>`, `DiagramPage<T>` | `Pages/` | `.Page.cs` |
+| Page extension | `PageExtension<T>`, or a class with `[ExtendsPage]` that adds actions | `PageExtensions/` | `.PageExt.cs` |
+| Enum | C# `enum`, `ExtensibleEnum<T>` | `Enums/` | `.Enum.cs` |
+| Enum extension | `[ExtendsEnum]` | `EnumExtensions/` | `.EnumExt.cs` |
+| Role Center | `RoleCenter` | `RoleCenters/` | `.RoleCenter.cs` |
+| Widget | `CueWidget<T>`, `ChartWidget<T>`, `ListWidget<T>`, `LinksWidget`, `ValueWidget<T>` | `Widgets/` | `.Widget.cs` |
+| Report | `ReportDefinition`, `ReportDefinition<TOptions>` | `Reports/` | `.Report.cs` |
+| Query | `QueryDefinition<TRow>` | `Queries/` | `.Query.cs` |
+| Query row | `QueryRow` | `Queries/` | `.QueryRow.cs` |
+| Permission set | `PermissionSetDefinition` | `PermissionSets/` | `.PermissionSet.cs` |
+| Integration event | `IIntegrationEvent` (a `record`) | `Events/` | `.Event.cs` |
+| Event subscriber | A class with `[EventSubscriber]` methods (table, page action or integration events) | `EventSubscribers/` | `.EventSubscriber.cs` |
+| Job | `IJob` | `Jobs/` | `.Job.cs` |
+| Install and upgrade | `ExtensionLifecycle`; an upgrade step class it calls | `Lifecycle/` | `.Lifecycle.cs`, `.Upgrade.cs` |
+| Interface | `interface` (a service contract, the interface of an extensible enum) | `Interfaces/` | `.Interface.cs` |
+| Service and other code | A service implementation, an implementation of an enum interface, a static helper | `Services/` | `.Service.cs` |
+| Startup | `IExtensionStartup` | Project root | `.Startup.cs` |
+| Translations | `{Assembly}.{language}.json` | `Translations/` | `.es.json`, … |
+
+The file is named after its class: `CustomerCard.Page.cs` holds `CustomerCard`. Rules that go with it:
+
+- **Folders do not change the namespace**: every class stays in the project's root namespace (`Contoso.Sales`), so
+  moving a file between folders never breaks another extension or a test that uses it.
+- **One object per file.** A type that only exists as part of another object's signature (the record a service
+  interface returns, for example) goes in that object's file; anything that other objects use gets its own file.
+- **The name says what it is**: lists end in `List`, cards in `Card`, parts in `Part`, FactBoxes in `FactBox`, API pages
+  in `Api`, permission sets in `Permissions`, jobs in `Job`. A page extension is named after the page it extends plus
+  what it adds (`CustomerCardFleet`).
+- `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute (`OutboundHost`, …).
+
 ## Field properties
 
 `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` and `[Secret]` (text encrypted in the database,
@@ -522,7 +576,7 @@ left out of the API, Excel and the change log; see [Secret fields](data.md#secre
 property (or a table extension's). The platform enforces the rule when validating the field and when saving through
 any path, including the extension's code, so there is no need to repeat it in `OnValidate`. Table of
 attributes, messages and paths in [data.md, "Field properties"](data.md#field-properties); sample in
-`Acme.Customers/Customer.cs` (`No`, `CreditLimit`, `DiscountPct`, `MonthlyOrders`).
+`Acme.Customers/Tables/Customer.Table.cs` (`No`, `CreditLimit`, `DiscountPct`, `MonthlyOrders`).
 
 ## Extensible enums
 
@@ -914,7 +968,7 @@ public class AccountApi : ApiPage<Account>
   `SystemModifiedAt`; it lets you read only what changed (`$filter=lastModifiedDateTime gt ...`). If the
   page already publishes `SystemModifiedAt` (under that name or another), it is not repeated. No other field can be named that
   (`DF0086`).
-- Sample: `tests/Fixtures/Northwind.Crm/ApiPages.cs` (`accounts`, `contacts`, `opportunities` with `markWon` and `markLost`); walkthrough
+- Sample: `tests/Fixtures/Northwind.Crm/Pages/` (`AccountApi.Page.cs`, `ContactApi.Page.cs`, `OpportunityApi.Page.cs`) (`accounts`, `contacts`, `opportunities` with `markWon` and `markLost`); walkthrough
   `tests/e2e/api.mjs`.
 
 ```bash
@@ -1420,7 +1474,7 @@ read *Page Information* inspection is not offered (neither the shortcut nor the 
 
 The home page is the **Role Center** of the user's profile. An extension declares
 widgets and a Role Center that places them; each user can then change their own layout (see
-`tests/Fixtures/Acme.Customers/CustomerRoleCenter.cs` and `src/DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`).
+`tests/Fixtures/Acme.Customers/RoleCenters/SalesManagerRoleCenter.RoleCenter.cs` with its `Widgets/` and `src/DotFoundry.Runtime/RoleCenters/SystemRoleCenter.cs`).
 
 ```csharp
 [Caption("Blocked customers")]

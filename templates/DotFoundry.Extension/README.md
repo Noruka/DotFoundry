@@ -3,16 +3,47 @@
 EXTENSION_DESCRIPTION
 
 <!--#if (sample) -->
-It declares tables (`Item.cs`, `ItemCategory.cs`) and pages (`ItemPages.cs`) with C# attributes; the platform creates
-the schema and renders the list and the card. `Item.CategoryCode` is a relation (`[TableRelation]`: a foreign key and a
-dropdown with search) and `ItemCategory.ItemCount` is a calculated field (`[FlowField]` + `[FlowFilter]`: a subquery,
-no column). The `[PageAction]` methods of a page are its actions: they appear in the action bar (promoted) or in their
-area's menu, run in their own transaction and receive the selection or the row.
+It declares tables (`Tables/Item.Table.cs`, `Tables/ItemCategory.Table.cs`) and pages (`Pages/ItemList.Page.cs`,
+`Pages/ItemCard.Page.cs`…) with C# attributes; the platform creates the schema and renders the list and the card.
+`Item.CategoryCode` is a relation (`[TableRelation]`: a foreign key and a dropdown with search) and
+`ItemCategory.ItemCount` is a calculated field (`[FlowField]` + `[FlowFilter]`: a subquery, no column). The
+`[PageAction]` methods of a page are its actions: they appear in the action bar (promoted) or in their area's menu, run
+in their own transaction and receive the selection or the row.
 <!--#else -->
 The extension starts empty: `Extension.cs` declares its identity. Tables (classes with `[Table]` that inherit from
 `TableEntity`) and pages (`ListPage<T>`, `CardPage<T>`…) are declared with C# attributes, and the platform creates the
-schema and renders the list and the card. The guide is in the DotFoundry documentation, "Extensiones".
+schema and renders the list and the card. The guide is in the DotFoundry documentation, "Installable extensions".
 <!--#endif -->
+
+## Project structure
+
+One object per file, in a folder per object type, and the type in the file name: `Tables/Item.Table.cs`,
+`Pages/ItemCard.Page.cs`. Add new objects the same way:
+
+| Object | Folder | File |
+| --- | --- | --- |
+| Table (`TableEntity`, `SetupTable`) | `Tables/` | `Item.Table.cs` |
+| Table extension (`TableExtension<T>`) | `TableExtensions/` | `CustomerLoyalty.TableExt.cs` |
+| Page (list, card, part, FactBox, API, wizard…) | `Pages/` | `ItemCard.Page.cs` |
+| Page extension (`PageExtension<T>`, `[ExtendsPage]`) | `PageExtensions/` | `CustomerCardLoyalty.PageExt.cs` |
+| Enum (C# `enum`, `ExtensibleEnum<T>`) | `Enums/` | `ItemType.Enum.cs` |
+| Enum extension (`[ExtendsEnum]`) | `EnumExtensions/` | `LoyaltyItemType.EnumExt.cs` |
+| Role Center | `RoleCenters/` | `WarehouseRoleCenter.RoleCenter.cs` |
+| Widget (cue, chart, list, links) | `Widgets/` | `ItemsCue.Widget.cs` |
+| Report | `Reports/` | `PriceListReport.Report.cs` |
+| Query and its row | `Queries/` | `ItemSales.Query.cs`, `ItemSalesRow.QueryRow.cs` |
+| Permission set | `PermissionSets/` | `ItemsPermissions.PermissionSet.cs` |
+| Integration event | `Events/` | `ItemBlocked.Event.cs` |
+| Event subscriber | `EventSubscribers/` | `ItemEvents.EventSubscriber.cs` |
+| Job | `Jobs/` | `RecalculatePricesJob.Job.cs` |
+| Install and upgrade (`ExtensionLifecycle`) | `Lifecycle/` | `ItemsLifecycle.Lifecycle.cs` |
+| Interface | `Interfaces/` | `IPricing.Interface.cs` |
+| Service or other code | `Services/` | `Pricing.Service.cs` |
+| Startup (`IExtensionStartup`) | root | `ItemsStartup.Startup.cs` |
+| Translations | `Translations/` | `Acme.Template.es.json` |
+
+Folders do not change the namespace: every class stays in the project's root namespace. The full convention is in the
+DotFoundry documentation, "Installable extensions", "Project structure".
 
 ```bash
 dotnet pack -c Release          # produces bin/Release/acme.template.EXTENSION_VERSION.nupkg
@@ -45,7 +76,7 @@ dotnet test --project Acme.Template.Tests
 
 Without `DOTFOUNDRY_TEST_PG`, the database tests are skipped (`DF0300`) and the model tests still run. The full guide
 to the kit (sessions with a user and permissions, clock, replaced services, jobs, events and the codes
-`DF0300`–`DF0309`) is in the DotFoundry documentation, "Pruebas de extensiones" (in Spanish).
+`DF0300`–`DF0309`) is in the DotFoundry documentation, "Extension testing".
 
 ## Translations
 

@@ -23,6 +23,13 @@ que lo trae: allí se sube `DotFoundryVersion` en `Directory.Build.props` y se c
 `.csproj` no se copian, porque allí referencian el paquete). Una muestra nueva entra en los dos sitios. La copia de
 prueba puede llevar más de lo que enseña la publicada si una prueba lo necesita, nunca menos.
 
+## Estructura del proyecto
+
+Todos los ejemplos siguen la [estructura del proyecto de extensión](extensions.md#estructura-del-proyecto): un objeto
+por archivo, una carpeta por tipo de objeto y el tipo en el nombre del archivo (`Tables/Account.Table.cs`,
+`Pages/AccountCard.Page.cs`, `PageExtensions/AccountCardSupport.PageExt.cs`, `Widgets/OpenTicketsCue.Widget.cs`…), todos
+en el espacio de nombres raíz del proyecto. Cada uno trae su traducción al español en `Translations/{ensamblado}.es.json`.
+
 ## Cómo se cargan
 
 Ninguna muestra viene con el host (25/11/2026: «prefiero que sea una extensión de sample y ya la instalarán si
@@ -137,7 +144,7 @@ impacto según lo visto; elegir cuáles se abordan es decisión del mantenedor.
 4. **Integraciones salientes y webhooks.** Las llamadas salientes están cubiertas (03/12/2026): `IOutboundHttp` con
    `[assembly: OutboundHost]` y la clave del servicio en un campo `[Secret]`. Faltan los webhooks de entrada (un aviso de
    Stripe o de un calendario externo). La entrada para terceros (BI, otro sistema) ya está: páginas API por
-   OData v4 (15/10/2026), con muestra en `Northwind.Crm/ApiPages.cs`.
+   OData v4 (15/10/2026), con muestra en `Northwind.Crm/Pages/AccountApi.Page.cs`.
 5. ~~**Vistas de calendario, kanban y línea de tiempo.**~~ Cubierto (15/10/2026): `CalendarPage<T>`, `KanbanPage<T>` y
    `GanttPage<T>` sobre el Scheduler, el Sortable y el Gantt de Blueprint. Bookings tiene el calendario de reservas por
    recurso («Booking Calendar»), CRM el embudo por etapa («Sales Pipeline») y Projects el tablero de tareas («Task

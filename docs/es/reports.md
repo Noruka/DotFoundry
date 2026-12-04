@@ -57,8 +57,8 @@ public class SalesPipelineReport : ReportDefinition<PipelineReportOptions>
 }
 ```
 
-La muestra completa está en `tests/Fixtures/Northwind.Crm/Reports.cs` (el pipeline y un listado de cuentas con los diseños por
-defecto) y `tests/Fixtures/Northwind.Subscriptions/Reports.cs` (la factura, una por página).
+La muestra completa está en `tests/Fixtures/Northwind.Crm/Reports/` (el pipeline y un listado de cuentas con los diseños por
+defecto) y `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoiceReport.Report.cs` (la factura, una por página).
 
 - **`[Report("nombre", categoría)]`**: el nombre es la identidad del informe en el entorno y su dirección
   (`reports/sales-pipeline`); minúsculas, cifras, `-` y `_`, hasta 50 caracteres, único entre extensiones (`DF0250`, también

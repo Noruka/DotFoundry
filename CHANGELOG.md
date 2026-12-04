@@ -16,6 +16,9 @@ what an extension has to do. The full list of merged pull requests is in each
 
 ### Changed
 
+- The `dotfoundry-extension` template (and `dotnet dotfoundry new`) lays the project out with one object per file in a
+  folder per object type (`Tables/Item.Table.cs`, `Pages/ItemCard.Page.cs`…), the convention documented in
+  "Project structure" of the extensions guide. Existing extensions do not need to change.
 - The profile card picks its Role Center from a dropdown of the installed Role Centers, extensions included; the
   dropdown and the profile list show the Role Center's caption, not its type name.
 - Profiles whose Role Center is no longer installed are deleted (users who had chosen one go back to the default

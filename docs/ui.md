@@ -64,7 +64,9 @@ announced, `/favicon.ico` points to the SVG and `/apple-touch-icon.png` does not
 default drawing changes, the files in `wwwroot/favicon` are regenerated (the `FaviconTests` test checks that the copied SVG
 matches the drawn one).
 
-The footer of the three layouts says "Made with DotFoundry".
+The footer of the three layouts says "Made with DotFoundry". In the application shell (`MainLayout`, signed-in users) it is
+followed by the platform version (the `DotFoundry.Sdk` version, `DotFoundryVersion`, e.g. "Made with DotFoundry 0.1.1");
+the sign-in and public layouts do not show it, so anonymous visitors do not learn the exact version.
 
 ## Shell
 
@@ -72,7 +74,7 @@ The footer of the three layouts says "Made with DotFoundry".
 | --- | --- |
 | `Shell/MainLayout` | Shell of the environments: App Bar, company switcher (`data-session-switcher`, companies only, with "Manage companies" if it can be opened, refreshed on `EnvironmentRuntime.CompaniesChanged`), user menu on the avatar (platform and environment roles, the environments the user belongs to in `data-environment-switcher` with "Manage environments" if the user can enter the Admin center, "My settings", "Admin center", "Switch account", sign out), light/dark theme |
 | `Shell/AdminCenterLayout` | Shell of the [Admin center](admin-center.md) (`/admin`, 2026-11-26): `BbSidebar` with the sections that can be opened (`data-admin-section`), "Open environment" with the environments of the signed-in user and their user menu with the level; at the top, `BbSidebarTrigger`, the search box and dark mode |
-| `Shell/CommandPalette` | `Ctrl+K`: the pages with a usage category (`[Page(UsageCategory.Lists)]`…) grouped by category, only those the user can open (`TableService.CanOpen`: execute the page and, if its table has a source, the source grants access); pages without a category (cards) do not appear. At the top, the user's "Favorites" and "Recent" groups (`PageBookmarkService`, read when it opens; the `Shared/PageBookmark` star in `PageHeader` marks a favorite and records the recent one) There is no separate group for the system: extensions, companies, environments, users… appear under "Administration" like any other page |
+| `Shell/CommandPalette` | `Ctrl+K`: the pages with a usage category (`[Page(UsageCategory.Lists)]`…) grouped by category, shown only once the user types (with an empty search: Home, "Favorites", "Recent" and a hint), only those the user can open (`TableService.CanOpen`: execute the page and, if its table has a source, the source grants access); pages without a category (cards) do not appear. At the top, the user's "Favorites" and "Recent" groups (`PageBookmarkService`, read when it opens; the `Shared/PageBookmark` star in `PageHeader` marks a favorite and records the recent one) There is no separate group for the system: extensions, companies, environments, users… appear under "Administration" like any other page |
 | `Shell/PageInspector` | Page inspection (`Ctrl+Alt+F1` or "Inspect page" in the user menu, only with permission to read *Page Information*): a `BbSheet` on the right with the page, its table and extension, who extends it, the filters and the fields of the current record. It reads the state of `Services/PageInspection` (scoped): `PageHost` sets the page, `CardView` and the route's `ListView` provide their record and filters as functions and release them when unmounted; the home page clears it. See [extensions.md](extensions.md#metadata-and-page-inspection) |
 | New model notice | When an extension is installed or removed in the environment (`EnvironmentRuntime.ModelReplaced`), `MainLayout` renders a `BbAlert` with "Reload" (`data-model-replaced`): the open page keeps the previous model until it is reloaded (2026-12-03) |
 | `Shell/AccountLayout` | Layout of the account pages (`/account/login`), with `[AllowAnonymous]` |

@@ -193,7 +193,7 @@
 
     <footer class="border-t border-border">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground sm:px-6 lg:px-8">
-            <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry")</BbTypographyMuted>
+            <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry") @DotFoundryVersion</BbTypographyMuted>
             <BbTypographyMuted Class="flex items-center gap-1 text-xs">@T("Press") <BbKbd Size="KbdSize.Small">Ctrl K</BbKbd> @T("to open any page")</BbTypographyMuted>
         </div>
     </footer>
@@ -207,6 +207,13 @@
 <BbToastProvider Position="ToastPosition.BottomRight" />
 
 @code {
+    /// <summary>
+    /// The platform version shown in the footer: the DotFoundry.Sdk package version, without build metadata. Only the
+    /// signed-in shell shows it; the sign-in and public pages do not reveal it to anonymous visitors.
+    /// </summary>
+    private static readonly string DotFoundryVersion =
+        DotFoundry.Runtime.Extensions.Gallery.PlatformSdkVersion.Current.Version.ToNormalizedString();
+
     private CommandPalette? _palette;
 
     private Task ShowPaletteAsync() => _palette?.Show() ?? Task.CompletedTask;

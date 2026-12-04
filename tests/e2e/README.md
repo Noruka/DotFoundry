@@ -7,7 +7,7 @@ console error or 4xx/5xx response.
 
 ## Scripts
 
-- `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette.
+- `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette (empty until the user types, then searched).
 - `scroll.mjs`: infinite scrolling over 130 rows and filtering from the filter pane. Seeds its 130 customers
   S001…S130 with psql and deletes them at the end.
 - `extensions.mjs` (with `PKG=` pointing at the package): lifecycle of an installable extension from the *Extensions*

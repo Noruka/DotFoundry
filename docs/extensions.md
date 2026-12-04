@@ -332,8 +332,9 @@ never breaks a personalization. `[Page(Personalizable = false)]` turns it off on
 ### Favorites and recent pages
 
 The star next to the title of a page that shows up in the search (with a usage category) marks it as a favorite; opening it
-records it as recent. When `Ctrl+K` opens, the user's "Favorites" and "Recent" groups (the last 10) appear at the top,
-only with the pages the user can still open.
+records it as recent. When `Ctrl+K` opens, with the search still empty, it shows only Home and the user's "Favorites"
+and "Recent" groups (the last 10), with the pages the user can still open, plus a hint to type; the full list of pages
+grouped by category appears once the user types.
 
 ### User fields (`[UserCode]`) and `%me`
 

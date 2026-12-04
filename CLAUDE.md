@@ -88,8 +88,7 @@ recorded with a date in `docs/` are the project's architecture decisions: if a c
   to a sample goes there in the pull request and to the DotFoundry-samples repository when the version is released.
 - Browser walkthroughs: `tests/e2e` (Playwright, see its README). Run `install-samples.mjs` first (the host ships no
   samples) and the walkthroughs of the screens you touched against the development host.
-- The Aspire AppHost does not restore in the container (advisory warnings as errors); build `src/DotFoundry.Host.Web`
-  directly.
+- The Aspire AppHost references the web host by path (`AddDotnetProject`), not with a `ProjectReference`; CI builds both.
 - Blazor Blueprint's XML docs are available offline in
   `~/.nuget/packages/blazorblueprint.components/<version>/lib/net10.0/BlazorBlueprint.Components.xml`.
 

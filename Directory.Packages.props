@@ -56,7 +56,7 @@
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <!-- Web -->
-    <PackageVersion Include="BlazorBlueprint.Components" Version="4.1.0" />
+    <PackageVersion Include="BlazorBlueprint.Components" Version="4.2.0" />
     <!-- Diagrams: Blueprint has none; Z.Blazor.Diagrams (MIT) provides the canvas and Blueprint renders the nodes. -->
     <PackageVersion Include="Z.Blazor.Diagrams" Version="3.0.4.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />

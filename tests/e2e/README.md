@@ -191,6 +191,12 @@ console error or 4xx/5xx response.
   each customer's invoices per year, filters by year in the URL, sorts by amount, offers no New, Edit list or Delete; a
   row drills down to the customer's invoices; the sales manager's Role Center renders *Sales by year* over the query
   (creates and deletes its customers QA…/QB… and their invoices; screenshots in light and dark).
+- `symbols.mjs` (with Acme Customers installed): the Symbol packages page and *Feed address*; the environment's symbol
+  feed asks for Basic without credentials, refuses a wrong secret and a client whose roles cannot open the page
+  (`DF0431`), serves the service index, versions and the installed `.nupkg` and redirects `DotFoundry.Sdk` to nuget.org;
+  `dotnet dotfoundry symbols` writes `nuget.config` without the secret and a real `dotnet restore` gets
+  `acme.customers` from the feed (the development certificate is trusted only for that restore). Screenshot
+  `symbols-page`.
 - `gallery.mjs` (without the samples and with `fake-feed.mjs` serving a folder with `acme.customers.1.0.0.nupkg` on
   port 8098 with `FEED_PASSWORD=feed-secret`; the variables are in its header): extension galleries. On
   `/admin/package-feeds` a private gallery is registered with a wrong token, "Test connection" explains it (DF0372)

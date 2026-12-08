@@ -153,7 +153,7 @@ Each development takes the next free range of ten:
 | `DF0400`–`DF0409` | Instance branding (2026-12-04): runtime errors, below |
 | `DF0410`–`DF0419` | Extension API allow-list (2026-12-08): runtime errors, below; `DF0413`–`DF0419` free |
 | `DF0420`–`DF0429` | Organization quotas (2026-12-08): runtime errors, below |
-| `DF0430`–`DF0439` | Reserved: extension debugging and symbol feed |
+| `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
 | `DF0440`–`DF0449` | Container per environment (2026-12-08): runtime errors, below |
 | `DF0450`– | Free: the next development that needs codes |
 
@@ -242,6 +242,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
+| `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no API client (`--client-id`/`DOTFOUNDRY_CLIENT_ID` and `DOTFOUNDRY_CLIENT_SECRET`), the instance cannot be reached or rejects the client, or the project folder does not exist |
 
 ## Extension security (`DF0120`–`DF0129`)
 
@@ -457,6 +458,15 @@ same allow-list, while writing the extension.
 | `DF0422` | `TierNotAllowed` | An owner chooses a tier larger than their plan's largest |
 | `DF0423` | `RateLimited` | An environment received more requests in a minute than its plan allows: 429 with `Retry-After` |
 | `DF0424` | `Unknown` | The plan or tier does not exist |
+
+## Debugging and symbol feed (`DF0430`–`DF0439`)
+
+`SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); see [debugging.md](debugging.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0430` | `MissingSymbols` | Warning in the validation report: an assembly of the package has no symbols (neither an embedded PDB nor a matching `.pdb`); the package is still valid |
+| `DF0431` | `FeedNotAllowed` | The API client may not use the environment's symbol feed: none of its roles can open the Symbol packages page (403) |
 
 ## Container per environment (`DF0440`–`DF0449`)
 

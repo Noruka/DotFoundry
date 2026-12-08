@@ -361,7 +361,10 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     private Assembly Load(ExtensionPackage package)
     {
         var contents = ExtensionPackageReader.Read(package.Content);
-        var context = new ExtensionLoadContext($"{package.ExtensionId}:{package.Version}:{package.SystemId:N}", package.ExtensionId, contents.Assemblies, () => Assemblies);
+        var context = new ExtensionLoadContext($"{package.ExtensionId}:{package.Version}:{package.SystemId:N}", package.ExtensionId, contents.Assemblies, () => Assemblies)
+        {
+            Symbols = contents.Symbols,
+        };
         var assembly = context.LoadExtension(Policy, LibraryConsent.Hashes(package.LibraryConsent));
         DotFoundry.Globalization.Translations.Scope(assembly, environment.Name);
         lock (_loaded)

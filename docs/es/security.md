@@ -205,6 +205,8 @@ El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-kn
 
 **Galerías de extensiones.** Las galerías NuGet ([galleries.md](galleries.md)) las configura el personal de la plataforma (las comunes) o el propietario de una organización (las suyas). Su contraseña o token se cifra con Data Protection, no vuelve a la interfaz y solo se manda al servidor del índice de la galería. La misma defensa contra SSRF que los webhooks: `https://`, sin credenciales en la URL y sin redes privadas salvo `DotFoundry__PackageFeeds__AllowPrivateNetworks=true`. Instalar de una galería es ejecutar su código en el servidor: la pública solo la activa el personal de la plataforma y toda instalación pasa por la validación y por quien administra el entorno.
 
+**Feed de símbolos.** El feed de símbolos de cada entorno ([debugging.md](debugging.md)) sirve los paquetes de extensión instalados a clientes M2M. Es el único punto que también acepta HTTP Basic con el id de cliente y el secreto (`SecurityDefaults.ClientBasicScheme`, política `SecurityDefaults.SymbolFeedPolicy`), porque NuGet no puede enviar un token; la identidad es la que llevaría el token del cliente, así que se aplican sus entornos, su organización y su sello. Un secreto incorrecto queda en el log y se responde 401. Además del entorno, el cliente necesita un rol que pueda abrir la página *Symbol packages* (`DF0431`): el feed entrega código de extensiones, que puede ser privado.
+
 ## Identidad externa: Dynasoft Hub
 
 Con `DotFoundry__Identity__Mode=Hub` (24/11/2026) la web inicia sesión en Dynasoft Hub en vez de en el OpenIddict propio:

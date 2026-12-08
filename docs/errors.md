@@ -152,9 +152,10 @@ Each development takes the next free range of ten:
 | `DF0390`–`DF0399` | Sign-in and public address (2026-12-03): runtime errors, below |
 | `DF0400`–`DF0409` | Instance branding (2026-12-04): runtime errors, below |
 | `DF0410`–`DF0419` | Extension API allow-list (2026-12-08): runtime errors, below; `DF0413`–`DF0419` free |
-| `DF0420`–`DF0429` | Free |
+| `DF0420`–`DF0429` | Organization quotas (2026-12-08): runtime errors, below |
 | `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
-| `DF0440`– | Free: the next development that needs codes |
+| `DF0440`–`DF0449` | Container per environment (2026-12-08): runtime errors, below |
+| `DF0450`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -446,6 +447,18 @@ same allow-list, while writing the extension.
 | `DF0411` | `InvalidAllowedApi` | An entry of `DotFoundry:Extensions:AllowedApis` is not `namespace:`, `type:` or `member:` followed by a name: the host does not start |
 | `DF0412` | `UnrestrictedMode` | Startup warning: the instance runs with `DotFoundry:Extensions:Unrestricted`, so allow-list findings are only warnings |
 
+## Organization quotas (`DF0420`–`DF0429`)
+
+`QuotaErrors` (`src/DotFoundry.Runtime/Quotas/QuotaOptions.cs`); only with `DotFoundry:Quotas:Enabled`, see [quotas.md](quotas.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0420` | `EnvironmentLimit` | Creating or copying an environment beyond the production or sandbox environments of the organization's plan |
+| `DF0421` | `ReadOnly` | Saving a new or changed record of an extension table, or uploading a file, in an organization over its storage after the grace period |
+| `DF0422` | `TierNotAllowed` | An owner chooses a tier larger than their plan's largest |
+| `DF0423` | `RateLimited` | An environment received more requests in a minute than its plan allows: 429 with `Retry-After` |
+| `DF0424` | `Unknown` | The plan or tier does not exist |
+
 ## Debugging and symbol feed (`DF0430`–`DF0439`)
 
 `SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); see [debugging.md](debugging.md).
@@ -454,6 +467,19 @@ same allow-list, while writing the extension.
 | --- | --- | --- |
 | `DF0430` | `MissingSymbols` | Warning in the validation report: an assembly of the package has no symbols (neither an embedded PDB nor a matching `.pdb`); the package is still valid |
 | `DF0431` | `FeedNotAllowed` | The API client may not use the environment's symbol feed: none of its roles can open the Symbol packages page (403) |
+
+## Container per environment (`DF0440`–`DF0449`)
+
+`HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); see [hosting.md](hosting.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0440` | `NoProvider` | An environment is created in, or moved to, a container but `DotFoundry:Hosting:Provider` is not set |
+| `DF0441` | `StartFailed` | The provider (Docker) could not inspect, create, start, stop or remove an environment's container; the message carries Docker's answer |
+| `DF0442` | `NotReady` | An environment's container did not answer within `DotFoundry:Hosting:StartTimeout`: the request gets 503 with `Retry-After` |
+| `DF0443` | `WorkerConfiguration` | A process started as an environment's container without `DotFoundry:Hosting:Database`, or its environment does not exist or is not active: it does not start |
+| `DF0444` | `NoImage` | The Docker provider has neither a template container it can inspect nor `DotFoundry:Hosting:Docker:Image` |
+| `DF0445` | `MoveNotAllowed` | Moving an environment by someone who is not platform staff, an environment that is not active, or to where it already runs |
 
 ## Adding a code
 

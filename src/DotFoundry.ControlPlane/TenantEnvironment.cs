@@ -11,6 +11,15 @@ public enum EnvironmentType
     Sandbox,
 }
 
+/// <summary>Where an environment runs.</summary>
+public enum EnvironmentHosting
+{
+    /// <summary>Inside the main instance, like every environment by default.</summary>
+    InProcess,
+    /// <summary>In its own container, started by the main instance (<c>DotFoundry:Hosting:Provider</c>).</summary>
+    Container,
+}
+
 /// <summary>Environment status; provisioning jobs perform the status changes.</summary>
 public enum EnvironmentState
 {
@@ -83,6 +92,27 @@ public class TenantEnvironment : TableEntity
     /// </summary>
     [Field("database_password"), Caption("Database password")]
     public string? DatabasePassword { get; set; }
+
+    /// <summary>Where the environment runs: in the main instance or in its own container.</summary>
+    [Field("hosting"), Caption("Hosting")]
+    public EnvironmentHosting Hosting { get; set; }
+
+    /// <summary>
+    /// The size of the environment (<see cref="EnvironmentTier"/>): connections, parallel jobs and, in a container, CPU
+    /// and memory. Empty means the instance defaults.
+    /// </summary>
+    [MaxLength(20), Field("tier_code"), Caption("Tier")]
+    public string? TierCode { get; set; }
+
+    /// <summary>
+    /// Whether a container environment keeps running without traffic. Null: production environments do, sandboxes are
+    /// stopped after the idle time and start again with the next request or due job.
+    /// </summary>
+    [Field("always_on"), Caption("Always on")]
+    public bool? AlwaysOn { get; set; }
+
+    /// <summary>Whether the environment keeps running without traffic, applying the default by type.</summary>
+    public bool IsAlwaysOn => AlwaysOn ?? Type == EnvironmentType.Production;
 
     public override void OnInsert()
     {

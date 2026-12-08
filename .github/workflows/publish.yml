@@ -1,8 +1,8 @@
-# Publishes the DotFoundry NuGet packages when a version tag is pushed (v0.1.0, v0.2.0-preview.1, ...).
+# Publishes the DotFoundry NuGet packages and the web host image when a version tag is pushed (v0.1.0, v0.2.0-preview.1, ...).
 # No API keys: NuGet Trusted Publishing (OIDC). The nuget.org policy points to this repository and this file
 # (publish.yml); the nuget.org user is in the NUGET_USER secret. See docs/development.md, "Publishing the packages".
 # Runs only on version tags; pull requests and pushes to master go through ci.yml.
-name: Publish to NuGet
+name: Publish to NuGet and GitHub Container Registry
 
 on:
   push:
@@ -96,3 +96,57 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --generate-notes $prerelease
           fi
+
+  image:
+    # The web host image on GitHub Container Registry (ghcr.io/<owner>/dotfoundry:<version> and :latest), for instances
+    # that run environments in their own container from a registry image (DotFoundry:Hosting:Docker:Image) or deploy
+    # without building. See docs/hosting.md.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: publish
+    permissions:
+      contents: read
+      packages: write       # push to ghcr.io with the workflow token
+      id-token: write       # OIDC token for the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Image name
+        # Registry names are lowercase.
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dotfoundry" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Attest image provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

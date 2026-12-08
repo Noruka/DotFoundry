@@ -15,6 +15,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BlazorBlueprint.Components" />
     <PackageReference Include="Z.Blazor.Diagrams" />
+    <PackageReference Include="Yarp.ReverseProxy" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DotFoundry.Runtime\DotFoundry.Runtime.csproj" />

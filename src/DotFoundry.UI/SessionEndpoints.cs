@@ -42,7 +42,7 @@ public static class SessionEndpoints
         endpoints.MapGet(SelectPath, (HttpContext http, EnvironmentRegistry registry, IEnvironmentMembership membership, string? environment, string? company, string? returnUrl) =>
         {
             var options = CookieOptions(http);
-            if (environment is not null && registry.Find(environment) is { } runtime && (runtime.IsControlPlane || membership.IsMember(http.User, runtime)))
+            if (environment is not null && registry.Describe(environment) is { } runtime && (runtime.IsControlPlane || membership.IsMember(http.User, runtime)))
             {
                 http.Response.Cookies.Append(EnvironmentCookie, runtime.Name, options);
                 // Another environment has other companies: the company cookie expires unless a new one comes along.

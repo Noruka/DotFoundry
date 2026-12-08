@@ -1,0 +1,37 @@
+# Container per environment with Docker (docs/hosting.md): the web host becomes the main instance and can start one
+# container per environment set to "Container" in the Admin center. Use it together with the main compose file, from the
+# repository root (and with docker-compose.caddy.yml when self-hosting):
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.containers.yml up -d --build
+#
+# The environment containers copy the web container (image, variables, volumes and network) and are not exposed:
+# requests reach them through the main instance. The main instance talks to Docker through a socket proxy that only
+# allows container operations, never the raw socket.
+services:
+  web:
+    environment:
+      DotFoundry__Hosting__Provider: Docker
+      DotFoundry__Hosting__Docker__Endpoint: http://docker-proxy:2375
+      # Where new environments run unless the Admin center says otherwise: InProcess or Container.
+      DotFoundry__Hosting__NewEnvironments: ${DotFoundry__Hosting__NewEnvironments:-InProcess}
+      # Minutes without requests before a sandbox container is stopped (production ones stay on).
+      DotFoundry__Hosting__IdleMinutes: ${DotFoundry__Hosting__IdleMinutes:-30}
+      # Optional: a registry image instead of this container's (ghcr.io/<owner>/dotfoundry:<version>).
+      DotFoundry__Hosting__Docker__Image: ${DotFoundry__Hosting__Docker__Image:-}
+    depends_on:
+      - docker-proxy
+
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.6.0
+    restart: unless-stopped
+    environment:
+      # Inspect, create, start, stop and remove containers; pull an image when one is configured.
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - "2375"

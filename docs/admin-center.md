@@ -74,6 +74,14 @@ reject what is outside their scope (`scope.Require(organization)`, `scope.Requir
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
 | `PlatformBrandingCard` | `/admin/branding` | Runtime |
+| `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (only with quotas on) | `/admin/plans` | Runtime |
+| `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (only with containers or quotas on) | `/admin/environment-tiers` | Runtime |
+
+With [quotas](quotas.md) on, the organization card has a *Plan and usage* group (plan, storage used and limit, read-only);
+only platform staff change the plan. With a [container provider](hosting.md), the environment card has a *Hosting* group
+(in process or container, always on, container status) and staff get the *Move to its own container* and *Move to
+the main instance* actions. With containers or quotas on, its *Size* group holds the tier; an owner can choose a tier up
+to their plan's largest.
 
 The old addresses inside an environment (`environments`, `platform-customers`, `platform-background-jobs`,
 `api-clients`, `admin`) lead to their center page with a reload (`PageHost`, `PageRoutes.MovedTo`).

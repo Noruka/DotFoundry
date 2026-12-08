@@ -32,7 +32,7 @@ public static class EnvironmentAddress
     private static readonly string[] Served = ["_blazor", "_framework", "_content"];
 
     /// <summary>An environment's prefix, without a trailing slash: <c>/default/production</c>.</summary>
-    public static string Prefix(EnvironmentRuntime environment)
+    public static string Prefix(IEnvironmentDescriptor environment)
         => environment.IsControlPlane ? AdminPrefix : $"/{Uri.EscapeDataString(environment.CustomerCode)}/{Uri.EscapeDataString(environment.Name)}";
 
     /// <summary>The admin center prefix: <c>/admin</c>.</summary>
@@ -45,7 +45,7 @@ public static class EnvironmentAddress
     public static string BaseHref(EnvironmentRuntime? environment) => environment is null ? "/" : Prefix(environment) + "/";
 
     /// <summary>An environment's home URL (its Role Center).</summary>
-    public static string Home(EnvironmentRuntime environment) => Prefix(environment) + "/";
+    public static string Home(IEnvironmentDescriptor environment) => Prefix(environment) + "/";
 
     /// <summary>A customer environment by tenant and name; the control plane has no URL.</summary>
     public static EnvironmentRuntime? Find(EnvironmentRegistry registry, string tenant, string environment)
@@ -57,13 +57,13 @@ public static class EnvironmentAddress
     public static EnvironmentRuntime? FromRequest(HttpContext? http) => http?.Items[ItemKey] as EnvironmentRuntime;
 
     /// <summary>
-    /// Which environment a URL without a prefix leads to: the cookie's if it belongs to a customer, otherwise the
-    /// default; null if there is none.
+    /// Which environment a URL without a prefix leads to: the cookie's if it belongs to a customer (wherever it runs),
+    /// otherwise the default; null if there is none.
     /// </summary>
-    public static EnvironmentRuntime? Remembered(EnvironmentRegistry registry, string? cookie)
-        => registry.Find(cookie) is { IsControlPlane: false } remembered ? remembered
+    public static IEnvironmentDescriptor? Remembered(EnvironmentRegistry registry, string? cookie)
+        => registry.Describe(cookie) is { IsControlPlane: false } remembered ? remembered
             : registry.Default is { IsControlPlane: false } fallback ? fallback
-            : null;
+            : registry.All.FirstOrDefault(e => e.Type == DotFoundry.ControlPlane.EnvironmentType.Production) ?? registry.All.FirstOrDefault();
 
     /// <summary>
     /// Before routing: recognizes the <c>/{tenant}/{environment}</c> prefix, stores it in the request and, for what is

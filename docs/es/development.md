@@ -234,6 +234,7 @@ Qué documento toca cada cambio:
 | Columnas de sistema, tablas de sistema, reglas del sincronizador, nombres físicos, claves | [data.md](data.md) |
 | Pantallas, navegación, barra de acciones, paneles, tema, reglas de Blueprint | [ui.md](ui.md) |
 | Entornos, empresas, plano de control | [environments.md](environments.md) |
+| Contenedor por entorno, proveedores, niveles; cuotas y planes por organización | [hosting.md](hosting.md), [quotas.md](quotas.md) |
 | Centro de administración, organizaciones y sus miembros, roles por organización o entorno | [admin-center.md](admin-center.md) |
 | Autenticación, permisos, clientes de la API | [security.md](security.md) |
 | Licencias, organizaciones, asientos, Dynasoft Hub (`DotFoundry.Hub`) | [licensing.md](licensing.md) |

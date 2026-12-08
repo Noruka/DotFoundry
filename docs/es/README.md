@@ -24,6 +24,7 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
 | Usuarios, permisos, clientes de la API | [Seguridad](security.md) |
 | Montar tu propia instancia (Docker con Caddy, otro proxy, sin Docker), copias y actualizaciones | [Montar tu propia instancia](self-hosting.md) |
 | Desplegar en Coolify y ver todas las variables de entorno | [Despliegue](deployment.md) |
+| Ejecutar entornos en su propio contenedor (Docker) y limitar las organizaciones con planes | [Contenedor por entorno](hosting.md) y [Cuotas por organización](quotas.md) |
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
 | Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos) | [Depurar extensiones](debugging.md) |
 | Licencias de las extensiones, organizaciones y Dynasoft Hub | [Licencias y Dynasoft Hub](licensing.md) |
@@ -72,6 +73,10 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
   `dotnet dotfoundry symbols`.
 - **[licensing.md](licensing.md)**: licencias de las extensiones (`IEntitlements`, `LicenseProduct`), latido diario,
   periodo de gracia, organizaciones y asientos, modos de identidad `Local`/`Hub` y el proyecto opcional `DotFoundry.Hub`.
+- **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado
+  con YARP, el proveedor Docker, niveles, dormir y despertar, y mover entornos.
+- **[quotas.md](quotas.md)**: cuotas por organización opcionales: planes, número de entornos, almacenamiento con periodo de
+  gracia y solo lectura, niveles y peticiones por minuto.
 - **[security.md](security.md)**: Identity, OpenIddict (solo M2M), RBAC al estilo *permission sets*, dónde se aplica.
 - **[self-hosting.md](self-hosting.md)**: montar una instancia propia con Docker Compose y Caddy (o con otro proxy, o
   sin Docker), qué guardar, cómo actualizar y qué pide la licencia MPL-2.0.

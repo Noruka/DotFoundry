@@ -133,6 +133,11 @@ Al arrancar, los servicios hospedados, en este orden:
   `EnvironmentRuntime` compila su modelo, sincroniza su esquema, carga sus paquetes instalados y concilia el ciclo de vida
   de las extensiones) y, si no hay ninguno, crea `default`/`production`/`Main`. Un cambio de esquema destructivo detiene
   el arranque con el detalle.
+- Con [contenedor por entorno](hosting.md) la misma imagen arranca con uno de dos papeles: la instancia principal (todo lo
+  anterior, más `UseDotFoundryEnvironmentGateway` antes de la dirección del entorno, que reenvía los entornos en
+  contenedor con YARP) o el contenedor de un entorno (`DotFoundry__Hosting__Environment`), que solo carga ese entorno,
+  guarda sus trabajos de Hangfire en su base de datos y se salta lo que es de la instancia principal (entorno por defecto,
+  migraciones de seguridad, trabajos de licencias y de cuotas).
 
 ## Recorrido de una petición
 

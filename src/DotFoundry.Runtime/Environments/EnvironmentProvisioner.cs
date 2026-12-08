@@ -15,7 +15,7 @@ namespace DotFoundry.Runtime.Environments;
 /// with the details.
 /// </summary>
 public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry, PlatformOptions options, IServiceScopeFactory scopes, TimeProvider time, ILogger<EnvironmentProvisioner> logger,
-    EnvironmentSnapshots snapshots, Storage.IBlobStore? blobs = null)
+    EnvironmentSnapshots snapshots, Storage.IBlobStore? blobs = null, Hosting.ContainerEnvironments? containers = null)
 {
     /// <summary>Valid environment name: lowercase letters, digits and hyphens, 2 to 40 characters (no spaces).</summary>
     public static bool IsValidName(string? name) => name is not null && NamePattern().IsMatch(name);
@@ -87,8 +87,12 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 if (!await DatabaseExistsAsync(admin, environment.DatabaseName, cancellationToken))
                     await ExecuteAsync(admin, $"create database {Quote(environment.DatabaseName)}", cancellationToken);
             }
+            // A container environment is prepared here too (schema and first company) and then left to its container,
+            // which starts with the first request.
             var runtime = await registry.RegisterAsync(environment, cancellationToken);
             await EnsureCompanyAsync(runtime, firstCompany, cancellationToken);
+            if (environment.Hosting == EnvironmentHosting.Container)
+                registry.SetRemote(environment);
             await MarkAsync(environmentName, EnvironmentState.Active, "OK  Environment created.", cancellationToken);
             using (var licensing = scopes.CreateScope())
                 Licensing.LicenseHeartbeat.Enqueue(licensing.ServiceProvider, environmentName);
@@ -120,11 +124,16 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
             await using (var admin = await OpenAdminAsync(cancellationToken))
             {
                 if (!await DatabaseExistsAsync(admin, target.DatabaseName, cancellationToken))
-                {
-                    await TerminateConnectionsAsync(admin, source.DatabaseName, cancellationToken);
-                    await ExecuteAsync(admin, $"create database {Quote(target.DatabaseName)} template {Quote(source.DatabaseName)}", cancellationToken);
-                }
+                    await CreateFromTemplateAsync(admin, source.DatabaseName, target.DatabaseName, cancellationToken);
             }
+            // The source's own job storage (an environment in a container keeps it in its database) does not travel: the
+            // copy starts without queued work.
+            await using (var copy = new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)))
+            {
+                await copy.OpenAsync(cancellationToken);
+                await ExecuteAsync(copy, "drop schema if exists hangfire cascade", cancellationToken);
+            }
+            NpgsqlConnection.ClearPool(new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)));
             // Files travel with the data: the environment prefix is copied (in S3, server side) before marking it Active, so nobody
             // sees the new environment with file rows whose content is not there yet. A retry starts from scratch.
             var files = 0;
@@ -134,7 +143,10 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 await blobs.DeletePrefixAsync(targetPrefix, cancellationToken);
                 files = await blobs.CopyPrefixAsync(Storage.FileStorage.EnvironmentPrefix(source.DatabaseName), targetPrefix, cancellationToken);
             }
-            await registry.RegisterAsync(target, cancellationToken);
+            if (target.Hosting == EnvironmentHosting.Container)
+                registry.SetRemote(target);
+            else
+                await registry.RegisterAsync(target, cancellationToken);
             await MarkAsync(targetName, EnvironmentState.Active, $"OK  Copied from {sourceName} ({files} files).", cancellationToken);
             using (var licensing = scopes.CreateScope())
                 Licensing.LicenseHeartbeat.Enqueue(licensing.ServiceProvider, targetName);
@@ -158,6 +170,8 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         try
         {
             registry.Remove(environmentName);
+            if (containers is not null)
+                await containers.RemoveAsync(environmentName, cancellationToken);
             var trash = await snapshots.TrashAsync(environment.DatabaseName, cancellationToken);
             await registry.Roles.DisableAsync(environment.DatabaseName, cancellationToken);
             await using var scope = registry.ControlPlane.CreateScope(scopes);
@@ -168,10 +182,55 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
             }, cancellationToken);
             logger.LogInformation("Environment {Environment} deleted; its database {Database} is in the trash as {Trash}.", environmentName, environment.DatabaseName, trash);
         }
-        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or Storage.StorageException or IOException)
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or Storage.StorageException or IOException or Hosting.ContainerHostingException or HttpRequestException)
         {
             await MarkAsync(environmentName, EnvironmentState.Failed, $"ERR {ex.GetBaseException().Message}", cancellationToken);
             logger.LogError(ex, "Environment {Environment} could not be deleted.", environmentName);
+        }
+    }
+
+    /// <summary>
+    /// Moves an active environment between the main instance and its own container. To a container: it is unloaded here and
+    /// its container starts with the next request. Back: the container is removed and the environment is loaded here. Open
+    /// sessions reconnect.
+    /// </summary>
+    public async Task MoveAsync(string environmentName, EnvironmentHosting target, CancellationToken cancellationToken = default)
+    {
+        var environment = await LoadAsync(environmentName, cancellationToken);
+        if (environment is null) return;
+        try
+        {
+            if (target == EnvironmentHosting.Container && containers is null)
+                throw new InvalidOperationException($"No container provider is configured (DotFoundry:Hosting:Provider). ({Hosting.HostingErrors.NoProvider})");
+            await using (var scope = registry.ControlPlane.CreateScope(scopes))
+            {
+                await UnitOfWorkScope.RunAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), async context =>
+                {
+                    var row = await context.Set<TenantEnvironment>().FirstAsync(e => e.Name == environmentName, cancellationToken);
+                    row.Hosting = target;
+                }, cancellationToken);
+            }
+            environment.Hosting = target;
+            if (target == EnvironmentHosting.Container)
+            {
+                registry.SetRemote(environment);
+            }
+            else
+            {
+                if (containers is not null)
+                    await containers.RemoveAsync(environmentName, cancellationToken);
+                await registry.RegisterAsync(environment, cancellationToken);
+            }
+            await MarkAsync(environmentName, EnvironmentState.Active, target == EnvironmentHosting.Container
+                ? "OK  Moved to its own container."
+                : "OK  Moved to the main instance.", cancellationToken);
+            logger.LogInformation("Environment {Environment} moved: {Hosting}.", environmentName, target);
+        }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or DestructiveSchemaChangeException or Metadata.MetadataException
+            or Hosting.ContainerHostingException or HttpRequestException)
+        {
+            await MarkAsync(environmentName, EnvironmentState.Active, $"ERR {ex.GetBaseException().Message}", cancellationToken);
+            logger.LogError(ex, "Environment {Environment} could not be moved.", environmentName);
         }
     }
 
@@ -225,6 +284,27 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         return await cmd.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
+    /// <summary>
+    /// <c>create database … template …</c> needs the source without connections; an environment in a container reconnects
+    /// on its own, so the copy closes them and tries again a few times.
+    /// </summary>
+    private static async Task CreateFromTemplateAsync(NpgsqlConnection admin, string source, string target, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            await TerminateConnectionsAsync(admin, source, cancellationToken);
+            try
+            {
+                await ExecuteAsync(admin, $"create database {Quote(target)} template {Quote(source)}", cancellationToken);
+                return;
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ObjectInUse && attempt < 5)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
+            }
+        }
+    }
+
     private static async Task TerminateConnectionsAsync(NpgsqlConnection admin, string database, CancellationToken cancellationToken)
     {
         await using var cmd = new NpgsqlCommand("select pg_terminate_backend(pid) from pg_stat_activity where datname = @name and pid <> pg_backend_pid() and usesysid is not null and pg_has_role(usesysid, 'member')", admin);
@@ -252,6 +332,9 @@ public sealed class EnvironmentJobs(EnvironmentProvisioner provisioner)
 
     [Hangfire.Queue(Queue), Hangfire.AutomaticRetry(Attempts = 0)]
     public Task CopyAsync(string source, string target, CancellationToken cancellationToken) => provisioner.CopyAsync(source, target, cancellationToken);
+
+    [Hangfire.Queue(Queue), Hangfire.AutomaticRetry(Attempts = 0)]
+    public Task MoveAsync(string environment, EnvironmentHosting target, CancellationToken cancellationToken) => provisioner.MoveAsync(environment, target, cancellationToken);
 
     [Hangfire.Queue(Queue), Hangfire.AutomaticRetry(Attempts = 0)]
     public Task DeleteAsync(string environment, CancellationToken cancellationToken) => provisioner.DeleteAsync(environment, cancellationToken);

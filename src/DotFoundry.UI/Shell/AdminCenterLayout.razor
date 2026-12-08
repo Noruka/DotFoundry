@@ -158,6 +158,8 @@
         (typeof(DotFoundry.Security.Platform.OrganizationMemberList), "users"),
         (typeof(DotFoundry.Security.Platform.PlatformApiClientList), "key-round"),
         (typeof(DotFoundry.Runtime.Platform.PlatformPackageFeedList), "rss"),
+        (typeof(DotFoundry.Runtime.Platform.PlatformQuotaPlanList), "gauge"),
+        (typeof(DotFoundry.Runtime.Platform.PlatformEnvironmentTierList), "layers"),
         (typeof(DotFoundry.Runtime.Platform.PlatformBackgroundJobList), "activity"),
         (typeof(DotFoundry.Security.Platform.CenterUserList), "user-cog"),
         (typeof(DotFoundry.Runtime.Platform.PlatformBrandingCard), "palette"),
@@ -165,7 +167,7 @@
 
     private CommandPalette? _palette;
     private IReadOnlyList<Section> _sections = [];
-    private IReadOnlyList<EnvironmentRuntime> _environments = [];
+    private IReadOnlyList<IEnvironmentDescriptor> _environments = [];
     private AdminCenterScope _scope = AdminCenterScope.None;
 
     protected override void OnInitialized()
@@ -176,7 +178,7 @@
             .Select(p => (Meta: model.Pages.FirstOrDefault(m => m.ClrType == p.Page), p.Icon))
             .Where(p => p.Meta is not null && Tables.CanOpen(p.Meta))
             .Select(p => new Section(PageRoutes.For(model, p.Meta!), p.Meta!.Caption, p.Icon))];
-        _environments = [.. Registry.Environments.Where(e => Membership.IsMember(User.Principal, e))
+        _environments = [.. Registry.All.Where(e => Membership.IsMember(User.Principal, e))
             .OrderBy(e => e.CustomerCode, StringComparer.Ordinal).ThenBy(e => e.Name, StringComparer.Ordinal)];
     }
 

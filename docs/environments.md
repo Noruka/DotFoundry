@@ -45,6 +45,10 @@ to work in. Organizations and their environments are created, copied and deleted
 - **Connections**: each environment has its connection pool with at most `PlatformOptions.EnvironmentMaxPoolSize` (20,
   `DotFoundry__EnvironmentMaxPoolSize`) if the connection string does not set `Maximum Pool Size` (2026-12-03, robustness
   report: with the Npgsql value, 100, two busy environments exhausted the PostgreSQL connections).
+- **Where it runs** (2026-12-08): every environment runs in this process unless it is set to run in its own container
+  (`environment.hosting`, [Container per environment](hosting.md)). The registry then keeps it as a *remote* environment
+  (`EnvironmentRegistry.Remote`, `Describe`, `All`): menus and addresses still list it and requests to it are forwarded.
+  `environment.tier_code` and `always_on` set its size and whether its container sleeps.
 - **Environments that fail to load**: if an active environment fails at startup (its database does not respond, a rejected schema change,
   an extension's code), it is skipped and the rest start. `EnvironmentRegistry.FailedEnvironments` keeps the reason: the
   *Environments* list in the Admin center shows it in the status and `/health` reports `Degraded`.

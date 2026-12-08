@@ -133,6 +133,11 @@ On startup, the hosted services, in this order:
   `EnvironmentRuntime` compiles its model, synchronizes its schema, loads its installed packages and reconciles the
   extensions' lifecycle) and, if there are none, creates `default`/`production`/`Main`. A destructive schema change stops
   startup with the details.
+- With [container per environment](hosting.md) the same image starts in one of two roles: the main instance (all of the
+  above, plus `UseDotFoundryEnvironmentGateway` before the environment address, which forwards container environments
+  with YARP) or an environment's container (`DotFoundry__Hosting__Environment`), which loads only that environment, keeps
+  its Hangfire jobs in its database and skips what belongs to the main instance (default environment, security
+  migrations, licensing and quota jobs).
 
 ## Path of a request
 

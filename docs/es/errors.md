@@ -151,9 +151,10 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0390`–`DF0399` | Inicio de sesión y dirección pública (03/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0400`–`DF0409` | Marca de la instancia (04/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0410`–`DF0419` | Lista blanca de API de las extensiones (08/12/2026): errores de ejecución, abajo; `DF0413`–`DF0419` libres |
-| `DF0420`–`DF0429` | Libre |
+| `DF0420`–`DF0429` | Cuotas por organización (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0430`–`DF0439` | Depuración y feed de símbolos (08/12/2026): errores de ejecución, abajo |
-| `DF0440`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0440`–`DF0449` | Contenedor por entorno (08/12/2026): errores en tiempo de ejecución, abajo |
+| `DF0450`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -445,6 +446,18 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0411` | `InvalidAllowedApi` | Una entrada de `DotFoundry:Extensions:AllowedApis` no es `namespace:`, `type:` o `member:` seguido de un nombre: el host no arranca |
 | `DF0412` | `UnrestrictedMode` | Aviso al arrancar: la instancia funciona con `DotFoundry:Extensions:Unrestricted`, así que los hallazgos de la lista blanca solo son avisos |
 
+## Cuotas por organización (`DF0420`–`DF0429`)
+
+`QuotaErrors` (`src/DotFoundry.Runtime/Quotas/QuotaOptions.cs`); solo con `DotFoundry:Quotas:Enabled`, ver [quotas.md](quotas.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0420` | `EnvironmentLimit` | Crear o copiar un entorno por encima de los entornos de producción o sandbox del plan de la organización |
+| `DF0421` | `ReadOnly` | Guardar un registro nuevo o modificado de una tabla de extensión, o subir un archivo, en una organización por encima de su almacenamiento tras el periodo de gracia |
+| `DF0422` | `TierNotAllowed` | Un propietario elige un nivel mayor que el máximo de su plan |
+| `DF0423` | `RateLimited` | Un entorno recibió en un minuto más peticiones de las que permite su plan: 429 con `Retry-After` |
+| `DF0424` | `Unknown` | El plan o el nivel no existe |
+
 ## Depuración y feed de símbolos (`DF0430`–`DF0439`)
 
 `SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); ver [debugging.md](debugging.md).
@@ -453,6 +466,19 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | --- | --- | --- |
 | `DF0430` | `MissingSymbols` | Aviso en el informe de validación: un ensamblado del paquete no tiene símbolos (ni PDB incrustado ni un `.pdb` que le corresponda); el paquete sigue siendo válido |
 | `DF0431` | `FeedNotAllowed` | El cliente de API no puede usar el feed de símbolos del entorno: ninguno de sus roles puede abrir la página Symbol packages (403) |
+
+## Contenedor por entorno (`DF0440`–`DF0449`)
+
+`HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); ver [hosting.md](hosting.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0440` | `NoProvider` | Se crea o se mueve un entorno a un contenedor pero `DotFoundry:Hosting:Provider` no está configurado |
+| `DF0441` | `StartFailed` | El proveedor (Docker) no pudo inspeccionar, crear, arrancar, detener o eliminar el contenedor de un entorno; el mensaje lleva la respuesta de Docker |
+| `DF0442` | `NotReady` | El contenedor de un entorno no respondió dentro de `DotFoundry:Hosting:StartTimeout`: la petición recibe 503 con `Retry-After` |
+| `DF0443` | `WorkerConfiguration` | Un proceso arrancado como contenedor de un entorno sin `DotFoundry:Hosting:Database`, o su entorno no existe o no está activo: no arranca |
+| `DF0444` | `NoImage` | El proveedor Docker no tiene ni un contenedor plantilla que pueda inspeccionar ni `DotFoundry:Hosting:Docker:Image` |
+| `DF0445` | `MoveNotAllowed` | Mover un entorno sin ser personal de la plataforma, un entorno que no está activo, o adonde ya se ejecuta |
 
 ## Añadir un código
 

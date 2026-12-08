@@ -461,11 +461,15 @@ de la base de datos (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environ
   de la plataforma y la lista *Environments* del centro de administración muestra el aviso con el motivo (`DF0129`).
 - **Entornos borrados**: su rol se queda sin inicio de sesión (`NOLOGIN`) mientras la base está en la papelera y se
   elimina con ella. Las copias (`create database … template …`) reciben el rol del entorno nuevo.
-- **El usuario de la plataforma no debe ser superusuario**: un superusuario se salta los roles. Necesita `CREATEDB` y
-  `CREATEROLE`, y pasa a ser miembro de cada rol de entorno para crear, copiar y borrar sus bases. Conectado como
-  superusuario, el host arranca pero registra `DF0125` y lo muestra en el centro de administración (decisión D3: aviso
-  en esta versión, rechazo en una posterior). El compose crea ese usuario en un volumen nuevo; una instancia existente
-  se pasa con `deploy/postgres/move-to-app-user.sql` ([despliegue](deployment.md#usuario-de-la-base-de-datos)).
+- **La plataforma nunca trabaja como superusuario**: un superusuario se salta los roles. Si el usuario configurado lo
+  es (el `dotfoundry` del compose es el superusuario de la imagen), al arrancar, antes de que se conecte nada más, el
+  host crea o actualiza su propio rol `<usuario>_app` (`NOSUPERUSER CREATEDB CREATEROLE`, misma contraseña), le da la
+  base del plano de control y lo que el superusuario tenía en ella y en las bases de entorno que aún eran suyas, lo hace
+  miembro (con `ADMIN`) de todos los roles de entorno y a partir de ahí se conecta con él
+  (`EnvironmentDatabaseRoles.ApplicationRoleAsync`). Se ejecuta en cada arranque y no necesita pasos a mano
+  ([despliegue](deployment.md#usuario-de-la-base-de-datos)). Si no puede, el host arranca como superusuario, registra
+  `DF0125` con el motivo y lo muestra en el centro de administración (decisión D3). Un usuario que no es superusuario se
+  usa tal cual y necesita `CREATEDB` y `CREATEROLE`.
 - **El plano de control no admite paquetes** (`DF0128`): subir o instalar un paquete en el runtime `admin` se
   rechaza, y un paquete registrado ahí no se carga. El código de una extensión solo corre dentro de un entorno.
 - **Los paquetes no pueden hacerse pasar por la plataforma**: un ensamblado de un paquete con un nombre reservado

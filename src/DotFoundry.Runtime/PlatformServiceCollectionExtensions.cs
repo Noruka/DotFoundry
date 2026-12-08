@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using DotFoundry.Data;
 using DotFoundry.Extensions;
 using DotFoundry.Metadata;
@@ -52,6 +53,20 @@ public static class PlatformServiceCollectionExtensions
 
         var connectionString = builder.Configuration.GetConnectionString(options.ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{options.ConnectionStringName}' is missing.");
+        // A superuser would bypass the environment roles: before anything else connects (security and Hangfire read the same
+        // connection string later), the platform moves to its own role without superuser rights.
+        try
+        {
+            if (new EnvironmentDatabaseRoles(connectionString).ApplicationRoleAsync(options.EnvironmentDatabasePrefix, CancellationToken.None).GetAwaiter().GetResult() is { } application)
+            {
+                connectionString = application;
+                builder.Configuration[$"ConnectionStrings:{options.ConnectionStringName}"] = application;
+            }
+        }
+        catch (NpgsqlException ex)
+        {
+            options.ApplicationRoleFailure = ex.Message;
+        }
 
         // One model per environment, compiled by the registry when it loads each environment (the startup one with the
         // host's extensions; installed packages load after the schema sync because they live in the environment database).

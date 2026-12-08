@@ -68,10 +68,18 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
                 continue;
             if (extension is not null)
                 throw new PackageFormatException($"The package has two extension assemblies: '{extension.GetName().Name}' and '{simple}'.");
+            if (IsReservedId(attribute.Id))
+                throw new PackageFormatException($"The extension id '{attribute.Id}' is reserved: ids starting with '{ReservedIdPrefix}' belong to the platform. ({ExtensionSecurityErrors.ForbiddenApi})");
             extension = assembly;
         }
         return extension ?? throw new PackageFormatException("No assembly in the package declares [assembly: Extension(...)].");
     }
+
+    /// <summary>Prefix of the platform's own extension ids, which the platform trusts as its own (no permission checks on their tables).</summary>
+    public const string ReservedIdPrefix = "dotfoundry.";
+
+    /// <summary>Whether a package cannot use this extension id.</summary>
+    public static bool IsReservedId(string id) => id.StartsWith(ReservedIdPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A platform assembly the host already loaded; extension assemblies do not count.</summary>
     internal static bool IsShared(string simple) =>

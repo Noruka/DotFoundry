@@ -131,6 +131,19 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
             await using var drop = new NpgsqlCommand($"drop database \"{database}\" with (force)", connection);
             await drop.ExecuteNonQueryAsync();
         }
+        // Each environment database had a role of the same name (EnvironmentDatabaseRoles).
+        var roles = new List<string>();
+        await using (var list = new NpgsqlCommand("select rolname from pg_roles where rolname like @prefix", connection))
+        {
+            list.Parameters.AddWithValue("prefix", _database + "%");
+            await using var reader = await list.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) roles.Add(reader.GetString(0));
+        }
+        foreach (var role in roles)
+        {
+            await using var dropRole = new NpgsqlCommand($"drop role if exists \"{role}\"", connection);
+            await dropRole.ExecuteNonQueryAsync();
+        }
     }
 
     /// <summary>

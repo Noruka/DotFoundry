@@ -16,4 +16,13 @@ public static class ExtensionSecurityErrors
 
     /// <summary>Extension code requests an internal platform service.</summary>
     public const string HostServiceNotAllowed = "DF0123";
+
+    /// <summary>The platform connects to PostgreSQL as a superuser, which can bypass the per-environment database roles.</summary>
+    public const string SuperuserConnection = "DF0125";
+
+    /// <summary>Packages are never uploaded, installed or loaded in the control plane.</summary>
+    public const string ControlPlanePackage = "DF0128";
+
+    /// <summary>An environment's own database role could not be created or applied; it keeps the platform connection until the next start.</summary>
+    public const string EnvironmentRoleFailed = "DF0129";
 }

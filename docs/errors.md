@@ -250,15 +250,17 @@ They are produced not by the compiler but by the platform when uploading, valida
 | Code | Constant | When |
 | --- | --- | --- |
 | `DF0120` | `AdministratorsOnly` | Someone who is not platform staff (`Administrator`) uploads, validates, installs, updates, uninstalls or deletes a package, or installs it from a gallery |
-| `DF0121` | `ForbiddenApi` | Validation finds in the package an API an extension cannot use: direct database access (Npgsql, EF Core), files, processes, environment variables, assembly loading or private reflection |
+| `DF0121` | `ForbiddenApi` | Validation finds in the package an API an extension cannot use: direct database access (Npgsql, EF Core), files, processes, environment variables, assembly loading or private reflection; an assembly in the package with a reserved name (`System.*`, `Microsoft.*`, `DotFoundry.*`, a library the host provides) or an extension id starting with `dotfoundry.` |
 | `DF0122` | `BrokenReference` | The package calls a type or member that does not exist in what is installed: an incompatible change in the extension it depends on or in the SDK; validation rejects it instead of failing at runtime |
 | `DF0123` | `HostServiceNotAllowed` | Extension code asks the container for an internal platform service that is not in the SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | From the metadata compiler (2026-12-03): `[IndirectPermission]` on a type that is not an installed table, or without any permission. See [security.md](security.md#permissions-in-code) |
+| `DF0125` | `SuperuserConnection` | Warning on startup (2026-12-08): the platform connects to PostgreSQL as a superuser, which ignores the environment database roles. The host starts and the Admin center shows it on every environment; a later version will refuse it. See [deployment](deployment.md#database-user) |
 | `DF0126` | `OutboundErrors.Denied` | An `IOutboundHttp` call to a host that no installed extension declares, without HTTPS, with a user in the address, or to a private address (`OutboundRequestDeniedException`) |
 | `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | From the metadata compiler: `[assembly: OutboundHost]` with something that is not a host (scheme, path, port, no dot, or a wildcard that is not a leading `*.`) |
+| `DF0128` | `ControlPlanePackage` | A package is uploaded or installed in the control plane (`admin`), or one registered there would be loaded: packages only run inside an environment |
+| `DF0129` | `EnvironmentRoleFailed` | The environment's own database role could not be created or applied on startup; the environment runs with the platform's connection and the Admin center shows the reason |
 
-`DF0125`, `DF0128` and `DF0129` remain free in the range. A read or write without permission from code is still a
-`PermissionDeniedException`, without a code, as in the UI.
+A read or write without permission from code is still a `PermissionDeniedException`, without a code, as in the UI.
 
 ## Transactions and events (`DF0190`–`DF0199`)
 

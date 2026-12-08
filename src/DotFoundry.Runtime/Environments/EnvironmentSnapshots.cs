@@ -21,8 +21,9 @@ public enum SnapshotKind
 /// (<c>{prefix}t…</c>) and moves its files to that name. Before an extension is updated in a production environment its
 /// database is copied (<c>{prefix}b…</c>, <c>create database … template …</c>, which briefly cuts the environment's
 /// connections). Each saved database records its origin and creation time in its PostgreSQL comment; the daily job drops
-/// them after <see cref="PlatformOptions.SnapshotRetentionDays"/> days. Restoring is manual (docs/environments.md,
-/// "Recycle bin and backups").
+/// them after <see cref="PlatformOptions.SnapshotRetentionDays"/> days, and with the last trash of an environment its
+/// database role. Only the platform connects to a saved database (a deleted environment's role can no longer sign in). Restoring is manual
+/// (docs/environments.md, "Recycle bin and backups").
 /// </summary>
 public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformOptions options, TimeProvider time, ILogger<EnvironmentSnapshots> logger,
     Storage.IBlobStore? blobs = null)
@@ -54,6 +55,8 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
                 }
             }
             await CommentAsync(admin, name, SnapshotKind.Backup, source, reason, cancellationToken);
+            // A new database lets PUBLIC connect: without this, any environment role could open the copy.
+            await registry.Roles.RevokePublicConnectAsync(name, cancellationToken);
             logger.LogInformation("Environment {Environment} backed up to {Database} before {Reason}.", environment.Name, name, reason);
             return name;
         }
@@ -110,6 +113,8 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
                     await ExecuteAsync(admin, $"drop database if exists {Quote(snapshot.Database)} with (force)", cancellationToken);
                 if (blobs is not null && snapshot.Kind == SnapshotKind.Trash)
                     await blobs.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(snapshot.Database), cancellationToken);
+                if (snapshot.Kind == SnapshotKind.Trash)
+                    await registry.Roles.DropIfUnusedAsync(snapshot.Source, cancellationToken);
                 logger.LogInformation("{Kind} {Database} of {Source} removed after {Days} days.", snapshot.Kind, snapshot.Database, snapshot.Source, options.SnapshotRetentionDays);
             }
             catch (Exception ex) when (ex is NpgsqlException or Storage.StorageException or IOException)

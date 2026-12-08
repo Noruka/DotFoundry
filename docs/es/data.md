@@ -13,7 +13,7 @@ EF Core y qué hace el sincronizador de esquema. Para escribir tablas desde una 
 | `dotfoundry_env_<cliente>_<entorno>` (una por entorno) | `dotfoundry` + uno por extensión (`acme_customers`, `fabrikam_vehicles`…) | Datos de negocio y tablas de sistema del entorno |
 
 El prefijo de las bases de entorno es `PlatformOptions.EnvironmentDatabasePrefix` (`dotfoundry_env_`); si el nombre pasara de
-63 caracteres se recorta y se le añade un hash. El usuario de PostgreSQL necesita `CREATEDB`. Ver [environments.md](environments.md).
+63 caracteres se recorta y se le añade un hash. El usuario de PostgreSQL necesita `CREATEDB` y `CREATEROLE` (cada entorno recibe su propio rol). Ver [environments.md](environments.md).
 
 ## Nombres físicos
 

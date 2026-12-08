@@ -22,7 +22,10 @@ services:
       # Public address: token issuer and base of generated links; without it, the Host header is used.
       # SERVICE_URL_WEB, not SERVICE_URL_WEB_8080: the latter includes the internal port (https://domain:8080) and breaks redirects.
       DotFoundry__PublicUrl: ${DotFoundry__PublicUrl:-${SERVICE_URL_WEB:-}}
-      ConnectionStrings__dotfoundry: Host=postgres;Port=5432;Database=dotfoundry;Username=dotfoundry;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify or in .env}
+      # The host connects as a user without superuser rights, so each environment's own database role holds
+      # (deploy/postgres/initdb). DOTFOUNDRY_DB_USER only changes for an instance moved with
+      # deploy/postgres/move-to-app-user.sql (docs/deployment.md, "Database user").
+      ConnectionStrings__dotfoundry: Host=postgres;Port=5432;Database=dotfoundry;Username=${DOTFOUNDRY_DB_USER:-dotfoundry};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify or in .env}
       # Data Protection keys (cookies, antiforgery) and OpenIddict certificates live in a volume so that
       # sessions and tokens survive a redeploy.
       DOTFOUNDRY_KEYS_PATH: /app/keys
@@ -61,14 +64,16 @@ services:
     image: postgres:18
     restart: unless-stopped
     environment:
-      POSTGRES_DB: dotfoundry
-      POSTGRES_USER: dotfoundry
+      # The superuser exists only inside the container (docker exec ... psql -U postgres); the init script creates the
+      # host's "dotfoundry" user and database when the volume is new. Both only apply to a new volume.
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify or in .env}
     volumes:
       # The 18 image keeps the cluster under /var/lib/postgresql (no longer /var/lib/postgresql/data).
       - dotfoundry-postgres:/var/lib/postgresql
+      - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dotfoundry -d dotfoundry"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -d dotfoundry"]
       interval: 5s
       timeout: 5s
       retries: 12

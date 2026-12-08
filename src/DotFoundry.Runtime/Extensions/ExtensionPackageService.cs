@@ -52,6 +52,7 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
     public async Task<ExtensionPackage> UploadAsync(string fileName, Stream content, CancellationToken cancellationToken = default, string? source = null, bool autoInstall = false)
     {
         await RequireAdministratorAsync(cancellationToken);
+        catalog.RequirePackagesAllowed();
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
         if (buffer.Length > MaxPackageSize)

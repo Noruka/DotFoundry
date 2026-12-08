@@ -53,7 +53,8 @@ escribe el usuario, datos de partida) no se traducen.
   manda a un ensamblado satélite). El idioma son las dos letras antes de `.json`; un ensamblado puede tener varios
   ficheros por idioma (DotFoundry.UI tiene `ui-core`, `ui-shell` y `blueprint`).
 - Búsqueda: primero el catálogo del ensamblado que declara el texto y después todo lo cargado (una extensión de página o
-  un texto común). Lo que no está traducido, o tiene valor vacío, sale en inglés. `MetadataCompiler.Compile` carga los
+  un texto común). Los catálogos de un paquete instalado solo cuentan para los paquetes de su propio entorno; los del
+  host, para todos. Lo que no está traducido, o tiene valor vacío, sale en inglés. `MetadataCompiler.Compile` carga los
   catálogos de cada extensión; los demás se cargan la primera vez que se buscan.
 - `T("The account {0} is blocked.", No)` traduce con el catálogo del ensamblado que llama y pone los argumentos con el
   formato de la región (`{1:N2}` sale `1.234,50` en `es-ES`). `Of(ensamblado, texto)` traduce un texto dinámico.

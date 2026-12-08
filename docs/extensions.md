@@ -1404,6 +1404,9 @@ valid, is installed automatically.
 2. It is stored in the tenant's `dotfoundry.extension_package` table and a Hangfire job (`validation` queue) validates it:
    package format, an assembly with `[assembly: Extension]`, id equal to the package's, reference to
    `DotFoundry.Sdk`, installed dependencies and metadata that compiles together with what is already installed (`DF0001`...).
+   A package cannot use an id starting with `dotfoundry.` nor carry an assembly with a reserved name (`System.*`,
+   `Microsoft.*`, `DotFoundry.*`, a library the host provides): reference the NuGet package instead of copying its DLL
+   (`DF0121`). Packages are uploaded in an environment, never in the Admin center (`DF0128`).
    The list re-reads itself while the package is being validated; the report stays on the row ("Reports" → "Validation report").
    A package compiled against a `DotFoundry.Sdk` newer than the platform's (it uses an attribute, a class or
    a member that does not exist here) ends up *Invalid* with the missing type: the platform must be updated before

@@ -57,6 +57,19 @@ public sealed class PostgresFixture : IAsyncLifetime
             await using var cmd = new NpgsqlCommand($"drop database \"{database}\" with (force)", connection);
             await cmd.ExecuteNonQueryAsync();
         }
+        // Each environment database had a role of the same name (EnvironmentDatabaseRoles).
+        var roles = new List<string>();
+        await using (var list = new NpgsqlCommand("select rolname from pg_roles where rolname like @prefix", connection))
+        {
+            list.Parameters.AddWithValue("prefix", _database + "%");
+            await using var reader = await list.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) roles.Add(reader.GetString(0));
+        }
+        foreach (var role in roles)
+        {
+            await using var dropRole = new NpgsqlCommand($"drop role if exists \"{role}\"", connection);
+            await dropRole.ExecuteNonQueryAsync();
+        }
     }
 
     /// <summary>The company test contexts work with unless another is requested (or null to see all).</summary>

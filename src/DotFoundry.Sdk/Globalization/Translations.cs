@@ -18,8 +18,31 @@ public static class Translations
     public static readonly IReadOnlyList<string> PlatformLanguages = ["en", "es"];
 
     private static readonly ConditionalWeakTable<Assembly, Catalog> ByAssembly = new();
-    /// <summary>Everything loaded, by language: what an assembly does not translate is looked up in the others (a part from another extension, a common text).</summary>
+    /// <summary>
+    /// Everything the host loaded, by language: what an assembly does not translate is looked up in the others (a part from
+    /// another extension, a common text).
+    /// </summary>
     private static readonly ConcurrentDictionary<string, ConcurrentDictionary<string, string>> Merged = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The same for the packages installed at runtime, per environment: a package's texts never translate what another
+    /// environment shows.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, ConcurrentDictionary<string, ConcurrentDictionary<string, string>>> MergedByScope = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly ConditionalWeakTable<Assembly, string> Scopes = new();
+
+    /// <summary>
+    /// Says which environment a package assembly belongs to, before its texts are read. A package assembly without a scope
+    /// (one being validated) is only used for its own texts.
+    /// </summary>
+    internal static void Scope(Assembly assembly, string scope) => Scopes.AddOrUpdate(assembly, scope);
+
+    private static ConcurrentDictionary<string, ConcurrentDictionary<string, string>>? MergedFor(Assembly? assembly)
+    {
+        if (assembly is null || !assembly.IsCollectible) return Merged;
+        return Scopes.TryGetValue(assembly, out var scope) ? MergedByScope.GetOrAdd(scope, _ => new(StringComparer.OrdinalIgnoreCase)) : null;
+    }
 
     /// <summary>
     /// Translates a message of the calling code and formats the arguments with the user's regional settings:
@@ -36,6 +59,9 @@ public static class Translations
         var language = Language;
         if (language == "en") return text;
         if (assembly is not null && Load(assembly).Find(language, text) is { } own) return own;
+        if (assembly is not null && assembly.IsCollectible && MergedFor(assembly) is { } scoped
+            && scoped.TryGetValue(language, out var environment) && environment.TryGetValue(text, out var inEnvironment))
+            return inEnvironment;
         return Merged.TryGetValue(language, out var all) && all.TryGetValue(text, out var found) ? found : text;
     }
 
@@ -111,11 +137,12 @@ public static class Translations
                     if (!string.IsNullOrEmpty(translated)) target[source] = translated;
             }
         }
-        foreach (var (language, texts) in languages)
-        {
-            var merged = Merged.GetOrAdd(language, _ => new ConcurrentDictionary<string, string>(StringComparer.Ordinal));
-            foreach (var (source, translated) in texts) merged.TryAdd(source, translated);
-        }
+        if (MergedFor(assembly) is { } shared)
+            foreach (var (language, texts) in languages)
+            {
+                var merged = shared.GetOrAdd(language, _ => new ConcurrentDictionary<string, string>(StringComparer.Ordinal));
+                foreach (var (source, translated) in texts) merged.TryAdd(source, translated);
+            }
         return new Catalog(languages.ToDictionary(l => l.Key, l => (IReadOnlyDictionary<string, string>)l.Value, StringComparer.OrdinalIgnoreCase));
     }
 

@@ -128,7 +128,8 @@ Al arrancar, los servicios hospedados, en este orden:
   administrador si lo dan las variables de entorno. `AddDotFoundrySecurity` lo registra el primero de todos los servicios
   hospedados aunque se llame después de `AddDotFoundryPlatform`: el arranque de los entornos sincroniza los conjuntos de
   permisos de las extensiones (`[PermissionSet]`) y en una base nueva el esquema de seguridad tiene que existir ya.
-- `EnvironmentsOnStartup` sincroniza el esquema del plano de control, carga los entornos activos (cada
+- `EnvironmentsOnStartup` sincroniza el esquema del plano de control, asegura el rol de base de datos de cada entorno
+  activo ([seguridad](security.md#aislamiento-de-los-entornos)), carga los entornos activos (cada
   `EnvironmentRuntime` compila su modelo, sincroniza su esquema, carga sus paquetes instalados y concilia el ciclo de vida
   de las extensiones) y, si no hay ninguno, crea `default`/`production`/`Main`. Un cambio de esquema destructivo detiene
   el arranque con el detalle.

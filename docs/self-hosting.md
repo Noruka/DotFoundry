@@ -103,8 +103,10 @@ systemd service. The keys and files folders must survive upgrades.
 Backup of the databases, with the instance running:
 
 ```bash
-docker compose exec -T postgres pg_dumpall -U dotfoundry | gzip > dotfoundry-$(date +%F).sql.gz
+docker compose exec -T postgres pg_dumpall -U postgres | gzip > dotfoundry-$(date +%F).sql.gz
 ```
+
+On an instance created before 2026-12-08 the superuser is `dotfoundry` (`-U dotfoundry`).
 
 Take it off the server together with a copy of the `dotfoundry-keys` and `dotfoundry-files` volumes. Restoring means
 starting an empty PostgreSQL, loading the dump with `psql` and putting back the two volumes before starting `web`. More details
@@ -131,6 +133,9 @@ skipping several versions.
 - **Who uploads extensions.** Only the instance staff (`Administrator` role): an extension runs with full
   trust inside the process, and IL inspection is a safety net, not a boundary
   ([security.md](security.md)). Only install extensions from people you trust.
+- **Database user.** The host connects without superuser rights and each environment with its own PostgreSQL role.
+  An instance created before 2026-12-08 is moved once with `deploy/postgres/move-to-app-user.sql`
+  ([deployment.md](deployment.md#database-user)).
 - **Sign-in.** By default, local users (`DotFoundry__Identity__Mode=Local`). To sign in with Entra ID,
   Google, Keycloak or another OpenID Connect provider, `Oidc` (see [security.md](security.md)). `Hub` mode is the
   optional integration with Dynasoft Hub, a separate licensing service that is not needed to use DotFoundry

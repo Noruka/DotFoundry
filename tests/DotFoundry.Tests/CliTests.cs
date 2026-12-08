@@ -19,7 +19,7 @@ public class CliTests
         var output = new StringWriter();
         var error = new StringWriter();
         Assert.Equal(0, await DotFoundryCli.RunAsync(["check", typeof(Acme.Customers.Customer).Assembly.Location], TextReader.Null, output, error, interactive: false));
-        Assert.Contains("Acme.Customers.dll", output.ToString());
+        Assert.Contains("Acme.Customers.dll: uses only the APIs an extension may use.", output.ToString());
         Assert.Equal(1, await DotFoundryCli.RunAsync(["check", "missing.dll"], TextReader.Null, output, error, interactive: false));
         Assert.Contains(CliErrors.CheckFailed, error.ToString());
         Assert.Equal(1, await DotFoundryCli.RunAsync(["check", typeof(DotFoundryCli).Assembly.Location], TextReader.Null, output, error, interactive: false));

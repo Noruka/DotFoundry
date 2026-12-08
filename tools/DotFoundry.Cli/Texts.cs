@@ -61,6 +61,8 @@ public static class Texts
         ["build the extension (also leaves the .nupkg in bin/Debug)"] = "compila la extensión (también deja el .nupkg en bin/Debug)",
         ["run the tests (with DOTFOUNDRY_TEST_PG, also the database ones)"] = "ejecuta las pruebas (con DOTFOUNDRY_TEST_PG, también las de base de datos)",
         ["the package to upload in Extensions"] = "el paquete que se sube en Extensions",
+        ["(platform staff must consent to this library when installing the package)"] = "(el personal de la plataforma debe dar su consentimiento a esta biblioteca al instalar el paquete)",
+        ["{0}: uses only the APIs an extension may use."] = "{0}: solo usa las API que puede usar una extensión.",
     };
 
     private static bool IsSpanish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";

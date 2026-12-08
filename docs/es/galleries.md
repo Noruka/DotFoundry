@@ -87,7 +87,8 @@ siempre sigue comprobando el paquete entero.
 `ExtensionPackageService.UploadAsync` con su origen (`extension_package.source`) y la marca `auto_install`. A partir de
 ahí es [el ciclo de siempre](extensions.md#instalar-un-paquete): queda *Uploaded*, el job de la cola `validation` lo
 valida (formato, id, dependencias, metadatos, plan de esquema) y, **si es válido, lo instala sin más pasos**
-(`ExtensionValidationJob`); si no, queda *Invalid* o *Failed* con su informe en *Extensions*, como cualquier otro. Una
+(`ExtensionValidationJob`); si no, queda *Invalid*, *Needs consent* (se instala cuando el personal da su consentimiento
+a sus bibliotecas) o *Failed* con su informe en *Extensions*, como cualquier otro. Una
 versión nueva sustituye a la instalada y conserva sus datos; una anterior a la instalada se rechaza.
 
 Las dependencias entre extensiones (`Dependencies = ["otra>=1.0"]`) no se descargan solas: la validación dice cuál

@@ -51,11 +51,32 @@ public sealed class ExtensionServiceProvider : IAsyncDisposable
         services.AddScoped(_ => ExtensionExecution.Required.Host.GetRequiredService<DotFoundry.Http.IOutboundHttp>());
         services.AddScoped<DotFoundry.Email.IEmail>(_ => new Email.EmailService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
         services.AddScoped<IJobQueue>(_ => new JobQueue.JobQueueService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
+        // IHttpClientFactory and typed clients (AddHttpClient) for extensions: whatever an extension configures, every client
+        // sends through the platform's outbound channel (declared hosts, HTTPS, no private addresses, logging).
+        services.AddHttpClient();
         foreach (var startup in model.Startups)
         {
             var instance = (IExtensionStartup)Activator.CreateInstance(startup.ClrType)!;
             instance.ConfigureServices(services);
         }
+        // Last word on the handler chain: a builder filter or a post-configuration from an extension could otherwise put its
+        // own primary handler back after ours.
+        var platformHttp = typeof(Microsoft.Extensions.Http.HttpClientFactoryOptions).Assembly;
+        foreach (var filter in services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter)
+                     && (d.ImplementationType ?? d.ImplementationInstance?.GetType() ?? d.ImplementationFactory?.Method.DeclaringType)?.Assembly != platformHttp).ToList())
+            services.Remove(filter);
+        services.PostConfigureAll<Microsoft.Extensions.Http.HttpClientFactoryOptions>(options =>
+        {
+            options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new ExtensionOutboundHandler());
+            options.HttpClientActions.Add(client =>
+            {
+                if (ExtensionExecution.Current?.Host.GetService(typeof(Http.OutboundOptions)) is Http.OutboundOptions outbound)
+                {
+                    client.Timeout = outbound.Timeout;
+                    client.MaxResponseContentBufferSize = outbound.MaxResponseBytes;
+                }
+            });
+        });
         overrides?.Invoke(services);
         return new ExtensionServiceProvider(services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true }), model);
     }
@@ -63,6 +84,24 @@ public sealed class ExtensionServiceProvider : IAsyncDisposable
     public AsyncServiceScope CreateScope() => _root.CreateAsyncScope();
 
     public ValueTask DisposeAsync() => _root.DisposeAsync();
+}
+
+/// <summary>
+/// The primary handler of every <see cref="HttpClient"/> an extension gets from <c>IHttpClientFactory</c>: it sends through
+/// the platform's checking handler (<see cref="Http.OutboundHttpService.CreateHandler"/>), so a custom primary handler or
+/// <c>DelegatingHandler</c> an extension registers can shape the request but never reach the network another way.
+/// </summary>
+internal sealed class ExtensionOutboundHandler : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var host = ExtensionExecution.Required.Host;
+        if (host.GetService(typeof(DotFoundry.Http.IOutboundHttp)) is not Http.OutboundHttpService outbound)
+            throw new DotFoundry.Http.OutboundRequestDeniedException($"Outbound calls are not available here ({Http.OutboundErrors.Denied}).");
+        // Not disposed: the checking handler owns the pooled handler of the platform's factory.
+        var invoker = new HttpMessageInvoker(outbound.CreateHandler(), disposeHandler: false);
+        return await invoker.SendAsync(request, cancellationToken);
+    }
 }
 
 /// <summary>

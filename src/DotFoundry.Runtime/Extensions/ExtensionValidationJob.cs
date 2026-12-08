@@ -27,7 +27,9 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
         var catalog = runtime.Catalog;
         byte[] content;
+        string? consent;
         Dictionary<string, byte[]> installed;
+        Dictionary<string, IReadOnlyDictionary<string, string>> installedConsents;
         await using (var context = await factory.CreateDbContextAsync(cancellationToken))
         {
             var package = await context.Set<ExtensionPackage>().FirstOrDefaultAsync(p => p.SystemId == packageId, cancellationToken);
@@ -36,10 +38,14 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
             package.Status = PackageStatus.Validating;
             await context.SaveChangesAsync(cancellationToken);
             content = package.Content;
+            consent = package.LibraryConsent;
             // The installed packages: any that depends on the one being validated is reloaded with it.
-            installed = (await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.Status == PackageStatus.Installed)
-                    .Select(p => new { p.ExtensionId, p.Content }).ToListAsync(cancellationToken))
-                .GroupBy(p => p.ExtensionId, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Content, StringComparer.OrdinalIgnoreCase);
+            var rows = (await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.Status == PackageStatus.Installed)
+                    .Select(p => new { p.ExtensionId, p.Content, p.LibraryConsent }).ToListAsync(cancellationToken))
+                .GroupBy(p => p.ExtensionId, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            installed = rows.ToDictionary(p => p.ExtensionId, p => p.Content, StringComparer.OrdinalIgnoreCase);
+            installedConsents = rows.Where(p => p.LibraryConsent is not null)
+                .ToDictionary(p => p.ExtensionId, p => LibraryConsent.Hashes(p.LibraryConsent)!, StringComparer.OrdinalIgnoreCase);
         }
 
         ExtensionValidation result;
@@ -49,6 +55,8 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
             {
                 BuiltIn = catalog.BuiltInExtensions,
                 InstalledPackages = installed,
+                ConsentedLibraries = LibraryConsent.Hashes(consent),
+                InstalledConsents = installedConsents,
                 SchemaPlan = runtime.PlanSchemaAsync,
             }, cancellationToken);
         }
@@ -62,7 +70,7 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
         await UnitOfWorkScope.RunAsync(factory, async context =>
         {
             var package = await context.Set<ExtensionPackage>().FirstAsync(p => p.SystemId == packageId, cancellationToken);
-            package.Status = result.IsValid ? PackageStatus.Valid : PackageStatus.Invalid;
+            package.Status = result.IsValid ? PackageStatus.Valid : result.NeedsConsent ? PackageStatus.NeedsConsent : PackageStatus.Invalid;
             install = result.IsValid && package.AutoInstall;
             package.AutoInstall = false;
             package.Report = result.Report;

@@ -150,7 +150,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0380`–`DF0389` | Solidez (03/12/2026): bucles de suscriptores, errores no previstos, límites, jobs, API y copias; errores en tiempo de ejecución, abajo |
 | `DF0390`–`DF0399` | Inicio de sesión y dirección pública (03/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0400`–`DF0409` | Marca de la instancia (04/12/2026): errores en tiempo de ejecución, abajo |
-| `DF0410`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0410`–`DF0419` | Lista blanca de API de las extensiones (08/12/2026): errores de ejecución, abajo; `DF0413`–`DF0419` libres |
+| `DF0420`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -246,7 +247,7 @@ No los produce el compilador sino la plataforma al subir, validar o ejecutar una
 | Código | Constante | Cuándo |
 | --- | --- | --- |
 | `DF0120` | `AdministratorsOnly` | Alguien que no es del personal de la plataforma (`Administrator`) sube, valida, instala, actualiza, desinstala o borra un paquete, o lo instala desde una galería |
-| `DF0121` | `ForbiddenApi` | La validación encuentra en el paquete una API que una extensión no puede usar: acceso directo a la base de datos (Npgsql, EF Core), archivos, procesos, variables de entorno, carga de ensamblados o reflexión privada; un ensamblado del paquete con un nombre reservado (`System.*`, `Microsoft.*`, `DotFoundry.*`, una biblioteca que aporta el host) o un id de extensión que empieza por `dotfoundry.` |
+| `DF0121` | `ForbiddenApi` | La validación encuentra en el paquete una API fuera de la lista blanca de las extensiones ([seguridad](security.md#lista-blanca-de-api-de-las-extensiones)): acceso directo a la base de datos (Npgsql, EF Core), archivos, procesos, variables de entorno, hilos, carga de ensamblados, reflexión que invoca, código inseguro o nativo; un ensamblado del paquete con un nombre reservado (`System.*`, `Microsoft.*`, `DotFoundry.*`, una biblioteca que aporta el host) o un id de extensión que empieza por `dotfoundry.` |
 | `DF0122` | `BrokenReference` | El paquete llama a un tipo o un miembro que no existe en lo instalado: un cambio incompatible de la extensión de la que depende o del SDK; la validación lo rechaza en vez de fallar al ejecutarse |
 | `DF0123` | `HostServiceNotAllowed` | El código de una extensión pide al contenedor un servicio interno de la plataforma que no está en el SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | Del compilador de metadatos (03/12/2026): `[IndirectPermission]` sobre un tipo que no es una tabla instalada, o sin ningún permiso. Ver [security.md](security.md#permisos-en-el-código) |
@@ -428,6 +429,18 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | --- | --- | --- |
 | `DF0400` | `InvalidBranding` | Un icono que no es de Lucide, un color que no es `#rrggbb` o una dirección del icono de pestaña que no es ni un archivo del host (`/…`) ni `https` |
 | `DF0401` | `InvalidThemeVariables` | Las variables del tema no se pueden leer o tienen algo distinto de declaraciones `--nombre: valor` en bloques `:root` o `.dark` con valores simples (sin otros selectores, reglas ni `url(`) |
+
+## Lista blanca de API de las extensiones (`DF0410`–`DF0419`)
+
+`ExtensionSecurityErrors` (`src/DotFoundry.Runtime/Extensions/ExtensionSecurityErrors.cs`); ver
+[seguridad](security.md#lista-blanca-de-api-de-las-extensiones). `DF0121` también es un aviso del analizador en
+`DotFoundry.Sdk.Analyzers`: la misma lista blanca, mientras se escribe la extensión.
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0410` | `LibraryConsentRequired` | Una biblioteca que trae el paquete usa API fuera de la lista blanca: el paquete espera en *Needs consent* hasta que el personal de la plataforma dé su consentimiento para esa versión (también es un aviso de `dotnet dotfoundry check`) |
+| `DF0411` | `InvalidAllowedApi` | Una entrada de `DotFoundry:Extensions:AllowedApis` no es `namespace:`, `type:` o `member:` seguido de un nombre: el host no arranca |
+| `DF0412` | `UnrestrictedMode` | Aviso al arrancar: la instancia funciona con `DotFoundry:Extensions:Unrestricted`, así que los hallazgos de la lista blanca solo son avisos |
 
 ## Añadir un código
 

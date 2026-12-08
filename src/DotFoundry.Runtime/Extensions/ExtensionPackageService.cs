@@ -39,6 +39,7 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
                 SystemId = p.SystemId, ExtensionId = p.ExtensionId, Name = p.Name, Version = p.Version, FileName = p.FileName,
                 Status = p.Status, Report = p.Report, UploadedAt = p.UploadedAt, InstalledAt = p.InstalledAt,
                 Source = p.Source, AutoInstall = p.AutoInstall, AvailableVersion = p.AvailableVersion, AvailableFrom = p.AvailableFrom, UpdateCheckedAt = p.UpdateCheckedAt,
+                LibraryConsent = p.LibraryConsent, ConsentedBy = p.ConsentedBy, ConsentedAt = p.ConsentedAt,
                 SystemCreatedAt = p.SystemCreatedAt, SystemModifiedAt = p.SystemModifiedAt,
             })
             .OrderByDescending(p => p.UploadedAt).ToListAsync(cancellationToken);
@@ -92,6 +93,37 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
             package.Status = PackageStatus.Uploaded;
             package.Report = null;
             // A manual revalidation does not install: automatic install only applies to gallery downloads.
+            package.AutoInstall = false;
+        }, cancellationToken);
+        jobs.Enqueue<ExtensionValidationJob>(job => job.ValidateAsync(tenant.TenantId, packageId, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Records platform staff's consent to every bundled library the last validation flagged (name, SHA-256 and findings,
+    /// who and when) for this package version, and validates again with it. The extension's own assembly and references
+    /// to platform internals are never consentable: validation keeps rejecting them.
+    /// </summary>
+    public async Task ConsentToLibrariesAsync(Guid packageId, ExtensionValidator validator, CancellationToken cancellationToken = default)
+    {
+        await RequireAdministratorAsync(cancellationToken);
+        await UnitOfWorkScope.RunAsync(factory, async context =>
+        {
+            var package = await context.Set<ExtensionPackage>().FirstAsync(p => p.SystemId == packageId, cancellationToken);
+            if (package.Status != PackageStatus.NeedsConsent)
+                throw new InvalidOperationException(T("Only a package waiting for consent to its libraries can be consented to."));
+            var contents = ExtensionPackageReader.Read(package.Content);
+            var already = LibraryConsent.Hashes(package.LibraryConsent);
+            var findings = AssemblyInspector.Inspect(contents.Assemblies, shared: ExtensionLoadContext.IsShared, policy: validator.Policy, consented: already)
+                .Where(f => f.Code == ExtensionSecurityErrors.ForbiddenApi).ToList();
+            if (findings.Any(f => !f.Consentable))
+                throw new InvalidOperationException(T("The package itself uses APIs that are not available to extensions; only bundled libraries can be consented to."));
+            var libraries = LibraryConsent.Read(package.LibraryConsent).ToList();
+            libraries.AddRange(findings.GroupBy(f => f.Assembly, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new LibraryConsent(g.Key, AssemblyInspector.Sha256(contents.Assemblies[g.Key]), [.. g.Select(f => f.Message)])));
+            package.LibraryConsent = LibraryConsent.Write(libraries);
+            package.ConsentedBy = user?.DisplayName;
+            package.ConsentedAt = time.GetUtcNow();
+            package.Status = PackageStatus.Uploaded;
             package.AutoInstall = false;
         }, cancellationToken);
         jobs.Enqueue<ExtensionValidationJob>(job => job.ValidateAsync(tenant.TenantId, packageId, CancellationToken.None));

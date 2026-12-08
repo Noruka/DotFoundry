@@ -13,6 +13,7 @@ DF0071 | DotFoundry | Error | DelayedInsert outside a list or card page
 DF0080 | DotFoundry | Error | [Key] in a setup table
 DF0081 | DotFoundry | Error | [NumberSeries] on an invalid field
 DF0092 | DotFoundry | Warning | Message without translation
+DF0121 | DotFoundry | Warning | API not available to extensions
 DF0130 | DotFoundry | Error | [MaxLength] on an invalid field
 DF0131 | DotFoundry | Error | [MinValue]/[MaxValue] on an invalid field
 DF0132 | DotFoundry | Error | [DecimalPlaces] on an invalid field

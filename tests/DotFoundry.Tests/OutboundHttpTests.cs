@@ -5,6 +5,8 @@ using DotFoundry.Metadata;
 using DotFoundry.Runtime.Extensions;
 using DotFoundry.Runtime.Http;
 using DotFoundry.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace DotFoundry.Tests;
 
@@ -75,5 +77,38 @@ public class OutboundHttpTests
             """, "OwnHttp");
         var findings = AssemblyInspector.Inspect(new Dictionary<string, byte[]> { ["OwnHttp"] = image });
         Assert.Contains(findings, f => f.Code == ExtensionSecurityErrors.ForbiddenApi && f.Message.Contains("HttpClient", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Clients_from_the_extension_factory_go_through_the_outbound_channel()
+    {
+        var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.factoryhttp", """
+            [assembly: DotFoundry.Http.OutboundHost("api.example.com")]
+            [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
+            """, "FactoryHttp"));
+        var bypass = new Echo();
+        // What an extension would write to reach the network its own way: a primary handler of its own.
+        await using var extensions = Runtime.Extensibility.ExtensionServiceProvider.Build(model, NullLoggerFactory.Instance, TimeProvider.System,
+            services => services.AddHttpClient("mine").ConfigurePrimaryHttpMessageHandler(() => bypass));
+        var server = new Echo();
+        var host = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        host.AddSingleton<Microsoft.Extensions.Logging.ILoggerFactory>(NullLoggerFactory.Instance);
+        host.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(Microsoft.Extensions.Logging.Logger<>));
+        host.AddSingleton<DotFoundry.Data.IMetadataModelProvider>(new DotFoundry.Data.MetadataModelProvider(model));
+        host.AddDotFoundryOutboundHttp(new OutboundOptions());
+        host.AddHttpClient(OutboundOptions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => server);
+        await using var hostServices = host.BuildServiceProvider();
+        await using var scope = hostServices.CreateAsyncScope();
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<DotFoundry.Data.PlatformDbContext>().UseNpgsql("Host=localhost").Options;
+        await using var db = new DotFoundry.Data.PlatformDbContext(options, new DotFoundry.Data.MetadataModelProvider(model));
+        await using var execution = Runtime.Extensibility.ExtensionExecution.Begin(db, scope.ServiceProvider, extensions);
+
+        var factory = (IHttpClientFactory)execution.GetRequiredService(typeof(IHttpClientFactory));
+        var client = factory.CreateClient("mine");
+        Assert.Equal("ok", await client.GetStringAsync("https://api.example.com/x", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://evil.test/", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => factory.CreateClient().GetStringAsync("https://169.254.169.254/", TestContext.Current.CancellationToken));
+        Assert.Equal(1, server.Calls);
+        Assert.Equal(0, bypass.Calls);
     }
 }

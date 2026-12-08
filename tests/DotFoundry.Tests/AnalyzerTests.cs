@@ -342,6 +342,52 @@ public class AnalyzerTests
         Assert.Contains(diagnostics, d => d.GetMessage().Contains("Count"));
     }
 
+    [Fact]
+    public async Task Warns_of_apis_outside_the_extension_allow_list_DF0121()
+    {
+        const string source = """
+            using System.IO;
+            using System.Linq;
+            using System.Text.RegularExpressions;
+            [assembly: DotFoundry.Extensions.Extension("acme")]
+            namespace Acme;
+
+            public static class Tools
+            {
+                public static string Read(string path) => File.ReadAllText(path);
+                public static object? Make(System.Type type) => System.Activator.CreateInstance(type);
+                public static string Env() => System.Environment.GetEnvironmentVariable("SECRET") ?? "";
+                public static int Allowed(string text)
+                {
+                    var words = text.Split(' ').Where(w => Regex.IsMatch(w, "^[a-z]+$")).ToList();
+                    using var reader = new StringReader(text);
+                    return words.Count + System.Environment.ProcessorCount + Path.GetFileName(text).Length;
+                }
+                public static T New<T>() where T : new() => System.Activator.CreateInstance<T>();
+            }
+            """;
+        var references = new[] { typeof(Enumerable), typeof(System.Text.RegularExpressions.Regex), typeof(File) }
+            .Select(t => MetadataReference.CreateFromFile(t.Assembly.Location));
+        var compilation = Compile(source).AddReferences(references).WithAnalyzers([new ExtensionApiAnalyzer()]);
+        var diagnostics = await compilation.GetAnalyzerDiagnosticsAsync();
+        Assert.Equal(["DF0121", "DF0121", "DF0121"], diagnostics.Select(d => d.Id));
+        Assert.All(diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.Contains(diagnostics, d => d.GetMessage().Contains("File"));
+        Assert.Contains(diagnostics, d => d.GetMessage().Contains("CreateInstance"));
+        Assert.Contains(diagnostics, d => d.GetMessage().Contains("GetEnvironmentVariable"));
+    }
+
+    [Fact]
+    public async Task The_api_check_only_runs_in_extensions()
+    {
+        const string source = """
+            namespace Acme;
+            public static class Tools { public static string Read(string path) => System.IO.File.ReadAllText(path); }
+            """;
+        var compilation = Compile(source).WithAnalyzers([new ExtensionApiAnalyzer()]);
+        Assert.Empty(await compilation.GetAnalyzerDiagnosticsAsync());
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
     {
         var compilation = Compile(source).WithAnalyzers([new TableObjectsAnalyzer()]);

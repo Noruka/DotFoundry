@@ -3,7 +3,12 @@ namespace DotFoundry.Runtime.Extensions;
 /// <summary>
 /// Error codes for extension code isolation (range <c>DF0120</c>–<c>DF0129</c>).
 /// </summary>
-public static class ExtensionSecurityErrors
+#if DOTFOUNDRY_LINKED
+internal
+#else
+public
+#endif
+static class ExtensionSecurityErrors
 {
     /// <summary>Uploading, validating, installing, updating, uninstalling or deleting packages is restricted to the super administrator.</summary>
     public const string AdministratorsOnly = "DF0120";
@@ -25,4 +30,13 @@ public static class ExtensionSecurityErrors
 
     /// <summary>An environment's own database role could not be created or applied; it keeps the platform connection until the next start.</summary>
     public const string EnvironmentRoleFailed = "DF0129";
+
+    /// <summary>A library the package bundles uses APIs outside the allow-list: it waits for platform staff to consent for that package version.</summary>
+    public const string LibraryConsentRequired = "DF0410";
+
+    /// <summary>An entry of <c>DotFoundry:Extensions:AllowedApis</c> cannot be read.</summary>
+    public const string InvalidAllowedApi = "DF0411";
+
+    /// <summary>The instance runs with <c>DotFoundry:Extensions:Unrestricted</c>: API findings are only warnings (logged at startup).</summary>
+    public const string UnrestrictedMode = "DF0412";
 }

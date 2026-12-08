@@ -5,11 +5,17 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsRoslynComponent>true</IsRoslynComponent>
+    <DefineConstants>$(DefineConstants);DOTFOUNDRY_LINKED</DefineConstants>
     <Description>Roslyn analyzer: flags tables without [Table] and fields without [Field] and checks that names are snake_case.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The extension API allow-list, the same file package validation uses. -->
+    <Compile Include="..\DotFoundry.Runtime\Extensions\ExtensionApiRules.cs" Link="Shared\ExtensionApiRules.cs" />
+    <Compile Include="..\DotFoundry.Runtime\Extensions\ExtensionApiPolicy.cs" Link="Shared\ExtensionApiPolicy.cs" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />

@@ -13,10 +13,19 @@
     <PackAsTool>true</PackAsTool>
     <!-- The dotnet- prefix makes it run as `dotnet dotfoundry`, installed as a global or local tool. -->
     <ToolCommandName>dotnet-dotfoundry</ToolCommandName>
+    <!-- The files linked from the runtime stay internal here, so a project referencing both sees one type. -->
+    <DefineConstants>$(DefineConstants);DOTFOUNDRY_LINKED</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <!-- `check` compiles an extension's model with the platform compiler. -->
     <ProjectReference Include="..\..\src\DotFoundry.Metadata\DotFoundry.Metadata.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- `check` also runs package validation's API inspection, with the same allow-list. -->
+    <Compile Include="..\..\src\DotFoundry.Runtime\Extensions\AssemblyInspector.cs" Link="Shared\AssemblyInspector.cs" />
+    <Compile Include="..\..\src\DotFoundry.Runtime\Extensions\ExtensionApiRules.cs" Link="Shared\ExtensionApiRules.cs" />
+    <Compile Include="..\..\src\DotFoundry.Runtime\Extensions\ExtensionApiPolicy.cs" Link="Shared\ExtensionApiPolicy.cs" />
+    <Compile Include="..\..\src\DotFoundry.Runtime\Extensions\ExtensionSecurityErrors.cs" Link="Shared\ExtensionSecurityErrors.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The template ships with the tool so the wizard and the template always share a version. -->

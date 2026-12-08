@@ -853,5 +853,18 @@
   "To change any other color or the fonts: paste theme variables as :root { --name: value; } and .dark { … } blocks, the format of shadcn/ui theme generators. They apply after the primary color.": "Para cambiar cualquier otro color o las fuentes: pega variables del tema en bloques :root { --nombre: valor; } y .dark { … }, el formato de los generadores de temas de shadcn/ui. Se aplican después del color principal.",
   "The environment uses the platform's database connection because its own database role could not be applied: {0} ({1})": "El entorno usa la conexión a la base de datos de la plataforma porque no se pudo aplicar su propio rol de base de datos: {0} ({1})",
   "The platform connects to PostgreSQL as a superuser, which bypasses the environment database roles. ({0})": "La plataforma se conecta a PostgreSQL como superusuario, que se salta los roles de base de datos de los entornos. ({0})",
-  "Extension packages cannot be uploaded, installed or loaded in the Admin center: install them in an environment.": "Los paquetes de extensiones no se pueden subir, instalar ni cargar en el centro de administración: instálalos en un entorno."
+  "Extension packages cannot be uploaded, installed or loaded in the Admin center: install them in an environment.": "Los paquetes de extensiones no se pueden subir, instalar ni cargar en el centro de administración: instálalos en un entorno.",
+  "Accepts, for this package version, every bundled library the validation report flags for using APIs outside the extension allow-list.": "Acepta, para esta versión del paquete, todas las bibliotecas incluidas que el informe de validación señala por usar API fuera de la lista blanca de extensiones.",
+  "Consent recorded; validating again in the background.": "Consentimiento registrado; se vuelve a validar en segundo plano.",
+  "Consent to libraries": "Dar consentimiento a las bibliotecas",
+  "Consented": "Consentido",
+  "Consented by": "Consentido por",
+  "Consented libraries": "Bibliotecas consentidas",
+  "Each library with its SHA-256 and the findings accepted for this package version.": "Cada biblioteca con su SHA-256 y los hallazgos aceptados para esta versión del paquete.",
+  "Library consent": "Consentimiento de bibliotecas",
+  "Needs consent": "Requiere consentimiento",
+  "Only a package waiting for consent to its libraries can be consented to.": "Solo se puede dar consentimiento a un paquete que espera el consentimiento de sus bibliotecas.",
+  "Platform staff who accepted the bundled libraries that use APIs outside the extension allow-list.": "Personal de la plataforma que aceptó las bibliotecas incluidas que usan API fuera de la lista blanca de extensiones.",
+  "The package itself uses APIs that are not available to extensions; only bundled libraries can be consented to.": "El propio paquete usa API que no están disponibles para las extensiones; solo se puede dar consentimiento a las bibliotecas incluidas.",
+  "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.": "Estas bibliotecas se ejecutarán con API que las extensiones no pueden usar (archivos, red, reflexión…). Da el consentimiento solo si confías en el paquete y sus dependencias. Una versión nueva lo vuelve a pedir."
 }

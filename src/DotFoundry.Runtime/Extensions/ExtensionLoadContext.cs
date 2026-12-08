@@ -42,11 +42,15 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
 
     /// <summary>
     /// Loads the package's assemblies and returns the one carrying <c>[assembly: Extension]</c>. Before loading anything it
-    /// runs <see cref="AssemblyInspector"/>: a package that uses a forbidden API is never loaded (<c>DF0121</c>).
+    /// runs <see cref="AssemblyInspector"/>: a package that uses an API outside <paramref name="policy"/> is never loaded
+    /// (<c>DF0121</c>), unless the instance is unrestricted or staff consented to that library (<paramref name="consented"/>,
+    /// name → SHA-256). References to platform internals are refused in every case.
     /// </summary>
-    public Assembly LoadExtension()
+    public Assembly LoadExtension(ExtensionApiPolicy? policy = null, IReadOnlyDictionary<string, string>? consented = null)
     {
-        var forbidden = AssemblyInspector.Inspect(assemblies, shared: IsShared);
+        policy ??= ExtensionApiPolicy.Default;
+        var forbidden = AssemblyInspector.Inspect(assemblies, shared: IsShared, policy: policy, consented: consented)
+            .Where(f => f.Code != ExtensionSecurityErrors.ForbiddenApi || !policy.Unrestricted || f.Internal).ToList();
         if (forbidden.Count > 0)
             throw new PackageFormatException(string.Join(" ", forbidden.Select(f => f.ToString())));
         Assembly? extension = null;

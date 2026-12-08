@@ -1406,6 +1406,9 @@ por válido, se instala solo.
    Un paquete no puede usar un id que empiece por `dotfoundry.` ni llevar un ensamblado con un nombre reservado
    (`System.*`, `Microsoft.*`, `DotFoundry.*`, una biblioteca que aporta el host): referencia el paquete NuGet en lugar
    de copiar su DLL (`DF0121`). Los paquetes se suben en un entorno, nunca en el centro de administración (`DF0128`).
+   Si las únicas API fuera de la lista blanca están en bibliotecas que trae el paquete, espera en *Needs consent*: el
+   personal de la plataforma lee el informe y pulsa **Consent to libraries** para esa versión (`DF0410`, ver
+   [seguridad](security.md#bibliotecas-que-trae-el-paquete-consentimiento)).
    La lista se relee sola mientras el paquete se valida; el informe queda en la fila («Reports» → «Validation report»).
    Un paquete compilado contra un `DotFoundry.Sdk` más nuevo que el de la plataforma (usa un atributo, una clase o
    un miembro que aquí no existe) queda *Invalid* con el tipo que falta: hay que actualizar la plataforma antes de
@@ -2225,6 +2228,27 @@ public sealed class Charges(IOutboundHttp http)
 Solo HTTPS, solo a hosts declarados por alguna extensión instalada, nada de direcciones privadas, sin redirecciones, con
 tiempo y tamaño máximos y cada llamada en el registro; lo rechazado es `OutboundRequestDeniedException` (`DF0126`). Ver
 [seguridad](security.md#llamadas-salientes-de-las-extensiones).
+
+`IHttpClientFactory` y los clientes tipados también funcionan; cada cliente sigue pasando por ese canal, sea cual sea el
+manejador configurado:
+
+```csharp
+public sealed class Startup : IExtensionStartup
+{
+    public void ConfigureServices(IServiceCollection services)
+        => services.AddHttpClient<CarrierClient>(c => c.BaseAddress = new Uri("https://api.example.com/"));
+}
+```
+
+### API de .NET que puede usar una extensión
+
+El código de una extensión usa las API de .NET de una lista blanca ([seguridad](security.md#lista-blanca-de-api-de-las-extensiones)):
+colecciones, LINQ, texto, JSON y XML sobre flujos, fechas, criptografía, `Task`/`Parallel`, `Regex` (con un tiempo
+máximo por defecto de 2 s), flujos y las funciones de texto de `Path`, entre otras. Archivos, procesos, variables de
+entorno, hilos, sockets, reflexión que invoca, código inseguro o nativo no están disponibles; el SDK da la alternativa
+(`IFileStorage`, `ActionContext.Download`, `IOutboundHttp`, la cola de trabajos). El analizador lo avisa en el editor
+(`DF0121`) y `dotnet dotfoundry check bin/Debug/net10.0/MiExtension.dll` comprueba la extensión compilada y las
+bibliotecas que trae.
 
 ### Conjuntos de permisos en código
 

@@ -16,8 +16,10 @@
   <PropertyGroup>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Only the dependency injection contract (IServiceCollection), so an extension can register its services. -->
+    <!-- Only the dependency injection contract (IServiceCollection), so an extension can register its services, and
+         IHttpClientFactory/AddHttpClient, whose clients the platform routes through its outbound channel. -->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
   <ItemGroup>
     <!-- Embeds the translations (Translations/*.json) of the extension that references the package. -->

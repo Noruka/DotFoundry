@@ -151,7 +151,8 @@ Each development takes the next free range of ten:
 | `DF0380`–`DF0389` | Hardening (2026-12-03): subscriber loops, unexpected errors, limits, jobs, API and backups; runtime errors, below |
 | `DF0390`–`DF0399` | Sign-in and public address (2026-12-03): runtime errors, below |
 | `DF0400`–`DF0409` | Instance branding (2026-12-04): runtime errors, below |
-| `DF0410`– | Free: the next development that needs codes |
+| `DF0410`–`DF0419` | Extension API allow-list (2026-12-08): runtime errors, below; `DF0413`–`DF0419` free |
+| `DF0420`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -247,7 +248,7 @@ They are produced not by the compiler but by the platform when uploading, valida
 | Code | Constant | When |
 | --- | --- | --- |
 | `DF0120` | `AdministratorsOnly` | Someone who is not platform staff (`Administrator`) uploads, validates, installs, updates, uninstalls or deletes a package, or installs it from a gallery |
-| `DF0121` | `ForbiddenApi` | Validation finds in the package an API an extension cannot use: direct database access (Npgsql, EF Core), files, processes, environment variables, assembly loading or private reflection; an assembly in the package with a reserved name (`System.*`, `Microsoft.*`, `DotFoundry.*`, a library the host provides) or an extension id starting with `dotfoundry.` |
+| `DF0121` | `ForbiddenApi` | Validation finds in the package an API outside the extension allow-list ([security](security.md#extension-api-allow-list)): direct database access (Npgsql, EF Core), files, processes, environment variables, threads, assembly loading, reflection that invokes, unsafe or native code; an assembly in the package with a reserved name (`System.*`, `Microsoft.*`, `DotFoundry.*`, a library the host provides) or an extension id starting with `dotfoundry.` |
 | `DF0122` | `BrokenReference` | The package calls a type or member that does not exist in what is installed: an incompatible change in the extension it depends on or in the SDK; validation rejects it instead of failing at runtime |
 | `DF0123` | `HostServiceNotAllowed` | Extension code asks the container for an internal platform service that is not in the SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | From the metadata compiler (2026-12-03): `[IndirectPermission]` on a type that is not an installed table, or without any permission. See [security.md](security.md#permissions-in-code) |
@@ -429,6 +430,18 @@ Runtime errors that protect the platform from an extension or a client that gets
 | --- | --- | --- |
 | `DF0400` | `InvalidBranding` | An icon that is not a Lucide icon, a color that is not `#rrggbb`, or a tab icon address that is neither a host file (`/…`) nor `https` |
 | `DF0401` | `InvalidThemeVariables` | The theme variables cannot be read or contain something other than `--name: value` declarations in `:root` or `.dark` blocks with plain values (no other selectors, rules or `url(`) |
+
+## Extension API allow-list (`DF0410`–`DF0419`)
+
+`ExtensionSecurityErrors` (`src/DotFoundry.Runtime/Extensions/ExtensionSecurityErrors.cs`); see
+[security](security.md#extension-api-allow-list). `DF0121` is also an analyzer warning in `DotFoundry.Sdk.Analyzers`: the
+same allow-list, while writing the extension.
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0410` | `LibraryConsentRequired` | A library the package brings uses APIs outside the allow-list: the package waits in *Needs consent* until platform staff consent for that version (also a `dotnet dotfoundry check` warning) |
+| `DF0411` | `InvalidAllowedApi` | An entry of `DotFoundry:Extensions:AllowedApis` is not `namespace:`, `type:` or `member:` followed by a name: the host does not start |
+| `DF0412` | `UnrestrictedMode` | Startup warning: the instance runs with `DotFoundry:Extensions:Unrestricted`, so allow-list findings are only warnings |
 
 ## Adding a code
 

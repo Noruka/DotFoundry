@@ -6,8 +6,21 @@ namespace DotFoundry.Runtime.Extensions;
 /// <summary>What the package's <c>.nuspec</c> says.</summary>
 public sealed record PackageManifest(string Id, string Version, string? Description);
 
-/// <summary>The useful content of a package: its manifest and the assemblies in its <c>lib/</c> folder, by simple name.</summary>
-public sealed record PackageContents(PackageManifest Manifest, IReadOnlyDictionary<string, byte[]> Assemblies);
+/// <summary>
+/// The useful content of a package: its manifest, the assemblies in its <c>lib/</c> folder by simple name and the portable
+/// PDB files next to them (<see cref="Symbols"/>, by the same name). An assembly can also carry its PDB embedded.
+/// </summary>
+public sealed record PackageContents(PackageManifest Manifest, IReadOnlyDictionary<string, byte[]> Assemblies, IReadOnlyDictionary<string, byte[]> Symbols)
+{
+    public PackageContents(PackageManifest manifest, IReadOnlyDictionary<string, byte[]> assemblies)
+        : this(manifest, assemblies, new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase)) { }
+
+    /// <summary>The assemblies that have no symbols (neither a <c>.pdb</c> next to them nor an embedded one): they cannot be debugged.</summary>
+    public IReadOnlyList<string> WithoutSymbols => [.. Assemblies
+        .Where(a => !Symbols.ContainsKey(a.Key) && !PackageSymbols.HasEmbeddedPdb(a.Value))
+        .Select(a => a.Key)
+        .Order(StringComparer.OrdinalIgnoreCase)];
+}
 
 /// <summary>A package that is not an extension <c>.nupkg</c> (no nuspec, no assemblies, malformed).</summary>
 public sealed class PackageFormatException(string message) : Exception(message);
@@ -42,14 +55,27 @@ public static class ExtensionPackageReader
 
             var assemblies = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in libs.Where(e => string.Equals(e.FullName.Split('/')[1], framework, StringComparison.OrdinalIgnoreCase)))
+                assemblies[Path.GetFileNameWithoutExtension(entry.Name)] = ReadAll(entry);
+            var symbols = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith($"lib/{framework}/", StringComparison.OrdinalIgnoreCase)
+                         && e.FullName.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)))
             {
-                using var stream = entry.Open();
-                using var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
-                assemblies[Path.GetFileNameWithoutExtension(entry.Name)] = buffer.ToArray();
+                // A PDB built from other sources would point lines at the wrong code: only the one the assembly records is kept.
+                var name = Path.GetFileNameWithoutExtension(entry.Name);
+                var pdb = ReadAll(entry);
+                if (assemblies.TryGetValue(name, out var assembly) && PackageSymbols.Matches(assembly, pdb))
+                    symbols[name] = pdb;
             }
-            return new PackageContents(manifest, assemblies);
+            return new PackageContents(manifest, assemblies, symbols);
         }
+    }
+
+    private static byte[] ReadAll(ZipArchiveEntry entry)
+    {
+        using var stream = entry.Open();
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     private static PackageManifest ReadManifest(ZipArchiveEntry entry)

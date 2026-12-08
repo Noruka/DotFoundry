@@ -151,7 +151,9 @@ Each development takes the next free range of ten:
 | `DF0380`–`DF0389` | Hardening (2026-12-03): subscriber loops, unexpected errors, limits, jobs, API and backups; runtime errors, below |
 | `DF0390`–`DF0399` | Sign-in and public address (2026-12-03): runtime errors, below |
 | `DF0400`–`DF0409` | Instance branding (2026-12-04): runtime errors, below |
-| `DF0410`– | Free: the next development that needs codes |
+| `DF0410`–`DF0429` | Free |
+| `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
+| `DF0440`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -238,6 +240,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
+| `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no API client (`--client-id`/`DOTFOUNDRY_CLIENT_ID` and `DOTFOUNDRY_CLIENT_SECRET`), the instance cannot be reached or rejects the client, or the project folder does not exist |
 
 ## Extension security (`DF0120`–`DF0129`)
 
@@ -427,6 +430,15 @@ Runtime errors that protect the platform from an extension or a client that gets
 | --- | --- | --- |
 | `DF0400` | `InvalidBranding` | An icon that is not a Lucide icon, a color that is not `#rrggbb`, or a tab icon address that is neither a host file (`/…`) nor `https` |
 | `DF0401` | `InvalidThemeVariables` | The theme variables cannot be read or contain something other than `--name: value` declarations in `:root` or `.dark` blocks with plain values (no other selectors, rules or `url(`) |
+
+## Debugging and symbol feed (`DF0430`–`DF0439`)
+
+`SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); see [debugging.md](debugging.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0430` | `MissingSymbols` | Warning in the validation report: an assembly of the package has no symbols (neither an embedded PDB nor a matching `.pdb`); the package is still valid |
+| `DF0431` | `FeedNotAllowed` | The API client may not use the environment's symbol feed: none of its roles can open the Symbol packages page (403) |
 
 ## Adding a code
 

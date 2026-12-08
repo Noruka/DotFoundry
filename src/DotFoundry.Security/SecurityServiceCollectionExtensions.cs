@@ -112,6 +112,8 @@ public static class SecurityServiceCollectionExtensions
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(5));
 
         services.AddAuthentication()
+            // NuGet only sends user name and password: the symbol feed takes an M2M client's id and secret that way.
+            .AddScheme<AuthenticationSchemeOptions, ClientBasicAuthenticationHandler>(SecurityDefaults.ClientBasicScheme, null)
             // The identity server session: who identified on the sign-in screen.
             .AddCookie(SecurityDefaults.SsoScheme, sso =>
             {
@@ -253,6 +255,11 @@ public static class SecurityServiceCollectionExtensions
             // An M2M client token: people's tokens (the web app) do not open the API.
             .AddPolicy(SecurityDefaults.ApiPolicy, policy => policy
                 .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(SecurityDefaults.ClientIdClaim)
+                .AddRequirements(new ActiveApiClientRequirement()))
+            .AddPolicy(SecurityDefaults.SymbolFeedPolicy, policy => policy
+                .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme, SecurityDefaults.ClientBasicScheme)
                 .RequireAuthenticatedUser()
                 .RequireClaim(SecurityDefaults.ClientIdClaim)
                 .AddRequirements(new ActiveApiClientRequirement()));

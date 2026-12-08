@@ -95,6 +95,12 @@ public static class PlatformServiceCollectionExtensions
         var feeds = new Extensions.Gallery.PackageFeedOptions { AllowHttp = builder.Environment.IsDevelopment() };
         builder.Configuration.GetSection(Extensions.Gallery.PackageFeedOptions.Section).Bind(feeds);
         services.AddDotFoundryExtensionGallery(feeds);
+        // Each environment's symbol feed: what is installed there, for developers to restore and debug against.
+        var symbolFeed = new Extensions.Symbols.SymbolFeedOptions();
+        builder.Configuration.GetSection(Extensions.Symbols.SymbolFeedOptions.Section).Bind(symbolFeed);
+        services.AddSingleton(symbolFeed);
+        services.AddScoped<Extensions.Symbols.SymbolFeed>();
+        services.AddTableSource<Platform.SymbolPackage, Platform.SymbolPackageSource>();
         services.AddTableSource<Company, Platform.CompanySource>();
         services.AddTableSource<Platform.PlatformCustomer, Platform.PlatformCustomerSource>();
         services.AddTableSource<Platform.PlatformEnvironment, Platform.PlatformEnvironmentSource>();

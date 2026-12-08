@@ -99,7 +99,7 @@ public static class EnvironmentAddress
             var first = rest.Split('/', 3)[1];
             if (Served.Contains(first, StringComparer.Ordinal))
                 http.Request.Path = new PathString(rest);
-            else if (HttpMethods.IsGet(http.Request.Method) && first is not ("api" or "files" or "embed"))
+            else if (HttpMethods.IsGet(http.Request.Method) && first is not ("api" or "files" or "embed" or "_feed"))
             {
                 var options = SessionEndpoints.CookieOptions(http);
                 var company = http.Request.Query["company"].ToString();

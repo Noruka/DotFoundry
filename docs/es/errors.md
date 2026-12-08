@@ -150,7 +150,9 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0380`–`DF0389` | Solidez (03/12/2026): bucles de suscriptores, errores no previstos, límites, jobs, API y copias; errores en tiempo de ejecución, abajo |
 | `DF0390`–`DF0399` | Inicio de sesión y dirección pública (03/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0400`–`DF0409` | Marca de la instancia (04/12/2026): errores en tiempo de ejecución, abajo |
-| `DF0410`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0410`–`DF0429` | Libre |
+| `DF0430`–`DF0439` | Depuración y feed de símbolos (08/12/2026): errores de ejecución, abajo |
+| `DF0440`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -237,6 +239,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
+| `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no hay cliente de API (`--client-id`/`DOTFOUNDRY_CLIENT_ID` y `DOTFOUNDRY_CLIENT_SECRET`), no se llega a la instancia o rechaza al cliente, o la carpeta del proyecto no existe |
 
 ## Seguridad de las extensiones (`DF0120`–`DF0129`)
 
@@ -426,6 +429,15 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | --- | --- | --- |
 | `DF0400` | `InvalidBranding` | Un icono que no es de Lucide, un color que no es `#rrggbb` o una dirección del icono de pestaña que no es ni un archivo del host (`/…`) ni `https` |
 | `DF0401` | `InvalidThemeVariables` | Las variables del tema no se pueden leer o tienen algo distinto de declaraciones `--nombre: valor` en bloques `:root` o `.dark` con valores simples (sin otros selectores, reglas ni `url(`) |
+
+## Depuración y feed de símbolos (`DF0430`–`DF0439`)
+
+`SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); ver [debugging.md](debugging.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0430` | `MissingSymbols` | Aviso en el informe de validación: un ensamblado del paquete no tiene símbolos (ni PDB incrustado ni un `.pdb` que le corresponda); el paquete sigue siendo válido |
+| `DF0431` | `FeedNotAllowed` | El cliente de API no puede usar el feed de símbolos del entorno: ninguno de sus roles puede abrir la página Symbol packages (403) |
 
 ## Añadir un código
 

@@ -235,6 +235,7 @@ Which document each change touches:
 | Authentication, permissions, API clients | [security.md](security.md) |
 | Licenses, organizations, seats, Dynasoft Hub (`DotFoundry.Hub`) | [licensing.md](licensing.md) |
 | NuGet extension galleries, SDK compatibility, updates | [galleries.md](galleries.md) |
+| Symbols in packages, the symbol feed, `dotnet dotfoundry symbols` | [debugging.md](debugging.md) |
 | Environment variables, Dockerfile, compose, production startup | [deployment.md](deployment.md) |
 | New UI texts or user messages (with their translation in `Translations/*.es.json`), languages or regions | [languages.md](languages.md) |
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |

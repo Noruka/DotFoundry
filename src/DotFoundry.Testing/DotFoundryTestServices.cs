@@ -66,6 +66,11 @@ public static class DotFoundryTestServices
         services.AddSingleton<DotFoundry.Runtime.Licensing.LicensingState>();
         services.AddSingleton(new DotFoundry.Runtime.Licensing.LicensingOptions());
         services.AddScoped<IAdminCenterAccess, AllowAllAdminCenterAccess>();
+        // Container per environment off and quotas off unless the test registers its own options first.
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, new DotFoundry.Runtime.Hosting.HostingOptions());
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, new DotFoundry.Runtime.Quotas.QuotaOptions());
+        services.AddSingleton<DotFoundry.Runtime.Quotas.QuotaState>();
+        services.AddScoped<DotFoundry.Runtime.Quotas.QuotaService>();
         services.AddScoped<CompanyService>();
         services.AddScoped<CompanyCopier>();
         services.AddScoped<CompanyJobs>();

@@ -10,6 +10,8 @@ public static class DotFoundryUiServiceCollectionExtensions
     public static IServiceCollection AddDotFoundryUi(this IServiceCollection services)
     {
         services.AddRazorComponents().AddInteractiveServerComponents();
+        // Forwards the environments that run in their own container (DotFoundry:Hosting).
+        services.AddDotFoundryEnvironmentGateway();
         // Blueprint texts in the user's language, with the platform translations; its guide requires registering this
         // before AddBlazorBlueprintComponents.
         services.AddScoped<IBbLocalizer, Services.DotFoundryBbLocalizer>();

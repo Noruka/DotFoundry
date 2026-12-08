@@ -43,11 +43,11 @@ public static class LicensingClaims
 public interface IEnvironmentMembership
 {
     /// <summary>Whether the identity can work in the environment.</summary>
-    bool IsMember(ClaimsPrincipal principal, EnvironmentRuntime environment);
+    bool IsMember(ClaimsPrincipal principal, IEnvironmentDescriptor environment);
 }
 
 /// <summary>Without an external provider: everyone is a member of every environment.</summary>
 public sealed class OpenMembership : IEnvironmentMembership
 {
-    public bool IsMember(ClaimsPrincipal principal, EnvironmentRuntime environment) => true;
+    public bool IsMember(ClaimsPrincipal principal, IEnvironmentDescriptor environment) => true;
 }

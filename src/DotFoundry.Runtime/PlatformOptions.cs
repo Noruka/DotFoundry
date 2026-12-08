@@ -79,6 +79,12 @@ public sealed class PlatformOptions
     /// <summary>Back up a production environment's database before upgrading an extension. The test kit turns it off.</summary>
     public bool BackupBeforeUpgrade { get; set; } = true;
 
+    /// <summary>
+    /// The environment this process serves alone, as its container (<c>DotFoundry:Hosting:Environment</c>); null on the
+    /// main instance. See <see cref="Hosting.HostingOptions"/>.
+    /// </summary>
+    public string? WorkerEnvironment { get; set; }
+
     /// <summary>Synchronize the PostgreSQL schema at startup.</summary>
     public bool SynchronizeSchemaOnStartup { get; set; } = true;
 

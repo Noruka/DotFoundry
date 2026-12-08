@@ -59,7 +59,7 @@ public sealed class PlatformAdminCenterAccess(OrganizationMembers members, Licen
 /// </summary>
 public sealed class OrganizationEnvironmentMembership(OrganizationMembers members, LicensingState state) : IEnvironmentMembership
 {
-    public bool IsMember(ClaimsPrincipal principal, EnvironmentRuntime environment)
+    public bool IsMember(ClaimsPrincipal principal, IEnvironmentDescriptor environment)
     {
         if (environment.IsControlPlane || principal.Identity?.IsAuthenticated != true || PlatformAdminCenterAccess.IsStaff(principal))
             return true;
@@ -74,7 +74,7 @@ public sealed class OrganizationEnvironmentMembership(OrganizationMembers member
     }
 
     /// <summary>An organization's client only gets into that organization's environments.</summary>
-    public static bool ClientFits(ClaimsPrincipal principal, EnvironmentRuntime environment)
+    public static bool ClientFits(ClaimsPrincipal principal, IEnvironmentDescriptor environment)
         => principal.FindFirst(DotFoundry.Runtime.Api.ApiService.OrganizationClaim)?.Value is not { Length: > 0 } organization
             || string.Equals(organization, environment.CustomerCode, StringComparison.OrdinalIgnoreCase);
 }

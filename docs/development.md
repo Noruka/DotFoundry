@@ -231,6 +231,7 @@ Which document each change touches:
 | System columns, system tables, synchronizer rules, physical names, keys | [data.md](data.md) |
 | Screens, navigation, action bar, panels, theme, Blueprint rules | [ui.md](ui.md) |
 | Environments, companies, control plane | [environments.md](environments.md) |
+| Container per environment, providers, tiers; organization quotas and plans | [hosting.md](hosting.md), [quotas.md](quotas.md) |
 | Admin center, organizations and their members, roles per organization or environment | [admin-center.md](admin-center.md) |
 | Authentication, permissions, API clients | [security.md](security.md) |
 | Licenses, organizations, seats, Dynasoft Hub (`DotFoundry.Hub`) | [licensing.md](licensing.md) |

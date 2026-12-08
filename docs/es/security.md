@@ -545,5 +545,6 @@ catálogo de extensiones cargadas, el límite de intentos por IP, los de las pá
 de sesión y la cola del registro de cambios viven en la memoria del proceso. Dos réplicas detrás de un balanceador no se
 avisan entre sí: instalar en una no cambia la otra y cada una cuenta sus propios límites. Un despliegue corta las sesiones
 abiertas (se reconectan solas). Escalar en horizontal necesitaría avisar del cambio de modelo entre procesos y llevar esos
-contadores a un almacén común.
+contadores a un almacén común. El [contenedor por entorno](hosting.md) no cambia esto: reparte los entornos entre procesos
+(uno por contenedor de entorno), y cada uno es una sola instancia del suyo.
 

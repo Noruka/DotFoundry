@@ -224,7 +224,7 @@
     private IReadOnlyList<Company> _companies = [];
 
     /// <summary>The environments the current user belongs to, for the user menu.</summary>
-    private IReadOnlyList<EnvironmentRuntime> _environments = [];
+    private IReadOnlyList<IEnvironmentDescriptor> _environments = [];
 
     private DateTimeOffset? _graceUntil;
 
@@ -294,7 +294,7 @@
         _watched.ModelReplaced += OnModelReplaced;
         _watched.CompaniesChanged += OnCompaniesChanged;
         _center = CenterAccess.Scope(User).IsAllowed;
-        _environments = [.. Registry.Environments.Where(e => Membership.IsMember(User.Principal, e))];
+        _environments = [.. Registry.All.Where(e => Membership.IsMember(User.Principal, e))];
         // Platform roles (in the session) plus the roles held in this environment or its organization.
         IReadOnlyList<string> scoped = Session.Current.IsControlPlane ? [] : Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<DotFoundry.Security.Services.RoleAssignments>(Services)?.RolesIn(User.UserId, Session.Current.CustomerCode, Session.Current.Name) ?? [];
         _roles = [.. User.Roles.Concat(scoped).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
@@ -318,7 +318,7 @@
     /// Another environment is another address: its home page, with a full reload (a circuit belongs to one
     /// environment).
     /// </summary>
-    private void SelectEnvironment(EnvironmentRuntime environment)
+    private void SelectEnvironment(IEnvironmentDescriptor environment)
         => Navigation.NavigateTo(EnvironmentAddress.Home(environment), forceLoad: true);
 
     private string ReturnUrl() => new Uri(Navigation.Uri).PathAndQuery;

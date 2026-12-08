@@ -38,6 +38,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 // Request language and region: user cookie, browser or DotFoundry:Culture.
 app.UseDotFoundryLocalization();
+// Environments in their own container are forwarded to it, and each environment's requests per minute are limited by
+// its plan when quotas are on; the rest go on here.
+app.UseDotFoundryEnvironmentGateway();
 // Tenant and environment in the URL: the prefix is recognized before routing; URLs without it are redirected below.
 app.UseDotFoundryEnvironmentAddress();
 app.UseDotFoundryEmbedding();

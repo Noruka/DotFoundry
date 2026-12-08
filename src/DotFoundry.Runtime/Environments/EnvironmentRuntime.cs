@@ -18,7 +18,7 @@ namespace DotFoundry.Runtime.Environments;
 /// (<see cref="IsControlPlane"/>) with its own tables. A scope's <c>DbContext</c>s come from here through
 /// <see cref="EnvironmentDbContextFactory"/>.
 /// </summary>
-public sealed class EnvironmentRuntime
+public sealed class EnvironmentRuntime : IEnvironmentDescriptor
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _initialized;
@@ -41,6 +41,10 @@ public sealed class EnvironmentRuntime
             _changeLog = scope.ServiceProvider.GetService<IChangeLogSink>();
             // Row locks and maximum lock wait.
             _locking = new LockingInterceptor(scope.ServiceProvider.GetService<PlatformOptions>()?.LockTimeout ?? TimeSpan.FromSeconds(10));
+            // With quotas on, an organization over its storage for longer than the grace period only reads and deletes.
+            if (!isControlPlane && scope.ServiceProvider.GetService<Quotas.QuotaState>() is { Enabled: true } quotas)
+                _readOnly = new Quotas.ReadOnlyInterceptor(quotas, customerCode,
+                    [typeof(ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly, .. scope.ServiceProvider.GetService<PlatformOptions>()?.SystemExtensions ?? []]);
         }
         Models = new MetadataModelProvider(MetadataCompiler.Compile(baseAssemblies));
         Services = ExtensionServiceProvider.Build(Models.Current, loggers, _time, _overrides);
@@ -52,6 +56,7 @@ public sealed class EnvironmentRuntime
     private readonly Action<IServiceCollection>? _overrides;
     private readonly IChangeLogSink? _changeLog;
     private readonly LockingInterceptor _locking;
+    private readonly Quotas.ReadOnlyInterceptor? _readOnly;
 
     /// <summary>The services registered by installed extensions (<c>IExtensionStartup</c>); replaced along with the model.</summary>
     public ExtensionServiceProvider Services { get; private set; }
@@ -154,11 +159,13 @@ public sealed class EnvironmentRuntime
     /// <summary>A <c>DbContext</c> on this environment's database, with the hooks interceptor of the requesting scope.</summary>
     public PlatformDbContext CreateContext(EntityHooksInterceptor interceptor, ICompanyContext? company = null)
     {
-        var options = new DbContextOptionsBuilder<PlatformDbContext>()
+        var builder = new DbContextOptionsBuilder<PlatformDbContext>()
             .UseNpgsql(ConnectionString)
             .ReplaceService<IModelCacheKeyFactory, FingerprintModelCacheKeyFactory>()
-            .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance)
-            .Options;
+            .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance);
+        if (_readOnly is not null)
+            builder.AddInterceptors(_readOnly);
+        var options = builder.Options;
         return new PlatformDbContext(options, Models, company)
         {
             FieldValidation = Extensibility.CodeFieldValidation.Instance,

@@ -74,6 +74,15 @@ filas y rechazan lo que no le toca con su ámbito (`scope.Require(organización)
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
 | `PlatformBrandingCard` | `/admin/branding` | Runtime |
+| `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (solo con cuotas activadas) | `/admin/plans` | Runtime |
+| `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (solo con contenedores o cuotas activados) | `/admin/environment-tiers` | Runtime |
+
+Con las [cuotas](quotas.md) activadas, la ficha de la organización tiene un grupo *Plan y consumo* (plan, almacenamiento
+usado y límite, solo lectura); solo el personal de la plataforma cambia el plan. Con un [proveedor de contenedores](hosting.md),
+la ficha del entorno tiene un grupo *Alojamiento* (en proceso o contenedor, siempre encendido, estado del
+contenedor) y el personal tiene las acciones *Mover a su propio contenedor* y *Mover a la instancia principal*. Con
+contenedores o cuotas activados, su grupo *Tamaño* tiene el nivel; un propietario puede elegir un nivel hasta el máximo
+de su plan.
 
 Las direcciones antiguas dentro de un entorno (`environments`, `platform-customers`, `platform-background-jobs`,
 `api-clients`, `admin`) llevan a su página del centro con recarga (`PageHost`, `PageRoutes.MovedTo`).

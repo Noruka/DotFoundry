@@ -544,4 +544,5 @@ catalog of loaded extensions, the per-IP attempt limit, those of public pages an
 tickets and the change log queue live in process memory. Two replicas behind a load balancer do not
 notify each other: installing on one does not change the other and each one counts its own limits. A deployment cuts open
 sessions (they reconnect on their own). Scaling horizontally would require notifying model changes between processes and moving those
-counters to a shared store.
+counters to a shared store. [Container per environment](hosting.md) does not change this: it splits environments
+across processes (one per environment container), each one a single instance of its own.

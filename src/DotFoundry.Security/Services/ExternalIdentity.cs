@@ -13,7 +13,7 @@ namespace DotFoundry.Security.Services;
 /// </summary>
 public sealed class ClaimEnvironmentMembership(LicensingState state) : IEnvironmentMembership
 {
-    public bool IsMember(ClaimsPrincipal principal, EnvironmentRuntime environment)
+    public bool IsMember(ClaimsPrincipal principal, IEnvironmentDescriptor environment)
     {
         if (environment.IsControlPlane || principal.Identity?.IsAuthenticated != true || PlatformAdminCenterAccess.IsStaff(principal))
             return true;

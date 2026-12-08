@@ -24,6 +24,7 @@ PDFsharp-MigraDoc stays on 6.2.x: from 6.5 it is AGPL-3.0).
 | Npgsql.EntityFrameworkCore.PostgreSQL | PostgreSQL provider | PostgreSQL |
 | BlazorBlueprint.Components (and its Lucide icons) | UI components | Apache-2.0 |
 | Z.Blazor.Diagrams | Diagram canvas | MIT |
+| Yarp.ReverseProxy | Forwarding requests to environment containers | MIT |
 | OpenIddict.AspNetCore, OpenIddict.EntityFrameworkCore | OpenID Connect server | Apache-2.0 |
 | Hangfire.Core, Hangfire.AspNetCore | Background jobs | LGPL-3.0 (or commercial) |
 | Hangfire.PostgreSql | Hangfire storage on PostgreSQL | LGPL-3.0 |

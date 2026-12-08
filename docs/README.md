@@ -23,6 +23,7 @@ All documentation is in English, with a Spanish translation in [`docs/es/`](es/)
 | Users, permissions, API clients | [Security](security.md) |
 | Self-host (Docker with Caddy, another proxy, no Docker), backups and updates | [Self-hosting](self-hosting.md) |
 | Deploy on Coolify and see all environment variables | [Deployment](deployment.md) |
+| Run environments in their own container (Docker) and limit organizations with plans | [Container per environment](hosting.md) and [Organization quotas](quotas.md) |
 | Install extensions from nuget.org or a private feed (Azure DevOps) | [Extension galleries](galleries.md) |
 | Extension licenses, organizations and Dynasoft Hub | [Licensing and Dynasoft Hub](licensing.md) |
 | Understand a `DFxxxx` error | [Error codes](errors.md) |
@@ -68,6 +69,10 @@ All documentation is in English, with a Spanish translation in [`docs/es/`](es/)
   environment gallery with versions and SDK compatibility, installation and updates.
 - **[licensing.md](licensing.md)**: extension licenses (`IEntitlements`, `LicenseProduct`), daily heartbeat,
   grace period, organizations and seats, `Local`/`Hub` identity modes and the optional `DotFoundry.Hub` project.
+- **[hosting.md](hosting.md)**: optional container per environment: main instance and environment containers, YARP
+  routing, the Docker provider, tiers, sleeping and waking, and moving environments.
+- **[quotas.md](quotas.md)**: optional organization quotas: plans, environment counts, storage with grace period and
+  read-only, tiers and requests per minute.
 - **[security.md](security.md)**: Identity, OpenIddict (M2M only), RBAC in the style of *permission sets*, where it is enforced.
 - **[self-hosting.md](self-hosting.md)**: self-hosting an instance with Docker Compose and Caddy (or with another proxy, or
   without Docker), what to back up, how to update and what the MPL-2.0 license requires.

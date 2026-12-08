@@ -78,6 +78,8 @@ The rest is already set by `docker-compose.yml` and the `Dockerfile`; set them i
 | `Hub__Credential__ClientId`, `Hub__Credential__ClientSecret` | (empty) | With `Hub` mode: the service account of the base product (role `product-service`). The secret, as a Coolify secret variable |
 | `Hub__Webhooks__Secret` | (empty) | With `Hub` mode: the signing secret of the notifications (`/hub/webhooks`). Secret variable |
 | `DotFoundry__Hub__ClientSecret`, `DotFoundry__Hub__WebApplication` | (empty), `DotFoundry Web` | With `Hub` mode: the secret of the web application registered by hand in the Hub (secret variable) and its name; the platform asks the Hub for the client id by that name |
+| `DotFoundry__Hosting__Provider`, `__NewEnvironments`, `__IdleMinutes`, `__Docker__*` | `None`, `InProcess`, `30` | Optional container per environment (`deploy/docker-compose.containers.yml` sets them with a Docker socket proxy). See [hosting.md](hosting.md) |
+| `DotFoundry__Quotas__Enabled`, `__DefaultPlan`, `__GraceDays`, `__MeasureEveryMinutes` | `false`, empty, `7`, `60` | Optional organization quotas: plans in the Admin center, environment counts, storage, tiers and requests per minute. See [quotas.md](quotas.md) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | (no value) | Optional: OpenTelemetry collector for traces and metrics |
 | `SERVICE_FQDN_WEB_8080` | (filled in by Coolify) | Domain of the `web` service (`erp.example.com`). Outside Coolify it does nothing |
 | `DOTFOUNDRY_HUB` | `true` | Image build argument: `false` compiles the host without the optional Dynasoft Hub integration (`-p:DotFoundryHub=false`). With `true` it does nothing as long as the identity mode is not `Hub` |
@@ -148,6 +150,14 @@ Copying an environment from the *Environments* page also copies its prefix (on S
 empties it. A daily cleanup (Hangfire recurring job `dotfoundry:storage-cleanup`, 03:00 UTC) deletes objects without a row and
 files no row references anymore. Switching from `Local` to `S3` does not move existing files: you have to copy them to
 the bucket with the same key (for example with `mc mirror /app/files <alias>/<bucket>`).
+
+## Environments in their own container on Coolify
+
+Optional ([hosting.md](hosting.md)). Coolify reads a single compose file: copy the `docker-proxy` service and the `web`
+variables of `deploy/docker-compose.containers.yml` into the resource's compose (or point the resource to a file that has
+both) and redeploy. The `dotfoundry-env-*` containers join the resource's network but Coolify does not manage them: they
+are recreated on their own when a deployment brings a new image, and if you delete the resource you remove them by hand
+(`docker rm -f $(docker ps -aq --filter label=dotfoundry.environment)`).
 
 ## Building the image by hand
 

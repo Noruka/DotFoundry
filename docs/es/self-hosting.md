@@ -146,6 +146,9 @@ saltar varias.
   [deployment.md](deployment.md#variables-de-entorno) e [ui.md](ui.md)). El personal de la plataforma también puede
   cambiarlos, y los colores del tema, en la página *Branding* del Admin center sin volver a desplegar
   ([ui.md](ui.md#marca-desde-el-admin-center)).
+- **Vender entornos.** Para ejecutar entornos en su propio contenedor y limitar lo que usa cada organización, añade
+  `deploy/docker-compose.containers.yml` al comando de compose y activa las cuotas si las necesitas
+  ([hosting.md](hosting.md), [quotas.md](quotas.md)). Ambas cosas están desactivadas por defecto.
 
 ## Licencia: qué te pide la MPL-2.0
 

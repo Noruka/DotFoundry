@@ -18,6 +18,9 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
+        // An environment's container shares the security schema with the main instance, which migrates and seeds it.
+        if (scope.ServiceProvider.GetService<DotFoundry.Runtime.PlatformOptions>()?.WorkerEnvironment is not null)
+            return;
         var db = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
         await db.Database.MigrateAsync(cancellationToken);
         await SeedAsync(scope.ServiceProvider, options.Value.Admin, logger, cancellationToken);

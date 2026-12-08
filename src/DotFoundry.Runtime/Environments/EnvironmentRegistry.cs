@@ -92,7 +92,11 @@ public sealed class EnvironmentRegistry : IDisposable
         return _environments.GetValueOrDefault(name);
     }
 
-    /// <summary>At startup: prepares the control plane and loads the active environments (one that fails is recorded and skipped).</summary>
+    /// <summary>
+    /// At startup: prepares the control plane and loads the active environments this process serves (one that fails is
+    /// recorded and skipped). The others are remembered as <see cref="Remote"/>: on the main instance, those that run in a
+    /// container; on an environment's container, every environment but its own.
+    /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
         await ControlPlane.InitializeAsync(_scopes, cancellationToken);
@@ -108,14 +112,16 @@ public sealed class EnvironmentRegistry : IDisposable
         {
             _logger.LogWarning(ex, "CONNECT on the control plane database could not be revoked from PUBLIC: environment roles may connect to it. ({Code})", ExtensionSecurityErrors.EnvironmentRoleFailed);
         }
-        List<TenantEnvironment> active;
-        await using (var scope = ControlPlane.CreateScope(_scopes))
-        await using (var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync(cancellationToken))
-        {
-            active = await context.Set<TenantEnvironment>().AsNoTracking().Where(e => e.State == EnvironmentState.Active).OrderBy(e => e.Name).ToListAsync(cancellationToken);
-        }
+        var active = await ActiveRowsAsync(cancellationToken);
+        if (WorkerEnvironment is { } own && !active.Any(e => string.Equals(e.Name, own, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"Environment '{own}' does not exist or is not active, so this container has nothing to serve. ({Hosting.HostingErrors.WorkerConfiguration})");
         foreach (var environment in active)
         {
+            if (!ServedHere(environment))
+            {
+                _remote[environment.Name] = RemoteEnvironment.From(environment);
+                continue;
+            }
             try
             {
                 await RegisterAsync(environment, cancellationToken);
@@ -126,10 +132,68 @@ public sealed class EnvironmentRegistry : IDisposable
                 // start and the admin center shows the reason.
                 _failures[environment.Name] = ex.GetBaseException().Message;
                 _logger.LogError(ex, "Environment {Environment} could not be loaded and is skipped.", environment.Name);
+                if (WorkerEnvironment is not null) throw;
             }
         }
-        _logger.LogInformation("{Count} environment(s) loaded: {Names}.", _environments.Count, string.Join(", ", _environments.Keys.Order()));
+        _logger.LogInformation("{Count} environment(s) loaded: {Names}. {Remote} served elsewhere.", _environments.Count, string.Join(", ", _environments.Keys.Order()), _remote.Count);
     }
+
+    /// <summary>
+    /// Reads again which active environments are served by another process (an environment moved to a container, created or
+    /// deleted elsewhere). The main instance calls it after each change; an environment's container, every minute.
+    /// </summary>
+    public async Task RefreshRemoteAsync(CancellationToken cancellationToken = default)
+    {
+        var active = await ActiveRowsAsync(cancellationToken);
+        var remote = active.Where(e => !ServedHere(e) && !_environments.ContainsKey(e.Name)).ToDictionary(e => e.Name, RemoteEnvironment.From, StringComparer.OrdinalIgnoreCase);
+        foreach (var name in _remote.Keys.Where(n => !remote.ContainsKey(n)))
+            _remote.TryRemove(name, out _);
+        foreach (var (name, environment) in remote)
+            _remote[name] = environment;
+    }
+
+    private async Task<List<TenantEnvironment>> ActiveRowsAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = ControlPlane.CreateScope(_scopes);
+        await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync(cancellationToken);
+        _tiers = await context.Set<EnvironmentTier>().AsNoTracking().ToDictionaryAsync(t => t.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        return await context.Set<TenantEnvironment>().AsNoTracking().Where(e => e.State == EnvironmentState.Active).OrderBy(e => e.Name).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether this process loads the environment: an environment's container only its own; the main instance those that do
+    /// not run in a container.
+    /// </summary>
+    public bool ServedHere(TenantEnvironment environment)
+        => WorkerEnvironment is { } own
+            ? string.Equals(environment.Name, own, StringComparison.OrdinalIgnoreCase)
+            : environment.Hosting == EnvironmentHosting.InProcess;
+
+    /// <summary>The environment this process is the container of, or null on the main instance.</summary>
+    public string? WorkerEnvironment => string.IsNullOrWhiteSpace(_options.WorkerEnvironment) ? null : _options.WorkerEnvironment;
+
+    private readonly ConcurrentDictionary<string, RemoteEnvironment> _remote = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, EnvironmentTier> _tiers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The active environments another process serves, ordered by name.</summary>
+    public IReadOnlyList<RemoteEnvironment> Remote => [.. _remote.Values.OrderBy(e => e.Name, StringComparer.Ordinal)];
+
+    /// <summary>An active environment served by another process, or null.</summary>
+    public RemoteEnvironment? FindRemote(string? name) => string.IsNullOrEmpty(name) ? null : _remote.GetValueOrDefault(name);
+
+    /// <summary>Records that an environment is served by another process (it was moved to a container) and unloads it here.</summary>
+    public void SetRemote(TenantEnvironment environment)
+    {
+        Remove(environment.Name);
+        _remote[environment.Name] = RemoteEnvironment.From(environment);
+    }
+
+    /// <summary>An environment by name wherever it is served (including the control plane), or null.</summary>
+    public IEnvironmentDescriptor? Describe(string? name) => (IEnvironmentDescriptor?)Find(name) ?? FindRemote(name);
+
+    /// <summary>Every active customer environment, loaded here or not, ordered by name: the environment menus list these.</summary>
+    public IReadOnlyList<IEnvironmentDescriptor> All
+        => [.. _environments.Values.Cast<IEnvironmentDescriptor>().Concat(_remote.Values).OrderBy(e => e.Name, StringComparer.Ordinal)];
 
     private readonly ConcurrentDictionary<string, string> _failures = new(StringComparer.OrdinalIgnoreCase);
 
@@ -163,7 +227,8 @@ public sealed class EnvironmentRegistry : IDisposable
     {
         var connectionString = _environments.ContainsKey(environment.Name) ? null : await ConnectionStringForAsync(environment, cancellationToken);
         var runtime = _environments.GetOrAdd(environment.Name, name => new EnvironmentRuntime(name, environment.Type, environment.CustomerCode,
-            connectionString ?? ConnectionStringFor(environment.DatabaseName), isControlPlane: false, _environmentAssemblies, _scopes, _loggers));
+            connectionString ?? ConnectionStringFor(environment.DatabaseName, maxPoolSize: TierPoolSize(environment.TierCode)), isControlPlane: false, _environmentAssemblies, _scopes, _loggers));
+        _remote.TryRemove(environment.Name, out _);
         runtime.TimeZone = environment.TimeZone;
         try
         {
@@ -181,6 +246,7 @@ public sealed class EnvironmentRegistry : IDisposable
     /// <summary>Removes an environment from sessions (before dropping its database) and closes its pooled connections.</summary>
     public void Remove(string name)
     {
+        _remote.TryRemove(name, out _);
         if (_environments.TryRemove(name, out var runtime))
             NpgsqlConnection.ClearPool(new NpgsqlConnection(runtime.ConnectionString));
     }
@@ -191,7 +257,7 @@ public sealed class EnvironmentRegistry : IDisposable
     /// <see cref="PlatformOptions.EnvironmentMaxPoolSize"/> (with Npgsql's default of 100, two busy environments already
     /// exhausted PostgreSQL's 100 connections).
     /// </summary>
-    public string ConnectionStringFor(string databaseName, string? role = null, string? password = null)
+    public string ConnectionStringFor(string databaseName, string? role = null, string? password = null, int? maxPoolSize = null)
     {
         var builder = new NpgsqlConnectionStringBuilder(ControlConnectionString) { Database = databaseName };
         if (role is not null)
@@ -199,7 +265,9 @@ public sealed class EnvironmentRegistry : IDisposable
             builder.Username = role;
             builder.Password = password;
         }
-        if (!new NpgsqlConnectionStringBuilder(ControlConnectionString).ContainsKey("Maximum Pool Size"))
+        if (maxPoolSize is > 0)
+            builder.MaxPoolSize = maxPoolSize.Value;
+        else if (!new NpgsqlConnectionStringBuilder(ControlConnectionString).ContainsKey("Maximum Pool Size"))
             builder.MaxPoolSize = _options.EnvironmentMaxPoolSize;
         return builder.ConnectionString;
     }
@@ -221,13 +289,13 @@ public sealed class EnvironmentRegistry : IDisposable
             if (!stored && _passwords is not null)
                 await SavePasswordAsync(environment.Name, _passwords.Protect(password), cancellationToken);
             _roleFailures.TryRemove(environment.Name, out _);
-            return ConnectionStringFor(environment.DatabaseName, environment.DatabaseName, password);
+            return ConnectionStringFor(environment.DatabaseName, environment.DatabaseName, password, TierPoolSize(environment.TierCode));
         }
         catch (PostgresException ex)
         {
             _roleFailures[environment.Name] = ex.MessageText;
             _logger.LogError(ex, "Environment {Environment} could not get its own database role and uses the platform connection. ({Code})", environment.Name, ExtensionSecurityErrors.EnvironmentRoleFailed);
-            return ConnectionStringFor(environment.DatabaseName);
+            return ConnectionStringFor(environment.DatabaseName, maxPoolSize: TierPoolSize(environment.TierCode));
         }
     }
 
@@ -251,4 +319,8 @@ public sealed class EnvironmentRegistry : IDisposable
         await context.Set<TenantEnvironment>().Where(e => e.Name == name)
             .ExecuteUpdateAsync(set => set.SetProperty(e => e.DatabasePassword, protectedPassword), cancellationToken);
     }
+
+    /// <summary>The connections of the environment's tier, if it has one with a limit.</summary>
+    private int? TierPoolSize(string? tierCode)
+        => tierCode is not null && _tiers.GetValueOrDefault(tierCode) is { MaxConnections: > 0 } tier ? tier.MaxConnections : null;
 }

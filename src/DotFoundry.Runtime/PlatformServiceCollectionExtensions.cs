@@ -41,9 +41,14 @@ public static class PlatformServiceCollectionExtensions
             options.LockTimeout = lockTimeout;
         if (TimeSpan.TryParse(builder.Configuration["DotFoundry:Dialogs:Timeout"], System.Globalization.CultureInfo.InvariantCulture, out var dialogTimeout) && dialogTimeout > TimeSpan.Zero)
             options.DialogTimeout = dialogTimeout;
+        // Container per environment: a process started with DotFoundry:Hosting:Environment serves only that environment.
+        var hosting = new Hosting.HostingOptions();
+        builder.Configuration.GetSection(Hosting.HostingOptions.Section).Bind(hosting);
+        options.WorkerEnvironment = hosting.IsWorker ? hosting.Environment!.Trim() : null;
         configure(options);
         var services = builder.Services;
         services.AddSingleton(options);
+        services.AddSingleton(hosting);
 
         var connectionString = builder.Configuration.GetConnectionString(options.ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{options.ConnectionStringName}' is missing.");
@@ -187,17 +192,59 @@ public static class PlatformServiceCollectionExtensions
         services.AddScoped<Security.ScopeIdentity>();
         services.TryAddScoped<Security.IUserImpersonation, Security.NoUserImpersonation>();
 
-        // Hangfire keeps its queues in the control plane; each job receives the environment it works on.
+        // Organization quotas (DotFoundry:Quotas), off by default. The state also holds the environment tiers.
+        var quotas = new Quotas.QuotaOptions();
+        builder.Configuration.GetSection(Quotas.QuotaOptions.Section).Bind(quotas);
+        services.AddSingleton(quotas);
+        services.AddSingleton<Quotas.QuotaState>();
+        services.AddScoped<Quotas.QuotaService>();
+        services.AddTableSource<Platform.PlatformQuotaPlan, Platform.PlatformQuotaPlanSource>();
+        services.AddTableSource<Platform.PlatformEnvironmentTier, Platform.PlatformEnvironmentTierSource>();
+        // The main instance starts, routes to and stops the containers of the environments that run in one.
+        if (hosting.CanStartContainers)
+        {
+            services.AddHttpClient(nameof(Hosting.ContainerEnvironments));
+            services.AddSingleton<Hosting.IEnvironmentContainers>(provider => hosting.Provider switch
+            {
+                Hosting.ContainerProvider.Docker => ActivatorUtilities.CreateInstance<Hosting.DockerEnvironmentContainers>(provider),
+                _ => throw new InvalidOperationException($"Unknown container provider {hosting.Provider}."),
+            });
+            services.AddSingleton<Hosting.ContainerEnvironments>();
+        }
+
+        // Hangfire keeps its queues in the control plane and each job receives the environment it works on. An environment's
+        // container keeps them in its own database and does not run the provisioning queue, which belongs to the main instance.
+        var jobStorage = connectionString;
+        if (hosting.IsWorker)
+        {
+            if (string.IsNullOrWhiteSpace(hosting.Database))
+                throw new InvalidOperationException($"DotFoundry:Hosting:Database is required with DotFoundry:Hosting:Environment. ({Hosting.HostingErrors.WorkerConfiguration})");
+            jobStorage = new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { Database = hosting.Database.Trim() }.ConnectionString;
+        }
         services.AddHangfire(hangfire => hangfire
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(connectionString), new PostgreSqlStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
+            .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(jobStorage), new PostgreSqlStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
         if (options.RunJobServer)
-            services.AddHangfireServer(server => server.Queues = ["default", ExtensionValidationJob.Queue, EnvironmentJobs.Queue, ExtensionJobRunner.Queue, Reports.ReportJobs.Queue]);
+            services.AddHangfireServer(server =>
+            {
+                server.Queues = hosting.IsWorker
+                    ? ["default", ExtensionValidationJob.Queue, ExtensionJobRunner.Queue, Reports.ReportJobs.Queue]
+                    : ["default", ExtensionValidationJob.Queue, EnvironmentJobs.Queue, ExtensionJobRunner.Queue, Reports.ReportJobs.Queue];
+                if (hosting.ParallelJobs > 0)
+                    server.WorkerCount = hosting.ParallelJobs;
+            });
 
         if (options.SynchronizeSchemaOnStartup)
+        {
             services.AddHostedService<EnvironmentsOnStartup>();
+            services.AddHostedService<Quotas.QuotaRefresher>();
+            if (hosting.CanStartContainers)
+                services.AddHostedService<Hosting.ContainerSleeper>();
+            if (hosting.IsWorker)
+                services.AddHostedService<Hosting.RemoteEnvironmentsRefresher>();
+        }
 
         return builder;
     }
@@ -222,12 +269,15 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await registry.StartAsync(cancellationToken);
-        await provisioner.EnsureDefaultEnvironmentAsync(cancellationToken);
+        var worker = registry.WorkerEnvironment is not null;
+        if (!worker)
+            await provisioner.EnsureDefaultEnvironmentAsync(cancellationToken);
         // Daily cleanup of every environment's file storage, at night (UTC).
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Storage.StorageCleanup>(Storage.StorageCleanup.RecurringJobId, "default",
             cleanup => cleanup.RunAsync(CancellationToken.None), Cron.Daily(3), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         // Deleted environments and production backups are purged after the retention period.
-        services.GetService<IRecurringJobManager>()?.AddOrUpdate<EnvironmentSnapshots>(EnvironmentSnapshots.RecurringJobId, EnvironmentJobs.Queue,
+        if (!worker)
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate<EnvironmentSnapshots>(EnvironmentSnapshots.RecurringJobId, EnvironmentJobs.Queue,
             snapshots => snapshots.PurgeAsync(CancellationToken.None), Cron.Daily(4), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<ChangeLog.ChangeLogRetention>(ChangeLog.ChangeLogRetention.RecurringJobId, "default",
             retention => retention.RunAsync(CancellationToken.None), Cron.Daily(2), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
@@ -239,12 +289,22 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<JobQueue.JobQueueLogRetention>(JobQueue.JobQueueLogRetention.RecurringJobId, "default",
             retention => retention.RunAsync(CancellationToken.None), Cron.Daily(2), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         Extensibility.LegacyRecurringJobs.Remove(services);
-        // Daily license check, followed by deleting the environments whose grace period has ended.
+        // Daily license check, followed by deleting the environments whose grace period has ended; and the organizations'
+        // storage measurement. Both belong to the main instance.
         var licensing = services.GetRequiredService<Licensing.LicensingOptions>();
-        services.GetService<IRecurringJobManager>()?.AddOrUpdate<Licensing.LicenseHeartbeat>(Licensing.LicenseHeartbeat.RecurringJobId, EnvironmentJobs.Queue,
-            heartbeat => heartbeat.CheckAllAsync(CancellationToken.None), Cron.Daily(licensing.CheckHourUtc), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-        services.GetService<IRecurringJobManager>()?.AddOrUpdate<Licensing.LicenseHeartbeat>(Licensing.LicenseHeartbeat.GraceJobId, EnvironmentJobs.Queue,
-            heartbeat => heartbeat.SweepGraceAsync(CancellationToken.None), Cron.Daily((licensing.CheckHourUtc + 1) % 24), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        if (!worker)
+        {
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate<Licensing.LicenseHeartbeat>(Licensing.LicenseHeartbeat.RecurringJobId, EnvironmentJobs.Queue,
+                heartbeat => heartbeat.CheckAllAsync(CancellationToken.None), Cron.Daily(licensing.CheckHourUtc), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate<Licensing.LicenseHeartbeat>(Licensing.LicenseHeartbeat.GraceJobId, EnvironmentJobs.Queue,
+                heartbeat => heartbeat.SweepGraceAsync(CancellationToken.None), Cron.Daily((licensing.CheckHourUtc + 1) % 24), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+            var quotas = services.GetRequiredService<Quotas.QuotaOptions>();
+            if (quotas.Enabled)
+                services.GetService<IRecurringJobManager>()?.AddOrUpdate<Quotas.QuotaService>(Quotas.QuotaService.RecurringJobId, EnvironmentJobs.Queue,
+                    quota => quota.MeasureAsync(CancellationToken.None), MeasureCron(quotas.MeasureEveryMinutes), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+            else
+                services.GetService<IRecurringJobManager>()?.RemoveIfExists(Quotas.QuotaService.RecurringJobId);
+        }
         // Update checks for installed extensions, in each environment's galleries.
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Extensions.Gallery.GalleryUpdateJob>(Extensions.Gallery.GalleryUpdateJob.RecurringJobId, "default",
             job => job.CheckAllAsync(CancellationToken.None), Cron.Daily(Math.Clamp(services.GetRequiredService<Extensions.Gallery.PackageFeedOptions>().UpdateCheckHourUtc, 0, 23)),
@@ -252,4 +312,7 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Every N minutes, as a cron expression: hourly for 60 or more.</summary>
+    internal static string MeasureCron(int minutes) => minutes is > 0 and < 60 ? $"*/{minutes} * * * *" : Cron.Hourly();
 }

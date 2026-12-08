@@ -177,6 +177,11 @@ console error or 4xx/5xx response.
   to it; the *default* organization's card shows its environments and members; a new owner is added from *Members*
   (creating their user) and, signed in as that owner, has the *Superuser* role in `default/production`, sees only their
   organization, and has no "New" or *Platform users* (leaves the user).
+- `quotas.mjs` (with the host started with `DotFoundry__Quotas__Enabled=true`, does not need the samples): the *Plans*
+  and *Environment tiers* sections appear; tier `e2e-small` and plan `e2e-plan` are created from their cards; after
+  *Measure usage now* the *default* organization gets the plan and shows its storage used; the environment card offers
+  the tier in its *Size* group and has no *Hosting* group without a container provider (leaves the tier, the plan and
+  the assignment).
 - `oidc.mjs` (with the host started in Oidc mode against the fake provider `oidc-provider.mjs`, which the script starts
   on port 5599; the variables are in its header): Oidc identity mode. Without a session the app goes straight to the
   provider with PKCE S256; the development administrator is linked by verified email; the *Platform users* card shows
@@ -270,6 +275,7 @@ npm run enums   # extensible enums (with Fabrikam installed): "Fleet review" on 
 npm run lifecycle   # metadata pages and page inspection (Ctrl+Alt+F1); needs customer C001
 npm run addresses   # tenant and environment in the URL, and public pages (with the samples)
 npm run columns   # list column widths, scroll and resize (with Northwind CRM); leaves the accounts list unpersonalized
+npm run quotas   # with DotFoundry__Quotas__Enabled=true: plans, tiers and organization usage; leaves e2e-plan and e2e-small
 ```
 
 Screenshots go to `OUT` (default `out/`, ignored by git).

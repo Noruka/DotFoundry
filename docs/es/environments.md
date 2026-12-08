@@ -46,6 +46,10 @@ trabaja. Las organizaciones y sus entornos se crean, copian y borran en el [cent
 - **Conexiones**: cada entorno tiene su grupo de conexiones con como mucho `PlatformOptions.EnvironmentMaxPoolSize` (20,
   `DotFoundry__EnvironmentMaxPoolSize`) si la cadena de conexión no fija `Maximum Pool Size` (03/12/2026, informe de
   solidez: con el valor de Npgsql, 100, dos entornos ocupados agotaban las conexiones de PostgreSQL).
+- **Dónde se ejecuta** (08/12/2026): todos los entornos se ejecutan en este proceso salvo que se configuren para ir en su
+  propio contenedor (`environment.hosting`, [Contenedor por entorno](hosting.md)). El registro lo guarda entonces como
+  entorno *remoto* (`EnvironmentRegistry.Remote`, `Describe`, `All`): los menús y las direcciones lo siguen listando y sus
+  peticiones se reenvían. `environment.tier_code` y `always_on` fijan su tamaño y si su contenedor duerme.
 - **Entornos que no cargan**: si un entorno activo falla al arrancar (su base no responde, un cambio de esquema rechazado,
   el código de una extensión), se salta y el resto arranca. `EnvironmentRegistry.FailedEnvironments` guarda el motivo: la
   lista *Environments* del centro de administración lo enseña en el estado y `/health` queda en `Degraded`.

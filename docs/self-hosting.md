@@ -146,6 +146,9 @@ skipping several versions.
   [deployment.md](deployment.md#environment-variables) and [ui.md](ui.md)). Platform staff can also change them, and the
   theme colors, in the Admin center *Branding* page without redeploying
   ([ui.md](ui.md#branding-from-the-admin-center)).
+- **Selling environments.** To run environments in their own container and limit what each organization uses, add
+  `deploy/docker-compose.containers.yml` to the compose command and turn on quotas if you need them
+  ([hosting.md](hosting.md), [quotas.md](quotas.md)). Both are off by default.
 
 ## License: what the MPL-2.0 asks of you
 

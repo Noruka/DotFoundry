@@ -124,7 +124,8 @@ What is published on NuGet, all with the `DotFoundryVersion` version from `Direc
 
 By default no project is packed (`IsPackable=false` in `Directory.Build.props`); a project that wants it asks for it in its
 `.csproj`. The common metadata (authors, copyright, license, repository, Source Link, icon `packaging/icon.png`,
-tags, `.snupkg` symbols) is set by `Directory.Build.targets` on every package whose id starts with `DotFoundry.`, and the
+tags) is set by `Directory.Build.targets` on every package whose id starts with `DotFoundry.`; there is no separate
+`.snupkg`, because every assembly carries its PDB embedded (`Directory.Build.props`). The
 README of each one is `packaging/readmes/<id>.md`: a new package needs its own or `dotnet pack` fails. The samples
 carry MIT-0 and the repository. The `.csproj` only sets `PackageId`, `Description` and `IsPackable`.
 

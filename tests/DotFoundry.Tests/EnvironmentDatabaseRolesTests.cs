@@ -175,12 +175,25 @@ public class EnvironmentDatabaseRolesTests(PostgresFixture pg) : IClassFixture<P
     /// <summary>The database and every table, view and sequence outside the system schemas belong to the environment's role.</summary>
     private static async Task AssertOwnsEverythingAsync(string adminConnection, string database)
     {
-        await using var connection = await OpenAsync(new NpgsqlConnectionStringBuilder(adminConnection) { Database = database, Pooling = false }.ConnectionString);
-        Assert.Equal(database, await ScalarAsync<string>(connection, "select pg_get_userbyid(datdba) from pg_database where datname = current_database()"));
-        var tables = await ScalarAsync<long>(connection, "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname not like 'pg\\_%' and n.nspname <> 'information_schema' and c.relkind in ('r', 'v', 'S')");
-        Assert.True(tables > 0);
-        var foreign = await ScalarAsync<long>(connection, $"select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname not like 'pg\\_%' and n.nspname <> 'information_schema' and c.relkind in ('r', 'v', 'S') and pg_get_userbyid(c.relowner) <> '{database}'");
-        Assert.Equal(0, foreign);
+        await using (var connection = await OpenAsync(new NpgsqlConnectionStringBuilder(adminConnection) { Database = database, Pooling = false }.ConnectionString))
+        {
+            Assert.Equal(database, await ScalarAsync<string>(connection, "select pg_get_userbyid(datdba) from pg_database where datname = current_database()"));
+            var tables = await ScalarAsync<long>(connection, "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname not like 'pg\\_%' and n.nspname <> 'information_schema' and c.relkind in ('r', 'v', 'S')");
+            Assert.True(tables > 0);
+            var foreign = await ScalarAsync<long>(connection, $"select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname not like 'pg\\_%' and n.nspname <> 'information_schema' and c.relkind in ('r', 'v', 'S') and pg_get_userbyid(c.relowner) <> '{database}'");
+            Assert.Equal(0, foreign);
+        }
+        // A closed connection's backend exits shortly after; until then a platform user that is not a superuser cannot
+        // terminate this superuser session, and a backup of the database would fail.
+        await using var admin = await OpenAsync(adminConnection);
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            await using var cmd = new NpgsqlCommand("select count(*) from pg_stat_activity where datname = @name and usename = current_user", admin);
+            cmd.Parameters.AddWithValue("name", database);
+            if ((long)(await cmd.ExecuteScalarAsync())! == 0)
+                return;
+            await Task.Delay(50);
+        }
     }
 
     private static async Task<NpgsqlConnection> OpenAsync(string connectionString)

@@ -850,5 +850,14 @@
   "'{0}' is not a Lucide icon. Look up the name at lucide.dev/icons.": "'{0}' no es un icono Lucide. Busca el nombre en lucide.dev/icons.",
   "Write the address of a file in the host (starting with /) or a full https address.": "Escribe la dirección de un archivo en el host (empezando por /) o una dirección https completa.",
   "'{0}' is not a color in #rrggbb format.": "'{0}' no es un color en formato #rrggbb.",
-  "To change any other color or the fonts: paste theme variables as :root { --name: value; } and .dark { … } blocks, the format of shadcn/ui theme generators. They apply after the primary color.": "Para cambiar cualquier otro color o las fuentes: pega variables del tema en bloques :root { --nombre: valor; } y .dark { … }, el formato de los generadores de temas de shadcn/ui. Se aplican después del color principal."
+  "To change any other color or the fonts: paste theme variables as :root { --name: value; } and .dark { … } blocks, the format of shadcn/ui theme generators. They apply after the primary color.": "Para cambiar cualquier otro color o las fuentes: pega variables del tema en bloques :root { --nombre: valor; } y .dark { … }, el formato de los generadores de temas de shadcn/ui. Se aplican después del color principal.",
+  "Symbol Package": "Paquete de símbolos",
+  "Symbol packages": "Paquetes de símbolos",
+  "Package": "Paquete",
+  "Kind": "Tipo",
+  "Has symbols": "Tiene símbolos",
+  "Platform": "Plataforma",
+  "Feed address": "Dirección del feed",
+  "Shows the address of this environment's NuGet feed and how to use it from an extension project.": "Muestra la dirección del feed NuGet de este entorno y cómo usarlo desde un proyecto de extensión.",
+  "Feed address: {0}. Sign in with an API client allowed to open this page: user name = its client id, password = its secret. In an extension project, run: dotnet dotfoundry symbols {1}": "Dirección del feed: {0}. Entra con un cliente de API que pueda abrir esta página: usuario = su id de cliente, contraseña = su secreto. En un proyecto de extensión, ejecuta: dotnet dotfoundry symbols {1}"
 }

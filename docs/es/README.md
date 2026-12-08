@@ -25,6 +25,7 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
 | Montar tu propia instancia (Docker con Caddy, otro proxy, sin Docker), copias y actualizaciones | [Montar tu propia instancia](self-hosting.md) |
 | Desplegar en Coolify y ver todas las variables de entorno | [Despliegue](deployment.md) |
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
+| Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos) | [Depurar extensiones](debugging.md) |
 | Licencias de las extensiones, organizaciones y Dynasoft Hub | [Licencias y Dynasoft Hub](licensing.md) |
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
@@ -67,6 +68,8 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
   los miembros en modo Local y Hub.
 - **[galleries.md](galleries.md)**: galerías NuGet de extensiones (nuget.org y privadas con credenciales cifradas), galería del
   entorno con versiones y compatibilidad con el SDK, instalación y actualizaciones.
+- **[debugging.md](debugging.md)**: símbolos (PDB) en los paquetes de extensión, el feed de símbolos de cada entorno y
+  `dotnet dotfoundry symbols`.
 - **[licensing.md](licensing.md)**: licencias de las extensiones (`IEntitlements`, `LicenseProduct`), latido diario,
   periodo de gracia, organizaciones y asientos, modos de identidad `Local`/`Hub` y el proyecto opcional `DotFoundry.Hub`.
 - **[security.md](security.md)**: Identity, OpenIddict (solo M2M), RBAC al estilo *permission sets*, dónde se aplica.

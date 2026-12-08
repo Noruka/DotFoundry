@@ -18,6 +18,7 @@ public class DebugSessionList : ListPage<DebugSession>
         list.Column(s => s.Description);
         list.Column(s => s.Status).Control(FieldControl.Badge).Width(110);
         list.Column(s => s.Target).Width(180);
+        list.Column(s => s.Live).Width(80);
         list.Column(s => s.TargetUserName).Width(150);
         list.Column(s => s.ClientId).Width(150);
         list.Column(s => s.Job).Width(150);
@@ -63,6 +64,11 @@ public class DebugSessionList : ListPage<DebugSession>
     public Task Download(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.DownloadAsync(session, service, context);
 
+    [PageAction("Attach debugger", Icon = "plug", Enabled = nameof(IsLive),
+        Tooltip = "What VS Code needs to attach to this live session and stop at its breakpoints.")]
+    public void Attach(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
+        => DebugActions.Attach(session, service, context);
+
     [PageAction("Debug header", Icon = "key-round", Enabled = nameof(IsActive),
         Tooltip = "The DotFoundry-Debug header that sends an API request to this session.")]
     public void Header(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
@@ -77,6 +83,8 @@ public class DebugSessionList : ListPage<DebugSession>
     public bool IsActive(DebugSession session) => session.Status == DebugSessionStatus.Active;
 
     public bool HasSnapshot(DebugSession session) => session.SnapshotUntil is not null;
+
+    public bool IsLive(DebugSession session) => session.Live && session.Status == DebugSessionStatus.Active;
 }
 
 [Page, Caption("Debug session")]
@@ -96,6 +104,7 @@ public class DebugSessionCard : CardPage<DebugSession>
             g.Field(s => s.Requests);
             g.Field(s => s.Points);
             g.Field(s => s.CaptureSql);
+            g.Field(s => s.Live);
         });
         card.Group("Recording", g =>
         {
@@ -121,6 +130,11 @@ public class DebugSessionCard : CardPage<DebugSession>
     public Task Download(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.DownloadAsync(session, service, context);
 
+    [PageAction("Attach debugger", Icon = "plug", Enabled = nameof(IsLive),
+        Tooltip = "What VS Code needs to attach to this live session and stop at its breakpoints.")]
+    public void Attach(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
+        => DebugActions.Attach(session, service, context);
+
     [PageAction("Debug header", Icon = "key-round", Enabled = nameof(IsActive), Tooltip = "The DotFoundry-Debug header that sends an API request to this session.")]
     public void Header(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.Header(session, service, context);
@@ -128,6 +142,8 @@ public class DebugSessionCard : CardPage<DebugSession>
     public bool IsActive(DebugSession session) => session.Status == DebugSessionStatus.Active;
 
     public bool HasSnapshot(DebugSession session) => session.SnapshotUntil is not null;
+
+    public bool IsLive(DebugSession session) => session.Live && session.Status == DebugSessionStatus.Active;
 }
 
 /// <summary>
@@ -207,6 +223,10 @@ public class DebugNextSessionOptions : TableEntity
     [Field("capture_sql"), Caption("Record SQL")]
     public bool CaptureSql { get; set; }
 
+    /// <summary>In a sandbox, an attached debugger (VS Code) stops these executions at its breakpoints.</summary>
+    [Field("live"), Caption("Live (sandbox)")]
+    public bool Live { get; set; }
+
     [MinValue(1), MaxValue(30)]
     [Field("minutes"), Caption("Minutes")]
     public int Minutes { get; set; } = 30;
@@ -231,6 +251,10 @@ public class DebugApiOptions : TableEntity
 
     [Field("capture_sql"), Caption("Record SQL")]
     public bool CaptureSql { get; set; }
+
+    /// <summary>In a sandbox, an attached debugger (VS Code) stops these executions at its breakpoints.</summary>
+    [Field("live"), Caption("Live (sandbox)")]
+    public bool Live { get; set; }
 
     [MinValue(1), MaxValue(30)]
     [Field("minutes"), Caption("Minutes")]
@@ -257,6 +281,10 @@ public class DebugJobOptions : TableEntity
     [Field("capture_sql"), Caption("Record SQL")]
     public bool CaptureSql { get; set; }
 
+    /// <summary>In a sandbox, an attached debugger (VS Code) stops these executions at its breakpoints.</summary>
+    [Field("live"), Caption("Live (sandbox)")]
+    public bool Live { get; set; }
+
     [MinValue(1), MaxValue(30)]
     [Field("minutes"), Caption("Minutes")]
     public int Minutes { get; set; } = 30;
@@ -267,6 +295,11 @@ internal static class DebugActions
     public static async Task OpenAsync(ActionContext context, Task<DebugSession> opening, DebugSessionService service)
     {
         var session = await opening;
+        if (session.Live)
+        {
+            Attach(session, service, context);
+            return;
+        }
         context.Message(session.Target == DebugTarget.ApiHeader
             ? T("Debug session open until {0}. Send API requests with the header {1}: {2}", service.Format(session.ExpiresAt), DebugSessionService.HeaderName, session.Token!)
             : T("Debug session open until {0}. Close it to save the snapshot, or it closes itself when it has recorded what you asked for.", service.Format(session.ExpiresAt)));
@@ -282,6 +315,13 @@ internal static class DebugActions
     {
         var (name, content) = await service.DownloadAsync(session, context.CancellationToken);
         context.Download(name, "application/zip", content);
+    }
+
+    public static void Attach(DebugSession session, DebugSessionService service, ActionContext context)
+    {
+        var (environment, token) = service.Attach(session);
+        context.Message(T("Live debug session open until {0}. In VS Code, attach to environment {1} with session {2} and token {3}.",
+            service.Format(session.ExpiresAt), environment, session.SystemId, token));
     }
 
     public static void Header(DebugSession session, DebugSessionService service, ActionContext context)

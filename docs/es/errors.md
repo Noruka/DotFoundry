@@ -154,7 +154,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0420`–`DF0429` | Cuotas por organización (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0430`–`DF0439` | Depuración y feed de símbolos (08/12/2026): errores de ejecución, abajo |
 | `DF0440`–`DF0449` | Contenedor por entorno (08/12/2026): errores en tiempo de ejecución, abajo |
-| `DF0450`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0450`–`DF0459` | Depuración en vivo (08/12/2026): errores en tiempo de ejecución, abajo |
+| `DF0460`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -492,6 +493,16 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0443` | `WorkerConfiguration` | Un proceso arrancado como contenedor de un entorno sin `DotFoundry:Hosting:Database`, o su entorno no existe o no está activo: no arranca |
 | `DF0444` | `NoImage` | El proveedor Docker no tiene ni un contenedor plantilla que pueda inspeccionar ni `DotFoundry:Hosting:Docker:Image` |
 | `DF0445` | `MoveNotAllowed` | Mover un entorno sin ser personal de la plataforma, un entorno que no está activo, o adonde ya se ejecuta |
+
+## Depuración en vivo (`DF0450`–`DF0459`)
+
+`LiveDebugErrors` (`src/DotFoundry.Runtime/Debugging/DebuggingOptions.cs`); ver [debugging.md](debugging.md#depuración-en-vivo-en-un-sandbox).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0450` | `NotSandbox` | Se pide una sesión de depuración en vivo, o se adjunta un depurador a una, fuera de un entorno sandbox |
+| `DF0451` | `TooManyStops` | Aviso en el registro (y en el depurador): una ejecución no se detuvo porque ya hay `LiveStopsPerEnvironment` o `LiveStopsPerInstance` ejecuciones detenidas |
+| `DF0452` | `AttachRejected` | Un depurador no pudo adjuntarse: entorno incorrecto, sesión desconocida o cerrada, token incorrecto, una sesión que no es en vivo, u otro depurador ya adjunto |
 
 ## Añadir un código
 

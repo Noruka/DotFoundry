@@ -25,7 +25,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
     public Task<DebugSession> OpenNextSessionAsync(DebugNextSessionOptions options, CancellationToken cancellationToken, Guid? userId = null, string? userName = null)
     {
         var other = userId is { } id && id != user.UserId;
-        return OpenAsync(other, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.NextSession, options.Points, options.CaptureSql, options.Minutes) with
+        return OpenAsync(other, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.NextSession, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             TargetUserId = userId ?? user.UserId,
             TargetUserName = userName ?? user.DisplayName,
@@ -37,7 +37,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
         var target = registry.Find(sessionId);
         if (target is null || target.Environment != environment.Current)
             throw new PlatformException(T("That session is no longer open."));
-        return OpenAsync(target.UserId != user.UserId, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.OpenSession, options.Points, options.CaptureSql, options.Minutes) with
+        return OpenAsync(target.UserId != user.UserId, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.OpenSession, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             TargetUserId = target.UserId,
             TargetUserName = target.UserName,
@@ -48,7 +48,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
     public Task<DebugSession> OpenApiAsync(DebugApiOptions options, bool headerOnly, CancellationToken cancellationToken)
     {
         var client = string.IsNullOrWhiteSpace(options.ClientId) ? null : options.ClientId.Trim();
-        return OpenAsync(client is not null, options.Minutes, setup => Plan(setup, options.Description, headerOnly ? DebugTarget.ApiHeader : DebugTarget.ApiRequests, options.Points, options.CaptureSql, options.Minutes) with
+        return OpenAsync(client is not null, options.Minutes, setup => Plan(setup, options.Description, headerOnly ? DebugTarget.ApiHeader : DebugTarget.ApiRequests, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             ClientId = client,
             TargetUserId = client is null ? user.UserId : null,
@@ -61,7 +61,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
     {
         if (string.IsNullOrWhiteSpace(options.Job))
             throw new PlatformException(T("Give the id of the job or of the job queue entry."));
-        return OpenAsync(true, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.JobRun, options.Points, options.CaptureSql, options.Minutes) with
+        return OpenAsync(true, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.JobRun, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             Job = options.Job.Trim(),
             Requests = options.Requests,
@@ -88,6 +88,15 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
         if (session.OwnerId != user.UserId)
             throw new PermissionDeniedException(T("Only whoever opened a debug session sees its header. ({0})", DebugErrors.NotAllowed));
         return sessions.Find(session.SystemId)?.Row.Token ?? throw new PlatformException(T("This debug session is not open in this process. ({0})", DebugErrors.NotAvailable));
+    }
+
+    /// <summary>What a debugger needs to attach to a live session: the environment (<c>tenant/environment</c>) and the token; only for its owner.</summary>
+    public (string Environment, string Token) Attach(DebugSession session)
+    {
+        if (!session.Live)
+            throw new PlatformException(T("This debug session is not live: open one with Live to attach a debugger. ({0})", LiveDebugErrors.AttachRejected));
+        var current = environment.Current;
+        return ($"{current.CustomerCode}/{current.Name}", Header(session));
     }
 
     public async Task<DateTimeOffset?> SetDebugModeAsync(bool on, CancellationToken cancellationToken)
@@ -135,12 +144,15 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
         if (IsStaffGuest && !(setup.StaffAllowedUntil > time.GetUtcNow()))
             throw new PermissionDeniedException(T("Platform staff can only debug this environment after its organization allows it in Debug Setup. ({0})", DebugErrors.NotAllowed));
         var current = environment.Current;
+        var planned = plan(setup);
+        if (planned.Live && current.Type != EnvironmentType.Sandbox)
+            throw new PlatformException(T("Live debugging stops the code that runs, so it is only available in sandbox environments. ({0})", LiveDebugErrors.NotSandbox));
         if (current.Type != EnvironmentType.Sandbox && !current.Catalog.Instrumented)
             throw new PlatformException(T("This production environment is not in debug mode: turn it on in Debug Setup first. ({0})", DebugErrors.DebugModeOff));
-        return await sessions.OpenAsync(current, plan(setup), cancellationToken);
+        return await sessions.OpenAsync(current, planned, cancellationToken);
     }
 
-    private DebugSessionPlan Plan(DebugSetup setup, string description, DebugTarget target, string? points, bool captureSql, int minutes) => new(
+    private DebugSessionPlan Plan(DebugSetup setup, string description, DebugTarget target, string? points, bool captureSql, int minutes, bool live) => new(
         string.IsNullOrWhiteSpace(description) ? T(target switch
         {
             DebugTarget.NextSession => "Next session",
@@ -150,7 +162,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
             _ => "Next job run",
         }) : description.Trim(),
         user.UserId, user.DisplayName, IsStaffGuest, target, null, null, null, null, null, 1, points, captureSql, setup.CaptureTableValues,
-        TimeSpan.FromMinutes(Math.Clamp(minutes, 1, 30)));
+        TimeSpan.FromMinutes(Math.Clamp(minutes, 1, 30)), live);
 
     private async Task<DebugSetup> SetupAsync(CancellationToken cancellationToken)
     {

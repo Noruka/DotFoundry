@@ -81,6 +81,10 @@ public class DebugSession : TableEntity
     [Field("capture_sql"), Caption("Record SQL")]
     public bool CaptureSql { get; set; }
 
+    /// <summary>A sandbox session where an attached debugger stops the recorded executions at its breakpoints.</summary>
+    [Field("live"), Caption("Live")]
+    public bool Live { get; set; }
+
     [Field("status"), Caption("Status")]
     public DebugSessionStatus Status { get; set; }
 

@@ -99,7 +99,7 @@ graph TD
 | `tests/Fixtures/Northwind.*` | Test copy of the five sample SaaS app extensions (CRM, support, projects, bookings, subscriptions) that validate the framework's scope; they are installed as packages, like Acme. See [samples](samples.md). | — |
 | `tools/DotFoundry.Translations` | SDK tool `dotfoundry-translations` (`dotnet tool`): generates and checks an extension's translation files. See [languages](languages.md). | — |
 | `tools/DotFoundry.Cli` | SDK wizard `dotnet dotfoundry new` (`dotnet tool`, `DotFoundry.Tool` package): asks for the details of a new extension and creates it with the template, which it carries inside. See [Create an extension](extensions.md#create-an-extension). Also `check` (compiles an extension's model) `symbols` (connects a project to an environment's symbol feed) and `debug` (prints or replays a debug snapshot), see [debugging.md](debugging.md). | — |
-| `tools/vscode-dotfoundry` | VS Code extension that replays debug snapshots through `dotnet dotfoundry debug --dap`. See [debugging.md](debugging.md). | VS Code debug API |
+| `tools/vscode-dotfoundry` | VS Code extension that replays debug snapshots and attaches to live sandbox sessions through `dotnet dotfoundry debug --dap`. See [debugging.md](debugging.md). | VS Code debug API |
 | `templates/` | `dotnet new dotfoundry-extension` template (`DotFoundry.Templates` package). | — |
 | `tests/DotFoundry.Tests`, `tests/e2e` | xunit tests and Playwright walkthroughs. See [development](development.md). | xunit v3, Playwright |
 

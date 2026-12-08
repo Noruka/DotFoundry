@@ -155,7 +155,8 @@ Each development takes the next free range of ten:
 | `DF0420`–`DF0429` | Organization quotas (2026-12-08): runtime errors, below |
 | `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
 | `DF0440`–`DF0449` | Container per environment (2026-12-08): runtime errors, below |
-| `DF0450`– | Free: the next development that needs codes |
+| `DF0450`–`DF0459` | Live debugging (2026-12-08): runtime errors, below |
+| `DF0460`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -493,6 +494,16 @@ same allow-list, while writing the extension.
 | `DF0443` | `WorkerConfiguration` | A process started as an environment's container without `DotFoundry:Hosting:Database`, or its environment does not exist or is not active: it does not start |
 | `DF0444` | `NoImage` | The Docker provider has neither a template container it can inspect nor `DotFoundry:Hosting:Docker:Image` |
 | `DF0445` | `MoveNotAllowed` | Moving an environment by someone who is not platform staff, an environment that is not active, or to where it already runs |
+
+## Live debugging (`DF0450`–`DF0459`)
+
+`LiveDebugErrors` (`src/DotFoundry.Runtime/Debugging/DebuggingOptions.cs`); see [debugging.md](debugging.md#live-debugging-in-a-sandbox).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0450` | `NotSandbox` | A live debug session asked for, or a debugger attaching to one, outside a sandbox environment |
+| `DF0451` | `TooManyStops` | Logged warning (and shown in the debugger): an execution did not stop because `LiveStopsPerEnvironment` or `LiveStopsPerInstance` executions are already stopped |
+| `DF0452` | `AttachRejected` | A debugger could not attach: wrong environment, unknown or closed session, wrong token, a session that is not live, or another debugger already attached |
 
 ## Adding a code
 

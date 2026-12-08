@@ -5,13 +5,16 @@ using System.Text.Json.Nodes;
 namespace DotFoundry.Cli.Debugging;
 
 /// <summary>
-/// A Debug Adapter Protocol server that replays a <see cref="Snapshot"/> in VS Code: each recorded execution is a thread,
-/// each recorded line a stop with its stack and variables. Continue goes to the next breakpoint or exception; step over,
-/// into and out follow the recorded call depth; step back and reverse continue walk the recording backwards. Nothing runs:
-/// evaluating only reads recorded variables (decision D8).
+/// A Debug Adapter Protocol server for VS Code. <c>launch</c> replays a <see cref="Snapshot"/>: each recorded execution is
+/// a thread, each recorded line a stop with its stack and variables. Continue goes to the next breakpoint or exception;
+/// step over, into and out follow the recorded call depth; step back and reverse continue walk the recording backwards.
+/// <c>attach</c> connects to a live sandbox debug session instead (<see cref="LiveConnection"/>): the environment stops the
+/// session's executions at the breakpoints and this adapter shows each stop. Either way nothing is evaluated: only
+/// recorded variables can be read (decision D8).
 /// </summary>
-public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log = null)
+public sealed partial class ReplayAdapter(Stream input, Stream output, TextWriter? log = null)
 {
+    private readonly SemaphoreSlim _state = new(1, 1);
     private Snapshot? _snapshot;
     private string? _sourceRoot;
     private int _position = -1;
@@ -20,6 +23,7 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
     private readonly Dictionary<int, JsonElement> _handles = [];
     private readonly Dictionary<string, string?> _sources = new(StringComparer.Ordinal);
     private bool _stopOnEntry = true;
+    private bool _exceptions = true;
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
@@ -29,16 +33,23 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
                 continue;
             var command = message["command"]?.GetValue<string>() ?? string.Empty;
             var arguments = message["arguments"] as JsonObject ?? [];
+            await _state.WaitAsync(cancellationToken);
             try
             {
-                if (!await HandleAsync(message, command, arguments))
+                if (!await (_live is null ? HandleAsync(message, command, arguments) : HandleLiveAsync(message, command, arguments)))
                     return;
             }
-            catch (Exception ex) when (ex is CliException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+            catch (Exception ex) when (ex is CliException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or System.Net.WebSockets.WebSocketException)
             {
                 await RespondAsync(message, success: false, message: ex.Message);
             }
+            finally
+            {
+                _state.Release();
+            }
         }
+        if (_live is not null)
+            await _live.DisposeAsync();
     }
 
     private async Task<bool> HandleAsync(JsonNode request, string command, JsonObject arguments)
@@ -52,6 +63,12 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
                     ["supportsStepBack"] = true,
                     ["supportsEvaluateForHovers"] = true,
                     ["supportsTerminateRequest"] = true,
+                    ["exceptionBreakpointFilters"] = new JsonArray(new JsonObject
+                    {
+                        ["filter"] = "all",
+                        ["label"] = Texts.T("Exceptions in extension code"),
+                        ["default"] = true,
+                    }),
                 });
                 await EventAsync("initialized");
                 return true;
@@ -64,6 +81,13 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
                 await OutputAsync(Texts.T("Replaying {0}: {1} execution(s), {2} event(s) from {3}.", Path.GetFileName(path), _snapshot.Executions, _snapshot.Events.Count, _snapshot.Environment));
                 if (_snapshot.Truncated)
                     await OutputAsync(Texts.T("The recording was truncated: it reached its limit of events before the session closed."));
+                return true;
+            case "attach":
+                await AttachAsync(request, arguments);
+                return true;
+            case "setExceptionBreakpoints":
+                _exceptions = (arguments["filters"] as JsonArray ?? []).Any(f => f?.GetValue<string>() == "all");
+                await RespondAsync(request);
                 return true;
             case "setBreakpoints":
                 var source = arguments["source"]?["path"]?.GetValue<string>() ?? string.Empty;
@@ -89,7 +113,7 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
                 await RespondAsync(request, new JsonObject { ["variables"] = Variables(arguments["variablesReference"]?.GetValue<int>() ?? 0) });
                 return true;
             case "evaluate":
-                var found = Evaluate(arguments["expression"]?.GetValue<string>() ?? string.Empty);
+                var found = Evaluate(arguments["expression"]?.GetValue<string>() ?? string.Empty, Frame(arguments) ?? Current);
                 if (found is null)
                     await RespondAsync(request, success: false, message: Texts.T("Only recorded variables can be read."));
                 else
@@ -135,9 +159,13 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
         }
     }
 
-    private JsonElement Current => _snapshot is { } s && _position >= 0 && _position < s.Events.Count ? s.Events[_position] : default;
+    private JsonElement Current => _position >= 0 && _position < Events.Count ? Events[_position] : default;
 
-    private IReadOnlyList<JsonElement> Events => _snapshot?.Events ?? [];
+    private IReadOnlyList<JsonElement> Events => _snapshot?.Events ?? _liveEvents;
+
+    /// <summary>The event of the stack frame a request names (<c>frameId</c>).</summary>
+    private JsonElement? Frame(JsonObject arguments)
+        => arguments["frameId"]?.GetValue<int>() is { } frame && frame / 100 < Events.Count && frame >= 0 ? Events[frame / 100] : null;
 
     private static bool IsLine(JsonElement e) => Snapshot.Kind(e) is "hit" or "exception";
 
@@ -146,7 +174,7 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
     /// <summary>A breakpoint's line or an exception.</summary>
     private bool IsStop(JsonElement e)
     {
-        if (Snapshot.Kind(e) == "exception") return true;
+        if (Snapshot.Kind(e) == "exception") return _exceptions;
         return Snapshot.Kind(e) == "hit" && Snapshot.Text(e, "file") is { } file && e.TryGetProperty("line", out var line)
             && _breakpoints.TryGetValue(Path.GetFileName(file), out var lines) && lines.Contains(line.GetInt32());
     }
@@ -289,9 +317,9 @@ public sealed class ReplayAdapter(Stream input, Stream output, TextWriter? log =
     };
 
     /// <summary>A recorded variable by name, or a dotted path through its recorded members.</summary>
-    private JsonElement? Evaluate(string expression)
+    private static JsonElement? Evaluate(string expression, JsonElement at)
     {
-        if (!Current.TryGetProperty("values", out var values))
+        if (at.ValueKind != JsonValueKind.Object || !at.TryGetProperty("values", out var values))
             return null;
         JsonElement? node = null;
         var children = values;

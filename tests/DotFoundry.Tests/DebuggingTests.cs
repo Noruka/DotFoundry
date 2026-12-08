@@ -20,6 +20,8 @@ namespace DotFoundry.Tests;
 [Collection(DebugProbeCollection.Name)]
 public class DebuggingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
+    private const string Prefix = "[assembly: System.Reflection.AssemblyVersion(\"1.0.0\")]\n";
+
     private const string Source = """
         namespace Probe.Sample;
 
@@ -223,26 +225,9 @@ public class DebuggingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         await using var provider = PlatformServices.Build(pg, clock, services => services.AddDotFoundryDebugging());
         var registry = await PlatformServices.StartAsync(provider);
         var environment = registry.Default;
-        await using (var install = PlatformServices.Session(provider, environment, PostgresFixture.Company))
-        {
-            var packages = install.ServiceProvider.GetRequiredService<ExtensionPackageService>();
-            var content = TestPackages.Build("probe.sample", "1.0.0", ("Probe.Pkg", DynamicAssembly.CompileBytes("probe.sample", "[assembly: System.Reflection.AssemblyVersion(\"1.0.0\")]\n" + Source, "Probe.Pkg", embedPdb: true)));
-            var package = await packages.UploadAsync("probe.sample.1.0.0.nupkg", new MemoryStream(content));
-            await install.ServiceProvider.GetRequiredService<ExtensionValidationJob>().ValidateAsync(environment.Name, package.SystemId, CancellationToken.None);
-            var validated = await install.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContext()
-                .Set<ExtensionPackage>().AsNoTracking().SingleAsync(p => p.SystemId == package.SystemId);
-            Assert.True(validated.Status == PackageStatus.Valid, validated.Report);
-            await packages.InstallAsync(package.SystemId);
-        }
+        await InstallProbeAsync(provider, environment, "probe.sample", "Probe.Pkg");
         var sessions = provider.GetRequiredService<DebugSessions>();
         var active = provider.GetRequiredService<SessionRegistry>();
-        // A production environment is instrumented only in debug mode (a sandbox always is).
-        if (environment.Type != DotFoundry.ControlPlane.EnvironmentType.Sandbox)
-        {
-            Assert.False(environment.Catalog.Instrumented);
-            await sessions.SetDebugModeAsync(environment, true);
-        }
-        Assert.True(environment.Catalog.Instrumented);
 
         DebugSession opened;
         Guid owner;
@@ -303,6 +288,173 @@ public class DebuggingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         await using var context = await check.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync();
         var row = await context.Set<DebugSession>().AsNoTracking().SingleAsync(s => s.SystemId == opened.SystemId);
         Assert.Equal((DebugSessionStatus.Closed, 1, (DateTimeOffset?)null), (row.Status, row.Executions, row.SnapshotUntil));
+    }
+
+    /// <summary>
+    /// A live session: VS Code (the tool's adapter) attaches over a WebSocket, sets a breakpoint, and the request that
+    /// reaches it waits on its own thread until the debugger steps and continues; the debugger reads the recorded values.
+    /// </summary>
+    [Fact]
+    public async Task A_live_session_stops_the_request_at_the_debugger_breakpoint()
+    {
+        pg.SkipIfUnavailable();
+        Assert.Equal("wss://erp.example.com/base/acme/sandbox/_debug/00000000-0000-0000-0000-000000000001",
+            DotFoundry.Cli.Debugging.LiveConnection.Address("https://erp.example.com/base/", "/acme/sandbox/", new Guid("00000000-0000-0000-0000-000000000001")).ToString());
+        await using var provider = PlatformServices.Build(pg, TimeProvider.System, services => services.AddDotFoundryDebugging());
+        var registry = await PlatformServices.StartAsync(provider);
+        var environment = registry.Default;
+        await InstallProbeAsync(provider, environment, "probe.live", "Probe.Live");
+        var sessions = provider.GetRequiredService<DebugSessions>();
+        var active = provider.GetRequiredService<SessionRegistry>();
+
+        Guid owner;
+        await using (var page = PlatformServices.Session(provider, environment, PostgresFixture.Company))
+        {
+            owner = page.ServiceProvider.GetRequiredService<ICurrentUser>().UserId;
+            if (environment.Type == DotFoundry.ControlPlane.EnvironmentType.Sandbox)
+                throw new InvalidOperationException("The default test environment is expected to be a production one.");
+            var refused = await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => page.ServiceProvider.GetRequiredService<DebugSessionService>()
+                .OpenApiAsync(new DebugApiOptions { Live = true }, headerOnly: true, CancellationToken.None));
+            Assert.Contains(LiveDebugErrors.NotSandbox, refused.Message);
+        }
+        var opened = await sessions.OpenAsync(environment, new DebugSessionPlan("Live", owner, "Owner", false, DebugTarget.ApiHeader,
+            null, null, null, null, null, 1, null, false, false, TimeSpan.FromMinutes(5), Live: true));
+        var live = sessions.Find(opened.SystemId)!.Live!;
+
+        // DynamicAssembly puts eight lines (usings and the extension attribute) before the code.
+        var line = (Prefix + Source).Split('\n').ToList().FindIndex(l => l.Contains("total += value;")) + 1 + 8;
+        var (server, client) = await WebSocketPairAsync();
+        var serving = live.AttachAsync(server, CancellationToken.None);
+        var toAdapter = new System.IO.Pipelines.Pipe();
+        var fromAdapter = new System.IO.Pipelines.Pipe();
+        var adapter = new DotFoundry.Cli.Debugging.ReplayAdapter(toAdapter.Reader.AsStream(), fromAdapter.Writer.AsStream())
+        {
+            Connect = (_, token, _) => Task.FromResult(token == opened.Token ? new DotFoundry.Cli.Debugging.LiveConnection(client) : throw new InvalidOperationException("wrong token")),
+        };
+        var running = adapter.RunAsync();
+        var dap = new DapClient(toAdapter.Writer.AsStream(), fromAdapter.Reader.AsStream());
+
+        await dap.RequestAsync("initialize", new() { ["adapterID"] = "dotfoundry" });
+        await dap.RequestAsync("setBreakpoints", new() { ["source"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "/home/me/Probe.Live/Code.cs" }, ["breakpoints"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["line"] = line }) });
+        var attached = await dap.RequestAsync("attach", new() { ["address"] = "https://erp.example.com", ["environment"] = $"{environment.CustomerCode}/{environment.Name}", ["session"] = opened.SystemId.ToString(), ["token"] = opened.Token });
+        Assert.True(attached.GetProperty("success").GetBoolean(), attached.ToString());
+        await dap.RequestAsync("configurationDone");
+        await WaitUntilAsync(() => live.Breakpoints.ContainsKey("Code.cs"));
+
+        var request = Task.Run(() => RunRequestAsync(provider, environment, active, "live-request", opened.Token,
+            calculator => Assert.Equal(8, calculator.GetMethod("Sum")!.Invoke(null, [new[] { 1, -2, 3, 4 }])), "Probe.Live"));
+        var stopping = dap.EventAsync("stopped");
+        await Task.WhenAny(stopping, request);
+        Assert.True(stopping.IsCompletedSuccessfully, $"The request did not stop at line {line}: {request.Status} {request.Exception}");
+        var stopped = await stopping;
+        Assert.Equal("breakpoint", stopped.GetProperty("reason").GetString());
+        var thread = stopped.GetProperty("threadId").GetInt32();
+        Assert.False(request.IsCompleted);
+        Assert.Equal(1, live.Stopped);
+
+        var frame = (await dap.RequestAsync("stackTrace", new() { ["threadId"] = thread })).GetProperty("body").GetProperty("stackFrames")[0];
+        Assert.Equal(("Probe.Sample.Calculator.Sum", line), (frame.GetProperty("name").GetString(), frame.GetProperty("line").GetInt32()));
+        var frameId = frame.GetProperty("id").GetInt32();
+        Assert.Equal("0", (await dap.RequestAsync("evaluate", new() { ["expression"] = "total", ["frameId"] = frameId })).GetProperty("body").GetProperty("result").GetString());
+        Assert.Equal("1", (await dap.RequestAsync("evaluate", new() { ["expression"] = "value", ["frameId"] = frameId })).GetProperty("body").GetProperty("result").GetString());
+        Assert.False((await dap.RequestAsync("evaluate", new() { ["expression"] = "System.Environment.Exit(1)", ["frameId"] = frameId })).GetProperty("success").GetBoolean());
+        Assert.False((await dap.RequestAsync("stepBack", new() { ["threadId"] = thread })).GetProperty("success").GetBoolean());
+
+        // Step over goes to the next line of the same method; continue stops again at the breakpoint (the next value).
+        await dap.RequestAsync("next", new() { ["threadId"] = thread });
+        Assert.Equal("step", (await dap.EventAsync("stopped")).GetProperty("reason").GetString());
+        await dap.RequestAsync("continue", new() { ["threadId"] = thread });
+        Assert.Equal("breakpoint", (await dap.EventAsync("stopped")).GetProperty("reason").GetString());
+        var second = (await dap.RequestAsync("stackTrace", new() { ["threadId"] = thread })).GetProperty("body").GetProperty("stackFrames")[0].GetProperty("id").GetInt32();
+        Assert.Equal("3", (await dap.RequestAsync("evaluate", new() { ["expression"] = "value", ["frameId"] = second })).GetProperty("body").GetProperty("result").GetString());
+
+        // Without breakpoints the request runs to the end; closing the session ends the debugger's connection.
+        await dap.RequestAsync("setBreakpoints", new() { ["source"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "/home/me/Probe.Live/Code.cs" }, ["breakpoints"] = new System.Text.Json.Nodes.JsonArray() });
+        await WaitUntilAsync(() => live.Breakpoints.Count == 0);
+        await dap.RequestAsync("continue", new() { ["threadId"] = thread });
+        await request.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(await sessions.CloseAsync(opened.SystemId));
+        await serving.WaitAsync(TimeSpan.FromSeconds(30));
+        await dap.EventAsync("terminated");
+        Assert.False(live.Attached);
+        Assert.Equal(0, live.Stopped);
+        await dap.RequestAsync("disconnect");
+        await running.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 300 && !condition(); i++)
+            await Task.Delay(50);
+        Assert.True(condition());
+    }
+
+    /// <summary>Two ends of a WebSocket over a loopback TCP connection.</summary>
+    private static async Task<(System.Net.WebSockets.WebSocket Server, System.Net.WebSockets.WebSocket Client)> WebSocketPairAsync()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var accepting = listener.AcceptTcpClientAsync();
+        var connecting = new System.Net.Sockets.TcpClient();
+        await connecting.ConnectAsync(System.Net.IPAddress.Loopback, ((System.Net.IPEndPoint)listener.LocalEndpoint).Port);
+        var accepted = await accepting;
+        listener.Stop();
+        return (System.Net.WebSockets.WebSocket.CreateFromStream(accepted.GetStream(), isServer: true, null, TimeSpan.FromSeconds(30)),
+            System.Net.WebSockets.WebSocket.CreateFromStream(connecting.GetStream(), isServer: false, null, TimeSpan.FromSeconds(30)));
+    }
+
+    /// <summary>VS Code's side of the Debug Adapter Protocol: framed requests, and responses and events read as they come.</summary>
+    private sealed class DapClient(Stream input, Stream output)
+    {
+        private readonly List<JsonElement> _pending = [];
+        private int _sequence;
+
+        public async Task<JsonElement> RequestAsync(string command, System.Text.Json.Nodes.JsonObject? arguments = null)
+        {
+            var seq = ++_sequence;
+            var request = new System.Text.Json.Nodes.JsonObject { ["seq"] = seq, ["type"] = "request", ["command"] = command };
+            if (arguments is not null) request["arguments"] = arguments;
+            var body = System.Text.Encoding.UTF8.GetBytes(request.ToJsonString());
+            await input.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"));
+            await input.WriteAsync(body);
+            await input.FlushAsync();
+            return await NextAsync(m => m.GetProperty("type").GetString() == "response" && m.GetProperty("request_seq").GetInt32() == seq);
+        }
+
+        public Task<JsonElement> EventAsync(string name)
+            => NextAsync(m => m.GetProperty("type").GetString() == "event" && m.GetProperty("event").GetString() == name).ContinueWith(t => t.Result.TryGetProperty("body", out var body) ? body : default);
+
+        private async Task<JsonElement> NextAsync(Func<JsonElement, bool> match)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (true)
+            {
+                var index = _pending.FindIndex(m => match(m));
+                if (index >= 0)
+                {
+                    var found = _pending[index];
+                    _pending.RemoveAt(index);
+                    return found;
+                }
+                _pending.Add(await ReadAsync(timeout.Token));
+            }
+        }
+
+        private async Task<JsonElement> ReadAsync(CancellationToken cancellationToken)
+        {
+            var header = new List<byte>();
+            var one = new byte[1];
+            while (!(header.Count >= 4 && header[^4] == '\r' && header[^3] == '\n' && header[^2] == '\r' && header[^1] == '\n'))
+            {
+                await output.ReadExactlyAsync(one, cancellationToken);
+                header.Add(one[0]);
+            }
+            var text = System.Text.Encoding.ASCII.GetString([.. header]);
+            var length = int.Parse(text["Content-Length: ".Length..text.IndexOf('\r')]);
+            var body = new byte[length];
+            await output.ReadExactlyAsync(body, cancellationToken);
+            return JsonDocument.Parse(body).RootElement.Clone();
+        }
     }
 
     /// <summary>
@@ -376,14 +528,35 @@ public class DebuggingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         }
     }
 
+    /// <summary>Installs the probe package; a production environment is instrumented only in debug mode (a sandbox always is).</summary>
+    private static async Task InstallProbeAsync(ServiceProvider provider, DotFoundry.Runtime.Environments.EnvironmentRuntime environment, string id, string assembly)
+    {
+        await using (var install = PlatformServices.Session(provider, environment, PostgresFixture.Company))
+        {
+            var packages = install.ServiceProvider.GetRequiredService<ExtensionPackageService>();
+            var content = TestPackages.Build(id, "1.0.0", (assembly, DynamicAssembly.CompileBytes(id, Prefix + Source, assembly, embedPdb: true)));
+            var package = await packages.UploadAsync($"{id}.1.0.0.nupkg", new MemoryStream(content));
+            await install.ServiceProvider.GetRequiredService<ExtensionValidationJob>().ValidateAsync(environment.Name, package.SystemId, CancellationToken.None);
+            var validated = await install.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContext()
+                .Set<ExtensionPackage>().AsNoTracking().SingleAsync(p => p.SystemId == package.SystemId);
+            Assert.True(validated.Status == PackageStatus.Valid, validated.Report);
+            await packages.InstallAsync(package.SystemId);
+        }
+        if (!environment.Catalog.Instrumented)
+        {
+            await provider.GetRequiredService<DebugSessions>().SetDebugModeAsync(environment, true);
+        }
+        Assert.True(environment.Catalog.Instrumented);
+    }
+
     /// <summary>What an API request does: marks its origin, then runs extension code in an execution.</summary>
     private static async Task RunRequestAsync(ServiceProvider provider, DotFoundry.Runtime.Environments.EnvironmentRuntime environment, SessionRegistry active,
-        string requestId, string? header, Action<Type> run)
+        string requestId, string? header, Action<Type> run, string assembly = "Probe.Pkg")
     {
         await using var scope = PlatformServices.Session(provider, environment, PostgresFixture.Company);
         var origin = scope.ServiceProvider.GetRequiredService<ExecutionOrigin>();
         origin.BeginApi(active, environment, scope.ServiceProvider.GetRequiredService<ICurrentUser>(), requestId, null, header, "GET /test", TimeProvider.System);
-        var calculator = environment.Catalog.Assemblies.Single(a => a.GetName().Name == "Probe.Pkg").GetType("Probe.Sample.Calculator")!;
+        var calculator = environment.Catalog.Assemblies.Single(a => a.GetName().Name == assembly).GetType("Probe.Sample.Calculator")!;
         await using (var unit = await DotFoundry.Runtime.UnitOfWorkScope.BeginAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>()))
         await using (ExtensionExecution.Begin(unit.Context, scope.ServiceProvider, environment.Services))
             run(calculator);

@@ -4,11 +4,13 @@
 
 What a developer needs to debug an extension against what runs in an environment (2026-12-08): symbols in every
 assembly, a **symbol feed** per environment that serves exactly the packages installed there, and **debug sessions**
-that record what extension code does in chosen executions and replay it in VS Code.
+that record what extension code does in chosen executions and replay it in VS Code, or, in a sandbox, stop it live at
+the breakpoints of an attached VS Code.
 
 The platform never attaches a .NET debugger to a running environment: a breakpoint there would stop every thread of the
 process, which serves every organization. Debugging is owned by the platform instead and scoped to one session: only
-the executions a debug session targets are recorded, and nothing ever pauses.
+the executions a debug session targets are recorded, and nothing pauses except, in a sandbox, the executions of a live
+session, each on its own thread.
 
 ## Symbols in packages
 
@@ -162,7 +164,7 @@ their type and key. SQL commands are recorded when the session asks for it, alwa
 
 *Debug sessions*, *Active sessions* and *Debug Setup* are in Ctrl+K (Administration). *Debug sessions* lists the
 sessions of the environment with their target, status, executions, recorded lines and snapshot; its card shows the
-debug header to the owner.
+debug header to the owner, and *Attach debugger* what a debugger needs to attach to a live session.
 
 ### Settings
 
@@ -178,6 +180,9 @@ debug header to the owner.
 | `DotFoundry:Debugging:ValueDepth` | `3` | Levels an object is expanded |
 | `DotFoundry:Debugging:ValueItems` | `64` | Items recorded per collection |
 | `DotFoundry:Debugging:ValueTextLength` | `4096` | Characters recorded per value |
+| `DotFoundry:Debugging:LiveStopsPerEnvironment` | `2` | Executions stopped at the same time in an environment |
+| `DotFoundry:Debugging:LiveStopsPerInstance` | `10` | Executions stopped at the same time in the process |
+| `DotFoundry:Debugging:LiveAutoContinueMinutes` | `10` | Minutes after which a stop continues by itself |
 
 ## The snapshot format (`.dfsnap`)
 
@@ -221,7 +226,47 @@ A zip with three entries:
 }
 ```
 
-Live debugging (pausing a running execution) is not available.
+## Live debugging in a sandbox
+
+In a sandbox, a debug session can also be **live**: an attached debugger sets breakpoints and the session's executions
+stop there, each on its own thread, while the rest of the environment goes on. Only the user, request or job run the
+session targets waits; other users of the sandbox are not affected.
+
+- Opening a session with **Live (sandbox)** on (in *Debug my next session*, *Debug next API requests*, *Debug requests
+  with a header* or *Debug next job run*) is refused outside a sandbox with `DF0450`. A live session records every line
+  (snappoints do not apply) and still saves its snapshot when it closes.
+- The message that opens it, and *Attach debugger* later, show its owner the environment (`tenant/environment`), the
+  session id and its token. The debugger connects to the WebSocket `/{tenant}/{environment}/_debug/{session}` with the
+  token in the `DotFoundry-Debug` header (`LiveDebugEndpoints`); a wrong environment, session or token, a session that
+  is not live or a second debugger are refused with `DF0452`. With a container per environment the gateway forwards
+  the WebSocket to it.
+- `LiveDebugger` decides at each recorded line whether to stop: a breakpoint (file name and line), a step (over: same
+  or lower depth; into: next line; out: lower depth), a pause request, or an exception when the debugger asked for
+  them. A stopped execution blocks its thread on the probe until the debugger continues or steps.
+- Limits: at most `LiveStopsPerEnvironment` stopped executions per environment and `LiveStopsPerInstance` per
+  process; beyond that a line runs on and `DF0451` is logged. A stop continues by itself after
+  `LiveAutoContinueMinutes`. Detaching, closing the session or its expiry resume every stopped execution.
+- The debugger only reads: the values recorded at the stop, with no value editing, jump to line or expression
+  evaluation. The browser tab being debugged shows the usual warning.
+
+### Attaching VS Code
+
+`dotnet dotfoundry debug --dap` also accepts an `attach` request (`ReplayAdapter.Live.cs`): it connects to the session,
+sends the breakpoints and the exception filter (*Exceptions in extension code*), shows each running execution as a
+thread and each stop with its stack and variables. Step back and reverse continue are only available in a replay. The
+token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment variable.
+
+```json
+{
+  "type": "dotfoundry",
+  "request": "attach",
+  "name": "Attach to DotFoundry sandbox",
+  "address": "https://erp.example.com",
+  "environment": "tenant/sandbox",
+  "session": "00000000-0000-0000-0000-000000000000",
+  "sourceRoot": "${workspaceFolder}"
+}
+```
 
 ## Decisions (2026-12-08)
 
@@ -233,6 +278,8 @@ Live debugging (pausing a running execution) is not available.
 - Packages without symbols install with a warning (`DF0430`) and are not recorded.
 - The feed serves the SDK and the test kit.
 - No expression evaluation: only recorded values can be read.
+- Live debugging only in sandboxes, at most 2 stopped executions per environment and 10 per instance, each continuing
+  by itself after 10 minutes; the debugger only reads.
 - Snapshots are stored encrypted in the environment's database (`debug_snapshot`), not in the file store; permissions
   to debug are the permissions to open the *Debug sessions* and *Active sessions* pages rather than new permission
   types.

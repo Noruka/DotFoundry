@@ -71,7 +71,7 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
   entorno con versiones y compatibilidad con el SDK, instalación y actualizaciones.
 - **[debugging.md](debugging.md)**: símbolos (PDB) en los paquetes de extensión, el feed de símbolos de cada entorno,
   `dotnet dotfoundry symbols`, las sesiones de depuración con sus instantáneas y la reproducción en VS Code
-  (`dotnet dotfoundry debug`).
+  (`dotnet dotfoundry debug`), y la depuración en vivo en sandboxes.
 - **[licensing.md](licensing.md)**: licencias de las extensiones (`IEntitlements`, `LicenseProduct`), latido diario,
   periodo de gracia, organizaciones y asientos, modos de identidad `Local`/`Hub` y el proyecto opcional `DotFoundry.Hub`.
 - **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado

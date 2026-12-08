@@ -5,11 +5,12 @@
 Lo que necesita un desarrollador para depurar una extensión contra lo que se ejecuta en un entorno (08/12/2026):
 símbolos en cada ensamblado, un **feed de símbolos** por entorno que sirve exactamente los paquetes instalados allí, y
 **sesiones de depuración** que graban lo que hace el código de las extensiones en las ejecuciones elegidas y lo
-reproducen en VS Code.
+reproducen en VS Code o, en un sandbox, lo detienen en vivo en los puntos de interrupción de un VS Code adjunto.
 
 La plataforma nunca engancha un depurador de .NET a un entorno en marcha: un punto de interrupción pararía todos los
 hilos del proceso, que atiende a todas las organizaciones. La depuración la lleva la plataforma y se limita a una sesión:
-solo se graban las ejecuciones a las que apunta una sesión de depuración, y nada se detiene nunca.
+solo se graban las ejecuciones a las que apunta una sesión de depuración, y nada se detiene salvo, en un sandbox, las
+ejecuciones de una sesión en vivo, cada una en su propio hilo.
 
 ## Símbolos en los paquetes
 
@@ -167,7 +168,7 @@ SQL se graban cuando la sesión lo pide, siempre con los valores de los parámet
 
 *Debug sessions*, *Active sessions* y *Debug Setup* están en Ctrl+K (Administración). *Debug sessions* lista las sesiones
 del entorno con su objetivo, estado, ejecuciones, líneas grabadas e instantánea; su ficha muestra la cabecera de
-depuración al propietario.
+depuración al propietario, y *Attach debugger* lo que necesita un depurador para adjuntarse a una sesión en vivo.
 
 ### Configuración
 
@@ -183,6 +184,9 @@ depuración al propietario.
 | `DotFoundry:Debugging:ValueDepth` | `3` | Niveles que se expande un objeto |
 | `DotFoundry:Debugging:ValueItems` | `64` | Elementos grabados por colección |
 | `DotFoundry:Debugging:ValueTextLength` | `4096` | Caracteres grabados por valor |
+| `DotFoundry:Debugging:LiveStopsPerEnvironment` | `2` | Ejecuciones detenidas a la vez en un entorno |
+| `DotFoundry:Debugging:LiveStopsPerInstance` | `10` | Ejecuciones detenidas a la vez en el proceso |
+| `DotFoundry:Debugging:LiveAutoContinueMinutes` | `10` | Minutos tras los que una parada continúa sola |
 
 ## El formato de la instantánea (`.dfsnap`)
 
@@ -228,7 +232,49 @@ Un zip con tres entradas:
 }
 ```
 
-La depuración en vivo (detener una ejecución en marcha) no está disponible.
+## Depuración en vivo en un sandbox
+
+En un sandbox, una sesión de depuración también puede ser **en vivo**: un depurador adjunto pone puntos de interrupción
+y las ejecuciones de la sesión se detienen allí, cada una en su propio hilo, mientras el resto del entorno sigue. Solo
+espera el usuario, la petición o la ejecución del trabajo a la que apunta la sesión; los demás usuarios del sandbox no
+se ven afectados.
+
+- Abrir una sesión con **Live (sandbox)** marcado (en *Debug my next session*, *Debug next API requests*, *Debug
+  requests with a header* o *Debug next job run*) se rechaza fuera de un sandbox con `DF0450`. Una sesión en vivo graba
+  todas las líneas (los snappoints no se aplican) y guarda igualmente su instantánea al cerrarse.
+- El mensaje al abrirla, y después *Attach debugger*, muestran a su propietario el entorno (`inquilino/entorno`), el id
+  de la sesión y su token. El depurador se conecta al WebSocket `/{tenant}/{environment}/_debug/{session}` con el token
+  en la cabecera `DotFoundry-Debug` (`LiveDebugEndpoints`); un entorno, sesión o token incorrectos, una sesión que no es
+  en vivo o un segundo depurador se rechazan con `DF0452`. Con un contenedor por entorno, la pasarela le reenvía el
+  WebSocket.
+- `LiveDebugger` decide en cada línea grabada si se detiene: un punto de interrupción (nombre de archivo y línea), un
+  paso (por encima: misma profundidad o menor; hacia dentro: la siguiente línea; hacia fuera: menor profundidad), una
+  petición de pausa, o una excepción cuando el depurador las pidió. Una ejecución detenida bloquea su hilo en la sonda
+  hasta que el depurador continúa o avanza.
+- Límites: como mucho `LiveStopsPerEnvironment` ejecuciones detenidas por entorno y `LiveStopsPerInstance` por proceso;
+  pasado eso la línea sigue y se registra `DF0451`. Una parada continúa sola tras `LiveAutoContinueMinutes`. Desadjuntar,
+  cerrar la sesión o que caduque reanudan todas las ejecuciones detenidas.
+- El depurador solo lee: los valores grabados en la parada, sin editar valores, saltar de línea ni evaluar expresiones.
+  La pestaña depurada muestra el aviso de siempre.
+
+### Adjuntar VS Code
+
+`dotnet dotfoundry debug --dap` también acepta una petición `attach` (`ReplayAdapter.Live.cs`): se conecta a la sesión,
+envía los puntos de interrupción y el filtro de excepciones (*Exceptions in extension code*), muestra cada ejecución en
+marcha como un hilo y cada parada con su pila y sus variables. Retroceder y continuar hacia atrás solo existen al
+reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_DEBUG_TOKEN`.
+
+```json
+{
+  "type": "dotfoundry",
+  "request": "attach",
+  "name": "Attach to DotFoundry sandbox",
+  "address": "https://erp.example.com",
+  "environment": "tenant/sandbox",
+  "session": "00000000-0000-0000-0000-000000000000",
+  "sourceRoot": "${workspaceFolder}"
+}
+```
 
 ## Decisiones (08/12/2026)
 
@@ -240,6 +286,8 @@ La depuración en vivo (detener una ejecución en marcha) no está disponible.
 - Los paquetes sin símbolos se instalan con un aviso (`DF0430`) y no se graban.
 - El feed sirve el SDK y el kit de pruebas.
 - Sin evaluación de expresiones: solo se pueden leer los valores grabados.
+- Depuración en vivo solo en sandboxes, como mucho 2 ejecuciones detenidas por entorno y 10 por instancia, cada una
+  continúa sola tras 10 minutos; el depurador solo lee.
 - Las instantáneas se guardan cifradas en la base de datos del entorno (`debug_snapshot`), no en el almacén de archivos;
   los permisos para depurar son los de abrir las páginas *Debug sessions* y *Active sessions* en lugar de tipos de
   permiso nuevos.

@@ -4,8 +4,8 @@ namespace DotFoundry.Cli.Debugging;
 
 /// <summary>
 /// <c>dotnet dotfoundry debug &lt;file.dfsnap&gt;</c>: prints what a snapshot recorded (executions, lines, exceptions, SQL).
-/// With <c>--dap</c> it is the debug adapter that VS Code starts to replay a snapshot (<see cref="ReplayAdapter"/>), talking
-/// over standard input and output.
+/// With <c>--dap</c> it is the debug adapter that VS Code starts to replay a snapshot or attach to a live sandbox session
+/// (<see cref="ReplayAdapter"/>), talking over standard input and output.
 /// </summary>
 public static class DebugCommand
 {

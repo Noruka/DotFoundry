@@ -98,8 +98,8 @@ public sealed class EnvironmentRegistry : IDisposable
         await ControlPlane.InitializeAsync(_scopes, cancellationToken);
         ConnectsAsSuperuser = await Roles.IsSuperuserAsync(cancellationToken);
         if (ConnectsAsSuperuser)
-            _logger.LogWarning("The platform connects to PostgreSQL as a superuser, which bypasses the per-environment database roles; use a user with CREATEDB and CREATEROLE instead (see docs/deployment.md). ({Code})",
-                ExtensionSecurityErrors.SuperuserConnection);
+            _logger.LogWarning("The platform connects to PostgreSQL as a superuser, which bypasses the per-environment database roles, and could not move to its own application role: {Reason} ({Code})",
+                _options.ApplicationRoleFailure ?? "not attempted", ExtensionSecurityErrors.SuperuserConnection);
         try
         {
             await Roles.RevokePublicConnectAsync(new NpgsqlConnectionStringBuilder(ControlConnectionString).Database!, cancellationToken);

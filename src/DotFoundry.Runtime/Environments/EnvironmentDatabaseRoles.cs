@@ -11,7 +11,7 @@ namespace DotFoundry.Runtime.Environments;
 /// connection of its own. The platform's user (the control plane connection) creates the roles and keeps membership in
 /// them to administer the databases (create, copy, back up, delete).
 /// </summary>
-internal sealed class EnvironmentDatabaseRoles(string adminConnectionString)
+public sealed class EnvironmentDatabaseRoles(string adminConnectionString)
 {
     /// <summary>Comment on every environment role, so operators and scripts can find them.</summary>
     public const string RoleComment = "dotfoundry:environment";
@@ -141,6 +141,67 @@ internal sealed class EnvironmentDatabaseRoles(string adminConnectionString)
         end
         $own$;
         """;
+
+    /// <summary>
+    /// When the configured user is a superuser, moves the platform to a login role without superuser rights
+    /// (<c>&lt;user&gt;_app</c>, same password, <c>CREATEDB</c> and <c>CREATEROLE</c>) and returns the connection string
+    /// for it; otherwise returns <see langword="null"/>. The role gets the control plane database and everything the
+    /// superuser owned in it, the environment databases still owned by the superuser (backups, the recycle bin) and
+    /// membership in every environment role. Idempotent: it runs on every start, so a restored or copied cluster is
+    /// repaired too.
+    /// </summary>
+    public async Task<string?> ApplicationRoleAsync(string environmentDatabasePrefix, CancellationToken cancellationToken)
+    {
+        var configured = new NpgsqlConnectionStringBuilder(adminConnectionString);
+        await using var admin = await OpenAsync(new NpgsqlConnectionStringBuilder(adminConnectionString) { Pooling = false }.ConnectionString, cancellationToken);
+        var (superuser, version) = await ServerAsync(admin, cancellationToken);
+        if (!superuser)
+            return null;
+        var user = await ScalarAsync(admin, "select current_user", cancellationToken);
+        var control = await ScalarAsync(admin, "select current_database()", cancellationToken);
+        var role = user + ApplicationRoleSuffix;
+        var password = string.IsNullOrEmpty(configured.Password) ? "" : $" password {Literal(configured.Password)}";
+        var attributes = "login nosuperuser createdb createrole noreplication nobypassrls inherit" + password;
+        await ExecuteAsync(admin, await RoleExistsAsync(admin, role, cancellationToken)
+            ? $"alter role {Identifier(role)} {attributes}"
+            : $"create role {Identifier(role)} {attributes}", cancellationToken);
+        await ExecuteAsync(admin, $"alter database {Identifier(control)} owner to {Identifier(role)}", cancellationToken);
+        await ExecuteAsync(admin, $"revoke connect, temporary on database {Identifier(control)} from public", cancellationToken);
+        await ExecuteAsync(admin, TakeOwnership(role), cancellationToken);
+
+        var owned = new List<string>();
+        await using (var databases = new NpgsqlCommand("select datname from pg_database where datdba = (select oid from pg_roles where rolname = current_user) and starts_with(datname, @prefix)", admin))
+        {
+            databases.Parameters.AddWithValue("prefix", environmentDatabasePrefix);
+            await using var reader = await databases.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken)) owned.Add(reader.GetString(0));
+        }
+        foreach (var database in owned)
+            await ExecuteAsync(admin, $"alter database {Identifier(database)} owner to {Identifier(role)}", cancellationToken);
+
+        var environmentRoles = new List<string>();
+        await using (var roles = new NpgsqlCommand("select r.rolname from pg_roles r join pg_shdescription d on d.objoid = r.oid and d.classoid = 'pg_authid'::regclass where d.description = @comment", admin))
+        {
+            roles.Parameters.AddWithValue("comment", RoleComment);
+            await using var reader = await roles.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken)) environmentRoles.Add(reader.GetString(0));
+        }
+        foreach (var environmentRole in environmentRoles)
+            await ExecuteAsync(admin, version >= 160000
+                ? $"grant {Identifier(environmentRole)} to {Identifier(role)} with admin true, inherit true, set true"
+                : $"grant {Identifier(environmentRole)} to {Identifier(role)} with admin option", cancellationToken);
+
+        return new NpgsqlConnectionStringBuilder(adminConnectionString) { Username = role }.ConnectionString;
+    }
+
+    /// <summary>Suffix of the role the platform creates for itself when it is configured with a superuser.</summary>
+    public const string ApplicationRoleSuffix = "_app";
+
+    private static async Task<string> ScalarAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (string)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
 
     private static async Task<(bool Superuser, int Version)> ServerAsync(NpgsqlConnection admin, CancellationToken cancellationToken)
     {

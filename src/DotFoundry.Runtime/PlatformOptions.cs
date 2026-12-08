@@ -84,4 +84,7 @@ public sealed class PlatformOptions
 
     /// <summary>Run the Hangfire server in this process (queues <c>default</c>, <c>validation</c> and <c>environments</c>).</summary>
     public bool RunJobServer { get; set; } = true;
+
+    /// <summary>Why the platform could not move from a superuser to its own application role on startup (<c>DF0125</c>).</summary>
+    internal string? ApplicationRoleFailure { get; set; }
 }

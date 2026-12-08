@@ -137,6 +137,61 @@ public class EnvironmentDatabaseRolesTests(PostgresFixture pg) : IClassFixture<P
         Assert.Null(registry.Find("other"));
     }
 
+    [Fact]
+    public async Task A_platform_configured_with_a_superuser_moves_itself_to_an_application_role()
+    {
+        pg.SkipIfUnavailable();
+        var superuser = pg.DatabaseName + "_su";
+        var control = pg.DatabaseName + "_su_control";
+        const string password = "superuser-test-password";
+        await using (var admin = await OpenAsync(pg.ConnectionString))
+        {
+            await ExecuteAsync(admin, $"create role \"{superuser}\" login superuser password '{password}'");
+            await ExecuteAsync(admin, $"create database \"{control}\" owner \"{superuser}\"");
+        }
+        var configured = new NpgsqlConnectionStringBuilder(pg.ConnectionString) { Database = control, Username = superuser, Password = password }.ConnectionString;
+        var prefix = control + "_";
+
+        // An instance that has been running as a superuser: the control plane and an environment already exist.
+        string production;
+        await using (var before = BuildAs(configured, prefix, control + "_1"))
+        {
+            var registry = await PlatformServices.StartAsync(before);
+            Assert.True(registry.ConnectsAsSuperuser);
+            production = registry.Find("production")!.DatabaseName;
+            await before.GetRequiredService<EnvironmentSnapshots>().BackupAsync(registry.Find("production")!, "before the move");
+        }
+        NpgsqlConnection.ClearAllPools();
+
+        var application = await new EnvironmentDatabaseRoles(configured).ApplicationRoleAsync(prefix, CancellationToken.None);
+        Assert.NotNull(application);
+        Assert.Equal(superuser + EnvironmentDatabaseRoles.ApplicationRoleSuffix, new NpgsqlConnectionStringBuilder(application).Username);
+        // Idempotent: the next start does the same without failing, and a non-superuser is left as it is.
+        Assert.Equal(application, await new EnvironmentDatabaseRoles(configured).ApplicationRoleAsync(prefix, CancellationToken.None));
+        Assert.Null(await new EnvironmentDatabaseRoles(application).ApplicationRoleAsync(prefix, CancellationToken.None));
+
+        await using var after = BuildAs(application!, prefix, control + "_2");
+        var started = await PlatformServices.StartAsync(after);
+        Assert.False(started.ConnectsAsSuperuser);
+        Assert.True(started.IsolationWarningsOf("production").Count == 0, string.Join(" | ", started.IsolationWarningsOf("production")));
+        await using (var connection = await OpenAsync(application!))
+            Assert.Equal(0L, await ScalarAsync<long>(connection, "select count(*) from pg_tables where schemaname not in ('pg_catalog', 'information_schema') and tableowner <> current_user"));
+        await CreateEnvironmentAsync(after, "other");
+        var backup = await after.GetRequiredService<EnvironmentSnapshots>().BackupAsync(started.Find("production")!, "after the move");
+        await AssertCannotConnectAsync(started.Find("production")!.ConnectionString, backup);
+        await after.GetRequiredService<EnvironmentProvisioner>().DeleteAsync("other");
+        Assert.Equal(production, started.Find("production")!.DatabaseName);
+    }
+
+    private static ServiceProvider BuildAs(string connection, string prefix, string keys)
+    {
+        var services = new ServiceCollection();
+        var options = new PlatformOptions { EnvironmentDatabasePrefix = prefix, BackupBeforeUpgrade = false };
+        options.Extensions.Add(typeof(Customer).Assembly);
+        services.AddDotFoundryTestPlatform(options, connection, new FakeTimeProvider(DateTimeOffset.UtcNow), Path.Combine(Path.GetTempPath(), "dotfoundry-tests", keys));
+        return services.BuildServiceProvider();
+    }
+
     private static async Task CreateEnvironmentAsync(ServiceProvider provider, string name)
     {
         var registry = provider.GetRequiredService<EnvironmentRegistry>();

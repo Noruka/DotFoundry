@@ -63,6 +63,20 @@ public static class Texts
         ["the package to upload in Extensions"] = "el paquete que se sube en Extensions",
         ["(platform staff must consent to this library when installing the package)"] = "(el personal de la plataforma debe dar su consentimiento a esta biblioteca al instalar el paquete)",
         ["{0}: uses only the APIs an extension may use."] = "{0}: solo usa las API que puede usar una extensión.",
+        ["The environment address is missing: dotnet dotfoundry symbols https://<instance>/<organization>/<environment>."] = "Falta la dirección del entorno: dotnet dotfoundry symbols https://<instancia>/<organización>/<entorno>.",
+        ["'{0}' is not an environment address: use https://<instance>/<organization>/<environment>."] = "«{0}» no es la dirección de un entorno: usa https://<instancia>/<organización>/<entorno>.",
+        ["Set the API client: --client-id (or {0}) and the secret in {1}."] = "Indica el cliente de API: --client-id (o {0}) y el secreto en {1}.",
+        ["The folder '{0}' does not exist."] = "La carpeta «{0}» no existe.",
+        ["Environment {0}: DotFoundry {1}."] = "Entorno {0}: DotFoundry {1}.",
+        ["symbols"] = "símbolos",
+        ["no symbols"] = "sin símbolos",
+        ["Added the source {0} to {1}."] = "Añadido el origen {0} a {1}.",
+        ["warning: {0} references DotFoundry.Sdk {1}, the environment runs {2}."] = "aviso: {0} usa DotFoundry.Sdk {1} y el entorno ejecuta {2}.",
+        ["Next: set {0} and run dotnet restore."] = "Siguiente paso: define {0} y ejecuta dotnet restore.",
+        ["Could not reach {0}: {1}"] = "No se ha podido conectar con {0}: {1}",
+        ["The instance rejected the client id or secret."] = "La instancia ha rechazado el id o el secreto del cliente.",
+        ["The symbol feed answered {0}: {1}"] = "El feed de símbolos ha respondido {0}: {1}",
+        ["The symbol feed answered something that is not its manifest."] = "El feed de símbolos ha respondido algo que no es su manifiesto.",
     };
 
     private static bool IsSpanish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";

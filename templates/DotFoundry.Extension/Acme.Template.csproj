@@ -11,6 +11,8 @@
     <!-- The tag public feeds (nuget.org) list extensions by: the Extension gallery searches tags:dotfoundry-extension. -->
     <PackageTags>dotfoundry-extension</PackageTags>
     <IsPackable>true</IsPackable>
+    <!-- Symbols inside the assembly: errors show line numbers and the extension can be debugged in an environment. -->
+    <DebugType>embedded</DebugType>
     <!-- dotnet build also writes the .nupkg to bin/<configuration> (the package tests look for it there); dotnet pack still works. -->
     <GeneratePackageOnBuild Condition="'$(_IsPacking)' != 'true'">true</GeneratePackageOnBuild>
     <!--#if (tests) -->

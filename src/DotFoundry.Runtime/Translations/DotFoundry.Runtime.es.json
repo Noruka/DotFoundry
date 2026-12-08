@@ -939,5 +939,14 @@
   "Tier": "Nivel",
   "Tier '{0}' does not exist. ({1})": "El nivel '{0}' no existe. ({1})",
   "Usage measured.": "Consumo medido.",
-  "What the organization may use. Empty: the instance default (DotFoundry:Quotas:DefaultPlan). Only platform staff change it.": "Lo que puede usar la organización. Vacío: el de la instancia (DotFoundry:Quotas:DefaultPlan). Solo lo cambia el personal de la plataforma."
+  "What the organization may use. Empty: the instance default (DotFoundry:Quotas:DefaultPlan). Only platform staff change it.": "Lo que puede usar la organización. Vacío: el de la instancia (DotFoundry:Quotas:DefaultPlan). Solo lo cambia el personal de la plataforma.",
+  "Symbol Package": "Paquete de símbolos",
+  "Symbol packages": "Paquetes de símbolos",
+  "Package": "Paquete",
+  "Kind": "Tipo",
+  "Has symbols": "Tiene símbolos",
+  "Platform": "Plataforma",
+  "Feed address": "Dirección del feed",
+  "Shows the address of this environment's NuGet feed and how to use it from an extension project.": "Muestra la dirección del feed NuGet de este entorno y cómo usarlo desde un proyecto de extensión.",
+  "Feed address: {0}. Sign in with an API client allowed to open this page: user name = its client id, password = its secret. In an extension project, run: dotnet dotfoundry symbols {1}": "Dirección del feed: {0}. Entra con un cliente de API que pueda abrir esta página: usuario = su id de cliente, contraseña = su secreto. En un proyecto de extensión, ejecuta: dotnet dotfoundry symbols {1}"
 }

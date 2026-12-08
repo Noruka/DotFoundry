@@ -54,11 +54,14 @@ public static class OutboundErrors
 public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, IMetadataModelProvider models, OutboundOptions options, ILogger<OutboundHttpService> logger) : IOutboundHttp
 {
     public HttpClient CreateClient()
-    {
-        var handler = new OutboundHostHandler(OutboundHosts.Of(models.Current), options, logger) { InnerHandler = handlers.CreateHandler(OutboundOptions.HttpClientName) };
         // The inner handler belongs to the factory's pool: it must not be disposed with the client.
-        return new HttpClient(handler, disposeHandler: false) { Timeout = options.Timeout, MaxResponseContentBufferSize = options.MaxResponseBytes };
-    }
+        => new(CreateHandler(), disposeHandler: false) { Timeout = options.Timeout, MaxResponseContentBufferSize = options.MaxResponseBytes };
+
+    /// <summary>The checking handler over the shared one, for clients built elsewhere (the extensions' <c>IHttpClientFactory</c>). Never dispose it.</summary>
+    public HttpMessageHandler CreateHandler()
+        => new OutboundHostHandler(OutboundHosts.Of(models.Current), options, logger) { InnerHandler = handlers.CreateHandler(OutboundOptions.HttpClientName) };
+
+    public OutboundOptions Options => options;
 }
 
 /// <summary>The hosts declared by a model's extensions, and the rule for writing one.</summary>

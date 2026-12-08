@@ -346,8 +346,9 @@ In `DotFoundry.Runtime/Extensions`, a catalog per environment:
    `EnvironmentRuntime.ModelReplaced` event notifies the open circuits.
 
 Only platform staff upload, validate, install or uninstall (`DF0120`). Validation also examines the package's
-IL (`AssemblyInspector`): it rejects forbidden APIs (`DF0121`) and references to types or members that do not
-exist (`DF0122`); at runtime, the extension's container does not hand out internal platform services (`DF0123`).
+IL (`AssemblyInspector`): it rejects APIs outside the allow-list (`DF0121`, `ExtensionApiPolicy`) and references to
+types or members that do not exist (`DF0122`), and leaves *Needs consent* a package whose only findings are in the
+libraries it brings (`DF0410`); at runtime, the extension's container does not hand out internal platform services (`DF0123`).
 See [security](security.md#extensions-trusted-code).
 4. **Uninstall**: `UninstallAsync(id, withDependents)` removes the extension from the model; its tables and data stay.
    If another installed extension depends on it, it is rejected, except with `withDependents`, which also removes the dependents

@@ -435,7 +435,7 @@ An extension is .NET code that runs in-process with the platform's permissions; 
 (2026-12-03: extensions are written and uploaded by the team's own staff):
 
 - Only platform staff (`Administrator`) upload, validate, install, update, uninstall or delete packages, also from galleries (`DF0120`). Whoever runs a self-hosted instance is its staff.
-- Validation reads the package assemblies **without loading them** (`AssemblyInspector`) and rejects the APIs an extension has no reason to use: internal assemblies (`DotFoundry.*` except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), files, processes, environment variables, sockets, assembly loading, code emission, reflection that invokes and native code (`DF0121`), and calls to types or members that do not exist in what is installed (`DF0122`). It is a safety net for the team's own mistakes, not a boundary against malicious code.
+- Validation reads the package assemblies **without loading them** (`AssemblyInspector`) and only accepts the .NET APIs of an allow-list: no internal assemblies (`DotFoundry.*` except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), files, processes, environment variables, sockets, assembly loading, code emission, reflection that invokes or native code (`DF0121`), and no calls to types or members that do not exist in what is installed (`DF0122`). See [Extension API allow-list](#extension-api-allow-list). It is a safety net for the team's own mistakes, not a boundary against malicious code.
 - Extension code cannot ask the container for internal platform services (`DF0123`).
 - Each environment reaches PostgreSQL with its own role, and packages never run in the control plane: see [Environment isolation](#environment-isolation).
 
@@ -474,6 +474,70 @@ database (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environments/`):
   permission checks by id), and a package that uses one is refused (`DF0121`).
 - **Translations per environment**: the texts of a package's `Translations/*.json` are only used as a fallback by the
   packages of the same environment; the host's texts are shared by all ([languages](languages.md)).
+
+## Extension API allow-list
+
+Since 2026-12-08 validation checks the .NET APIs a package uses against an **allow-list** instead of a list of forbidden
+APIs: whatever is not listed is refused (`DF0121`), so a new .NET API is closed until someone opens it. The rules are in
+`ExtensionApiRules` (`src/DotFoundry.Runtime/Extensions/`) and the same file is compiled into the analyzer and the
+`dotnet dotfoundry check` tool, so the three say the same thing.
+
+- **Granularity** (decision D1): exact namespaces (`System.Collections.Generic`, not `System.Collections.*`), then
+  denied types inside an allowed namespace (`System.Threading.Thread`, `System.Console`, `System.AppDomain`…), namespaces
+  where only some types are allowed (`System.IO`: streams, readers, writers and `Path`; `System.Net`; parts of
+  `System.Runtime.InteropServices`) and denied members of allowed types (`Type.GetType(string)`, `Assembly.Load*`,
+  `Activator.CreateInstance(Type)`, `MethodInfo.Invoke`, `Expression.Compile`, `StreamReader(string)`,
+  `XmlReader.Create(string)`, `XDocument.Load(string)`, `X509Certificate2` file loaders…). The generic
+  `Activator.CreateInstance<T>()` and `new T()` are allowed.
+- **Identity, not names**: a type counts as .NET or the SDK because the reference resolves to an assembly the host
+  provides (`System.*`, `netstandard`, `DotFoundry.Sdk`, the `Microsoft.Extensions` abstractions for dependency
+  injection, logging and `IHttpClientFactory`), never because of the namespace a package declares. A package cannot
+  bring an assembly with one of those names ([Environment isolation](#environment-isolation)).
+- **Threads** (decision D3): `Task`, `Task.Run`, `Parallel` and `Task.WhenAll` are allowed; `Thread`, `ThreadPool`,
+  `Timer`, `PeriodicTimer` and `ExecutionContext.SuppressFlow` are not (work that outlives the request goes to the job
+  queue).
+- **Regular expressions** (decision D4): `Regex` is allowed and every expression without its own timeout gets the
+  instance default, `DotFoundry:Extensions:RegexTimeout` (2 seconds), so a pattern cannot block the process.
+- **Unsafe code**: `Unsafe`, `MemoryMarshal` and pointers are refused in the extension's code. The IL of each method is
+  read so that the helpers the compiler generates (`<PrivateImplementationDetails>`, inline arrays, collection
+  expressions) may still use `Unsafe`. P/Invoke, unverifiable code and `IgnoresAccessChecksTo` are refused.
+- **HTTP**: an extension can use `IHttpClientFactory` and typed clients (`services.AddHttpClient<T>()` in its
+  `IExtensionStartup`). Whatever handlers it configures, the primary handler of every client is the platform's outbound
+  channel, with the same rules as `IOutboundHttp` ([Outbound calls](#outbound-calls-from-extensions)). `new HttpClient()`
+  stays refused.
+- **While writing code**: the `DF0121` analyzer of `DotFoundry.Sdk.Analyzers` warns in the editor about the same APIs,
+  only in the project that declares `[assembly: Extension]` (its test project may use files or reflection), and
+  `dotnet dotfoundry check` also inspects the libraries the extension brings with it.
+
+### Libraries the package brings: consent
+
+A package may bring third-party libraries (its NuGet dependencies). They are inspected with the same rules. When the
+only findings are in those libraries, the package is not *Invalid* but **Needs consent** (`DF0410`): the validation
+report lists each library with its SHA-256 and what it uses, and platform staff can accept them all with
+**Consent to libraries** (2026-12-05):
+
+- Consent is for that **package version**: the record (`extension_package.library_consent`) keeps each assembly, its
+  SHA-256 and the accepted findings, plus who consented and when. A new version asks again, and a library whose bytes
+  change is not covered.
+- After consenting the package is validated again; a gallery package with automatic installation is then installed.
+- The extension's own assembly (the one with `[assembly: Extension]`) is never consentable, nor is a library that
+  references platform internals or has a reserved name.
+- Consent is stored with the package, in the environment where it was uploaded.
+
+### Instance settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `DotFoundry:Extensions:Unrestricted` | `false` | `true` turns the allow-list findings into warnings (logged as `DF0412` on startup and written in the validation report): packages may use files, reflection and the rest. References to platform internals, reserved assembly names and broken references (`DF0122`) are still refused, and each environment keeps its own database role |
+| `DotFoundry:Extensions:AllowedApis` | (empty) | Extra entries for the allow-list: `namespace:System.IO.Pipelines`, `type:System.IO.File`, `member:System.Type.GetType`. An entry that cannot be read stops the host with `DF0411` |
+| `DotFoundry:Extensions:RegexTimeout` | `00:00:02` | Default timeout of every regular expression in the process (D4) |
+
+As environment variables: `DotFoundry__Extensions__Unrestricted`, `DotFoundry__Extensions__AllowedApis__0`, `__1`…,
+`DotFoundry__Extensions__RegexTimeout` ([deployment](deployment.md#environment-variables)).
+
+The SDK services that replace what the allow-list closes (date formulas, CSV and fixed-width files, Excel import,
+secrets, isolated storage, FTP/SFTP, and SDK wrappers around third-party libraries) come in later pull requests
+(decision D5).
 
 ## Single-instance limits
 

@@ -340,6 +340,22 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         }, cancellationToken);
     }
 
+    private ExtensionApiPolicy? _policy;
+
+    /// <summary>The instance's extension API rules (the platform's if none are registered).</summary>
+    private ExtensionApiPolicy Policy
+    {
+        get
+        {
+            if (_policy is null)
+            {
+                using var scope = scopes.CreateScope();
+                _policy = scope.ServiceProvider.GetService<ExtensionApiPolicy>() ?? ExtensionApiPolicy.Default;
+            }
+            return _policy;
+        }
+    }
+
     private static string? ExtensionIdOf(Assembly assembly) => assembly.GetCustomAttribute<DotFoundry.Extensions.ExtensionAttribute>()?.Id;
 
     private Assembly Load(ExtensionPackage package)
@@ -349,7 +365,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         {
             Symbols = contents.Symbols,
         };
-        var assembly = context.LoadExtension();
+        var assembly = context.LoadExtension(Policy, LibraryConsent.Hashes(package.LibraryConsent));
         DotFoundry.Globalization.Translations.Scope(assembly, environment.Name);
         lock (_loaded)
             _loaded[package.SystemId] = (context, assembly);

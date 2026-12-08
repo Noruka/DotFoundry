@@ -61,6 +61,8 @@ public static class Texts
         ["build the extension (also leaves the .nupkg in bin/Debug)"] = "compila la extensión (también deja el .nupkg en bin/Debug)",
         ["run the tests (with DOTFOUNDRY_TEST_PG, also the database ones)"] = "ejecuta las pruebas (con DOTFOUNDRY_TEST_PG, también las de base de datos)",
         ["the package to upload in Extensions"] = "el paquete que se sube en Extensions",
+        ["(platform staff must consent to this library when installing the package)"] = "(el personal de la plataforma debe dar su consentimiento a esta biblioteca al instalar el paquete)",
+        ["{0}: uses only the APIs an extension may use."] = "{0}: solo usa las API que puede usar una extensión.",
         ["The environment address is missing: dotnet dotfoundry symbols https://<instance>/<organization>/<environment>."] = "Falta la dirección del entorno: dotnet dotfoundry symbols https://<instancia>/<organización>/<entorno>.",
         ["'{0}' is not an environment address: use https://<instance>/<organization>/<environment>."] = "«{0}» no es la dirección de un entorno: usa https://<instancia>/<organización>/<entorno>.",
         ["Set the API client: --client-id (or {0}) and the secret in {1}."] = "Indica el cliente de API: --client-id (o {0}) y el secreto en {1}.",

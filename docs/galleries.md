@@ -87,7 +87,8 @@ validation still checks the whole package.
 `ExtensionPackageService.UploadAsync` with its origin (`extension_package.source`) and the `auto_install` flag. From
 there it is [the usual cycle](extensions.md#installing-a-package): it stays *Uploaded*, the job of the `validation` queue
 validates it (format, id, dependencies, metadata, schema plan) and, **if it is valid, installs it with no further steps**
-(`ExtensionValidationJob`); otherwise, it stays *Invalid* or *Failed* with its report in *Extensions*, like any other. A
+(`ExtensionValidationJob`); otherwise, it stays *Invalid*, *Needs consent* (installed once staff consent to its
+libraries) or *Failed* with its report in *Extensions*, like any other. A
 new version replaces the installed one and keeps its data; one older than the installed one is rejected.
 
 Dependencies between extensions (`Dependencies = ["other>=1.0"]`) are not downloaded automatically: validation says which one

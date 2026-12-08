@@ -6,11 +6,22 @@ using DotFoundry.Runtime.Extensions.Symbols;
 
 namespace DotFoundry.Runtime.Extensions;
 
-/// <summary>The result of validating a package: whether it can be installed and the line-by-line report.</summary>
+/// <summary>
+/// The result of validating a package: whether it can be installed and the line-by-line report. <see cref="Libraries"/>
+/// lists the bundled libraries that use APIs outside the allow-list and wait for staff consent: a package with only those
+/// findings is not valid yet but can become valid once staff consents (<see cref="NeedsConsent"/>).
+/// </summary>
 public sealed record ExtensionValidation(bool IsValid, PackageManifest? Manifest, string? ExtensionId, string? Name, IReadOnlyList<string> Messages)
 {
     public string Report => string.Join(Environment.NewLine, Messages);
+
+    public IReadOnlyList<LibraryFindings> Libraries { get; init; } = [];
+
+    public bool NeedsConsent => !IsValid && Libraries.Count > 0;
 }
+
+/// <summary>A library of a package that uses APIs outside the allow-list: what staff consents to, by name and hash.</summary>
+public sealed record LibraryFindings(string Assembly, string Sha256, IReadOnlyList<string> Findings);
 
 /// <summary>
 /// Validates a <c>.nupkg</c> in this process, through Hangfire: package format, an assembly with
@@ -19,8 +30,13 @@ public sealed record ExtensionValidation(bool IsValid, PackageManifest? Manifest
 /// unloaded afterwards. <c>builtIn</c> are the ids of the extensions compiled with the host
 /// (<see cref="PlatformOptions.Extensions"/>): a package cannot replace them.
 /// </summary>
-public sealed class ExtensionValidator
+public sealed class ExtensionValidator(ExtensionApiPolicy? policy = null)
 {
+    private readonly ExtensionApiPolicy _policy = policy ?? ExtensionApiPolicy.Default;
+
+    /// <summary>The API rules this validator applies.</summary>
+    public ExtensionApiPolicy Policy => _policy;
+
     /// <summary>Validates without a schema plan (tests and tools without a database).</summary>
     public ExtensionValidation Validate(byte[] package, IReadOnlyList<Assembly> installed, IReadOnlyCollection<string>? builtIn = null)
         => ValidateAsync(package, installed, new ExtensionValidationOptions { BuiltIn = builtIn }).GetAwaiter().GetResult();
@@ -51,13 +67,27 @@ public sealed class ExtensionValidator
 
         // Before loading anything: forbidden APIs (DF0121) and references the installed assemblies lack (DF0122).
         // No constructor or initializer of the package runs unless it passes.
-        var findings = AssemblyInspector.Inspect(contents.Assemblies, TargetsFor(installed, contents.Manifest.Id), ExtensionLoadContext.IsShared);
-        if (findings.Count > 0)
+        var findings = AssemblyInspector.Inspect(contents.Assemblies, TargetsFor(installed, contents.Manifest.Id), ExtensionLoadContext.IsShared, _policy, options.ConsentedLibraries);
+        // Unrestricted instance: API findings are reported but do not block; platform internals and broken references still do.
+        var blocking = findings.Where(f => f.Code != ExtensionSecurityErrors.ForbiddenApi || !_policy.Unrestricted || f.Internal).ToList();
+        foreach (var warning in findings.Except(blocking))
+            messages.Add("WARN " + warning + " (allowed: the instance is unrestricted)");
+        if (blocking.Count > 0)
         {
-            messages.AddRange(findings.Select(f => "ERR " + f));
-            return new ExtensionValidation(false, contents.Manifest, null, null, messages);
+            messages.AddRange(blocking.Select(f => (f.Consentable ? "CONSENT " : "ERR ") + f));
+            var libraries = blocking.All(f => f.Consentable)
+                ? blocking.GroupBy(f => f.Assembly, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => new LibraryFindings(g.Key, AssemblyInspector.Sha256(contents.Assemblies[g.Key]), [.. g.Select(f => f.Message)])).ToList()
+                : [];
+            if (libraries.Count > 0)
+                messages.Add($"CONSENT {libraries.Count} bundled librar{(libraries.Count == 1 ? "y uses" : "ies use")} APIs outside the extension allow-list ({ExtensionSecurityErrors.LibraryConsentRequired}): platform staff can consent to them for this package version, or the package must change.");
+            return new ExtensionValidation(false, contents.Manifest, null, null, messages) { Libraries = libraries };
         }
-        messages.Add("OK  Uses only the APIs an extension may use, and everything it calls exists in what is installed.");
+        if (options.ConsentedLibraries is { Count: > 0 } consented)
+            messages.Add($"OK  Consented libraries: {string.Join(", ", consented.Keys.Order(StringComparer.OrdinalIgnoreCase))}.");
+        messages.Add(findings.Count == 0
+            ? "OK  Uses only the APIs an extension may use, and everything it calls exists in what is installed."
+            : "OK  Everything it calls exists in what is installed.");
         messages.Add(contents.WithoutSymbols is { Count: > 0 } withoutSymbols
             ? $"WARN No symbols (PDB) for {string.Join(", ", withoutSymbols)}: it can be installed, but its code cannot be debugged and its errors have no line numbers. Build it with <DebugType>embedded</DebugType>. ({SymbolFeedErrors.MissingSymbols})"
             : "OK  Symbols (PDB) for every assembly: it can be debugged.");
@@ -71,7 +101,7 @@ public sealed class ExtensionValidator
             Assembly extension;
             try
             {
-                extension = context.LoadExtension();
+                extension = context.LoadExtension(_policy, options.ConsentedLibraries);
             }
             catch (Exception ex) when (ex is PackageFormatException or BadImageFormatException or FileLoadException)
             {
@@ -129,7 +159,7 @@ public sealed class ExtensionValidator
         _ => null,
     };
 
-    private static async Task<ExtensionValidation> CheckAsync(Assembly extension, PackageContents contents, IReadOnlyList<Assembly> installed,
+    private async Task<ExtensionValidation> CheckAsync(Assembly extension, PackageContents contents, IReadOnlyList<Assembly> installed,
         ExtensionValidationOptions options, List<ExtensionLoadContext> contexts, List<string> messages, CancellationToken cancellationToken)
     {
         var builtIn = options.BuiltIn;
@@ -181,7 +211,7 @@ public sealed class ExtensionValidator
                 var reload = new ExtensionLoadContext($"validate:{dependentId}:{Guid.NewGuid():N}", dependentId, dependentAssemblies,
                     [.. others.Where(o => o != dependent), extension]);
                 contexts.Add(reload);
-                var reloaded = reload.LoadExtension();
+                var reloaded = reload.LoadExtension(_policy, options.InstalledConsents?.GetValueOrDefault(dependentId));
                 others[others.IndexOf(dependent)] = reloaded;
                 messages.Add($"OK  Reloads the installed extension '{dependentId}', which depends on it.");
             }
@@ -345,4 +375,10 @@ public sealed record ExtensionValidationOptions
 
     /// <summary>Computes the candidate model's schema plan against the environment database (without applying it).</summary>
     public Func<MetadataModel, CancellationToken, Task<SchemaPlan>>? SchemaPlan { get; init; }
+
+    /// <summary>Libraries of this package staff consented to (assembly name → SHA-256).</summary>
+    public IReadOnlyDictionary<string, string>? ConsentedLibraries { get; init; }
+
+    /// <summary>The consented libraries of each installed package, by extension id (for dependents that are reloaded).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? InstalledConsents { get; init; }
 }

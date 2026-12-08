@@ -1407,6 +1407,9 @@ valid, is installed automatically.
    A package cannot use an id starting with `dotfoundry.` nor carry an assembly with a reserved name (`System.*`,
    `Microsoft.*`, `DotFoundry.*`, a library the host provides): reference the NuGet package instead of copying its DLL
    (`DF0121`). Packages are uploaded in an environment, never in the Admin center (`DF0128`).
+   If the only APIs outside the allow-list are in libraries the package brings, it waits in *Needs consent*: platform
+   staff read the report and click **Consent to libraries** for that version (`DF0410`, see
+   [security](security.md#libraries-the-package-brings-consent)).
    The list re-reads itself while the package is being validated; the report stays on the row ("Reports" → "Validation report").
    A package compiled against a `DotFoundry.Sdk` newer than the platform's (it uses an attribute, a class or
    a member that does not exist here) ends up *Invalid* with the missing type: the platform must be updated before
@@ -2226,6 +2229,26 @@ public sealed class Charges(IOutboundHttp http)
 HTTPS only, only to hosts declared by some installed extension, no private addresses, no redirects, with maximum time
 and size and every call in the log; what is rejected is `OutboundRequestDeniedException` (`DF0126`). See
 [security](security.md#outbound-calls-from-extensions).
+
+`IHttpClientFactory` and typed clients work too; every client still goes through that channel, whatever handler is
+configured:
+
+```csharp
+public sealed class Startup : IExtensionStartup
+{
+    public void ConfigureServices(IServiceCollection services)
+        => services.AddHttpClient<CarrierClient>(c => c.BaseAddress = new Uri("https://api.example.com/"));
+}
+```
+
+### .NET APIs an extension can use
+
+Extension code uses the .NET APIs of an allow-list ([security](security.md#extension-api-allow-list)): collections,
+LINQ, text, JSON and XML over streams, dates, cryptography, `Task`/`Parallel`, `Regex` (with a 2 s default timeout),
+streams and `Path` text functions, among others. Files, processes, environment variables, threads, sockets, reflection
+that invokes, unsafe or native code are not available; the SDK gives the alternative (`IFileStorage`,
+`ActionContext.Download`, `IOutboundHttp`, the job queue). The analyzer warns about it in the editor (`DF0121`) and
+`dotnet dotfoundry check bin/Debug/net10.0/MyExtension.dll` checks the built extension and the libraries it brings.
 
 ### Permission sets in code
 

@@ -1,12 +1,23 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 
 namespace DotFoundry.Runtime.Extensions;
 
-/// <summary>A problem <see cref="AssemblyInspector"/> finds in a package assembly.</summary>
-public sealed record AssemblyFinding(string Code, string Assembly, string Message)
+/// <summary>
+/// A problem <see cref="AssemblyInspector"/> finds in a package assembly. <see cref="Consentable"/> findings are in a
+/// library the package bundles (not the extension's own assembly) and do not reach platform internals: platform staff may
+/// accept them for that package version. <see cref="Internal"/> findings reach platform internals and are refused even in
+/// unrestricted mode.
+/// </summary>
+#if DOTFOUNDRY_LINKED
+internal
+#else
+public
+#endif
+sealed record AssemblyFinding(string Code, string Assembly, string Message, bool Consentable = false, bool Internal = false)
 {
     public override string ToString() => $"{Code} {Assembly}: {Message}";
 }
@@ -15,28 +26,29 @@ public sealed record AssemblyFinding(string Code, string Assembly, string Messag
 /// Reads the metadata of a package's assemblies <b>without loading them</b>, so no package code runs before passing
 /// through here. Performs two checks:
 /// <list type="number">
-/// <item><b>Forbidden APIs</b> (<c>DF0121</c>): an extension talks to the platform only through <c>DotFoundry.Sdk</c>. It
-/// cannot reference internal assemblies (<c>DotFoundry.*</c> except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire,
-/// OpenIddict, host configuration) or use files, processes, environment variables, sockets, assembly loading, invoking
-/// reflection, code emission, native code or unverifiable code. It is a safety net for the team's own code, not a
-/// sandbox: the real boundary is that only the super administrator installs packages.</item>
+/// <item><b>Allowed APIs</b> (<c>DF0121</c>): an extension talks to the platform only through <c>DotFoundry.Sdk</c> and
+/// uses only the .NET APIs of <see cref="ExtensionApiPolicy"/> (an allow-list: namespaces, minus denied types and members).
+/// It cannot reference platform internals (<c>DotFoundry.*</c> except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire,
+/// OpenIddict, host configuration) nor use native or unverifiable code. A reference counts as the SDK or .NET only when
+/// it points to an assembly the host provides, never by the namespace a package declares.</item>
 /// <item><b>Broken references</b> (<c>DF0122</c>): every type and member the package uses from <c>DotFoundry.Sdk</c> or
 /// another extension exists, with the same signature, in what will be installed. .NET only checks this when the method
 /// runs, so an incompatible change in a base extension would otherwise pass validation and fail later with
 /// <c>MissingMethodException</c>.</item>
 /// </list>
 /// </summary>
-public static class AssemblyInspector
+#if DOTFOUNDRY_LINKED
+internal
+#else
+public
+#endif
+static class AssemblyInspector
 {
-    /// <summary>Host assemblies an extension cannot reference (simple name prefixes).</summary>
-    private static readonly string[] ForbiddenAssemblies =
+    /// <summary>Platform assemblies (simple name prefixes) no package code may reference, not even with consent.</summary>
+    private static readonly string[] InternalAssemblies =
     [
         "DotFoundry.", "Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore", "Hangfire", "OpenIddict",
-        "Microsoft.Extensions.Configuration", "Microsoft.Extensions.Http", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Options", "Dynasoft.",
-        "System.Runtime.Loader", "System.Reflection.Emit", "System.Diagnostics.Process", "System.Net.Sockets", "System.IO.Pipes",
-        "System.IO.MemoryMappedFiles", "System.IO.FileSystem.Watcher",
-        // dynamic: the C# binder calls anything through reflection.
-        "Microsoft.CSharp",
+        "Microsoft.Extensions.Configuration", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Options", "Dynasoft.",
     ];
 
     /// <summary>
@@ -48,66 +60,26 @@ public static class AssemblyInspector
         name.Equals("mscorlib", StringComparison.OrdinalIgnoreCase) || name.Equals("netstandard", StringComparison.OrdinalIgnoreCase)
         || name.Equals("System", StringComparison.OrdinalIgnoreCase) || name.Equals("DotFoundry", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase)
-        || ForbiddenAssemblies.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        || InternalAssemblies.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Platform assemblies that may be referenced even though they match a forbidden prefix.</summary>
-    private static readonly string[] AllowedAssemblies = ["DotFoundry.Sdk"];
+    private const string SdkAssembly = "DotFoundry.Sdk";
+    private const string ExtensionAttributeType = "DotFoundry.Extensions.ExtensionAttribute";
 
-    /// <summary>Entirely forbidden types (full name).</summary>
-    private static readonly HashSet<string> ForbiddenTypes = new(StringComparer.Ordinal)
-    {
-        "System.IO.File", "System.IO.FileInfo", "System.IO.Directory", "System.IO.DirectoryInfo", "System.IO.FileSystemInfo",
-        "System.IO.FileStream", "System.IO.DriveInfo", "System.IO.FileSystemWatcher", "System.IO.RandomAccess",
-        "System.Diagnostics.Process", "System.Diagnostics.ProcessStartInfo",
-        "System.AppDomain", "System.Runtime.Loader.AssemblyLoadContext",
-        "System.Runtime.InteropServices.Marshal", "System.Runtime.InteropServices.NativeLibrary", "System.Runtime.InteropServices.NativeMemory",
-        "System.Runtime.CompilerServices.UnsafeAccessorAttribute",
-        "System.Net.Sockets.Socket", "System.Net.Sockets.TcpClient", "System.Net.Sockets.UdpClient", "System.Net.Sockets.TcpListener",
-        "System.Net.Http.SocketsHttpHandler",
-        "System.Reflection.Emit.DynamicMethod", "System.Reflection.Emit.AssemblyBuilder", "System.Reflection.Emit.ILGenerator",
-    };
-
-    /// <summary>Forbidden members of otherwise allowed types (type, member names).</summary>
-    private static readonly Dictionary<string, HashSet<string>> ForbiddenMembers = new(StringComparer.Ordinal)
-    {
-        ["System.Reflection.Assembly"] = ["Load", "LoadFrom", "LoadFile", "UnsafeLoadFrom", "LoadWithPartialName", "ReflectionOnlyLoad", "ReflectionOnlyLoadFrom", "GetEntryAssembly", "CreateInstance"],
-        ["System.Reflection.MethodBase"] = ["Invoke"],
-        ["System.Reflection.MethodInfo"] = ["Invoke", "CreateDelegate"],
-        ["System.Reflection.ConstructorInfo"] = ["Invoke"],
-        ["System.Reflection.FieldInfo"] = ["SetValue", "GetValue", "SetValueDirect", "GetValueDirect"],
-        ["System.Reflection.PropertyInfo"] = ["SetValue", "GetValue"],
-        ["System.Type"] = ["InvokeMember", "GetTypeFromProgID", "GetTypeFromCLSID"],
-        ["System.Delegate"] = ["CreateDelegate", "DynamicInvoke"],
-        ["System.Activator"] = ["CreateInstance", "CreateInstanceFrom"],
-        ["System.Linq.Expressions.LambdaExpression"] = ["Compile"],
-        ["System.Linq.Expressions.Expression`1"] = ["Compile"],
-        // Outbound calls go through IOutboundHttp: no HttpClient or custom handlers.
-        ["System.Net.Http.HttpClient"] = [".ctor"],
-        ["System.Net.Http.HttpClientHandler"] = [".ctor"],
-        ["System.IO.StreamReader"] = [".ctor:string"],
-        ["System.IO.StreamWriter"] = [".ctor:string"],
-        ["System.GC"] = ["AllocateUninitializedArray"],
-        // The compiler uses Unsafe.As/Add/AsRef for inline arrays in collection expressions: only those are allowed.
-        ["System.Runtime.CompilerServices.Unsafe"] = ["Read", "Write", "ReadUnaligned", "WriteUnaligned", "Copy", "CopyBlock", "CopyBlockUnaligned", "InitBlock",
-            "InitBlockUnaligned", "AsPointer", "Unbox", "SkipInit", "Subtract", "ByteOffset", "AddByteOffset", "SubtractByteOffset", "NullRef", "BitCast"],
-        ["System.Runtime.CompilerServices.RuntimeHelpers"] = ["GetUninitializedObject", "PrepareMethod", "PrepareDelegate", "RunClassConstructor", "RunModuleConstructor", "GetObjectValue"],
-    };
-
-    /// <summary>The only parts of <c>System.Environment</c> an extension may use.</summary>
-    private static readonly HashSet<string> AllowedEnvironment = new(StringComparer.Ordinal)
-    {
-        "get_NewLine", "get_TickCount", "get_TickCount64", "get_ProcessorCount", "get_CurrentManagedThreadId", "get_StackTrace",
-    };
+    /// <summary>The SHA-256 of an assembly image, lower-case hex: what a consent records.</summary>
+    public static string Sha256(byte[] image) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(image));
 
     /// <summary>
     /// Checks a package's assemblies (simple name → bytes). <paramref name="checkAgainst"/> are the assemblies that
-    /// references to <c>DotFoundry.Sdk</c> and other extensions resolve against (by simple name); without it only forbidden
-    /// APIs are checked. <paramref name="shared"/> says whether the host resolves a name: the package cannot bring an
+    /// references to <c>DotFoundry.Sdk</c> and other extensions resolve against (by simple name); without it only the API
+    /// rules are checked. <paramref name="shared"/> says whether the host resolves a name: the package cannot bring an
     /// assembly with that name, nor with a reserved one (<see cref="IsReservedName"/>).
+    /// <paramref name="consented"/> are libraries (name → SHA-256) whose API findings staff accepted: only references to
+    /// platform internals and broken references are reported for them.
     /// </summary>
     public static IReadOnlyList<AssemblyFinding> Inspect(IReadOnlyDictionary<string, byte[]> assemblies, IReadOnlyDictionary<string, Assembly>? checkAgainst = null,
-        Func<string, bool>? shared = null)
+        Func<string, bool>? shared = null, ExtensionApiPolicy? policy = null, IReadOnlyDictionary<string, string>? consented = null)
     {
+        policy ??= ExtensionApiPolicy.Default;
         var findings = new List<AssemblyFinding>();
         var own = new HashSet<string>(assemblies.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var (name, bytes) in assemblies)
@@ -115,19 +87,21 @@ public static class AssemblyInspector
             if (IsReservedName(name) || shared?.Invoke(name) == true)
             {
                 findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name,
-                    "The package contains an assembly with a name reserved for .NET, the platform or a library the host provides; remove it from the package (reference the NuGet package instead of copying its DLL)."));
+                    "The package contains an assembly with a name reserved for .NET, the platform or a library the host provides; remove it from the package (reference the NuGet package instead of copying its DLL).", Internal: true));
                 continue;
             }
+            var accepted = consented is not null && consented.TryGetValue(name, out var hash) && string.Equals(hash, Sha256(bytes), StringComparison.OrdinalIgnoreCase);
             try
             {
                 using var pe = new PEReader(ImmutableArray.Create(bytes));
                 if (!pe.HasMetadata)
                 {
-                    findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name, "It is not a .NET assembly (native code is not allowed)."));
+                    if (!accepted)
+                        findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name, "It is not a .NET assembly (native code).", Consentable: true));
                     continue;
                 }
                 var reader = pe.GetMetadataReader();
-                InspectOne(name, reader, own, checkAgainst, findings);
+                InspectOne(name, pe, reader, own, checkAgainst, shared, policy, accepted, findings);
             }
             catch (BadImageFormatException ex)
             {
@@ -137,24 +111,37 @@ public static class AssemblyInspector
         return findings;
     }
 
-    private static void InspectOne(string name, MetadataReader reader, HashSet<string> own, IReadOnlyDictionary<string, Assembly>? checkAgainst, List<AssemblyFinding> findings)
-    {
-        void Forbid(string message)
-        {
-            if (findings.Count(f => f.Assembly == name) < 25 && !findings.Any(f => f.Assembly == name && f.Message == message))
-                findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name, message));
-        }
+    /// <summary>Whether the assembly declares <c>[assembly: Extension]</c> (the package's own code, never consentable).</summary>
+    public static bool IsExtensionAssembly(MetadataReader reader)
+        => reader.GetAssemblyDefinition().GetCustomAttributes().Any(h => AttributeType(reader, reader.GetCustomAttribute(h)) == ExtensionAttributeType);
 
-        // Referenced assemblies.
+    private static void InspectOne(string name, PEReader pe, MetadataReader reader, HashSet<string> own, IReadOnlyDictionary<string, Assembly>? checkAgainst,
+        Func<string, bool>? shared, ExtensionApiPolicy policy, bool accepted, List<AssemblyFinding> findings)
+    {
+        var consentable = !IsExtensionAssembly(reader);
+        void Forbid(string message, bool reachesInternals = false)
+        {
+            if (accepted && !reachesInternals)
+                return;
+            if (findings.Count(f => f.Assembly == name) < 25 && !findings.Any(f => f.Assembly == name && f.Message == message))
+                findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name, message, consentable && !reachesInternals, reachesInternals));
+        }
+        static string Hint(string fullName) => ExtensionApiPolicy.AlternativeFor(fullName) is { } alternative ? $" ({alternative})" : string.Empty;
+
+        // Referenced assemblies: what the host provides is checked type by type below; platform internals never.
+        var external = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var handle in reader.AssemblyReferences)
         {
             var reference = reader.GetString(reader.GetAssemblyReference(handle).Name);
-            if (own.Contains(reference) || AllowedAssemblies.Contains(reference, StringComparer.OrdinalIgnoreCase))
+            if (own.Contains(reference) || string.Equals(reference, SdkAssembly, StringComparison.OrdinalIgnoreCase) || checkAgainst?.ContainsKey(reference) == true)
                 continue;
-            if (checkAgainst?.ContainsKey(reference) == true)
-                continue; // another extension in the environment
-            if (ForbiddenAssemblies.FirstOrDefault(p => reference.StartsWith(p, StringComparison.OrdinalIgnoreCase)) is { } prefix)
-                Forbid($"It references {reference}, which belongs to the platform internals; an extension only talks to the platform through DotFoundry.Sdk.");
+            if (InternalAssemblies.Any(p => reference.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+                Forbid($"It references {reference}, which belongs to the platform internals; an extension only talks to the platform through DotFoundry.Sdk.", reachesInternals: true);
+            else if (policy.IsAllowedAssembly(reference))
+                external.Add(reference);
+            // Anything else the host provides is off limits; a name it does not have is another extension (or fails to load).
+            else if (shared is null || shared(reference))
+                Forbid($"It references {reference}, which is not available to extensions.");
         }
 
         // Native and unverifiable code.
@@ -173,40 +160,145 @@ public static class AssemblyInspector
         {
             var type = reader.GetTypeDefinition(handle);
             if (reader.GetString(type.Namespace) == "System.Runtime.CompilerServices" && reader.GetString(type.Name) == "IgnoresAccessChecksToAttribute")
-                Forbid("It declares IgnoresAccessChecksToAttribute to reach internal members of other assemblies.");
+                Forbid("It declares IgnoresAccessChecksToAttribute to reach internal members of other assemblies.", reachesInternals: true);
         }
 
-        // Referenced types.
+        // Referenced types of host assemblies: the allow-list.
         foreach (var handle in reader.TypeReferences)
         {
+            if (ScopeAssembly(reader, handle) is not { } assembly || !external.Contains(assembly))
+                continue;
             var full = FullName(reader, handle);
-            if (ForbiddenTypes.Contains(full) || full.StartsWith("System.Reflection.Emit.", StringComparison.Ordinal) || full.StartsWith("System.Net.Sockets.", StringComparison.Ordinal))
-                Forbid($"It uses {full}.");
+            if (policy.CheckType(full) is { } reason)
+                Forbid($"It uses {full}: {reason}{Hint(full)}.");
         }
 
-        // Referenced members.
+        // Referenced members of host types.
+        var provider = new SignatureNames(reader);
+        var unsafeMembers = new HashSet<EntityHandle>();
         foreach (var handle in reader.MemberReferences)
         {
             var member = reader.GetMemberReference(handle);
-            var memberName = reader.GetString(member.Name);
-            if (ParentTypeName(reader, member.Parent) is not { } parent)
+            if (ParentType(reader, member.Parent) is not { } parent || ScopeAssembly(reader, parent) is not { } assembly || !external.Contains(assembly))
                 continue;
-            if (parent == "System.Environment" && !AllowedEnvironment.Contains(memberName))
-                Forbid($"It uses System.Environment.{memberName} (environment variables, process exit and the like).");
-            else if (ForbiddenMembers.TryGetValue(parent, out var members))
+            var parentName = FullName(reader, parent);
+            if (policy.CheckType(parentName) is not null)
+                continue; // already reported with the type
+            var memberName = reader.GetString(member.Name);
+            // new T() compiles to Activator.CreateInstance<T>(): the generic version is allowed.
+            if (parentName == "System.Activator" && GenericArity(reader, member) > 0)
+                continue;
+            string[] parameters;
+            try
             {
-                // new T() compiles to Activator.CreateInstance<T>(): the generic version is allowed.
-                if (parent == "System.Activator" && GenericArity(reader, member) > 0)
-                    continue;
-                if (members.Contains(memberName))
-                    Forbid($"It uses {parent}.{memberName}.");
-                else if (memberName == ".ctor" && members.Contains(".ctor:string") && FirstParameterIsString(reader, member))
-                    Forbid($"It opens a file with new {parent}(path).");
+                parameters = member.GetKind() == MemberReferenceKind.Method ? [.. member.DecodeMethodSignature(provider, null).ParameterTypes.Select(BareName)] : [];
+            }
+            catch (BadImageFormatException)
+            {
+                parameters = [];
+            }
+            if (policy.IsDeniedMember(parentName, memberName, parameters))
+                Forbid($"It uses {parentName}.{memberName}, which is not available to extensions{Hint(parentName + "." + memberName)}.");
+            else if (parentName == ExtensionApiRules.UnsafeType)
+                unsafeMembers.Add(handle);
+        }
+
+        // Unsafe.As/Add/AsRef reinterpret memory: only the compiler's inline array helpers may call them.
+        if (unsafeMembers.Count > 0)
+        {
+            for (var row = 1; row <= reader.GetTableRowCount(TableIndex.MethodSpec); row++)
+            {
+                var handle = MetadataTokens.MethodSpecificationHandle(row);
+                if (unsafeMembers.Contains(reader.GetMethodSpecification(handle).Method))
+                    unsafeMembers.Add(handle);
+            }
+            foreach (var typeHandle in reader.TypeDefinitions)
+            {
+                var type = reader.GetTypeDefinition(typeHandle);
+                var helpers = reader.GetString(type.Name) == ExtensionApiRules.CompilerHelpersType && reader.GetString(type.Namespace).Length == 0;
+                foreach (var methodHandle in type.GetMethods())
+                {
+                    var method = reader.GetMethodDefinition(methodHandle);
+                    var methodName = reader.GetString(method.Name);
+                    if (helpers && ExtensionApiRules.CompilerHelpers.Contains(methodName) || method.RelativeVirtualAddress == 0)
+                        continue;
+                    var body = pe.GetMethodBody(method.RelativeVirtualAddress).GetILReader();
+                    if (CalledTokens(body).Any(token => unsafeMembers.Contains(MetadataTokens.EntityHandle(token))))
+                        Forbid($"Method {reader.GetString(type.Name)}.{methodName} uses System.Runtime.CompilerServices.Unsafe, which reinterprets memory.");
+                }
             }
         }
 
         if (checkAgainst is not null)
             CheckReferences(name, reader, checkAgainst, findings);
+    }
+
+    /// <summary>The tokens of the methods and members an IL body refers to (calls, <c>newobj</c>, <c>ldftn</c>, fields, <c>ldtoken</c>).</summary>
+    private static IEnumerable<int> CalledTokens(BlobReader il)
+    {
+        while (il.RemainingBytes > 0)
+        {
+            int code = il.ReadByte();
+            if (code == 0xFE)
+                code = 0xFE00 | il.ReadByte();
+            switch (code)
+            {
+                case 0x27 or 0x28 or 0x6F or 0x73 or 0xD0 or 0xFE06 or 0xFE07 or 0x7B or 0x7C or 0x7D or 0x7E or 0x7F or 0x80:
+                    yield return il.ReadInt32();
+                    break;
+                case 0x45:
+                    var targets = il.ReadInt32();
+                    il.Offset += targets * 4;
+                    break;
+                default:
+                    il.Offset += OperandSize(code);
+                    break;
+            }
+        }
+    }
+
+    private static int OperandSize(int code) => code switch
+    {
+        0x0E or 0x0F or 0x10 or 0x11 or 0x12 or 0x13 or 0x1F or (>= 0x2B and <= 0x37) or 0xDE or 0xFE12 or 0xFE19 => 1,
+        0xFE09 or 0xFE0A or 0xFE0B or 0xFE0C or 0xFE0D or 0xFE0E => 2,
+        0x21 or 0x23 => 8,
+        0x20 or 0x22 or 0x29 or (>= 0x38 and <= 0x44) or 0x70 or 0x71 or 0x72 or 0x74 or 0x75 or 0x79 or 0x81 or 0x8C or 0x8D or 0x8F
+            or 0xA3 or 0xA4 or 0xA5 or 0xC2 or 0xC6 or 0xDD or 0xFE15 or 0xFE16 or 0xFE1C => 4,
+        _ => 0,
+    };
+
+    /// <summary>The type reference a member hangs from (through a generic instantiation), or null for own types and arrays.</summary>
+    private static TypeReferenceHandle? ParentType(MetadataReader reader, EntityHandle parent) => parent.Kind switch
+    {
+        HandleKind.TypeReference => (TypeReferenceHandle)parent,
+        HandleKind.TypeSpecification => GenericDefinitionHandle(reader, (TypeSpecificationHandle)parent),
+        _ => null,
+    };
+
+    private static TypeReferenceHandle? GenericDefinitionHandle(MetadataReader reader, TypeSpecificationHandle handle)
+    {
+        var blob = reader.GetBlobReader(reader.GetTypeSpecification(handle).Signature);
+        if (blob.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance)
+            return null;
+        blob.ReadSignatureTypeCode();
+        var inner = blob.ReadTypeHandle();
+        return inner.Kind == HandleKind.TypeReference ? (TypeReferenceHandle)inner : null;
+    }
+
+    /// <summary>The simple name of the assembly a type reference resolves to (through nesting), or null if it is the package's own module.</summary>
+    private static string? ScopeAssembly(MetadataReader reader, TypeReferenceHandle handle)
+    {
+        var scope = reader.GetTypeReference(handle).ResolutionScope;
+        while (scope.Kind == HandleKind.TypeReference)
+            scope = reader.GetTypeReference((TypeReferenceHandle)scope).ResolutionScope;
+        return scope.Kind == HandleKind.AssemblyReference ? reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)scope).Name) : null;
+    }
+
+    /// <summary>A signature type name without generic arguments, as the rules write parameter types.</summary>
+    private static string BareName(string type)
+    {
+        var bracket = type.IndexOf('[');
+        return bracket > 0 && !type.EndsWith("[]", StringComparison.Ordinal) ? type[..bracket] : type;
     }
 
     // ---- Broken references (DF0122) ----
@@ -351,13 +443,6 @@ public static class AssemblyInspector
 
     private static int GenericArity(MetadataReader reader, MemberReference member)
         => member.GetKind() == MemberReferenceKind.Method ? member.DecodeMethodSignature(new SignatureNames(reader), null).GenericParameterCount : 0;
-
-    private static bool FirstParameterIsString(MetadataReader reader, MemberReference member)
-    {
-        if (member.GetKind() != MemberReferenceKind.Method) return false;
-        var signature = member.DecodeMethodSignature(new SignatureNames(reader), null);
-        return signature.ParameterTypes.Length > 0 && signature.ParameterTypes[0] == "System.String";
-    }
 
     /// <summary>
     /// Type names of a metadata signature, written the same way <see cref="Of(Type)"/> writes them for a reflection type,

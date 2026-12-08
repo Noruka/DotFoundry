@@ -14,6 +14,8 @@ public enum PackageStatus
     [Style(FieldStyle.Favorable)] Installed,
     [Style(FieldStyle.Unfavorable)] Failed,
     [Style(FieldStyle.Subordinate)] Uninstalled,
+    /// <summary>Only bundled libraries fail the API allow-list: it becomes valid once platform staff consents for this version.</summary>
+    [Style(FieldStyle.Attention), Caption("Needs consent")] NeedsConsent,
 }
 
 /// <summary>
@@ -75,4 +77,36 @@ public class ExtensionPackage : TableEntity
 
     [Field("update_checked_at"), Caption("Updates checked")]
     public DateTimeOffset? UpdateCheckedAt { get; set; }
+
+    /// <summary>
+    /// The bundled libraries staff consented to for this package version, as JSON: assembly, SHA-256 and the findings that
+    /// were accepted (<see cref="LibraryConsent"/>). A library whose bytes change is no longer covered.
+    /// </summary>
+    [Field("library_consent"), Caption("Consented libraries")]
+    public string? LibraryConsent { get; set; }
+
+    [MaxLength(250)]
+    [Field("consented_by"), Caption("Consented by")]
+    public string? ConsentedBy { get; set; }
+
+    [Field("consented_at"), Caption("Consented")]
+    public DateTimeOffset? ConsentedAt { get; set; }
+}
+
+/// <summary>One consented library of a package version, as stored in <see cref="ExtensionPackage.LibraryConsent"/>.</summary>
+public sealed record LibraryConsent(string Assembly, string Sha256, IReadOnlyList<string> Findings)
+{
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    public static string Write(IEnumerable<LibraryConsent> libraries) => System.Text.Json.JsonSerializer.Serialize(libraries, Json);
+
+    public static IReadOnlyList<LibraryConsent> Read(string? json)
+        => string.IsNullOrWhiteSpace(json) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<LibraryConsent>>(json, Json) ?? [];
+
+    /// <summary>Assembly name → SHA-256, as validation and loading take it.</summary>
+    public static IReadOnlyDictionary<string, string>? Hashes(string? json)
+    {
+        var libraries = Read(json);
+        return libraries.Count == 0 ? null : libraries.ToDictionary(l => l.Assembly, l => l.Sha256, StringComparer.OrdinalIgnoreCase);
+    }
 }

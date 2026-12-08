@@ -53,6 +53,7 @@ public static class PlatformServiceCollectionExtensions
         services.AddSingleton(provider => new EnvironmentRegistry(options, connectionString, provider.GetRequiredService<IServiceScopeFactory>(), provider.GetRequiredService<ILoggerFactory>()));
         services.AddSingleton<EnvironmentProvisioner>();
         services.AddSingleton<EnvironmentSnapshots>();
+        services.AddDotFoundryExtensionPolicy(builder.Configuration);
         services.AddSingleton<ExtensionValidator>();
         services.AddScoped<EnvironmentAccessor>();
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<EnvironmentAccessor>());

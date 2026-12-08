@@ -435,7 +435,7 @@ Una extensión es código .NET que corre en el proceso con los permisos de la pl
 (03/12/2026: las extensiones las escribe y sube su propio equipo):
 
 - Solo el personal de la plataforma (`Administrator`) sube, valida, instala, actualiza, desinstala o borra paquetes, también desde las galerías (`DF0120`). Quien monta su propia instancia es su personal.
-- La validación lee los ensamblados del paquete **sin cargarlos** (`AssemblyInspector`) y rechaza las API que una extensión no tiene por qué usar: ensamblados internos (`DotFoundry.*` salvo el SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), archivos, procesos, variables de entorno, sockets, carga de ensamblados, emisión de código, reflexión que invoca y código nativo (`DF0121`), y las llamadas a tipos o miembros que no existen en lo instalado (`DF0122`). Es una red de seguridad para errores del propio equipo, no una frontera contra código malicioso.
+- La validación lee los ensamblados del paquete **sin cargarlos** (`AssemblyInspector`) y solo acepta las API de .NET de una lista blanca: nada de ensamblados internos (`DotFoundry.*` salvo el SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), archivos, procesos, variables de entorno, sockets, carga de ensamblados, emisión de código, reflexión que invoca ni código nativo (`DF0121`), ni llamadas a tipos o miembros que no existen en lo instalado (`DF0122`). Ver [Lista blanca de API de las extensiones](#lista-blanca-de-api-de-las-extensiones). Es una red de seguridad para errores del propio equipo, no una frontera contra código malicioso.
 - El código de una extensión no puede pedir servicios internos de la plataforma al contenedor (`DF0123`).
 - Cada entorno llega a PostgreSQL con su propio rol, y los paquetes nunca corren en el plano de control: ver [Aislamiento de los entornos](#aislamiento-de-los-entornos).
 
@@ -473,6 +473,72 @@ de la base de datos (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environ
   plataforma (su código se salta las comprobaciones de permisos por id), y un paquete que use uno se rechaza (`DF0121`).
 - **Traducciones por entorno**: los textos de los `Translations/*.json` de un paquete solo sirven de respaldo a los
   paquetes del mismo entorno; los textos del host son de todos ([idiomas](languages.md)).
+
+## Lista blanca de API de las extensiones
+
+Desde el 08/12/2026 la validación comprueba las API de .NET que usa un paquete contra una **lista blanca** en lugar de
+una lista de API prohibidas: lo que no está en la lista se rechaza (`DF0121`), así que una API nueva de .NET queda
+cerrada hasta que alguien la abra. Las reglas están en `ExtensionApiRules` (`src/DotFoundry.Runtime/Extensions/`) y el
+mismo archivo se compila en el analizador y en la herramienta `dotnet dotfoundry check`, así que los tres dicen lo mismo.
+
+- **Granularidad** (decisión D1): espacios de nombres exactos (`System.Collections.Generic`, no `System.Collections.*`),
+  después tipos denegados dentro de un espacio permitido (`System.Threading.Thread`, `System.Console`,
+  `System.AppDomain`…), espacios donde solo se permiten algunos tipos (`System.IO`: flujos, lectores, escritores y
+  `Path`; `System.Net`; partes de `System.Runtime.InteropServices`) y miembros denegados de tipos permitidos
+  (`Type.GetType(string)`, `Assembly.Load*`, `Activator.CreateInstance(Type)`, `MethodInfo.Invoke`,
+  `Expression.Compile`, `StreamReader(string)`, `XmlReader.Create(string)`, `XDocument.Load(string)`, los cargadores
+  de archivo de `X509Certificate2`…). El genérico `Activator.CreateInstance<T>()` y `new T()` están permitidos.
+- **Identidad, no nombres**: un tipo cuenta como .NET o como el SDK porque la referencia resuelve a un ensamblado que
+  aporta el host (`System.*`, `netstandard`, `DotFoundry.Sdk`, las abstracciones de `Microsoft.Extensions` para
+  inyección de dependencias, registro e `IHttpClientFactory`), nunca por el espacio de nombres que declare un paquete.
+  Un paquete no puede traer un ensamblado con uno de esos nombres ([Aislamiento de los entornos](#aislamiento-de-los-entornos)).
+- **Hilos** (decisión D3): `Task`, `Task.Run`, `Parallel` y `Task.WhenAll` están permitidos; `Thread`, `ThreadPool`,
+  `Timer`, `PeriodicTimer` y `ExecutionContext.SuppressFlow` no (el trabajo que sobrevive a la petición va a la cola de
+  trabajos).
+- **Expresiones regulares** (decisión D4): `Regex` está permitido y toda expresión sin tiempo máximo propio recibe el de
+  la instancia, `DotFoundry:Extensions:RegexTimeout` (2 segundos), para que un patrón no pueda bloquear el proceso.
+- **Código inseguro**: `Unsafe`, `MemoryMarshal` y los punteros se rechazan en el código de la extensión. Se lee el IL de
+  cada método para que los auxiliares que genera el compilador (`<PrivateImplementationDetails>`, arrays en línea,
+  expresiones de colección) puedan seguir usando `Unsafe`. P/Invoke, el código no verificable e
+  `IgnoresAccessChecksTo` se rechazan.
+- **HTTP**: una extensión puede usar `IHttpClientFactory` y clientes tipados (`services.AddHttpClient<T>()` en su
+  `IExtensionStartup`). Configure los manejadores que configure, el manejador principal de cada cliente es el canal
+  saliente de la plataforma, con las mismas reglas que `IOutboundHttp`
+  ([Llamadas salientes](#llamadas-salientes-de-las-extensiones)). `new HttpClient()` sigue rechazado.
+- **Al escribir código**: el analizador `DF0121` de `DotFoundry.Sdk.Analyzers` avisa en el editor de las mismas API,
+  solo en el proyecto que declara `[assembly: Extension]` (su proyecto de pruebas puede usar archivos o reflexión), y
+  `dotnet dotfoundry check` también inspecciona las bibliotecas que trae la extensión.
+
+### Bibliotecas que trae el paquete: consentimiento
+
+Un paquete puede traer bibliotecas de terceros (sus dependencias NuGet). Se inspeccionan con las mismas reglas. Cuando
+los únicos hallazgos están en esas bibliotecas, el paquete no queda *Invalid* sino **Needs consent** (`DF0410`): el
+informe de validación lista cada biblioteca con su SHA-256 y lo que usa, y el personal de la plataforma puede aceptarlas
+todas con **Consent to libraries** (05/12/2026):
+
+- El consentimiento es para esa **versión del paquete**: el registro (`extension_package.library_consent`) guarda cada
+  ensamblado, su SHA-256 y los hallazgos aceptados, además de quién dio el consentimiento y cuándo. Una versión nueva lo
+  vuelve a pedir, y una biblioteca cuyos bytes cambian no queda cubierta.
+- Tras el consentimiento el paquete se vuelve a validar; un paquete de galería con instalación automática se instala
+  entonces.
+- El ensamblado propio de la extensión (el que tiene `[assembly: Extension]`) nunca admite consentimiento, ni una
+  biblioteca que referencia partes internas de la plataforma o tiene un nombre reservado.
+- El consentimiento se guarda con el paquete, en el entorno donde se subió.
+
+### Ajustes de la instancia
+
+| Ajuste | Por defecto | Qué hace |
+| --- | --- | --- |
+| `DotFoundry:Extensions:Unrestricted` | `false` | `true` convierte los hallazgos de la lista blanca en avisos (se registra `DF0412` al arrancar y quedan en el informe de validación): los paquetes pueden usar archivos, reflexión y el resto. Las referencias a partes internas de la plataforma, los nombres de ensamblado reservados y las referencias rotas (`DF0122`) se siguen rechazando, y cada entorno conserva su propio rol de base de datos |
+| `DotFoundry:Extensions:AllowedApis` | (vacío) | Entradas extra para la lista blanca: `namespace:System.IO.Pipelines`, `type:System.IO.File`, `member:System.Type.GetType`. Una entrada que no se puede leer detiene el host con `DF0411` |
+| `DotFoundry:Extensions:RegexTimeout` | `00:00:02` | Tiempo máximo por defecto de toda expresión regular del proceso (D4) |
+
+Como variables de entorno: `DotFoundry__Extensions__Unrestricted`, `DotFoundry__Extensions__AllowedApis__0`, `__1`…,
+`DotFoundry__Extensions__RegexTimeout` ([despliegue](deployment.md#variables-de-entorno)).
+
+Los servicios del SDK que sustituyen lo que cierra la lista blanca (fórmulas de fecha, archivos CSV y de ancho fijo,
+importación de Excel, secretos, almacenamiento aislado, FTP/SFTP y envoltorios del SDK sobre bibliotecas de terceros)
+llegan en pull requests posteriores (decisión D5).
 
 ## Límites de una sola instancia
 

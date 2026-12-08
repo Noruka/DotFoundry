@@ -65,6 +65,12 @@ public class ExtensionPackageList : ListPage<ExtensionPackage>
     [PageAction("Extension gallery", Icon = "store", Area = ActionArea.Navigation, Tooltip = "The extensions published in the package feeds of this environment.")]
     public void Gallery(ActionContext<ExtensionPackage> context) => context.Open<GalleryPackageList>();
 
+    [PageAction("Consent to libraries", Icon = "shield-alert", Promoted = true, Enabled = nameof(CanConsent), Destructive = true,
+        Tooltip = "Accepts, for this package version, every bundled library the validation report flags for using APIs outside the extension allow-list.",
+        Confirm = "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.")]
+    public Task Consent(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, ExtensionValidator validator, CancellationToken cancellationToken)
+        => ExtensionPackageActions.ConsentAsync(package, context, packages, validator, cancellationToken);
+
     [PageAction("Validate", Icon = "shield-check", Enabled = nameof(CanValidate))]
     public Task Validate(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.ValidateAsync(package, context, packages, cancellationToken);
@@ -79,6 +85,7 @@ public class ExtensionPackageList : ListPage<ExtensionPackage>
     public bool CanInstall(ExtensionPackage package) => ExtensionPackageActions.CanInstall(package);
     public bool CanUninstall(ExtensionPackage package) => package.Status == PackageStatus.Installed;
     public bool CanValidate(ExtensionPackage package) => ExtensionPackageActions.CanValidate(package);
+    public bool CanConsent(ExtensionPackage package) => package.Status == PackageStatus.NeedsConsent;
     public bool CanUpdate(ExtensionPackage package) => ExtensionPackageActions.CanUpdate(package);
     public bool HasReport(ExtensionPackage package) => package.Report is not null;
 }
@@ -105,6 +112,12 @@ public class ExtensionPackageCard : CardPage<ExtensionPackage>
             g.Field(p => p.AvailableFrom).ReadOnly();
             g.Field(p => p.UpdateCheckedAt).ReadOnly();
         });
+        card.Group("Library consent", g =>
+        {
+            g.Field(p => p.ConsentedBy).ReadOnly().Help("Platform staff who accepted the bundled libraries that use APIs outside the extension allow-list.");
+            g.Field(p => p.ConsentedAt).ReadOnly();
+            g.Field(p => p.LibraryConsent).Control(FieldControl.Textarea).ReadOnly().FullWidth().Help("Each library with its SHA-256 and the findings accepted for this package version.");
+        });
         card.Group("Validation report", g => g.Field(p => p.Report).Control(FieldControl.Textarea).ReadOnly().FullWidth());
         card.RefreshWhile(ExtensionPackageActions.Pending);
     }
@@ -128,6 +141,12 @@ public class ExtensionPackageCard : CardPage<ExtensionPackage>
     public Task Update(ExtensionPackage package, ActionContext<ExtensionPackage> context, Extensions.Gallery.ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.UpdateAsync(package, context, gallery, cancellationToken);
 
+    [PageAction("Consent to libraries", Icon = "shield-alert", Promoted = true, Enabled = nameof(CanConsent), Destructive = true,
+        Tooltip = "Accepts, for this package version, every bundled library the validation report flags for using APIs outside the extension allow-list.",
+        Confirm = "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.")]
+    public Task Consent(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, ExtensionValidator validator, CancellationToken cancellationToken)
+        => ExtensionPackageActions.ConsentAsync(package, context, packages, validator, cancellationToken);
+
     [PageAction("Validate", Icon = "shield-check", Enabled = nameof(CanValidate))]
     public Task Validate(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.ValidateAsync(package, context, packages, cancellationToken);
@@ -135,6 +154,7 @@ public class ExtensionPackageCard : CardPage<ExtensionPackage>
     public bool CanInstall(ExtensionPackage package) => ExtensionPackageActions.CanInstall(package);
     public bool CanUninstall(ExtensionPackage package) => package.Status == PackageStatus.Installed;
     public bool CanValidate(ExtensionPackage package) => ExtensionPackageActions.CanValidate(package);
+    public bool CanConsent(ExtensionPackage package) => package.Status == PackageStatus.NeedsConsent;
     public bool CanUpdate(ExtensionPackage package) => ExtensionPackageActions.CanUpdate(package);
 }
 
@@ -147,7 +167,13 @@ internal static class ExtensionPackageActions
 
     public static bool CanUpdate(ExtensionPackage package) => package.Status == PackageStatus.Installed && !string.IsNullOrEmpty(package.AvailableVersion);
 
-    public static bool CanValidate(ExtensionPackage package) => package.Status is PackageStatus.Invalid or PackageStatus.Failed or PackageStatus.Valid or PackageStatus.Uninstalled;
+    public static bool CanValidate(ExtensionPackage package) => package.Status is PackageStatus.Invalid or PackageStatus.Failed or PackageStatus.Valid or PackageStatus.Uninstalled or PackageStatus.NeedsConsent;
+
+    public static async Task ConsentAsync(ExtensionPackage package, ActionContext context, ExtensionPackageService packages, ExtensionValidator validator, CancellationToken cancellationToken)
+    {
+        await PlatformErrors.RunAsync(() => packages.ConsentToLibrariesAsync(package.SystemId, validator, cancellationToken));
+        context.Message(T("Consent recorded; validating again in the background."));
+    }
 
     public static async Task UploadAsync(ActionFile file, ActionContext context, ExtensionPackageService packages, CancellationToken cancellationToken)
     {

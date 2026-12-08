@@ -346,8 +346,9 @@ En `DotFoundry.Runtime/Extensions`, un catálogo por entorno:
    `EnvironmentRuntime.ModelReplaced` avisa a los circuitos abiertos.
 
 Solo el personal de la plataforma sube, valida, instala o desinstala (`DF0120`). La validación también examina el IL del
-paquete (`AssemblyInspector`): rechaza las API prohibidas (`DF0121`) y las referencias a tipos o miembros que no
-existen (`DF0122`); en ejecución, el contenedor de la extensión no entrega servicios internos de la plataforma (`DF0123`).
+paquete (`AssemblyInspector`): rechaza las API fuera de la lista blanca (`DF0121`, `ExtensionApiPolicy`) y las
+referencias a tipos o miembros que no existen (`DF0122`), y deja en *Needs consent* un paquete cuyos únicos hallazgos
+están en las bibliotecas que trae (`DF0410`); en ejecución, el contenedor de la extensión no entrega servicios internos de la plataforma (`DF0123`).
 Ver [seguridad](security.md#extensiones-código-de-confianza).
 4. **Desinstalar**: `UninstallAsync(id, withDependents)` quita la extensión del modelo; sus tablas y datos se quedan.
    Si otra instalada depende de ella se rechaza, salvo con `withDependents`, que quita también los dependientes

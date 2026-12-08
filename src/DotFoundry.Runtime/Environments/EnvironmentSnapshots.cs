@@ -169,7 +169,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
 
     private static async Task TerminateAsync(NpgsqlConnection admin, string database, CancellationToken cancellationToken)
     {
-        await using var cmd = new NpgsqlCommand("select pg_terminate_backend(pid) from pg_stat_activity where datname = @name and pid <> pg_backend_pid()", admin);
+        await using var cmd = new NpgsqlCommand("select pg_terminate_backend(pid) from pg_stat_activity where datname = @name and pid <> pg_backend_pid() and usesysid is not null and pg_has_role(usesysid, 'member')", admin);
         cmd.Parameters.AddWithValue("name", database);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }

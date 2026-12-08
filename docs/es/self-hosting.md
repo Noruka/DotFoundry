@@ -103,10 +103,8 @@ servicio de systemd. Las carpetas de claves y de archivos tienen que sobrevivir 
 Copia de las bases, con la instancia en marcha:
 
 ```bash
-docker compose exec -T postgres pg_dumpall -U postgres | gzip > dotfoundry-$(date +%F).sql.gz
+docker compose exec -T postgres pg_dumpall -U dotfoundry | gzip > dotfoundry-$(date +%F).sql.gz
 ```
-
-En una instancia creada antes del 08/12/2026 el superusuario es `dotfoundry` (`-U dotfoundry`).
 
 Llévala fuera del servidor junto con una copia de los volúmenes `dotfoundry-keys` y `dotfoundry-files`. Restaurar es
 arrancar PostgreSQL vacío, cargar el volcado con `psql` y devolver los dos volúmenes antes de arrancar `web`. Más detalle
@@ -133,8 +131,8 @@ saltar varias.
 - **Quién sube extensiones.** Solo el personal de la instancia (rol `Administrator`): una extensión corre con plena
   confianza dentro del proceso, y la inspección del IL es una red de seguridad, no una frontera
   ([security.md](security.md)). Instala solo extensiones de quien te fíes.
-- **Usuario de la base de datos.** El host se conecta sin permisos de superusuario y cada entorno con su propio rol
-  de PostgreSQL. Una instancia creada antes del 08/12/2026 se pasa una vez con `deploy/postgres/move-to-app-user.sql`
+- **Usuario de la base de datos.** El host se pasa al arrancar a un rol de PostgreSQL sin permisos de superusuario
+  (`dotfoundry_app`) y cada entorno se conecta con su propio rol; no hay nada que configurar
   ([deployment.md](deployment.md#usuario-de-la-base-de-datos)).
 - **Inicio de sesión.** Por defecto, usuarios locales (`DotFoundry__Identity__Mode=Local`). Para entrar con Entra ID,
   Google, Keycloak u otro proveedor OpenID Connect, `Oidc` (ver [security.md](security.md)). El modo `Hub` es la

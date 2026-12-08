@@ -35,11 +35,10 @@ El resto ya lo fijan `docker-compose.yml` y el `Dockerfile`; solo se ponen en Co
 | `ASPNETCORE_HTTPS_PORT` | `443` | Puerto público https al que redirigir una petición http |
 | `ASPNETCORE_URLS` | `http://+:8080` | Donde escucha el contenedor (Dockerfile) |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` | Leer `X-Forwarded-*` del proxy (Dockerfile) |
-| `ConnectionStrings__dotfoundry` | `Host=postgres;Port=5432;Database=dotfoundry;Username=${DOTFOUNDRY_DB_USER:-dotfoundry};Password=${POSTGRES_PASSWORD}` | Base de datos del plano de control (`dotfoundry_control`), de la seguridad (`dotfoundry_security`) y de Hangfire; los entornos son otras bases en el mismo servidor (`dotfoundry_env_*`), con esta misma cadena cambiando `Database` y el usuario por el rol propio del entorno |
-| `DOTFOUNDRY_DB_USER` | `dotfoundry` | Usuario de PostgreSQL del host. Solo cambia en una instancia pasada con `deploy/postgres/move-to-app-user.sql` (`dotfoundry_app`); ver [Usuario de la base de datos](#usuario-de-la-base-de-datos) |
+| `ConnectionStrings__dotfoundry` | `Host=postgres;Port=5432;Database=dotfoundry;Username=dotfoundry;Password=${POSTGRES_PASSWORD}` | Base de datos del plano de control (`dotfoundry_control`), de la seguridad (`dotfoundry_security`) y de Hangfire; los entornos son otras bases en el mismo servidor (`dotfoundry_env_*`), con esta misma cadena cambiando `Database` y el usuario por el rol propio del entorno; el host se conecta como `dotfoundry_app` ([Usuario de la base de datos](#usuario-de-la-base-de-datos)) |
 | `DOTFOUNDRY_KEYS_PATH` | `/app/keys` (volumen `dotfoundry-keys`) | Claves de Data Protection (cookies, antiforgery) y certificados de OpenIddict; sin volumen se perdían en cada despliegue y las sesiones caducaban |
 | `DOTFOUNDRY_ADMIN_EMAIL`, `DOTFOUNDRY_ADMIN_PASSWORD`, `DOTFOUNDRY_ADMIN_NAME` | (los pones en Coolify) | Primer administrador (rol `Administrator`), ver `docs/es/security.md`. Con los modos `Hub` u `Oidc` basta el correo: se enlaza al entrar por el proveedor |
-| `POSTGRES_USER` | `postgres` | Superusuario del contenedor de PostgreSQL, solo accesible desde dentro; `deploy/postgres/initdb` crea el usuario `dotfoundry` del host y su base cuando el volumen es nuevo |
+| `POSTGRES_DB`, `POSTGRES_USER` | `dotfoundry`, `dotfoundry` | Base y superusuario que crea el contenedor de PostgreSQL; el host se pasa a `dotfoundry_app` al arrancar |
 | `DotFoundry__PublicUrl` | (el compose pone `SERVICE_URL_WEB`, la dirección del recurso en Coolify; no `SERVICE_URL_WEB_8080`, que lleva el puerto interno) | Dirección pública de la instancia (`https://erp.example.com`). Con ella toda petición se trata como llegada a esa dirección, diga lo que diga la cabecera `Host`: el emisor de los tokens, los enlaces de la API y las vueltas del inicio de sesión no se pueden falsear. Vacía (desarrollo), la de la petición. Mal escrita, el host no arranca (`DF0393`). Ver `docs/es/security.md`, «Dirección pública y proxies» |
 | `DotFoundry__Proxy__KnownNetworks__0` (y `__1`…) | (sin valor: `127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) | Redes CIDR de las que se aceptan `X-Forwarded-For` y `X-Forwarded-Proto` (el proxy de Coolify o de Docker). Una petición de otra red no puede cambiar la IP del visitante ni el esquema |
 | `DotFoundry__Api__RequestsPerMinute` | `600` | Peticiones por minuto a la API OData de cada cliente M2M (o de cada IP sin token). Al pasarse, 429 con `Retry-After` (`DF0387`) |
@@ -86,29 +85,17 @@ El resto ya lo fijan `docker-compose.yml` y el `Dockerfile`; solo se ponen en Co
 
 ## Usuario de la base de datos
 
-El host se conecta a PostgreSQL con un usuario **sin permisos de superusuario**, para que el rol de cada entorno se
-respete ([seguridad](security.md#aislamiento-de-los-entornos)). Necesita `CREATEDB` y `CREATEROLE`.
-
-- **Volumen nuevo**: `deploy/postgres/initdb/10-dotfoundry-user.sh` (montado en `/docker-entrypoint-initdb.d`) se
-  ejecuta una vez. Crea el usuario `dotfoundry` (`NOSUPERUSER CREATEDB CREATEROLE`, contraseña `POSTGRES_PASSWORD`) y su
-  base `dotfoundry`, quita `CONNECT` a `PUBLIC` y deja al superusuario `postgres` sin contraseña: solo se puede usar
-  desde dentro del contenedor (`docker exec … psql -U postgres`). En Coolify la ruta relativa del montaje se resuelve
-  desde el directorio base del repositorio.
-- **Instancia creada antes del 08/12/2026** (compose con `POSTGRES_USER=dotfoundry`, que hacía del usuario del host el
-  superusuario del clúster; el centro de administración muestra `DF0125`). El primer arranque con esta versión ya da a
-  cada entorno su rol; después, una vez (decisión D4):
-  1. Haz una copia de las bases.
-  2. Desde el servidor: `docker exec -i <contenedor de postgres> sh -c 'psql -U dotfoundry -d dotfoundry -v app_password="$POSTGRES_PASSWORD"' < deploy/postgres/move-to-app-user.sql`.
-     Crea `dotfoundry_app` (`NOSUPERUSER CREATEDB CREATEROLE`, misma contraseña), le pasa la base del plano de control y
-     lo que era del usuario antiguo, lo hace miembro de todos los roles de entorno y quita la contraseña del superusuario
-     antiguo.
-  3. Pon `DOTFOUNDRY_DB_USER=dotfoundry_app` en el recurso y vuelve a desplegar. El aviso `DF0125` desaparece.
-
-  Las copias con `pg_dumpall` usan entonces el superusuario antiguo desde dentro del contenedor (`-U dotfoundry`).
+El usuario `dotfoundry` del compose es el superusuario de la imagen de PostgreSQL, y un superusuario se saltaría el rol
+de cada entorno ([seguridad](security.md#aislamiento-de-los-entornos)). El host nunca trabaja con él: en cada arranque
+se pasa a su propio rol `dotfoundry_app` (sin permisos de superusuario, con `CREATEDB` y `CREATEROLE`, la misma
+`POSTGRES_PASSWORD`), le da el plano de control y las bases de los entornos y a partir de ahí se conecta con él. Una
+instancia nueva y una creada antes de este cambio se comportan igual, sin variables ni comandos que añadir. Las copias
+con `pg_dumpall` siguen usando el superusuario desde dentro del contenedor (`-U dotfoundry`). Si el paso falla, el host
+arranca igualmente y el centro de administración muestra `DF0125` con el motivo.
 
 ## Qué cambia respecto al entorno de desarrollo
 
-- La cadena de conexión llega por la variable `ConnectionStrings__dotfoundry` (el compose ya la compone con el usuario `dotfoundry`, o `DOTFOUNDRY_DB_USER`, y la base `dotfoundry`); en desarrollo la pone Aspire o `appsettings.Development.json`.
+- La cadena de conexión llega por la variable `ConnectionStrings__dotfoundry` (el compose ya la compone con el usuario `dotfoundry` y la base `dotfoundry`); en desarrollo la pone Aspire o `appsettings.Development.json`.
 - `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (en el Dockerfile) hace que la app lea `X-Forwarded-Proto` y `X-Forwarded-For` del proxy de Coolify, de modo que la redirección a HTTPS y HSTS funcionan detrás de él, y los límites de las páginas públicas y de la API cuentan por la IP del visitante y no por la del proxy. Solo se aceptan de las redes de `DotFoundry__Proxy__KnownNetworks` (por defecto, la máquina y las redes privadas, nunca Internet).
 - El inicio de sesión es OpenID Connect contra el propio host (ver `docs/es/security.md`): el emisor de los tokens y las direcciones de vuelta salen de `DotFoundry__PublicUrl` (el compose la rellena con la dirección del recurso de Coolify); sin ella, del `Host` y de `X-Forwarded-Proto` de la petición, y un `Host` falso cambiaría el emisor. Define siempre la dirección pública en producción. El canje del código va del host a sí mismo por la dirección local de Kestrel (`http://+:8080` en la imagen), sin salir al proxy; no hace falta abrir nada más.
 - Las direcciones de la app llevan el cliente y el entorno (`https://erp.example.com/default/production/customers`); el dominio raíz redirige al último entorno usado. El proxy no necesita reglas propias: todo lo sirve el mismo host.

@@ -256,7 +256,7 @@ They are produced not by the compiler but by the platform when uploading, valida
 | `DF0122` | `BrokenReference` | The package calls a type or member that does not exist in what is installed: an incompatible change in the extension it depends on or in the SDK; validation rejects it instead of failing at runtime |
 | `DF0123` | `HostServiceNotAllowed` | Extension code asks the container for an internal platform service that is not in the SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | From the metadata compiler (2026-12-03): `[IndirectPermission]` on a type that is not an installed table, or without any permission. See [security.md](security.md#permissions-in-code) |
-| `DF0125` | `SuperuserConnection` | Warning on startup (2026-12-08): the platform is configured with a PostgreSQL superuser and could not move to its own application role, so it keeps the superuser, which ignores the environment database roles. The log and the Admin center give the reason. See [deployment](deployment.md#database-user) |
+| `DF0125` | `SuperuserConnection` | Warning on startup (2026-12-08): the platform connects to PostgreSQL as a superuser, which ignores the environment database roles. The host starts and the Admin center shows it on every environment; a later version will refuse it. See [deployment](deployment.md#database-user) |
 | `DF0126` | `OutboundErrors.Denied` | An `IOutboundHttp` call to a host that no installed extension declares, without HTTPS, with a user in the address, or to a private address (`OutboundRequestDeniedException`) |
 | `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | From the metadata compiler: `[assembly: OutboundHost]` with something that is not a host (scheme, path, port, no dot, or a wildcard that is not a leading `*.`) |
 | `DF0128` | `ControlPlanePackage` | A package is uploaded or installed in the control plane (`admin`), or one registered there would be loaded: packages only run inside an environment |
@@ -467,6 +467,19 @@ same allow-list, while writing the extension.
 | --- | --- | --- |
 | `DF0430` | `MissingSymbols` | Warning in the validation report: an assembly of the package has no symbols (neither an embedded PDB nor a matching `.pdb`); the package is still valid |
 | `DF0431` | `FeedNotAllowed` | The API client may not use the environment's symbol feed: none of its roles can open the Symbol packages page (403) |
+
+`DebugErrors` (`src/DotFoundry.Runtime/Debugging/DebuggingOptions.cs`) and the tool (`CliErrors`):
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0432` | `NotAvailable` | Debugging is turned off on the instance (`DotFoundry:Debugging:Enabled`), or the debug session is not open in this process |
+| `DF0433` | `NotAllowed` | The user cannot open Debug sessions, debugs other users, clients or jobs without Active sessions, is platform staff without the owner's consent, or asks for another user's debug header |
+| `DF0434` | `DebugModeOff` | A debug session in a production environment that is not in debug mode |
+| `DF0435` | `NotInstrumented` | Logged warning: an assembly of a package has no symbols or could not be instrumented; it runs but is not recorded |
+| `DF0436` | `SnapshotNotYours` | Downloading the snapshot of a debug session someone else opened |
+| `DF0437` | `HeaderIgnored` | Logged warning: a request carried a `DotFoundry-Debug` header that does not belong to its caller; it is not recorded |
+| `DF0438` | `TooManySessions` | The environment already has `MaxSessionsPerEnvironment` open debug sessions |
+| `DF0439` | `DebugFailed` | `dotnet dotfoundry debug`: the snapshot does not exist, cannot be read or has an unknown format |
 
 ## Container per environment (`DF0440`–`DF0449`)
 

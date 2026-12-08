@@ -122,6 +122,10 @@ public static class PlatformServiceCollectionExtensions
         services.AddSingleton(symbolFeed);
         services.AddScoped<Extensions.Symbols.SymbolFeed>();
         services.AddTableSource<Platform.SymbolPackage, Platform.SymbolPackageSource>();
+        // Session debugging: which session each execution comes from, the open debug sessions and their pages.
+        var debugging = new Debugging.DebuggingOptions();
+        builder.Configuration.GetSection(Debugging.DebuggingOptions.Section).Bind(debugging);
+        Debugging.DebuggingServiceCollectionExtensions.AddDotFoundryDebugging(services, debugging);
         services.AddTableSource<Company, Platform.CompanySource>();
         services.AddTableSource<Platform.PlatformCustomer, Platform.PlatformCustomerSource>();
         services.AddTableSource<Platform.PlatformEnvironment, Platform.PlatformEnvironmentSource>();
@@ -325,6 +329,9 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
                     quota => quota.MeasureAsync(CancellationToken.None), MeasureCron(quotas.MeasureEveryMinutes), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
             else
                 services.GetService<IRecurringJobManager>()?.RemoveIfExists(Quotas.QuotaService.RecurringJobId);
+            // Debug snapshots are deleted after the retention period.
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate<Debugging.DebugSessions>(Debugging.DebugSessions.RecurringJobId, "default",
+                sessions => sessions.PurgeAsync(CancellationToken.None), Cron.Daily(3), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         }
         // Update checks for installed extensions, in each environment's galleries.
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Extensions.Gallery.GalleryUpdateJob>(Extensions.Gallery.GalleryUpdateJob.RecurringJobId, "default",

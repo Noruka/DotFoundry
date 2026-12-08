@@ -20,9 +20,11 @@ public static class DynamicAssembly
 
     /// <summary>
     /// The assembly as bytes, to put in a test .nupkg package. <paramref name="references"/> are the images of other
-    /// dynamic assemblies (another extension this one depends on).
+    /// dynamic assemblies (another extension this one depends on). With <paramref name="embedPdb"/> the image carries its
+    /// symbols, as the template builds them, and the source file is <c>/src/{assemblyName}/Code.cs</c>.
     /// </summary>
-    public static byte[] CompileBytes(string extensionId, string code, string assemblyName = "Dynamic", bool withExtensionAttribute = true, IEnumerable<byte[]>? references = null)
+    public static byte[] CompileBytes(string extensionId, string code, string assemblyName = "Dynamic", bool withExtensionAttribute = true, IEnumerable<byte[]>? references = null,
+        bool embedPdb = false, bool optimize = false)
     {
         var source = $$"""
             using System;
@@ -47,10 +49,14 @@ public static class DynamicAssembly
             .Append(MetadataReference.CreateFromFile(typeof(System.Linq.Queryable).Assembly.Location))
             .Concat((references ?? []).Select(image => MetadataReference.CreateFromImage(image)))
             .ToList();
-        var compilation = CSharpCompilation.Create(assemblyName == "Dynamic" ? $"{assemblyName}_{Guid.NewGuid():N}" : assemblyName, [CSharpSyntaxTree.ParseText(source)], metadata,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        var tree = embedPdb ? CSharpSyntaxTree.ParseText(source, path: $"/src/{assemblyName}/Code.cs", encoding: System.Text.Encoding.UTF8) : CSharpSyntaxTree.ParseText(source);
+        var compilation = CSharpCompilation.Create(assemblyName == "Dynamic" ? $"{assemblyName}_{Guid.NewGuid():N}" : assemblyName, [tree], metadata,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable,
+                optimizationLevel: optimize ? OptimizationLevel.Release : OptimizationLevel.Debug));
         using var stream = new MemoryStream();
-        var result = compilation.Emit(stream);
+        var result = embedPdb
+            ? compilation.Emit(stream, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.Embedded))
+            : compilation.Emit(stream);
         if (!result.Success)
             throw new InvalidOperationException(string.Join(Environment.NewLine, result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         return stream.ToArray();

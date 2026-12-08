@@ -131,6 +131,10 @@ public class JobQueueEntry : TableEntity
     [Field("user_name"), Caption("User")]
     public string? UserName { get; set; }
 
+    /// <summary>The debug session that was recording whoever enqueued it: its run is recorded by the same session while it is open.</summary>
+    [Field("debug_session_id"), Caption("Debug Session")]
+    public Guid? DebugSessionId { get; set; }
+
     [Field("started_at"), Caption("Started At")]
     public DateTimeOffset? StartedAt { get; set; }
 

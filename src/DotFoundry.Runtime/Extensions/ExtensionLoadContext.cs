@@ -33,6 +33,17 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
     /// <summary>The package's separate PDB files by assembly name: loaded with their assembly so stack traces carry lines.</summary>
     public IReadOnlyDictionary<string, byte[]>? Symbols { get; init; }
 
+    /// <summary>
+    /// Whether <see cref="LoadExtension"/> instruments the package for session debugging
+    /// (<see cref="Debugging.PackageInstrumenter"/>) after the API scan accepts it.
+    /// </summary>
+    public bool Instrument { get; init; }
+
+    /// <summary>What instrumenting did, when <see cref="Instrument"/> is set.</summary>
+    public Debugging.PackageInstrumenter.Result? Instrumentation { get; private set; }
+
+    private IReadOnlyDictionary<string, byte[]> _assemblies = assemblies;
+
     protected override Assembly? Load(AssemblyName assemblyName)
     {
         var simple = assemblyName.Name ?? string.Empty;
@@ -40,9 +51,11 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
             return null; // resolved by the default context: the same assembly the host uses
         if (installed?.FirstOrDefault(a => SameName(a, simple) && !string.Equals(ExtensionIdOf(a), extensionId, StringComparison.OrdinalIgnoreCase)) is { } other)
             return other;
-        if (!assemblies.TryGetValue(simple, out var bytes))
+        if (!_assemblies.TryGetValue(simple, out var bytes))
             return null;
-        return Symbols is not null && Symbols.TryGetValue(simple, out var pdb)
+        // An instrumented assembly comes with the PDB written for it.
+        var symbols = Instrumentation?.Symbols.ContainsKey(simple) == true ? Instrumentation.Symbols : Symbols;
+        return symbols is not null && symbols.TryGetValue(simple, out var pdb)
             ? LoadFromStream(new MemoryStream(bytes), new MemoryStream(pdb))
             : LoadFromStream(new MemoryStream(bytes));
     }
@@ -56,12 +69,17 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
     public Assembly LoadExtension(ExtensionApiPolicy? policy = null, IReadOnlyDictionary<string, string>? consented = null)
     {
         policy ??= ExtensionApiPolicy.Default;
-        var forbidden = AssemblyInspector.Inspect(assemblies, shared: IsShared, policy: policy, consented: consented)
+        var forbidden = AssemblyInspector.Inspect(_assemblies, shared: IsShared, policy: policy, consented: consented)
             .Where(f => f.Code != ExtensionSecurityErrors.ForbiddenApi || !policy.Unrestricted || f.Internal).ToList();
         if (forbidden.Count > 0)
             throw new PackageFormatException(string.Join(" ", forbidden.Select(f => f.ToString())));
+        if (Instrument)
+        {
+            Instrumentation = Debugging.PackageInstrumenter.Instrument(_assemblies, Symbols, IsShared, extensionId);
+            _assemblies = Instrumentation.Assemblies;
+        }
         Assembly? extension = null;
-        foreach (var (simple, _) in assemblies)
+        foreach (var (simple, _) in _assemblies)
         {
             if (IsShared(simple))
                 continue;

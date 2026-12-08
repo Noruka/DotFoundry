@@ -2,9 +2,13 @@
 
 **English** · [Español](es/debugging.md)
 
-What a developer needs to debug an extension against what runs in an environment: symbols in every assembly and a
-**symbol feed** per environment that serves exactly the packages installed there (2026-12-08). The feed is the first
-step of session-scoped debugging; the platform does not attach a debugger to a running environment.
+What a developer needs to debug an extension against what runs in an environment (2026-12-08): symbols in every
+assembly, a **symbol feed** per environment that serves exactly the packages installed there, and **debug sessions**
+that record what extension code does in chosen executions and replay it in VS Code.
+
+The platform never attaches a .NET debugger to a running environment: a breakpoint there would stop every thread of the
+process, which serves every organization. Debugging is owned by the platform instead and scoped to one session: only
+the executions a debug session targets are recorded, and nothing ever pauses.
 
 ## Symbols in packages
 
@@ -76,3 +80,159 @@ The command (`tools/DotFoundry.Cli/SymbolsCommand.cs`):
 
 Then the project can reference any installed extension (`<PackageReference Include="contoso.sales" Version="1.4.0" />`)
 and restore the exact version and symbols that run in the environment. Errors are `DF0349`.
+
+## Debug sessions
+
+A debug session records, for the executions it targets, every line of extension code they run with the values in scope,
+the exceptions thrown in or through extension code, and optionally the SQL they send. When the session closes, the
+recording is saved as an encrypted **snapshot** that its owner downloads and replays in VS Code.
+
+### Instrumented packages
+
+- When an environment is instrumented, `ExtensionLoadContext` rewrites each package assembly with Mono.Cecil
+  (`PackageInstrumenter`) before loading it: before every sequence point of the PDB it inserts
+  `if (DebugProbe.Armed) DebugProbe.Hit(method, point, values)`, where the values are `this`, the parameters and the
+  locals in scope at that line. Branches and exception handlers are retargeted so the code behaves as the original.
+  Pointers, ref structs and pinned locals are not captured.
+- `DebugProbe.Armed` is a static flag, on only while some debug session is open in the process; otherwise a probe
+  costs one field read. The instrumented assembly gets its own portable PDB, so stack traces keep their lines.
+- An assembly without symbols, or one the instrumenter cannot rewrite, is loaded as it is and logged with `DF0435`;
+  its code runs but is not recorded.
+- **A sandbox is always instrumented. A production environment only in debug mode** (*Debug Setup*, *Turn on debug
+  mode*), which lasts `DebugModeHours` (24 by default) and then turns itself off. Turning it on or off reloads the
+  environment's extensions, like a reinstall; open pages ask to reload. Without debug mode a production environment
+  refuses debug sessions with `DF0434`.
+
+### What a session records
+
+Each session has a **target**, chosen with the action that opens it:
+
+| Target | Opened from | Records |
+| --- | --- | --- |
+| Next session | *Debug sessions*, *Debug my next session*; *Active sessions*, *Debug this user's next session* | The next browser tab the user opens in the environment |
+| Open session | *Active sessions*, *Debug this session* | A browser tab already open, from its next action on |
+| Next API requests | *Debug next API requests* | The next N requests of an API client (or of the user) |
+| Requests with the header | *Debug requests with a header* | Only the requests that carry the session's `DotFoundry-Debug` header |
+| Next job run | *Debug next job run* | The next N runs of a job or of a job queue entry (by id) |
+
+- Every action, request and job run is tagged with its **origin** (`ExecutionOrigin`: browser tab, API request or job
+  run, with its user and client), which `SessionRegistry` lists while it lasts. When extension code starts running
+  (`ExtensionExecution`) and a session is armed, `DebugSessions.Match` decides whether that origin belongs to an open
+  session; nested executions inherit the decision. A record saved or deleted from a page or the API and a field validated
+  without data access run table code outside an execution; `DebugWatch` matches them the same way, so their table hooks
+  and `OnValidate` are recorded as an execution too.
+- A job queue entry enqueued by a recorded execution keeps the session (`job_queue_entry.debug_session_id`), so its run
+  is recorded too while the session is open.
+- The `DotFoundry-Debug` header is a random token shown only to the session's owner. A request is matched only when the
+  token is right and the caller is the owner or the client named in the session; otherwise it is ignored and logged
+  with `DF0437`.
+- Snappoints (`File.cs:42`, separated by commas) limit the recording to those lines; empty records every line.
+- A session closes when its owner closes it, when it has recorded what it was asked for (its requests or runs, or the
+  browser tab it followed closed), or after `MaxSessionMinutes`. A session left open when the process stopped is
+  marked *Lost* the next time sessions are opened.
+- A browser tab being recorded shows a warning (*This session is being debugged*).
+
+### Values
+
+`DebugValueWriter` writes each value as text with its type, and expands objects up to `ValueDepth` levels and
+`ValueItems` items: only extension types, table rows, compiler-generated types (closures, async state) and collections
+are expanded; other types are written with their `ToString`. Fields marked `[Secret]` and members whose name looks like
+a password, secret or token are written as `***`. With *Record Table Values* off in *Debug Setup*, table rows only show
+their type and key. SQL commands are recorded when the session asks for it, always with parameter values masked.
+
+### Snapshots
+
+- When the session closes, `DebugSessions` writes the `.dfsnap`, encrypts it with Data Protection (purpose
+  `DotFoundry.Debugging.Snapshot.v1`) and stores it in `debug_snapshot` in the environment's database.
+- Only the user who opened the session can download it (*Download snapshot*), otherwise `DF0436`. Snapshots are deleted
+  after `SnapshotRetentionDays` (7) by the recurring job `dotfoundry:debug-snapshots`; the session row stays.
+- A recording stops adding lines at `MaxEvents` events or `MaxSnapshotBytes` and is marked truncated; exceptions and
+  the end of each execution are still recorded.
+
+### Who can debug
+
+- Opening a session for one's own next browser tab, own API requests or header requests needs permission to open the
+  *Debug sessions* page; debugging other users' tabs, API clients or jobs also needs *Active sessions*. Otherwise
+  `DF0433`.
+- Platform staff who are not members of the organization can only debug its environments after an owner allows it in
+  *Debug Setup* (*Allow platform staff for 24 hours*, *Withdraw platform staff*).
+- At most `MaxSessionsPerEnvironment` sessions are open per environment (`DF0438`).
+
+### Pages
+
+*Debug sessions*, *Active sessions* and *Debug Setup* are in Ctrl+K (Administration). *Debug sessions* lists the
+sessions of the environment with their target, status, executions, recorded lines and snapshot; its card shows the
+debug header to the owner.
+
+### Settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `DotFoundry:Debugging:Enabled` | `true` | `false`: no session can be opened and nothing is instrumented (`DF0432`) |
+| `DotFoundry:Debugging:MaxSessionMinutes` | `30` | Longest a session stays open |
+| `DotFoundry:Debugging:MaxSessionsPerEnvironment` | `5` | Open sessions per environment |
+| `DotFoundry:Debugging:DebugModeHours` | `24` | How long a production environment stays in debug mode |
+| `DotFoundry:Debugging:SnapshotRetentionDays` | `7` | Days a snapshot is kept |
+| `DotFoundry:Debugging:MaxEvents` | `20000` | Events recorded before the snapshot is truncated |
+| `DotFoundry:Debugging:MaxSnapshotBytes` | `67108864` | Size of the events before the snapshot is truncated |
+| `DotFoundry:Debugging:ValueDepth` | `3` | Levels an object is expanded |
+| `DotFoundry:Debugging:ValueItems` | `64` | Items recorded per collection |
+| `DotFoundry:Debugging:ValueTextLength` | `4096` | Characters recorded per value |
+
+## The snapshot format (`.dfsnap`)
+
+A zip with three entries:
+
+- `manifest.json`: `format` (1), `platformVersion`, `environment`, `environmentType`, `session` (id, description,
+  target, owner, opened, closed, status), `executions`, `events`, `truncated`, `failure` and `assemblies` (name,
+  version, extension, MVID and PDB id of each assembly that ran).
+- `methods.json`: `methods`, each with `id`, `assembly`, `type`, `name` and its `points` (index, document, line,
+  column, end line and end column).
+- `events.jsonl`: one JSON object per line, in order, each with `seq`, `ms` (since the session opened), `kind` and
+  `exec` (the execution number):
+  - `start`: `origin` (`ui`, `api`, `job`), `session`, `user`, `entry` (page, `METHOD path` or job).
+  - `hit`: `method`, `point`, `line`, `file`, `depth`, `frames` (type, method, file and line of each extension frame,
+    innermost first) and `values` (`{"n": name, "t": type, "v": text, "c": [children]}`).
+  - `exception`: `type`, `message`, `frames`.
+  - `sql`: `command`, `parameters` (names only), `duration` in milliseconds.
+  - `end`.
+
+## Replaying a snapshot: `dotnet dotfoundry debug`
+
+- `dotnet dotfoundry debug <file.dfsnap>` prints a summary: each execution with its origin, recorded lines, exceptions
+  and SQL. Errors are `DF0439`.
+- `dotnet dotfoundry debug --dap` is a Debug Adapter Protocol server over standard input and output
+  (`tools/DotFoundry.Cli/Debugging/ReplayAdapter.cs`). Each execution is a thread and each recorded line a stop with
+  its stack and variables. Continue goes to the next breakpoint or exception; step over, into and out follow the
+  recorded call depth; step back and reverse continue walk backwards. SQL appears in the debug console. Evaluating only
+  reads recorded variables (`total`, `customer.Name`); nothing runs.
+- Source files are found at the recorded path or, when the package was built elsewhere, under `sourceRoot` by the
+  longest matching path suffix.
+- The VS Code extension in `tools/vscode-dotfoundry` registers the `dotfoundry` debug type and starts the adapter:
+
+```json
+{
+  "type": "dotfoundry",
+  "request": "launch",
+  "name": "Replay DotFoundry snapshot",
+  "snapshot": "${command:dotfoundry.pickSnapshot}",
+  "sourceRoot": "${workspaceFolder}",
+  "stopOnEntry": true
+}
+```
+
+Live debugging (pausing a running execution) is not available.
+
+## Decisions (2026-12-08)
+
+- A sandbox is always instrumented; a production environment only in debug mode, for 24 hours.
+- Snapshots are allowed in production environments.
+- The replay targets VS Code first.
+- SQL recording is optional per session, with parameter values masked.
+- Platform staff debug an organization's environments only after an owner allows it.
+- Packages without symbols install with a warning (`DF0430`) and are not recorded.
+- The feed serves the SDK and the test kit.
+- No expression evaluation: only recorded values can be read.
+- Snapshots are stored encrypted in the environment's database (`debug_snapshot`), not in the file store; permissions
+  to debug are the permissions to open the *Debug sessions* and *Active sessions* pages rather than new permission
+  types.

@@ -255,7 +255,7 @@ No los produce el compilador sino la plataforma al subir, validar o ejecutar una
 | `DF0122` | `BrokenReference` | El paquete llama a un tipo o un miembro que no existe en lo instalado: un cambio incompatible de la extensión de la que depende o del SDK; la validación lo rechaza en vez de fallar al ejecutarse |
 | `DF0123` | `HostServiceNotAllowed` | El código de una extensión pide al contenedor un servicio interno de la plataforma que no está en el SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | Del compilador de metadatos (03/12/2026): `[IndirectPermission]` sobre un tipo que no es una tabla instalada, o sin ningún permiso. Ver [security.md](security.md#permisos-en-el-código) |
-| `DF0125` | `SuperuserConnection` | Aviso al arrancar (08/12/2026): la plataforma está configurada con un superusuario de PostgreSQL y no pudo pasarse a su propio rol de aplicación, así que sigue con el superusuario, que se salta los roles de base de datos de los entornos. El registro y el centro de administración dan el motivo. Ver [despliegue](deployment.md#usuario-de-la-base-de-datos) |
+| `DF0125` | `SuperuserConnection` | Aviso al arrancar (08/12/2026): la plataforma se conecta a PostgreSQL como superusuario, que se salta los roles de base de datos de los entornos. El host arranca y el centro de administración lo muestra en todos los entornos; una versión posterior lo rechazará. Ver [despliegue](deployment.md#usuario-de-la-base-de-datos) |
 | `DF0126` | `OutboundErrors.Denied` | Una llamada de `IOutboundHttp` a un host que no declara ninguna extensión instalada, sin HTTPS, con usuario en la dirección o a una dirección privada (`OutboundRequestDeniedException`) |
 | `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | Del compilador de metadatos: `[assembly: OutboundHost]` con algo que no es un host (esquema, ruta, puerto, sin punto o un comodín que no va como `*.` delante) |
 | `DF0128` | `ControlPlanePackage` | Se sube o instala un paquete en el plano de control (`admin`), o se iba a cargar uno registrado ahí: los paquetes solo corren dentro de un entorno |
@@ -466,6 +466,19 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | --- | --- | --- |
 | `DF0430` | `MissingSymbols` | Aviso en el informe de validación: un ensamblado del paquete no tiene símbolos (ni PDB incrustado ni un `.pdb` que le corresponda); el paquete sigue siendo válido |
 | `DF0431` | `FeedNotAllowed` | El cliente de API no puede usar el feed de símbolos del entorno: ninguno de sus roles puede abrir la página Symbol packages (403) |
+
+`DebugErrors` (`src/DotFoundry.Runtime/Debugging/DebuggingOptions.cs`) y la herramienta (`CliErrors`):
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0432` | `NotAvailable` | La depuración está desactivada en la instancia (`DotFoundry:Debugging:Enabled`), o la sesión de depuración no está abierta en este proceso |
+| `DF0433` | `NotAllowed` | El usuario no puede abrir Debug sessions, depura otros usuarios, clientes o trabajos sin Active sessions, es personal de la plataforma sin el consentimiento del propietario, o pide la cabecera de depuración de otro usuario |
+| `DF0434` | `DebugModeOff` | Una sesión de depuración en un entorno de producción que no está en modo depuración |
+| `DF0435` | `NotInstrumented` | Aviso en el registro: un ensamblado de un paquete no tiene símbolos o no se pudo instrumentar; se ejecuta pero no se graba |
+| `DF0436` | `SnapshotNotYours` | Descargar la instantánea de una sesión de depuración que abrió otra persona |
+| `DF0437` | `HeaderIgnored` | Aviso en el registro: una petición llevaba una cabecera `DotFoundry-Debug` que no es de quien llama; no se graba |
+| `DF0438` | `TooManySessions` | El entorno ya tiene `MaxSessionsPerEnvironment` sesiones de depuración abiertas |
+| `DF0439` | `DebugFailed` | `dotnet dotfoundry debug`: la instantánea no existe, no se puede leer o tiene un formato desconocido |
 
 ## Contenedor por entorno (`DF0440`–`DF0449`)
 

@@ -66,6 +66,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         {
             await using var scope = environment.CreateScope(scopes);
             await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync(cancellationToken);
+            _instrumented = await Debugging.DebugMode.ShouldInstrumentAsync(environment, context, scope.ServiceProvider, cancellationToken);
             var installed = await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.Status == PackageStatus.Installed).OrderBy(p => p.InstalledAt).ToListAsync(cancellationToken);
             if (IsControlPlane && installed.Count > 0)
             {
@@ -358,15 +359,73 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
 
     private static string? ExtensionIdOf(Assembly assembly) => assembly.GetCustomAttribute<DotFoundry.Extensions.ExtensionAttribute>()?.Id;
 
+    /// <summary>Whether packages are loaded instrumented for session debugging (<see cref="Debugging.DebugMode"/>).</summary>
+    public bool Instrumented => _instrumented;
+
+    private bool _instrumented;
+
+    /// <summary>
+    /// Reloads every installed package instrumented or not, as a reinstall would: open pages are asked to reload. Used when
+    /// a production environment enters or leaves debug mode.
+    /// </summary>
+    public async Task SetInstrumentedAsync(bool instrumented, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_instrumented == instrumented)
+                return;
+            List<(Guid Id, ExtensionLoadContext Context, Assembly Assembly)> previous;
+            lock (_loaded)
+                previous = [.. _loaded.Select(l => (l.Key, l.Value.Context, l.Value.Assembly))];
+            await using var scope = environment.CreateScope(scopes);
+            var packages = await PackagesAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), previous.Select(p => p.Id), cancellationToken);
+            _instrumented = instrumented;
+            _reconcile = false;
+            try
+            {
+                lock (_loaded)
+                    foreach (var (id, _, _) in previous) _loaded.Remove(id);
+                // In install order, so a dependency is loaded before whoever uses it.
+                foreach (var package in packages.OrderBy(p => p.InstalledAt))
+                    Load(package);
+                await ApplyAsync(cancellationToken);
+            }
+            catch
+            {
+                _instrumented = !instrumented;
+                lock (_loaded)
+                {
+                    _loaded.Clear();
+                    foreach (var (id, context, assembly) in previous) _loaded[id] = (context, assembly);
+                }
+                throw;
+            }
+            finally
+            {
+                _reconcile = true;
+            }
+            logger.LogInformation("Packages of {Environment} reloaded {Mode}.", environment.Name, instrumented ? "instrumented for debugging" : "without instrumentation");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private Assembly Load(ExtensionPackage package)
     {
         var contents = ExtensionPackageReader.Read(package.Content);
         var context = new ExtensionLoadContext($"{package.ExtensionId}:{package.Version}:{package.SystemId:N}", package.ExtensionId, contents.Assemblies, () => Assemblies)
         {
             Symbols = contents.Symbols,
+            Instrument = _instrumented,
         };
         var assembly = context.LoadExtension(Policy, LibraryConsent.Hashes(package.LibraryConsent));
         DotFoundry.Globalization.Translations.Scope(assembly, environment.Name);
+        if (context.Instrumentation is { Skipped.Count: > 0 } instrumentation)
+            logger.LogWarning("Package {Package} ({Extension}) cannot be debugged: {Assemblies}. ({Code})", package.SystemId, package.ExtensionId,
+                string.Join("; ", instrumentation.Skipped), Debugging.DebugErrors.NotInstrumented);
         lock (_loaded)
             _loaded[package.SystemId] = (context, assembly);
         return assembly;

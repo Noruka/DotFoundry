@@ -1,7 +1,7 @@
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Wizard error codes (<c>DF0340</c>–<c>DF0349</c>). The metadata compiler does not produce them: they are written to the
+/// Tool error codes (<c>DF0340</c>–<c>DF0349</c>, and <c>DF0439</c> for <c>debug</c>). The metadata compiler does not produce them: they are written to the
 /// console as <c>error DF0340: …</c> and the command exits with code 1 (2 for malformed arguments).
 /// </summary>
 public static class CliErrors
@@ -35,6 +35,9 @@ public static class CliErrors
 
     /// <summary><c>symbols</c>: no API client, the instance cannot be reached, it rejects the client, or the folder does not exist.</summary>
     public const string SymbolsFailed = "DF0349";
+
+    /// <summary><c>debug</c>: the snapshot does not exist, cannot be read or is a format this version does not know.</summary>
+    public const string DebugFailed = "DF0439";
 }
 
 /// <summary>A wizard error with its <c>DF</c> code.</summary>

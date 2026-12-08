@@ -7,6 +7,10 @@
 @inject UserService Users
 @inject DotFoundry.Extensions.ICurrentUser Me
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject DotFoundry.Runtime.Debugging.ExecutionOrigin Origin
+@inject DotFoundry.Runtime.Debugging.SessionRegistry ActiveSessions
+@inject TimeProvider Clock
+@implements IDisposable
 
 @*
     Interactive root of the app. Before rendering anything it sets the circuit's session
@@ -85,10 +89,15 @@
         Session.Use(runtime, company: null);
         var company = runtime.IsControlPlane ? null : await Companies.ResolveAsync(Company);
         Session.Use(runtime, company);
+        // The tab is a session of its own for debugging: listed in Active sessions until the circuit closes.
+        if (!runtime.IsControlPlane && Me.UserId != Guid.Empty)
+            Origin.BeginUi(ActiveSessions, runtime, Me, T("Browser"), Clock);
         _reload = !FromAddress && EnvironmentAddress.Remembered(Registry, Environment) is not null;
         await ResolveTimeZoneAsync();
         _ready = true;
     }
+
+    public void Dispose() => Origin.End();
 
     /// <summary>
     /// The session's time zone: the one the user chose in My settings and the browser's; if there is none,

@@ -1,0 +1,81 @@
+{
+  "name": "dotfoundry-debug",
+  "displayName": "DotFoundry snapshot debugger",
+  "description": "Replays DotFoundry debug snapshots (.dfsnap): step through what an extension did in an environment, with its stack and variables.",
+  "version": "0.1.0",
+  "publisher": "dotfoundry",
+  "license": "MPL-2.0",
+  "repository": { "type": "git", "url": "https://github.com/Noruka/DotFoundry" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Debuggers"],
+  "main": "./extension.js",
+  "activationEvents": ["onDebugResolve:dotfoundry", "onDebugDynamicConfigurations:dotfoundry"],
+  "contributes": {
+    "configuration": {
+      "title": "DotFoundry",
+      "properties": {
+        "dotfoundry.toolCommand": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["dotnet", "dotfoundry"],
+          "description": "Command that runs the DotFoundry tool (dotnet tool install -g DotFoundry.Tool)."
+        }
+      }
+    },
+    "debuggers": [
+      {
+        "type": "dotfoundry",
+        "label": "DotFoundry snapshot",
+        "languages": ["csharp"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["snapshot"],
+            "properties": {
+              "snapshot": {
+                "type": "string",
+                "description": "The .dfsnap file downloaded from the environment's Debug sessions page."
+              },
+              "sourceRoot": {
+                "type": "string",
+                "description": "Folder with the extension's source, used when the package was built on another machine.",
+                "default": "${workspaceFolder}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Stop on the first recorded line instead of the first breakpoint.",
+                "default": true
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "dotfoundry",
+            "request": "launch",
+            "name": "Replay DotFoundry snapshot",
+            "snapshot": "${command:dotfoundry.pickSnapshot}",
+            "sourceRoot": "${workspaceFolder}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "DotFoundry: replay a snapshot",
+            "description": "Steps through a .dfsnap recorded in an environment.",
+            "body": {
+              "type": "dotfoundry",
+              "request": "launch",
+              "name": "Replay DotFoundry snapshot",
+              "snapshot": "^\"\\${command:dotfoundry.pickSnapshot}\"",
+              "sourceRoot": "^\"\\${workspaceFolder}\"",
+              "stopOnEntry": true
+            }
+          }
+        ],
+        "variables": {
+          "dotfoundry.pickSnapshot": "dotfoundry.pickSnapshot"
+        }
+      }
+    ]
+  }
+}

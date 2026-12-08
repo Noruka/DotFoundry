@@ -33,9 +33,8 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags Condition="'$(PackageTags)' == ''">dotfoundry;dotnet;blazor;postgresql;efcore;low-code;business-apps</PackageTags>
     <PackageReleaseNotes>$(DotFoundryRepositoryUrl)/releases</PackageReleaseNotes>
-    <!-- Separate symbols (.snupkg) for the nuget.org symbol server. The template has no compiled code. -->
-    <IncludeSymbols Condition="'$(PackageType)' != 'Template'">true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- No separate symbol package (.snupkg): the PDB is embedded in every assembly (Directory.Build.props). -->
+    <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(_DotFoundrySamplePackage)' == 'true'">

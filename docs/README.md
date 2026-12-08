@@ -25,7 +25,7 @@ All documentation is in English, with a Spanish translation in [`docs/es/`](es/)
 | Deploy on Coolify and see all environment variables | [Deployment](deployment.md) |
 | Run environments in their own container (Docker) and limit organizations with plans | [Container per environment](hosting.md) and [Organization quotas](quotas.md) |
 | Install extensions from nuget.org or a private feed (Azure DevOps) | [Extension galleries](galleries.md) |
-| Restore what an environment runs and debug an extension (symbols, symbol feed) | [Debugging extensions](debugging.md) |
+| Restore what an environment runs and debug an extension (symbols, symbol feed, debug sessions, VS Code replay) | [Debugging extensions](debugging.md) |
 | Extension licenses, organizations and Dynasoft Hub | [Licensing and Dynasoft Hub](licensing.md) |
 | Understand a `DFxxxx` error | [Error codes](errors.md) |
 | Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
@@ -68,8 +68,8 @@ All documentation is in English, with a Spanish translation in [`docs/es/`](es/)
   members in Local and Hub mode.
 - **[galleries.md](galleries.md)**: NuGet extension galleries (nuget.org and private ones with encrypted credentials), the
   environment gallery with versions and SDK compatibility, installation and updates.
-- **[debugging.md](debugging.md)**: symbols (PDB) in extension packages, the symbol feed of each environment and
-  `dotnet dotfoundry symbols`.
+- **[debugging.md](debugging.md)**: symbols (PDB) in extension packages, the symbol feed of each environment,
+  `dotnet dotfoundry symbols`, debug sessions with their snapshots and the replay in VS Code (`dotnet dotfoundry debug`).
 - **[licensing.md](licensing.md)**: extension licenses (`IEntitlements`, `LicenseProduct`), daily heartbeat,
   grace period, organizations and seats, `Local`/`Hub` identity modes and the optional `DotFoundry.Hub` project.
 - **[hosting.md](hosting.md)**: optional container per environment: main instance and environment containers, YARP

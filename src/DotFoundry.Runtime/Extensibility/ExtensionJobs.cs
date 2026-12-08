@@ -45,7 +45,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
             logger.LogWarning("Job {Job} is not declared in environment {Environment} any more; skipped.", jobId, environment);
             return;
         }
-        await RunOnceAsync(runtime, job, company, parameters ?? [], userId, job.TimeoutMinutes, null, cancellationToken);
+        await RunOnceAsync(runtime, job, company, parameters ?? [], userId, job.TimeoutMinutes, null, null, cancellationToken);
     }
 
     /// <summary>
@@ -89,7 +89,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
             JobQueue.JobQueueService.Check(entry, job, parameters);
             var values = parameters.Where(p => p.Value is not null).ToDictionary(p => p.Name, p => p.Value!, StringComparer.OrdinalIgnoreCase);
             var info = new JobQueueEntryInfo(entry.Id, entry.Description ?? job.SourceCaption, entry.AttemptCount, entry.Recurring);
-            if (!await RunOnceAsync(runtime, job, job.PerCompany ? entry.Company : null, values, entry.UserId, entry.TimeoutMinutes, info, cancellationToken))
+            if (!await RunOnceAsync(runtime, job, job.PerCompany ? entry.Company : null, values, entry.UserId, entry.TimeoutMinutes, info, entry.DebugSessionId, cancellationToken))
                 error = Globalization.Translations.T("{0}, who set the entry to ready, does not exist or cannot sign in any more. Set it to ready again.", entry.UserName ?? entry.UserId.ToString()!);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -183,7 +183,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
 
     /// <summary>Runs the job once; false if whoever enqueued it no longer exists or cannot sign in (it does not run).</summary>
     private async Task<bool> RunOnceAsync(EnvironmentRuntime runtime, JobMetadata job, string? company, Dictionary<string, string> parameters, Guid? userId,
-        int timeoutMinutes, JobQueueEntryInfo? entry, CancellationToken cancellationToken)
+        int timeoutMinutes, JobQueueEntryInfo? entry, Guid? debugSession, CancellationToken cancellationToken)
     {
         await using var scope = runtime.CreateScope(scopes, company);
         if (userId is { } id && id != Guid.Empty
@@ -192,6 +192,24 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
             logger.LogWarning("Job {Job} was queued by {User}, who does not exist or cannot sign in any more; skipped.", job.Id, id);
             return false;
         }
+        // The run is a session of its own for debugging: "next job run" names the job id or the queue entry id.
+        var origin = scope.ServiceProvider.GetService<Debugging.ExecutionOrigin>();
+        if (origin is not null && scope.ServiceProvider.GetService<Debugging.SessionRegistry>() is { } sessions)
+            origin.BeginJob(sessions, runtime, scope.ServiceProvider.GetRequiredService<ICurrentUser>(),
+                entry is null ? [job.Id] : [job.Id, entry.Id.ToString()], debugSession, entry?.Description ?? job.Id, time);
+        try
+        {
+            return await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, cancellationToken);
+        }
+        finally
+        {
+            origin?.End();
+        }
+    }
+
+    private async Task<bool> RunJobAsync(EnvironmentRuntime runtime, JobMetadata job, string? company, Dictionary<string, string> parameters,
+        int timeoutMinutes, JobQueueEntryInfo? entry, AsyncServiceScope scope, CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (timeoutMinutes > 0)
             timeout.CancelAfter(TimeSpan.FromMinutes(timeoutMinutes));

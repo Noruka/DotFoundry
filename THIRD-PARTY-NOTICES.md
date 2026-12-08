@@ -31,6 +31,7 @@ PDFsharp-MigraDoc stays on 6.2.x: from 6.5 it is AGPL-3.0).
 | Newtonsoft.Json | JSON (Hangfire dependency) | MIT |
 | Microsoft.OData.Core, Microsoft.OData.Edm | OData v4 API | MIT |
 | NuGet.Versioning, NuGet.Frameworks | Extension galleries | Apache-2.0 |
+| Mono.Cecil | Instrumenting extension packages for debugging | MIT |
 | AWSSDK.S3 | Files on S3-compatible services | Apache-2.0 |
 | MailKit, MimeKit.Core | Sending email over SMTP | MIT |
 | Cronos | Cron expressions of the job queue | MIT |

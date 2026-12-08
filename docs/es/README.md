@@ -26,7 +26,7 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
 | Desplegar en Coolify y ver todas las variables de entorno | [Despliegue](deployment.md) |
 | Ejecutar entornos en su propio contenedor (Docker) y limitar las organizaciones con planes | [Contenedor por entorno](hosting.md) y [Cuotas por organización](quotas.md) |
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
-| Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos) | [Depurar extensiones](debugging.md) |
+| Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos, sesiones de depuración, reproducción en VS Code) | [Depurar extensiones](debugging.md) |
 | Licencias de las extensiones, organizaciones y Dynasoft Hub | [Licencias y Dynasoft Hub](licensing.md) |
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
@@ -69,8 +69,9 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
   los miembros en modo Local y Hub.
 - **[galleries.md](galleries.md)**: galerías NuGet de extensiones (nuget.org y privadas con credenciales cifradas), galería del
   entorno con versiones y compatibilidad con el SDK, instalación y actualizaciones.
-- **[debugging.md](debugging.md)**: símbolos (PDB) en los paquetes de extensión, el feed de símbolos de cada entorno y
-  `dotnet dotfoundry symbols`.
+- **[debugging.md](debugging.md)**: símbolos (PDB) en los paquetes de extensión, el feed de símbolos de cada entorno,
+  `dotnet dotfoundry symbols`, las sesiones de depuración con sus instantáneas y la reproducción en VS Code
+  (`dotnet dotfoundry debug`).
 - **[licensing.md](licensing.md)**: licencias de las extensiones (`IEntitlements`, `LicenseProduct`), latido diario,
   periodo de gracia, organizaciones y asientos, modos de identidad `Local`/`Hub` y el proyecto opcional `DotFoundry.Hub`.
 - **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado

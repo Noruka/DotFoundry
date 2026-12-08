@@ -467,6 +467,19 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0430` | `MissingSymbols` | Aviso en el informe de validación: un ensamblado del paquete no tiene símbolos (ni PDB incrustado ni un `.pdb` que le corresponda); el paquete sigue siendo válido |
 | `DF0431` | `FeedNotAllowed` | El cliente de API no puede usar el feed de símbolos del entorno: ninguno de sus roles puede abrir la página Symbol packages (403) |
 
+`DebugErrors` (`src/DotFoundry.Runtime/Debugging/DebuggingOptions.cs`) y la herramienta (`CliErrors`):
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0432` | `NotAvailable` | La depuración está desactivada en la instancia (`DotFoundry:Debugging:Enabled`), o la sesión de depuración no está abierta en este proceso |
+| `DF0433` | `NotAllowed` | El usuario no puede abrir Debug sessions, depura otros usuarios, clientes o trabajos sin Active sessions, es personal de la plataforma sin el consentimiento del propietario, o pide la cabecera de depuración de otro usuario |
+| `DF0434` | `DebugModeOff` | Una sesión de depuración en un entorno de producción que no está en modo depuración |
+| `DF0435` | `NotInstrumented` | Aviso en el registro: un ensamblado de un paquete no tiene símbolos o no se pudo instrumentar; se ejecuta pero no se graba |
+| `DF0436` | `SnapshotNotYours` | Descargar la instantánea de una sesión de depuración que abrió otra persona |
+| `DF0437` | `HeaderIgnored` | Aviso en el registro: una petición llevaba una cabecera `DotFoundry-Debug` que no es de quien llama; no se graba |
+| `DF0438` | `TooManySessions` | El entorno ya tiene `MaxSessionsPerEnvironment` sesiones de depuración abiertas |
+| `DF0439` | `DebugFailed` | `dotnet dotfoundry debug`: la instantánea no existe, no se puede leer o tiene un formato desconocido |
+
 ## Contenedor por entorno (`DF0440`–`DF0449`)
 
 `HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); ver [hosting.md](hosting.md).

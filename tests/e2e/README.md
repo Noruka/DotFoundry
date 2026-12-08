@@ -191,6 +191,11 @@ console error or 4xx/5xx response.
   each customer's invoices per year, filters by year in the URL, sorts by amount, offers no New, Edit list or Delete; a
   row drills down to the customer's invoices; the sales manager's Role Center renders *Sales by year* over the query
   (creates and deletes its customers QA…/QB… and their invoices; screenshots in light and dark).
+- `debugging.mjs` (with Acme Customers installed): debug sessions. Debug Setup turns on debug mode for the production
+  environment; *Debug my next session* opens a session; the next tab shows the *being debugged* warning while it creates
+  a customer (deleted at the end); Active sessions lists it; closing the tab closes the session, the owner downloads the
+  `.dfsnap` and `dotnet dotfoundry debug` reads recorded lines from it; debug mode is turned off. Screenshots
+  `debugging-*`.
 - `symbols.mjs` (with Acme Customers installed): the Symbol packages page and *Feed address*; the environment's symbol
   feed asks for Basic without credentials, refuses a wrong secret and a client whose roles cannot open the page
   (`DF0431`), serves the service index, versions and the installed `.nupkg` and redirects `DotFoundry.Sdk` to nuget.org;

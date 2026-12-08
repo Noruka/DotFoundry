@@ -456,5 +456,7 @@
   "{0} users and {1} clients lose its permissions.": "{0} usuarios y {1} clientes pierden sus permisos.",
   "{0} users · {1} clients": "{0} usuarios · {1} clientes",
   "{0} widgets": "Widgets de {0}",
-  "{0} · Role center": "{0} · Área de trabajo"
+  "{0} · Role center": "{0} · Área de trabajo",
+  "This session is being debugged": "Esta sesión se está depurando",
+  "What the extensions run in this tab is being recorded, with the values they use, until the debug session closes.": "Se está grabando lo que ejecutan las extensiones en esta pestaña, con los valores que usan, hasta que se cierre la sesión de depuración."
 }

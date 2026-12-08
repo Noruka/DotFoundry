@@ -77,6 +77,21 @@ public static class Texts
         ["The instance rejected the client id or secret."] = "La instancia ha rechazado el id o el secreto del cliente.",
         ["The symbol feed answered {0}: {1}"] = "El feed de símbolos ha respondido {0}: {1}",
         ["The symbol feed answered something that is not its manifest."] = "El feed de símbolos ha respondido algo que no es su manifiesto.",
+        ["Say which .dfsnap file to read: dotnet dotfoundry debug <file.dfsnap>."] = "Indica qué archivo .dfsnap leer: dotnet dotfoundry debug <archivo.dfsnap>.",
+        ["Say which .dfsnap file to replay (\"snapshot\" in launch.json)."] = "Indica qué archivo .dfsnap reproducir (\"snapshot\" en launch.json).",
+        ["The file '{0}' does not exist."] = "El archivo '{0}' no existe.",
+        ["This is not a snapshot this version can read."] = "Esta versión no sabe leer esta instantánea.",
+        ["The snapshot cannot be read: {0}"] = "No se puede leer la instantánea: {0}",
+        ["The snapshot has no {0}."] = "La instantánea no tiene {0}.",
+        ["Environment {0}, DotFoundry {1}."] = "Entorno {0}, DotFoundry {1}.",
+        ["Session {0} by {1}: {2}."] = "Sesión {0} de {1}: {2}.",
+        ["{0} execution(s), {1} event(s)."] = "{0} ejecución(es), {1} evento(s).",
+        ["The recording was truncated: it reached its limit of events before the session closed."] = "La grabación se ha cortado: llegó a su límite de eventos antes de cerrarse la sesión.",
+        ["The recording failed: {0}"] = "La grabación ha fallado: {0}",
+        ["{0} line(s) in {1} method(s)."] = "{0} línea(s) en {1} método(s).",
+        ["(did not finish while the session was open)"] = "(no terminó mientras la sesión estaba abierta)",
+        ["Replaying {0}: {1} execution(s), {2} event(s) from {3}."] = "Reproduciendo {0}: {1} ejecución(es), {2} evento(s) de {3}.",
+        ["Only recorded variables can be read."] = "Solo se pueden leer las variables grabadas.",
     };
 
     private static bool IsSpanish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";

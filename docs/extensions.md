@@ -495,7 +495,8 @@ dotnet pack -c Release                                          # contoso.sales.
 
 The project builds with `<DebugType>embedded</DebugType>`: the symbols travel inside the assembly, so errors in an
 environment show file and line and the extension can be debugged. A package without symbols is installed with a
-warning (`DF0430`). To restore exactly what an environment runs, see [Debugging extensions](debugging.md).
+warning (`DF0430`). To restore exactly what an environment runs, or to record what the extension does in an environment and replay it in
+VS Code, see [Debugging extensions](debugging.md).
 
 To create from the `dotnet new` template without the wizard (the same details are its parameters: `--id`, `--displayName`,
 `--publisher`, `--extensionVersion`, `--description`, `--sample`, `--tests`, `--dotfoundryVersion`):

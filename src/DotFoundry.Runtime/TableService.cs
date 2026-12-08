@@ -37,7 +37,7 @@ public sealed record TablePage(IReadOnlyList<TableEntity> Items, int Total)
 /// (see <see cref="TableSources"/>).
 /// </summary>
 public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, TimeProvider time, IPermissions? permissions = null, DotFoundry.Extensions.ICurrentUser? user = null, TableSources? sources = null,
-    Extensibility.ComputedFieldsRunner? computed = null)
+    Extensibility.ComputedFieldsRunner? computed = null, Debugging.DebugWatch? debug = null)
 {
     private readonly Extensibility.ComputedFieldsRunner _computed = computed ?? new(factory, user ?? new DevelopmentUser(), time);
 
@@ -67,6 +67,7 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         if (Transaction.Value is not null)
             return await work();
         await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);
+        using var debugged = debug?.Begin();
         // Committing halfway would leave half a document: the transaction belongs to whoever opened it.
         scope.Context.CommitDenied = DotFoundry.Globalization.Translations.T("You cannot commit inside a request that saves several records together.");
         Transaction.Value = scope;
@@ -292,6 +293,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         var shared = Transaction.Value;
         await using var own = shared is null ? await UnitOfWorkScope.BeginAsync(factory, cancellationToken) : null;
         var scope = shared ?? own!;
+        // A debug session that follows this tab or client records the table hooks of the save.
+        using var debugged = debug?.Begin();
         var entity = await ((IQueryable<TableEntity>)TableQuery.Where(scope.Context.Query(table), table, [BySystemId(table, [systemId])], time.GetUtcNow())).FirstOrDefaultAsync(cancellationToken)
             ?? throw new PlatformException(T("The row no longer exists. It may have been deleted by someone else."));
         if (scope.Context.Entry(entity).Property<uint>(Version).CurrentValue != version)
@@ -419,6 +422,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         var shared = Transaction.Value;
         await using var own = shared is null ? await UnitOfWorkScope.BeginAsync(factory, cancellationToken) : null;
         var scope = shared ?? own!;
+        // A debug session that follows this tab or client records the table hooks of the save.
+        using var debugged = debug?.Begin();
         var entry = scope.Context.Entry(entity);
         if (version is null)
         {
@@ -532,6 +537,8 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         var shared = Transaction.Value;
         await using var own = shared is null ? await UnitOfWorkScope.BeginAsync(factory, cancellationToken) : null;
         var scope = shared ?? own!;
+        // A debug session that follows this tab or client records the table hooks of the save.
+        using var debugged = debug?.Begin();
         var rows = await TableQuery.ToListAsync(TableQuery.Where(scope.Context.Query(table), table, filters, time.GetUtcNow(), scope.Context.Query), MaxBulkRows, cancellationToken);
         scope.Context.RemoveRange(rows);
         // Table hooks run with the caller's permissions plus the indirect permissions the table declares.

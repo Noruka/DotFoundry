@@ -162,7 +162,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
         var builder = new DbContextOptionsBuilder<PlatformDbContext>()
             .UseNpgsql(ConnectionString)
             .ReplaceService<IModelCacheKeyFactory, FingerprintModelCacheKeyFactory>()
-            .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance);
+            .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance, Debugging.DebugSqlInterceptor.Instance);
         if (_readOnly is not null)
             builder.AddInterceptors(_readOnly);
         var options = builder.Options;

@@ -44,6 +44,12 @@ public interface IEnvironmentMembership
 {
     /// <summary>Whether the identity can work in the environment.</summary>
     bool IsMember(ClaimsPrincipal principal, IEnvironmentDescriptor environment);
+
+    /// <summary>
+    /// Whether the identity is platform staff who is not a member of an organization that has an owner: it enters the
+    /// environment as staff, so debugging there needs the owner's consent (<c>DF0433</c>).
+    /// </summary>
+    bool IsStaffGuest(ClaimsPrincipal principal, IEnvironmentDescriptor environment) => false;
 }
 
 /// <summary>Without an external provider: everyone is a member of every environment.</summary>

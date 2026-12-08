@@ -125,8 +125,25 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         Host = host;
         _previous = Ambient.Value;
         _scope = extensions?.CreateScope();
+        // A nested execution (a subscriber, a table hook) belongs to the same debug session as the one that started it.
+        if (_previous is not null)
+            Debug = _previous.Debug;
+        else if (Debugging.DebugProbe.Armed && Debugging.DebugProbe.Watching is { } watched)
+            Debug = watched;
+        else if (Debugging.DebugProbe.Armed && host.GetService(typeof(Debugging.DebugSessions)) is Debugging.DebugSessions sessions
+            && host.GetService(typeof(Environments.EnvironmentAccessor)) is Environments.EnvironmentAccessor environment
+            && host.GetService(typeof(ICurrentUser)) is ICurrentUser user)
+        {
+            Debug = sessions.Match(environment.Current, host.GetService(typeof(Debugging.ExecutionOrigin)) as Debugging.ExecutionOrigin, user);
+            _ownsTrace = Debug is not null;
+        }
         Ambient.Value = this;
     }
+
+    private readonly bool _ownsTrace;
+
+    /// <summary>The debug session recording this execution, if any (<see cref="Debugging.DebugSessions.Match"/>).</summary>
+    public Debugging.DebugTrace? Debug { get; }
 
     /// <summary>The current execution, or null outside one.</summary>
     public static ExtensionExecution? Current => Ambient.Value;
@@ -223,6 +240,8 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
     // restored in the caller and the next one would see an already disposed execution as current.
     public ValueTask DisposeAsync()
     {
+        if (_ownsTrace)
+            Debug!.End();
         Ambient.Value = _previous;
         return _scope is { } scope ? scope.DisposeAsync() : ValueTask.CompletedTask;
     }

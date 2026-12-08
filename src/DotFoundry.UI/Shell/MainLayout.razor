@@ -21,6 +21,8 @@
 @inject DotFoundry.Runtime.Dialogs.DialogPresenter Questions
 @inject DialogService QuestionDialogs
 @inject DotFoundry.Runtime.Platform.EnvironmentUsers EnvironmentUsers
+@inject DotFoundry.Runtime.Debugging.DebugSessions DebugSessions
+@inject DotFoundry.Runtime.Debugging.ExecutionOrigin Origin
 
 @*
     Environment shell (the admin center has its own, AdminCenterLayout): a fixed App Bar with the brand, the page
@@ -189,6 +191,14 @@
                 </Actions>
             </BbAlert>
         }
+        @if (_debugged)
+        {
+            @* Whoever is debugged knows it: what this tab runs is being recorded, values included. *@
+            <BbAlert Variant="AlertVariant.Warning" Class="mb-6" data-debugged>
+                <BbAlertTitle>@T("This session is being debugged")</BbAlertTitle>
+                <BbAlertDescription>@T("What the extensions run in this tab is being recorded, with the values they use, until the debug session closes.")</BbAlertDescription>
+            </BbAlert>
+        }
         <PageErrorBoundary>@Body</PageErrorBoundary>
     </main>
 
@@ -237,6 +247,15 @@
 
     private bool _modelReplaced;
     private EnvironmentRuntime? _watched;
+    private bool _debugged;
+
+    private void OnDebugChanged() => _ = InvokeAsync(() =>
+    {
+        var debugged = DebugSessions.IsWatched(Origin.SessionId);
+        if (debugged == _debugged) return;
+        _debugged = debugged;
+        StateHasChanged();
+    });
 
     private void OnModelReplaced() => _ = InvokeAsync(() =>
     {
@@ -276,6 +295,7 @@
             _watched.ModelReplaced -= OnModelReplaced;
             _watched.CompaniesChanged -= OnCompaniesChanged;
         }
+        DebugSessions.Changed -= OnDebugChanged;
         _questions?.Dispose();
         _surface?.Dispose();
     }
@@ -293,6 +313,8 @@
         _watched = Session.Current;
         _watched.ModelReplaced += OnModelReplaced;
         _watched.CompaniesChanged += OnCompaniesChanged;
+        DebugSessions.Changed += OnDebugChanged;
+        _debugged = DebugSessions.IsWatched(Origin.SessionId);
         _center = CenterAccess.Scope(User).IsAllowed;
         _environments = [.. Registry.All.Where(e => Membership.IsMember(User.Principal, e))];
         // Platform roles (in the session) plus the roles held in this environment or its organization.

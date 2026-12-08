@@ -108,6 +108,7 @@ public sealed class JobQueueService(PlatformDbContext db, IServiceProvider servi
         entry.NextRunAt = Now + delay;
         entry.UserId = userId;
         entry.UserName = Truncate(userName, 100);
+        entry.DebugSessionId = Extensibility.ExtensionExecution.Current?.Debug?.Capture.SessionId;
         db.Add(entry);
         db.AddRange(Parameters(job, entry.Id, parameters));
         WakeOnCommit();

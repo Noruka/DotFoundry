@@ -93,6 +93,7 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
         var (before, after) = ValidateSubscribers(model, entity, field);
         if (before.Count == 0 && after.Count == 0 && !EntityTools.ValidatesWithData(EntityTools.Owner(entity, field).GetType()))
         {
+            using var debugged = host.GetService<Debugging.DebugWatch>()?.Begin();
             await EntityTools.ValidateAsync(entity, field, value, null, cancellationToken);
             return;
         }

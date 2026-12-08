@@ -87,6 +87,19 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         if (http.User.FindFirst(OrganizationClaim)?.Value is { Length: > 0 } organization && !string.Equals(organization, runtime.CustomerCode, StringComparison.OrdinalIgnoreCase))
             throw new PermissionDeniedException($"This client belongs to another organization and cannot use the environment '{tenant}/{environment}'. ({AdminCenterErrors.ClientEnvironment})");
         session.Use(runtime, company: null);
+        // The request is a session of its own for debugging: listed in Active sessions and matched to debug sessions.
+        if (services.GetService(typeof(Debugging.ExecutionOrigin)) is Debugging.ExecutionOrigin origin && origin.Kind == Debugging.ExecutionKind.System
+            && services.GetService(typeof(Debugging.SessionRegistry)) is Debugging.SessionRegistry sessions
+            && services.GetService(typeof(DotFoundry.Extensions.ICurrentUser)) is DotFoundry.Extensions.ICurrentUser user)
+        {
+            origin.BeginApi(sessions, runtime, user, http.TraceIdentifier, http.User.FindFirst(ClientIdClaim)?.Value,
+                http.Request.Headers[Debugging.DebugSessionService.HeaderName].FirstOrDefault(), $"{http.Request.Method} {http.Request.Path}", time);
+            http.Response.OnCompleted(() =>
+            {
+                origin.End();
+                return Task.CompletedTask;
+            });
+        }
         return runtime;
     }
 

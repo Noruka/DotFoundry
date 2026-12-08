@@ -73,6 +73,11 @@ public sealed class OrganizationEnvironmentMembership(OrganizationMembers member
         return PlatformAdminCenterAccess.UserIdOf(principal) is { } userId && members.IsMember(userId, environment.CustomerCode);
     }
 
+    public bool IsStaffGuest(ClaimsPrincipal principal, IEnvironmentDescriptor environment)
+        => !environment.IsControlPlane && PlatformAdminCenterAccess.IsStaff(principal)
+            && !(PlatformAdminCenterAccess.UserIdOf(principal) is { } userId && members.IsMember(userId, environment.CustomerCode))
+            && members.Of(environment.CustomerCode).Any(m => m.Role == DotFoundry.ControlPlane.OrganizationRole.Owner);
+
     /// <summary>An organization's client only gets into that organization's environments.</summary>
     public static bool ClientFits(ClaimsPrincipal principal, IEnvironmentDescriptor environment)
         => principal.FindFirst(DotFoundry.Runtime.Api.ApiService.OrganizationClaim)?.Value is not { Length: > 0 } organization

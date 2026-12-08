@@ -2,9 +2,14 @@
 
 [English](../debugging.md) · **Español**
 
-Lo que necesita un desarrollador para depurar una extensión contra lo que se ejecuta en un entorno: símbolos en cada
-ensamblado y un **feed de símbolos** por entorno que sirve exactamente los paquetes instalados allí (08/12/2026). El feed
-es el primer paso de la depuración por sesión; la plataforma no engancha un depurador a un entorno en marcha.
+Lo que necesita un desarrollador para depurar una extensión contra lo que se ejecuta en un entorno (08/12/2026):
+símbolos en cada ensamblado, un **feed de símbolos** por entorno que sirve exactamente los paquetes instalados allí, y
+**sesiones de depuración** que graban lo que hace el código de las extensiones en las ejecuciones elegidas y lo
+reproducen en VS Code.
+
+La plataforma nunca engancha un depurador de .NET a un entorno en marcha: un punto de interrupción pararía todos los
+hilos del proceso, que atiende a todas las organizaciones. La depuración la lleva la plataforma y se limita a una sesión:
+solo se graban las ejecuciones a las que apunta una sesión de depuración, y nada se detiene nunca.
 
 ## Símbolos en los paquetes
 
@@ -76,3 +81,165 @@ La orden (`tools/DotFoundry.Cli/SymbolsCommand.cs`):
 
 Después el proyecto puede referenciar cualquier extensión instalada (`<PackageReference Include="contoso.sales" Version="1.4.0" />`)
 y restaurar la versión y los símbolos exactos que se ejecutan en el entorno. Los errores son `DF0349`.
+
+## Sesiones de depuración
+
+Una sesión de depuración graba, para las ejecuciones a las que apunta, cada línea de código de extensión que ejecutan con
+los valores a su alcance, las excepciones lanzadas en código de extensión o a través de él y, si se pide, el SQL que
+envían. Al cerrarse la sesión, la grabación se guarda como una **instantánea** cifrada que su propietario descarga y
+reproduce en VS Code.
+
+### Paquetes instrumentados
+
+- Cuando un entorno está instrumentado, `ExtensionLoadContext` reescribe cada ensamblado del paquete con Mono.Cecil
+  (`PackageInstrumenter`) antes de cargarlo: delante de cada punto de secuencia del PDB inserta
+  `if (DebugProbe.Armed) DebugProbe.Hit(method, point, values)`, donde los valores son `this`, los parámetros y las
+  variables locales a su alcance en esa línea. Los saltos y los manejadores de excepciones se redirigen para que el
+  código se comporte como el original. No se capturan punteros, ref structs ni variables fijadas (pinned).
+- `DebugProbe.Armed` es un indicador estático, activo solo mientras haya alguna sesión de depuración abierta en el
+  proceso; si no, una sonda cuesta la lectura de un campo. El ensamblado instrumentado lleva su propio PDB portable, así
+  que las trazas de pila conservan sus líneas.
+- Un ensamblado sin símbolos, o uno que el instrumentador no puede reescribir, se carga tal cual y se registra con
+  `DF0435`; su código se ejecuta pero no se graba.
+- **Un sandbox siempre está instrumentado. Un entorno de producción solo en modo depuración** (*Debug Setup*, *Turn on
+  debug mode*), que dura `DebugModeHours` (24 por defecto) y luego se desactiva solo. Activarlo o desactivarlo recarga las
+  extensiones del entorno, como una reinstalación; las páginas abiertas piden recargar. Sin modo depuración, un entorno
+  de producción rechaza las sesiones de depuración con `DF0434`.
+
+### Qué graba una sesión
+
+Cada sesión tiene un **objetivo**, que se elige con la acción que la abre:
+
+| Objetivo | Se abre desde | Graba |
+| --- | --- | --- |
+| Próxima sesión | *Debug sessions*, *Debug my next session*; *Active sessions*, *Debug this user's next session* | La próxima pestaña del navegador que abra el usuario en el entorno |
+| Sesión abierta | *Active sessions*, *Debug this session* | Una pestaña ya abierta, a partir de su próxima acción |
+| Próximas peticiones de API | *Debug next API requests* | Las próximas N peticiones de un cliente de API (o del usuario) |
+| Peticiones con la cabecera | *Debug requests with a header* | Solo las peticiones que llevan la cabecera `DotFoundry-Debug` de la sesión |
+| Próxima ejecución de trabajo | *Debug next job run* | Las próximas N ejecuciones de un trabajo o de un movimiento de la cola de trabajos (por id) |
+
+- Cada acción, petición y ejecución de trabajo lleva su **origen** (`ExecutionOrigin`: pestaña del navegador, petición
+  de API o ejecución de trabajo, con su usuario y cliente), que `SessionRegistry` lista mientras dura. Cuando empieza a
+  ejecutarse código de extensión (`ExtensionExecution`) y hay una sesión armada, `DebugSessions.Match` decide si ese
+  origen pertenece a una sesión abierta; las ejecuciones anidadas heredan la decisión. Un registro guardado o borrado
+  desde una página o la API y un campo validado sin acceso a datos ejecutan código de tabla fuera de una ejecución;
+  `DebugWatch` los asocia igual, así que sus triggers de tabla y `OnValidate` también se graban como una ejecución.
+- Un movimiento de la cola de trabajos encolado por una ejecución grabada conserva la sesión
+  (`job_queue_entry.debug_session_id`), así que su ejecución también se graba mientras la sesión siga abierta.
+- La cabecera `DotFoundry-Debug` es un token aleatorio que solo ve el propietario de la sesión. Una petición solo se
+  asocia cuando el token es correcto y quien llama es el propietario o el cliente indicado en la sesión; si no, se ignora
+  y se registra con `DF0437`.
+- Los puntos de captura (`File.cs:42`, separados por comas) limitan la grabación a esas líneas; vacío graba todas.
+- Una sesión se cierra cuando la cierra su propietario, cuando ha grabado lo que se le pidió (sus peticiones o
+  ejecuciones, o se cerró la pestaña que seguía), o pasados `MaxSessionMinutes`. Una sesión que quedó abierta al parar el
+  proceso se marca como *Lost* la próxima vez que se abren sesiones.
+- Una pestaña que se está grabando muestra un aviso (*This session is being debugged*).
+
+### Valores
+
+`DebugValueWriter` escribe cada valor como texto con su tipo y expande los objetos hasta `ValueDepth` niveles y
+`ValueItems` elementos: solo se expanden los tipos de la extensión, las filas de tabla, los tipos generados por el
+compilador (clausuras, estado de async) y las colecciones; los demás tipos se escriben con su `ToString`. Los campos
+marcados con `[Secret]` y los miembros cuyo nombre parece una contraseña, un secreto o un token se escriben como `***`.
+Con *Record Table Values* desactivado en *Debug Setup*, las filas de tabla solo muestran su tipo y su clave. Los comandos
+SQL se graban cuando la sesión lo pide, siempre con los valores de los parámetros ocultos.
+
+### Instantáneas
+
+- Al cerrarse la sesión, `DebugSessions` escribe el `.dfsnap`, lo cifra con Data Protection (propósito
+  `DotFoundry.Debugging.Snapshot.v1`) y lo guarda en `debug_snapshot` en la base de datos del entorno.
+- Solo el usuario que abrió la sesión puede descargarla (*Download snapshot*); si no, `DF0436`. Las instantáneas se
+  borran pasados `SnapshotRetentionDays` (7) con el trabajo recurrente `dotfoundry:debug-snapshots`; la fila de la sesión
+  se queda.
+- Una grabación deja de añadir líneas al llegar a `MaxEvents` eventos o `MaxSnapshotBytes` y se marca como cortada; las
+  excepciones y el final de cada ejecución se siguen grabando.
+
+### Quién puede depurar
+
+- Abrir una sesión para la propia próxima pestaña, las propias peticiones de API o las peticiones con cabecera requiere
+  permiso para abrir la página *Debug sessions*; depurar pestañas de otros usuarios, clientes de API o trabajos requiere
+  además *Active sessions*. Si no, `DF0433`.
+- El personal de la plataforma que no es miembro de la organización solo puede depurar sus entornos después de que un
+  propietario lo permita en *Debug Setup* (*Allow platform staff for 24 hours*, *Withdraw platform staff*).
+- Como mucho hay `MaxSessionsPerEnvironment` sesiones abiertas por entorno (`DF0438`).
+
+### Páginas
+
+*Debug sessions*, *Active sessions* y *Debug Setup* están en Ctrl+K (Administración). *Debug sessions* lista las sesiones
+del entorno con su objetivo, estado, ejecuciones, líneas grabadas e instantánea; su ficha muestra la cabecera de
+depuración al propietario.
+
+### Configuración
+
+| Ajuste | Por defecto | Qué hace |
+| --- | --- | --- |
+| `DotFoundry:Debugging:Enabled` | `true` | `false`: no se puede abrir ninguna sesión y no se instrumenta nada (`DF0432`) |
+| `DotFoundry:Debugging:MaxSessionMinutes` | `30` | Lo máximo que una sesión sigue abierta |
+| `DotFoundry:Debugging:MaxSessionsPerEnvironment` | `5` | Sesiones abiertas por entorno |
+| `DotFoundry:Debugging:DebugModeHours` | `24` | Cuánto dura el modo depuración de un entorno de producción |
+| `DotFoundry:Debugging:SnapshotRetentionDays` | `7` | Días que se guarda una instantánea |
+| `DotFoundry:Debugging:MaxEvents` | `20000` | Eventos grabados antes de cortar la instantánea |
+| `DotFoundry:Debugging:MaxSnapshotBytes` | `67108864` | Tamaño de los eventos antes de cortar la instantánea |
+| `DotFoundry:Debugging:ValueDepth` | `3` | Niveles que se expande un objeto |
+| `DotFoundry:Debugging:ValueItems` | `64` | Elementos grabados por colección |
+| `DotFoundry:Debugging:ValueTextLength` | `4096` | Caracteres grabados por valor |
+
+## El formato de la instantánea (`.dfsnap`)
+
+Un zip con tres entradas:
+
+- `manifest.json`: `format` (1), `platformVersion`, `environment`, `environmentType`, `session` (id, descripción,
+  objetivo, propietario, apertura, cierre, estado), `executions`, `events`, `truncated`, `failure` y `assemblies`
+  (nombre, versión, extensión, MVID e id del PDB de cada ensamblado que se ejecutó).
+- `methods.json`: `methods`, cada uno con `id`, `assembly`, `type`, `name` y sus `points` (índice, documento, línea,
+  columna, línea final y columna final).
+- `events.jsonl`: un objeto JSON por línea, en orden, cada uno con `seq`, `ms` (desde que se abrió la sesión), `kind` y
+  `exec` (el número de ejecución):
+  - `start`: `origin` (`ui`, `api`, `job`), `session`, `user`, `entry` (página, `MÉTODO ruta` o trabajo).
+  - `hit`: `method`, `point`, `line`, `file`, `depth`, `frames` (tipo, método, archivo y línea de cada marco de la
+    extensión, el más interno primero) y `values` (`{"n": nombre, "t": tipo, "v": texto, "c": [hijos]}`).
+  - `exception`: `type`, `message`, `frames`.
+  - `sql`: `command`, `parameters` (solo los nombres), `duration` en milisegundos.
+  - `end`.
+
+## Reproducir una instantánea: `dotnet dotfoundry debug`
+
+- `dotnet dotfoundry debug <archivo.dfsnap>` imprime un resumen: cada ejecución con su origen, las líneas grabadas, las
+  excepciones y el SQL. Los errores son `DF0439`.
+- `dotnet dotfoundry debug --dap` es un servidor del Debug Adapter Protocol sobre la entrada y la salida estándar
+  (`tools/DotFoundry.Cli/Debugging/ReplayAdapter.cs`). Cada ejecución es un hilo y cada línea grabada una parada con su
+  pila y sus variables. Continuar va al siguiente punto de interrupción o excepción; paso a paso por encima, hacia dentro
+  y hacia fuera siguen la profundidad de llamadas grabada; retroceder un paso y continuar hacia atrás recorren la
+  grabación al revés. El SQL aparece en la consola de depuración. Evaluar solo lee variables grabadas (`total`,
+  `customer.Name`); no se ejecuta nada.
+- Los archivos de código se buscan en la ruta grabada o, si el paquete se compiló en otra máquina, bajo `sourceRoot`
+  por el sufijo de ruta más largo que coincida.
+- La extensión de VS Code de `tools/vscode-dotfoundry` registra el tipo de depuración `dotfoundry` y arranca el
+  adaptador:
+
+```json
+{
+  "type": "dotfoundry",
+  "request": "launch",
+  "name": "Replay DotFoundry snapshot",
+  "snapshot": "${command:dotfoundry.pickSnapshot}",
+  "sourceRoot": "${workspaceFolder}",
+  "stopOnEntry": true
+}
+```
+
+La depuración en vivo (detener una ejecución en marcha) no está disponible.
+
+## Decisiones (08/12/2026)
+
+- Un sandbox siempre está instrumentado; un entorno de producción solo en modo depuración, durante 24 horas.
+- Se permiten instantáneas en entornos de producción.
+- La reproducción se hace primero en VS Code.
+- Grabar SQL es opcional por sesión, con los valores de los parámetros ocultos.
+- El personal de la plataforma solo depura los entornos de una organización después de que un propietario lo permita.
+- Los paquetes sin símbolos se instalan con un aviso (`DF0430`) y no se graban.
+- El feed sirve el SDK y el kit de pruebas.
+- Sin evaluación de expresiones: solo se pueden leer los valores grabados.
+- Las instantáneas se guardan cifradas en la base de datos del entorno (`debug_snapshot`), no en el almacén de archivos;
+  los permisos para depurar son los de abrir las páginas *Debug sessions* y *Active sessions* en lugar de tipos de
+  permiso nuevos.

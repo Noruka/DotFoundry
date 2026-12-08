@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace DotFoundry.Cli;
 
-/// <summary>The <c>dotnet dotfoundry</c> commands: <c>new</c> (the wizard), <c>check</c>, <c>symbols</c>, <c>--help</c> and <c>--version</c>.</summary>
+/// <summary>The <c>dotnet dotfoundry</c> commands: <c>new</c> (the wizard), <c>check</c>, <c>symbols</c>, <c>debug</c>, <c>--help</c> and <c>--version</c>.</summary>
 public static class DotFoundryCli
 {
     /// <summary>The tool version, which matches the DotFoundry packages it ships with (<c>DotFoundryVersion</c>).</summary>
@@ -56,6 +56,23 @@ public static class DotFoundryCli
             try
             {
                 return await SymbolsCommand.RunAsync(args[1..], output, error, Environment.GetEnvironmentVariable, cancellationToken: cancellationToken);
+            }
+            catch (CliException ex)
+            {
+                error.WriteLine($"error {ex.Code}: {ex.Message}");
+                return ex.Code == CliErrors.InvalidArguments ? 2 : 1;
+            }
+        }
+        if (args[0] == "debug")
+        {
+            if (args.Skip(1).Any(a => a is "-h" or "--help"))
+            {
+                Debugging.DebugCommand.Usage(output);
+                return 0;
+            }
+            try
+            {
+                return await Debugging.DebugCommand.RunAsync(args[1..], output, cancellationToken);
             }
             catch (CliException ex)
             {
@@ -124,6 +141,7 @@ public static class DotFoundryCli
         output.WriteLine("Usage: dotnet dotfoundry new [name] [options]");
         output.WriteLine("       dotnet dotfoundry check <path to the extension .dll>   (compiles its model: every DF error)");
         output.WriteLine("       dotnet dotfoundry symbols <environment address>        (restores what an environment runs: see symbols --help)");
+        output.WriteLine("       dotnet dotfoundry debug <file.dfsnap>                  (prints a debug snapshot; VS Code replays it: see debug --help)");
         output.WriteLine();
         output.WriteLine("Asks for what is missing; with --yes (or redirected input) it uses the defaults.");
         output.WriteLine();

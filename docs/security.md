@@ -460,11 +460,14 @@ database (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environments/`):
   (`DF0129`).
 - **Deleted environments**: their role is left without sign-in (`NOLOGIN`) while the database is in the recycle bin and
   is dropped with it. Copies (`create database … template …`) get the role of the new environment.
-- **The platform's user must not be a superuser**: a superuser ignores the roles. It needs `CREATEDB` and `CREATEROLE`,
-  and becomes a member of each environment role to create, copy and delete their databases. Connected as a superuser,
-  the host starts but logs `DF0125` and shows it in the Admin center (decision D3: a warning in this version, refused in a
-  later one). The compose creates that user on a new volume; an existing instance is moved with
-  `deploy/postgres/move-to-app-user.sql` ([deployment](deployment.md#database-user)).
+- **The platform never works as a superuser**: a superuser ignores the roles. If the configured user is one (the
+  compose's `dotfoundry` is the image's superuser), on startup, before anything else connects, the host creates or
+  updates its own role `<user>_app` (`NOSUPERUSER CREATEDB CREATEROLE`, same password), gives it the control plane
+  database and what the superuser owned in it and in the environment databases it still owned, makes it a member (with
+  `ADMIN`) of every environment role and connects with it from then on (`EnvironmentDatabaseRoles.ApplicationRoleAsync`).
+  It runs on every start and needs no step by hand ([deployment](deployment.md#database-user)). If it cannot, the host
+  starts as a superuser, logs `DF0125` with the reason and shows it in the Admin center (decision D3). A user that is not
+  a superuser is used as it is and needs `CREATEDB` and `CREATEROLE`.
 - **The control plane takes no packages** (`DF0128`): uploading or installing a package in the `admin`
   runtime is refused, and a package registered there is not loaded. Extension code only runs inside an environment.
 - **Packages cannot pass for the platform**: an assembly in a package whose name is reserved (`System`, `System.*`,

@@ -13,7 +13,7 @@ and what the schema synchronizer does. To write tables from an extension, see [e
 | `dotfoundry_env_<customer>_<environment>` (one per environment) | `dotfoundry` + one per extension (`acme_customers`, `fabrikam_vehicles`…) | Business data and system tables of the environment |
 
 The prefix of the environment databases is `PlatformOptions.EnvironmentDatabasePrefix` (`dotfoundry_env_`); if the name exceeded
-63 characters it is truncated and a hash is appended. The PostgreSQL user needs `CREATEDB`. See [environments.md](environments.md).
+63 characters it is truncated and a hash is appended. The PostgreSQL user needs `CREATEDB` and `CREATEROLE` (each environment gets its own role). See [environments.md](environments.md).
 
 ## Physical names
 

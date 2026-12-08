@@ -41,6 +41,13 @@ public sealed class ExtensionValidator
             return new ExtensionValidation(false, null, null, null, messages);
         }
 
+        // Platform code skips permission checks by id, so a package must never claim the platform's prefix.
+        if (ExtensionLoadContext.IsReservedId(contents.Manifest.Id))
+        {
+            messages.Add($"ERR The extension id '{contents.Manifest.Id}' is reserved: ids starting with '{ExtensionLoadContext.ReservedIdPrefix}' belong to the platform. ({ExtensionSecurityErrors.ForbiddenApi})");
+            return new ExtensionValidation(false, contents.Manifest, null, null, messages);
+        }
+
         // Before loading anything: forbidden APIs (DF0121) and references the installed assemblies lack (DF0122).
         // No constructor or initializer of the package runs unless it passes.
         var findings = AssemblyInspector.Inspect(contents.Assemblies, TargetsFor(installed, contents.Manifest.Id), ExtensionLoadContext.IsShared);

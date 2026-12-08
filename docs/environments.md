@@ -15,7 +15,8 @@ to work in. Organizations and their environments are created, copied and deleted
   roles and permissions belong to the platform**, not to each environment, and an `Administrator` is one in every environment.
 - Each environment is **its own database** on the same PostgreSQL server, `dotfoundry_env_<customer>_<environment>`
   (`PlatformOptions.EnvironmentDatabasePrefix`), with the schemas of the platform (`dotfoundry`) and of its extensions. The
-  PostgreSQL user needs `CREATEDB` (the compose `dotfoundry` user is the container's superuser).
+  environment connects with **its own PostgreSQL role**, which cannot open any other database; the platform's user needs
+  `CREATEDB` and `CREATEROLE` and should not be a superuser (see [security](security.md#environment-isolation)).
 - `EnvironmentRegistry` (singleton) loads the active environments from the control plane at startup and keeps an
   `EnvironmentRuntime` for each one: connection string, its `MetadataModelProvider` and its `ExtensionCatalog` (each environment has its
   own installed extensions and its own model). The control plane is also a runtime (`admin`), with the model

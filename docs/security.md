@@ -435,6 +435,43 @@ An extension is .NET code that runs in-process with the platform's permissions; 
 - Only platform staff (`Administrator`) upload, validate, install, update, uninstall or delete packages, also from galleries (`DF0120`). Whoever runs a self-hosted instance is its staff.
 - Validation reads the package assemblies **without loading them** (`AssemblyInspector`) and rejects the APIs an extension has no reason to use: internal assemblies (`DotFoundry.*` except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), files, processes, environment variables, sockets, assembly loading, code emission, reflection that invokes and native code (`DF0121`), and calls to types or members that do not exist in what is installed (`DF0122`). It is a safety net for the team's own mistakes, not a boundary against malicious code.
 - Extension code cannot ask the container for internal platform services (`DF0123`).
+- Each environment reaches PostgreSQL with its own role, and packages never run in the control plane: see [Environment isolation](#environment-isolation).
+
+## Environment isolation
+
+Since 2026-12-08 an environment's code cannot reach another environment's data, nor the control plane, through the
+database (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environments/`):
+
+- **One PostgreSQL role per environment**, with the same name as its database (`dotfoundry_env_<customer>_<environment>`)
+  and the comment `dotfoundry:environment`. It owns its database and everything in it, cannot sign in to any other
+  database and has no `SUPERUSER`, `CREATEDB` or `CREATEROLE`. The environment's connection pool uses that role, never
+  the platform's connection. `CONNECT` and `TEMPORARY` are revoked from `PUBLIC` on every database the platform
+  manages: the control plane, each environment, the recycle bin and the backups.
+- **The password** is 32 random bytes, generated when the role is created and stored in
+  `dotfoundry_control.environment.database_password` protected with Data Protection (decision D1). If the keys are lost,
+  the next start generates a new one and changes it in PostgreSQL instead of failing. Rotating it is setting the column to
+  empty and restarting.
+- **Migration**: on every start `EnvironmentRegistry` creates the role of each environment that lacks one, gives it the
+  ownership of every schema, table, sequence, routine and type of its database and revokes `PUBLIC`. An existing instance
+  is migrated on its first start with this version, with no step by hand. If that fails, the environment still starts
+  with the platform's connection and the *Environments* list of the Admin center shows the warning with the reason
+  (`DF0129`).
+- **Deleted environments**: their role is left without sign-in (`NOLOGIN`) while the database is in the recycle bin and
+  is dropped with it. Copies (`create database … template …`) get the role of the new environment.
+- **The platform's user must not be a superuser**: a superuser ignores the roles. It needs `CREATEDB` and `CREATEROLE`,
+  and becomes a member of each environment role to create, copy and delete their databases. Connected as a superuser,
+  the host starts but logs `DF0125` and shows it in the Admin center (decision D3: a warning in this version, refused in a
+  later one). The compose creates that user on a new volume; an existing instance is moved with
+  `deploy/postgres/move-to-app-user.sql` ([deployment](deployment.md#database-user)).
+- **The control plane takes no packages** (`DF0128`): uploading or installing a package in the `admin`
+  runtime is refused, and a package registered there is not loaded. Extension code only runs inside an environment.
+- **Packages cannot pass for the platform**: an assembly in a package whose name is reserved (`System`, `System.*`,
+  `Microsoft.*`, `mscorlib`, `netstandard`, `DotFoundry`, `DotFoundry.*` or any library the host provides, such as
+  `Npgsql`) is refused by validation instead of being taken as the package's own code, because at runtime the host's
+  real assembly would answer in its place. The ids starting with `dotfoundry.` belong to the platform (its code skips
+  permission checks by id), and a package that uses one is refused (`DF0121`).
+- **Translations per environment**: the texts of a package's `Translations/*.json` are only used as a fallback by the
+  packages of the same environment; the host's texts are shared by all ([languages](languages.md)).
 
 ## Single-instance limits
 

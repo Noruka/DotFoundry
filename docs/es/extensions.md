@@ -1403,6 +1403,9 @@ por válido, se instala solo.
 2. Se guarda en la tabla `dotfoundry.extension_package` del tenant y un job de Hangfire (cola `validation`) lo valida:
    formato del paquete, un ensamblado con `[assembly: Extension]`, id igual al del paquete, referencia a
    `DotFoundry.Sdk`, dependencias instaladas y metadatos que compilan junto a lo ya instalado (`DF0001`…).
+   Un paquete no puede usar un id que empiece por `dotfoundry.` ni llevar un ensamblado con un nombre reservado
+   (`System.*`, `Microsoft.*`, `DotFoundry.*`, una biblioteca que aporta el host): referencia el paquete NuGet en lugar
+   de copiar su DLL (`DF0121`). Los paquetes se suben en un entorno, nunca en el centro de administración (`DF0128`).
    La lista se relee sola mientras el paquete se valida; el informe queda en la fila («Reports» → «Validation report»).
    Un paquete compilado contra un `DotFoundry.Sdk` más nuevo que el de la plataforma (usa un atributo, una clase o
    un miembro que aquí no existe) queda *Invalid* con el tipo que falta: hay que actualizar la plataforma antes de

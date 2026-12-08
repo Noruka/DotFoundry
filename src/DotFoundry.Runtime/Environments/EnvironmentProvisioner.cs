@@ -159,6 +159,7 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         {
             registry.Remove(environmentName);
             var trash = await snapshots.TrashAsync(environment.DatabaseName, cancellationToken);
+            await registry.Roles.DisableAsync(environment.DatabaseName, cancellationToken);
             await using var scope = registry.ControlPlane.CreateScope(scopes);
             await UnitOfWorkScope.RunAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), async context =>
             {

@@ -15,7 +15,9 @@ trabaja. Las organizaciones y sus entornos se crean, copian y borran en el [cent
   roles y permisos son de la plataforma**, no de cada entorno, y un `Administrator` lo es en todos los entornos.
 - Cada entorno es **su propia base de datos** en el mismo servidor PostgreSQL, `dotfoundry_env_<cliente>_<entorno>`
   (`PlatformOptions.EnvironmentDatabasePrefix`), con los esquemas de la plataforma (`dotfoundry`) y de sus extensiones. El
-  usuario de PostgreSQL necesita `CREATEDB` (el `dotfoundry` del compose es el superusuario del contenedor).
+  entorno se conecta con **su propio rol de PostgreSQL**, que no puede abrir ninguna otra base; el usuario de la
+  plataforma necesita `CREATEDB` y `CREATEROLE` y no debería ser superusuario (ver
+  [seguridad](security.md#aislamiento-de-los-entornos)).
 - `EnvironmentRegistry` (singleton) carga al arrancar los entornos activos del plano de control y mantiene por cada uno un
   `EnvironmentRuntime`: cadena de conexión, su `MetadataModelProvider` y su `ExtensionCatalog` (cada entorno tiene sus
   propias extensiones instaladas y su propio modelo). El plano de control es también un runtime (`admin`), con el modelo

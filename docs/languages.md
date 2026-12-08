@@ -53,7 +53,8 @@ user types, starter data) is not translated.
   sends it to a satellite assembly). The language is the two letters before `.json`; an assembly can have several
   files per language (DotFoundry.UI has `ui-core`, `ui-shell` and `blueprint`).
 - Lookup: first the catalog of the assembly that declares the text and then everything loaded (a page extension or
-  a common text). Whatever is not translated, or has an empty value, appears in English. `MetadataCompiler.Compile` loads the
+  a common text). The catalogs of an installed package only count for the packages of its own environment; the host's
+  count for all. Whatever is not translated, or has an empty value, appears in English. `MetadataCompiler.Compile` loads the
   catalogs of each extension; the others are loaded the first time they are looked up.
 - `T("The account {0} is blocked.", No)` translates with the catalog of the calling assembly and formats the arguments with the
   region's format (`{1:N2}` comes out as `1.234,50` in `es-ES`). `Of(assembly, text)` translates a dynamic text.

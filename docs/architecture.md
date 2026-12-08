@@ -128,7 +128,8 @@ On startup, the hosted services, in this order:
   administrator if the environment variables provide one. `AddDotFoundrySecurity` registers it first of all hosted
   services even though it is called after `AddDotFoundryPlatform`: environment startup synchronizes the extensions'
   permission sets (`[PermissionSet]`), and on a new database the security schema has to exist already.
-- `EnvironmentsOnStartup` synchronizes the control plane schema, loads the active environments (each
+- `EnvironmentsOnStartup` synchronizes the control plane schema, ensures each active environment's database role
+  ([security](security.md#environment-isolation)), loads the active environments (each
   `EnvironmentRuntime` compiles its model, synchronizes its schema, loads its installed packages and reconciles the
   extensions' lifecycle) and, if there are none, creates `default`/`production`/`Main`. A destructive schema change stops
   startup with the details.

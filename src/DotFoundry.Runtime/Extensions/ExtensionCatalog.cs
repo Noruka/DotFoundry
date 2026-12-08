@@ -34,6 +34,20 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         }
     }
 
+    /// <summary>
+    /// The control plane holds every organization, environment and the platform jobs: no package is ever uploaded,
+    /// installed or loaded there (<c>DF0128</c>), only what the host compiles.
+    /// </summary>
+    public bool IsControlPlane => environment.IsControlPlane;
+
+    /// <summary>Throws <c>DF0128</c> in the control plane.</summary>
+    public void RequirePackagesAllowed()
+    {
+        if (IsControlPlane)
+            throw new InvalidOperationException(T("Extension packages cannot be uploaded, installed or loaded in the Admin center: install them in an environment.")
+                + $" ({ExtensionSecurityErrors.ControlPlanePackage})");
+    }
+
     /// <summary>Ids of the extensions compiled with the host (and the system one): a package cannot replace them.</summary>
     public IReadOnlyCollection<string> BuiltInExtensions { get; } =
         baseAssemblies.Select(ExtensionIdOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -53,6 +67,16 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
             await using var scope = environment.CreateScope(scopes);
             await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync(cancellationToken);
             var installed = await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.Status == PackageStatus.Installed).OrderBy(p => p.InstalledAt).ToListAsync(cancellationToken);
+            if (IsControlPlane && installed.Count > 0)
+            {
+                foreach (var package in installed)
+                {
+                    logger.LogError("Package {Package} ({Extension}) is installed in the control plane and is not loaded. ({Code})", package.SystemId, package.ExtensionId, ExtensionSecurityErrors.ControlPlanePackage);
+                    await SetStatusAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), package.SystemId, PackageStatus.Failed,
+                        $"ERR Not loaded: packages never run in the control plane. ({ExtensionSecurityErrors.ControlPlanePackage})", null, cancellationToken);
+                }
+                return;
+            }
             foreach (var package in installed)
             {
                 // The extension is now compiled with the host (a custom host referencing it): the host's version wins.
@@ -91,6 +115,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     /// <summary>Installs a validated package: loads it, recompiles the model and creates its tables. On failure it is left Failed with the reason.</summary>
     public async Task InstallAsync(Guid packageId, CancellationToken cancellationToken = default)
     {
+        RequirePackagesAllowed();
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -322,6 +347,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         var contents = ExtensionPackageReader.Read(package.Content);
         var context = new ExtensionLoadContext($"{package.ExtensionId}:{package.Version}:{package.SystemId:N}", package.ExtensionId, contents.Assemblies, () => Assemblies);
         var assembly = context.LoadExtension();
+        DotFoundry.Globalization.Translations.Scope(assembly, environment.Name);
         lock (_loaded)
             _loaded[package.SystemId] = (context, assembly);
         return assembly;

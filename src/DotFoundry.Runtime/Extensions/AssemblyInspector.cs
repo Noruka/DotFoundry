@@ -39,6 +39,17 @@ public static class AssemblyInspector
         "Microsoft.CSharp",
     ];
 
+    /// <summary>
+    /// Whether a package may not contain an assembly with this name: one of .NET, of the platform or of a forbidden
+    /// library. The host resolves those names itself, so a package that bundled, say, its own <c>Npgsql.dll</c> would pass
+    /// the scan as "its own code" and then run against the host's real one.
+    /// </summary>
+    public static bool IsReservedName(string name) =>
+        name.Equals("mscorlib", StringComparison.OrdinalIgnoreCase) || name.Equals("netstandard", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("System", StringComparison.OrdinalIgnoreCase) || name.Equals("DotFoundry", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase)
+        || ForbiddenAssemblies.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Platform assemblies that may be referenced even though they match a forbidden prefix.</summary>
     private static readonly string[] AllowedAssemblies = ["DotFoundry.Sdk"];
 
@@ -91,7 +102,8 @@ public static class AssemblyInspector
     /// <summary>
     /// Checks a package's assemblies (simple name → bytes). <paramref name="checkAgainst"/> are the assemblies that
     /// references to <c>DotFoundry.Sdk</c> and other extensions resolve against (by simple name); without it only forbidden
-    /// APIs are checked. <paramref name="shared"/> says whether the host resolves a name (and it is not inspected).
+    /// APIs are checked. <paramref name="shared"/> says whether the host resolves a name: the package cannot bring an
+    /// assembly with that name, nor with a reserved one (<see cref="IsReservedName"/>).
     /// </summary>
     public static IReadOnlyList<AssemblyFinding> Inspect(IReadOnlyDictionary<string, byte[]> assemblies, IReadOnlyDictionary<string, Assembly>? checkAgainst = null,
         Func<string, bool>? shared = null)
@@ -100,8 +112,12 @@ public static class AssemblyInspector
         var own = new HashSet<string>(assemblies.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var (name, bytes) in assemblies)
         {
-            if (shared?.Invoke(name) == true)
+            if (IsReservedName(name) || shared?.Invoke(name) == true)
+            {
+                findings.Add(new(ExtensionSecurityErrors.ForbiddenApi, name,
+                    "The package contains an assembly with a name reserved for .NET, the platform or a library the host provides; remove it from the package (reference the NuGet package instead of copying its DLL)."));
                 continue;
+            }
             try
             {
                 using var pe = new PEReader(ImmutableArray.Create(bytes));

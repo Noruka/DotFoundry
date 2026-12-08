@@ -386,16 +386,21 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
     }
 
     /// <summary>
-    /// An active environment that could not be loaded in this process, or that started with extension warnings, says so in
-    /// its state: the rest of the platform keeps working and this shows why that one does not.
+    /// An active environment that could not be loaded in this process, that started with extension warnings or whose
+    /// database isolation is weakened, says so in its state: the rest of the platform keeps working and this shows why that
+    /// one does not.
     /// </summary>
     private PlatformEnvironment WithLoadState(PlatformEnvironment row)
     {
         if (registry is null || row.State != EnvironmentState.Active) return row;
         if (registry.FailureOf(row.Name) is { } failure)
+        {
             row.StatusMessage = $"ERR {T("Not loaded: {0}", failure)}";
-        else if (registry.Find(row.Name) is { Issues.Count: > 0 } runtime)
-            row.StatusMessage = $"WARN {string.Join(" ", runtime.Issues)}";
+            return row;
+        }
+        var warnings = registry.IsolationWarningsOf(row.Name).Concat(registry.Find(row.Name)?.Issues ?? []).ToList();
+        if (warnings.Count > 0)
+            row.StatusMessage = $"WARN {string.Join(" ", warnings)}";
         return row;
     }
 

@@ -1,9 +1,12 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using static DotFoundry.Globalization.Translations;
 using DotFoundry.ControlPlane;
 using DotFoundry.Data;
 using DotFoundry.Runtime.Extensions;
@@ -13,7 +16,8 @@ namespace DotFoundry.Runtime.Environments;
 /// <summary>
 /// The environments loaded in this process. The control plane (customers and environments) lives in the database of the
 /// configured connection string; each customer environment is another database on the same server, registered in
-/// <c>dotfoundry_control.environment</c>. Active ones are loaded at startup; the provisioner adds or removes the ones it
+/// <c>dotfoundry_control.environment</c>, which the environment reaches with its own PostgreSQL role
+/// (<see cref="EnvironmentDatabaseRoles"/>). Active ones are loaded at startup; the provisioner adds or removes the ones it
 /// creates or deletes.
 /// </summary>
 public sealed class EnvironmentRegistry : IDisposable
@@ -29,6 +33,7 @@ public sealed class EnvironmentRegistry : IDisposable
     private readonly ILogger<EnvironmentRegistry> _logger;
     private readonly ConcurrentDictionary<string, EnvironmentRuntime> _environments = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<Assembly> _environmentAssemblies;
+    private readonly IDataProtector? _passwords;
 
     public EnvironmentRegistry(PlatformOptions options, string controlConnectionString, IServiceScopeFactory scopes, ILoggerFactory loggers)
     {
@@ -43,7 +48,9 @@ public sealed class EnvironmentRegistry : IDisposable
             {
                 var protector = protection.CreateProtector("DotFoundry.Secrets.v1");
                 _secrets = DotFoundry.Data.SecretValues.Use(text => Microsoft.AspNetCore.DataProtection.DataProtectionCommonExtensions.Protect(protector, text), text => Microsoft.AspNetCore.DataProtection.DataProtectionCommonExtensions.Unprotect(protector, text));
+                _passwords = protection.CreateProtector("DotFoundry.EnvironmentRoles.v1");
             }
+        Roles = new EnvironmentDatabaseRoles(controlConnectionString);
         _environmentAssemblies = [typeof(ExtensionCatalog).Assembly, .. options.SystemExtensions, .. options.Extensions];
         ControlPlane = new EnvironmentRuntime(options.ControlEnvironmentName, EnvironmentType.Production, string.Empty, controlConnectionString, isControlPlane: true,
             [typeof(ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly, .. options.SystemExtensions], scopes, loggers);
@@ -51,6 +58,14 @@ public sealed class EnvironmentRegistry : IDisposable
 
     /// <summary>Control plane connection string; also the administrator connection used to create and drop databases.</summary>
     public string ControlConnectionString { get; }
+
+    internal EnvironmentDatabaseRoles Roles { get; }
+
+    /// <summary>
+    /// The platform connects to PostgreSQL as a superuser (<c>DF0125</c>): a superuser ignores the environment roles, so
+    /// whoever obtains that connection reaches every database. Checked at startup.
+    /// </summary>
+    public bool ConnectsAsSuperuser { get; private set; }
 
     /// <summary>The control plane as an environment: customers, environments and Hangfire.</summary>
     public EnvironmentRuntime ControlPlane { get; }
@@ -81,6 +96,18 @@ public sealed class EnvironmentRegistry : IDisposable
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
         await ControlPlane.InitializeAsync(_scopes, cancellationToken);
+        ConnectsAsSuperuser = await Roles.IsSuperuserAsync(cancellationToken);
+        if (ConnectsAsSuperuser)
+            _logger.LogWarning("The platform connects to PostgreSQL as a superuser, which bypasses the per-environment database roles; use a user with CREATEDB and CREATEROLE instead (see docs/deployment.md). ({Code})",
+                ExtensionSecurityErrors.SuperuserConnection);
+        try
+        {
+            await Roles.RevokePublicConnectAsync(new NpgsqlConnectionStringBuilder(ControlConnectionString).Database!, cancellationToken);
+        }
+        catch (PostgresException ex)
+        {
+            _logger.LogWarning(ex, "CONNECT on the control plane database could not be revoked from PUBLIC: environment roles may connect to it. ({Code})", ExtensionSecurityErrors.EnvironmentRoleFailed);
+        }
         List<TenantEnvironment> active;
         await using (var scope = ControlPlane.CreateScope(_scopes))
         await using (var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync(cancellationToken))
@@ -115,11 +142,28 @@ public sealed class EnvironmentRegistry : IDisposable
     /// <summary>The active environments that could not be loaded, with the reason (for health and the admin center).</summary>
     public IReadOnlyDictionary<string, string> FailedEnvironments => _failures;
 
+    private readonly ConcurrentDictionary<string, string> _roleFailures = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What weakens an environment's isolation without stopping it, for the admin center: its own database role could not
+    /// be applied (<c>DF0129</c>) or the platform connects as a superuser (<c>DF0125</c>).
+    /// </summary>
+    public IReadOnlyList<string> IsolationWarningsOf(string name)
+    {
+        var warnings = new List<string>();
+        if (_roleFailures.TryGetValue(name, out var failure))
+            warnings.Add(T("The environment uses the platform's database connection because its own database role could not be applied: {0} ({1})", failure, ExtensionSecurityErrors.EnvironmentRoleFailed));
+        if (ConnectsAsSuperuser)
+            warnings.Add(T("The platform connects to PostgreSQL as a superuser, which bypasses the environment database roles. ({0})", ExtensionSecurityErrors.SuperuserConnection));
+        return warnings;
+    }
+
     /// <summary>Loads an environment (synchronizes its schema and installed packages) and makes it available to sessions.</summary>
     public async Task<EnvironmentRuntime> RegisterAsync(TenantEnvironment environment, CancellationToken cancellationToken = default)
     {
+        var connectionString = _environments.ContainsKey(environment.Name) ? null : await ConnectionStringForAsync(environment, cancellationToken);
         var runtime = _environments.GetOrAdd(environment.Name, name => new EnvironmentRuntime(name, environment.Type, environment.CustomerCode,
-            ConnectionStringFor(environment.DatabaseName), isControlPlane: false, _environmentAssemblies, _scopes, _loggers));
+            connectionString ?? ConnectionStringFor(environment.DatabaseName), isControlPlane: false, _environmentAssemblies, _scopes, _loggers));
         runtime.TimeZone = environment.TimeZone;
         try
         {
@@ -147,11 +191,64 @@ public sealed class EnvironmentRegistry : IDisposable
     /// <see cref="PlatformOptions.EnvironmentMaxPoolSize"/> (with Npgsql's default of 100, two busy environments already
     /// exhausted PostgreSQL's 100 connections).
     /// </summary>
-    public string ConnectionStringFor(string databaseName)
+    public string ConnectionStringFor(string databaseName, string? role = null, string? password = null)
     {
         var builder = new NpgsqlConnectionStringBuilder(ControlConnectionString) { Database = databaseName };
+        if (role is not null)
+        {
+            builder.Username = role;
+            builder.Password = password;
+        }
         if (!new NpgsqlConnectionStringBuilder(ControlConnectionString).ContainsKey("Maximum Pool Size"))
             builder.MaxPoolSize = _options.EnvironmentMaxPoolSize;
         return builder.ConnectionString;
+    }
+
+    /// <summary>
+    /// The environment's connection with its own role: applies the role (creating it, or migrating a database from before
+    /// roles) and keeps its password, protected, in the control plane. A password that is missing or can no longer be read
+    /// (lost Data Protection keys) is replaced. If the role cannot be applied, the environment still loads with the
+    /// platform's connection and the reason is shown in the admin center (<c>DF0129</c>); the next load tries again.
+    /// </summary>
+    private async Task<string> ConnectionStringForAsync(TenantEnvironment environment, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var password = Unprotect(environment.DatabasePassword);
+            var stored = password is not null;
+            password ??= EnvironmentDatabaseRoles.NewPassword();
+            await Roles.EnsureAsync(environment.DatabaseName, password, cancellationToken);
+            if (!stored && _passwords is not null)
+                await SavePasswordAsync(environment.Name, _passwords.Protect(password), cancellationToken);
+            _roleFailures.TryRemove(environment.Name, out _);
+            return ConnectionStringFor(environment.DatabaseName, environment.DatabaseName, password);
+        }
+        catch (PostgresException ex)
+        {
+            _roleFailures[environment.Name] = ex.MessageText;
+            _logger.LogError(ex, "Environment {Environment} could not get its own database role and uses the platform connection. ({Code})", environment.Name, ExtensionSecurityErrors.EnvironmentRoleFailed);
+            return ConnectionStringFor(environment.DatabaseName);
+        }
+    }
+
+    private string? Unprotect(string? stored)
+    {
+        if (_passwords is null || string.IsNullOrEmpty(stored)) return null;
+        try
+        {
+            return _passwords.Unprotect(stored);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    private async Task SavePasswordAsync(string name, string protectedPassword, CancellationToken cancellationToken)
+    {
+        await using var scope = ControlPlane.CreateScope(_scopes);
+        await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync(cancellationToken);
+        await context.Set<TenantEnvironment>().Where(e => e.Name == name)
+            .ExecuteUpdateAsync(set => set.SetProperty(e => e.DatabasePassword, protectedPassword), cancellationToken);
     }
 }

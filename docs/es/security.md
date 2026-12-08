@@ -435,6 +435,42 @@ Una extensión es código .NET que corre en el proceso con los permisos de la pl
 - Solo el personal de la plataforma (`Administrator`) sube, valida, instala, actualiza, desinstala o borra paquetes, también desde las galerías (`DF0120`). Quien monta su propia instancia es su personal.
 - La validación lee los ensamblados del paquete **sin cargarlos** (`AssemblyInspector`) y rechaza las API que una extensión no tiene por qué usar: ensamblados internos (`DotFoundry.*` salvo el SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), archivos, procesos, variables de entorno, sockets, carga de ensamblados, emisión de código, reflexión que invoca y código nativo (`DF0121`), y las llamadas a tipos o miembros que no existen en lo instalado (`DF0122`). Es una red de seguridad para errores del propio equipo, no una frontera contra código malicioso.
 - El código de una extensión no puede pedir servicios internos de la plataforma al contenedor (`DF0123`).
+- Cada entorno llega a PostgreSQL con su propio rol, y los paquetes nunca corren en el plano de control: ver [Aislamiento de los entornos](#aislamiento-de-los-entornos).
+
+## Aislamiento de los entornos
+
+Desde el 08/12/2026, el código de un entorno no puede llegar a los datos de otro entorno ni al plano de control a través
+de la base de datos (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environments/`):
+
+- **Un rol de PostgreSQL por entorno**, con el mismo nombre que su base (`dotfoundry_env_<cliente>_<entorno>`) y el
+  comentario `dotfoundry:environment`. Es dueño de su base y de todo lo que contiene, no puede iniciar sesión en ninguna
+  otra base y no tiene `SUPERUSER`, `CREATEDB` ni `CREATEROLE`. El pool de conexiones del entorno usa ese rol, nunca la
+  conexión de la plataforma. A `PUBLIC` se le quitan `CONNECT` y `TEMPORARY` en todas las bases que gestiona la
+  plataforma: el plano de control, cada entorno, la papelera y las copias.
+- **La contraseña** son 32 bytes aleatorios, generados al crear el rol y guardados en
+  `dotfoundry_control.environment.database_password` protegidos con Data Protection (decisión D1). Si se pierden las
+  claves, el siguiente arranque genera otra y la cambia en PostgreSQL en lugar de fallar. Rotarla es vaciar la columna y
+  reiniciar.
+- **Migración**: en cada arranque `EnvironmentRegistry` crea el rol de cada entorno que no lo tiene, le da la propiedad
+  de todos los esquemas, tablas, secuencias, rutinas y tipos de su base y quita `PUBLIC`. Una instancia existente se
+  migra en su primer arranque con esta versión, sin pasos a mano. Si falla, el entorno arranca igualmente con la conexión
+  de la plataforma y la lista *Environments* del centro de administración muestra el aviso con el motivo (`DF0129`).
+- **Entornos borrados**: su rol se queda sin inicio de sesión (`NOLOGIN`) mientras la base está en la papelera y se
+  elimina con ella. Las copias (`create database … template …`) reciben el rol del entorno nuevo.
+- **El usuario de la plataforma no debe ser superusuario**: un superusuario se salta los roles. Necesita `CREATEDB` y
+  `CREATEROLE`, y pasa a ser miembro de cada rol de entorno para crear, copiar y borrar sus bases. Conectado como
+  superusuario, el host arranca pero registra `DF0125` y lo muestra en el centro de administración (decisión D3: aviso
+  en esta versión, rechazo en una posterior). El compose crea ese usuario en un volumen nuevo; una instancia existente
+  se pasa con `deploy/postgres/move-to-app-user.sql` ([despliegue](deployment.md#usuario-de-la-base-de-datos)).
+- **El plano de control no admite paquetes** (`DF0128`): subir o instalar un paquete en el runtime `admin` se
+  rechaza, y un paquete registrado ahí no se carga. El código de una extensión solo corre dentro de un entorno.
+- **Los paquetes no pueden hacerse pasar por la plataforma**: un ensamblado de un paquete con un nombre reservado
+  (`System`, `System.*`, `Microsoft.*`, `mscorlib`, `netstandard`, `DotFoundry`, `DotFoundry.*` o cualquier biblioteca
+  que aporta el host, como `Npgsql`) lo rechaza la validación en lugar de tomarlo como código propio del paquete, porque
+  al ejecutarse respondería en su lugar el ensamblado real del host. Los ids que empiezan por `dotfoundry.` son de la
+  plataforma (su código se salta las comprobaciones de permisos por id), y un paquete que use uno se rechaza (`DF0121`).
+- **Traducciones por entorno**: los textos de los `Translations/*.json` de un paquete solo sirven de respaldo a los
+  paquetes del mismo entorno; los textos del host son de todos ([idiomas](languages.md)).
 
 ## Límites de una sola instancia
 

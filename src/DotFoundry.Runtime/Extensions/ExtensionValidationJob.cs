@@ -21,7 +21,7 @@ public sealed class ExtensionValidationJob(EnvironmentRegistry registry, IServic
     public async Task ValidateAsync(string environment, Guid packageId, CancellationToken cancellationToken)
     {
         var runtime = registry.Find(environment);
-        if (runtime is null)
+        if (runtime is null || runtime.IsControlPlane)
             return;
         await using var scope = runtime.CreateScope(scopes);
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();

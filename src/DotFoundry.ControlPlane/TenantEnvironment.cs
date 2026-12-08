@@ -76,6 +76,14 @@ public class TenantEnvironment : TableEntity
     [Field("license_grace_until"), Caption("Grace period until")]
     public DateTimeOffset? LicenseGraceUntil { get; set; }
 
+    /// <summary>
+    /// Password of the environment's own PostgreSQL role (named like its database), which can only connect to that
+    /// database. Stored protected with the instance's Data Protection keys by the environment registry (not as a
+    /// <c>[Secret]</c> field, so lost keys never stop the environments from loading: the password is regenerated).
+    /// </summary>
+    [Field("database_password"), Caption("Database password")]
+    public string? DatabasePassword { get; set; }
+
     public override void OnInsert()
     {
         TestField(Name, nameof(Name));

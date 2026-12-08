@@ -61,6 +61,15 @@ public static class SecurityDefaults
     public const string ApiPolicy = "DotFoundry.Api";
 
     /// <summary>
+    /// Authorization policy for an environment's symbol feed: an M2M client, with its token or with HTTP Basic (client id
+    /// and secret), which is what NuGet sends.
+    /// </summary>
+    public const string SymbolFeedPolicy = "DotFoundry.SymbolFeed";
+
+    /// <summary>HTTP Basic with an M2M client's id and secret; only the symbol feed accepts it.</summary>
+    public const string ClientBasicScheme = "DotFoundry.ClientBasic";
+
+    /// <summary>
     /// Identity server (OpenIddict) session cookie: written by the sign-in screen and read by
     /// <c>/connect/authorize</c>. The application session is a different one, the Identity cookie set by the OIDC client.
     /// </summary>

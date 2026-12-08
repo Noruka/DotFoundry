@@ -30,6 +30,9 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
     /// </summary>
     private IReadOnlyList<Assembly>? installed => installedNow?.Invoke();
 
+    /// <summary>The package's separate PDB files by assembly name: loaded with their assembly so stack traces carry lines.</summary>
+    public IReadOnlyDictionary<string, byte[]>? Symbols { get; init; }
+
     protected override Assembly? Load(AssemblyName assemblyName)
     {
         var simple = assemblyName.Name ?? string.Empty;
@@ -37,7 +40,11 @@ public sealed class ExtensionLoadContext(string name, string extensionId, IReadO
             return null; // resolved by the default context: the same assembly the host uses
         if (installed?.FirstOrDefault(a => SameName(a, simple) && !string.Equals(ExtensionIdOf(a), extensionId, StringComparison.OrdinalIgnoreCase)) is { } other)
             return other;
-        return assemblies.TryGetValue(simple, out var bytes) ? LoadFromStream(new MemoryStream(bytes)) : null;
+        if (!assemblies.TryGetValue(simple, out var bytes))
+            return null;
+        return Symbols is not null && Symbols.TryGetValue(simple, out var pdb)
+            ? LoadFromStream(new MemoryStream(bytes), new MemoryStream(pdb))
+            : LoadFromStream(new MemoryStream(bytes));
     }
 
     /// <summary>

@@ -124,7 +124,8 @@ What is published on NuGet, all with the `DotFoundryVersion` version from `Direc
 
 By default no project is packed (`IsPackable=false` in `Directory.Build.props`); a project that wants it asks for it in its
 `.csproj`. The common metadata (authors, copyright, license, repository, Source Link, icon `packaging/icon.png`,
-tags, `.snupkg` symbols) is set by `Directory.Build.targets` on every package whose id starts with `DotFoundry.`, and the
+tags) is set by `Directory.Build.targets` on every package whose id starts with `DotFoundry.`; there is no separate
+`.snupkg`, because every assembly carries its PDB embedded (`Directory.Build.props`). The
 README of each one is `packaging/readmes/<id>.md`: a new package needs its own or `dotnet pack` fails. The samples
 carry MIT-0 and the repository. The `.csproj` only sets `PackageId`, `Description` and `IsPackable`.
 
@@ -235,6 +236,7 @@ Which document each change touches:
 | Authentication, permissions, API clients | [security.md](security.md) |
 | Licenses, organizations, seats, Dynasoft Hub (`DotFoundry.Hub`) | [licensing.md](licensing.md) |
 | NuGet extension galleries, SDK compatibility, updates | [galleries.md](galleries.md) |
+| Symbols in packages, the symbol feed, `dotnet dotfoundry symbols` | [debugging.md](debugging.md) |
 | Environment variables, Dockerfile, compose, production startup | [deployment.md](deployment.md) |
 | New UI texts or user messages (with their translation in `Translations/*.es.json`), languages or regions | [languages.md](languages.md) |
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |

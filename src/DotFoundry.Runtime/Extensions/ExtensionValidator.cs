@@ -2,6 +2,7 @@ using DotFoundry.Data;
 using System.Reflection;
 using DotFoundry.Extensions;
 using DotFoundry.Metadata;
+using DotFoundry.Runtime.Extensions.Symbols;
 
 namespace DotFoundry.Runtime.Extensions;
 
@@ -57,8 +58,14 @@ public sealed class ExtensionValidator
             return new ExtensionValidation(false, contents.Manifest, null, null, messages);
         }
         messages.Add("OK  Uses only the APIs an extension may use, and everything it calls exists in what is installed.");
+        messages.Add(contents.WithoutSymbols is { Count: > 0 } withoutSymbols
+            ? $"WARN No symbols (PDB) for {string.Join(", ", withoutSymbols)}: it can be installed, but its code cannot be debugged and its errors have no line numbers. Build it with <DebugType>embedded</DebugType>. ({SymbolFeedErrors.MissingSymbols})"
+            : "OK  Symbols (PDB) for every assembly: it can be debugged.");
 
-        var context = new ExtensionLoadContext($"validate:{contents.Manifest.Id}:{Guid.NewGuid():N}", contents.Manifest.Id, contents.Assemblies, installed);
+        var context = new ExtensionLoadContext($"validate:{contents.Manifest.Id}:{Guid.NewGuid():N}", contents.Manifest.Id, contents.Assemblies, installed)
+        {
+            Symbols = contents.Symbols,
+        };
         try
         {
             Assembly extension;

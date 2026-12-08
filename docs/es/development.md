@@ -125,7 +125,8 @@ Qué se publica en NuGet, todo con la versión `DotFoundryVersion` de `Directory
 
 Por defecto ningún proyecto se empaqueta (`IsPackable=false` en `Directory.Build.props`); lo hace el que lo pide en su
 `.csproj`. Los metadatos comunes (autores, copyright, licencia, repositorio, Source Link, icono `packaging/icon.png`,
-etiquetas, símbolos `.snupkg`) los pone `Directory.Build.targets` a todo paquete cuyo id empieza por `DotFoundry.`, y el
+etiquetas) los pone `Directory.Build.targets` a todo paquete cuyo id empieza por `DotFoundry.`; no hay `.snupkg`
+aparte, porque cada ensamblado lleva su PDB incrustado (`Directory.Build.props`). El
 README de cada uno es `packaging/readmes/<id>.md`: un paquete nuevo necesita el suyo o `dotnet pack` falla. Las muestras
 llevan MIT-0 y el repositorio. El `.csproj` solo pone `PackageId`, `Description` e `IsPackable`.
 
@@ -237,6 +238,7 @@ Qué documento toca cada cambio:
 | Autenticación, permisos, clientes de la API | [security.md](security.md) |
 | Licencias, organizaciones, asientos, Dynasoft Hub (`DotFoundry.Hub`) | [licensing.md](licensing.md) |
 | Galerías NuGet de extensiones, compatibilidad con el SDK, actualizaciones | [galleries.md](galleries.md) |
+| Símbolos en los paquetes, el feed de símbolos, `dotnet dotfoundry symbols` | [debugging.md](debugging.md) |
 | Variables de entorno, Dockerfile, compose, arranque en producción | [deployment.md](deployment.md) |
 | Textos nuevos de la interfaz o mensajes al usuario (con su traducción en `Translations/*.es.json`), idiomas o regiones | [languages.md](languages.md) |
 | Informes: SDK, motores PDF y Excel, petición, bandeja | [reports.md](reports.md) |

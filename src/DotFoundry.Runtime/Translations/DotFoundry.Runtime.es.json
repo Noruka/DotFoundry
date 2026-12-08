@@ -866,5 +866,14 @@
   "Only a package waiting for consent to its libraries can be consented to.": "Solo se puede dar consentimiento a un paquete que espera el consentimiento de sus bibliotecas.",
   "Platform staff who accepted the bundled libraries that use APIs outside the extension allow-list.": "Personal de la plataforma que aceptó las bibliotecas incluidas que usan API fuera de la lista blanca de extensiones.",
   "The package itself uses APIs that are not available to extensions; only bundled libraries can be consented to.": "El propio paquete usa API que no están disponibles para las extensiones; solo se puede dar consentimiento a las bibliotecas incluidas.",
-  "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.": "Estas bibliotecas se ejecutarán con API que las extensiones no pueden usar (archivos, red, reflexión…). Da el consentimiento solo si confías en el paquete y sus dependencias. Una versión nueva lo vuelve a pedir."
+  "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.": "Estas bibliotecas se ejecutarán con API que las extensiones no pueden usar (archivos, red, reflexión…). Da el consentimiento solo si confías en el paquete y sus dependencias. Una versión nueva lo vuelve a pedir.",
+  "Symbol Package": "Paquete de símbolos",
+  "Symbol packages": "Paquetes de símbolos",
+  "Package": "Paquete",
+  "Kind": "Tipo",
+  "Has symbols": "Tiene símbolos",
+  "Platform": "Plataforma",
+  "Feed address": "Dirección del feed",
+  "Shows the address of this environment's NuGet feed and how to use it from an extension project.": "Muestra la dirección del feed NuGet de este entorno y cómo usarlo desde un proyecto de extensión.",
+  "Feed address: {0}. Sign in with an API client allowed to open this page: user name = its client id, password = its secret. In an extension project, run: dotnet dotfoundry symbols {1}": "Dirección del feed: {0}. Entra con un cliente de API que pueda abrir esta página: usuario = su id de cliente, contraseña = su secreto. En un proyecto de extensión, ejecuta: dotnet dotfoundry symbols {1}"
 }

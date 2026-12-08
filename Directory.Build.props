@@ -14,5 +14,10 @@
          extensions. The host, the UI and the tests are not packages. -->
     <IsPackable>false</IsPackable>
     <DotFoundryRepositoryUrl>https://github.com/Noruka/DotFoundry</DotFoundryRepositoryUrl>
+    <!-- Symbols travel inside every assembly, with Source Link to the commit: whoever restores the packages (an
+         environment's symbol feed, nuget.org) can debug into them without a separate symbol server. -->
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>

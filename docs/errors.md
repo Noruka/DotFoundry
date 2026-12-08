@@ -152,7 +152,9 @@ Each development takes the next free range of ten:
 | `DF0390`–`DF0399` | Sign-in and public address (2026-12-03): runtime errors, below |
 | `DF0400`–`DF0409` | Instance branding (2026-12-04): runtime errors, below |
 | `DF0410`–`DF0419` | Extension API allow-list (2026-12-08): runtime errors, below; `DF0413`–`DF0419` free |
-| `DF0420`– | Free: the next development that needs codes |
+| `DF0420`–`DF0429` | Free |
+| `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
+| `DF0440`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -239,6 +241,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
+| `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no API client (`--client-id`/`DOTFOUNDRY_CLIENT_ID` and `DOTFOUNDRY_CLIENT_SECRET`), the instance cannot be reached or rejects the client, or the project folder does not exist |
 
 ## Extension security (`DF0120`–`DF0129`)
 
@@ -442,6 +445,15 @@ same allow-list, while writing the extension.
 | `DF0410` | `LibraryConsentRequired` | A library the package brings uses APIs outside the allow-list: the package waits in *Needs consent* until platform staff consent for that version (also a `dotnet dotfoundry check` warning) |
 | `DF0411` | `InvalidAllowedApi` | An entry of `DotFoundry:Extensions:AllowedApis` is not `namespace:`, `type:` or `member:` followed by a name: the host does not start |
 | `DF0412` | `UnrestrictedMode` | Startup warning: the instance runs with `DotFoundry:Extensions:Unrestricted`, so allow-list findings are only warnings |
+
+## Debugging and symbol feed (`DF0430`–`DF0439`)
+
+`SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); see [debugging.md](debugging.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0430` | `MissingSymbols` | Warning in the validation report: an assembly of the package has no symbols (neither an embedded PDB nor a matching `.pdb`); the package is still valid |
+| `DF0431` | `FeedNotAllowed` | The API client may not use the environment's symbol feed: none of its roles can open the Symbol packages page (403) |
 
 ## Adding a code
 

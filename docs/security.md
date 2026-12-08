@@ -205,6 +205,8 @@ The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-know
 
 **Extension galleries.** NuGet galleries ([galleries.md](galleries.md)) are configured by platform staff (the shared ones) or by the owner of an organization (their own). Their password or token is encrypted with Data Protection, never returns to the UI and is only sent to the gallery's index server. The same defense against SSRF as webhooks: `https://`, no credentials in the URL and no private networks unless `DotFoundry__PackageFeeds__AllowPrivateNetworks=true`. Installing from a gallery means running its code on the server: the public one can only be enabled by platform staff and every installation goes through validation and through whoever administers the environment.
 
+**Symbol feed.** Each environment's symbol feed ([debugging.md](debugging.md)) serves the installed extension packages to M2M clients. It is the only endpoint that also takes HTTP Basic with the client id and secret (`SecurityDefaults.ClientBasicScheme`, policy `SecurityDefaults.SymbolFeedPolicy`), because NuGet cannot send a token; the identity is the one the client's token would carry, so its environments, organization and stamp apply. A wrong secret is logged and answered 401. Besides the environment, the client needs a role that can open the *Symbol packages* page (`DF0431`): the feed hands out extension code, which may be private.
+
 ## External identity: Dynasoft Hub
 
 With `DotFoundry__Identity__Mode=Hub` (2026-11-24) the web app signs in at Dynasoft Hub instead of the platform's own OpenIddict:

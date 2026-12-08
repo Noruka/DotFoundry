@@ -3,6 +3,7 @@ using DotFoundry.Runtime;
 using DotFoundry.Runtime.Api;
 using DotFoundry.Reporting;
 using DotFoundry.Runtime.Extensions;
+using DotFoundry.Runtime.Extensions.Symbols;
 using DotFoundry.Security;
 using DotFoundry.Security.Endpoints;
 using DotFoundry.Security.Services;
@@ -59,6 +60,7 @@ DotFoundry.UI.Branding.Favicon.MapDotFoundryFavicon(app);
 DotFoundry.Hub.HubServiceCollectionExtensions.MapDotFoundryHub(app);
 #endif
 app.MapDotFoundryApi().RequireAuthorization(SecurityDefaults.ApiPolicy);
+app.MapDotFoundrySymbolFeed().RequireAuthorization(SecurityDefaults.SymbolFeedPolicy);
 // Jobs dashboard: administrators only (the cookie redirects to sign-in), read-only outside development.
 app.MapHangfireDashboard("/jobs", JobsDashboard.Options(readOnly: !app.Environment.IsDevelopment(), SecurityDefaults.StaffRoles))
     .RequireAuthorization(SecurityDefaults.AdministratorPolicy);

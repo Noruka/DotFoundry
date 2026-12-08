@@ -493,6 +493,10 @@ dotnet test --project Contoso.Sales.Tests                       # con DOTFOUNDRY
 dotnet pack -c Release                                          # contoso.sales.1.0.0.nupkg
 ```
 
+El proyecto se compila con `<DebugType>embedded</DebugType>`: los símbolos van dentro del ensamblado, así que los errores
+en un entorno muestran fichero y línea y la extensión se puede depurar. Un paquete sin símbolos se instala con un aviso
+(`DF0430`). Para restaurar exactamente lo que ejecuta un entorno, ver [Depurar extensiones](debugging.md).
+
 Para crear la plantilla de `dotnet new` sin el asistente (los mismos datos son sus parámetros: `--id`, `--displayName`,
 `--publisher`, `--extensionVersion`, `--description`, `--sample`, `--tests`, `--dotfoundryVersion`):
 

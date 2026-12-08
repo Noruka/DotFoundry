@@ -151,7 +151,9 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0390`–`DF0399` | Inicio de sesión y dirección pública (03/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0400`–`DF0409` | Marca de la instancia (04/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0410`–`DF0419` | Lista blanca de API de las extensiones (08/12/2026): errores de ejecución, abajo; `DF0413`–`DF0419` libres |
-| `DF0420`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0420`–`DF0429` | Libre |
+| `DF0430`–`DF0439` | Depuración y feed de símbolos (08/12/2026): errores de ejecución, abajo |
+| `DF0440`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -238,6 +240,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
+| `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no hay cliente de API (`--client-id`/`DOTFOUNDRY_CLIENT_ID` y `DOTFOUNDRY_CLIENT_SECRET`), no se llega a la instancia o rechaza al cliente, o la carpeta del proyecto no existe |
 
 ## Seguridad de las extensiones (`DF0120`–`DF0129`)
 
@@ -441,6 +444,15 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0410` | `LibraryConsentRequired` | Una biblioteca que trae el paquete usa API fuera de la lista blanca: el paquete espera en *Needs consent* hasta que el personal de la plataforma dé su consentimiento para esa versión (también es un aviso de `dotnet dotfoundry check`) |
 | `DF0411` | `InvalidAllowedApi` | Una entrada de `DotFoundry:Extensions:AllowedApis` no es `namespace:`, `type:` o `member:` seguido de un nombre: el host no arranca |
 | `DF0412` | `UnrestrictedMode` | Aviso al arrancar: la instancia funciona con `DotFoundry:Extensions:Unrestricted`, así que los hallazgos de la lista blanca solo son avisos |
+
+## Depuración y feed de símbolos (`DF0430`–`DF0439`)
+
+`SymbolFeedErrors` (`src/DotFoundry.Runtime/Extensions/Symbols/SymbolFeedErrors.cs`); ver [debugging.md](debugging.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0430` | `MissingSymbols` | Aviso en el informe de validación: un ensamblado del paquete no tiene símbolos (ni PDB incrustado ni un `.pdb` que le corresponda); el paquete sigue siendo válido |
+| `DF0431` | `FeedNotAllowed` | El cliente de API no puede usar el feed de símbolos del entorno: ninguno de sus roles puede abrir la página Symbol packages (403) |
 
 ## Añadir un código
 

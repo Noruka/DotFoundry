@@ -32,6 +32,9 @@ public static class CliErrors
 
     /// <summary><c>check</c>: the assembly does not exist, cannot be loaded or is not an extension.</summary>
     public const string CheckFailed = "DF0348";
+
+    /// <summary><c>symbols</c>: no API client, the instance cannot be reached, it rejects the client, or the folder does not exist.</summary>
+    public const string SymbolsFailed = "DF0349";
 }
 
 /// <summary>A wizard error with its <c>DF</c> code.</summary>

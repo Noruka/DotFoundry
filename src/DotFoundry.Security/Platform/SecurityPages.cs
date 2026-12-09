@@ -12,8 +12,8 @@ namespace DotFoundry.Security.Platform;
 
 /// <summary>
 /// The environment's users: the members of its organization and anyone else who has entered it (platform staff), with
-/// the roles they have in this environment or in the whole organization. Adding one here makes the person a member (and creates them if they do not exist, except with
-/// the Hub).
+/// the roles they have in this environment or in the whole organization. Adding one here makes the person a member (and creates them if they do not exist, except when
+/// organizations come from the identity provider).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Users")]
 public class PlatformUserList : ListPage<PlatformUser>
@@ -267,7 +267,7 @@ internal static class ApiClientActions
 
 /// <summary>
 /// The members of the organizations administered by whoever opens it: who gets into their environments and who is an
-/// owner. With the Hub, members come from it and are read-only here (DF0354).
+/// owner. When organizations come from the identity provider, members come from it and are read-only here (DF0354).
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Members"), AdminCenterPage]
 public class OrganizationMemberList : ListPage<OrganizationMember>

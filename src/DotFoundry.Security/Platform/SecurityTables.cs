@@ -38,7 +38,7 @@ public class PlatformUser : TableEntity
     [MaxLength(128), Field("password"), Caption("Password")]
     public string? Password { get; set; }
 
-    /// <summary>With external sign-in (Hub or Oidc) there are no passwords: the card hides the field.</summary>
+    /// <summary>With external sign-in (Oidc) there are no passwords: the card hides the field.</summary>
     [Field("signs_in_externally"), Caption("Signs in with the provider")]
     public bool SignsInExternally { get; set; }
 
@@ -280,8 +280,8 @@ public class PlatformApiClientRole : TableEntity
 }
 
 /// <summary>
-/// A member of an organization in the admin center, by email: adding one that does not exist creates the user. In Hub
-/// mode the rows are the Hub's copy and cannot be changed here.
+/// A member of an organization in the admin center, by email: adding one that does not exist creates the user. When
+/// organizations come from the identity provider, the rows are its copy and cannot be changed here.
 /// </summary>
 [Table("organization_member", Type = TableType.Virtual), Caption("Organization Member")]
 public class OrganizationMember : TableEntity
@@ -306,7 +306,7 @@ public class OrganizationMember : TableEntity
     [MaxLength(128), Field("password"), Caption("Password")]
     public string? Password { get; set; }
 
-    /// <summary>With external sign-in (Hub or Oidc) there are no passwords: the card hides the field.</summary>
+    /// <summary>With external sign-in (Oidc) there are no passwords: the card hides the field.</summary>
     [Field("signs_in_externally"), Caption("Signs in with the provider")]
     public bool SignsInExternally { get; set; }
 
@@ -333,7 +333,7 @@ public class CenterUser : TableEntity
     [MaxLength(128), Field("password"), Caption("Password")]
     public string? Password { get; set; }
 
-    /// <summary>With external sign-in (Hub or Oidc) there are no passwords: the card hides the field.</summary>
+    /// <summary>With external sign-in (Oidc) there are no passwords: the card hides the field.</summary>
     [Field("signs_in_externally"), Caption("Signs in with the provider")]
     public bool SignsInExternally { get; set; }
 
@@ -348,7 +348,7 @@ public class CenterUser : TableEntity
     public string Organizations { get; set; } = string.Empty;
 
     /// <summary>
-    /// Linked to an identity at the external provider (the Hub or Oidc mode): it is that identity's shadow user.
+    /// Linked to an identity at the external provider (Oidc mode): it is that identity's shadow user.
     /// </summary>
     [Field("external"), Caption("External sign-in")]
     public bool External { get; set; }

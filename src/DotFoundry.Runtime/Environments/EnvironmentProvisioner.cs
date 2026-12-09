@@ -94,8 +94,6 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
             if (environment.Hosting == EnvironmentHosting.Container)
                 registry.SetRemote(environment);
             await MarkAsync(environmentName, EnvironmentState.Active, "OK  Environment created.", cancellationToken);
-            using (var licensing = scopes.CreateScope())
-                Licensing.LicenseHeartbeat.Enqueue(licensing.ServiceProvider, environmentName);
             logger.LogInformation("Environment {Environment} created in database {Database}.", environmentName, environment.DatabaseName);
         }
         catch (Exception ex) when (ex is NpgsqlException or DestructiveSchemaChangeException or Metadata.MetadataException or InvalidOperationException)
@@ -148,8 +146,6 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
             else
                 await registry.RegisterAsync(target, cancellationToken);
             await MarkAsync(targetName, EnvironmentState.Active, $"OK  Copied from {sourceName} ({files} files).", cancellationToken);
-            using (var licensing = scopes.CreateScope())
-                Licensing.LicenseHeartbeat.Enqueue(licensing.ServiceProvider, targetName);
             logger.LogInformation("Environment {Environment} copied from {Source} with {Files} files.", targetName, sourceName, files);
         }
         catch (Exception ex) when (ex is NpgsqlException or DestructiveSchemaChangeException or Metadata.MetadataException or InvalidOperationException or Storage.StorageException or IOException)

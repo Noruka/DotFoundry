@@ -402,7 +402,7 @@ consulta antes que la cookie o el token). El panel es `/jobs` (solo `Administrat
 | `IPermissions` | Sin registrar: quien lo usa cae en `AllowAllPermissions` | `PrincipalPermissions` (RBAC, con `PermissionCache`) |
 | `IPageActionAuthorizer` | `AllowAllActions` | `PermissionActionAuthorizer` |
 | `IAdminCenterAccess` | `AllowAllAdminCenterAccess` (superadministrador) | `PlatformAdminCenterAccess` (superadministrador, técnico o propietario; [centro de administración](admin-center.md)) |
-| `IEnvironmentMembership` | todos son miembros | `OrganizationEnvironmentMembership` (Local, por `customer_member`) o `ClaimEnvironmentMembership` (Hub) |
+| `IEnvironmentMembership` | todos son miembros | `OrganizationEnvironmentMembership` (por `customer_member`) |
 | `IPermissionSetSync` | `NoPermissionSetSync` | `PermissionSetSync` |
 | `IUserImpersonation` | `NoUserImpersonation` (sigue como el usuario del ámbito) | `UserImpersonation` (principal del usuario con Identity; rechaza los borrados o bloqueados) |
 | `ReportLimits` | 100.000 filas, lotes de 1.000 y de 500 padres | — |

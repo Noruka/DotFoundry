@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using DotFoundry.Runtime.Environments;
-using DotFoundry.Runtime.Licensing;
 
 namespace DotFoundry.UI;
 

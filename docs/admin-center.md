@@ -16,7 +16,7 @@ they are an owner, their organizations). With security registered, `PlatformAdmi
 | --- | --- | --- |
 | `Super` (super administrator) | Platform role `Administrator` (the first administrator, `DOTFOUNDRY_ADMIN_*`) | Everything |
 | `Technician` (technician) | Platform role `Technician` | Everything, except changing or deleting super administrators and technicians (`DF0352`) |
-| `Owner` (owner) | `Owner` member of an organization (`customer_member`) or, with the Hub, its `owner`/`admin` in the Hub | Only their organizations (`DF0351` outside them) |
+| `Owner` (owner) | `Owner` member of an organization (`customer_member`) | Only their organizations (`DF0351` outside them) |
 | `None` | Everyone else, API clients and visitors | Nothing: they do not see the center (`DF0350`) |
 
 A system process (jobs, startup) is a super administrator. Without security (tests) `AllowAllAdminCenterAccess` gives
@@ -31,8 +31,8 @@ What each level can do:
   productions; deleting a production is up to platform staff (`DF0355`).
 - **Members** (`members`): who gets into each organization's environments and who is its owner. Adding a member with an
   email that has no user creates it (with the password on the card). An organization is never left without an owner
-  (`DF0353`). With the Hub, or with `Oidc` mode and the organizations claim, members come from the provider (source
-  *External*) and are read-only here (`DF0354`). With external sign-in (Hub or Oidc) there are no passwords (`DF0364`): a
+  (`DF0353`). With `Oidc` mode and the organizations claim, members come from the provider (source *External*) and are
+  read-only here (`DF0354`). With external sign-in (`Oidc`) there are no passwords (`DF0364`): a
   new member is linked by their email the first time they sign in.
 - **API clients** (`api-clients`): each one belongs to an organization and only gets into its environments (`DF0357`);
   one without an organization belongs to the whole platform and only staff create it.
@@ -43,7 +43,7 @@ What each level can do:
 - **Operations** (`operations`): platform jobs (create, copy and delete environments, validate packages...). An owner
   sees those of their organizations' environments.
 - **Platform users** (`platform-users`): staff only. All people, their platform roles (`Administrator`, `Technician`)
-  and their organizations. *External sign-in* says whether they are linked to a provider identity (Hub or Oidc); the
+  and their organizations. *External sign-in* says whether they are linked to a provider identity (`Oidc`); the
   **Unlink sign-in** action forgets it (it closes their sessions and the next sign-in links again by email, for example
   when changing provider).
 - **Branding** (`branding`): staff only. Name, icon and theme colors of the whole instance, over the host configuration
@@ -109,30 +109,28 @@ A role and a permission set can belong to an organization (`CustomerCode` in `ro
 seen and assigned in it (`DF0351`). The shared ones (without an organization) are created and changed by platform staff.
 
 The *Users* page of an environment shows the members of its organization; adding one makes them a member (and creates
-them if they do not exist, except with the Hub) and removing one takes them out of the organization and its roles there.
+them if they do not exist, except when organizations come from the identity provider) and removing one takes them out of the organization and its roles there.
 Its roles part has "Applies to": *Environment* (this environment only) or *Organization* (all of the organization's).
 
 ### The owners' default SUPER
 
 An owner receives the system role `Superuser` (with the `SUPER` set) in each environment of their organization: when
 becoming owner, when a new environment is created (`SecurityLifecycleEvents`, an `IEnvironmentLifecycleEvents` that
-`ControlPlaneService` calls) and, with the Hub, when signing in. It is recorded in `owner_default_grant`, so if someone
+`ControlPlaneService` calls) and, when organizations come from the identity provider, when signing in. It is recorded in `owner_default_grant`, so if someone
 removes it inside the environment it does not come back on its own. Deleting an environment or an organization removes
 its assignments, and the organization also its own roles and sets.
 
-## Members: Local and Hub
+## Members: Local and External
 
 Membership lives in the control plane, `dotfoundry_control.customer_member` (organization, user, role
-`Member`/`Owner`, source `Local`/`Hub`), with the `OrganizationMembers` cache (runtime).
+`Member`/`Owner`, source `Local`/`External`), with the `OrganizationMembers` cache (runtime).
+`OrganizationEnvironmentMembership` lets the members of its organization and platform staff into an environment; an API
+client, only into those of its organization. A blocked organization only lets platform staff in.
 
-- **Local** (default): `OrganizationEnvironmentMembership` lets the members of its organization and platform staff into
-  an environment; an API client, only into those of its organization.
-- **Hub**: everyone signs in through the Hub (there is no emergency local sign-in). `HubUsers` copies the organizations
-  from the token (and from the `user.accepted` notification) to `customer_member` with source *External*
-  (`MemberSource.External`; Oidc mode with the organizations claim does the same with `ExternalUsers`): it adds, changes
-  the role (`owner` and `admin` are owners) and removes what the Hub no longer grants. Membership is still checked
-  through the claims (`ClaimEnvironmentMembership`). The Hub has no machine-to-machine client API, so API clients
-  remain local, under their organization.
+- **Local** (default): members are added and removed in the admin center.
+- **External**: in `Oidc` mode with the organizations claim, `ExternalUsers` copies the organizations from the token to
+  `customer_member` with source `MemberSource.External` at every sign-in: it adds, changes the role (`owner` and `admin`
+  are owners) and removes what the provider no longer grants. API clients remain local, under their organization.
 
 ## Errors (`DF0350`–`DF0359`)
 

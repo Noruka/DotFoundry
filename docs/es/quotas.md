@@ -22,7 +22,7 @@ fija, con 0 como sin límite:
 | Minutos de inactividad | Cuándo se detienen sus sandbox en contenedor (0: el de la instancia) |
 
 Cada organización recibe un plan en su ficha (*Plan y consumo*, `dotfoundry_control.customer_quota`); sin plan recibe
-`DotFoundry__Quotas__DefaultPlan`, y sin eso, ningún límite. Con el Hub, de momento los planes se asignan a mano.
+`DotFoundry__Quotas__DefaultPlan`, y sin eso, ningún límite.
 
 ## Almacenamiento y solo lectura
 

@@ -19,10 +19,6 @@ builder.AddDotFoundryPlatform(_ => { });
 builder.AddDotFoundryPublicAddress();
 // Users, roles and permissions; OpenIddict for M2M clients. Goes after the platform because it replaces its fixed user.
 builder.AddDotFoundrySecurity();
-#if DOTFOUNDRY_HUB
-// Dynasoft Hub: only with DotFoundry__Identity__Mode=Hub; otherwise everything stays local.
-DotFoundry.Hub.HubServiceCollectionExtensions.AddDotFoundryHub(builder);
-#endif
 builder.Services.AddDotFoundryUi();
 // Reports: PDF with PDFsharp-MigraDoc and Excel with ClosedXML.
 builder.Services.AddDotFoundryReporting();
@@ -60,9 +56,6 @@ app.MapDotFoundrySecurity();
 app.MapDotFoundrySession();
 app.MapDotFoundryFiles();
 DotFoundry.UI.Branding.Favicon.MapDotFoundryFavicon(app);
-#if DOTFOUNDRY_HUB
-DotFoundry.Hub.HubServiceCollectionExtensions.MapDotFoundryHub(app);
-#endif
 app.MapDotFoundryApi().RequireAuthorization(SecurityDefaults.ApiPolicy);
 app.MapDotFoundrySymbolFeed().RequireAuthorization(SecurityDefaults.SymbolFeedPolicy);
 // Live debugging in sandboxes: a WebSocket authenticated by the debug session's own token.

@@ -9,7 +9,7 @@ The platform has its own authentication and permissions through permission sets.
 | Piece | What it does |
 | --- | --- |
 | Local users (ASP.NET Core Identity) | Email, password of at least 12 characters and **user code** (`ADMIN`, `EVA`, see below). Ten failed attempts lock the account for five minutes, and twenty from the same IP address in 15 minutes throttle it (`DF0390`). A password set by an administrator is changed at the first sign-in, and each person can turn on two-step verification (see "Local sign-in"). |
-| External identity (optional) | `DotFoundry:Identity:Mode`: `Local` (default, own passwords), `Hub` (Dynasoft Hub) or `Oidc` (any OpenID Connect provider: Entra ID, Google, Keycloak...). With `Hub` or `Oidc` there are no local passwords and each person has a shadow user with their local roles. See "External identity". |
+| External identity (optional) | `DotFoundry:Identity:Mode`: `Local` (default, own passwords) or `Oidc` (any OpenID Connect provider: Entra ID, Google, Keycloak...). With `Oidc` there are no local passwords and each person has a shadow user with their local roles. See "External identity". |
 | OpenIddict | OpenID Connect server (2026-10-15). The web app is its own public client `dotfoundry-web` and signs in with **authorization code and PKCE (S256)**; API clients are **machine to machine** (`client_credentials` with a secret). Tokens are **signed JWTs (RS256)**, not encrypted; discovery at `/.well-known/openid-configuration` and public keys at `/.well-known/jwks`. |
 | Permission sets | Per table: read, insert, modify, delete. Per page: execute. The `*` row is the wildcard. `SUPER` can do everything and is a system set; `LOGIN` (system) is held by every signed-in person without being assigned: open "My settings", read and change their own settings and read the profiles to choose one. The sets an extension declares in code (`[PermissionSet]`, see `docs/extensions.md`) are also system sets: they are created and updated when the extension is installed. The platform declares `PAGE INSPECTION` this way (2026-11-13): read the metadata tables and open *Table Information*, *Fields*, *Page Information* and page inspection (`Ctrl+Alt+F1`), for a consultant or support without giving them `SUPER`. |
 | Roles | They group permission sets and are assigned to users and clients. `Administrator` is a system role and carries `SUPER`. |
@@ -28,7 +28,7 @@ are in the [Admin center](admin-center.md) (2026-11-26):
 
 | Page | Virtual table | What is done |
 | --- | --- | --- |
-| **Users** / user card | `dotfoundry_security.user` (no key: its `SystemId` is the user id) | The members of the environment's organization plus anyone else who has entered the environment (platform staff), with a *Member* column. Adding one makes them a member (and creates them when the email is entered if they do not exist, except with the Hub); name, code, password (write-only), lock, profile, language and region; roles part with "Applies to" (*Environment* or *Organization*). Removing one takes them out of the organization, not out of the platform (someone who is not a member only leaves the list until they enter again). |
+| **Users** / user card | `dotfoundry_security.user` (no key: its `SystemId` is the user id) | The members of the environment's organization plus anyone else who has entered the environment (platform staff), with a *Member* column. Adding one makes them a member (and creates them when the email is entered if they do not exist, except when organizations come from the identity provider); name, code, password (write-only), lock, profile, language and region; roles part with "Applies to" (*Environment* or *Organization*). Removing one takes them out of the organization, not out of the platform (someone who is not a member only leaves the list until they enter again). |
 | **Roles** / role card | `role`, `role_permission_set` | Name, description and organization (empty: shared); permission sets part. `Administrator`, `Technician`, `Superuser` and `Anonymous` are system roles: they cannot be renamed or deleted. |
 | **Permission sets** / card | `permission_set`, `permission_entry` | Code and name; lines per table or page with the object chosen from **Objects** (`object`, what is installed in the environment) or `*`. System sets are read-only. |
 | **API clients** / card (center) | `api_client`, `api_client_role` | The client is created when its name is entered and shows its secret that one time; "New secret"; organization and allowed environments; roles part. |
@@ -48,7 +48,7 @@ DOTFOUNDRY_ADMIN_NAME=Display name   # optional
 
 In development they are set by `appsettings.Development.json` (`admin@dotfoundry.local` / `Admin12345678`). Without them and without users the host starts anyway and leaves a warning in the log: nobody can sign in until they are defined.
 
-With external sign-in (`Hub` or `Oidc` mode, 2026-11-26) the email is enough: the administrator is created without a password
+With external sign-in (`Oidc` mode, 2026-11-26) the email is enough: the administrator is created without a password
 and is linked the first time that person signs in through the provider with that verified email. If you later go back to
 `Local` mode and the administrator has no password, startup sets the one from `DOTFOUNDRY_ADMIN_PASSWORD` (this is the way
 out if the provider stops working).
@@ -197,7 +197,7 @@ curl -s https://erp.example.com/api/me -H "Authorization: Bearer <access_token>"
 
 The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-known/jwks`, issuer the public address with a trailing `/`) and carries as claims the client id (`dotfoundry:client_id`), its name, its roles and, if restricted, its environments; the scope is `dotfoundry`. It lasts ten minutes and carries the client's concurrency stamp (`dotfoundry:client_stamp`): deleting the client, regenerating its secret or changing its roles or environments invalidates already issued tokens within at most 30 seconds (403, `DF0394`; `ActiveApiClients`, audit S-13). Each client has a limit of `DotFoundry:Api:RequestsPerMinute` requests per minute (600; 429 with `Retry-After`, `DF0387`). An M2M client can only use `client_credentials`: requesting `/connect/authorize` with it returns 400.
 
-**A client's organization** (2026-11-26). API clients are in the Admin center and each one belongs to an organization (`dotfoundry:organization` property of the OpenIddict application, `dotfoundry:organization` claim of the token): it only enters that organization's environments (`ApiService`, `DF0357`) and only platform staff and its owners see it. Without an organization it belongs to the whole platform and only staff create it. The Hub has no machine-to-machine clients, so in Hub mode they are local too.
+**A client's organization** (2026-11-26). API clients are in the Admin center and each one belongs to an organization (`dotfoundry:organization` property of the OpenIddict application, `dotfoundry:organization` claim of the token): it only enters that organization's environments (`ApiService`, `DF0357`) and only platform staff and its owners see it. Without an organization it belongs to the whole platform and only staff create it.
 
 **A client's environments.** On the client card, *Environments* limits which environments (`organization/environment`) its token reaches; empty, all those of its organization. It is stored in the OpenIddict application properties (`dotfoundry:environments`) and the token carries it as `dotfoundry:environment` claims; `ApiService` responds 403 if the `/{tenant}/{environment}/api/...` route is not one of them. This way a test client does not touch production even if it has the same roles. The protected API endpoints require the `SecurityDefaults.ApiPolicy` policy (OpenIddict token); `/api/me` is the template, and the OData API pages (`/{tenant}/{environment}/api/...`, [extensions](extensions.md#api-pages-odata-v4)) use it: the client needs roles with permission to execute the API page and the table permissions for each operation.
 
@@ -209,28 +209,14 @@ The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-know
 
 **Debug sessions.** Debugging never attaches a debugger to the process; a debug session records only the executions it targets ([debugging.md](debugging.md)). Opening one needs permission to open *Debug sessions*, and recording other users, API clients or jobs needs *Active sessions* (`DF0433`). Platform staff who are not members of an organization need an owner's consent in *Debug Setup*, which lasts 24 hours. The `DotFoundry-Debug` header is a random token compared in constant time and only accepted from the session's owner or client (`DF0437`). Snapshots can hold business data: they are encrypted with Data Protection, only their owner downloads them (`DF0436`), they are deleted after 7 days, secrets and secret-looking members are masked, SQL parameter values are never recorded and *Record Table Values* can limit table rows to their key. A production environment is only instrumented in debug mode, which turns itself off after 24 hours. Live debugging, which stops executions at a debugger's breakpoints, is only available in sandboxes (`DF0450`): the debugger attaches with the session's token over a WebSocket that asks for no other sign-in, only reads recorded values, and at most 2 executions per environment and 10 per instance stop at once, each continuing by itself after 10 minutes (`DF0451`, `DF0452`).
 
-## External identity: Dynasoft Hub
-
-With `DotFoundry__Identity__Mode=Hub` (2026-11-24) the web app signs in at Dynasoft Hub instead of the platform's own OpenIddict:
-`DotFoundry.Hub` reconfigures the same OIDC scheme (`SecurityDefaults.OidcScheme`) and, on return, creates the Identity cookie
-of a **shadow user** (`AppUser.ExternalSubject`, the Hub's `sub`), so roles and permission sets remain
-local. The shadow stores its organizations and seats (`ExternalOrganizations`, `ExternalLicenses`, `text[]` columns
-from the `ExternalIdentity` migration) and `AppClaimsPrincipalFactory` puts them in as `dotfoundry:org` and `dotfoundry:license` claims.
-`PrincipalPermissions` leaves without permissions anyone who does not belong to the environment's organization (`IEnvironmentMembership`,
-`DF0330`) and trims what belongs to extensions without a license or seat. The API also accepts Hub tokens. Since the Hub
-guide (2026-11-26) organizations and their role are read from the Hub and not from the token, neither the authority nor the client id
-are configured (the SDK and the Hub provide them), the user menu has *Switch account* (`/account/challenge?prompt=select_account`,
-the Hub's account picker) and signing out also ends the Hub session. Linking the shadow is shared with `Oidc`
-mode (`ExternalUsers`, below). All the details are in [Licensing and Dynasoft Hub](licensing.md). In `Local` mode (the
-default) none of this changes.
-
 ## External identity: any OpenID Connect provider
 
 With `DotFoundry__Identity__Mode=Oidc` (2026-11-26) the web app signs in at any OpenID Connect provider configured
 only with the `DotFoundry:Identity:Oidc` section (`OidcIdentityOptions`), without compiling anything. The provider only says who
 the person is: roles, permission sets, organizations and members stay in the platform and are managed in the
-[Admin center](admin-center.md), as in `Local` mode. There is no licensing (everything is free, as in
-`Local`) and the API is still only for M2M clients of the platform's own OpenIddict.
+[Admin center](admin-center.md), as in `Local` mode, unless organizations come from a claim (below). The API is still
+only for M2M clients of the platform's own OpenIddict. `PrincipalPermissions` leaves without permissions anyone who does
+not belong to the environment's organization (`IEnvironmentMembership`, `DF0330`), in every mode.
 
 | Key (`DotFoundry:Identity:…`) | Default | What for |
 | --- | --- | --- |
@@ -268,20 +254,18 @@ the roles and `AppClaimsPrincipalFactory` do not change. The display name is ref
 **Organizations by claim.** With `Claims:Organizations` (for example `groups`), each value of the claim is `id` or `id|role`:
 `id` is the organization's external id (`Customer.ExternalOrganizationId`, a GUID like Entra's `tid`) or its code, and
 `role` is `owner`, `admin` (owner) or `member`. Anything that does not match an organization is ignored. On each sign-in they are
-copied as members with *External* source (`MemberSource.External`, formerly `Hub`, same value): they are added, change role
+copied as members with *External* source (`MemberSource.External`): they are added, change role
 and are removed according to what the provider says, and a new owner receives their default `Superuser`. A change in the
 provider arrives at the next sign-in. Members, names, locks and sign-ups are then not changed in the platform
 (`DF0354`); without the claim, they are.
 
-**Passwords.** With `Hub` or `Oidc` the user and member cards do not show the password and the server rejects it
+**Passwords.** With `Oidc` the user and member cards do not show the password and the server rejects it
 (`DF0364`). *Platform users* shows *External sign-in* (linked) and the **Unlink sign-in** action (platform staff
 only): it forgets the `sub` and closes the sessions, to link again by email, for example when changing provider.
 
-**Parts shared with the Hub.** `PlatformIdentityOptions` distinguishes `ExternalSignIn` (Hub and Oidc: no passwords, *Switch
-account*, sign out at the provider), `ExternalOrganizations` (Hub, and Oidc with the claim: read-only members) and
-`ExternalSeats` (Hub only: membership and seats by claims, `ClaimEnvironmentMembership`/`ClaimSeatLicenses`). In
-Oidc mode environment membership is that of local members (`OrganizationEnvironmentMembership`). `HubUsers` uses the
-same `ExternalUsers` and adds its own (licenses, notifications).
+**Mode flags.** `PlatformIdentityOptions` distinguishes `ExternalSignIn` (`Oidc`: no passwords, *Switch account*, sign
+out at the provider) and `ExternalOrganizations` (`Oidc` with the claim: read-only members). Environment membership is
+always that of the organization's members (`OrganizationEnvironmentMembership`).
 
 Examples (in Coolify, the same keys as `DotFoundry__Identity__Oidc__…`):
 
@@ -388,7 +372,7 @@ In `Local` mode (2026-12-03, audit S-04) the platform is treated as production e
 - **Limit per IP address** (`LoginThrottle`): 20 failed attempts in 15 minutes from the same address throttle it (`DF0390`), in addition to the account lock after ten. The address is the browser's only if it comes from a trusted proxy (see "Public address and proxies").
 - **Two-step verification (TOTP).** In *My settings*, *Security* group: "Set up two-step verification" shows the QR code (and the key) for Microsoft Authenticator, Google Authenticator or any TOTP app; "Turn on two-step verification" asks for a code to check it and shows ten recovery codes (each one valid once); "New recovery codes" replaces them and "Turn off…" removes it. When it is on, the sign-in screen asks for the code after the password (`DF0391`; a wrong code counts as a failed attempt). The QR issuer is the app name in effect (`DotFoundry:Branding:AppName` or the one set in the Admin center *Branding*).
 
-With `Hub` or `Oidc` the provider does all of this.
+With `Oidc` the provider does all of this.
 
 ## Staff and email
 

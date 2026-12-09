@@ -8,9 +8,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        # false: build the image without the optional Dynasoft Hub integration (docs/self-hosting.md).
-        DOTFOUNDRY_HUB: ${DOTFOUNDRY_HUB:-true}
     restart: unless-stopped
     environment:
       # Coolify magic variable: routes the resource's domain to port 8080 of this service. The domain is set on the
@@ -42,14 +39,8 @@ services:
       DOTFOUNDRY_ADMIN_PASSWORD: ${DOTFOUNDRY_ADMIN_PASSWORD:?Set DOTFOUNDRY_ADMIN_PASSWORD in Coolify or in .env}
       DOTFOUNDRY_ADMIN_NAME: ${DOTFOUNDRY_ADMIN_NAME:-Administrator}
       DOTFOUNDRY_ADMIN_SUBJECT: ${DOTFOUNDRY_ADMIN_SUBJECT:-}
-      # Dynasoft Hub (docs/licensing.md): only used with DotFoundry__Identity__Mode=Hub. The last three are secrets:
-      # Coolify secret variables or the server's .env, never the repository.
+      # Identity mode: Local (default) or Oidc, with its DotFoundry__Identity__Oidc__* variables (docs/security.md).
       DotFoundry__Identity__Mode: ${DotFoundry__Identity__Mode:-Local}
-      Hub__ProductKey: ${Hub__ProductKey:-}
-      Hub__Credential__ClientId: ${Hub__Credential__ClientId:-}
-      Hub__Credential__ClientSecret: ${Hub__Credential__ClientSecret:-}
-      Hub__Webhooks__Secret: ${Hub__Webhooks__Secret:-}
-      DotFoundry__Hub__ClientSecret: ${DotFoundry__Hub__ClientSecret:-}
     volumes:
       - dotfoundry-keys:/app/keys
       - dotfoundry-files:/app/files

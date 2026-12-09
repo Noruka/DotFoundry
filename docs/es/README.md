@@ -27,7 +27,6 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
 | Ejecutar entornos en su propio contenedor (Docker) y limitar las organizaciones con planes | [Contenedor por entorno](hosting.md) y [Cuotas por organización](quotas.md) |
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
 | Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos, sesiones de depuración, reproducción en VS Code) | [Depurar extensiones](debugging.md) |
-| Licencias de las extensiones, organizaciones y Dynasoft Hub | [Licencias y Dynasoft Hub](licensing.md) |
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 | Escribir un informe (dataset, PDF, Excel, bandeja) | [Informes](reports.md) |
@@ -66,14 +65,12 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
 - **[environments.md](environments.md)**: plano de control, una base de datos por entorno, sesión, `DataPerCompany`, páginas de empresas y entornos.
 - **[admin-center.md](admin-center.md)**: el centro de administración en `/admin` (superadministrador,
   técnico, propietario), sus páginas, roles por organización y por entorno, el SUPER por defecto de los propietarios y
-  los miembros en modo Local y Hub.
+  los miembros locales y externos.
 - **[galleries.md](galleries.md)**: galerías NuGet de extensiones (nuget.org y privadas con credenciales cifradas), galería del
   entorno con versiones y compatibilidad con el SDK, instalación y actualizaciones.
 - **[debugging.md](debugging.md)**: símbolos (PDB) en los paquetes de extensión, el feed de símbolos de cada entorno,
   `dotnet dotfoundry symbols`, las sesiones de depuración con sus instantáneas y la reproducción en VS Code
   (`dotnet dotfoundry debug`), y la depuración en vivo en sandboxes.
-- **[licensing.md](licensing.md)**: licencias de las extensiones (`IEntitlements`, `LicenseProduct`), latido diario,
-  periodo de gracia, organizaciones y asientos, modos de identidad `Local`/`Hub` y el proyecto opcional `DotFoundry.Hub`.
 - **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado
   con YARP, el proveedor Docker, niveles, dormir y despertar, y mover entornos.
 - **[quotas.md](quotas.md)**: cuotas por organización opcionales: planes, número de entornos, almacenamiento con periodo de

@@ -16,7 +16,7 @@ namespace DotFoundry.Runtime.Extensions;
 /// install from a gallery) act as super administrator.
 /// </remarks>
 public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext> factory, IBackgroundJobClient jobs, ExtensionCatalog catalog, DotFoundry.Extensions.ITenantContext tenant, TimeProvider time,
-    IServiceProvider? services = null, Environments.IAdminCenterAccess? access = null, DotFoundry.Extensions.ICurrentUser? user = null)
+    Environments.IAdminCenterAccess? access = null, DotFoundry.Extensions.ICurrentUser? user = null)
 {
     /// <summary>Throws <see cref="DotFoundry.Security.PermissionDeniedException"/> (<c>DF0120</c>) if the acting user is not a super administrator.</summary>
     public async Task RequireAdministratorAsync(CancellationToken cancellationToken = default)
@@ -129,12 +129,11 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
         jobs.Enqueue<ExtensionValidationJob>(job => job.ValidateAsync(tenant.TenantId, packageId, CancellationToken.None));
     }
 
-    /// <summary>Installs a validated package and, with licensing, requests the environment's license check.</summary>
+    /// <summary>Installs a validated package.</summary>
     public async Task InstallAsync(Guid packageId, CancellationToken cancellationToken = default)
     {
         await RequireAdministratorAsync(cancellationToken);
         await catalog.InstallAsync(packageId, cancellationToken);
-        if (services is not null) Licensing.LicenseHeartbeat.Enqueue(services, tenant.TenantId);
     }
 
     /// <summary>Uninstalls; with <paramref name="withDependents"/>, also the extensions that depend on it. Returns the uninstalled ids.</summary>
@@ -142,7 +141,6 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
     {
         await RequireAdministratorAsync(cancellationToken);
         var removed = await catalog.UninstallAsync(packageId, withDependents, cancellationToken);
-        if (services is not null) Licensing.LicenseHeartbeat.Enqueue(services, tenant.TenantId);
         return removed;
     }
 

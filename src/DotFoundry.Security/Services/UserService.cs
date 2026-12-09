@@ -90,7 +90,7 @@ public sealed partial class UserService(SecurityDbContext db, UserManager<AppUse
     public Task<AppUser?> FindByEmailAsync(string email) => users.FindByEmailAsync(email.Trim());
 
     /// <summary>
-    /// The users linked to an external provider (the Hub or Oidc mode): they have
+    /// The users linked to an external provider (Oidc mode): they have
     /// <see cref="AppUser.ExternalSubject"/>.
     /// </summary>
     public async Task<HashSet<Guid>> ExternalIdsAsync(CancellationToken cancellationToken = default)

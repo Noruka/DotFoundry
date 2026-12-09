@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using DotFoundry.ControlPlane;
 using DotFoundry.Runtime.Environments;
-using DotFoundry.Runtime.Licensing;
 using DotFoundry.Security.Model;
 
 namespace DotFoundry.Security.Services;
@@ -24,8 +23,7 @@ public sealed record ExternalMembership(string Organization, string? Role);
 public sealed record ExternalLinkOptions
 {
     /// <summary>
-    /// Whether the user is created when it does not exist (always with the Hub; in Oidc mode only with
-    /// <c>NewUsers=Create</c>).
+    /// Whether the user is created when it does not exist (in Oidc mode, <c>NewUsers=Create</c>).
     /// </summary>
     public bool CreateUsers { get; init; } = true;
 
@@ -40,7 +38,7 @@ public sealed record ExternalLinkResult(AppUser? User, string? Error)
 }
 
 /// <summary>
-/// The shadow users of an external identity provider (shared by the Hub and Oidc mode): each person has a local
+/// The shadow users of an external identity provider (Oidc mode): each person has a local
 /// <see cref="AppUser"/> with their roles and permission sets, linked by the provider's <c>sub</c>
 /// (<see cref="AppUser.ExternalSubject"/>). The first time, the person is linked by verified email to an existing user
 /// or, if allowed, a user without roles is created. An email already linked to another <c>sub</c> cannot sign in
@@ -48,7 +46,7 @@ public sealed record ExternalLinkResult(AppUser? User, string? Error)
 /// added, change role and are removed as the provider says, and a new owner gets their default SUPER in the
 /// organization's environments.
 /// </summary>
-public sealed class ExternalUsers(UserManager<AppUser> users, UserService service, OrganizationMembers members, LicensingState licensing,
+public sealed class ExternalUsers(UserManager<AppUser> users, UserService service, OrganizationMembers members, CustomerDirectory customers,
     RoleAssignments assignments, ControlPlaneService control)
 {
     /// <summary>
@@ -133,8 +131,8 @@ public sealed class ExternalUsers(UserManager<AppUser> users, UserService servic
     {
         if (string.IsNullOrWhiteSpace(organization)) return null;
         var value = organization.Trim();
-        if (Guid.TryParse(value, out var id) && licensing.CustomerOf(id) is { } byId) return byId.Code;
-        return licensing.Customer(value.ToLowerInvariant())?.Code;
+        if (Guid.TryParse(value, out var id) && customers.CustomerOf(id) is { } byId) return byId.Code;
+        return customers.Customer(value.ToLowerInvariant())?.Code;
     }
 
     /// <summary>Parses an <c>id</c> or <c>id|role</c> value of the organizations claim.</summary>

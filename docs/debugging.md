@@ -46,7 +46,6 @@ A read-only NuGet v3 feed at `/{organization}/{environment}/_feed/v3/index.json`
 - The client must also be allowed to open the **Symbol packages** page in that environment (a page permission in one
   of its roles' permission sets); otherwise 403 with `DF0431`. Clients with the Administrator role can.
 - Requests count toward the client's API rate limit (`DotFoundry:Api:RequestsPerMinute`).
-- In Dynasoft Hub mode the feed only accepts the instance's own API clients, not Hub tokens.
 
 ### Symbol packages page
 

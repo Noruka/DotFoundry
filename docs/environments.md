@@ -189,13 +189,12 @@ id. The new company inherits the extensions' installation state (`installed_exte
 per-company installations are not run again, and at the end `CompanyCopied` is published (see
 [extensions](extensions.md#copy-company)).
 
-## Licensing and grace period
+## Blocked organizations
 
-With a licensor (Dynasoft Hub, 2026-11-24), each customer environment is checked every day and the response is stored in
-`dotfoundry_control.environment_license`. The customer carries its external organization (`customer.external_organization_id`) and whether
-it is blocked (`customer.blocked`). Without a valid signed base license, the environment enters a 30-day grace period
-(`environment.license_grace_until`) with a notice on all its pages, and is then deleted. The *Environments* page shows
-the status and the date and has the *Check licenses now* action. See [Licensing and Dynasoft Hub](licensing.md).
+The customer carries its organization id at the identity provider (`customer.external_organization_id`, used by `Oidc`
+mode with the organizations claim, see [security](security.md)) and whether it is blocked (`customer.blocked`): nobody
+but platform staff can work in the environments of a blocked organization. Both are changed only by platform staff in
+the [Admin center](admin-center.md).
 
 ## Tests
 

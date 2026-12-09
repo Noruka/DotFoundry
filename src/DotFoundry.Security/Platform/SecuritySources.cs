@@ -28,7 +28,7 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
     public bool InCenter => session.Current.IsControlPlane;
 
     /// <summary>
-    /// Whether people and their organizations come from the identity provider (the Hub, or Oidc with organizations),
+    /// Whether people and their organizations come from the identity provider (Oidc with an organizations claim),
     /// which owns them.
     /// </summary>
     public bool ExternalPeople => identity?.ExternalOrganizations == true;
@@ -76,8 +76,8 @@ public sealed class SecurityHere(IAdminCenterAccess access, ICurrentUser user, E
     }
 
     /// <summary>
-    /// Throws if people and their organizations are managed by the identity provider (the Hub, or Oidc with
-    /// organizations): they are changed there (DF0354).
+    /// Throws if people and their organizations are managed by the identity provider (Oidc with an
+    /// organizations claim): they are changed there (DF0354).
     /// </summary>
     public void RequireLocal()
     {
@@ -109,7 +109,7 @@ public abstract class AdministratorSource<TEntity>(SecurityHere here) : TableSou
 /// The users of an environment: the members of its organization plus anyone else who has entered it (platform staff,
 /// <see cref="EnvironmentUsers"/>), with their profile here and the roles they have in the environment. Adding one makes
 /// them a member (and creates the user if it does not exist); removing one takes them out of the organization, not the
-/// platform. With external organizations (the Hub, or Oidc with a claim) the list is
+/// platform. With external organizations (Oidc with a claim) the list is
 /// the provider's and only profile, language and region change; with external sign-in there are no passwords (DF0364).
 /// </summary>
 public sealed class PlatformUserSource(UserService users, SecurityDbContext db, RoleCenterService roleCenters, ICurrentUser me, SecurityHere here,
@@ -595,8 +595,8 @@ internal static class ApiClientRoles
 /// <summary>
 /// The members of the organizations in the admin center. An owner manages those of their organizations; platform
 /// staff, all of them. Adding someone by email creates the user if it does not exist; making them an owner gives them
-/// SUPER in the organization's environments (it can be removed inside each one). There is always an owner left. In Hub
-/// mode the list is the Hub's and cannot be changed here (DF0354).
+/// SUPER in the organization's environments (it can be removed inside each one). There is always an owner left. When
+/// organizations come from the identity provider, the list is the provider's and cannot be changed here (DF0354).
 /// </summary>
 public sealed class OrganizationMemberSource(OrganizationMembers members, UserService users, RoleAssignments assignments, ControlPlaneService control, SecurityHere here)
     : TableSource<OrganizationMember>
@@ -679,7 +679,7 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
 
 /// <summary>
 /// All platform users in the admin center, for platform staff only: a technician cannot change or delete super
-/// administrators or technicians (DF0352). With the Hub, people are created when they sign in.
+/// administrators or technicians (DF0352).
 /// </summary>
 public sealed class CenterUserSource(UserService users, OrganizationMembers members, ICurrentUser me, SecurityHere here) : TableSource<CenterUser>
 {

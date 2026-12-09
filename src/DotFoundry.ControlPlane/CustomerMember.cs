@@ -13,15 +13,15 @@ public enum OrganizationRole
     Owner,
 }
 
-/// <summary>Where a member comes from: the admin center itself or the external identity provider (the Hub, or Oidc mode with organizations).</summary>
+/// <summary>Where a member comes from: the admin center itself or the external identity provider (Oidc mode with an organizations claim).</summary>
 public enum MemberSource
 {
     /// <summary>Added by an owner or by platform staff in the admin center.</summary>
     Local,
 
     /// <summary>
-    /// Copied by the platform from the organizations the identity provider supplies (the Hub, or the Oidc mode claim) at
-    /// sign-in or through its webhooks; the provider is the source of truth and it cannot be edited here. Formerly named <c>Hub</c> (same value).
+    /// Copied by the platform from the organizations claim of the identity provider at sign-in; the provider is the
+    /// source of truth and it cannot be edited here.
     /// </summary>
     External,
 }
@@ -29,7 +29,7 @@ public enum MemberSource
 /// <summary>
 /// A member of an organization (a platform customer): the platform user, by their security id, and their role.
 /// Non-members cannot sign in to the organization's environments, except platform staff (super administrators and
-/// technicians). With external organizations (Hub, Oidc with claim) the rows are the local copy of what the provider supplies.
+/// technicians). With external organizations (Oidc mode with a claim) the rows are the local copy of what the provider supplies.
 /// </summary>
 [Table("customer_member", DataPerCompany = false), Caption("Organization Member")]
 public class CustomerMember : TableEntity

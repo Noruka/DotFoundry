@@ -2,13 +2,7 @@
   <PropertyGroup>
     <RootNamespace>DotFoundry.Host.Web</RootNamespace>
     <UserSecretsId>dotfoundry-host-web</UserSecretsId>
-    <!-- Dynasoft Hub: the integration is compiled in unless -p:DotFoundryHub=false (the open-source build). -->
-    <DotFoundryHub Condition="'$(DotFoundryHub)' == ''">true</DotFoundryHub>
-    <DefineConstants Condition="'$(DotFoundryHub)' == 'true'">$(DefineConstants);DOTFOUNDRY_HUB</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(DotFoundryHub)' == 'true'">
-    <ProjectReference Include="..\DotFoundry.Hub\DotFoundry.Hub.csproj" />
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DotFoundry.ServiceDefaults\DotFoundry.ServiceDefaults.csproj" />
     <ProjectReference Include="..\DotFoundry.UI\DotFoundry.UI.csproj" />

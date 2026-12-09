@@ -190,13 +190,12 @@ nuevo. La empresa nueva hereda el estado de instalación de las extensiones (`in
 se vuelven a ejecutar las instalaciones por empresa, y al final se publica `CompanyCopied` (ver
 [extensiones](extensions.md#copiar-empresa)).
 
-## Licencias y periodo de gracia
+## Organizaciones bloqueadas
 
-Con un licenciador (Dynasoft Hub, 24/11/2026), cada entorno de cliente se comprueba cada día y la respuesta queda en
-`dotfoundry_control.environment_license`. El cliente lleva su organización externa (`customer.external_organization_id`) y si
-está bloqueado (`customer.blocked`). Sin licencia base válida firmada, el entorno entra en un periodo de gracia de 30 días
-(`environment.license_grace_until`) con un aviso en todas sus páginas, y después se borra. La página *Environments* muestra
-el estado y la fecha y tiene la acción *Check licenses now*. Ver [Licencias y Dynasoft Hub](licensing.md).
+El cliente lleva el id de su organización en el proveedor de identidad (`customer.external_organization_id`, que usa el
+modo `Oidc` con el claim de organizaciones, ver [seguridad](security.md)) y si está bloqueado (`customer.blocked`): en
+los entornos de una organización bloqueada solo puede trabajar el personal de la plataforma. Los dos los cambia solo el
+personal de la plataforma en el [centro de administración](admin-center.md).
 
 ## Pruebas
 

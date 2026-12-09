@@ -60,11 +60,10 @@ public static class DotFoundryTestServices
         services.AddScoped<ExtensionPackageService>();
         services.AddScoped<EnvironmentJobs>();
         services.AddScoped<ControlPlaneService>();
-        // Admin center: organization members and their licensing state (no licensing server).
+        // Admin center: organization members and the customer cache.
         services.AddSingleton<OrganizationMembers>();
         services.AddDotFoundryBranding();
-        services.AddSingleton<DotFoundry.Runtime.Licensing.LicensingState>();
-        services.AddSingleton(new DotFoundry.Runtime.Licensing.LicensingOptions());
+        services.AddSingleton<DotFoundry.Runtime.Environments.CustomerDirectory>();
         services.AddScoped<IAdminCenterAccess, AllowAllAdminCenterAccess>();
         // Container per environment off and quotas off unless the test registers its own options first.
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, new DotFoundry.Runtime.Hosting.HostingOptions());

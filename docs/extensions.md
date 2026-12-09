@@ -1386,15 +1386,6 @@ environments, organizations and background jobs) and `src/DotFoundry.Security/Pl
 permission sets, objects, API clients, members, platform users and "My settings"). Those of the
 [Admin center](admin-center.md) carry `[AdminCenterPage]` and only open under `/admin`.
 
-## Extension licenses
-
-An extension that is sold declares its licensor product: `[assembly: Extension("northwind.helpdesk",
-LicenseProduct = "helpdesk")]` (2026-11-24). The platform applies the state on its own: without a usable license, the extension is
-read-only and has no actions; without a seat, it is not visible. For plan modules, features and limits, the extension
-injects `IEntitlements` (`Of(id).HasModule`, `HasFeature`, `GetLimit`), and to meter usage, `IUsageEvents.SendAsync`
-with a type that starts with its product (`helpdesk.ticket.escalated`, otherwise `DF0337`) and a stable `id`.
-Without licensing (`Local` mode) everything is free. Full guide in [Licensing and Dynasoft Hub](licensing.md).
-
 ## Installing a package
 
 A package reaches the environment in two ways: uploaded by hand, as follows, or downloaded from a NuGet gallery (nuget.org or a

@@ -18,14 +18,13 @@ public class Customer : TableEntity
     public string? ContactEmail { get; set; }
 
     /// <summary>
-    /// The customer's organization in the external identity and licensing provider (such as Dynasoft Hub), if the
-    /// installation uses one; empty otherwise. A new customer created from an organization uses its
-    /// GUID as <see cref="Code"/>.
+    /// The customer's organization at the external identity provider, when people's organizations come from it (Oidc
+    /// mode with an organizations claim); empty otherwise.
     /// </summary>
     [Field("external_organization_id"), Caption("External organization")]
     public Guid? ExternalOrganizationId { get; set; }
 
-    /// <summary>Blocked: the organization was cancelled in the external provider. Nobody can sign in to its environments; nothing is deleted.</summary>
+    /// <summary>Blocked: nobody but platform staff can sign in to its environments; nothing is deleted.</summary>
     [Field("blocked"), Caption("Blocked")]
     public bool Blocked { get; set; }
 

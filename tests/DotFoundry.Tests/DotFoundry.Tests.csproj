@@ -34,17 +34,6 @@
     <ProjectReference Include="..\Fixtures\Northwind.Bookings\Northwind.Bookings.csproj" />
     <ProjectReference Include="..\Fixtures\Northwind.Subscriptions\Northwind.Subscriptions.csproj" />
   </ItemGroup>
-  <!-- Dynasoft Hub tests only when building with the integration (without -p:DotFoundryHub=false). -->
-  <PropertyGroup>
-    <DotFoundryHub Condition="'$(DotFoundryHub)' == ''">true</DotFoundryHub>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(DotFoundryHub)' == 'true'">
-    <ProjectReference Include="..\..\src\DotFoundry.Hub\DotFoundry.Hub.csproj" />
-    <PackageReference Include="Dynasoft.Hub.Sdk.Testing" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(DotFoundryHub)' != 'true'">
-    <Compile Remove="HubTests.cs" />
-  </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

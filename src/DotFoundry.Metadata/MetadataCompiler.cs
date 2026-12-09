@@ -370,10 +370,7 @@ public static partial class MetadataCompiler
                 dependencies.Add(dependency);
         }
 
-        return new ExtensionMetadata(attribute.Id, attribute.Name ?? attribute.Id, schema, assembly.GetName().Version ?? new Version(0, 0), assembly, dependencies)
-        {
-            LicenseProduct = string.IsNullOrWhiteSpace(attribute.LicenseProduct) ? null : attribute.LicenseProduct.Trim(),
-        };
+        return new ExtensionMetadata(attribute.Id, attribute.Name ?? attribute.Id, schema, assembly.GetName().Version ?? new Version(0, 0), assembly, dependencies);
     }
 
     private static IEnumerable<Type> TableTypes(Assembly assembly) =>

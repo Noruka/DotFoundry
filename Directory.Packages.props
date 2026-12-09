@@ -4,7 +4,6 @@
     <AspNetCoreVersion>10.0.15</AspNetCoreVersion>
     <EfCoreVersion>10.0.15</EfCoreVersion>
     <NpgsqlEfVersion>10.0.4</NpgsqlEfVersion>
-    <DynasoftHubSdkVersion>2026.11.26.3</DynasoftHubSdkVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Aspire and telemetry -->
@@ -81,15 +80,5 @@
     <PackageVersion Include="xunit.v3.assert" Version="4.0.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
-    <!-- Dynasoft Hub: only DotFoundry.Hub; packages in packages/hub. -->
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Abstractions" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Client" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.AspNetCore" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Licensing" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Management" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Webhooks" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Events" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Events.PostgreSql" Version="$(DynasoftHubSdkVersion)" />
-    <PackageVersion Include="Dynasoft.Hub.Sdk.Testing" Version="$(DynasoftHubSdkVersion)" />
   </ItemGroup>
 </Project>

@@ -201,19 +201,8 @@ public static class PlatformServiceCollectionExtensions
         services.TryAddSingleton(new Excel.ExcelLimits());
         services.AddScoped<Excel.ExcelListService>();
         services.AddScoped<Files.IExcelExport, Excel.ExcelExport>();
-        // Licensing: an ILicenseChecker (the Hub, DotFoundry.Hub) provides each environment's license state; without one
-        // everything counts as free and the heartbeat does nothing.
-        var licensing = new Licensing.LicensingOptions();
-        builder.Configuration.GetSection(Licensing.LicensingOptions.Section).Bind(licensing);
-        services.AddSingleton(licensing);
-        services.AddSingleton<Licensing.LicensingState>();
-        services.AddSingleton<Licensing.LicenseHeartbeat>();
-        services.AddScoped<Licensing.LicenseJobs>();
-        services.TryAddScoped<Licensing.ISeatLicenses, Licensing.AllSeats>();
-        services.TryAddSingleton<Licensing.IEnvironmentMembership, Licensing.OpenMembership>();
-        services.AddScoped<DotFoundry.Licensing.IEntitlements, Licensing.Entitlements>();
-        services.AddTableSource<Platform.ExtensionLicenseEntry, Platform.ExtensionLicenseSource>();
-        services.TryAddScoped<DotFoundry.Licensing.IUsageEvents, Licensing.LoggedUsageEvents>();
+        services.AddSingleton<Environments.CustomerDirectory>();
+        services.TryAddSingleton<Environments.IEnvironmentMembership, Environments.OpenMembership>();
         services.AddScoped<Security.ScopeIdentity>();
         services.TryAddScoped<Security.IUserImpersonation, Security.NoUserImpersonation>();
 
@@ -314,15 +303,12 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<JobQueue.JobQueueLogRetention>(JobQueue.JobQueueLogRetention.RecurringJobId, "default",
             retention => retention.RunAsync(CancellationToken.None), Cron.Daily(2), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         Extensibility.LegacyRecurringJobs.Remove(services);
-        // Daily license check, followed by deleting the environments whose grace period has ended; and the organizations'
-        // storage measurement. Both belong to the main instance.
-        var licensing = services.GetRequiredService<Licensing.LicensingOptions>();
+        // Platform jobs whose type no longer exists would fail every time Hangfire loads them.
+        foreach (var removed in new[] { "dotfoundry:license-check", "dotfoundry:license-grace" })
+            services.GetService<IRecurringJobManager>()?.RemoveIfExists(removed);
+        // The organizations' storage measurement belongs to the main instance.
         if (!worker)
         {
-            services.GetService<IRecurringJobManager>()?.AddOrUpdate<Licensing.LicenseHeartbeat>(Licensing.LicenseHeartbeat.RecurringJobId, EnvironmentJobs.Queue,
-                heartbeat => heartbeat.CheckAllAsync(CancellationToken.None), Cron.Daily(licensing.CheckHourUtc), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-            services.GetService<IRecurringJobManager>()?.AddOrUpdate<Licensing.LicenseHeartbeat>(Licensing.LicenseHeartbeat.GraceJobId, EnvironmentJobs.Queue,
-                heartbeat => heartbeat.SweepGraceAsync(CancellationToken.None), Cron.Daily((licensing.CheckHourUtc + 1) % 24), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
             var quotas = services.GetRequiredService<Quotas.QuotaOptions>();
             if (quotas.Enabled)
                 services.GetService<IRecurringJobManager>()?.AddOrUpdate<Quotas.QuotaService>(Quotas.QuotaService.RecurringJobId, EnvironmentJobs.Queue,

@@ -6,7 +6,6 @@
     <Project Path="src/DotFoundry.ControlPlane/DotFoundry.ControlPlane.csproj" />
     <Project Path="src/DotFoundry.Runtime/DotFoundry.Runtime.csproj" />
     <Project Path="src/DotFoundry.Security/DotFoundry.Security.csproj" />
-    <Project Path="src/DotFoundry.Hub/DotFoundry.Hub.csproj" />
     <Project Path="src/DotFoundry.Reporting/DotFoundry.Reporting.csproj" />
     <Project Path="src/DotFoundry.Testing/DotFoundry.Testing.csproj" />
     <Project Path="src/DotFoundry.UI/DotFoundry.UI.csproj" />

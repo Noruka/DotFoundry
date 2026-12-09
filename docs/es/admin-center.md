@@ -16,7 +16,7 @@ propietario, sus organizaciones). Con la seguridad registrada lo calcula `Platfo
 | --- | --- | --- |
 | `Super` (superadministrador) | Rol de plataforma `Administrator` (el primer administrador, `DOTFOUNDRY_ADMIN_*`) | Todo |
 | `Technician` (técnico) | Rol de plataforma `Technician` | Todo, salvo cambiar o borrar superadministradores y técnicos (`DF0352`) |
-| `Owner` (propietario) | Miembro `Owner` de una organización (`customer_member`) o, con el Hub, `owner`/`admin` de ella en el Hub | Solo sus organizaciones (`DF0351` fuera de ellas) |
+| `Owner` (propietario) | Miembro `Owner` de una organización (`customer_member`) | Solo sus organizaciones (`DF0351` fuera de ellas) |
 | `None` | El resto, los clientes de la API y los visitantes | Nada: no ve el centro (`DF0350`) |
 
 Un proceso del sistema (jobs, arranque) es superadministrador. Sin seguridad (pruebas) `AllowAllAdminCenterAccess` da
@@ -31,8 +31,8 @@ Lo que puede cada nivel:
   borrar una producción es del personal de la plataforma (`DF0355`).
 - **Miembros** (`members`): quién entra en los entornos de cada organización y quién es su propietario. Añadir un miembro
   con un correo que no tiene usuario lo crea (con la contraseña de la ficha). Una organización no se queda sin
-  propietario (`DF0353`). Con el Hub, o con el modo `Oidc` y el claim de organizaciones, los miembros vienen del
-  proveedor (origen *External*) y aquí solo se leen (`DF0354`). Con inicio de sesión externo (Hub u Oidc) no hay
+  propietario (`DF0353`). Con el modo `Oidc` y el claim de organizaciones, los miembros vienen del proveedor (origen
+  *External*) y aquí solo se leen (`DF0354`). Con inicio de sesión externo (`Oidc`) no hay
   contraseñas (`DF0364`): un miembro nuevo se enlaza por su correo la primera vez que entra.
 - **Clientes de la API** (`api-clients`): cada uno es de una organización y solo entra en sus entornos (`DF0357`); uno
   sin organización es de toda la plataforma y solo lo crea el personal.
@@ -44,7 +44,7 @@ Lo que puede cada nivel:
   propietario ve los de los entornos de sus organizaciones.
 - **Usuarios de la plataforma** (`platform-users`): solo para el personal. Todas las personas, sus roles de plataforma
   (`Administrator`, `Technician`) y sus organizaciones. *External sign-in* dice si están enlazadas con una identidad del
-  proveedor (Hub u Oidc); la acción **Unlink sign-in** la olvida (cierra sus sesiones y la próxima entrada vuelve a
+  proveedor (`Oidc`); la acción **Unlink sign-in** la olvida (cierra sus sesiones y la próxima entrada vuelve a
   enlazar por el correo, por ejemplo al cambiar de proveedor).
 - **Marca** (`branding`): solo para el personal. Nombre, icono y colores del tema de toda la instancia, por encima de la
   configuración del host ([ui.md](ui.md#marca-desde-el-admin-center)).
@@ -110,29 +110,30 @@ Un rol y un conjunto de permisos pueden ser de una organización (`CustomerCode`
 ven y se asignan en ella (`DF0351`). Los compartidos (sin organización) los crea y cambia el personal de la plataforma.
 
 En la página *Users* de un entorno se ven los miembros de su organización; añadir uno lo hace miembro (y lo crea si no
-existe, salvo con el Hub) y quitarlo lo saca de la organización y de sus roles allí. Su subpágina de roles tiene
+existe, salvo cuando las organizaciones vienen del proveedor de identidad) y quitarlo lo saca de la organización y de sus roles allí. Su subpágina de roles tiene
 «Applies to»: *Environment* (solo este entorno) u *Organization* (todos los de la organización).
 
 ### El SUPER por defecto de los propietarios
 
 Un propietario recibe el rol del sistema `Superuser` (con el conjunto `SUPER`) en cada entorno de su organización: al
 hacerse propietario, al crearse un entorno nuevo (`SecurityLifecycleEvents`, un `IEnvironmentLifecycleEvents` que llama
-`ControlPlaneService`) y, con el Hub, al iniciar sesión. Se apunta en `owner_default_grant`, así que si alguien se lo quita
+`ControlPlaneService`) y, cuando las organizaciones vienen del proveedor de identidad, al iniciar sesión. Se apunta en `owner_default_grant`, así que si alguien se lo quita
 dentro del entorno no vuelve solo. Borrar un entorno o una organización se lleva sus asignaciones, y la
 organización también sus roles y conjuntos propios.
 
-## Miembros: Local y Hub
+## Miembros: Local y External
 
 La pertenencia vive en el plano de control, `dotfoundry_control.customer_member` (organización, usuario, papel
-`Member`/`Owner`, origen `Local`/`Hub`), con la caché `OrganizationMembers` (runtime).
+`Member`/`Owner`, origen `Local`/`External`), con la caché `OrganizationMembers` (runtime).
+`OrganizationEnvironmentMembership` deja entrar en un entorno a los miembros de su organización y al personal de la
+plataforma; un cliente de la API, solo en los de su organización. Una organización bloqueada solo deja entrar al personal
+de la plataforma.
 
-- **Local** (por defecto): `OrganizationEnvironmentMembership` deja entrar en un entorno a los miembros de su
-  organización y al personal de la plataforma; un cliente de la API, solo en los de su organización.
-- **Hub**: todo el mundo entra por el Hub (no hay inicio de sesión local de emergencia). `HubUsers` copia las
-  organizaciones del token (y del aviso `user.accepted`) a `customer_member` con origen *External* (`MemberSource.External`; el modo Oidc con claim de organizaciones hace lo mismo con `ExternalUsers`): añade, cambia el papel
-  (`owner` y `admin` son propietarios) y quita lo que el Hub ya no da. La pertenencia sigue comprobándose por los claims
-  (`ClaimEnvironmentMembership`). El Hub no tiene API de clientes máquina a máquina, así que los clientes de la API
-  siguen siendo locales, bajo su organización.
+- **Local** (por defecto): los miembros se añaden y se quitan en el centro de administración.
+- **External**: en el modo `Oidc` con el claim de organizaciones, `ExternalUsers` copia las organizaciones del token a
+  `customer_member` con origen `MemberSource.External` en cada inicio de sesión: añade, cambia el papel (`owner` y
+  `admin` son propietarios) y quita lo que el proveedor ya no da. Los clientes de la API siguen siendo locales, bajo su
+  organización.
 
 ## Errores (`DF0350`–`DF0359`)
 

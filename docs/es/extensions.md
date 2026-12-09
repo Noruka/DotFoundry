@@ -1389,15 +1389,6 @@ entornos, organizaciones y trabajos en segundo plano) y `src/DotFoundry.Security
 conjuntos de permisos, objetos, clientes de la API, miembros, usuarios de la plataforma y «My settings»). Las del
 [centro de administración](admin-center.md) llevan `[AdminCenterPage]` y solo se abren en `/admin`.
 
-## Licencias de una extensión
-
-Una extensión que se vende declara su producto del licenciador: `[assembly: Extension("northwind.helpdesk",
-LicenseProduct = "helpdesk")]` (24/11/2026). La plataforma aplica sola el estado: sin licencia usable, la extensión es de
-solo lectura y sin acciones; sin asiento, no se ve. Para módulos, funcionalidades y límites del plan, la extensión
-inyecta `IEntitlements` (`Of(id).HasModule`, `HasFeature`, `GetLimit`), y para medir consumos, `IUsageEvents.SendAsync`
-con un tipo que empieza por su producto (`helpdesk.ticket.escalated`, si no `DF0337`) y un `id` estable.
-Sin licenciamiento (modo `Local`) todo es libre. Guía completa en [Licencias y Dynasoft Hub](licensing.md).
-
 ## Instalar un paquete
 
 Un paquete llega al entorno de dos maneras: subido a mano, como sigue, o descargado de una galería NuGet (nuget.org o un

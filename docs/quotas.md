@@ -20,7 +20,7 @@ A **plan** (`dotfoundry_control.quota_plan`, Admin center *Plans*, platform staf
 | Idle minutes | When its container sandboxes are stopped (0: the instance's) |
 
 Each organization gets a plan on its card (*Plan and usage*, `dotfoundry_control.customer_quota`); without one it gets
-`DotFoundry__Quotas__DefaultPlan`, and without that, no limits. With the Hub, plans are assigned by hand for now.
+`DotFoundry__Quotas__DefaultPlan`, and without that, no limits.
 
 ## Storage and read-only
 

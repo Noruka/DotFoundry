@@ -20,7 +20,7 @@
     cookie: it checks the password, requests a one-time ticket and navigates with a full reload to /account/signin,
     which issues the cookie and returns to the requested page (returnUrl). Ten failed attempts lock the account for
     five minutes.
-    With external sign-in (the Hub or Oidc mode) there are no passwords: the screen is only shown after signing out or
+    With external sign-in (Oidc mode) there are no passwords: the screen is only shown after signing out or
     when sign-in failed (failed=DF0361…), with the reason and a button to retry with the provider.
 *@
 <PageTitle>@T("Sign in")</PageTitle>

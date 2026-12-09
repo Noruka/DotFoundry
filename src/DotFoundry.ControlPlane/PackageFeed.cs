@@ -12,7 +12,7 @@ namespace DotFoundry.ControlPlane;
 [Table("package_feed", DataPerCompany = false), Caption("Package Feed")]
 public class PackageFeed : TableEntity
 {
-    /// <summary>Unique name in the platform (<c>nuget.org</c>, <c>dynasoft</c>): it is the source stored on every package installed from it.</summary>
+    /// <summary>Unique name in the platform (<c>nuget.org</c>, <c>contoso</c>): it is the source stored on every package installed from it.</summary>
     [Key, MaxLength(50), Field("name"), Caption("Name")]
     public string Name { get; set; } = string.Empty;
 

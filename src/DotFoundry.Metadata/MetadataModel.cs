@@ -246,11 +246,7 @@ public sealed record PermissionSetMetadata(
 /// <summary>A class that registers its extension's services.</summary>
 public sealed record StartupMetadata(Type ClrType, ExtensionMetadata Extension);
 
-public sealed record ExtensionMetadata(string Id, string Name, string Schema, Version Version, Assembly Assembly, IReadOnlyList<ExtensionDependency> Dependencies)
-{
-    /// <summary>The product it is licensed under (<see cref="ExtensionAttribute.LicenseProduct"/>); null means free.</summary>
-    public string? LicenseProduct { get; init; }
-}
+public sealed record ExtensionMetadata(string Id, string Name, string Schema, Version Version, Assembly Assembly, IReadOnlyList<ExtensionDependency> Dependencies);
 
 public sealed class TableMetadata
 {

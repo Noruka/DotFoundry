@@ -402,7 +402,7 @@ checks before the cookie or the token). The dashboard is `/jobs` (only `Administ
 | `IPermissions` | Not registered: whoever uses it falls back to `AllowAllPermissions` | `PrincipalPermissions` (RBAC, with `PermissionCache`) |
 | `IPageActionAuthorizer` | `AllowAllActions` | `PermissionActionAuthorizer` |
 | `IAdminCenterAccess` | `AllowAllAdminCenterAccess` (super administrator) | `PlatformAdminCenterAccess` (super administrator, technician or owner; [Admin center](admin-center.md)) |
-| `IEnvironmentMembership` | everyone is a member | `OrganizationEnvironmentMembership` (Local, through `customer_member`) or `ClaimEnvironmentMembership` (Hub) |
+| `IEnvironmentMembership` | everyone is a member | `OrganizationEnvironmentMembership` (through `customer_member`) |
 | `IPermissionSetSync` | `NoPermissionSetSync` | `PermissionSetSync` |
 | `IUserImpersonation` | `NoUserImpersonation` (stays as the scope's user) | `UserImpersonation` (the user's principal with Identity; rejects deleted or locked users) |
 | `ReportLimits` | 100,000 rows, batches of 1,000 and of 500 parents | — |

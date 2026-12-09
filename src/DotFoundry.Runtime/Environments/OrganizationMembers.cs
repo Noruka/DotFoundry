@@ -62,7 +62,7 @@ public sealed class OrganizationMembers(EnvironmentRegistry registry, IServiceSc
         => WriteAsync(async db => db.RemoveRange(await db.Set<CustomerMember>().Where(m => m.CustomerCode == customerCode).ToListAsync(cancellationToken)), cancellationToken);
 
     /// <summary>
-    /// Makes the memberships from one source (the Hub) match the given list: adds, changes roles and removes those no longer
+    /// Makes the memberships from one source (the identity provider) match the given list: adds, changes roles and removes those no longer
     /// present. Memberships from other sources are left untouched. Returns the organizations the user became owner of.
     /// </summary>
     public async Task<IReadOnlyList<string>> SyncAsync(Guid userId, MemberSource source, IReadOnlyCollection<(string CustomerCode, OrganizationRole Role)> memberships,

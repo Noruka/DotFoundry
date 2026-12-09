@@ -22,13 +22,4 @@ public sealed class ExtensionAttribute(string id) : Attribute
     /// (<c>DF0290</c>–<c>DF0292</c>), when validating and installing a package, and at startup.
     /// </summary>
     public string[] Dependencies { get; init; } = [];
-
-    /// <summary>
-    /// The product key the extension is sold under (<c>"helpdesk"</c>): the extension asks the license manager about its
-    /// own product. Free text: the platform does not know who licenses it.
-    /// Without active licensing (the usual case for a self-hosted install) it is ignored; with it, the product's state in
-    /// the environment decides whether the extension can be used (<see cref="Licensing.IEntitlements"/>). Null: the
-    /// extension is free.
-    /// </summary>
-    public string? LicenseProduct { get; init; }
 }

@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <AspireVersion>17.0.1</AspireVersion>
-    <AspNetCoreVersion>10.0.15</AspNetCoreVersion>
-    <EfCoreVersion>10.0.15</EfCoreVersion>
+    <AspNetCoreVersion>10.0.16</AspNetCoreVersion>
+    <EfCoreVersion>10.0.16</EfCoreVersion>
     <NpgsqlEfVersion>10.0.4</NpgsqlEfVersion>
   </PropertyGroup>
   <ItemGroup>
@@ -64,10 +64,10 @@
     <PackageVersion Include="BlazorBlueprint.Components" Version="4.2.0" />
     <!-- Diagrams: Blueprint has none; Z.Blazor.Diagrams (MIT) provides the canvas and Blueprint renders the nodes. -->
     <PackageVersion Include="Z.Blazor.Diagrams" Version="3.0.5" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <!-- Analyzer -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />

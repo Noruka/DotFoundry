@@ -5,7 +5,7 @@ WORKDIR /src
 COPY . .
 RUN dotnet publish src/DotFoundry.Host.Web -c Release -o /app /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:446dbac5f41166b69462c29c109999b5bfc893993c4fe112cfe4a25e953272c5
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7
 WORKDIR /app
 COPY --from=build /app .
 # The proxy (Coolify or Caddy, see deploy/) terminates TLS and forwards over HTTP; X-Forwarded-* tells the app the request was https.

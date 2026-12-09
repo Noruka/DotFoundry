@@ -1,5 +1,5 @@
-// Debug sessions (with Acme Customers installed, see install-samples.mjs): debug mode in Debug Setup, "Debug my next
-// session", a second tab recorded with its warning while it creates a customer (deleted at the end), Active sessions, closing the session, downloading the snapshot and
+// Debug sessions (with Acme Customers installed, see install-samples.mjs): debug mode in Debug Setup, a live session
+// refused in production (DF0450), "Debug my next session", a second tab recorded with its warning while it creates a customer (deleted at the end), Active sessions, closing the session, downloading the snapshot and
 // reading it with `dotnet dotfoundry debug`; debug mode is turned off at the end.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -33,6 +33,19 @@ await step('Debug Setup turns on debug mode for the production environment', asy
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Turn on debug mode' }).click();
   await page.getByText(/Debug mode is on until/).first().waitFor();
   await shot(page, 'debugging-setup');
+});
+
+await step('a live session is refused outside a sandbox', async () => {
+  await page.goto(environment + '/debug-sessions');
+  await page.getByRole('heading', { name: 'Debug sessions' }).waitFor();
+  await page.locator('[data-page-action="NextSession"]').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[data-action-options-ok="NextSession"]').waitFor();
+  await dialog.getByRole('switch').nth(1).click();
+  await dialog.locator('[data-action-options-ok="NextSession"]').click();
+  await dialog.getByText(/DF0450/).waitFor();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.waitFor({ state: 'hidden' });
 });
 
 let tab;

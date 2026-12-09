@@ -44,6 +44,9 @@ public sealed class DebugCapture(DebugCaptureOptions options, TimeProvider time)
 
     public bool Truncated { get; private set; }
 
+    /// <summary>The live debugger that stops the session's executions, if it is a live session.</summary>
+    public LiveDebugger? Live { get; internal set; }
+
     /// <summary>The first error while recording (a value that could not be written); recording goes on.</summary>
     public string? Failure { get; private set; }
 
@@ -79,6 +82,7 @@ public sealed class DebugCapture(DebugCaptureOptions options, TimeProvider time)
             w.WriteString("user", user);
             w.WriteString("entry", entry);
         }, line: false);
+        Live?.Started(trace.Execution, entry);
         return trace;
     }
 
@@ -91,10 +95,13 @@ public sealed class DebugCapture(DebugCaptureOptions options, TimeProvider time)
             && string.Equals(p.File, file, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Writes an event; a line is dropped once the limits are reached, an exception or an end still fit.</summary>
-    internal void Write(Action<Utf8JsonWriter> write, bool line, int? method = null)
+    /// <summary>
+    /// Writes an event; a line is dropped once the limits are reached, an exception or an end still fit. Returns the
+    /// event's JSON, recorded or not, for a live debugger; null if nothing was written.
+    /// </summary>
+    internal string? Write(Action<Utf8JsonWriter> write, bool line, int? method = null)
     {
-        if (line && Truncated) return;
+        if (line && Truncated && Live is null) return null;
         var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
         {
@@ -107,15 +114,16 @@ public sealed class DebugCapture(DebugCaptureOptions options, TimeProvider time)
         var json = Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
         lock (_gate)
         {
-            if (line && (_events.Count >= options.MaxEvents || _bytes + json.Length > options.MaxBytes))
+            if (line && (Truncated || _events.Count >= options.MaxEvents || _bytes + json.Length > options.MaxBytes))
             {
                 Truncated = true;
-                return;
+                return json;
             }
             _events.Add(json);
             _bytes += json.Length;
             if (method is { } id) _methods.Add(id);
         }
+        return json;
     }
 
     public void Fail(Exception exception) => Failure ??= $"{exception.GetType().Name}: {exception.Message}";
@@ -138,7 +146,8 @@ public sealed class DebugTrace(DebugCapture capture, int execution, Action? ende
             return;
         // Skips Hit and DebugProbe.Hit: the first package frame is the line itself.
         var frames = PackageFrames(new StackTrace(2, true));
-        Capture.Write(w =>
+        var depth = Math.Max(frames.Count, 1);
+        var json = Capture.Write(w =>
         {
             w.WriteString("kind", "hit");
             w.WriteNumber("exec", Execution);
@@ -146,7 +155,7 @@ public sealed class DebugTrace(DebugCapture capture, int execution, Action? ende
             w.WriteNumber("point", pointIndex);
             w.WriteNumber("line", point.Line);
             w.WriteString("file", point.Document);
-            w.WriteNumber("depth", Math.Max(frames.Count, 1));
+            w.WriteNumber("depth", depth);
             WriteFrames(w, frames);
             w.WriteStartArray("values");
             var writer = new DebugValueWriter(Capture.Options);
@@ -154,6 +163,7 @@ public sealed class DebugTrace(DebugCapture capture, int execution, Action? ende
                 writer.Write(w, point.Names[i], values[i], 0);
             w.WriteEndArray();
         }, line: true, method: methodId);
+        Capture.Live?.OnHit(Execution, point, depth, json);
     }
 
     /// <summary>An exception was thrown in or through package code (first chance: before any handler runs).</summary>
@@ -162,7 +172,7 @@ public sealed class DebugTrace(DebugCapture capture, int execution, Action? ende
         var frames = PackageFrames(new StackTrace(3, true));
         if (frames.Count == 0)
             return;
-        Capture.Write(w =>
+        var json = Capture.Write(w =>
         {
             w.WriteString("kind", "exception");
             w.WriteNumber("exec", Execution);
@@ -170,6 +180,7 @@ public sealed class DebugTrace(DebugCapture capture, int execution, Action? ende
             w.WriteString("message", Truncate(exception.Message, Capture.Options.TextLength));
             WriteFrames(w, frames);
         }, line: false);
+        Capture.Live?.OnThrown(Execution, frames.Count, json);
     }
 
     /// <summary>A command sent to the database; parameter values are masked.</summary>
@@ -197,6 +208,7 @@ public sealed class DebugTrace(DebugCapture capture, int execution, Action? ende
             w.WriteString("kind", "end");
             w.WriteNumber("exec", Execution);
         }, line: false);
+        Capture.Live?.Ended(Execution);
         ended?.Invoke();
     }
 

@@ -1,7 +1,7 @@
 {
   "name": "dotfoundry-debug",
-  "displayName": "DotFoundry snapshot debugger",
-  "description": "Replays DotFoundry debug snapshots (.dfsnap): step through what an extension did in an environment, with its stack and variables.",
+  "displayName": "DotFoundry debugger",
+  "description": "Debugs DotFoundry extensions: replays debug snapshots (.dfsnap) and attaches to live sandbox debug sessions, with the stack and variables of the extension's code.",
   "version": "0.1.0",
   "publisher": "dotfoundry",
   "license": "MPL-2.0",
@@ -25,7 +25,7 @@
     "debuggers": [
       {
         "type": "dotfoundry",
-        "label": "DotFoundry snapshot",
+        "label": "DotFoundry",
         "languages": ["csharp"],
         "configurationAttributes": {
           "launch": {
@@ -44,6 +44,32 @@
                 "type": "boolean",
                 "description": "Stop on the first recorded line instead of the first breakpoint.",
                 "default": true
+              }
+            }
+          },
+          "attach": {
+            "required": ["address", "environment", "session"],
+            "properties": {
+              "address": {
+                "type": "string",
+                "description": "The instance address, for example https://erp.example.com."
+              },
+              "environment": {
+                "type": "string",
+                "description": "The sandbox as tenant/environment, as Attach debugger shows it."
+              },
+              "session": {
+                "type": "string",
+                "description": "The id of the live debug session, as Attach debugger shows it."
+              },
+              "token": {
+                "type": "string",
+                "description": "The session's token. Leave it out to read the DOTFOUNDRY_DEBUG_TOKEN environment variable, or use an input so it is not saved in launch.json."
+              },
+              "sourceRoot": {
+                "type": "string",
+                "description": "Folder with the extension's source, used when the package was built on another machine.",
+                "default": "${workspaceFolder}"
               }
             }
           }
@@ -69,6 +95,19 @@
               "snapshot": "^\"\\${command:dotfoundry.pickSnapshot}\"",
               "sourceRoot": "^\"\\${workspaceFolder}\"",
               "stopOnEntry": true
+            }
+          },
+          {
+            "label": "DotFoundry: attach to a live sandbox session",
+            "description": "Stops a sandbox debug session's executions at your breakpoints.",
+            "body": {
+              "type": "dotfoundry",
+              "request": "attach",
+              "name": "Attach to DotFoundry sandbox",
+              "address": "https://erp.example.com",
+              "environment": "tenant/sandbox",
+              "session": "",
+              "sourceRoot": "^\"\\${workspaceFolder}\""
             }
           }
         ],

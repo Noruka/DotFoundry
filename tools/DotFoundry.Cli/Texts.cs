@@ -92,6 +92,17 @@ public static class Texts
         ["(did not finish while the session was open)"] = "(no terminó mientras la sesión estaba abierta)",
         ["Replaying {0}: {1} execution(s), {2} event(s) from {3}."] = "Reproduciendo {0}: {1} ejecución(es), {2} evento(s) de {3}.",
         ["Only recorded variables can be read."] = "Solo se pueden leer las variables grabadas.",
+        ["Exceptions in extension code"] = "Excepciones en el código de la extensión",
+        ["Give the instance address, the environment (tenant/environment) and the session id to attach (\"address\", \"environment\" and \"session\" in launch.json)."] = "Indica la dirección de la instancia, el entorno (inquilino/entorno) y el id de la sesión para adjuntarte (\"address\", \"environment\" y \"session\" en launch.json).",
+        ["Give the debug session token (\"token\" in launch.json or the {0} environment variable)."] = "Indica el token de la sesión de depuración (\"token\" en launch.json o la variable de entorno {0}).",
+        ["Attached to the live debug session {0} in {1}."] = "Adjuntado a la sesión de depuración en vivo {0} en {1}.",
+        ["Waiting for the session"] = "Esperando a la sesión",
+        ["A live session cannot go back; replay its snapshot for that."] = "Una sesión en vivo no puede retroceder; para eso reproduce su instantánea.",
+        ["The connection to the environment was lost: {0}"] = "Se perdió la conexión con el entorno: {0}",
+        ["Execution {0} went on by itself: it was stopped for too long."] = "La ejecución {0} continuó sola: llevaba demasiado tiempo detenida.",
+        ["The debug session was closed."] = "La sesión de depuración se cerró.",
+        ["Could not connect to {0}: {1}"] = "No se pudo conectar a {0}: {1}",
+        ["The environment refused the debugger ({0}): check the session id, its token and that it is a live sandbox session."] = "El entorno rechazó el depurador ({0}): comprueba el id de la sesión, su token y que sea una sesión en vivo de un sandbox.",
     };
 
     private static bool IsSpanish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";

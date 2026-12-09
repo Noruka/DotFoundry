@@ -1,4 +1,4 @@
-// Starts `dotnet dotfoundry debug --dap`, the replay adapter shipped with the DotFoundry tool; this file only wires it to VS Code.
+// Starts `dotnet dotfoundry debug --dap`, the debug adapter shipped with the DotFoundry tool (snapshot replay and live attach); this file only wires it to VS Code.
 const vscode = require('vscode');
 
 function activate(context) {

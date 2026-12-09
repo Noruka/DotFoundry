@@ -32,7 +32,8 @@ public sealed record DebugSessionPlan(
     string? Points,
     bool CaptureSql,
     bool CaptureTableValues,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    bool Live = false);
 
 /// <summary>
 /// The debug sessions open in this process and their recordings. <see cref="Extensibility.ExtensionExecution"/> asks
@@ -97,6 +98,7 @@ public sealed class DebugSessions : IDisposable
             Requests = plan.Requests,
             Points = plan.Points,
             CaptureSql = plan.CaptureSql,
+            Live = plan.Live,
             Status = DebugSessionStatus.Active,
             OpenedAt = now,
             ExpiresAt = now + (plan.Duration <= TimeSpan.Zero || plan.Duration > maximum ? maximum : plan.Duration),
@@ -112,9 +114,12 @@ public sealed class DebugSessions : IDisposable
                 return Task.CompletedTask;
             }, cancellationToken);
         }
-        var capture = new DebugCapture(new DebugCaptureOptions(plan.CaptureTableValues, plan.CaptureSql, ParsePoints(plan.Points),
+        // A live session stops at the debugger's breakpoints, so it records every line.
+        var capture = new DebugCapture(new DebugCaptureOptions(plan.CaptureTableValues, plan.CaptureSql, plan.Live ? [] : ParsePoints(plan.Points),
             _options.MaxEvents, _options.MaxSnapshotBytes, _options.ValueDepth, _options.ValueItems, _options.ValueTextLength), _time) { SessionId = row.SystemId };
         var session = new ActiveDebugSession(row, environment, capture, this);
+        if (plan.Live)
+            capture.Live = session.Live = new LiveDebugger(session, _options, _logger);
         _active[row.SystemId] = session;
         session.Timer = _time.CreateTimer(_ => _ = CloseQuietlyAsync(row.SystemId, DebugSessionStatus.Expired), null, row.ExpiresAt - now, Timeout.InfiniteTimeSpan);
         Rearm();
@@ -153,6 +158,7 @@ public sealed class DebugSessions : IDisposable
         if (!_active.TryRemove(id, out var session))
             return false;
         session.Timer?.Dispose();
+        session.Live?.Close();
         Rearm();
         var now = _time.GetUtcNow();
         var capture = session.Capture;
@@ -500,6 +506,9 @@ public sealed class ActiveDebugSession
     public DateTimeOffset ExpiresAt => Row.ExpiresAt;
 
     internal ITimer? Timer { get; set; }
+
+    /// <summary>The live debugger of a live sandbox session; null for a recording only.</summary>
+    public LiveDebugger? Live { get; internal set; }
 
     /// <summary>The ids of the sessions (tabs, requests, runs) it records.</summary>
     public IReadOnlyCollection<string> Bound

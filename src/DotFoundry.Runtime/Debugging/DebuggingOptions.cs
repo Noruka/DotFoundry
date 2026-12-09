@@ -38,6 +38,15 @@ public sealed class DebuggingOptions
 
     /// <summary>Characters recorded per value.</summary>
     public int ValueTextLength { get; set; } = 4096;
+
+    /// <summary>Executions stopped at a breakpoint at the same time in one environment; further breakpoints are passed.</summary>
+    public int LiveStopsPerEnvironment { get; set; } = 2;
+
+    /// <summary>Executions stopped at a breakpoint at the same time in the whole instance.</summary>
+    public int LiveStopsPerInstance { get; set; } = 10;
+
+    /// <summary>A stopped execution goes on by itself after this long without an answer from the debugger.</summary>
+    public int LiveAutoContinueMinutes { get; set; } = 10;
 }
 
 /// <summary>Error codes of session debugging (range <c>DF0430</c>–<c>DF0439</c>, shared with the symbol feed).</summary>
@@ -63,6 +72,19 @@ public static class DebugErrors
 
     /// <summary>The environment already has the maximum of open debug sessions.</summary>
     public const string TooManySessions = "DF0438";
+}
+
+/// <summary>Error codes of live debugging (range <c>DF0450</c>–<c>DF0459</c>).</summary>
+public static class LiveDebugErrors
+{
+    /// <summary>A live debug session in an environment that is not a sandbox.</summary>
+    public const string NotSandbox = "DF0450";
+
+    /// <summary>A breakpoint was passed because the environment or the instance already has its maximum of stopped executions.</summary>
+    public const string TooManyStops = "DF0451";
+
+    /// <summary>The debugger could not attach: the session does not exist here, is not live or closed, or the token is wrong.</summary>
+    public const string AttachRejected = "DF0452";
 }
 
 /// <summary>Records the SQL commands of executions being debugged when their session asks for it.</summary>

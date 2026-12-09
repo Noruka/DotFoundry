@@ -99,7 +99,7 @@ graph TD
 | `tests/Fixtures/Northwind.*` | Copia de prueba de las cinco extensiones de ejemplo de apps SaaS (CRM, soporte, proyectos, reservas, suscripciones) que validan el alcance del framework; se instalan como paquetes, como Acme. Ver [ejemplos](samples.md). | — |
 | `tools/DotFoundry.Translations` | Herramienta del SDK `dotfoundry-translations` (`dotnet tool`): genera y comprueba los ficheros de traducción de una extensión. Ver [idiomas](languages.md). | — |
 | `tools/DotFoundry.Cli` | Asistente del SDK `dotnet dotfoundry new` (`dotnet tool`, paquete `DotFoundry.Tool`): pregunta los datos de una extensión nueva y la crea con la plantilla, que lleva dentro. Ver [Crear una extensión](extensions.md#crear-una-extensión). También `check` (compila el modelo de una extensión) `symbols` (conecta un proyecto al feed de símbolos de un entorno) y `debug` (imprime o reproduce una instantánea de depuración), ver [debugging.md](debugging.md). | — |
-| `tools/vscode-dotfoundry` | Extensión de VS Code que reproduce instantáneas de depuración con `dotnet dotfoundry debug --dap`. Ver [debugging.md](debugging.md). | API de depuración de VS Code |
+| `tools/vscode-dotfoundry` | Extensión de VS Code que reproduce instantáneas de depuración y se adjunta a sesiones en vivo de un sandbox con `dotnet dotfoundry debug --dap`. Ver [debugging.md](debugging.md). | API de depuración de VS Code |
 | `templates/` | Plantilla `dotnet new dotfoundry-extension` (paquete `DotFoundry.Templates`). | — |
 | `tests/DotFoundry.Tests`, `tests/e2e` | Pruebas xunit y recorridos de Playwright. Ver [desarrollo](development.md). | xunit v3, Playwright |
 

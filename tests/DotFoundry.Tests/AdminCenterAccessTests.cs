@@ -8,7 +8,6 @@ using Microsoft.Extensions.Time.Testing;
 using DotFoundry.ControlPlane;
 using DotFoundry.Extensions;
 using DotFoundry.Runtime.Environments;
-using DotFoundry.Runtime.Licensing;
 using DotFoundry.Runtime.Platform;
 using DotFoundry.Security;
 using DotFoundry.Security.Model;
@@ -87,7 +86,7 @@ public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<Postgres
         var registry = await PlatformServices.StartAsync(provider);
         await using var control = PlatformServices.Session(provider, registry.ControlPlane, company: null);
         var members = provider.GetRequiredService<OrganizationMembers>();
-        var licensing = provider.GetRequiredService<LicensingState>();
+        var customers = provider.GetRequiredService<CustomerDirectory>();
         var service = control.ServiceProvider.GetRequiredService<ControlPlaneService>();
         await service.SaveCustomerAsync("contoso", "Contoso", null);
         var reserved = await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => service.SaveCustomerAsync(AdminCenter.PathSegment, "Admin", null));
@@ -98,17 +97,17 @@ public class AdminCenterAccessTests(PostgresFixture pg) : IClassFixture<Postgres
         await members.SaveAsync("contoso", ownerId, OrganizationRole.Owner, MemberSource.Local);
         await members.SaveAsync("contoso", memberId, OrganizationRole.Member, MemberSource.Local);
 
-        Assert.Equal(AdminCenterLevel.Super, PlatformAdminCenterAccess.Of(Signed(Guid.NewGuid(), SecurityDefaults.AdministratorRole), members, licensing).Level);
-        Assert.Equal(AdminCenterLevel.Technician, PlatformAdminCenterAccess.Of(Signed(Guid.NewGuid(), SecurityDefaults.TechnicianRole), members, licensing).Level);
-        var owner = PlatformAdminCenterAccess.Of(Signed(ownerId), members, licensing);
+        Assert.Equal(AdminCenterLevel.Super, PlatformAdminCenterAccess.Of(Signed(Guid.NewGuid(), SecurityDefaults.AdministratorRole), members).Level);
+        Assert.Equal(AdminCenterLevel.Technician, PlatformAdminCenterAccess.Of(Signed(Guid.NewGuid(), SecurityDefaults.TechnicianRole), members).Level);
+        var owner = PlatformAdminCenterAccess.Of(Signed(ownerId), members);
         Assert.Equal(AdminCenterLevel.Owner, owner.Level);
         Assert.Equal(["contoso"], owner.Organizations);
-        Assert.False(PlatformAdminCenterAccess.Of(Signed(memberId), members, licensing).IsAllowed);
+        Assert.False(PlatformAdminCenterAccess.Of(Signed(memberId), members).IsAllowed);
         var client = new ClaimsPrincipal(new ClaimsIdentity([new Claim(SecurityDefaults.ClientIdClaim, "m2m"), new Claim(ClaimTypes.Role, SecurityDefaults.AdministratorRole)], "test"));
-        Assert.False(PlatformAdminCenterAccess.Of(client, members, licensing).IsAllowed);
+        Assert.False(PlatformAdminCenterAccess.Of(client, members).IsAllowed);
 
         // Membership: a member enters the environments of their organization, not another's; staff enter all of them.
-        var membership = new OrganizationEnvironmentMembership(members, licensing);
+        var membership = new OrganizationEnvironmentMembership(members, customers);
         var production = registry.Default;
         Assert.False(membership.IsMember(Signed(memberId), production));
         Assert.True(membership.IsMember(Signed(Guid.NewGuid(), SecurityDefaults.TechnicianRole), production));

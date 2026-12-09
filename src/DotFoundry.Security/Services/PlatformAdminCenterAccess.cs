@@ -2,23 +2,21 @@ using System.Security.Claims;
 using DotFoundry.ControlPlane;
 using DotFoundry.Extensions;
 using DotFoundry.Runtime.Environments;
-using DotFoundry.Runtime.Licensing;
 
 namespace DotFoundry.Security.Services;
 
 /// <summary>
 /// Who administers what in the admin center, with security registered: the <see cref="SecurityDefaults.AdministratorRole"/>
 /// role is super administrator and <see cref="SecurityDefaults.TechnicianRole"/> is technician, both across the whole
-/// platform; an owner owns the organizations where they are <c>Owner</c> (<see cref="OrganizationMembers"/>) and, with
-/// the Hub, those the Hub gives them as <c>owner</c> or <c>admin</c> (a Hub admin counts as an owner). A system process
+/// platform; an owner owns the organizations where they are <c>Owner</c> (<see cref="OrganizationMembers"/>). A system process
 /// can do everything; an API client or a visitor, nothing.
 /// </summary>
-public sealed class PlatformAdminCenterAccess(OrganizationMembers members, LicensingState licensing) : IAdminCenterAccess
+public sealed class PlatformAdminCenterAccess(OrganizationMembers members) : IAdminCenterAccess
 {
     public ValueTask<AdminCenterScope> ScopeAsync(ICurrentUser user, CancellationToken cancellationToken = default)
-        => ValueTask.FromResult(Of(user.Principal, members, licensing));
+        => ValueTask.FromResult(Of(user.Principal, members));
 
-    public static AdminCenterScope Of(ClaimsPrincipal principal, OrganizationMembers members, LicensingState licensing)
+    public static AdminCenterScope Of(ClaimsPrincipal principal, OrganizationMembers members)
     {
         if (principal.Identity?.AuthenticationType == SystemUser.AuthenticationType)
             return AdminCenterScope.Super;
@@ -28,20 +26,14 @@ public sealed class PlatformAdminCenterAccess(OrganizationMembers members, Licen
             return AdminCenterScope.Super;
         if (principal.IsInRole(SecurityDefaults.TechnicianRole))
             return new AdminCenterScope(AdminCenterLevel.Technician, new HashSet<string>());
-        var owned = new List<string>();
-        if (UserIdOf(principal) is { } userId)
-            owned.AddRange(members.OwnedBy(userId));
-        foreach (var (organization, role) in LicensingClaims.Organizations(principal))
-            if (IsOwnerRole(role) && licensing.CustomerOf(organization) is { } customer)
-                owned.Add(customer.Code);
-        return AdminCenterScope.Owner(owned);
+        return AdminCenterScope.Owner(UserIdOf(principal) is { } userId ? members.OwnedBy(userId) : []);
     }
 
-    /// <summary>Whether a Hub organization role is an owner role: <c>owner</c> and <c>admin</c>.</summary>
+    /// <summary>Whether an organization role from the identity provider is an owner role: <c>owner</c> and <c>admin</c>.</summary>
     public static bool IsOwnerRole(string? role) => role is not null && (role.Equals("owner", StringComparison.OrdinalIgnoreCase) || role.Equals("admin", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The platform role for a Hub organization role.</summary>
-    public static OrganizationRole RoleOf(string? hubRole) => IsOwnerRole(hubRole) ? OrganizationRole.Owner : OrganizationRole.Member;
+    /// <summary>The platform role for an organization role from the identity provider.</summary>
+    public static OrganizationRole RoleOf(string? providerRole) => IsOwnerRole(providerRole) ? OrganizationRole.Owner : OrganizationRole.Member;
 
     /// <summary>Whether the identity is platform staff (super administrator or technician).</summary>
     public static bool IsStaff(ClaimsPrincipal principal) => SecurityDefaults.StaffRoles.Any(principal.IsInRole);
@@ -52,18 +44,18 @@ public sealed class PlatformAdminCenterAccess(OrganizationMembers members, Licen
 }
 
 /// <summary>
-/// Membership in Local mode: a person gets into an environment if they are a member of its organization
+/// Environment membership: a person gets into an environment if they are a member of its organization
 /// (<see cref="OrganizationMembers"/>); platform staff get into all of them. An organization's API client only gets into
 /// that organization's environments; a platform client, into those in its environment list (checked by the API). A
 /// blocked organization lets nobody in except platform staff.
 /// </summary>
-public sealed class OrganizationEnvironmentMembership(OrganizationMembers members, LicensingState state) : IEnvironmentMembership
+public sealed class OrganizationEnvironmentMembership(OrganizationMembers members, CustomerDirectory customers) : IEnvironmentMembership
 {
     public bool IsMember(ClaimsPrincipal principal, IEnvironmentDescriptor environment)
     {
         if (environment.IsControlPlane || principal.Identity?.IsAuthenticated != true || PlatformAdminCenterAccess.IsStaff(principal))
             return true;
-        if (state.Customer(environment.CustomerCode) is { Blocked: true })
+        if (customers.Customer(environment.CustomerCode) is { Blocked: true })
             return false;
         if (principal.HasClaim(c => c.Type == SecurityDefaults.ClientIdClaim))
             return ClientFits(principal, environment);

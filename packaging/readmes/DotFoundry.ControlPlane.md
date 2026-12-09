@@ -1,6 +1,6 @@
 # DotFoundry.ControlPlane
 
-Control plane of [DotFoundry](https://github.com/Noruka/DotFoundry): organizations, environments (*Production* or *Sandbox*), their members and licenses. It lives in the control database, not in each environment's database.
+Control plane of [DotFoundry](https://github.com/Noruka/DotFoundry): organizations, environments (*Production* or *Sandbox*), and their members. It lives in the control database, not in each environment's database.
 
 Extensions do not reference it: they only use `DotFoundry.Sdk`. It ships as a package because the `DotFoundry.Testing` test kit needs it, always at the same version as the rest of the platform packages.
 

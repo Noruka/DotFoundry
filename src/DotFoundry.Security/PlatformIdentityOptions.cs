@@ -8,22 +8,16 @@ public enum IdentityMode
     /// </summary>
     Local,
     /// <summary>
-    /// Dynasoft Hub: sign-in, organizations, seats and licenses come from the Hub (project <c>DotFoundry.Hub</c>).
-    /// Local users are shadows of the Hub's, with their roles and permission sets.
-    /// </summary>
-    Hub,
-    /// <summary>
     /// Any OpenID Connect provider: Entra ID, Google, Keycloak… configured in <c>DotFoundry:Identity:Oidc</c>
     /// (<see cref="OidcIdentityOptions"/>). The provider only says who the person is; roles, permission sets and
-    /// organizations stay in the platform, unless organizations are read from a claim. No licenses, as in
-    /// <see cref="Local"/>.
+    /// organizations stay in the platform, unless organizations are read from a claim.
     /// </summary>
     Oidc,
 }
 
 /// <summary>
 /// Section <c>DotFoundry:Identity</c> (variable <c>DotFoundry__Identity__Mode</c>). In <see cref="IdentityMode.Local"/>
-/// mode the platform depends on no external service; the other Hub options are read by <c>DotFoundry.Hub</c>.
+/// mode the platform depends on no external service.
 /// </summary>
 public sealed class PlatformIdentityOptions
 {
@@ -35,26 +29,21 @@ public sealed class PlatformIdentityOptions
     public OidcIdentityOptions Oidc { get; set; } = new();
 
     /// <summary>
-    /// Whether sign-in goes through an external provider (Hub or Oidc): no local passwords, "Switch account" is
+    /// Whether sign-in goes through an external provider (Oidc): no local passwords, "Switch account" is
     /// available, and signing out also signs out at the provider.
     /// </summary>
     public bool ExternalSignIn => Mode != IdentityMode.Local;
 
     /// <summary>
-    /// Whether each person's organizations (and role in them) come from the provider: always with the Hub, and in Oidc
-    /// mode only with <see cref="OidcClaimOptions.Organizations"/>. Membership then comes from the claims, and members,
+    /// Whether each person's organizations (and role in them) come from the provider: in Oidc mode with
+    /// <see cref="OidcClaimOptions.Organizations"/>. Membership then comes from the claims, and members,
     /// names and blocked state cannot be changed in the platform (DF0354).
     /// </summary>
-    public bool ExternalOrganizations => Mode == IdentityMode.Hub
-        || Mode == IdentityMode.Oidc && !string.IsNullOrWhiteSpace(Oidc.Claims.Organizations);
+    public bool ExternalOrganizations => Mode == IdentityMode.Oidc && !string.IsNullOrWhiteSpace(Oidc.Claims.Organizations);
 
-    /// <summary>Whether seats come from the license claims: only with the Hub.</summary>
-    public bool ExternalSeats => Mode == IdentityMode.Hub;
-
-    /// <summary>The provider's name in texts: the Hub or <see cref="OidcIdentityOptions.DisplayName"/>.</summary>
+    /// <summary>The provider's name in texts: <see cref="OidcIdentityOptions.DisplayName"/>.</summary>
     public string ProviderName => Mode switch
     {
-        IdentityMode.Hub => "Dynasoft Hub",
         IdentityMode.Oidc => string.IsNullOrWhiteSpace(Oidc.DisplayName) ? OidcIdentityOptions.DefaultDisplayName : Oidc.DisplayName,
         _ => string.Empty,
     };

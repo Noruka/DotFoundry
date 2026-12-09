@@ -14,8 +14,7 @@
 @inject IMetadataModelProvider Models
 @inject TableService Tables
 @inject NavigationManager Navigation
-@inject DotFoundry.Runtime.Licensing.LicensingState Licensing
-@inject DotFoundry.Runtime.Licensing.IEnvironmentMembership Membership
+@inject DotFoundry.Runtime.Environments.IEnvironmentMembership Membership
 @inject IAdminCenterAccess CenterAccess
 @inject IServiceProvider Services
 @inject DotFoundry.Runtime.Dialogs.DialogPresenter Questions
@@ -171,13 +170,6 @@
     </BbAppBar>
 
     <main class="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        @if (_graceUntil is { } graceUntil)
-        {
-            <BbAlert Variant="AlertVariant.Warning" Class="mb-6" data-license-grace>
-                <BbAlertTitle>@T("This environment has no valid license")</BbAlertTitle>
-                <BbAlertDescription>@T("Renew the subscription before {0:d}: on that date the environment and its data are deleted.", graceUntil.ToLocalTime())</BbAlertDescription>
-            </BbAlert>
-        }
         @if (_modelReplaced)
         {
             @* An extension was installed, updated or uninstalled while the page was open: what is rendered may be stale. *@
@@ -236,7 +228,6 @@
     /// <summary>The environments the current user belongs to, for the user menu.</summary>
     private IReadOnlyList<IEnvironmentDescriptor> _environments = [];
 
-    private DateTimeOffset? _graceUntil;
 
     /// <summary>
     /// Whether the current user can enter the admin center (platform staff or an organization owner).
@@ -320,9 +311,6 @@
         // Platform roles (in the session) plus the roles held in this environment or its organization.
         IReadOnlyList<string> scoped = Session.Current.IsControlPlane ? [] : Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<DotFoundry.Security.Services.RoleAssignments>(Services)?.RolesIn(User.UserId, Session.Current.CustomerCode, Session.Current.Name) ?? [];
         _roles = [.. User.Roles.Concat(scoped).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-        // Grace period without a base license: work continues normally, with this notice until it is renewed.
-        if (Licensing.Enabled && !Session.Current.IsControlPlane)
-            _graceUntil = Licensing.License(Session.Current.Name).GraceUntil;
         if (!Session.Current.IsControlPlane)
         {
             _companies = await Companies.ListAsync();

@@ -135,9 +135,7 @@ saltar varias.
   (`dotfoundry_app`) y cada entorno se conecta con su propio rol; no hay nada que configurar
   ([deployment.md](deployment.md#usuario-de-la-base-de-datos)).
 - **Inicio de sesión.** Por defecto, usuarios locales (`DotFoundry__Identity__Mode=Local`). Para entrar con Entra ID,
-  Google, Keycloak u otro proveedor OpenID Connect, `Oidc` (ver [security.md](security.md)). El modo `Hub` es la
-  integración opcional con Dynasoft Hub, un servicio de licencias aparte que no hace falta para usar DotFoundry
-  ([licensing.md](licensing.md)); `DOTFOUNDRY_HUB=false` en `.env` construye la imagen sin ella.
+  Google, Keycloak u otro proveedor OpenID Connect, `Oidc` (ver [security.md](security.md)).
 - **Archivos en S3.** Para no depender del disco del servidor, `Storage__Provider=S3` con cualquier servicio compatible
   (ver [deployment.md](deployment.md#archivos-disco-local-o-s3)).
 - **Marca.** Nombre, icono y colores de la cabecera y de la pestaña salen de `DotFoundry__Branding__*` (ver

@@ -48,7 +48,7 @@ static class AssemblyInspector
     private static readonly string[] InternalAssemblies =
     [
         "DotFoundry.", "Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore", "Hangfire", "OpenIddict",
-        "Microsoft.Extensions.Configuration", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Options", "Dynasoft.",
+        "Microsoft.Extensions.Configuration", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Options",
     ];
 
     /// <summary>

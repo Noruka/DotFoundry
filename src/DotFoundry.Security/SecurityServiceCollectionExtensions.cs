@@ -275,19 +275,10 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<EmbeddedPrincipal>();
         services.AddScoped<ICurrentUser, PrincipalCurrentUser>();
         services.AddScoped<IPermissions, PrincipalPermissions>();
-        // External identity: with the Hub, environment membership and seats come from the provider's claims. In Oidc
-        // mode membership comes from local members, as in Local: if the provider supplies organizations, they are
-        // copied to the members at sign-in.
-        services.RemoveAll<DotFoundry.Runtime.Licensing.IEnvironmentMembership>();
-        if (identity.ExternalSeats)
-        {
-            services.AddSingleton<DotFoundry.Runtime.Licensing.IEnvironmentMembership, ClaimEnvironmentMembership>();
-            services.RemoveAll<DotFoundry.Runtime.Licensing.ISeatLicenses>();
-            services.AddScoped<DotFoundry.Runtime.Licensing.ISeatLicenses, ClaimSeatLicenses>();
-        }
-        else
-            // Local and Oidc modes: membership comes from each organization's members.
-            services.AddSingleton<DotFoundry.Runtime.Licensing.IEnvironmentMembership, OrganizationEnvironmentMembership>();
+        // Membership comes from each organization's members; in Oidc mode with an organizations claim, the provider's
+        // organizations are copied to the members at sign-in.
+        services.RemoveAll<IEnvironmentMembership>();
+        services.AddSingleton<IEnvironmentMembership, OrganizationEnvironmentMembership>();
         services.AddScoped<DotFoundry.Runtime.Security.IUserImpersonation, UserImpersonation>();
         // Page actions go through RBAC permissions instead of the runtime's allow-all.
         services.RemoveAll<IPageActionAuthorizer>();

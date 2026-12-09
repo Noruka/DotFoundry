@@ -16,7 +16,7 @@ public sealed record EnvironmentInfo(TenantEnvironment Environment, string Custo
 /// state until it is Active or Failed. Always works on the control database, whatever the session's environment.
 /// </summary>
 public sealed class ControlPlaneService(EnvironmentRegistry registry, EnvironmentProvisioner provisioner, EntityHooksInterceptor interceptor, IBackgroundJobClient jobs,
-    Licensing.LicensingState? licensing = null, IEnumerable<IEnvironmentLifecycleEvents>? lifecycle = null, OrganizationMembers? members = null,
+    CustomerDirectory? customers = null, IEnumerable<IEnvironmentLifecycleEvents>? lifecycle = null, OrganizationMembers? members = null,
     Quotas.QuotaService? quotas = null, Hosting.HostingOptions? hosting = null, Hosting.ContainerEnvironments? containers = null)
 {
     private readonly IReadOnlyList<IEnvironmentLifecycleEvents> _lifecycle = [.. lifecycle ?? []];
@@ -56,7 +56,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
     }
 
     /// <summary>
-    /// Creates a new customer or updates its name and contact and, if given, its external organization (the Hub's) and
+    /// Creates a new customer or updates its name and contact and, if given, its external organization (at the identity provider) and
     /// whether it is blocked.
     /// </summary>
     public async Task SaveCustomerAsync(string code, string name, string? contactEmail, CancellationToken cancellationToken = default,
@@ -89,7 +89,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
             if (blocked is { } value)
                 customer.Blocked = value;
         }, cancellationToken);
-        licensing?.InvalidateCustomers();
+        customers?.Invalidate();
     }
 
     /// <summary>Deletes a customer without environments.</summary>
@@ -108,7 +108,7 @@ public sealed class ControlPlaneService(EnvironmentRegistry registry, Environmen
             await members.ForgetOrganizationAsync(code, cancellationToken);
         foreach (var events in _lifecycle)
             await events.OrganizationDeletedAsync(code, cancellationToken);
-        licensing?.InvalidateCustomers();
+        customers?.Invalidate();
     }
 
     /// <summary>Registers the environment (Creating) and queues its creation. Returns the row as stored.</summary>

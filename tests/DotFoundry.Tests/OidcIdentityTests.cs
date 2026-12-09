@@ -10,7 +10,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using DotFoundry.ControlPlane;
 using DotFoundry.Runtime.Environments;
-using DotFoundry.Runtime.Licensing;
 using DotFoundry.Security;
 using DotFoundry.Security.Model;
 using DotFoundry.Security.Services;
@@ -20,7 +19,7 @@ namespace DotFoundry.Tests;
 
 /// <summary>
 /// The Oidc identity mode: any OpenID Connect provider configured in <c>DotFoundry:Identity:Oidc</c>, with shadow users
-/// shared with the Hub (<see cref="ExternalUsers"/>), local organizations or optionally by claim, and no licenses.
+/// (<see cref="ExternalUsers"/>), local organizations or optionally by claim.
 /// </summary>
 public class OidcIdentityTests
 {
@@ -30,15 +29,10 @@ public class OidcIdentityTests
         var local = new PlatformIdentityOptions();
         Assert.False(local.ExternalSignIn);
         Assert.False(local.ExternalOrganizations);
-        Assert.False(local.ExternalSeats);
-
-        var hub = new PlatformIdentityOptions { Mode = IdentityMode.Hub };
-        Assert.True(hub.ExternalSignIn && hub.ExternalOrganizations && hub.ExternalSeats);
 
         var oidc = new PlatformIdentityOptions { Mode = IdentityMode.Oidc };
         Assert.True(oidc.ExternalSignIn);
         Assert.False(oidc.ExternalOrganizations);
-        Assert.False(oidc.ExternalSeats);
         Assert.Equal(OidcIdentityOptions.DefaultDisplayName, oidc.ProviderName);
         oidc.Oidc.Claims.Organizations = "groups";
         oidc.Oidc.DisplayName = "Keycloak";
@@ -127,7 +121,6 @@ public class OidcIdentityTests
         Assert.Null((await oidc.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None)).AuthorizationEndpoint);
 
         Assert.Equal(typeof(OrganizationEnvironmentMembership), Assert.Single(builder.Services, d => d.ServiceType == typeof(IEnvironmentMembership)).ImplementationType);
-        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(ISeatLicenses) && d.ImplementationType == typeof(ClaimSeatLicenses));
         Assert.True(provider.GetRequiredService<PlatformIdentityOptions>().ExternalSignIn);
     }
 
@@ -182,7 +175,7 @@ public class ExternalUsersTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         var contosoId = Guid.NewGuid();
         await sp.GetRequiredService<ControlPlaneService>().SaveCustomerAsync("contoso", "Contoso", null, externalOrganizationId: contosoId, setExternalOrganization: true);
         await sp.GetRequiredService<ControlPlaneService>().SaveCustomerAsync("northwind", "Northwind", null);
-        provider.GetRequiredService<LicensingState>().InvalidateCustomers();
+        provider.GetRequiredService<CustomerDirectory>().Invalidate();
         var users = sp.GetRequiredService<UserService>();
         var external = sp.GetRequiredService<ExternalUsers>();
         var members = provider.GetRequiredService<OrganizationMembers>();

@@ -32,18 +32,10 @@ public class AppUser : IdentityUser<Guid>
     public string? TimeZone { get; set; }
 
     /// <summary>
-    /// With external identity, the person's <c>sub</c> at the provider (the Hub): this user is their shadow, with local
+    /// With external identity, the person's <c>sub</c> at the provider: this user is their shadow, with local
     /// roles and permission sets. Null for a local user. Unique.
     /// </summary>
     public string? ExternalSubject { get; set; }
-
-    /// <summary>The person's organizations at the provider, as <c>id|role</c>; refreshed on every sign-in.</summary>
-    public List<string> ExternalOrganizations { get; set; } = [];
-
-    /// <summary>
-    /// The seats the person holds, as <c>organization|product</c>; refreshed on sign-in and by provider notifications.
-    /// </summary>
-    public List<string> ExternalLicenses { get; set; } = [];
 }
 
 /// <summary>Role: groups permission sets and is assigned to users and M2M clients.</summary>

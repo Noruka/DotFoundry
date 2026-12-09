@@ -123,7 +123,7 @@ public static class SecurityEndpoints
     public const string LoginPrompt = "login";
 
     /// <summary>
-    /// Signs out of the web app and the identity server. With an external provider (the Hub or Oidc mode) also of the
+    /// Signs out of the web app and the identity server. With an external provider (Oidc mode) also of the
     /// provider, which signs out every account saved in the browser and returns to the sign-in screen.
     /// </summary>
     private static async Task<IResult> SignOutAsync(HttpContext http, string? ticket, LoginTickets tickets, SignInManager<AppUser> signIn, PlatformIdentityOptions identity)

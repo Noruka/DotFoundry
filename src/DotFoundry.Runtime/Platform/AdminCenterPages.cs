@@ -32,7 +32,7 @@ public class PlatformCustomer : TableEntity
     [Field("members"), Caption("Members")]
     public int Members { get; set; }
 
-    /// <summary>The customer's organization in the license checker (Dynasoft Hub); its members can enter its environments.</summary>
+    /// <summary>The organization's id at the identity provider (Oidc mode with an organizations claim).</summary>
     [Field("external_organization_id"), Caption("External organization")]
     public Guid? ExternalOrganizationId { get; set; }
 
@@ -113,20 +113,6 @@ public class PlatformEnvironment : TableEntity
     [TableRelation(typeof(PlatformTimeZone), DisplayField = nameof(PlatformTimeZone.Name))]
     public string? TimeZone { get; set; }
 
-    /// <summary>Status of the platform's base license at the last check.</summary>
-    [MaxLength(30), Field("license_status"), Caption("License")]
-    public string? LicenseStatus { get; set; }
-
-    [Field("license_checked_at"), Caption("Licenses checked")]
-    public DateTimeOffset? LicenseCheckedAt { get; set; }
-
-    /// <summary>Without a base license, the environment is deleted on this date unless it is renewed.</summary>
-    [Field("license_grace_until"), Caption("Deleted on")]
-    public DateTimeOffset? LicenseGraceUntil { get; set; }
-
-    [Field("license_error"), Caption("License check error")]
-    public string? LicenseError { get; set; }
-
     /// <summary>Where it runs: in the main instance or in its own container.</summary>
     [Field("hosting"), Caption("Hosting")]
     public EnvironmentHosting Hosting { get; set; }
@@ -194,9 +180,9 @@ public class PlatformCustomerCard : CardPage<PlatformCustomer>
             g.Field(c => c.Name);
             g.Field(c => c.ContactEmail).Control(FieldControl.Email);
         });
-        card.Group("Licensing", g =>
+        card.Group("Access", g =>
         {
-            g.Field(c => c.ExternalOrganizationId).Help("The organization in the licensing service (Dynasoft Hub). Its members can sign in to its environments. Only platform staff change it.");
+            g.Field(c => c.ExternalOrganizationId).Help("The organization's id at the identity provider, when people's organizations come from it. Only platform staff change it.");
             g.Field(c => c.Blocked).Help("Nobody but platform staff can work in the environments of a blocked organization. Only platform staff change it.");
         });
         card.Group("Plan and usage", g =>
@@ -237,10 +223,6 @@ public class PlatformEnvironmentList : ListPage<PlatformEnvironment>
     [PageAction("Copy", Icon = "copy", Promoted = true, Enabled = nameof(IsActive),
         Tooltip = "A new environment with all the data, companies and installed extensions of this one, like copying production to a sandbox.")]
     public void Copy(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context) => PlatformEnvironmentActions.Copy(environment, context);
-
-    [PageAction("Check licenses now", Icon = "badge-check", Enabled = nameof(IsActive), Tooltip = "Ask the licensing service again for the licenses of this environment.")]
-    public Task CheckLicenses(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, Licensing.LicenseHeartbeat heartbeat, CancellationToken cancellationToken)
-        => PlatformEnvironmentActions.CheckLicensesAsync(environment, context, heartbeat, cancellationToken);
 
     [PageAction("Organizations", Icon = "building-2", Area = ActionArea.Related)]
     public void Customers(ActionContext<PlatformEnvironment> context) => context.Open<PlatformCustomerList>();
@@ -303,20 +285,8 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
             g.Visible(e => e.TiersAvailable);
             g.Field(e => e.TierCode).Help("Its size: database connections, parallel jobs and, in a container, CPU and memory. A container takes a new size when it restarts, right after the change.");
         });
-        card.Group("Licensing", g =>
-        {
-            g.Visible(e => e.DatabaseName.Length > 0 && e.LicenseCheckedAt != null || e.LicenseError != null);
-            g.Field(e => e.LicenseStatus);
-            g.Field(e => e.LicenseCheckedAt);
-            g.Field(e => e.LicenseGraceUntil).Help("Without a valid base license the environment is kept for a grace period and then deleted.");
-            g.Field(e => e.LicenseError);
-        });
         card.RefreshWhile(PlatformEnvironment.InProgress);
     }
-
-    [PageAction("Check licenses now", Icon = "badge-check", Enabled = nameof(IsActive), Tooltip = "Ask the licensing service again for the licenses of this environment.")]
-    public Task CheckLicenses(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, Licensing.LicenseHeartbeat heartbeat, CancellationToken cancellationToken)
-        => PlatformEnvironmentActions.CheckLicensesAsync(environment, context, heartbeat, cancellationToken);
 
     [PageAction("Open", Icon = "log-in", Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]
     public void Open(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context) => PlatformEnvironmentActions.Open(environment, context);
@@ -360,8 +330,6 @@ internal static class PlatformEnvironmentColumns
         list.Column(e => e.Companies).Width(110);
         list.Column(e => e.CopiedFrom).Width(160);
         list.Column(e => e.ReadyAt).Width(170);
-        list.Column(e => e.LicenseStatus).Width(130);
-        list.Column(e => e.LicenseGraceUntil).Width(170);
         list.Column(e => e.Hosting).Width(130);
         list.Column(e => e.TierCode).Width(130);
     }
@@ -369,17 +337,6 @@ internal static class PlatformEnvironmentColumns
 
 internal static class PlatformEnvironmentActions
 {
-    /// <summary>Checks the environment's licenses right away and reports the result.</summary>
-    public static async Task CheckLicensesAsync(PlatformEnvironment environment, ActionContext context, Licensing.LicenseHeartbeat heartbeat, CancellationToken cancellationToken)
-    {
-        if (!heartbeat.IsEnabled)
-            throw new PlatformException(T("No licensing service is configured in this installation."));
-        var snapshot = await heartbeat.CheckAsync(environment.Name, cancellationToken);
-        if (snapshot.LastError is { } error)
-            throw new PlatformException(T("The licensing service did not answer: {0}", error));
-        context.Message(T("Licenses checked: {0} product(s).", snapshot.Products.Count));
-    }
-
     /// <summary>Queues the move; only platform staff move environments (DF0445).</summary>
     public static async Task MoveAsync(PlatformEnvironment environment, EnvironmentHosting target, ActionContext context, ControlPlaneService control, IAdminCenterAccess access,
         CancellationToken cancellationToken)
@@ -492,8 +449,8 @@ public sealed class PlatformCustomerSource(ControlPlaneService control, IAdminCe
 /// deleting enqueues dropping its database; an existing one only changes its time zone. An owner only sees and manages
 /// those of their organizations and cannot delete a production environment (the only irreversible operation).
 /// </summary>
-public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdminCenterAccess access, ICurrentUser user, Licensing.LicensingState licensing,
-    Licensing.LicensingOptions licensingOptions, TimeProvider time, EnvironmentRegistry? registry = null, Hosting.HostingOptions? hosting = null,
+public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdminCenterAccess access, ICurrentUser user,
+    EnvironmentRegistry? registry = null, Hosting.HostingOptions? hosting = null,
     Hosting.ContainerEnvironments? containers = null, Quotas.QuotaOptions? quotas = null)
     : TableSource<PlatformEnvironment>
 {
@@ -509,7 +466,7 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
         return [.. (await control.ListEnvironmentsAsync(cancellationToken))
             .Where(e => scope.Covers(e.Environment.CustomerCode))
             .Where(e => !query.TryGet<string>(nameof(PlatformEnvironment.CustomerCode), out var customer) || e.Environment.CustomerCode == customer)
-            .Select(e => WithHosting(WithLoadState(WithLicense(Row(e.Environment, e.Companies)))))];
+            .Select(e => WithHosting(WithLoadState(Row(e.Environment, e.Companies))))];
     }
 
     /// <summary>Whether containers can be started here and, for a container environment, whether it is running.</summary>
@@ -581,19 +538,6 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
         if (!string.Equals(current.TierCode, string.IsNullOrWhiteSpace(row.TierCode) ? null : row.TierCode.Trim(), StringComparison.OrdinalIgnoreCase) || current.AlwaysOn != row.AlwaysOn)
             await control.SetSizeAsync(row.Name, row.TierCode, row.AlwaysOn, Scope.IsStaff, cancellationToken);
         return (await ReadAsync(TableSourceQuery.All, cancellationToken)).First(e => e.Name == row.Name);
-    }
-
-    /// <summary>The base license status and grace period, if there is a license checker.</summary>
-    private PlatformEnvironment WithLicense(PlatformEnvironment row)
-    {
-        if (!licensing.Enabled || row.State != EnvironmentState.Active) return row;
-        var snapshot = licensing.License(row.Name);
-        row.LicenseCheckedAt = snapshot.CheckedAt;
-        row.LicenseError = snapshot.LastError;
-        row.LicenseGraceUntil = snapshot.GraceUntil;
-        if (!string.IsNullOrWhiteSpace(licensingOptions.BaseProduct) && snapshot.CheckedAt is not null)
-            row.LicenseStatus = snapshot.StatusOf(licensingOptions.BaseProduct, time.GetUtcNow()).ToString();
-        return row;
     }
 
     public override async Task DeleteAsync(PlatformEnvironment row, CancellationToken cancellationToken)

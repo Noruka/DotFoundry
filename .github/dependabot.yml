@@ -30,8 +30,6 @@ updates:
       # PDFsharp and MigraDoc 6.5+ are AGPL; stay on 6.2.x (see THIRD-PARTY-NOTICES.md).
       - dependency-name: 'PDFsharp*'
         versions: ['>= 6.3.0']
-      # Vendored in packages/hub; updated by hand.
-      - dependency-name: 'Dynasoft.Hub.Sdk.*'
       # The platform targets .NET 10 and PostgreSQL 18: a new major of the framework packages (.NET 11) or of the
       # EF Core provider is a planned upgrade, not a weekly bump.
       - dependency-name: 'Microsoft.*'

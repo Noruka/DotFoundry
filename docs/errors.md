@@ -143,7 +143,7 @@ Each development takes the next free range of ten:
 | `DF0300`–`DF0309` | Extension test kit (2026-11-13, item 5.3 of the review): `DotFoundry.Testing` errors, below |
 | `DF0310`–`DF0319` | Reserved for the threads of the base system review (`$batch` API and webhooks) |
 | `DF0320`–`DF0329` | Totals, personalization, preview, charts by period and embedded pages (2026-11-13) |
-| `DF0330`–`DF0339` | Licensing and Dynasoft Hub (2026-11-24): runtime errors, below |
+| `DF0330`–`DF0339` | Organization membership: runtime errors, below |
 | `DF0340`–`DF0349` | `dotnet dotfoundry new` wizard (2026-11-25): tool errors, below |
 | `DF0350`–`DF0359` | Admin center (2026-11-26): runtime errors, below |
 | `DF0360`–`DF0369` | Identity with any OpenID Connect provider (`Oidc` mode, 2026-11-26): runtime errors, below; `DF0365`–`DF0369` reserved |
@@ -177,22 +177,15 @@ missing. The constants are in `src/DotFoundry.Testing/DotFoundryTestException.cs
 | `DF0308` | `ActionOptionsMissing` | The action asks for options (its dialog) and the test did not fill them in |
 | `DF0309` | `RecordNotFound` | The row does not exist for the session (another company, filtered) or no row in the list meets the `Select` condition |
 
-## Licensing (`DF0330`–`DF0339`)
+## Organization membership (`DF0330`–`DF0339`)
 
-They are not produced by the compiler: they appear in the message of a denied permission (`PermissionDeniedException`)
-and in the log of the license check ([Licensing and Dynasoft Hub](licensing.md)). The constants are in
-`src/DotFoundry.Runtime/Licensing/LicensingErrors.cs` (`LicensingErrors`).
+Not produced by the compiler: it appears in the message of a denied permission (`PermissionDeniedException`). The
+constant is in `src/DotFoundry.Runtime/Environments/EnvironmentMembership.cs` (`MembershipErrors`).
 
 | Code | Constant | When it fires |
 | --- | --- | --- |
-| `DF0330` | `NotMember` | With external identity, the person is not a member of the organization of the environment's customer (or the customer is blocked): they can do nothing in it |
-| `DF0331` | `NotLicensed` | The extension has no usable license in the environment (pending, expired, blocked or unlicensed): its data can be read but not changed and its actions do not run |
-| `DF0332` | `CheckRejected` | The licensor rejected the check of an environment (not a transient failure); the environment keeps the last valid response |
-| `DF0333` | `ForeignToken` | A Hub token in the API without an organization or from an organization that is not a platform customer |
-| `DF0334` | `NoSeat` | The extension plan is sold per seat and the person does not hold one |
-| `DF0335` | `Offline` | More days than allowed (`OfflineDays`, 15) passed without a successful check: the extension becomes read-only |
-| `DF0336` | `Grace` | The environment entered its grace period without a base license; it is deleted at the end if not renewed |
-| `DF0337` | `UsageEventType` | A usage event (`IUsageEvents`) with a badly written type (lowercase letters, digits, `.`, `_` and `-`) or without the license product of an extension in the environment in front (`helpdesk.ticket.escalated`) |
+| `DF0330` | `NotMember` | The person is not a member of the organization of the environment's customer (or the organization is blocked): they can do nothing in it |
+| `DF0331`–`DF0337` | — | Retired with extension licensing; not reused |
 
 ## Admin center (`DF0350`–`DF0359`)
 
@@ -206,7 +199,7 @@ They are not produced by the compiler: they appear in the message of a denied pe
 | `DF0351` | `NotYourOrganization` | The organization does not belong to whoever acts, or the operation is for platform staff only (creating or deleting organizations, roles and shared sets) |
 | `DF0352` | `StaffOnlyBySuper` | A technician tries to change or delete a super administrator or another technician |
 | `DF0353` | `LastOwner` | Removing, demoting or deleting the person would leave the organization without an owner |
-| `DF0354` | `ManagedByProvider` | With external organizations (Hub mode, or Oidc mode with `Claims:Organizations`), people and their organizations (members, names, blocks, sign-ups) are changed in the identity provider. Formerly `ManagedByHub` |
+| `DF0354` | `ManagedByProvider` | With external organizations (Oidc mode with `Claims:Organizations`), people and their organizations (members, names, blocks, sign-ups) are changed in the identity provider. Formerly `ManagedByHub` |
 | `DF0355` | `ProductionDelete` | An owner tries to delete a production environment |
 | `DF0356` | `PlatformRole` | An attempt to assign a platform role (`Administrator`, `Technician`, `Anonymous`) in an organization or an environment |
 | `DF0357` | `ClientEnvironment` | An API client of one organization requests an environment of another (403), or is given one that is not from its own |
@@ -223,7 +216,7 @@ The constants are in `src/DotFoundry.Security/Services/ExternalUsers.cs` (`Ident
 | `DF0361` | `ProviderUnavailable` | The provider configuration could not be read, the code exchange failed, or the `id_token` could not be validated |
 | `DF0362` | `UserNotAllowed` | With `NewUsers=Existing` there is no user with that email, the email domain is not in `AllowedEmailDomains`, or the user is blocked |
 | `DF0363` | `SubjectConflict` | The email is already linked to another identity (another `sub`), a user with that email exists but the provider does not consider it verified, or the token carries no identifier or email |
-| `DF0364` | `ExternalPasswords` | An attempt to set a local password with external sign-in (Hub or Oidc) |
+| `DF0364` | `ExternalPasswords` | An attempt to set a local password with external sign-in (Oidc) |
 | `DF0365`–`DF0369` | — | Reserved |
 
 ## Extension wizard (`DF0340`–`DF0349`)

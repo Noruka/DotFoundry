@@ -78,11 +78,8 @@ public class TenantEnvironment : TableEntity
     [Field("ready_at"), Caption("Ready")]
     public DateTimeOffset? ReadyAt { get; set; }
 
-    /// <summary>
-    /// Without a platform base license, the environment is kept until this date (30-day grace period) and then
-    /// deleted. Null: licensed, or licensing is not used.
-    /// </summary>
-    [Field("license_grace_until"), Caption("Grace period until")]
+    /// <summary>Declared removed so the schema synchronizer drops the column where it still exists.</summary>
+    [Field("license_grace_until"), Caption("Grace period until"), Obsoleted(ObsoleteState.Removed, "Extension licensing was removed.")]
     public DateTimeOffset? LicenseGraceUntil { get; set; }
 
     /// <summary>

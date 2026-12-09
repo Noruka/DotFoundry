@@ -69,7 +69,7 @@ public static class AdminCenterErrors
     public const string LastOwner = "DF0353";
 
     /// <summary>
-    /// With external organizations (the Hub, or Oidc with the organizations claim), members and people are managed in the
+    /// With external organizations (Oidc with the organizations claim), members and people are managed in the
     /// identity provider.
     /// </summary>
     public const string ManagedByProvider = "DF0354";

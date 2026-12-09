@@ -26,8 +26,6 @@ packages and the `dotnet netforge` command). The `DotFoundry.*` packages were fr
 - The extension wizard is the `DotFoundry.Tool` tool, with the `dotnet dotfoundry new` command, and the template
   is `dotfoundry-extension`. `dotnet foundry` was dropped because "Foundry" is already used by other products and packages.
 - The default theme is *Ember* (in English, like the rest of the names) with the Inter font.
-- The Hub event type `netplatform.environment` and the "NetPlatform Environment" template, which live
-  in the Hub, are kept.
 
 ## Ideas that guide the design
 
@@ -87,7 +85,6 @@ graph TD
 | `DotFoundry.ControlPlane` | Control plane model (`customer`, `environment`, `dotfoundry_control` schema), declared as one more extension. | — |
 | `DotFoundry.Runtime` | Platform registration (`AddDotFoundryPlatform`), `UnitOfWorkScope`, `TableService`, actions, events, extensions (catalog, packages, validation, loading), environments and companies, Role Centers, diagrams, files (`Storage`), OData API (`Api`), reports (`Reports`: dataset reading, inbox, job), Hangfire. | Hangfire (PostgreSQL), AWSSDK.S3, Microsoft.OData.Core and .Edm |
 | `DotFoundry.Security` | Identity, OpenIddict, permission sets and roles, the real `IPermissions` and `ICurrentUser`. It is also the `dotfoundry.security` system extension (its screens are pages declared over virtual tables, loaded in every environment by `PlatformOptions.SystemExtensions`). See [security](security.md). | Identity EF Core, OpenIddict |
-| `DotFoundry.Hub` | Optional integration with Dynasoft Hub (2026-11-24): licenser, sign-in with shadow users, Hub tokens in the API, notifications and usage events. It is the only project that references the `Dynasoft.Hub.Sdk.*` SDK; the host builds it unless `-p:DotFoundryHub=false` is passed and it only acts with `DotFoundry__Identity__Mode=Hub`. See [licensing](licensing.md). | Dynasoft Hub SDK (`packages/hub`) |
 | `DotFoundry.Reporting` | Report engines (`IReportRenderer`): PDF with MigraDoc and the embedded Inter font, Excel with ClosedXML; `AddDotFoundryReporting()`. Separate so that the runtime does not depend on them. See [reports](reports.md). | PDFsharp-MigraDoc 6.2.4 (6.5 moved to AGPL), ClosedXML |
 | `DotFoundry.Testing` | Test kit for extensions (`DotFoundry.Testing` NuGet package): environment with PostgreSQL, sessions with a user and permissions, UI-less pages over `CardSession`, actions, jobs and events, `DotFoundryAssert` for the model and the package, codes `DF0300`–`DF0309`. See [extension testing](extension-testing.md). | xunit.v3.extensibility.core, xunit.v3.assert |
 | `DotFoundry.UI` | Razor library: shell, routes, `PageHost`, list, card, diagrams, Role Center, system screens. See [UI](ui.md). | Blazor Blueprint 4.1, Z.Blazor.Diagrams |
@@ -138,7 +135,7 @@ On startup, the hosted services, in this order:
   above, plus `UseDotFoundryEnvironmentGateway` before the environment address, which forwards container environments
   with YARP) or an environment's container (`DotFoundry__Hosting__Environment`), which loads only that environment, keeps
   its Hangfire jobs in its database and skips what belongs to the main instance (default environment, security
-  migrations, licensing and quota jobs).
+  migrations, quota jobs).
 
 ## Path of a request
 

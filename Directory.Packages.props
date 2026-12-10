@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <AspireVersion>17.0.1</AspireVersion>
-    <AspNetCoreVersion>10.0.15</AspNetCoreVersion>
-    <EfCoreVersion>10.0.15</EfCoreVersion>
+    <AspNetCoreVersion>10.0.16</AspNetCoreVersion>
+    <EfCoreVersion>10.0.16</EfCoreVersion>
     <NpgsqlEfVersion>10.0.4</NpgsqlEfVersion>
   </PropertyGroup>
   <ItemGroup>
@@ -29,9 +29,9 @@
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
     <!-- Data Protection (via OpenIddict) pulls in a version with security advisories (GHSA-7hqp-7c5m-4vq6 and others); pin a fixed one. -->
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.16" />
     <!-- PDFsharp 6.2 pulls in 8.0.1 (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx). -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <!-- Background work -->
     <!-- Cronos (MIT): cron expressions of job queue entries. -->
     <PackageVersion Include="Cronos" Version="0.13.0" />
@@ -41,20 +41,20 @@
     <!-- Hangfire pulls in a vulnerable version; pin a safe one. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <!-- Extension galleries: NuGet versions and frameworks to pick the compatible version. The platform speaks the v3 protocol itself with HttpClient. -->
-    <PackageVersion Include="NuGet.Versioning" Version="8.0.0" />
-    <PackageVersion Include="NuGet.Frameworks" Version="8.0.0" />
+    <PackageVersion Include="NuGet.Versioning" Version="8.0.1" />
+    <PackageVersion Include="NuGet.Frameworks" Version="8.0.1" />
     <!-- Instruments extension packages for session debugging. -->
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <!-- S3-compatible file storage: AWS S3, MinIO, Cloudflare R2, Backblaze B2... -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.3.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.1" />
     <!-- OData v4: EDM model, $metadata and parsing of $filter/$orderby/$select/$expand for API pages -->
-    <PackageVersion Include="Microsoft.OData.Core" Version="8.4.4" />
-    <PackageVersion Include="Microsoft.OData.Edm" Version="8.4.4" />
+    <PackageVersion Include="Microsoft.OData.Core" Version="8.5.0" />
+    <PackageVersion Include="Microsoft.OData.Edm" Version="8.5.0" />
     <!-- Reports, with no paid libraries: ClosedXML (MIT) for Excel, PDFsharp-MigraDoc (MIT) for PDF.
          MigraDoc stays on 6.2.x: from 6.5.0 the license is AGPL-3.0. PdfPig (Apache-2.0) only in tests, to read the PDF. -->
     <!-- Outgoing email: SMTP with MailKit (MIT) and HTML sanitizing with HtmlSanitizer (MIT). -->
-    <PackageVersion Include="MailKit" Version="5.0.0" />
-    <PackageVersion Include="HtmlSanitizer" Version="11.0.75" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
+    <PackageVersion Include="HtmlSanitizer" Version="11.0.88" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
@@ -64,21 +64,21 @@
     <PackageVersion Include="BlazorBlueprint.Components" Version="4.2.0" />
     <!-- Diagrams: Blueprint has none; Z.Blazor.Diagrams (MIT) provides the canvas and Blueprint renders the nodes. -->
     <PackageVersion Include="Z.Blazor.Diagrams" Version="3.0.5" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <!-- Analyzer -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
     <!-- Tests -->
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- The test kit (DotFoundry.Testing) only uses the xUnit v3 contract: fixtures (IAsyncLifetime) and Assert.Skip. -->
-    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.3" />
-    <PackageVersion Include="xunit.v3.assert" Version="4.0.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
+    <PackageVersion Include="xunit.v3.assert" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
   </ItemGroup>
 </Project>

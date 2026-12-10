@@ -266,11 +266,11 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
         {
             // Assigned by the platform: hidden until the environment exists.
             g.Visible(e => e.DatabaseName.Length > 0);
-            g.Field(e => e.State).Control(FieldControl.Badge);
-            g.Field(e => e.StatusMessage);
-            g.Field(e => e.DatabaseName);
-            g.Field(e => e.Companies);
-            g.Field(e => e.ReadyAt);
+            g.Field(e => e.State).Control(FieldControl.Badge).ReadOnly();
+            g.Field(e => e.StatusMessage).ReadOnly();
+            g.Field(e => e.DatabaseName).ReadOnly();
+            g.Field(e => e.Companies).ReadOnly();
+            g.Field(e => e.ReadyAt).ReadOnly();
         });
         card.Group("Hosting", g =>
         {

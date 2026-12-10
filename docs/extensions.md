@@ -1105,7 +1105,9 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
   rules look at the **saved** row, and `TableService.SaveAsync(page, row, version)` checks them again on the
   server: a change to a locked field is a `FieldValidationException`; to a locked row, a `PlatformException`
   with the page's message. They are page rules: to prevent a change wherever it comes from, the table still
-  has `OnModify`/`OnValidate`.
+  has `OnModify`/`OnValidate`. A card the user cannot save (no Modify permission on the table, or a source without
+  `ModifyAsync`) shows every field read-only, and so does a field that the source fills in and ignores on save: mark it
+  `.ReadOnly()` so it does not look editable.
 - **Actions**: `[PageAction(Enabled = nameof(M), Visible = nameof(M))]` with `public bool M()` or `public bool M(T record)` in the
   same class. With `bool M()` it is a page boolean, without a row, and works on any action:
   for example, a state field of the class or a query. With `bool M(T record)` it is evaluated on the row, which in a

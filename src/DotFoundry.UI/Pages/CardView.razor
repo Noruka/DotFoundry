@@ -396,7 +396,7 @@ else
         var field = Page.Field(item.Property);
         var wide = group.Columns == 2 && (item.FullWidth || FieldControls.IsWide(FieldControls.Resolve(field, item)));
         <FieldEditor @key="field.Key" Entity="_entity!" Field="field" Layout="item"
-                     ReadOnly="@(item.ReadOnly || field.IsVariable || field.AutoIncrement || (field.IsKey && !IsNew && !_card.CanRename) || !Editable(item))"
+                     ReadOnly="@(!_card.CanSave || item.ReadOnly || field.IsVariable || field.AutoIncrement || (field.IsKey && !IsNew && !_card.CanRename) || !Editable(item))"
                      Error="@_errors.GetValueOrDefault(field.Key)"
                      Changing="Changing" Validated="@(error => Validated(field, error))"
                      Assist="@(item.AssistEdit is null ? null : () => AssistAsync(item))"

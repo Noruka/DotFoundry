@@ -14,6 +14,8 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- Data Protection (via OpenIddict) pulls a version with security advisories; pin the fixed one. -->
     <PackageReference Include="System.Security.Cryptography.Xml" />
+    <!-- Blazor Blueprint pulls a version with a security advisory; pin the fixed one. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
     <!-- Reads the text of report PDFs. -->
     <PackageReference Include="PdfPig" />
   </ItemGroup>

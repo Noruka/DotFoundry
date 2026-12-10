@@ -14,9 +14,10 @@ updates:
         patterns: ['Microsoft.AspNetCore.*', 'Microsoft.EntityFrameworkCore*', 'Microsoft.Extensions.*', 'Npgsql*']
       opentelemetry:
         patterns: ['OpenTelemetry*']
-      # The pinned System.Security.Cryptography.* packages have to follow what OpenIddict requires (NU1605 otherwise).
+      # The pinned System.Security.Cryptography.* and Microsoft.Bcl.Cryptography packages have to follow what OpenIddict
+      # requires (NU1605 otherwise).
       openiddict:
-        patterns: ['OpenIddict*', 'System.Security.Cryptography.*']
+        patterns: ['OpenIddict*', 'System.Security.Cryptography.*', 'Microsoft.Bcl.Cryptography']
       test-tools:
         patterns: ['xunit*', 'Microsoft.NET.Test.Sdk', 'Microsoft.Testing.*', 'coverlet*']
       # Families whose packages pin each other exactly: updated one by one they fail restore with NU1605.

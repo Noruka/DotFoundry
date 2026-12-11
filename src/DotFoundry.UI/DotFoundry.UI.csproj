@@ -9,6 +9,7 @@
     <PackageReference Include="Hangfire.PostgreSql" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Microsoft.OData.Core" />
     <PackageReference Include="NuGet.Frameworks" />
     <PackageReference Include="NuGet.Versioning" />
     <SupportedPlatform Include="browser" />

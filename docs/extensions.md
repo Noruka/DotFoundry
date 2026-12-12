@@ -461,7 +461,7 @@ built locally (before publishing a version):
 for p in Sdk Metadata Data ControlPlane Runtime Security Testing; do
   dotnet pack src/DotFoundry.$p -c Release -o ./nupkgs              # the SDK and the test kit (and what it brings)
 done
-dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # the wizard (DotFoundry.Tool.0.1.1.nupkg)
+dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # the wizard (DotFoundry.Tool.0.1.2.nupkg)
 dotnet tool install -g DotFoundry.Tool --add-source ./nupkgs      # or without -g, in a dotnet-tools.json in the repository
 dotnet dotfoundry new                                             # asks for everything
 ```
@@ -502,8 +502,8 @@ To create from the `dotnet new` template without the wizard (the same details ar
 `--publisher`, `--extensionVersion`, `--description`, `--sample`, `--tests`, `--dotfoundryVersion`):
 
 ```bash
-dotnet pack templates -c Release -o ./nupkgs                    # the template (DotFoundry.Templates.0.1.1.nupkg)
-dotnet new install ./nupkgs/DotFoundry.Templates.0.1.1.nupkg
+dotnet pack templates -c Release -o ./nupkgs                    # the template (DotFoundry.Templates.0.1.2.nupkg)
+dotnet new install ./nupkgs/DotFoundry.Templates.0.1.2.nupkg
 dotnet new dotfoundry-extension -n Acme.Sales                       # tables, lists, cards and their test project
 cd Acme.Sales && dotnet new nugetconfig && dotnet nuget add source ../nupkgs -n local
 ```

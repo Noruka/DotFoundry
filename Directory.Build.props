@@ -9,7 +9,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Shared version of the platform packages (DotFoundry.Sdk, the runtime and the test kit): they ship together. -->
-    <DotFoundryVersion>0.1.1</DotFoundryVersion>
+    <DotFoundryVersion>0.1.2</DotFoundryVersion>
     <!-- Only projects that set IsPackable are packed: the platform packages, the tools, the template and the sample
          extensions. The host, the UI and the tests are not packages. -->
     <IsPackable>false</IsPackable>

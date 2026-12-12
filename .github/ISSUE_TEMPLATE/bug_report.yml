@@ -29,7 +29,7 @@ body:
     attributes:
       label: DotFoundry version
       description: Package version (DotFoundry.Sdk) or commit of the instance.
-      placeholder: 0.1.1
+      placeholder: 0.1.2
     validations:
       required: true
   - type: dropdown

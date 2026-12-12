@@ -95,7 +95,7 @@ declaraciones se rechazan y los bloques `@theme` se saltan, así que la hoja sol
 
 El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoundry»). En el shell de la aplicación
 (`MainLayout`, usuarios con sesión) le sigue la versión de la plataforma (la de `DotFoundry.Sdk`, `DotFoundryVersion`, p. ej.
-«Hecho con DotFoundry 0.1.1»); las plantillas de inicio de sesión y públicas no la muestran, para que un visitante anónimo
+«Hecho con DotFoundry 0.1.2»); las plantillas de inicio de sesión y públicas no la muestran, para que un visitante anónimo
 no conozca la versión exacta.
 
 ## Shell

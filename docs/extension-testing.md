@@ -19,7 +19,7 @@ The template creates the test project next to the extension (`dotnet dotfoundry 
 `dotnet new dotfoundry-extension -n Acme.Sales`; with `--tests false` it does not create it). By hand, it is an xUnit v3 project that references `DotFoundry.Testing` and the extension:
 
 ```xml
-<PackageReference Include="DotFoundry.Testing" Version="0.1.1" />
+<PackageReference Include="DotFoundry.Testing" Version="0.1.2" />
 <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
 <PackageReference Include="xunit.v3" Version="4.0.1" />
 <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />

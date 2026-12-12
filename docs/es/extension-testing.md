@@ -19,7 +19,7 @@ La plantilla crea el proyecto de pruebas junto a la extensión (`dotnet dotfound
 `dotnet new dotfoundry-extension -n Acme.Sales`; con `--tests false` no lo crea). A mano, es un proyecto de xUnit v3 que referencia `DotFoundry.Testing` y la extensión:
 
 ```xml
-<PackageReference Include="DotFoundry.Testing" Version="0.1.1" />
+<PackageReference Include="DotFoundry.Testing" Version="0.1.2" />
 <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
 <PackageReference Include="xunit.v3" Version="4.0.1" />
 <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />

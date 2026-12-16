@@ -302,7 +302,7 @@ En la lista de equipos, retirar los seleccionados tras una confirmación:
 
 ```csharp
 // Pages/EquipmentList.Page.cs (dentro de la clase)
-[PageAction("Retire", Icon = "archive", Promoted = true, Confirm = "Retire {count} item(s)?")]
+[PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]
 public void Retire(IQueryable<Equipment> selected)
 {
     foreach (var equipment in selected)
@@ -314,7 +314,7 @@ En la lista de alquileres, marcar la selección como devuelta y decir al usuario
 
 ```csharp
 // Pages/RentalList.Page.cs (dentro de la clase)
-[PageAction("Mark as returned", Icon = "check", Promoted = true)]
+[PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]
 public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
 {
     var count = 0;
@@ -331,12 +331,13 @@ Y en la ficha del equipo, un enlace a sus alquileres, que se abren ya filtrados:
 
 ```csharp
 // Pages/EquipmentCard.Page.cs (dentro de la clase)
-[PageAction("Rentals", Icon = "calendar", Area = ActionArea.Related)]
+[PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]
 public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
     => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
 ```
 
-Los iconos son nombres de [Lucide](https://lucide.dev/icons/). Las acciones también pueden pedir datos al usuario,
+Los iconos son constantes de `Icon`, una por icono de [Lucide](https://lucide.dev/icons/), y una extensión puede añadir
+los suyos (ver [Iconos](extensions.md#iconos)). Las acciones también pueden pedir datos al usuario,
 ocultarse o deshabilitarse por fila, hacer preguntas a mitad del código y descargar archivos: ver
 [Acciones en las páginas](extensions.md#acciones-en-las-páginas) y [Diálogos y triggers de página](dialogs-triggers.md).
 

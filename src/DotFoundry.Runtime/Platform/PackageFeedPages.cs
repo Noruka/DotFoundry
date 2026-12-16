@@ -68,12 +68,12 @@ public class PlatformPackageFeedList : ListPage<PlatformPackageFeed>
         list.OrderBy(f => f.Name);
     }
 
-    [PageAction("Add nuget.org", Icon = "plus", Promoted = true,
+    [PageAction("Add nuget.org", Icon = Icon.Plus, Promoted = true,
         Tooltip = "Adds the public NuGet gallery for every environment. Only the packages tagged dotfoundry-extension that depend on DotFoundry.Sdk are offered.")]
     public Task AddNuGetOrg(ActionContext<PlatformPackageFeed> context, PackageFeedService feeds, IAdminCenterAccess access, CancellationToken cancellationToken)
         => PackageFeedActions.AddNuGetOrgAsync(context, feeds, access, cancellationToken);
 
-    [PageAction("Test connection", Icon = "plug-zap", Promoted = true, Permission = "Read", Tooltip = "Calls the feed with its credentials and tells what it answered.")]
+    [PageAction("Test connection", Icon = Icon.PlugZap, Promoted = true, Permission = "Read", Tooltip = "Calls the feed with its credentials and tells what it answered.")]
     public Task Test(PlatformPackageFeed feed, ActionContext<PlatformPackageFeed> context, PackageFeedService feeds, CancellationToken cancellationToken)
         => PackageFeedActions.TestAsync(feed, context, feeds, cancellationToken);
 }
@@ -106,11 +106,11 @@ public class PlatformPackageFeedCard : CardPage<PlatformPackageFeed>
         });
     }
 
-    [PageAction("Test connection", Icon = "plug-zap", Promoted = true, Permission = "Read", Tooltip = "Calls the feed with its credentials and tells what it answered.")]
+    [PageAction("Test connection", Icon = Icon.PlugZap, Promoted = true, Permission = "Read", Tooltip = "Calls the feed with its credentials and tells what it answered.")]
     public Task Test(PlatformPackageFeed feed, ActionContext<PlatformPackageFeed> context, PackageFeedService feeds, CancellationToken cancellationToken)
         => PackageFeedActions.TestAsync(feed, context, feeds, cancellationToken);
 
-    [PageAction("Remove credentials", Icon = "key-round", Enabled = nameof(HasCredentials), Destructive = true, Confirm = "The saved password or token is deleted. The feed is then called without credentials.")]
+    [PageAction("Remove credentials", Icon = Icon.KeyRound, Enabled = nameof(HasCredentials), Destructive = true, Confirm = "The saved password or token is deleted. The feed is then called without credentials.")]
     public Task RemoveCredentials(PlatformPackageFeed feed, ActionContext<PlatformPackageFeed> context, PackageFeedService feeds, IAdminCenterAccess access, CancellationToken cancellationToken)
         => PackageFeedActions.RemoveCredentialsAsync(feed, context, feeds, access, cancellationToken);
 

@@ -36,20 +36,20 @@ public class JobQueueEntryList : ListPage<JobQueueEntry>
         list.RefreshWhile(e => e.Status == JobQueueStatus.InProcess);
     }
 
-    [PageAction("Set Status to Ready", Icon = "play", Promoted = true, Permission = "Modify",
+    [PageAction("Set Status to Ready", Icon = Icon.Play, Promoted = true, Permission = "Modify",
         Tooltip = "Checks the selected entries and puts them in the queue, from their next run.")]
     public Task Ready(IQueryable<JobQueueEntry> selected, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
         => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.SetReadyAsync(id, cancellationToken), count => T("{0} entr(ies) set to ready.", count));
 
-    [PageAction("Set On Hold", Icon = "pause", Promoted = true, Permission = "Modify", Tooltip = "The selected entries do not run until they are set to ready again.")]
+    [PageAction("Set On Hold", Icon = Icon.Pause, Promoted = true, Permission = "Modify", Tooltip = "The selected entries do not run until they are set to ready again.")]
     public Task OnHold(IQueryable<JobQueueEntry> selected, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
         => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.SetOnHoldAsync(id, cancellationToken), count => T("{0} entr(ies) set on hold.", count));
 
-    [PageAction("Run Once Now", Icon = "zap", Permission = "Modify", Tooltip = "Runs the selected entries once, now, without changing their schedule.")]
+    [PageAction("Run Once Now", Icon = Icon.Zap, Permission = "Modify", Tooltip = "Runs the selected entries once, now, without changing their schedule.")]
     public Task RunNow(IQueryable<JobQueueEntry> selected, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
         => JobQueueActions.ForEachAsync(selected, context, services, (queue, id) => queue.RunNowAsync(id, cancellationToken), count => T("{0} entr(ies) queued to run now.", count));
 
-    [PageAction("Log Entries", Icon = "scroll-text", Area = ActionArea.Navigation, Promoted = true, Tooltip = "Every run of the entry, newest first.")]
+    [PageAction("Log Entries", Icon = Icon.ScrollText, Area = ActionArea.Navigation, Promoted = true, Tooltip = "Every run of the entry, newest first.")]
     public void Log(JobQueueEntry entry, ActionContext<JobQueueEntry> context) => JobQueueActions.Log(entry, context);
 }
 
@@ -94,20 +94,20 @@ public class JobQueueEntryCard : CardPage<JobQueueEntry>
         card.Editable(e => e.Status != JobQueueStatus.InProcess, "The entry is running; wait until it finishes.");
     }
 
-    [PageAction("Set Status to Ready", Icon = "play", Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning),
+    [PageAction("Set Status to Ready", Icon = Icon.Play, Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning),
         Tooltip = "Checks the entry and puts it in the queue, from its next run.")]
     public Task Ready(JobQueueEntry entry, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
         => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.SetReadyAsync(id, cancellationToken), T("The entry is ready."));
 
-    [PageAction("Set On Hold", Icon = "pause", Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning), Tooltip = "The entry does not run until it is set to ready again.")]
+    [PageAction("Set On Hold", Icon = Icon.Pause, Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning), Tooltip = "The entry does not run until it is set to ready again.")]
     public Task OnHold(JobQueueEntry entry, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
         => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.SetOnHoldAsync(id, cancellationToken), T("The entry is on hold."));
 
-    [PageAction("Run Once Now", Icon = "zap", Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning), Tooltip = "Runs the entry once, now, without changing its schedule.")]
+    [PageAction("Run Once Now", Icon = Icon.Zap, Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning), Tooltip = "Runs the entry once, now, without changing its schedule.")]
     public Task RunNow(JobQueueEntry entry, ActionContext<JobQueueEntry> context, IServiceProvider services, CancellationToken cancellationToken)
         => JobQueueActions.OneAsync(entry, context, services, (queue, id) => queue.RunNowAsync(id, cancellationToken), T("The entry will run in a moment."));
 
-    [PageAction("Add declared parameters", Icon = "list-plus", Permission = "Modify", Enabled = nameof(NotRunning),
+    [PageAction("Add declared parameters", Icon = Icon.ListPlus, Permission = "Modify", Enabled = nameof(NotRunning),
         Tooltip = "Adds the parameters the job declares that the entry does not have yet, empty.")]
     public void AddParameters(JobQueueEntry entry, ActionContext<JobQueueEntry> context)
     {
@@ -123,7 +123,7 @@ public class JobQueueEntryCard : CardPage<JobQueueEntry>
         context.Message(added == 0 ? T("The entry already has every parameter the job declares.") : T("{0} parameter(s) added.", added));
     }
 
-    [PageAction("Show Error", Icon = "triangle-alert", Area = ActionArea.Navigation, Enabled = nameof(HasError), Tooltip = "The last failed run, with its call stack.")]
+    [PageAction("Show Error", Icon = Icon.TriangleAlert, Area = ActionArea.Navigation, Enabled = nameof(HasError), Tooltip = "The last failed run, with its call stack.")]
     public void ShowError(JobQueueEntry entry, ActionContext<JobQueueEntry> context)
     {
         var line = context.Data.Query<JobQueueLogEntry>().Where(l => l.EntryId == entry.Id && l.Status == JobQueueLogStatus.Error)
@@ -132,7 +132,7 @@ public class JobQueueEntryCard : CardPage<JobQueueEntry>
         context.Open(typeof(JobQueueLogEntryCard), line.SystemId);
     }
 
-    [PageAction("Log Entries", Icon = "scroll-text", Area = ActionArea.Navigation, Promoted = true, Tooltip = "Every run of the entry, newest first.")]
+    [PageAction("Log Entries", Icon = Icon.ScrollText, Area = ActionArea.Navigation, Promoted = true, Tooltip = "Every run of the entry, newest first.")]
     public void Log(JobQueueEntry entry, ActionContext<JobQueueEntry> context) => JobQueueActions.Log(entry, context);
 
     public bool NotRunning(JobQueueEntry entry) => entry.Status != JobQueueStatus.InProcess;
@@ -240,7 +240,7 @@ public class JobQueueErrorsCue : CueWidget<JobQueueEntry>
 {
     protected override void Build(CueBuilder<JobQueueEntry> cue) => cue
         .Where(e => e.Status, FilterOperator.Equals, JobQueueStatus.Error)
-        .Icon("calendar-x")
+        .Icon(Icon.CalendarX)
         .Description("Set them to ready again once fixed")
         .OpensPage<JobQueueEntryList>();
 }

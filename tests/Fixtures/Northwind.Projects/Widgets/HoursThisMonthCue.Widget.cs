@@ -7,5 +7,5 @@ namespace Northwind.Projects;
 public class HoursThisMonthCue : CueWidget<TimeEntry>
 {
     protected override void Build(CueBuilder<TimeEntry> cue) => cue
-        .Where(e => e.Date, FilterOperator.DateIs, "ThisMonth").Sum(e => e.Hours).Format("N1").Icon("clock").Description("Logged").OpensPage<TimesheetList>();
+        .Where(e => e.Date, FilterOperator.DateIs, "ThisMonth").Sum(e => e.Hours).Format("N1").Icon(Icon.Clock).Description("Logged").OpensPage<TimesheetList>();
 }

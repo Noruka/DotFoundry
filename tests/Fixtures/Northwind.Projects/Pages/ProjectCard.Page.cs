@@ -40,7 +40,7 @@ public class ProjectCard : CardPage<Project>
         card.FactBox<ProjectFiguresFactBox>();
     }
 
-    [PageAction("Invoiceable amount", Icon = "receipt", Area = ActionArea.Reports)]
+    [PageAction("Invoiceable amount", Icon = Icon.Receipt, Area = ActionArea.Reports)]
     public void Invoiceable(Project project, ActionContext<Project> context)
     {
         var hours = context.Data.Query<TimeEntry>().Where(e => e.ProjectCode == project.Code && e.Billable).Sum(e => (decimal?)e.Hours) ?? 0;

@@ -167,10 +167,10 @@ public class TableInformationList : ListPage<TableInformation>
         list.OrderBy(t => t.TableName);
     }
 
-    [PageAction("Fields", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The fields of this table.")]
+    [PageAction("Fields", Icon = Icon.List, Promoted = true, Area = ActionArea.Navigation, Tooltip = "The fields of this table.")]
     public void Fields(TableInformation table, ActionContext<TableInformation> context) => MetadataActions.Fields(table, context);
 
-    [PageAction("Count records", Icon = "hash", Permission = "Read", Tooltip = "Counts the rows of this table exactly, per company.")]
+    [PageAction("Count records", Icon = Icon.Hash, Permission = "Read", Tooltip = "Counts the rows of this table exactly, per company.")]
     public Task Count(TableInformation table, ActionContext<TableInformation> context, MetadataInformationService metadata, CancellationToken cancellationToken)
         => MetadataActions.CountAsync(table, context, metadata, cancellationToken);
 }
@@ -199,7 +199,7 @@ public class TableInformationCard : CardPage<TableInformation>
         card.Part<FieldInformationPart>().Link<FieldInformation>(f => f.TableName, t => t.TableName);
     }
 
-    [PageAction("Count records", Icon = "hash", Permission = "Read", Promoted = true, Tooltip = "Counts the rows of this table exactly, per company.")]
+    [PageAction("Count records", Icon = Icon.Hash, Permission = "Read", Promoted = true, Tooltip = "Counts the rows of this table exactly, per company.")]
     public Task Count(TableInformation table, ActionContext<TableInformation> context, MetadataInformationService metadata, CancellationToken cancellationToken)
         => MetadataActions.CountAsync(table, context, metadata, cancellationToken);
 }
@@ -256,7 +256,7 @@ public class PageInformationList : ListPage<PageInformation>
         list.OrderBy(p => p.PageCaption);
     }
 
-    [PageAction("Fields", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The fields of the page's table.")]
+    [PageAction("Fields", Icon = Icon.List, Promoted = true, Area = ActionArea.Navigation, Tooltip = "The fields of the page's table.")]
     public void Fields(PageInformation page, ActionContext<PageInformation> context)
         => context.OpenFiltered<FieldInformationList>(new() { [nameof(FieldInformation.TableName)] = page.TableName });
 }

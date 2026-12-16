@@ -28,7 +28,7 @@ public class EmailAccountList : ListPage<EmailAccount>
         list.OrderBy(a => a.Code);
     }
 
-    [PageAction("Email Outbox", Icon = "send", Area = ActionArea.Navigation, Promoted = true)]
+    [PageAction("Email Outbox", Icon = Icon.Send, Area = ActionArea.Navigation, Promoted = true)]
     public void Outbox(ActionContext<EmailAccount> context) => context.Open<EmailOutboxList>();
 }
 
@@ -73,7 +73,7 @@ public class EmailAccountCard : CardPage<EmailAccount>
     }
 
     /// <summary>Sends a test email to the current user right away, bypassing the outbox, and records the result on the account.</summary>
-    [PageAction("Send test email", Icon = "mail-check", Promoted = true, Permission = "Modify",
+    [PageAction("Send test email", Icon = Icon.MailCheck, Promoted = true, Permission = "Modify",
         Tooltip = "Sends a test email to your own address now, without the outbox, and records the result.")]
     public async Task Test(EmailAccount account, ActionContext<EmailAccount> context, EmailDispatcher dispatcher, ICurrentUser user, IUserDirectory users, TimeProvider time)
     {
@@ -103,7 +103,7 @@ public class EmailAccountCard : CardPage<EmailAccount>
         context.Message(result);
     }
 
-    [PageAction("Set as default", Icon = "star", Permission = "Modify",
+    [PageAction("Set as default", Icon = Icon.Star, Permission = "Modify",
         Tooltip = "Makes this the account used when an extension does not choose one.")]
     public void SetDefault(EmailAccount account, ActionContext<EmailAccount> context)
     {
@@ -112,7 +112,7 @@ public class EmailAccountCard : CardPage<EmailAccount>
         account.IsDefault = true;
     }
 
-    [PageAction("Email Outbox", Icon = "send", Area = ActionArea.Navigation)]
+    [PageAction("Email Outbox", Icon = Icon.Send, Area = ActionArea.Navigation)]
     public void Outbox(EmailAccount account, ActionContext<EmailAccount> context)
         => context.OpenFiltered<EmailOutboxList>(new() { [nameof(EmailOutboxEntry.AccountCode)] = account.Code });
 }
@@ -144,17 +144,17 @@ public class EmailOutboxList : ListPage<EmailOutboxEntry>
         list.RefreshWhile(e => e.Status is EmailStatus.Queued or EmailStatus.Sending);
     }
 
-    [PageAction("Retry", Icon = "rotate-cw", Promoted = true, Permission = "Modify",
+    [PageAction("Retry", Icon = Icon.RotateCw, Promoted = true, Permission = "Modify",
         Tooltip = "Queues the selected failed or cancelled emails again, with their attempts back to zero.")]
     public void Retry(IQueryable<EmailOutboxEntry> selected, ActionContext<EmailOutboxEntry> context, IServiceProvider services, TimeProvider time)
         => EmailOutboxActions.Retry(selected, context, services, time);
 
-    [PageAction("Cancel", Icon = "ban", Permission = "Modify", Confirm = "Cancel {count} queued email(s)? They will not be sent.",
+    [PageAction("Cancel", Icon = Icon.Ban, Permission = "Modify", Confirm = "Cancel {count} queued email(s)? They will not be sent.",
         Tooltip = "The selected queued emails are not sent.")]
     public void Cancel(IQueryable<EmailOutboxEntry> selected, ActionContext<EmailOutboxEntry> context)
         => EmailOutboxActions.Cancel(selected, context);
 
-    [PageAction("Show record", Icon = "external-link", Area = ActionArea.Navigation, Enabled = nameof(HasSource),
+    [PageAction("Show record", Icon = Icon.ExternalLink, Area = ActionArea.Navigation, Enabled = nameof(HasSource),
         Tooltip = "Opens the record the email is about.")]
     public void ShowRecord(EmailOutboxEntry entry, ActionContext<EmailOutboxEntry> context, IServiceProvider services)
         => EmailOutboxActions.ShowRecord(entry, context, services);
@@ -200,16 +200,16 @@ public class EmailOutboxCard : CardPage<EmailOutboxEntry>
         });
     }
 
-    [PageAction("Retry", Icon = "rotate-cw", Promoted = true, Permission = "Modify", Enabled = nameof(CanRetry),
+    [PageAction("Retry", Icon = Icon.RotateCw, Promoted = true, Permission = "Modify", Enabled = nameof(CanRetry),
         Tooltip = "Queues the email again, with its attempts back to zero.")]
     public void Retry(EmailOutboxEntry entry, ActionContext<EmailOutboxEntry> context, IServiceProvider services, TimeProvider time)
         => EmailOutboxActions.Retry(new[] { entry }.AsQueryable(), context, services, time);
 
-    [PageAction("Cancel", Icon = "ban", Permission = "Modify", Enabled = nameof(CanCancel), Confirm = "Cancel this email? It will not be sent.")]
+    [PageAction("Cancel", Icon = Icon.Ban, Permission = "Modify", Enabled = nameof(CanCancel), Confirm = "Cancel this email? It will not be sent.")]
     public void Cancel(EmailOutboxEntry entry, ActionContext<EmailOutboxEntry> context)
         => EmailOutboxActions.Cancel(new[] { entry }.AsQueryable(), context);
 
-    [PageAction("Show record", Icon = "external-link", Area = ActionArea.Navigation, Promoted = true, Enabled = nameof(HasSource),
+    [PageAction("Show record", Icon = Icon.ExternalLink, Area = ActionArea.Navigation, Promoted = true, Enabled = nameof(HasSource),
         Tooltip = "Opens the record the email is about.")]
     public void ShowRecord(EmailOutboxEntry entry, ActionContext<EmailOutboxEntry> context, IServiceProvider services)
         => EmailOutboxActions.ShowRecord(entry, context, services);
@@ -244,10 +244,10 @@ public class EmailSetupCard : SetupPage<EmailSetup>
         });
     }
 
-    [PageAction("Email Accounts", Icon = "mail", Area = ActionArea.Navigation, Promoted = true)]
+    [PageAction("Email Accounts", Icon = Icon.Mail, Area = ActionArea.Navigation, Promoted = true)]
     public void Accounts(ActionContext<EmailSetup> context) => context.Open<EmailAccountList>();
 
-    [PageAction("Email Outbox", Icon = "send", Area = ActionArea.Navigation)]
+    [PageAction("Email Outbox", Icon = Icon.Send, Area = ActionArea.Navigation)]
     public void Outbox(ActionContext<EmailSetup> context) => context.Open<EmailOutboxList>();
 }
 
@@ -301,7 +301,7 @@ public class FailedEmailsCue : CueWidget<EmailOutboxEntry>
 {
     protected override void Build(CueBuilder<EmailOutboxEntry> cue) => cue
         .Where(e => e.Status, FilterOperator.Equals, EmailStatus.Failed)
-        .Icon("mail-x")
+        .Icon(Icon.MailX)
         .Description("In the email outbox")
         .OpensPage<EmailOutboxList>();
 }

@@ -13,6 +13,6 @@ public class LatestCustomersList : ListWidget<Customer>
         list.Column(c => c.CreditLimit).Format("N0");
         list.OrderBy(c => c.SystemCreatedAt, descending: true);
         list.Take(6);
-        list.Icon("user-round").OpensPage<CustomerList>();
+        list.Icon(Icon.UserRound).OpensPage<CustomerList>();
     }
 }

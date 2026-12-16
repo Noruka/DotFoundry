@@ -34,50 +34,50 @@ public class DebugSessionList : ListPage<DebugSession>
         list.RefreshWhile(s => s.Status == DebugSessionStatus.Active);
     }
 
-    [PageAction("Debug my next session", Icon = "bug-play", Promoted = true, Group = "Debug",
+    [PageAction("Debug my next session", Icon = Icon.BugPlay, Promoted = true, Group = "Debug",
         Tooltip = "Records the next browser tab you open in this environment: every line of extension code it runs, with its variables.")]
     public Task NextSession(DebugNextSessionOptions options, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.OpenAsync(context, service.OpenNextSessionAsync(options, context.CancellationToken), service);
 
-    [PageAction("Debug next API requests", Icon = "webhook", Group = "Debug",
+    [PageAction("Debug next API requests", Icon = Icon.Webhook, Group = "Debug",
         Tooltip = "Records the next API requests of an API client, or yours if you leave the client empty.")]
     public Task ApiRequests(DebugApiOptions options, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.OpenAsync(context, service.OpenApiAsync(options, headerOnly: false, context.CancellationToken), service);
 
-    [PageAction("Debug requests with a header", Icon = "file-code", Group = "Debug",
+    [PageAction("Debug requests with a header", Icon = Icon.FileCode, Group = "Debug",
         Tooltip = "Records only the API requests that carry this session's DotFoundry-Debug header, from you or from the client you name.")]
     public Task ApiHeader(DebugApiOptions options, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.OpenAsync(context, service.OpenApiAsync(options, headerOnly: true, context.CancellationToken), service);
 
-    [PageAction("Debug next job run", Icon = "timer", Group = "Debug",
+    [PageAction("Debug next job run", Icon = Icon.Timer, Group = "Debug",
         Tooltip = "Records the next run of a job (its id) or of a job queue entry (its id).")]
     public Task JobRun(DebugJobOptions options, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.OpenAsync(context, service.OpenJobAsync(options, context.CancellationToken), service);
 
-    [PageAction("Close", Icon = "square", Promoted = true, Enabled = nameof(IsActive),
+    [PageAction("Close", Icon = Icon.Square, Promoted = true, Enabled = nameof(IsActive),
         Tooltip = "Stops recording and saves the snapshot.")]
     public Task Close(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.CloseAsync(session, service, context);
 
-    [PageAction("Download snapshot", Icon = "download", Promoted = true, Enabled = nameof(HasSnapshot),
+    [PageAction("Download snapshot", Icon = Icon.Download, Promoted = true, Enabled = nameof(HasSnapshot),
         Tooltip = "The .dfsnap file to replay in VS Code with the DotFoundry extension. Only whoever opened the session can download it.")]
     public Task Download(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.DownloadAsync(session, service, context);
 
-    [PageAction("Attach debugger", Icon = "plug", Enabled = nameof(IsLive),
+    [PageAction("Attach debugger", Icon = Icon.Plug, Enabled = nameof(IsLive),
         Tooltip = "What VS Code needs to attach to this live session and stop at its breakpoints.")]
     public void Attach(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.Attach(session, service, context);
 
-    [PageAction("Debug header", Icon = "key-round", Enabled = nameof(IsActive),
+    [PageAction("Debug header", Icon = Icon.KeyRound, Enabled = nameof(IsActive),
         Tooltip = "The DotFoundry-Debug header that sends an API request to this session.")]
     public void Header(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.Header(session, service, context);
 
-    [PageAction("Active sessions", Icon = "users", Area = ActionArea.Navigation)]
+    [PageAction("Active sessions", Icon = Icon.Users, Area = ActionArea.Navigation)]
     public void Sessions(ActionContext<DebugSession> context) => context.Open<ActiveSessionList>();
 
-    [PageAction("Debug setup", Icon = "settings", Area = ActionArea.Navigation)]
+    [PageAction("Debug setup", Icon = Icon.Settings, Area = ActionArea.Navigation)]
     public void Setup(ActionContext<DebugSession> context) => context.Open<DebugSetupCard>();
 
     public bool IsActive(DebugSession session) => session.Status == DebugSessionStatus.Active;
@@ -121,21 +121,21 @@ public class DebugSessionCard : CardPage<DebugSession>
         });
     }
 
-    [PageAction("Close", Icon = "square", Promoted = true, Enabled = nameof(IsActive), Tooltip = "Stops recording and saves the snapshot.")]
+    [PageAction("Close", Icon = Icon.Square, Promoted = true, Enabled = nameof(IsActive), Tooltip = "Stops recording and saves the snapshot.")]
     public Task Close(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.CloseAsync(session, service, context);
 
-    [PageAction("Download snapshot", Icon = "download", Promoted = true, Enabled = nameof(HasSnapshot),
+    [PageAction("Download snapshot", Icon = Icon.Download, Promoted = true, Enabled = nameof(HasSnapshot),
         Tooltip = "The .dfsnap file to replay in VS Code with the DotFoundry extension. Only whoever opened the session can download it.")]
     public Task Download(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.DownloadAsync(session, service, context);
 
-    [PageAction("Attach debugger", Icon = "plug", Enabled = nameof(IsLive),
+    [PageAction("Attach debugger", Icon = Icon.Plug, Enabled = nameof(IsLive),
         Tooltip = "What VS Code needs to attach to this live session and stop at its breakpoints.")]
     public void Attach(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.Attach(session, service, context);
 
-    [PageAction("Debug header", Icon = "key-round", Enabled = nameof(IsActive), Tooltip = "The DotFoundry-Debug header that sends an API request to this session.")]
+    [PageAction("Debug header", Icon = Icon.KeyRound, Enabled = nameof(IsActive), Tooltip = "The DotFoundry-Debug header that sends an API request to this session.")]
     public void Header(DebugSession session, DebugSessionService service, ActionContext<DebugSession> context)
         => DebugActions.Header(session, service, context);
 
@@ -163,17 +163,17 @@ public class ActiveSessionList : ListPage<ActiveSession>
         list.OrderBy(s => s.StartedAt);
     }
 
-    [PageAction("Debug this session", Icon = "bug-play", Promoted = true,
+    [PageAction("Debug this session", Icon = Icon.BugPlay, Promoted = true,
         Tooltip = "Records what this browser tab runs from its next action on.")]
     public Task DebugSession(ActiveSession session, DebugNextSessionOptions options, DebugSessionService service, ActionContext<ActiveSession> context)
         => DebugActions.OpenAsync(context, service.OpenOpenSessionAsync(session.SessionId, options, context.CancellationToken), service);
 
-    [PageAction("Debug this user's next session", Icon = "user-search", Promoted = true,
+    [PageAction("Debug this user's next session", Icon = Icon.UserSearch, Promoted = true,
         Tooltip = "Records the next browser tab this user opens in this environment.")]
     public Task DebugUser(ActiveSession session, DebugNextSessionOptions options, DebugSessionService service, ActionContext<ActiveSession> context)
         => DebugActions.OpenAsync(context, service.OpenNextSessionAsync(options, context.CancellationToken, session.UserId, session.UserName), service);
 
-    [PageAction("Debug sessions", Icon = "bug", Area = ActionArea.Navigation)]
+    [PageAction("Debug sessions", Icon = Icon.Bug, Area = ActionArea.Navigation)]
     public void Sessions(ActionContext<ActiveSession> context) => context.Open<DebugSessionList>();
 }
 
@@ -192,21 +192,21 @@ public class DebugSetupCard : SetupPage<DebugSetup>
         });
     }
 
-    [PageAction("Turn on debug mode", Icon = "bug-play", Promoted = true,
+    [PageAction("Turn on debug mode", Icon = Icon.BugPlay, Promoted = true,
         Confirm = "The extensions of this environment are reloaded so they can be debugged; open pages ask to reload. Debug mode turns itself off after a while.")]
     public Task DebugModeOn(DebugSessionService service, ActionContext<DebugSetup> context) => DebugActions.DebugModeAsync(service, context, on: true);
 
-    [PageAction("Turn off debug mode", Icon = "bug-off", Confirm = "The extensions of this environment are reloaded without debugging; open pages ask to reload.")]
+    [PageAction("Turn off debug mode", Icon = Icon.BugOff, Confirm = "The extensions of this environment are reloaded without debugging; open pages ask to reload.")]
     public Task DebugModeOff(DebugSessionService service, ActionContext<DebugSetup> context) => DebugActions.DebugModeAsync(service, context, on: false);
 
-    [PageAction("Allow platform staff for 24 hours", Icon = "shield-check", Group = "Staff",
+    [PageAction("Allow platform staff for 24 hours", Icon = Icon.ShieldCheck, Group = "Staff",
         Tooltip = "Lets platform staff who are not members of this organization open debug sessions here for the next 24 hours.")]
     public Task AllowStaff(DebugSessionService service, ActionContext<DebugSetup> context) => DebugActions.StaffAsync(service, context, allow: true);
 
-    [PageAction("Withdraw platform staff", Icon = "shield-off", Group = "Staff")]
+    [PageAction("Withdraw platform staff", Icon = Icon.ShieldOff, Group = "Staff")]
     public Task WithdrawStaff(DebugSessionService service, ActionContext<DebugSetup> context) => DebugActions.StaffAsync(service, context, allow: false);
 
-    [PageAction("Debug sessions", Icon = "bug", Area = ActionArea.Navigation)]
+    [PageAction("Debug sessions", Icon = Icon.Bug, Area = ActionArea.Navigation)]
     public void Sessions(ActionContext<DebugSetup> context) => context.Open<DebugSessionList>();
 }
 

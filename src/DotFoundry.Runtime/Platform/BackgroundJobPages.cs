@@ -70,10 +70,10 @@ public class PlatformBackgroundJobList : ListPage<PlatformJobQueueEntry>
         list.RefreshWhile(j => j.State is JobQueueState.Enqueued or JobQueueState.Processing);
     }
 
-    [PageAction("Environments", Icon = "server", Area = ActionArea.Related)]
+    [PageAction("Environments", Icon = Icon.Server, Area = ActionArea.Related)]
     public void Environments(ActionContext<PlatformJobQueueEntry> context) => context.Open<PlatformEnvironmentList>();
 
-    [PageAction("Open dashboard", Icon = "external-link", Promoted = true, Permission = "Read", Tooltip = "The Hangfire dashboard, with the details of every job.")]
+    [PageAction("Open dashboard", Icon = Icon.ExternalLink, Promoted = true, Permission = "Read", Tooltip = "The Hangfire dashboard, with the details of every job.")]
     public void Dashboard(ActionContext<PlatformJobQueueEntry> context) => context.Hyperlink(PlatformBackgroundJobSource.DashboardPath);
 }
 
@@ -94,7 +94,7 @@ public class PlatformBackgroundJobCard : CardPage<PlatformJobQueueEntry>
         card.Group("Error", g => g.Field(j => j.Message).Control(FieldControl.Textarea).FullWidth());
     }
 
-    [PageAction("Open dashboard", Icon = "external-link", Promoted = true, Permission = "Read", Tooltip = "The Hangfire dashboard, with the details of every job.")]
+    [PageAction("Open dashboard", Icon = Icon.ExternalLink, Promoted = true, Permission = "Read", Tooltip = "The Hangfire dashboard, with the details of every job.")]
     public void Dashboard(ActionContext<PlatformJobQueueEntry> context) => context.Hyperlink(PlatformBackgroundJobSource.DashboardPath);
 }
 

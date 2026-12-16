@@ -57,7 +57,7 @@
     {
         <BbButton @key="@($"report:{report.Report.Name}")" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenReportAsync(report)"
                   Disabled="@Busy" data-page-report="@report.Report.Name">
-            <LucideIcon Name="@report.Icon" Size="16" />
+            <AppIcon Name="@report.Icon" Size="16" />
             @report.Caption
         </BbButton>
     }
@@ -93,7 +93,7 @@
                 @foreach (var report in _reports.Where(r => !r.Promoted && r.Area == area.Area))
                 {
                     <BbDropdownMenuItem @key="@($"report:{report.Report.Name}")" OnClick="() => OpenReportAsync(report)" data-page-report="@report.Report.Name">
-                        <Icon><LucideIcon Name="@report.Icon" Size="16" /></Icon>
+                        <Icon><AppIcon Name="@report.Icon" Size="16" /></Icon>
                         <ChildContent>@report.Caption</ChildContent>
                     </BbDropdownMenuItem>
                 }
@@ -200,7 +200,7 @@
     {
         @if (icon is not null)
         {
-            <LucideIcon Name="@icon" Size="16" />
+            <AppIcon Name="@icon" Size="16" />
         }
     };
 
@@ -211,7 +211,7 @@
             <Icon>
                 @if (action.Icon is not null)
                 {
-                    <LucideIcon Name="@action.Icon" Size="16" />
+                    <AppIcon Name="@action.Icon" Size="16" />
                 }
             </Icon>
             <ChildContent>@action.Caption</ChildContent>

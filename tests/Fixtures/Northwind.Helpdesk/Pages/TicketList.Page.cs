@@ -33,22 +33,22 @@ public class TicketList : ListPage<Ticket>
         list.FactBox<TicketMessagesPart>().Caption("Conversation").Link<TicketMessage>(m => m.TicketNo, t => t.No);
     }
 
-    [PageAction("Assign to me", Icon = "user-check", Promoted = true, Permission = "Modify")]
+    [PageAction("Assign to me", Icon = Icon.UserCheck, Promoted = true, Permission = "Modify")]
     public void AssignToMe(IQueryable<Ticket> selected, ActionContext<Ticket> context)
         => TicketWork.Assign(selected, context);
 
-    [PageAction("Escalate", Icon = "arrow-up-circle", Group = "Triage", Permission = "Modify")]
+    [PageAction("Escalate", Icon = Icon.CircleArrowUp, Group = "Triage", Permission = "Modify")]
     public void Escalate(IQueryable<Ticket> selected)
     {
         foreach (var ticket in selected.Where(t => !Ticket.Done.Contains(t.Status) && t.Priority < TicketPriority.Urgent))
             ticket.Priority++;
     }
 
-    [PageAction("Resolve", Icon = "circle-check", Group = "Triage", Confirm = "Resolve {count} ticket(s)?", Permission = "Modify")]
+    [PageAction("Resolve", Icon = Icon.CircleCheck, Group = "Triage", Confirm = "Resolve {count} ticket(s)?", Permission = "Modify")]
     public async Task Resolve(IQueryable<Ticket> selected, ActionContext<Ticket> context, IEventPublisher events, TimeProvider clock)
         => await TicketWork.ResolveAsync(selected.ToList(), context, events, clock);
 
-    [PageAction("SLA report", Icon = "timer", Area = ActionArea.Reports)]
+    [PageAction("SLA report", Icon = Icon.Timer, Area = ActionArea.Reports)]
     public void SlaReport(ActionContext<Ticket> context)
     {
         var tickets = context.Data.Query<Ticket>();
@@ -58,6 +58,6 @@ public class TicketList : ListPage<Ticket>
         context.Message(T("{0} open, {1} resolved, {2} breached; {3}% of the resolved met their SLA.", tickets.Count(t => !Ticket.Done.Contains(t.Status)), resolved, breached, rate));
     }
 
-    [PageAction("SLA policies", Icon = "timer-reset", Area = ActionArea.Related)]
+    [PageAction("SLA policies", Icon = Icon.TimerReset, Area = ActionArea.Related)]
     public void OpenPolicies(ActionContext<Ticket> context) => context.Open<SlaPolicyList>();
 }

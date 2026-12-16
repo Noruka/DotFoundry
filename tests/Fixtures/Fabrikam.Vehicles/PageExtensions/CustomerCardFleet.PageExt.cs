@@ -21,6 +21,6 @@ public class CustomerCardFleet : PageExtension<Customer>
     }
 
     /// <summary>Actions can live in the same class: this one opens the vehicle list from the customer card.</summary>
-    [PageAction("Vehicles", Icon = "car", Area = ActionArea.Related)]
+    [PageAction("Vehicles", Icon = Icon.Car, Area = ActionArea.Related)]
     public void OpenVehicles(ActionContext<Customer> context) => context.Open<VehicleList>();
 }

@@ -86,7 +86,9 @@ Las reglas completas están en [`CLAUDE.md`](../../CLAUDE.md). Las principales:
 - Nombres físicos en snake_case; sin ids numéricos; sin migraciones escritas a mano; sin una API de registros aparte de EF Core.
 - `UnitOfWorkScope` alrededor de cada acción, nunca un `DbContext` por circuito.
 - UI solo con componentes de Blazor Blueprint ([ui.md](ui.md#reglas-de-la-interfaz)).
-- Cada paquete con su versión en `Directory.Packages.props`.
+- Cada paquete con su versión en `Directory.Packages.props`. Al actualizar Blazor Blueprint, `IconTests` falla si sus
+  iconos de Lucide cambiaron y deja el nuevo `Icon.g.cs` junto al ensamblado de pruebas: se copia a
+  `src/DotFoundry.Sdk/Pages/` (un icono que desaparece rompe extensiones; ver [Iconos](extensions.md#iconos)).
 - Un código de error nuevo va en `MetadataErrorCodes`, en el analizador si aplica y en [errors.md](errors.md).
 
 ## Flujo de trabajo

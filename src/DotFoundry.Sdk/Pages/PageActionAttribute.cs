@@ -15,7 +15,11 @@ public sealed class PageActionAttribute(string caption) : Attribute
     /// <summary>Text of the button or menu entry (a resource key, like <see cref="Tables.CaptionAttribute"/>).</summary>
     public string Caption { get; } = caption;
 
-    /// <summary>Name of a Lucide icon (<c>ban</c>, <c>trending-up</c>…); without one, only the text is shown.</summary>
+    /// <summary>
+    /// The icon: a constant of <see cref="Pages.Icon"/> (<c>Icon.Ban</c>) or of an extension's <c>ExtensionIcons</c>; without
+    /// one, only the text is shown.
+    /// </summary>
+    [IconName]
     public string? Icon { get; init; }
 
     /// <summary>Area of the action menu.</summary>

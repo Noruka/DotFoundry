@@ -7,8 +7,8 @@ namespace Acme.Customers;
 public class SalesLinks : LinksWidget
 {
     protected override void Build(LinksBuilder links) => links
-        .Icon("briefcase")
-        .Page<CustomerList>("Customers", "table", "Paged list")
-        .Page<CustomerScrollList>("Customers (scroll)", "scroll", "Infinite scroll")
-        .Page<CustomerCard>("New customer", "user-plus", "Create a customer");
+        .Icon(Icon.Briefcase)
+        .Page<CustomerList>("Customers", Icon.Table, "Paged list")
+        .Page<CustomerScrollList>("Customers (scroll)", Icon.Scroll, "Infinite scroll")
+        .Page<CustomerCard>("New customer", Icon.UserPlus, "Create a customer");
 }

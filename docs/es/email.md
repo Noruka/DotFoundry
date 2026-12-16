@@ -107,7 +107,7 @@ public class ApprovalSetup : SetupTable
 **Encolar.** `IEmail` se recibe por inyección en acciones, suscriptores, jobs y servicios de la extensión:
 
 ```csharp
-[PageAction("Send to customer", Icon = "send")]
+[PageAction("Send to customer", Icon = Icon.Send)]
 public async Task Send(Invoice invoice, IDataContext data, IEmail email, IFileStorage files, CancellationToken cancellationToken)
 {
     var setup = await data.SetupAsync<SalesSetup>();

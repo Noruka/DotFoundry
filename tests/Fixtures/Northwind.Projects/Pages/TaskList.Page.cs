@@ -27,13 +27,13 @@ public class TaskList : ListPage<ProjectTask>
         list.Paging(PagingMode.Pages, 50);
     }
 
-    [PageAction("Start", Icon = "play", Promoted = true, Permission = "Modify")]
+    [PageAction("Start", Icon = Icon.Play, Promoted = true, Permission = "Modify")]
     public void Start(IQueryable<ProjectTask> selected)
     {
         foreach (var task in selected.Where(t => t.State == TaskState.ToDo)) task.MoveTo(TaskState.InProgress);
     }
 
-    [PageAction("Done", Icon = "check", Promoted = true, Permission = "Modify")]
+    [PageAction("Done", Icon = Icon.Check, Promoted = true, Permission = "Modify")]
     public async Task Done(IQueryable<ProjectTask> selected, ActionContext<ProjectTask> context, IEventPublisher events)
     {
         foreach (var task in selected.Where(t => t.State != TaskState.Done).ToList())

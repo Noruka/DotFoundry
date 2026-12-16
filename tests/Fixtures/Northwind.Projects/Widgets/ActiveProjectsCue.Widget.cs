@@ -7,5 +7,5 @@ namespace Northwind.Projects;
 public class ActiveProjectsCue : CueWidget<Project>
 {
     protected override void Build(CueBuilder<Project> cue) => cue
-        .Where(p => p.Status, FilterOperator.Equals, ProjectStatus.Active).Icon("folder-kanban").Description("In progress").OpensPage<ProjectList>();
+        .Where(p => p.Status, FilterOperator.Equals, ProjectStatus.Active).Icon(Icon.FolderKanban).Description("In progress").OpensPage<ProjectList>();
 }

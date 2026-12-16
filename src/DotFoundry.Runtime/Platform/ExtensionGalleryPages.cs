@@ -123,24 +123,24 @@ public class GalleryPackageList : ListPage<GalleryPackage>
         list.View("Not installed", v => v.Where(p => p.Status, "Available"));
     }
 
-    [PageAction("Install", Icon = "download", Promoted = true, Enabled = nameof(CanInstall),
+    [PageAction("Install", Icon = Icon.Download, Promoted = true, Enabled = nameof(CanInstall),
         Tooltip = "Downloads the newest version this platform supports. It is validated in the background and, if valid, installed.")]
     public Task Install(GalleryPackage package, ActionContext<GalleryPackage> context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.InstallAsync(package.Feed, package.PackageId, null, context, gallery, cancellationToken);
 
-    [PageAction("Update", Icon = "circle-arrow-up", Promoted = true, Enabled = nameof(CanUpdate),
+    [PageAction("Update", Icon = Icon.CircleArrowUp, Promoted = true, Enabled = nameof(CanUpdate),
         Tooltip = "Downloads the newest compatible version and replaces the installed one. The data stays.")]
     public Task Update(GalleryPackage package, ActionContext<GalleryPackage> context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.InstallAsync(package.Feed, package.PackageId, null, context, gallery, cancellationToken);
 
-    [PageAction("Refresh gallery", Icon = "refresh-cw", Permission = "Read", Tooltip = "Reads the package feeds again and tells what each one answered.")]
+    [PageAction("Refresh gallery", Icon = Icon.RefreshCw, Permission = "Read", Tooltip = "Reads the package feeds again and tells what each one answered.")]
     public Task Refresh(ActionContext<GalleryPackage> context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.RefreshAsync(context, gallery, cancellationToken);
 
-    [PageAction("Extensions", Icon = "package", Area = ActionArea.Navigation, Tooltip = "The packages of this environment and their validation.")]
+    [PageAction("Extensions", Icon = Icon.Package, Area = ActionArea.Navigation, Tooltip = "The packages of this environment and their validation.")]
     public void Extensions(ActionContext<GalleryPackage> context) => context.Open<ExtensionPackageList>();
 
-    [PageAction("Package feeds", Icon = "rss", Area = ActionArea.Navigation, Tooltip = "The NuGet feeds extensions are read from, in the admin center.")]
+    [PageAction("Package feeds", Icon = Icon.Rss, Area = ActionArea.Navigation, Tooltip = "The NuGet feeds extensions are read from, in the admin center.")]
     public void Feeds(ActionContext<GalleryPackage> context) => context.Hyperlink("/admin/package-feeds");
 
     public bool CanInstall(GalleryPackage package) => package.Status == GalleryStatus.Available;
@@ -171,11 +171,11 @@ public class GalleryPackageCard : CardPage<GalleryPackage>
             .Link<GalleryPackageVersion>(v => v.Feed, p => p.Feed).Link<GalleryPackageVersion>(v => v.PackageId, p => p.PackageId);
     }
 
-    [PageAction("Install", Icon = "download", Promoted = true, Enabled = nameof(CanInstall))]
+    [PageAction("Install", Icon = Icon.Download, Promoted = true, Enabled = nameof(CanInstall))]
     public Task Install(GalleryPackage package, ActionContext<GalleryPackage> context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.InstallAsync(package.Feed, package.PackageId, null, context, gallery, cancellationToken);
 
-    [PageAction("Update", Icon = "circle-arrow-up", Promoted = true, Enabled = nameof(CanUpdate))]
+    [PageAction("Update", Icon = Icon.CircleArrowUp, Promoted = true, Enabled = nameof(CanUpdate))]
     public Task Update(GalleryPackage package, ActionContext<GalleryPackage> context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.InstallAsync(package.Feed, package.PackageId, null, context, gallery, cancellationToken);
 
@@ -198,7 +198,7 @@ public class GalleryVersionPart : ListPartPage<GalleryPackageVersion>
         list.OrderBy(v => v.Rank);
     }
 
-    [PageAction("Install this version", Icon = "download", Promoted = true, Enabled = nameof(CanInstall),
+    [PageAction("Install this version", Icon = Icon.Download, Promoted = true, Enabled = nameof(CanInstall),
         Tooltip = "Installs exactly this version. An older version than the installed one is rejected by the validation.")]
     public Task Install(GalleryPackageVersion version, ActionContext<GalleryPackageVersion> context, ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.InstallAsync(version.Feed, version.PackageId, version.Version, context, gallery, cancellationToken);

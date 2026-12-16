@@ -29,28 +29,28 @@ public class BookingList : ListPage<Booking>
         list.FactBox<BookingResourceFactBox>().Link<Resource>(r => r.Code, b => b.ResourceCode);
     }
 
-    [PageAction("Confirm", Icon = "calendar-check", Promoted = true, Permission = "Modify")]
+    [PageAction("Confirm", Icon = Icon.CalendarCheck, Promoted = true, Permission = "Modify")]
     public void Confirm(IQueryable<Booking> selected)
     {
         foreach (var booking in selected.Where(b => b.Status == BookingStatus.Requested)) booking.SetStatus(BookingStatus.Confirmed);
     }
 
-    [PageAction("Check in", Icon = "door-open", Promoted = true, Permission = "Modify")]
+    [PageAction("Check in", Icon = Icon.DoorOpen, Promoted = true, Permission = "Modify")]
     public void CheckIn(IQueryable<Booking> selected) => BookingDesk.CheckIn(selected.ToList());
 
-    [PageAction("Cancel", Icon = "calendar-x", Group = "Status", Confirm = "Cancel {count} booking(s)?", Destructive = true, Permission = "Modify")]
+    [PageAction("Cancel", Icon = Icon.CalendarX, Group = "Status", Confirm = "Cancel {count} booking(s)?", Destructive = true, Permission = "Modify")]
     public void Cancel(IQueryable<Booking> selected)
     {
         foreach (var booking in selected.Where(b => !Booking.Inactive.Contains(b.Status) && b.Status != BookingStatus.Completed)) booking.SetStatus(BookingStatus.Cancelled);
     }
 
-    [PageAction("Mark as paid", Icon = "banknote", Group = "Status", Permission = "Modify")]
+    [PageAction("Mark as paid", Icon = Icon.Banknote, Group = "Status", Permission = "Modify")]
     public void MarkPaid(IQueryable<Booking> selected)
     {
         foreach (var booking in selected) booking.Paid = true;
     }
 
-    [PageAction("Revenue", Icon = "chart-line", Area = ActionArea.Reports)]
+    [PageAction("Revenue", Icon = Icon.ChartLine, Area = ActionArea.Reports)]
     public void Revenue(ActionContext<Booking> context)
     {
         var done = context.Data.Query<Booking>().Where(b => b.Status == BookingStatus.Completed);

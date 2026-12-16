@@ -20,7 +20,7 @@ public class ActivityList : ListPage<Activity>
         list.OrderBy(a => a.Date, descending: true);
     }
 
-    [PageAction("Mark done", Icon = "check", Promoted = true)]
+    [PageAction("Mark done", Icon = Icon.Check, Promoted = true)]
     public void MarkDone(IQueryable<Activity> selected)
     {
         foreach (var activity in selected) activity.Done = true;

@@ -164,7 +164,7 @@ public class PlatformCustomerList : ListPage<PlatformCustomer>
         list.OrderBy(c => c.Code);
     }
 
-    [PageAction("Environments", Icon = "server", Area = ActionArea.Related)]
+    [PageAction("Environments", Icon = Icon.Server, Area = ActionArea.Related)]
     public void Environments(ActionContext<PlatformCustomer> context) => context.Open<PlatformEnvironmentList>();
 }
 
@@ -217,17 +217,17 @@ public class PlatformEnvironmentList : ListPage<PlatformEnvironment>
         list.RefreshWhile(PlatformEnvironment.InProgress);
     }
 
-    [PageAction("Open", Icon = "log-in", Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]
+    [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]
     public void Open(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context) => PlatformEnvironmentActions.Open(environment, context);
 
-    [PageAction("Copy", Icon = "copy", Promoted = true, Enabled = nameof(IsActive),
+    [PageAction("Copy", Icon = Icon.Copy, Promoted = true, Enabled = nameof(IsActive),
         Tooltip = "A new environment with all the data, companies and installed extensions of this one, like copying production to a sandbox.")]
     public void Copy(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context) => PlatformEnvironmentActions.Copy(environment, context);
 
-    [PageAction("Organizations", Icon = "building-2", Area = ActionArea.Related)]
+    [PageAction("Organizations", Icon = Icon.Building2, Area = ActionArea.Related)]
     public void Customers(ActionContext<PlatformEnvironment> context) => context.Open<PlatformCustomerList>();
 
-    [PageAction("Operations", Icon = "clock", Area = ActionArea.Navigation)]
+    [PageAction("Operations", Icon = Icon.Clock, Area = ActionArea.Navigation)]
     public void Jobs(ActionContext<PlatformEnvironment> context) => context.Open<PlatformBackgroundJobList>();
 
     public bool IsActive(PlatformEnvironment environment) => environment.State == EnvironmentState.Active;
@@ -288,21 +288,21 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
         card.RefreshWhile(PlatformEnvironment.InProgress);
     }
 
-    [PageAction("Open", Icon = "log-in", Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]
+    [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]
     public void Open(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context) => PlatformEnvironmentActions.Open(environment, context);
 
-    [PageAction("Copy", Icon = "copy", Promoted = true, Enabled = nameof(IsActive),
+    [PageAction("Copy", Icon = Icon.Copy, Promoted = true, Enabled = nameof(IsActive),
         Tooltip = "A new environment with all the data, companies and installed extensions of this one, like copying production to a sandbox.")]
     public void Copy(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context) => PlatformEnvironmentActions.Copy(environment, context);
 
-    [PageAction("Move to its own container", Icon = "container", Visible = nameof(CanMoveToContainer),
+    [PageAction("Move to its own container", Icon = Icon.Container, Visible = nameof(CanMoveToContainer),
         Confirm = "The environment stops in the main instance and starts in its own container. Open sessions reconnect.",
         Tooltip = "Runs the environment in its own container, started by the main instance with the first request.")]
     public Task MoveToContainer(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, ControlPlaneService control, IAdminCenterAccess access,
         CancellationToken cancellationToken)
         => PlatformEnvironmentActions.MoveAsync(environment, EnvironmentHosting.Container, context, control, access, cancellationToken);
 
-    [PageAction("Move to the main instance", Icon = "server", Visible = nameof(CanMoveToMainInstance),
+    [PageAction("Move to the main instance", Icon = Icon.Server, Visible = nameof(CanMoveToMainInstance),
         Confirm = "Its container is removed and the environment runs in the main instance again. Open sessions reconnect.",
         Tooltip = "Runs the environment inside the main instance again.")]
     public Task MoveToMainInstance(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, ControlPlaneService control, IAdminCenterAccess access,

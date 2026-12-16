@@ -7,5 +7,5 @@ namespace Northwind.Crm;
 public class WeightedPipelineCue : CueWidget<Opportunity>
 {
     protected override void Build(CueBuilder<Opportunity> cue) => cue
-        .Where(o => o.Closed, FilterOperator.IsFalse).Sum(o => o.WeightedAmount).Format("N0").Icon("scale").Description("Amount × probability").OpensPage<OpportunityList>();
+        .Where(o => o.Closed, FilterOperator.IsFalse).Sum(o => o.WeightedAmount).Format("N0").Icon(Icon.Scale).Description("Amount × probability").OpensPage<OpportunityList>();
 }

@@ -37,7 +37,7 @@ public class CustomerList : ListPage<Customer>
     // that receive no rows are page actions.
 
     /// <summary>Promoted: its own button in the bar. Asks for confirmation with the number of rows.</summary>
-    [PageAction("Block", Icon = "ban", Promoted = true, Confirm = "Block {count} customer(s)? They will not be able to place orders.", Destructive = true, Permission = "Modify")]
+    [PageAction("Block", Icon = Icon.Ban, Promoted = true, Confirm = "Block {count} customer(s)? They will not be able to place orders.", Destructive = true, Permission = "Modify")]
     public async Task Block(IQueryable<Customer> selected, ActionContext<Customer> context)
     {
         var count = 0;
@@ -50,7 +50,7 @@ public class CustomerList : ListPage<Customer>
         await Task.CompletedTask;
     }
 
-    [PageAction("Unblock", Icon = "circle-check", Promoted = true)]
+    [PageAction("Unblock", Icon = Icon.CircleCheck, Promoted = true)]
     public void Unblock(IQueryable<Customer> selected)
     {
         foreach (var customer in selected)
@@ -58,7 +58,7 @@ public class CustomerList : ListPage<Customer>
     }
 
     /// <summary>In the "Actions" menu, inside the "Credit" submenu.</summary>
-    [PageAction("Raise credit limit 10%", Icon = "trending-up", Group = "Credit")]
+    [PageAction("Raise credit limit 10%", Icon = ExtensionIcons.CreditLimit, Group = "Credit")]
     public void RaiseCreditLimit(IQueryable<Customer> selected)
     {
         foreach (var customer in selected)
@@ -68,7 +68,7 @@ public class CustomerList : ListPage<Customer>
     /// <summary>
     /// A business error: everything the action changed is rolled back and the message reaches the UI.
     /// </summary>
-    [PageAction("Clear credit limit", Icon = "circle-x", Group = "Credit", Confirm = "Set the credit limit of {count} customer(s) to zero?")]
+    [PageAction("Clear credit limit", Icon = Icon.CircleX, Group = "Credit", Confirm = "Set the credit limit of {count} customer(s) to zero?")]
     public void ClearCreditLimit(IQueryable<Customer> selected)
     {
         foreach (var customer in selected)
@@ -80,7 +80,7 @@ public class CustomerList : ListPage<Customer>
     }
 
     /// <summary>Page action: needs no selection. Reports through a notification.</summary>
-    [PageAction("Customer statistics", Icon = "chart-bar", Area = ActionArea.Reports)]
+    [PageAction("Customer statistics", Icon = Icon.ChartBar, Area = ActionArea.Reports)]
     public void Statistics(ActionContext<Customer> context)
     {
         var customers = context.Data.Query<Customer>();
@@ -91,10 +91,10 @@ public class CustomerList : ListPage<Customer>
     }
 
     /// <summary>Navigation: opens another page stacked on top of this one.</summary>
-    [PageAction("Customers (scroll)", Icon = "rows-3", Area = ActionArea.Navigation)]
+    [PageAction("Customers (scroll)", Icon = Icon.Rows3, Area = ActionArea.Navigation)]
     public void OpenScrollList(ActionContext<Customer> context) => context.Open<CustomerScrollList>();
 
     /// <summary>The customer network as a diagram (nodes and links), stacked on top of the list.</summary>
-    [PageAction("Customer network", Icon = "workflow", Area = ActionArea.Navigation)]
+    [PageAction("Customer network", Icon = Icon.Workflow, Area = ActionArea.Navigation)]
     public void OpenNetwork(ActionContext<Customer> context) => context.Open<CustomerNetworkDiagram>();
 }

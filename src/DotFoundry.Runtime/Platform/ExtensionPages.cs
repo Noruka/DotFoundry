@@ -34,52 +34,52 @@ public class ExtensionPackageList : ListPage<ExtensionPackage>
         list.RefreshWhile(ExtensionPackageActions.Pending);
     }
 
-    [PageAction("Upload", Icon = "upload", Promoted = true, Accept = ".nupkg", MaxFileSize = ExtensionPackageService.MaxPackageSize,
+    [PageAction("Upload", Icon = Icon.Upload, Promoted = true, Accept = ".nupkg", MaxFileSize = ExtensionPackageService.MaxPackageSize,
         Tooltip = "Upload a .nupkg built from an extension project. It is validated in the background and can then be installed.")]
     public Task Upload(ActionFile file, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.UploadAsync(file, context, packages, cancellationToken);
 
-    [PageAction("Install", Icon = "download", Promoted = true, Enabled = nameof(CanInstall))]
+    [PageAction("Install", Icon = Icon.Download, Promoted = true, Enabled = nameof(CanInstall))]
     public Task Install(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.InstallAsync(package, context, packages, cancellationToken);
 
-    [PageAction("Uninstall", Icon = "package-minus", Promoted = true, Enabled = nameof(CanUninstall), Destructive = true,
+    [PageAction("Uninstall", Icon = Icon.PackageMinus, Promoted = true, Enabled = nameof(CanUninstall), Destructive = true,
         Confirm = "Its pages disappear and its tables keep their data. You can install it again later.")]
     public Task Uninstall(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.UninstallAsync(package, context, packages, cancellationToken);
 
-    [PageAction("Uninstall with dependents", Icon = "package-x", Enabled = nameof(CanUninstall), Destructive = true,
+    [PageAction("Uninstall with dependents", Icon = Icon.PackageX, Enabled = nameof(CanUninstall), Destructive = true,
         Confirm = "It also uninstalls the extensions that depend on it. Their pages disappear and their tables keep their data.")]
     public Task UninstallWithDependents(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.UninstallAsync(package, context, packages, cancellationToken, withDependents: true);
 
-    [PageAction("Update", Icon = "circle-arrow-up", Promoted = true, Enabled = nameof(CanUpdate),
+    [PageAction("Update", Icon = Icon.CircleArrowUp, Promoted = true, Enabled = nameof(CanUpdate),
         Tooltip = "Downloads the newer version found in the package feeds and replaces this one. The data stays.")]
     public Task Update(ExtensionPackage package, ActionContext<ExtensionPackage> context, Extensions.Gallery.ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.UpdateAsync(package, context, gallery, cancellationToken);
 
-    [PageAction("Check for updates", Icon = "refresh-cw", Tooltip = "Looks in the package feeds for newer compatible versions of the installed extensions. It also runs every day.")]
+    [PageAction("Check for updates", Icon = Icon.RefreshCw, Tooltip = "Looks in the package feeds for newer compatible versions of the installed extensions. It also runs every day.")]
     public Task CheckUpdates(ActionContext<ExtensionPackage> context, Extensions.Gallery.ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.CheckUpdatesAsync(context, gallery, cancellationToken);
 
-    [PageAction("Extension gallery", Icon = "store", Area = ActionArea.Navigation, Tooltip = "The extensions published in the package feeds of this environment.")]
+    [PageAction("Extension gallery", Icon = Icon.Store, Area = ActionArea.Navigation, Tooltip = "The extensions published in the package feeds of this environment.")]
     public void Gallery(ActionContext<ExtensionPackage> context) => context.Open<GalleryPackageList>();
 
-    [PageAction("Consent to libraries", Icon = "shield-alert", Promoted = true, Enabled = nameof(CanConsent), Destructive = true,
+    [PageAction("Consent to libraries", Icon = Icon.ShieldAlert, Promoted = true, Enabled = nameof(CanConsent), Destructive = true,
         Tooltip = "Accepts, for this package version, every bundled library the validation report flags for using APIs outside the extension allow-list.",
         Confirm = "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.")]
     public Task Consent(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, ExtensionValidator validator, CancellationToken cancellationToken)
         => ExtensionPackageActions.ConsentAsync(package, context, packages, validator, cancellationToken);
 
-    [PageAction("Validate", Icon = "shield-check", Enabled = nameof(CanValidate))]
+    [PageAction("Validate", Icon = Icon.ShieldCheck, Enabled = nameof(CanValidate))]
     public Task Validate(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.ValidateAsync(package, context, packages, cancellationToken);
 
-    [PageAction("Validation report", Icon = "file-text", Area = ActionArea.Reports, Enabled = nameof(HasReport))]
+    [PageAction("Validation report", Icon = Icon.FileText, Area = ActionArea.Reports, Enabled = nameof(HasReport))]
     public void Report(ExtensionPackage package, ActionContext<ExtensionPackage> context) => ExtensionPackageActions.ShowReport(package, context);
 
     /// <summary>Validations are platform operations: they are shown in the admin center.</summary>
-    [PageAction("Operations", Icon = "clock", Area = ActionArea.Navigation, Tooltip = "Validations and other platform operations, in the admin center.")]
+    [PageAction("Operations", Icon = Icon.Clock, Area = ActionArea.Navigation, Tooltip = "Validations and other platform operations, in the admin center.")]
     public void Jobs(ActionContext<ExtensionPackage> context) => context.Hyperlink("/admin/operations");
 
     public bool CanInstall(ExtensionPackage package) => ExtensionPackageActions.CanInstall(package);
@@ -122,32 +122,32 @@ public class ExtensionPackageCard : CardPage<ExtensionPackage>
         card.RefreshWhile(ExtensionPackageActions.Pending);
     }
 
-    [PageAction("Install", Icon = "download", Promoted = true, Enabled = nameof(CanInstall))]
+    [PageAction("Install", Icon = Icon.Download, Promoted = true, Enabled = nameof(CanInstall))]
     public Task Install(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.InstallAsync(package, context, packages, cancellationToken);
 
-    [PageAction("Uninstall", Icon = "package-minus", Promoted = true, Enabled = nameof(CanUninstall), Destructive = true,
+    [PageAction("Uninstall", Icon = Icon.PackageMinus, Promoted = true, Enabled = nameof(CanUninstall), Destructive = true,
         Confirm = "Its pages disappear and its tables keep their data. You can install it again later.")]
     public Task Uninstall(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.UninstallAsync(package, context, packages, cancellationToken);
 
-    [PageAction("Uninstall with dependents", Icon = "package-x", Enabled = nameof(CanUninstall), Destructive = true,
+    [PageAction("Uninstall with dependents", Icon = Icon.PackageX, Enabled = nameof(CanUninstall), Destructive = true,
         Confirm = "It also uninstalls the extensions that depend on it. Their pages disappear and their tables keep their data.")]
     public Task UninstallWithDependents(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.UninstallAsync(package, context, packages, cancellationToken, withDependents: true);
 
-    [PageAction("Update", Icon = "circle-arrow-up", Promoted = true, Enabled = nameof(CanUpdate),
+    [PageAction("Update", Icon = Icon.CircleArrowUp, Promoted = true, Enabled = nameof(CanUpdate),
         Tooltip = "Downloads the newer version found in the package feeds and replaces this one. The data stays.")]
     public Task Update(ExtensionPackage package, ActionContext<ExtensionPackage> context, Extensions.Gallery.ExtensionGalleryService gallery, CancellationToken cancellationToken)
         => GalleryActions.UpdateAsync(package, context, gallery, cancellationToken);
 
-    [PageAction("Consent to libraries", Icon = "shield-alert", Promoted = true, Enabled = nameof(CanConsent), Destructive = true,
+    [PageAction("Consent to libraries", Icon = Icon.ShieldAlert, Promoted = true, Enabled = nameof(CanConsent), Destructive = true,
         Tooltip = "Accepts, for this package version, every bundled library the validation report flags for using APIs outside the extension allow-list.",
         Confirm = "These libraries will run with APIs extensions cannot use (files, network, reflection…). Consent only if you trust the package and its dependencies. A new version asks again.")]
     public Task Consent(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, ExtensionValidator validator, CancellationToken cancellationToken)
         => ExtensionPackageActions.ConsentAsync(package, context, packages, validator, cancellationToken);
 
-    [PageAction("Validate", Icon = "shield-check", Enabled = nameof(CanValidate))]
+    [PageAction("Validate", Icon = Icon.ShieldCheck, Enabled = nameof(CanValidate))]
     public Task Validate(ExtensionPackage package, ActionContext<ExtensionPackage> context, ExtensionPackageService packages, CancellationToken cancellationToken)
         => ExtensionPackageActions.ValidateAsync(package, context, packages, cancellationToken);
 

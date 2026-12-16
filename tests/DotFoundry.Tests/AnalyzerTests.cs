@@ -388,6 +388,66 @@ public class AnalyzerTests
         Assert.Empty(await compilation.GetAnalyzerDiagnosticsAsync());
     }
 
+    private const string IconSource = """
+        using DotFoundry.Pages;
+        using DotFoundry.Tables;
+        namespace Acme;
+
+        [Table("thing")] public class Thing : TableEntity { [Field("no")] public string No { get; set; } = ""; }
+
+        public static class Names { public const string Bad = "no-such-icon"; }
+
+        public class ThingList : ListPage<Thing>
+        {
+            protected override void Build(ListBuilder<Thing> list) => list.Column(t => t.No);
+            [PageAction("Typed", Icon = Icon.ShoppingCart)] public void Typed() { }
+            [PageAction("Text", Icon = "check")] public void Text() { }
+            [PageAction("Unknown", Icon = "no-such-icon")] public void Unknown() { }
+            [PageAction("Constant", Icon = Names.Bad)] public void Constant() { }
+            [PageAction("Foreign", Icon = "other.extension:logo")] public void Foreign() { }
+        }
+
+        public class Steps : CueWidget<Thing>
+        {
+            protected override void Build(CueBuilder<Thing> cue) => cue.Icon("users").Icon(Icon.Users).Icon("userz");
+        }
+        """;
+
+    [Fact]
+    public async Task Icons_must_be_known_and_written_with_their_constant()
+    {
+        var compilation = Compile(IconSource).WithAnalyzers([new IconAnalyzer()]);
+        var diagnostics = await compilation.GetAnalyzerDiagnosticsAsync();
+        Assert.Equal(["DF0480", "DF0480", "DF0480", "DF0480", "DF0481", "DF0481"], diagnostics.Select(d => d.Id).Order());
+        Assert.Contains(diagnostics, d => d.Id == "DF0481" && d.GetMessage() == "Use Icon.Check instead of \"check\"");
+        Assert.Contains(diagnostics, d => d.Id == "DF0480" && d.GetMessage().Contains("'userz'"));
+        Assert.Contains(diagnostics, d => d.Id == "DF0480" && d.GetMessage().Contains("ExtensionIcons"));
+    }
+
+    [Fact]
+    public async Task Code_fix_replaces_icon_text_with_its_constant()
+    {
+        var workspace = new AdhocWorkspace();
+        var project = workspace.AddProject("Test", LanguageNames.CSharp)
+            .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
+            .WithMetadataReferences(Compile(IconSource).References);
+        var document = project.AddDocument("Thing.cs", SourceText.From(IconSource));
+        var fix = new UseIconConstantCodeFix();
+        for (var i = 0; i < 5; i++)
+        {
+            var compilation = (await document.Project.GetCompilationAsync())!.WithAnalyzers([new IconAnalyzer()]);
+            var diagnostic = (await compilation.GetAnalyzerDiagnosticsAsync()).FirstOrDefault(d => d.Id == "DF0481");
+            if (diagnostic is null) break;
+            var actions = new List<CodeAction>();
+            await fix.RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None));
+            var operations = await actions.Single().GetOperationsAsync(CancellationToken.None);
+            document = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetDocument(document.Id)!;
+        }
+        var text = (await document.GetTextAsync()).ToString();
+        Assert.Contains("[PageAction(\"Text\", Icon = Icon.Check)]", text);
+        Assert.Contains("cue.Icon(Icon.Users).Icon(Icon.Users)", text);
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
     {
         var compilation = Compile(source).WithAnalyzers([new TableObjectsAnalyzer()]);

@@ -208,7 +208,7 @@ public class EquipmentList : ListPage<Equipment>
 ## Acciones
 
 ```csharp
-[PageAction("Retire", Icon = "archive", Promoted = true, Confirm = "Retire {count} item(s)?")]
+[PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]
 public void Retire(IQueryable<Equipment> selected)
 {
     foreach (var equipment in selected)
@@ -232,7 +232,7 @@ public void Retire(IQueryable<Equipment> selected)
 [Caption("Rented now")]
 public class RentedNowCue : CueWidget<Rental>
 {
-    protected override void Build(CueBuilder<Rental> cue) => cue.Where(r => r.Returned, FilterOperator.IsFalse).Icon("truck");
+    protected override void Build(CueBuilder<Rental> cue) => cue.Where(r => r.Returned, FilterOperator.IsFalse).Icon(Icon.Truck);
 }
 
 [Profile("RENTALS", Caption = "Rentals clerk"), Caption("Rentals")]

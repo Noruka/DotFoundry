@@ -132,10 +132,24 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 await ExecuteAsync(copy, "drop schema if exists hangfire cascade", cancellationToken);
             }
             NpgsqlConnection.ClearPool(new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)));
-            // Files travel with the data: the environment prefix is copied (in S3, server side) before marking it Active, so nobody
-            // sees the new environment with file rows whose content is not there yet. A retry starts from scratch.
+            // Files travel with the data: in the database store they were copied with it; otherwise the environment prefix is
+            // copied (in S3, server side) before marking it Active, so nobody sees the new environment with file rows whose
+            // content is not there yet. A retry starts from scratch.
             var files = 0;
-            if (blobs is not null)
+            if (blobs is { StoredWithEnvironmentDatabase: true })
+            {
+                await using var copy = new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1));
+                await copy.OpenAsync(cancellationToken);
+                await using var count = new NpgsqlCommand("select count(*) from dotfoundry.stored_file", copy);
+                try
+                {
+                    files = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken));
+                }
+                catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.InvalidSchemaName)
+                {
+                }
+            }
+            else if (blobs is not null)
             {
                 var targetPrefix = Storage.FileStorage.EnvironmentPrefix(target.DatabaseName);
                 await blobs.DeletePrefixAsync(targetPrefix, cancellationToken);

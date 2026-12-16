@@ -28,9 +28,10 @@ to work in. Organizations and their environments are created, copied and deleted
   in `Creating`/`Copying`/`Deleting` status and the job does the work (`create database`, `create database … template …`
   after closing the source connections) and leaves it in `Active` or `Failed` with the message. Deleting does not drop the database: it
   sends it to the recycle bin (see "Recycle bin and backups").
-  Copying production to a sandbox copies data, companies and installed extensions, and also their files: the
-  job copies the storage prefix `env/<database>/` (on S3, within the service) before leaving the environment
-  `Active`; deleting an environment moves its files to the recycle bin prefix. See [deployment](deployment.md#files-local-disk-or-s3).
+  Copying production to a sandbox copies data, companies and installed extensions, and also their files: with the
+  default store they are inside the database and travel with it; with `Local` or `S3` the job copies the storage prefix
+  `env/<database>/` (on S3, within the service) before leaving the environment `Active`, and deleting an environment
+  moves its files to the recycle bin prefix. See [deployment](deployment.md#files-database-local-disk-or-s3).
 - Environment names: `^[a-z][a-z0-9-]{1,39}$`, unique across the platform; `admin` is reserved.
 - Customer codes (the tenant in the address): `^[a-z0-9][a-z0-9-]{1,39}$`, so a short code (`acme`) or a
   GUID (`77f3b87b-3ce3-472c-b539-8f7f349b4feb`) is valid.

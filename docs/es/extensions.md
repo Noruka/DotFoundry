@@ -784,8 +784,8 @@ public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
 
 ## Archivos: adjuntos y campos `[Media]`
 
-15/10/2026 (punto 9 del plan SaaS). Los archivos de un entorno van a su almacenamiento (disco local o un servicio
-compatible con S3, según el despliegue: [despliegue](deployment.md#archivos-disco-local-o-s3)), nunca a la fila, y viajan
+15/10/2026 (punto 9 del plan SaaS). Los archivos de un entorno van a su almacenamiento (por defecto su propia base de datos; disco local o un servicio
+compatible con S3 si el despliegue lo indica: [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3)), nunca a la fila, y viajan
 con él al copiarlo a un sandbox.
 
 - **Adjuntos de un registro**: `card.Attachments()` o `list.Attachments()` añade el

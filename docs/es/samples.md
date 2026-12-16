@@ -159,7 +159,7 @@ impacto según lo visto; elegir cuáles se abordan es decisión del mantenedor.
 8. ~~**Series numéricas.**~~ Cubierto (15/10/2026): `[NumberSeries]`, `INumberSeries` y las páginas de series. Las cuentas y
    oportunidades del CRM se numeran con las series `NW-ACC` y `NW-OPP` de su configuración.
 9. ~~**Datos adjuntos y archivos.**~~ Cubierto (15/10/2026): `card.Attachments()` (FactBox de adjuntos por registro) y
-   campos `[Media]` con los bytes en el almacenamiento del entorno (disco local o S3). Los tickets del helpdesk llevan
+   campos `[Media]` con los bytes en el almacenamiento del entorno (su base de datos por defecto). Los tickets del helpdesk llevan
    adjuntos (ficha y lista) y los agentes, foto (`Agent.Photo`).
 10. ~~**Ganchos de tabla con acceso a datos.**~~ Cubierto (15/10/2026): `OnInsertAsync`, `OnValidateAsync`… reciben un
     `IDataContext` y `GetAsync`/`FindAsync` leen por clave. `Booking` ya calcula hora de fin, precio y confirmación en sus

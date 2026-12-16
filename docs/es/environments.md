@@ -29,9 +29,10 @@ trabaja. Las organizaciones y sus entornos se crean, copian y borran en el [cent
   en estado `Creating`/`Copying`/`Deleting` y el job hace el trabajo (`create database`, `create database … template …`
   tras cerrar las conexiones del origen) y la deja en `Active` o `Failed` con el mensaje. Borrar no tira la base: la
   manda a la papelera (ver «Papelera y copias»).
-  Copiar producción a un sandbox copia datos, empresas y extensiones instaladas, y también sus archivos: el
-  job copia el prefijo `env/<base de datos>/` del almacenamiento (en S3, dentro del servicio) antes de dejar el entorno
-  `Active`; borrar un entorno mueve sus archivos al prefijo de la papelera. Ver [despliegue](deployment.md#archivos-disco-local-o-s3).
+  Copiar producción a un sandbox copia datos, empresas y extensiones instaladas, y también sus archivos: con el
+  almacén por defecto están dentro de la base y viajan con ella; con `Local` o `S3` el job copia el prefijo
+  `env/<base de datos>/` del almacenamiento (en S3, dentro del servicio) antes de dejar el entorno `Active`, y borrar un
+  entorno mueve sus archivos al prefijo de la papelera. Ver [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3).
 - Nombres de entorno: `^[a-z][a-z0-9-]{1,39}$`, únicos en toda la plataforma; `admin` está reservado.
 - Códigos de cliente (el tenant de la dirección): `^[a-z0-9][a-z0-9-]{1,39}$`, así que vale un código corto (`acme`) o un
   GUID (`77f3b87b-3ce3-472c-b539-8f7f349b4feb`).

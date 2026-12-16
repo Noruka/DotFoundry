@@ -25,9 +25,10 @@ services:
       # Data Protection keys (cookies, antiforgery) and OpenIddict certificates live in a volume so that
       # sessions and tokens survive a redeploy.
       DOTFOUNDRY_KEYS_PATH: /app/keys
-      # Files (attachments and [Media] fields) go to the dotfoundry-files volume by default. For an S3-compatible service
-      # (AWS, MinIO, R2...), set Storage__Provider=S3 and the Storage__S3__* variables (see docs/deployment.md).
-      Storage__Provider: ${Storage__Provider:-Local}
+      # Files (attachments and [Media] fields) go to each environment's database by default. Storage__Provider=Local keeps
+      # them in the dotfoundry-files volume; S3 sends them to an S3-compatible service (AWS, MinIO, R2...) with the
+      # Storage__S3__* variables (see docs/deployment.md). Switching to Database moves the volume's files in at startup.
+      Storage__Provider: ${Storage__Provider:-Database}
       Storage__LocalPath: /app/files
       Storage__S3__ServiceUrl: ${Storage__S3__ServiceUrl:-}
       Storage__S3__Region: ${Storage__S3__Region:-us-east-1}

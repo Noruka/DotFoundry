@@ -28,7 +28,8 @@ Cada organización recibe un plan en su ficha (*Plan y consumo*, `dotfoundry_con
 
 El trabajo `dotfoundry:quota-usage` (cola `environments`, cada `MeasureEveryMinutes`, cada hora por defecto) mide la base de
 datos de cada entorno (`pg_database_size`) y sus archivos guardados (`stored_file.size`), los suma por organización y los
-anota en su fila de cuota. La ficha de la organización muestra el consumo y el límite; *Medir el consumo ahora* en la
+anota en su fila de cuota. Con el almacén de archivos por defecto los archivos están dentro de la base, así que se restan
+del tamaño de la base y cuentan solo como archivos. La ficha de la organización muestra el consumo y el límite; *Medir el consumo ahora* en la
 página Planes lo ejecuta en el momento.
 
 Por encima del límite, la organización tiene un periodo de gracia (`GraceDays`, 7 días) y después pasa a **solo lectura**:

@@ -146,6 +146,10 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         await store.DeletePrefixAsync("env/ab/");
     }
 
+    [Fact]
+    public void Uploads_are_limited_to_2_GB_by_default()
+        => Assert.Equal(2L * 1024 * 1024 * 1024, new StorageOptions().MaxFileSize);
+
     [Theory]
     [InlineData("application/pdf", true)]
     [InlineData("image/png", true)]

@@ -171,7 +171,7 @@ El código de una extensión recibe `INumberSeries` por inyección (`ExtensionSe
   lotes de 1000, enlaces firmados con el nombre original). Lo elige `StorageOptions.Provider` (sección `Storage`, ver
   [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3)); un singleton para toda la plataforma.
 - `FileStorage` (scoped, `IFileStorage` del SDK): sube el contenido a un temporal calculando tamaño y SHA-256 (límite
-  `MaxFileSize`), lo pone en `env/<base de datos del entorno>/files/<id>` y guarda la fila `stored_file` de la empresa de la
+  `MaxFileSize`, 2 GB por defecto; el navegador envía el archivo por partes y nada lo tiene entero en memoria), lo pone en `env/<base de datos del entorno>/files/<id>` y guarda la fila `stored_file` de la empresa de la
   sesión; dentro de código de extensión (`ExtensionExecution.Current`) la fila va en su transacción. Permisos sobre la
   tabla del archivo: `Read` para listar y descargar, `Modify` (o `Insert` para un campo) para subir y borrar; un archivo de
   una tabla ya desinstalada solo lo toca quien es SUPER. `DownloadAsync` devuelve un enlace firmado (S3 con

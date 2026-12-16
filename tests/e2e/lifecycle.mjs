@@ -1,4 +1,4 @@
-// Extension lifecycle: the metadata pages (Table Information, Fields, Page Information) and page inspection
+// Extension lifecycle: the metadata pages (tables, pages, actions, enums, reports, queries, permission sets, extensions) and page inspection
 // (Ctrl+Alt+F1 and "Inspect page" in the user menu) on a list and a card. Needs customer C001 in Acme.Customers to
 // inspect its card.
 import { chromium } from 'playwright';
@@ -29,6 +29,51 @@ await step('page information', async () => {
   await page.getByRole('heading', { name: 'Page Information' }).waitFor();
   await page.waitForTimeout(800);
   await shot('lifecycle-02-page-information');
+});
+
+await step('page actions', async () => {
+  await page.goto(base + '/page-actions');
+  await page.getByRole('heading', { name: 'Page Actions' }).first().waitFor();
+  await page.getByText('Process').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot('lifecycle-08-page-actions');
+});
+
+await step('enum information and its values', async () => {
+  await page.goto(base + '/enum-information');
+  await page.getByRole('heading', { name: 'Enum Information' }).first().waitFor();
+  await page.getByText('CustomerStatus', { exact: true }).first().click();
+  await page.waitForURL(/\/enum-information\/.+/);
+  await page.getByText('On hold').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot('lifecycle-05-enum-card');
+});
+
+await step('extension information', async () => {
+  await page.goto(base + '/extension-information');
+  await page.getByRole('heading', { name: 'Extension Information' }).first().waitFor();
+  await page.getByText('dotfoundry.platform').first().waitFor();
+  await page.getByText('acme.customers').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot('lifecycle-06-extension-information');
+});
+
+await step('permission set information and its permissions', async () => {
+  await page.goto(base + '/permission-set-information');
+  await page.getByRole('heading', { name: 'Permission Set Information' }).first().waitFor();
+  await page.getByText('PAGE INSPECTION', { exact: true }).first().click();
+  await page.waitForURL(/\/permission-set-information\/.+/);
+  await page.getByText('dotfoundry.extension_information').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot('lifecycle-07-permission-set-card');
+});
+
+await step('report and query information', async () => {
+  await page.goto(base + '/report-information');
+  await page.getByRole('heading', { name: 'Report Information' }).first().waitFor();
+  await page.goto(base + '/query-information');
+  await page.getByRole('heading', { name: 'Query Information' }).first().waitFor();
+  await page.getByText('acme_customers.customer').first().waitFor();
 });
 
 await step('inspect a list with the shortcut', async () => {

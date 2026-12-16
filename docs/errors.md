@@ -156,6 +156,7 @@ Each development takes the next free range of ten:
 | `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
 | `DF0440`–`DF0449` | Container per environment (2026-12-08): runtime errors, below |
 | `DF0450`–`DF0459` | Live debugging (2026-12-08): runtime errors, below |
+| `DF0490`–`DF0499` | Metadata tables (2026-12-16): runtime errors, below; `DF0491`–`DF0499` free |
 | `DF0460`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
@@ -497,6 +498,14 @@ same allow-list, while writing the extension.
 | `DF0450` | `NotSandbox` | A live debug session asked for, or a debugger attaching to one, outside a sandbox environment |
 | `DF0451` | `TooManyStops` | Logged warning (and shown in the debugger): an execution did not stop because `LiveStopsPerEnvironment` or `LiveStopsPerInstance` executions are already stopped |
 | `DF0452` | `AttachRejected` | A debugger could not attach: wrong environment, unknown or closed session, wrong token, a session that is not live, or another debugger already attached |
+
+## Metadata tables (`DF0490`–`DF0499`)
+
+`MetadataErrorCodes` (`src/DotFoundry.Metadata/MetadataErrors.cs`); see [Metadata tables](extensions.md#metadata-tables).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0490` | `VirtualTableNotQueryable` | At runtime: `IDataContext.Query<T>()` over a virtual table that is not a metadata table (its rows only come from its `TableSource`, through its page) |
 
 ## Adding a code
 

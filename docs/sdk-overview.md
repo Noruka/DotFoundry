@@ -43,6 +43,7 @@ member of every type, see the [API reference](https://noruka.github.io/DotFoundr
 | `DotFoundry.Http` | Outbound HTTP to declared hosts |
 | `DotFoundry.Globalization` | `T("…")` and translation catalogs |
 | `DotFoundry.Linq` | Async LINQ operators over the platform's queries |
+| `DotFoundry.Metadata` | The environment's model as metadata tables: tables, fields, pages, actions, enums, reports, queries, permission sets and extensions |
 
 ## Extension identity and lifecycle
 
@@ -153,6 +154,9 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
 - Queries see changes that are not saved yet. Locks (`LockTable`, `QueryLocking`) and committing midway are in
   [Locks and committing midway](extensions.md#locks-and-committing-midway).
 - Reads and writes are checked against the acting user's permissions.
+- The environment's model (its tables, fields, pages, actions, enums, reports, queries, permission sets and extensions)
+  is read the same way, from the metadata tables of `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`. See
+  [Metadata tables](extensions.md#metadata-tables).
 
 ## Pages
 

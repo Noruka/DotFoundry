@@ -387,4 +387,9 @@ public static class MetadataErrorCodes
     public const string InvalidChangeLogPart = "DF0280";
     /// <summary><c>[NoChangeLog]</c> where it has no effect: a virtual table or a field that is not stored (calculated or FlowFilter).</summary>
     public const string InvalidNoChangeLog = "DF0281";
+
+    // Metadata tables: DF0490–DF0499.
+
+    /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>
+    public const string VirtualTableNotQueryable = "DF0490";
 }

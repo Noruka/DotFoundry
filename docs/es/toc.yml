@@ -1,0 +1,66 @@
+- name: Introducción
+  href: README.md
+- name: Empezar
+  items:
+    - name: Primeros pasos
+      href: getting-started.md
+    - name: Visión general del SDK
+      href: sdk-overview.md
+    - name: Extensiones de ejemplo
+      href: samples.md
+- name: Crear extensiones
+  items:
+    - name: Referencia del SDK de extensiones
+      href: extensions.md
+    - name: Controles y disposiciones
+      href: components.md
+    - name: Diálogos y triggers de página
+      href: dialogs-triggers.md
+    - name: Consultas
+      href: queries.md
+    - name: Informes
+      href: reports.md
+    - name: Correo saliente
+      href: email.md
+    - name: Cola de trabajos
+      href: job-queue.md
+    - name: Idiomas y formatos regionales
+      href: languages.md
+    - name: Pruebas de extensiones
+      href: extension-testing.md
+    - name: Depurar extensiones
+      href: debugging.md
+    - name: Códigos de error
+      href: errors.md
+- name: Cómo funciona la plataforma
+  items:
+    - name: Arquitectura
+      href: architecture.md
+    - name: Runtime
+      href: runtime.md
+    - name: Datos y esquema
+      href: data.md
+    - name: Interfaz
+      href: ui.md
+    - name: Entornos y empresas
+      href: environments.md
+    - name: Seguridad
+      href: security.md
+- name: Ejecutar una instancia
+  items:
+    - name: Autoalojamiento
+      href: self-hosting.md
+    - name: Despliegue en Coolify
+      href: deployment.md
+    - name: Centro de administración
+      href: admin-center.md
+    - name: Galerías de extensiones
+      href: galleries.md
+    - name: Contenedor por entorno
+      href: hosting.md
+    - name: Cuotas de organización
+      href: quotas.md
+- name: Contribuir
+  items:
+    - name: Desarrollo y pruebas
+      href: development.md

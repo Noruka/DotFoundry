@@ -1,0 +1,81 @@
+# Builds the documentation site (docs/, docs/es/ and the API reference of DotFoundry.Sdk and DotFoundry.Testing) with
+# DocFX on every pull request that touches it, and publishes it to GitHub Pages on every push to master.
+name: Docs
+
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'src/DotFoundry.Sdk/**'
+      - 'src/DotFoundry.Testing/**'
+      - 'docfx.json'
+      - '.config/dotnet-tools.json'
+      - '*.md'
+      - '.github/workflows/docs.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - 'src/DotFoundry.Sdk/**'
+      - 'src/DotFoundry.Testing/**'
+      - 'docfx.json'
+      - '.config/dotnet-tools.json'
+      - '*.md'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # The API reference is read from the built assemblies and their XML comments (the Testing output has both).
+      - name: Build the SDK and the test kit
+        run: dotnet build src/DotFoundry.Testing -c Release
+
+      # A broken link or anchor fails the build, so the site never publishes dead links.
+      - name: Build with DocFX
+        run: |
+          dotnet tool restore
+          dotnet docfx docfx.json --warningsAsErrors
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/site/_site
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

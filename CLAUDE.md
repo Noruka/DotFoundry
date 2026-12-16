@@ -22,9 +22,12 @@ contradicts one, say so explicitly.
 
 - **Every change updates the documentation in the same pull request, in both languages**: the document of the area
   that changes in `docs/` and its twin in `docs/es/` (the "Keeping the documentation up to date" table in
-  `docs/development.md` says which), `docs/errors.md` and `docs/es/errors.md` for a new `DF` code, and both indexes for a
+  `docs/development.md` says which), `docs/errors.md` and `docs/es/errors.md` for a new `DF` code, and both indexes and both `toc.yml` (the site's sidebars) for a
   new document. A page in one language without its twin is not finished. A pull request without doc changes must be
   able to justify that nothing visible and no API changed.
+- The docs are also published as a website (`docfx.json`, `.github/workflows/docs.yml`, `docs/development.md`,
+  "Documentation site"), whose build fails on a broken link or anchor. Its API reference comes from the `///` comments of
+  `DotFoundry.Sdk` and `DotFoundry.Testing`: write them for extension developers.
 - Before opening the pull request, re-read what you changed in `docs/` and `docs/es/` against the code and against each
   other (both languages say the same thing): the docs describe `master`, not the history.
 - There is no changelog to edit: the release notes are generated from the merged pull requests (`.github/release.yml`).

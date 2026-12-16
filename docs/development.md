@@ -205,6 +205,7 @@ Scorecard):
 | --- | --- | --- |
 | CI | `.github/workflows/ci.yml` | On every PR and push to `master`: builds `DotFoundry.Host.Web` and the Aspire AppHost, runs `tests/DotFoundry.Tests` against a PostgreSQL 18 service and packs the same as `publish.yml`. A package with a known security advisory breaks the build (`TreatWarningsAsErrors`), in the AppHost too. The *Build and test* check is required in the `master` ruleset. |
 | Publishing | `.github/workflows/publish.yml` | See "Releasing a version". Besides pushing the packages, it signs their provenance (`actions/attest-build-provenance`): `gh attestation verify DotFoundry.Sdk.0.2.0.nupkg --repo Noruka/DotFoundry` checks that it came from this repository and from which commit. |
+| Documentation site | `.github/workflows/docs.yml` | On every PR that touches the docs, the SDK or the test kit: builds the site with DocFX and fails on any broken link or anchor. On every push to `master`: publishes it to GitHub Pages. See "Documentation site". |
 | Scorecard | `.github/workflows/scorecard.yml` | Every push to `master` and every Monday; results in the *Security* tab and in the README badge. |
 | Dependencies | `.github/dependabot.yml` | Weekly PRs for NuGet (grouped by family), actions and Docker. It does not propose new major versions of the `Microsoft.*` and `Npgsql*` packages or of the images (.NET 11, PostgreSQL 19): moving to a new major is a planned migration. PDFsharp-MigraDoc stays on 6.2.x (6.5 is AGPL) and the pinned `System.Security.Cryptography.*` and `Microsoft.Bcl.Cryptography` packages belong to the OpenIddict group, which sets their minimum version. When an advisory hits a transitive package, pin the fixed version in `Directory.Packages.props` with a comment naming the package that pulls it in and the advisory, and reference it from the project that fails restore (`Microsoft.Bcl.Cryptography` in `DotFoundry.Security`, `Microsoft.Extensions.Validation` in the tests). The `Dockerfile` base images are pinned by digest and Dependabot proposes the new one every week. |
 | Actions | all workflows | Pinned by SHA with the version in a comment (Dependabot updates them); read-only permissions by default and write permissions only in the job that needs them; `persist-credentials: false` on checkout; no secret interpolated inside a `run`. |
@@ -262,4 +263,30 @@ both indexes; a change to one page is made in its twin too. Error codes go in `e
 Style: full sentences, dated decisions (ISO dates in English, "2026-12-04"; "4/12/2026" in Spanish), type and file names in
 backticks exactly as they are in the code, and links between documents instead of repeating. If a document stops being
 true, the old part is fixed or deleted; no "it used to be like this" notes are added unless they explain a decision.
-A new document is linked from the index [docs/README.md](README.md).
+A new document is linked from the index [docs/README.md](README.md) and from the site's sidebar, `docs/toc.yml`.
+
+## Documentation site
+
+The documentation is also published as a website (2026-12-16) at <https://noruka.github.io/DotFoundry/>, built with
+[DocFX](https://dotnet.github.io/docfx/) from the same Markdown files, so there is only one copy of each page:
+
+- **Guide** and **Guía (español)**: `docs/*.md` and `docs/es/*.md`, with the sidebars in `docs/toc.yml` and
+  `docs/es/toc.yml` (same groups, same order).
+- **API reference**: generated from the XML comments of `DotFoundry.Sdk` and `DotFoundry.Testing`, so the `///` comments
+  of every public type in those two packages are user documentation. It is read from the built assemblies
+  (`src/DotFoundry.Testing/bin/Release/net10.0`).
+- The home page and the navigation bar are in `docs/site/` (`index.md`, `toc.yml`, `api/index.md`); the configuration is
+  `docfx.json` at the root and the tool version is pinned in `.config/dotnet-tools.json`.
+
+To preview it locally:
+
+```bash
+dotnet build src/DotFoundry.Testing -c Release
+dotnet tool restore
+dotnet docfx docfx.json --serve          # http://localhost:8080; add --warningsAsErrors to check links like CI
+```
+
+Links between pages stay relative (`extensions.md#create-an-extension`), as on GitHub; the build resolves them and
+fails on a missing page or anchor. A new page in `docs/` goes in both `toc.yml` files as well as both indexes.
+`.github/workflows/docs.yml` publishes the site on every push to `master`; it needs **Settings → Pages → Source: GitHub
+Actions** in the repository, set once.

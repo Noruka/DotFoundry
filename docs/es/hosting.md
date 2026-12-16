@@ -117,7 +117,7 @@ como la que el workflow de publicación sube a `ghcr.io/<owner>/dotfoundry:<vers
 
 ## Errores (`DF0440`–`DF0449`)
 
-`HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); la lista está en [errors.md](errors.md#contenedor-por-entorno-df0410df0419).
+`HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); la lista está en [errors.md](errors.md#contenedor-por-entorno-df0440df0449).
 
 ## Pruebas
 

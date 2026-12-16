@@ -1,0 +1,66 @@
+- name: Overview
+  href: README.md
+- name: Start here
+  items:
+    - name: Getting started
+      href: getting-started.md
+    - name: SDK overview
+      href: sdk-overview.md
+    - name: Sample extensions
+      href: samples.md
+- name: Build extensions
+  items:
+    - name: Extension SDK reference
+      href: extensions.md
+    - name: Controls and layouts
+      href: components.md
+    - name: Dialogs and page triggers
+      href: dialogs-triggers.md
+    - name: Queries
+      href: queries.md
+    - name: Reports
+      href: reports.md
+    - name: Outgoing email
+      href: email.md
+    - name: Job queue
+      href: job-queue.md
+    - name: Languages and regional formats
+      href: languages.md
+    - name: Extension testing
+      href: extension-testing.md
+    - name: Debugging extensions
+      href: debugging.md
+    - name: Error codes
+      href: errors.md
+- name: How the platform works
+  items:
+    - name: Architecture
+      href: architecture.md
+    - name: Runtime
+      href: runtime.md
+    - name: Data and schema
+      href: data.md
+    - name: UI
+      href: ui.md
+    - name: Environments and companies
+      href: environments.md
+    - name: Security
+      href: security.md
+- name: Run an instance
+  items:
+    - name: Self-hosting
+      href: self-hosting.md
+    - name: Deployment on Coolify
+      href: deployment.md
+    - name: Admin center
+      href: admin-center.md
+    - name: Extension galleries
+      href: galleries.md
+    - name: Container per environment
+      href: hosting.md
+    - name: Organization quotas
+      href: quotas.md
+- name: Contribute
+  items:
+    - name: Development and testing
+      href: development.md

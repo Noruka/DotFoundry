@@ -857,9 +857,10 @@ public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
 
 ## Files: attachments and `[Media]` fields
 
-2026-10-15 (item 9 of the SaaS plan). An environment's files go to its storage (by default its own database; local disk or an
-S3-compatible service if the deployment says so: [deployment](deployment.md#files-database-local-disk-or-s3)), never into the row, and travel
-with it when it is copied to a sandbox.
+2026-10-15 (item 9 of the SaaS plan). An environment's files go to its storage (by default its own database; a folder, an
+S3-compatible service or a store an extension adds if platform staff choose so: [File storage](file-storage.md)), never into the row, and travel
+with it when it is copied to a sandbox. To add a store of your own (a cloud drive, an FTP server), derive from
+`FileStoreHandler<TSettings>`: see [Writing a store](file-storage.md#writing-a-store).
 
 - **Record attachments**: `card.Attachments()` or `list.Attachments()` adds the
   *Attachments* FactBox with the record's files (in the list, those of the selected row): upload several, download and

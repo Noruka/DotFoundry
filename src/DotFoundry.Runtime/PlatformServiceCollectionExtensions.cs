@@ -186,18 +186,26 @@ public static class PlatformServiceCollectionExtensions
         services.AddScoped<Personalization.PageBookmarkService>();
         services.AddScoped<Diagrams.DiagramService>();
         services.AddScoped<Planning.PlanningService>();
-        // Files: one store for all environments (each environment's database, local disk or S3) plus the session's files.
+        // Files: the platform's store and settings (Admin center, Files), the stores of extensions, each environment's
+        // choice and the migrations between them. The Storage section is deprecated: it only seeds the settings once.
         var storage = new Storage.StorageOptions();
         builder.Configuration.GetSection(Storage.StorageOptions.Section).Bind(storage);
         services.AddSingleton(storage);
-        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<Storage.IBlobStore>(services, provider => storage.Provider switch
-        {
-            Storage.StorageProvider.S3 => new Storage.S3BlobStore(storage.S3),
-            Storage.StorageProvider.Local => new Storage.LocalDiskBlobStore(storage.LocalPath),
-            _ => new Storage.DatabaseBlobStore(provider.GetRequiredService<EnvironmentRegistry>().StorageConnectionStringFor),
-        });
-        services.AddScoped(provider => new Storage.FileStorage(provider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), provider.GetRequiredService<Storage.IBlobStore>(),
-            storage, provider.GetRequiredService<EnvironmentAccessor>().Current.DatabaseName, provider.GetService<IPermissions>(), provider.GetService<ICurrentUser>()));
+        services.AddSingleton<Storage.FileStorageSettingsService>();
+        services.AddSingleton<Storage.FileStores>();
+        services.AddSingleton<Storage.FileMigrationRunner>();
+        if (options.RunJobServer)
+            services.AddHostedService(provider => provider.GetRequiredService<Storage.FileMigrationRunner>());
+        services.AddSingleton<Storage.FileMigrations>();
+        services.AddSingleton<Http.PrivateNetworkRules>();
+        services.AddTableSource<Platform.PlatformFileSettings, Platform.PlatformFileSettingsSource>();
+        services.AddTableSource<Platform.PlatformFileStoreEntry, Platform.PlatformFileStoreSource>();
+        services.AddTableSource<Platform.PlatformFileStoreSetting, Platform.PlatformFileStoreSettingSource>();
+        services.AddTableSource<Platform.PlatformFileStoreOption, Platform.PlatformFileStoreOptionSource>();
+        services.AddTableSource<Platform.PlatformPrivateNetworkEntry, Platform.PlatformPrivateNetworkSource>();
+        services.AddScoped(provider => Storage.EnvironmentFileStores.For(provider.GetRequiredService<Storage.FileStores>(), provider.GetRequiredService<EnvironmentAccessor>().Current));
+        services.AddScoped(provider => new Storage.FileStorage(provider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), provider.GetRequiredService<Storage.EnvironmentFileStores>(),
+            provider.GetService<IPermissions>(), provider.GetService<ICurrentUser>()));
         services.AddScoped<Files.IFileStorage>(provider => provider.GetRequiredService<Storage.FileStorage>());
         services.AddSingleton<Storage.StorageCleanup>();
         // Change log: always on, written in the background in a separate transaction.
@@ -297,7 +305,11 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
         var worker = registry.WorkerEnvironment is not null;
         if (!worker)
             await provisioner.EnsureDefaultEnvironmentAsync(cancellationToken);
+        if (!worker)
+            await services.GetRequiredService<Storage.FileStorageSettingsService>().EnsureAsync(
+                services.GetRequiredService<IConfiguration>().GetSection(Storage.StorageOptions.Section).Exists(), cancellationToken);
         await ImportLocalFilesAsync(cancellationToken);
+        await SyncFileStoresAsync(cancellationToken);
         // Daily cleanup of every environment's file storage, at night (UTC).
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Storage.StorageCleanup>(Storage.StorageCleanup.RecurringJobId, "default",
             cleanup => cleanup.RunAsync(CancellationToken.None), Cron.Daily(3), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
@@ -343,8 +355,10 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
     /// </summary>
     private async Task ImportLocalFilesAsync(CancellationToken cancellationToken)
     {
-        var options = services.GetRequiredService<Storage.StorageOptions>();
-        if (services.GetRequiredService<Storage.IBlobStore>() is not Storage.DatabaseBlobStore database
+        var settings = services.GetRequiredService<Storage.FileStorageSettingsService>();
+        var options = settings.Current;
+        // Only while older files count as being in the database: otherwise the folder holds files a migration still has to move.
+        if (settings.BuiltIn(options.Store) is not Storage.DatabaseBlobStore database || options.LegacyStore != Storage.FileStoreCodes.Database
             || !Directory.Exists(Path.Combine(Path.GetFullPath(options.LocalPath), "env")))
             return;
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger<Storage.DatabaseBlobStore>();
@@ -355,6 +369,27 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
         catch (Exception ex) when (ex is Storage.StorageException or IOException or UnauthorizedAccessException)
         {
             logger.LogError(ex, "The files in {Path} could not be moved into the database; they stay there and the move is retried on the next start.", options.LocalPath);
+        }
+    }
+
+    /// <summary>
+    /// Records the file stores each loaded environment's extensions declare, so the Admin center can offer them, and keeps
+    /// the record current when the environment's extensions change.
+    /// </summary>
+    private async Task SyncFileStoresAsync(CancellationToken cancellationToken)
+    {
+        var stores = services.GetRequiredService<Storage.FileStores>();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger<Storage.FileStores>();
+        foreach (var environment in registry.Environments.Where(e => !e.IsControlPlane))
+        {
+            try
+            {
+                await stores.SyncAsync(environment, cancellationToken);
+            }
+            catch (Npgsql.NpgsqlException ex)
+            {
+                logger.LogWarning(ex, "The file stores of {Environment} could not be recorded.", environment.Name);
+            }
         }
     }
 

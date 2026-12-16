@@ -30,7 +30,7 @@ trabaja. Las organizaciones y sus entornos se crean, copian y borran en el [cent
   tras cerrar las conexiones del origen) y la deja en `Active` o `Failed` con el mensaje. Borrar no tira la base: la
   manda a la papelera (ver «Papelera y copias»).
   Copiar producción a un sandbox copia datos, empresas y extensiones instaladas, y también sus archivos: con el
-  almacén por defecto están dentro de la base y viajan con ella; con `Local` o `S3` el job copia el prefijo
+  almacén por defecto están dentro de la base y viajan con ella; en cualquier otro almacén el job copia el prefijo
   `env/<base de datos>/` del almacenamiento (en S3, dentro del servicio) antes de dejar el entorno `Active`, y borrar un
   entorno mueve sus archivos al prefijo de la papelera. Ver [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3).
 - Nombres de entorno: `^[a-z][a-z0-9-]{1,39}$`, únicos en toda la plataforma; `admin` está reservado.

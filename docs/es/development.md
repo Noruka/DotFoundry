@@ -247,6 +247,7 @@ Qué documento toca cada cambio:
 | Informes: SDK, motores PDF y Excel, petición, bandeja | [reports.md](reports.md) |
 | Consultas declarativas: SDK, traducción a SQL, drill-down | [queries.md](queries.md) |
 | Correo saliente: buzones, conectores, bandeja, `IEmail` | [email.md](email.md) |
+| Almacenes de ficheros, `FileStoreHandler`, migraciones de ficheros, lista blanca de red privada | [file-storage.md](file-storage.md) |
 | Cola de trabajos: entradas, programación, despachador, registro, `IJobQueue` | [job-queue.md](job-queue.md) |
 | Preguntas al usuario, triggers de página, estado de página, AssistEdit | [dialogs-triggers.md](dialogs-triggers.md) |
 | Código `DF` nuevo o tramo nuevo | [errors.md](errors.md) |

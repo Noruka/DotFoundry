@@ -29,7 +29,7 @@ public sealed record EmailDispatchResult(int Sent, int Retried, int Failed);
 /// worst case it is sent twice, which is better than losing it.
 /// </summary>
 public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeFactory scopes, EmailOptions options, IEnumerable<IEmailConnector> connectors,
-    IBlobStore blobs, TimeProvider time, ILogger<EmailDispatcher> logger) : BackgroundService
+    FileStores stores, TimeProvider time, ILogger<EmailDispatcher> logger) : BackgroundService
 {
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly Dictionary<EmailConnector, IEmailConnector> _connectors = connectors.ToDictionary(c => c.Kind);
@@ -104,10 +104,10 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         }
 
         int sent = 0, retried = 0, failed = 0;
-        var database = environment.DatabaseName;
+        var files = EnvironmentFileStores.For(stores, environment);
         foreach (var entry in claimed)
         {
-            var outcome = await SendAsync(factory, database, entry, cancellationToken);
+            var outcome = await SendAsync(factory, files, entry, cancellationToken);
             var status = await RecordAsync(environment, entry.EntryNo, entry.Company, outcome, maxAttempts, cancellationToken);
             switch (status)
             {
@@ -164,20 +164,25 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
     }
 
     /// <summary>Sends an email already taken; never throws except on cancellation: the failure goes in the result.</summary>
-    private async Task<Outcome> SendAsync(IDbContextFactory<PlatformDbContext> factory, string database, EmailOutboxEntry entry, CancellationToken cancellationToken)
+    private async Task<Outcome> SendAsync(IDbContextFactory<PlatformDbContext> factory, EnvironmentFileStores files, EmailOutboxEntry entry, CancellationToken cancellationToken)
     {
         try
         {
             EmailAccount account;
             List<EmailOutboxAttachment> attachments;
+            Dictionary<Guid, string> storage;
             await using (var context = await factory.CreateDbContextAsync(cancellationToken))
             {
                 account = await context.Set<EmailAccount>().AsNoTracking().FirstOrDefaultAsync(a => a.Code == entry.AccountCode, cancellationToken)
                     ?? throw new EmailException(EmailErrors.AccountNotAvailable, T("The email account {0} does not exist.", entry.AccountCode));
                 attachments = await context.Set<EmailOutboxAttachment>().AsNoTracking().Where(a => a.EntryNo == entry.EntryNo)
                     .OrderBy(a => a.LineNo).ToListAsync(cancellationToken);
+                var ids = attachments.Where(a => a.File is not null).Select(a => a.File!.Value).ToList();
+                storage = await context.Set<StoredFile>().IgnoreQueryFilters().AsNoTracking().Where(f => ids.Contains(f.Id))
+                    .ToDictionaryAsync(f => f.Id, f => f.Storage, cancellationToken);
             }
-            var email = Build(account, entry, attachments, database);
+            var email = Build(account, entry, attachments,
+                (id, token) => files.ForFile(storage.GetValueOrDefault(id)).OpenReadAsync(files.KeyOf(id), token));
             var messageId = await ConnectorOf(account).SendAsync(account, email, cancellationToken);
             return new(messageId, null, false);
         }
@@ -210,7 +215,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
             : throw new EmailException(EmailErrors.AccountMisconfigured, T("The email account {0} uses a connector this platform does not have.", account.Code));
 
     /// <summary>The outbox email ready for the connector: the account's sender and the stored addresses.</summary>
-    public OutgoingEmail Build(EmailAccount account, EmailOutboxEntry entry, IReadOnlyList<EmailOutboxAttachment> attachments, string database)
+    public OutgoingEmail Build(EmailAccount account, EmailOutboxEntry entry, IReadOnlyList<EmailOutboxAttachment> attachments, Func<Guid, CancellationToken, Task<Stream?>> open)
     {
         if (!EmailAddresses.IsValid(account.FromAddress))
             throw new EmailException(EmailErrors.AccountMisconfigured, T("The email account {0} has no valid From address.", account.Code));
@@ -220,7 +225,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
             EmailAddresses.Parse([entry.To]), EmailAddresses.Parse([entry.Cc]), EmailAddresses.Parse([entry.Bcc]), replyTo,
             entry.Subject, entry.Body, entry.BodyFormat == EmailBodyFormat.Html,
             [.. attachments.Where(a => a.File is not null).Select(a => new OutgoingAttachment(a.FileName, a.ContentType, a.ContentId, a.Size,
-                async token => await blobs.OpenReadAsync(FileStorage.KeyOf(database, a.File!.Value), token)
+                async token => await open(a.File!.Value, token)
                     ?? throw new EmailSendException(T("The attachment {0} is missing from the storage.", a.FileName), transient: false)))]);
     }
 

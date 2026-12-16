@@ -36,6 +36,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 | Escribir un informe (dataset, PDF, Excel, bandeja) | [Informes](reports.md) |
 | Declarar una consulta (uniones, totales, agrupación) y usarla en listas, widgets, API y código | [Consultas](queries.md) |
 | Enviar correo desde una extensión y configurar los buzones (SMTP, Microsoft Graph) | [Correo saliente](email.md) |
+| Elegir dónde se guardan los ficheros, añadir un almacén desde una extensión y mover ficheros entre almacenes | [Almacenamiento de ficheros](file-storage.md) |
 | Programar jobs, reintentos y categorías, y ver su registro | [Cola de trabajos](job-queue.md) |
 | Preguntar al usuario a mitad del código, reaccionar al abrir, crear o cerrar una página, el botón «…» de un campo | [Diálogos y triggers de página](dialogs-triggers.md) |
 | Probar una extensión (fichas, listas, acciones, permisos, jobs) sin navegador | [Pruebas de extensiones](extension-testing.md) |
@@ -62,6 +63,9 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
   campos de filtro, orden y `Top` en una sola sentencia SQL; lista de solo lectura con drill-down, widgets, API y código.
 - **[email.md](email.md)**: correo saliente: buzones SMTP y Microsoft Graph, bandeja de salida con reintentos, `IEmail`
   y `[EmailAccountCode]` para las extensiones, eventos, permisos y opciones del host.
+- **[file-storage.md](file-storage.md)**: almacenes de ficheros (base de datos, carpeta, S3 y los que añaden las
+  extensiones con `FileStoreHandler`), cómo se eligen en el centro de administración, la migración que mueve los ficheros
+  entre almacenes y las variables `Storage__*` obsoletas.
 - **[job-queue.md](job-queue.md)**: la cola de trabajos del entorno: entradas con programación (días, ventana,
   cron, zona horaria), parámetros, intentos, categorías, registro, `IJobQueue`, eventos y el despachador.
 - **[dialogs-triggers.md](dialogs-triggers.md)**: preguntas al usuario a mitad del código (`IUserDialogs`, `Dialog`), los

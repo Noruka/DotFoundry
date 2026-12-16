@@ -111,6 +111,16 @@ Limita tiempo y tamaño de respuesta y deja cada llamada en el registro (host, r
 `DotFoundry:Outbound` ([despliegue](deployment.md)). Los secretos que use (una clave de API) van en un campo `[Secret]` de su
 tabla de configuración, cifrado con Data Protection.
 
+**Lista blanca de red privada** (16/12/2026). Para llegar a un servicio de la red interna (un MinIO o un NAS para un
+[almacén de ficheros](file-storage.md), una API interna), el personal de la plataforma lo añade en la página *Red privada*
+del centro de administración (`/admin/private-network`, tabla `private_network_rule` del plano de control): una dirección
+IP, un rango CIDR o un nombre de host (`*.example.internal` para sus subdominios), para todos los entornos o para uno. Una
+conexión a una dirección privada solo sigue si el nombre de host está en la lista o si todas las direcciones privadas a
+las que resuelve están dentro de una dirección o un rango de la lista; las direcciones de loopback y de enlace local (el
+servicio de metadatos de la nube) no se permiten nunca, y una entrada que las incluya se rechaza (`DF0516`). Un entorno
+con entradas tiene su propio pool de conexiones, así que una conexión abierta para él nunca la reutiliza otro entorno.
+Cada proceso vuelve a leer la lista en menos de 30 segundos (`PrivateNetworkRules`).
+
 ## Páginas públicas: límites
 
 Una página pública no tiene usuario al que pedir cuentas, así que se limita por dirección IP (`PublicPageOptions`, sección `DotFoundry:PublicPages`): 60 aperturas por minuto (política de ASP.NET Core `dotfoundry-public`, responde 429) y 5 envíos de formulario cada 10 minutos (cada intento cuenta, también uno rechazado). Dentro del circuito no hay `HttpContext`: `App.razor` pasa la IP de la petición que lo abrió (`VisitorAddress`). El formulario va por el circuito interactivo de Blazor, que ya está ligado a la página que lo abrió, en lugar de un POST con token antiforgery.

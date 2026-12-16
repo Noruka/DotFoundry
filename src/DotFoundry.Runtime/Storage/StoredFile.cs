@@ -47,5 +47,13 @@ public class StoredFile : TableEntity
     [Field("field_name"), Caption("Field")]
     public string? FieldName { get; set; }
 
+    /// <summary>
+    /// The store holding the bytes: <c>database</c>, <c>local</c>, <c>s3</c> or an extension handler's full type name. Empty
+    /// for files saved before stores were recorded (<see cref="EffectiveFileStorage.LegacyStore"/>).
+    /// </summary>
+    [MaxLength(250)]
+    [Field("storage"), Caption("Store")]
+    public string Storage { get; set; } = string.Empty;
+
     public StoredFileInfo ToInfo() => new(Id, FileName, ContentType, Size, Sha256, SystemCreatedAt, SystemCreatedBy);
 }

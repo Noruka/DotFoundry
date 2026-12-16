@@ -15,7 +15,7 @@ namespace DotFoundry.Runtime.Environments;
 /// with the details.
 /// </summary>
 public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry, PlatformOptions options, IServiceScopeFactory scopes, TimeProvider time, ILogger<EnvironmentProvisioner> logger,
-    EnvironmentSnapshots snapshots, Storage.IBlobStore? blobs = null, Hosting.ContainerEnvironments? containers = null)
+    EnvironmentSnapshots snapshots, Storage.FileStores? stores = null, Hosting.ContainerEnvironments? containers = null)
 {
     /// <summary>Valid environment name: lowercase letters, digits and hyphens, 2 to 40 characters (no spaces).</summary>
     public static bool IsValidName(string? name) => name is not null && NamePattern().IsMatch(name);
@@ -132,13 +132,12 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 await ExecuteAsync(copy, "drop schema if exists hangfire cascade", cancellationToken);
             }
             NpgsqlConnection.ClearPool(new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)));
-            // Files travel with the data: in the database store they were copied with it; otherwise the environment prefix is
-            // copied (in S3, server side) before marking it Active, so nobody sees the new environment with file rows whose
-            // content is not there yet. A retry starts from scratch.
+            // Files travel with the data: those in the database store were copied with it; for every other store the files
+            // record, the environment prefix is copied (in S3, server side) before marking it Active, so nobody sees the new
+            // environment with file rows whose content is not there yet. A retry starts from scratch.
             var files = 0;
-            if (blobs is { StoredWithEnvironmentDatabase: true })
+            await using (var copy = new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)))
             {
-                await using var copy = new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1));
                 await copy.OpenAsync(cancellationToken);
                 await using var count = new NpgsqlCommand("select count(*) from dotfoundry.stored_file", copy);
                 try
@@ -149,11 +148,15 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 {
                 }
             }
-            else if (blobs is not null)
+            if (stores is not null)
             {
                 var targetPrefix = Storage.FileStorage.EnvironmentPrefix(target.DatabaseName);
-                await blobs.DeletePrefixAsync(targetPrefix, cancellationToken);
-                files = await blobs.CopyPrefixAsync(Storage.FileStorage.EnvironmentPrefix(source.DatabaseName), targetPrefix, cancellationToken);
+                foreach (var (_, store) in await stores.ExternalStoresAsync(source.DatabaseName, source.Name, cancellationToken))
+                {
+                    await store.DeletePrefixAsync(targetPrefix, cancellationToken);
+                    await store.CopyPrefixAsync(Storage.FileStorage.EnvironmentPrefix(source.DatabaseName), targetPrefix, cancellationToken);
+                }
+                await stores.CopyConfigurationAsync(source.Name, target.Name, cancellationToken);
             }
             if (target.Hosting == EnvironmentHosting.Container)
                 registry.SetRemote(target);

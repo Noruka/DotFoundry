@@ -99,8 +99,9 @@ public class Equipment : TableEntity
 - **Auto-increment keys** with `[AutoIncrement]` ([Auto-increment fields](extensions.md#auto-increment-fields-autoincrement)).
 - **Setup tables** (`SetupTable`, one row per company) and **number series** (`[NumberSeries]`, `INumberSeries`)
   ([Setup and number series](extensions.md#setup-and-number-series)).
-- **Files**: `[Media]` fields and attachments on any row, stored on disk or S3
-  ([Files](extensions.md#files-attachments-and-media-fields)).
+- **Files**: `[Media]` fields and attachments on any row, stored in the environment's database, a folder, S3 or a store
+  an extension adds with `FileStoreHandler<TSettings>` ([Files](extensions.md#files-attachments-and-media-fields),
+  [File storage](file-storage.md)).
 - **Change log**: every change is recorded unless the table or field has `[NoChangeLog]`
   ([Change log](extensions.md#change-log)).
 - **Virtual tables** (`TableType.Virtual`) with a `TableSource<T>` that reads from anywhere

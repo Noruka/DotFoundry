@@ -109,10 +109,17 @@ public static class DotFoundryTestServices
         // Files in a temporary folder of the test database (local disk, as in development).
         var storage = new DotFoundry.Runtime.Storage.StorageOptions { LocalPath = storagePath };
         services.AddSingleton(storage);
+        // The platform's settings and stores as in a host, with every built-in store answered by that folder.
         services.AddSingleton<DotFoundry.Runtime.Storage.IBlobStore>(new DotFoundry.Runtime.Storage.LocalDiskBlobStore(storage.LocalPath));
+        services.AddSingleton<DotFoundry.Runtime.Storage.FileStorageSettingsService>();
+        services.AddSingleton<DotFoundry.Runtime.Storage.FileStores>();
+        services.AddSingleton<DotFoundry.Runtime.Storage.FileMigrationRunner>();
+        services.AddSingleton<DotFoundry.Runtime.Storage.FileMigrations>();
+        services.AddSingleton<DotFoundry.Runtime.Http.PrivateNetworkRules>();
+        services.AddScoped(provider => DotFoundry.Runtime.Storage.EnvironmentFileStores.For(provider.GetRequiredService<DotFoundry.Runtime.Storage.FileStores>(),
+            provider.GetRequiredService<EnvironmentAccessor>().Current));
         services.AddScoped(provider => new DotFoundry.Runtime.Storage.FileStorage(provider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(),
-            provider.GetRequiredService<DotFoundry.Runtime.Storage.IBlobStore>(), storage, provider.GetRequiredService<EnvironmentAccessor>().Current.DatabaseName,
-            provider.GetService<IPermissions>(), provider.GetService<DotFoundry.Extensions.ICurrentUser>()));
+            provider.GetRequiredService<DotFoundry.Runtime.Storage.EnvironmentFileStores>(), provider.GetService<IPermissions>(), provider.GetService<DotFoundry.Extensions.ICurrentUser>()));
         services.AddScoped<DotFoundry.Files.IFileStorage>(provider => provider.GetRequiredService<DotFoundry.Runtime.Storage.FileStorage>());
         services.AddSingleton<DotFoundry.Runtime.Storage.StorageCleanup>();
         // Change log without the background service: IChangeLog.FlushAsync writes it (the test decides when).

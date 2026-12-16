@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "smoke": "node smoke.mjs",
+    "file-storage": "node file-storage.mjs",
     "scroll": "node scroll.mjs",
     "install-samples": "node install-samples.mjs",
     "extensions": "node extensions.mjs",

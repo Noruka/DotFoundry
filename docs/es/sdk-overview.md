@@ -106,8 +106,9 @@ public class Equipment : TableEntity
   ([Campos autoincrementales](extensions.md#campos-autoincrementales-autoincrement)).
 - **Tablas de configuración** (`SetupTable`, una fila por empresa) y **series numéricas** (`[NumberSeries]`,
   `INumberSeries`) ([Configuración y series numéricas](extensions.md#configuración-y-series-numéricas)).
-- **Archivos**: campos `[Media]` y adjuntos en cualquier fila, guardados en disco o en S3
-  ([Archivos](extensions.md#archivos-adjuntos-y-campos-media)).
+- **Archivos**: campos `[Media]` y adjuntos en cualquier fila, guardados en la base de datos del entorno, en una carpeta,
+  en S3 o en un almacén que añade una extensión con `FileStoreHandler<TSettings>` ([Archivos](extensions.md#archivos-adjuntos-y-campos-media),
+  [Almacenamiento de ficheros](file-storage.md)).
 - **Registro de cambios**: cada cambio se registra salvo que la tabla o el campo tenga `[NoChangeLog]`
   ([Registro de cambios](extensions.md#registro-de-cambios)).
 - **Tablas virtuales** (`TableType.Virtual`) con un `TableSource<T>` que lee de donde sea

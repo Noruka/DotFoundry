@@ -123,9 +123,8 @@ public sealed class EmailService(PlatformDbContext db, IServiceProvider services
 
     private async Task AttachAsync(EmailOutboxEntry entry, IReadOnlyList<EmailAttachment> attachments, EmailOptions options, CancellationToken cancellationToken)
     {
-        var blobs = services.GetRequiredService<IBlobStore>();
-        var storage = services.GetService<StorageOptions>() ?? new StorageOptions();
-        var database = db.Database.GetDbConnection().Database;
+        var stores = services.GetRequiredService<EnvironmentFileStores>();
+        var maxFileSize = stores.MaxFileSize;
         var table = db.Metadata.FindTable(typeof(EmailOutboxAttachment))!;
         var field = table.FindField(nameof(EmailOutboxAttachment.File))!.Key;
         long total = 0;
@@ -139,7 +138,7 @@ public sealed class EmailService(PlatformDbContext db, IServiceProvider services
             {
                 var file = await db.Set<StoredFile>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
                     ?? throw new PlatformException(T("The file {0} to attach does not exist.", id));
-                content = await blobs.OpenReadAsync(FileStorage.KeyOf(database, file.Id), cancellationToken)
+                content = await stores.ForFile(file.Storage).OpenReadAsync(stores.KeyOf(file.Id), cancellationToken)
                     ?? throw new PlatformException(T("The content of '{0}' is missing from the storage.", file.FileName));
                 fileName = attachment.FileName ?? file.FileName;
                 contentType = file.ContentType;
@@ -162,9 +161,9 @@ public sealed class EmailService(PlatformDbContext db, IServiceProvider services
             {
                 try
                 {
-                    await FileStorage.UploadAsync(blobs, Math.Min(storage.MaxFileSize, remaining), database, row, fileName, contentType, content, cancellationToken);
+                    await FileStorage.UploadAsync(stores, Math.Min(maxFileSize, remaining), row, fileName, contentType, content, cancellationToken);
                 }
-                catch (PlatformException) when (remaining < storage.MaxFileSize)
+                catch (PlatformException) when (remaining < maxFileSize)
                 {
                     // The limit applies to the total of the attachments, not to a single file's maximum size.
                     throw TooLarge(options);

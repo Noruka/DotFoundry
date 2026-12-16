@@ -135,7 +135,8 @@ public sealed class DatabaseBlobStore(Func<string, string> connectionStringFor) 
     }
 
     /// <summary>Always through the application: the database has no address of its own for the browser.</summary>
-    public Uri? DownloadUri(string key, string fileName, string contentType, bool inline = false) => null;
+    public Task<Uri?> DownloadUriAsync(string key, string fileName, string contentType, bool inline = false, CancellationToken cancellationToken = default)
+        => Task.FromResult<Uri?>(null);
 
     /// <summary>
     /// Moves the objects a previous file store left (a <see cref="LocalDiskBlobStore"/> folder) into the databases of

@@ -404,4 +404,11 @@ public static class MetadataErrorCodes
 
     /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>
     public const string VirtualTableNotQueryable = "DF0490";
+
+    // File storage providers: DF0510–DF0519 (the runtime codes are in FileStoreErrors).
+    /// <summary>
+    /// A <c>FileStoreHandler&lt;TSettings&gt;</c> whose settings type has no public parameterless constructor or a public
+    /// read/write property of a type other than <c>string</c>, <c>bool</c>, <c>int</c>, <c>long</c> or <c>decimal</c>.
+    /// </summary>
+    public const string InvalidFileStore = "DF0515";
 }

@@ -35,6 +35,7 @@ The same pages, plus an API reference generated from the code, are published as 
 | Write a report (dataset, PDF, Excel, inbox) | [Reports](reports.md) |
 | Declare a query (joins, totals, grouping) and use it in lists, widgets, API and code | [Queries](queries.md) |
 | Send email from an extension and configure the mailboxes (SMTP, Microsoft Graph) | [Outgoing email](email.md) |
+| Choose where files are stored, add a file store from an extension and move files between stores | [File storage](file-storage.md) |
 | Schedule jobs, retries and categories, and view their log | [Job queue](job-queue.md) |
 | Ask the user in the middle of the code, react when a page opens, is created or closes, a field's "…" button | [Dialogs and page triggers](dialogs-triggers.md) |
 | Test an extension (cards, lists, actions, permissions, jobs) without a browser | [Extension testing](extension-testing.md) |
@@ -61,6 +62,9 @@ The same pages, plus an API reference generated from the code, are published as 
   filter fields, ordering and `Top` in a single SQL statement; read-only list with drill-down, widgets, API and code.
 - **[email.md](email.md)**: outgoing email: SMTP and Microsoft Graph mailboxes, outbox with retries, `IEmail`
   and `[EmailAccountCode]` for extensions, events, permissions and host options.
+- **[file-storage.md](file-storage.md)**: file stores (database, folder, S3 and those extensions add with
+  `FileStoreHandler`), choosing them in the Admin center, the migration that moves files between stores and the
+  deprecated `Storage__*` variables.
 - **[job-queue.md](job-queue.md)**: the environment's job queue: entries with scheduling (days, window,
   cron, time zone), parameters, attempts, categories, log, `IJobQueue`, events and the dispatcher.
 - **[dialogs-triggers.md](dialogs-triggers.md)**: questions to the user in the middle of the code (`IUserDialogs`, `Dialog`), the

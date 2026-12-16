@@ -25,7 +25,7 @@ public class DatabaseFileStorageTests(PostgresFixture pg) : IClassFixture<Postgr
         var store = await StoreAsync("a", "ab", "c");
         Assert.True(((IBlobStore)store).StoredWithEnvironmentDatabase);
         await FileStorageTests.BlobStoreContract(store);
-        Assert.Null(store.DownloadUri("env/a/files/x", "x.txt", "text/plain"));
+        Assert.Null(await store.DownloadUriAsync("env/a/files/x", "x.txt", "text/plain"));
         await Assert.ThrowsAsync<StorageException>(() => store.PutAsync("env/a/../escape", new MemoryStream([1]), 1, "application/octet-stream"));
         await Assert.ThrowsAsync<StorageException>(() => store.ListAsync("env/").ToListAsync().AsTask());
     }

@@ -137,7 +137,9 @@ skipping several versions.
 - **Sign-in.** By default, local users (`DotFoundry__Identity__Mode=Local`). To sign in with Entra ID,
   Google, Keycloak or another OpenID Connect provider, `Oidc` (see [security.md](security.md)).
 - **Files.** Stored in each environment's database by default (backed up with it). To keep them out of PostgreSQL,
-  `Storage__Provider=S3` with any compatible service or `Local` with a volume (see [deployment.md](deployment.md#files-database-local-disk-or-s3)).
+  choose S3 (any compatible service) or a folder on a volume on the Admin center's *File storage* page, or a store an
+  extension adds (see [file-storage.md](file-storage.md) and [deployment.md](deployment.md#files-database-local-disk-or-s3)).
+  `Storage__LocalPath` only seeds the folder of that page on the first start.
 - **Branding.** Name, icon and colors of the header and the browser tab come from `DotFoundry__Branding__*` (see
   [deployment.md](deployment.md#environment-variables) and [ui.md](ui.md)). Platform staff can also change them, and the
   theme colors, in the Admin center *Branding* page without redeploying

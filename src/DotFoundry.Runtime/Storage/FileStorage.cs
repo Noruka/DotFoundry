@@ -13,11 +13,11 @@ namespace DotFoundry.Runtime.Storage;
 
 /// <summary>
 /// The session's files (<see cref="IFileStorage"/>): the row in <c>dotfoundry.stored_file</c> of the current company and
-/// the bytes in the store under the environment prefix. Inside extension code (an action, a subscriber, a job) the row
+/// the bytes under the environment prefix in the store the row records (new files go to the environment's current store). Inside extension code (an action, a subscriber, a job) the row
 /// goes in its transaction; outside, in its own. The object is uploaded before the row is saved and deleted after the row
 /// is removed: if something fails in between, an object without a row is left behind, which the cleanup deletes.
 /// </summary>
-public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IBlobStore blobs, StorageOptions options, string environmentDatabase,
+public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, EnvironmentFileStores stores,
     IPermissions? permissions = null, DotFoundry.Extensions.ICurrentUser? user = null) : IFileStorage
 {
     private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
@@ -34,7 +34,7 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
     public string DownloadUrl(Guid id) => $"{DownloadPath.TrimStart('/')}/{id}";
 
     /// <summary>Maximum upload size, so the UI can enforce it before reading the file.</summary>
-    public long MaxFileSize => options.MaxFileSize;
+    public long MaxFileSize => stores.MaxFileSize;
 
     public async Task<StoredFileInfo> SaveAsync(string fileName, string? contentType, Stream content, Type? table = null, string? field = null, CancellationToken cancellationToken = default)
     {
@@ -77,7 +77,7 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
     {
         var row = await FindRowAsync(id, cancellationToken) ?? throw new PlatformException(T("The file does not exist."));
         await RequireAsync(row, TablePermission.Read, cancellationToken);
-        return await blobs.OpenReadAsync(KeyOf(environmentDatabase, row.Id), cancellationToken)
+        return await stores.ForFile(row.Storage).OpenReadAsync(stores.KeyOf(row.Id), cancellationToken)
             ?? throw new PlatformException(T("The content of '{0}' is missing from the storage.", row.FileName));
     }
 
@@ -98,10 +98,11 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
         if (row is null) return null;
         await RequireAsync(row, TablePermission.Read, cancellationToken);
         inline = inline && FilePreviews.CanPreview(row.ContentType);
-        var key = KeyOf(environmentDatabase, row.Id);
-        if (blobs.DownloadUri(key, row.FileName, row.ContentType, inline) is { } link)
+        var key = stores.KeyOf(row.Id);
+        var store = stores.ForFile(row.Storage);
+        if (await store.DownloadUriAsync(key, row.FileName, row.ContentType, inline, cancellationToken) is { } link)
             return new FileDownload(row.ToInfo(), link, null, inline);
-        var content = await blobs.OpenReadAsync(key, cancellationToken);
+        var content = await store.OpenReadAsync(key, cancellationToken);
         return content is null ? null : new FileDownload(row.ToInfo(), null, content, inline);
     }
 
@@ -120,22 +121,22 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
             }
             return;
         }
-        var deleted = false;
+        string? deleted = null;
         await UnitOfWorkScope.RunAsync(factory, async context =>
         {
             var row = await context.Set<StoredFile>().FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
             if (row is null) return;
             await RequireAsync(row, TablePermission.Modify, cancellationToken, context);
             context.Remove(row);
-            deleted = true;
+            deleted = row.Storage;
         }, cancellationToken);
-        if (deleted)
-            await blobs.DeleteAsync(KeyOf(environmentDatabase, id), cancellationToken);
+        if (deleted is not null)
+            await stores.ForFile(deleted).DeleteAsync(stores.KeyOf(id), cancellationToken);
     }
 
     private async Task<StoredFileInfo> StoreAsync(StoredFile row, string fileName, string? contentType, Stream content, CancellationToken cancellationToken)
     {
-        await UploadAsync(blobs, options.MaxFileSize, environmentDatabase, row, fileName, contentType, content, cancellationToken);
+        await UploadAsync(stores, stores.MaxFileSize, row, fileName, contentType, content, cancellationToken);
         if (ExtensionExecution.Current is { } execution)
         {
             execution.Db.Add(row);
@@ -151,10 +152,10 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
     }
 
     /// <summary>
-    /// Uploads the content to the store for <paramref name="row"/> (setting its id, name, type, size and hash) without
-    /// saving it: the caller adds it to its context. The email outbox also uses it for attachments.
+    /// Uploads the content to the environment's current store for <paramref name="row"/> (setting its id, name, type, size,
+    /// hash and store) without saving it: the caller adds it to its context. The email outbox also uses it for attachments.
     /// </summary>
-    public static async Task UploadAsync(IBlobStore blobs, long maxFileSize, string database, StoredFile row, string fileName, string? contentType, Stream content, CancellationToken cancellationToken)
+    public static async Task UploadAsync(EnvironmentFileStores stores, long maxFileSize, StoredFile row, string fileName, string? contentType, Stream content, CancellationToken cancellationToken)
     {
         row.Id = Guid.CreateVersion7();
         row.FileName = CleanName(fileName);
@@ -179,7 +180,9 @@ public sealed class FileStorage(IDbContextFactory<PlatformDbContext> factory, IB
             row.Size = size;
             row.Sha256 = Convert.ToHexStringLower(hash.GetHashAndReset());
             buffer.Position = 0;
-            await blobs.PutAsync(KeyOf(database, row.Id), buffer, size, row.ContentType, cancellationToken);
+            var (code, store) = await stores.ActiveAsync(cancellationToken);
+            row.Storage = code;
+            await store.PutAsync(stores.KeyOf(row.Id), buffer, size, row.ContentType, cancellationToken);
         }
         finally
         {

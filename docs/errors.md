@@ -251,8 +251,8 @@ They are produced not by the compiler but by the platform when uploading, valida
 | `DF0123` | `HostServiceNotAllowed` | Extension code asks the container for an internal platform service that is not in the SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | From the metadata compiler (2026-12-03): `[IndirectPermission]` on a type that is not an installed table, or without any permission. See [security.md](security.md#permissions-in-code) |
 | `DF0125` | `SuperuserConnection` | Warning on startup (2026-12-08): the platform connects to PostgreSQL as a superuser, which ignores the environment database roles. The host starts and the Admin center shows it on every environment; a later version will refuse it. See [deployment](deployment.md#database-user) |
-| `DF0126` | `OutboundErrors.Denied` | An `IOutboundHttp` call to a host that no installed extension declares, without HTTPS, with a user in the address, or to a private address (`OutboundRequestDeniedException`) |
-| `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | From the metadata compiler: `[assembly: OutboundHost]` with something that is not a host (scheme, path, port, no dot, or a wildcard that is not a leading `*.`) |
+| `DF0126` | `OutboundErrors.Denied` | An `IOutboundHttp` call without HTTPS, with a user in the address, or to a private, loopback or cloud metadata address, also after DNS resolution or a redirect (`OutboundRequestDeniedException`) |
+| `DF0127` | — | Retired with the declared outbound hosts (`[assembly: OutboundHost]`); not reused |
 | `DF0128` | `ControlPlanePackage` | A package is uploaded or installed in the control plane (`admin`), or one registered there would be loaded: packages only run inside an environment |
 | `DF0129` | `EnvironmentRoleFailed` | The environment's own database role could not be created or applied on startup; the environment runs with the platform's connection and the Admin center shows the reason |
 

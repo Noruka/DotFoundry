@@ -253,9 +253,6 @@ public static partial class MetadataCompiler
             }
             foreach (var type in types)
                 ValidateIndirectPermissions(type, tablesByType, errors);
-            foreach (var host in extension.Assembly.GetCustomAttributes<DotFoundry.Http.OutboundHostAttribute>())
-                if (!IsValidOutboundHost(host.Host.Trim()))
-                    errors.Add(new(MetadataErrorCodes.InvalidOutboundHost, $"[assembly: OutboundHost(\"{host.Host}\")] is not a host name: write only the name (api.example.com) or *.example.com.", extension.Id));
             foreach (var type in types.Where(t => !t.IsAbstract && typeof(IExtensionStartup).IsAssignableFrom(t)))
             {
                 if (type.GetConstructor(Type.EmptyTypes) is null)
@@ -2429,14 +2426,6 @@ public static partial class MetadataCompiler
             RerunDelaySeconds = Math.Max(0, attribute.RerunDelaySeconds),
             Category = attribute.Category,
         };
-    }
-
-    /// <summary>A host from <c>[assembly: OutboundHost]</c>: a DNS name with at least one dot, with at most a leading <c>*.</c> (DF0127).</summary>
-    public static bool IsValidOutboundHost(string host)
-    {
-        var name = host.StartsWith("*.", StringComparison.Ordinal) ? host[2..] : host;
-        return name.Length is > 0 and <= 253 && name.Contains('.') && !name.Contains('*') && Uri.CheckHostName(name) == UriHostNameType.Dns
-            && name.Split('.').All(label => label.Length is > 0 and <= 63);
     }
 
     /// <summary>DF0124: each <c>[IndirectPermission]</c> of the class and its methods names an installed table and some permission.</summary>

@@ -574,8 +574,7 @@ El archivo se llama como su clase: `CustomerCard.Page.cs` contiene `CustomerCard
 - **El nombre dice lo que es**: las listas acaban en `List`, las fichas en `Card`, las partes en `Part`, los FactBoxes
   en `FactBox`, las páginas API en `Api`, los conjuntos de permisos en `Permissions` y los trabajos en `Job`. Una
   extensión de página se llama como la página que extiende más lo que añade (`CustomerCardFleet`).
-- `Extension.cs` se queda en la raíz con `[assembly: Extension]` y cualquier otro atributo de ensamblado
-  (`OutboundHost`, …).
+- `Extension.cs` se queda en la raíz con `[assembly: Extension]` y cualquier otro atributo de ensamblado.
 
 ## Propiedades de campo
 
@@ -2206,11 +2205,9 @@ public sealed class AddDailyMileageJob : IJob
 ### Llamadas a servicios externos
 
 Una extensión llama a un servicio de fuera (cobros, un calendario, un transportista) con `IOutboundHttp`, nunca con un
-`HttpClient` propio (la validación lo rechaza), y declara a qué hosts (03/12/2026):
+`HttpClient` propio (la validación lo rechaza). Puede llamar a cualquier host público sin declararlo (16/12/2026):
 
 ```csharp
-[assembly: OutboundHost("api.stripe.com")]          // o "*.ejemplo.com" para sus subdominios
-
 public sealed class Charges(IOutboundHttp http)
 {
     public async Task<string> CreateAsync(StripeSetup setup, decimal amount)
@@ -2223,8 +2220,9 @@ public sealed class Charges(IOutboundHttp http)
 }
 ```
 
-Solo HTTPS, solo a hosts declarados por alguna extensión instalada, nada de direcciones privadas, sin redirecciones, con
-tiempo y tamaño máximos y cada llamada en el registro; lo rechazado es `OutboundRequestDeniedException` (`DF0126`). Ver
+Solo HTTPS, nada de direcciones privadas, de loopback ni de metadatos de la nube (se comprueba en cada conexión, también
+en las redirecciones; como mucho cinco redirecciones, nunca de HTTPS a HTTP), con tiempo y tamaño máximos y cada llamada
+en el registro; lo rechazado es `OutboundRequestDeniedException` (`DF0126`). Ver
 [seguridad](security.md#llamadas-salientes-de-las-extensiones).
 
 `IHttpClientFactory` y los clientes tipados también funcionan; cada cliente sigue pasando por ese canal, sea cual sea el

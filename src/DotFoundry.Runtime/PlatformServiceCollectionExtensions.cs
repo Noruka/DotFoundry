@@ -186,13 +186,16 @@ public static class PlatformServiceCollectionExtensions
         services.AddScoped<Personalization.PageBookmarkService>();
         services.AddScoped<Diagrams.DiagramService>();
         services.AddScoped<Planning.PlanningService>();
-        // Files: one store for all environments (local disk or S3) plus the session's files.
+        // Files: one store for all environments (each environment's database, local disk or S3) plus the session's files.
         var storage = new Storage.StorageOptions();
         builder.Configuration.GetSection(Storage.StorageOptions.Section).Bind(storage);
         services.AddSingleton(storage);
-        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<Storage.IBlobStore>(services, _ => storage.Provider == Storage.StorageProvider.S3
-            ? new Storage.S3BlobStore(storage.S3)
-            : new Storage.LocalDiskBlobStore(storage.LocalPath));
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<Storage.IBlobStore>(services, provider => storage.Provider switch
+        {
+            Storage.StorageProvider.S3 => new Storage.S3BlobStore(storage.S3),
+            Storage.StorageProvider.Local => new Storage.LocalDiskBlobStore(storage.LocalPath),
+            _ => new Storage.DatabaseBlobStore(provider.GetRequiredService<EnvironmentRegistry>().StorageConnectionStringFor),
+        });
         services.AddScoped(provider => new Storage.FileStorage(provider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), provider.GetRequiredService<Storage.IBlobStore>(),
             storage, provider.GetRequiredService<EnvironmentAccessor>().Current.DatabaseName, provider.GetService<IPermissions>(), provider.GetService<ICurrentUser>()));
         services.AddScoped<Files.IFileStorage>(provider => provider.GetRequiredService<Storage.FileStorage>());
@@ -294,6 +297,7 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
         var worker = registry.WorkerEnvironment is not null;
         if (!worker)
             await provisioner.EnsureDefaultEnvironmentAsync(cancellationToken);
+        await ImportLocalFilesAsync(cancellationToken);
         // Daily cleanup of every environment's file storage, at night (UTC).
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Storage.StorageCleanup>(Storage.StorageCleanup.RecurringJobId, "default",
             cleanup => cleanup.RunAsync(CancellationToken.None), Cron.Daily(3), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
@@ -331,6 +335,27 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Extensions.Gallery.GalleryUpdateJob>(Extensions.Gallery.GalleryUpdateJob.RecurringJobId, "default",
             job => job.CheckAllAsync(CancellationToken.None), Cron.Daily(Math.Clamp(services.GetRequiredService<Extensions.Gallery.PackageFeedOptions>().UpdateCheckHourUtc, 0, 23)),
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+    }
+
+    /// <summary>
+    /// With the database store, files left in the local folder by the local store (an installation switching to the
+    /// default) are moved into the databases of the loaded environments, so nothing is lost and no manual step is needed.
+    /// </summary>
+    private async Task ImportLocalFilesAsync(CancellationToken cancellationToken)
+    {
+        var options = services.GetRequiredService<Storage.StorageOptions>();
+        if (services.GetRequiredService<Storage.IBlobStore>() is not Storage.DatabaseBlobStore database
+            || !Directory.Exists(Path.Combine(Path.GetFullPath(options.LocalPath), "env")))
+            return;
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger<Storage.DatabaseBlobStore>();
+        try
+        {
+            await database.ImportAsync(new Storage.LocalDiskBlobStore(options.LocalPath), registry.Environments.Where(e => !e.IsControlPlane).Select(e => e.DatabaseName), logger, cancellationToken);
+        }
+        catch (Exception ex) when (ex is Storage.StorageException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "The files in {Path} could not be moved into the database; they stay there and the move is retried on the next start.", options.LocalPath);
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

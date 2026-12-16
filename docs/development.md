@@ -44,7 +44,7 @@ DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet t
 
 - xunit v3. Without `DOTFOUNDRY_TEST_PG`, the tests that need a database are skipped. The S3 store is tested against a
   compatible service if `DOTFOUNDRY_TEST_S3` is set (for example `http://localhost:5055` with `moto_server -p 5055` from
-  `pip install "moto[server]"`, or a MinIO); without it, it is skipped and the rest use the local disk.
+  `pip install "moto[server]"`, or a MinIO); without it, it is skipped. The database store (`DatabaseFileStorageTests`) and the local disk store are always tested; the test kit keeps the local disk.
 - A class with a database implements `IClassFixture<PostgresFixture>` and uses **its own extension id per test**
   (each id is a schema). `PostgresFixture` drops the databases it creates at the end.
 - `Support/PlatformServices` builds the service container like the host with `AddDotFoundryTestPlatform` from the

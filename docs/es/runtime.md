@@ -160,11 +160,16 @@ El código de una extensión recibe `INumberSeries` por inyección (`ExtensionSe
 
 `DotFoundry.Runtime/Storage` (15/10/2026, punto 9 del plan SaaS):
 
-- `IBlobStore`: el almacén de bytes, sin saber de entornos ni de tablas (claves con `/`). `LocalDiskBlobStore` (una
+- `IBlobStore`: el almacén de bytes, sin saber de tablas (claves con `/`). `DatabaseBlobStore` (el predeterminado: los
+  objetos de cada entorno en su propia base, tablas `dotfoundry.storage_object` y `dotfoundry.storage_chunk` en trozos de
+  1 MB, leídos con un stream que admite saltos para que las descargas sigan sirviendo rangos; se crean en el primer uso
+  con el rol del entorno; `StoredWithEnvironmentDatabase`, así que copiar, mandar a la papelera y purgar un entorno se
+  saltan los pasos del prefijo; al arrancar mueve a las bases lo que un almacén `Local` anterior dejó en `LocalPath`),
+  `LocalDiskBlobStore` (una
   carpeta; escribe aparte y mueve, rechaza claves con `..`) y `S3BlobStore` (AWSSDK.S3 4, `ForcePathStyle`, sumas de
   verificación solo cuando hacen falta para que los compatibles no fallen, copia de prefijo con `CopyObject` y borrado por
   lotes de 1000, enlaces firmados con el nombre original). Lo elige `StorageOptions.Provider` (sección `Storage`, ver
-  [despliegue](deployment.md#archivos-disco-local-o-s3)); un singleton para toda la plataforma.
+  [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3)); un singleton para toda la plataforma.
 - `FileStorage` (scoped, `IFileStorage` del SDK): sube el contenido a un temporal calculando tamaño y SHA-256 (límite
   `MaxFileSize`), lo pone en `env/<base de datos del entorno>/files/<id>` y guarda la fila `stored_file` de la empresa de la
   sesión; dentro de código de extensión (`ExtensionExecution.Current`) la fila va en su transacción. Permisos sobre la

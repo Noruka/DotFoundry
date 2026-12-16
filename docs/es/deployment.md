@@ -101,28 +101,33 @@ arranca igualmente y el centro de administración muestra `DF0125` con el motivo
 - Toda respuesta lleva las cabeceras de seguridad (política de contenido, `X-Content-Type-Options`, `Referrer-Policy`…; ver `docs/es/security.md`, «Cabeceras de seguridad»). Si el proxy añade las suyas, que no las dupliquen con valores distintos.
 - La instancia es **una sola réplica**: los límites por IP, los bloqueos de los jobs y la memoria de las galerías viven en el proceso. No escales el servicio `web` a varias réplicas (ver `docs/es/security.md`, «Límites de una sola instancia»).
 - Toda la aplicación exige sesión (`/account/login`); el panel de Hangfire (`/jobs`, «Open dashboard» en «Platform background jobs») exige además el rol `Administrator` y fuera de desarrollo es de solo lectura (se ven colas y trabajos, no se reencolan ni se borran). Antes solo admitía peticiones locales, y detrás del proxy de Coolify ninguna lo es: devolvía 401 y la pestaña quedaba en blanco.
-- Los informes en segundo plano corren en el mismo servidor de Hangfire (cola `reports`) y guardan su archivo en el almacenamiento de la plataforma (disco o S3, como los adjuntos). La fuente de los PDF (Inter) va dentro del ensamblado `DotFoundry.Reporting`: la imagen no necesita fuentes instaladas. No hay variables nuevas.
+- Los informes en segundo plano corren en el mismo servidor de Hangfire (cola `reports`) y guardan su archivo en el almacenamiento de la plataforma (base de datos, disco o S3, como los adjuntos). La fuente de los PDF (Inter) va dentro del ensamblado `DotFoundry.Reporting`: la imagen no necesita fuentes instaladas. No hay variables nuevas.
 - Los datos de seguridad (usuarios, roles, conjuntos de permisos, clientes de OpenIddict) van en el esquema `dotfoundry_security` de la misma base; sus migraciones se aplican solas al arrancar.
 
 ## Copias de seguridad
 
 - **PostgreSQL**: haz un `pg_dump` (o `pg_dumpall`, que incluye todas las bases de los entornos) programado, por ejemplo con
-  las copias de bases de datos de Coolify, y guárdalo fuera del servidor. Junto con él, el volumen `dotfoundry-files` (si
-  los archivos van en disco) y `dotfoundry-keys` (sin las claves, los campos `[Secret]` y los secretos de las galerías no
+  las copias de bases de datos de Coolify, y guárdalo fuera del servidor (con el almacén por defecto incluye los
+  archivos). Junto con él, el volumen `dotfoundry-files` (solo con `Storage__Provider=Local`) y `dotfoundry-keys` (sin las claves, los campos `[Secret]` y los secretos de las galerías no
   se pueden descifrar).
 - **Papelera de entornos**: borrar un entorno no borra su base; la renombra como papelera y la conserva
   `DotFoundry__SnapshotRetentionDays` días (7). Ver `docs/es/environments.md`, «Papelera y copias».
 - **Antes de actualizar una extensión en producción** la plataforma copia la base del entorno (misma retención). La copia
   ocupa lo mismo que la base: deja sitio en el disco de PostgreSQL.
 
-## Archivos: disco local o S3
+## Archivos: base de datos, disco local o S3
 
-Los adjuntos y los campos `[Media]` (ver [extensions.md](extensions.md#archivos-adjuntos-y-campos-media)) guardan sus
-bytes fuera de PostgreSQL, en un almacén único para toda la plataforma con un prefijo por entorno
-(`env/<base de datos del entorno>/files/<id>`):
+Los adjuntos y los campos `[Media]` (ver [extensions.md](extensions.md#archivos-adjuntos-y-campos-media)) guardan una fila
+en `dotfoundry.stored_file` (nombre, tipo, tamaño, hash) y sus bytes en el almacén elegido con `Storage__Provider`. La
+clave de cada objeto lleva el prefijo del entorno (`env/<base de datos del entorno>/files/<id>`):
 
-- **Local** (por defecto): la carpeta `/app/files` del contenedor, en el volumen `dotfoundry-files`. Vale para un solo
-  servidor; hay que incluir el volumen en las copias de seguridad junto con `dotfoundry-postgres`.
+- **Database** (por defecto): los bytes van a la propia base PostgreSQL del entorno, en `dotfoundry.storage_object` y
+  `dotfoundry.storage_chunk` (trozos de 1 MB, así que ningún archivo se tiene entero en memoria). No hay nada más que
+  configurar ni que copiar: una copia de la base incluye los archivos, y copiar, hacer copia de seguridad, mandar a la
+  papelera o restaurar un entorno lleva sus archivos con él. Los archivos cuentan en el tamaño de la base (y de sus
+  copias), así que deja sitio en el disco de PostgreSQL.
+- **Local**: la carpeta `/app/files` del contenedor, en el volumen `dotfoundry-files`. Hay que incluir el volumen en las
+  copias de seguridad junto con `dotfoundry-postgres`.
 - **S3**: cualquier servicio compatible (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi). En Coolify:
   `Storage__Provider=S3`, `Storage__S3__ServiceUrl` (por ejemplo `https://s3.eu-west-1.amazonaws.com` o la URL pública de
   un MinIO creado como otro recurso de Coolify), `Storage__S3__Bucket` (ya creado), `Storage__S3__AccessKey` y
@@ -130,10 +135,17 @@ bytes fuera de PostgreSQL, en un almacén único para toda la plataforma con un 
   que la URL del servicio tiene que ser accesible desde fuera; si solo lo es desde la red interna (un MinIO del mismo
   compose sin dominio), pon `Storage__S3__PresignedDownloads=false` y la aplicación enviará el contenido.
 
-Copiar un entorno desde la página *Environments* copia también su prefijo (en S3, con `CopyObject` en el propio servicio) y borrarlo lo
-vacía. Una limpieza diaria (job recurrente de Hangfire `dotfoundry:storage-cleanup`, 03:00 UTC) borra los objetos sin fila y
-los archivos que ya no referencia ninguna fila. Cambiar de `Local` a `S3` no mueve los archivos existentes: hay que
-copiarlos al bucket con la misma clave (por ejemplo con `mc mirror /app/files <alias>/<bucket>`).
+Con `Local` o `S3`, copiar un entorno desde la página *Environments* copia también su prefijo (en S3, con `CopyObject` en
+el propio servicio) y borrarlo mueve el prefijo a la papelera. Una limpieza diaria (job recurrente de Hangfire
+`dotfoundry:storage-cleanup`, 03:00 UTC) borra, con cualquier proveedor, los objetos sin fila y los archivos que ya no
+referencia ninguna fila.
+
+**Cambiar de proveedor.** Pasar de `Local` a `Database` no necesita ningún paso a mano: al arrancar, los archivos de
+`Storage__LocalPath` (`/app/files`) bajo el prefijo de un entorno cargado se mueven a la base de ese entorno y se borran
+de la carpeta (los de entornos no cargados se quedan; se reintenta en cada arranque). Cuando la carpeta quede vacía se
+puede quitar el volumen `dotfoundry-files`. Pasar desde `S3`, o de `Local` a `S3`, no mueve los archivos existentes:
+cópialos con la misma clave (por ejemplo con `mc mirror`) antes de cambiar la variable. Una instalación que fijó
+`Storage__Provider=Local` de forma explícita lo mantiene hasta que se cambie o se quite la variable.
 
 ## Entornos en su propio contenedor en Coolify
 

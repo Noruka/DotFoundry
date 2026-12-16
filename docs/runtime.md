@@ -160,11 +160,15 @@ Extension code receives `INumberSeries` through injection (`ExtensionServiceProv
 
 `DotFoundry.Runtime/Storage` (2026-10-15, item 9 of the SaaS plan):
 
-- `IBlobStore`: the byte store, unaware of environments or tables (keys with `/`). `LocalDiskBlobStore` (a
+- `IBlobStore`: the byte store, unaware of tables (keys with `/`). `DatabaseBlobStore` (the default: each environment's
+  objects in its own database, tables `dotfoundry.storage_object` and `dotfoundry.storage_chunk` in 1 MB pieces, read
+  through a seekable stream so downloads keep byte ranges; created on first use with the environment's role;
+  `StoredWithEnvironmentDatabase`, so copying, trashing and purging an environment skip the prefix steps; at startup it
+  moves into the databases what a previous `Local` store left in `LocalPath`), `LocalDiskBlobStore` (a
   folder; writes separately and moves, rejects keys with `..`) and `S3BlobStore` (AWSSDK.S3 4, `ForcePathStyle`, checksums
   only when needed so that compatible stores do not fail, prefix copy with `CopyObject` and deletion in
   batches of 1000, signed links with the original name). It is chosen by `StorageOptions.Provider` (section `Storage`, see
-  [deployment](deployment.md#files-local-disk-or-s3)); a singleton for the whole platform.
+  [deployment](deployment.md#files-database-local-disk-or-s3)); a singleton for the whole platform.
 - `FileStorage` (scoped, the SDK's `IFileStorage`): uploads the content to a temporary file computing size and SHA-256 (limit
   `MaxFileSize`), puts it in `env/<environment database>/files/<id>` and saves the `stored_file` row of the session's
   company; inside extension code (`ExtensionExecution.Current`) the row goes in its transaction. Permissions on the

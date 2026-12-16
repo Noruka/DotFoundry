@@ -807,8 +807,8 @@ public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
 
 ## Files: attachments and `[Media]` fields
 
-2026-10-15 (item 9 of the SaaS plan). An environment's files go to its storage (local disk or an
-S3-compatible service, depending on the deployment: [deployment](deployment.md#files-local-disk-or-s3)), never into the row, and travel
+2026-10-15 (item 9 of the SaaS plan). An environment's files go to its storage (by default its own database; local disk or an
+S3-compatible service if the deployment says so: [deployment](deployment.md#files-database-local-disk-or-s3)), never into the row, and travel
 with it when it is copied to a sandbox.
 
 - **Record attachments**: `card.Attachments()` or `list.Attachments()` adds the

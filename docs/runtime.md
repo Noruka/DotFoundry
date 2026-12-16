@@ -170,7 +170,7 @@ Extension code receives `INumberSeries` through injection (`ExtensionServiceProv
   batches of 1000, signed links with the original name). It is chosen by `StorageOptions.Provider` (section `Storage`, see
   [deployment](deployment.md#files-database-local-disk-or-s3)); a singleton for the whole platform.
 - `FileStorage` (scoped, the SDK's `IFileStorage`): uploads the content to a temporary file computing size and SHA-256 (limit
-  `MaxFileSize`), puts it in `env/<environment database>/files/<id>` and saves the `stored_file` row of the session's
+  `MaxFileSize`, 2 GB by default; the browser streams the file, nothing holds it whole in memory), puts it in `env/<environment database>/files/<id>` and saves the `stored_file` row of the session's
   company; inside extension code (`ExtensionExecution.Current`) the row goes in its transaction. Permissions on the
   file's table: `Read` to list and download, `Modify` (or `Insert` for a field) to upload and delete; a file of
   an already uninstalled table can only be touched by a SUPER user. `DownloadAsync` returns a signed link (S3 with

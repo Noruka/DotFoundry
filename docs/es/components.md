@@ -68,7 +68,7 @@ Cada `FieldControl` y los tipos que admite. En una **lista** o un **FactBox** el
 | `Password` | `string` | `BbInput` de tipo contraseña | puntos | |
 | `RichText` | `string` | `BbRichTextEditor` (HTML saneado) | texto sin etiquetas | todo el ancho |
 | `Markdown` | `string` | `BbMarkdownEditor` | primera línea | todo el ancho |
-| `File` | `byte[]` o `[Media]` | `BbFileUpload` (un archivo; el valor son sus bytes, o en `[Media]` el id del archivo guardado) + *Remove* | tamaño, o enlace de descarga con el nombre | 10 MB en `byte[]`; en `[Media]`, `Storage:MaxFileSize` (50 MB) |
+| `File` | `byte[]` o `[Media]` | `BbFileUpload` (un archivo; el valor son sus bytes, o en `[Media]` el id del archivo guardado) + *Remove* | tamaño, o enlace de descarga con el nombre | 10 MB en `byte[]`; en `[Media]`, `Storage:MaxFileSize` (2 GB) |
 | `Image` | `byte[]`, `string` (URL) o `[Media]` | `BbFileUpload` con vista previa `BbImage`, o cuadro de URL | miniatura `BbImage` (en `[Media]`, servida por `/files/{id}`) | |
 | `Preview` | `[Media]` | `BbFileUpload` + *Remove* y, debajo, el visor del archivo (`Shared/FilePreview`: PDF en el visor del navegador, imagen con `BbImage`) | enlace de descarga en una celda; el visor en un FactBox | 13/11/2026; en otro tipo es `DF0322` |
 | `Badge` | cualquiera | `BbBadge` (no se edita) | `BbBadge` | estilo de `.Style(...)` o del `[Style]` del miembro |

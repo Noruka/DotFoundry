@@ -213,11 +213,20 @@ public sealed class CompanyCopier(
         {
             await using var content = await blobs.OpenReadAsync(FileStorage.KeyOf(database, old), cancellationToken);
             if (content is null) continue;
-            using var buffer = new MemoryStream();
-            await content.CopyToAsync(buffer, cancellationToken);
-            buffer.Position = 0;
-            var type = await context.Set<StoredFile>().AsNoTracking().Where(f => f.Id == old).Select(f => f.ContentType).FirstOrDefaultAsync(cancellationToken) ?? "application/octet-stream";
-            await blobs.PutAsync(FileStorage.KeyOf(database, @new), buffer, buffer.Length, type, cancellationToken);
+            // Through a temporary file, not memory: a file can be as large as Storage:MaxFileSize, and S3 needs the length.
+            var temporary = Path.GetTempFileName();
+            try
+            {
+                await using var buffer = new FileStream(temporary, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous);
+                await content.CopyToAsync(buffer, cancellationToken);
+                buffer.Position = 0;
+                var type = await context.Set<StoredFile>().AsNoTracking().Where(f => f.Id == old).Select(f => f.ContentType).FirstOrDefaultAsync(cancellationToken) ?? "application/octet-stream";
+                await blobs.PutAsync(FileStorage.KeyOf(database, @new), buffer, buffer.Length, type, cancellationToken);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
             copied++;
         }
         return copied;

@@ -68,7 +68,7 @@ Each `FieldControl` and the types it accepts. In a **list** or a **FactBox** the
 | `Password` | `string` | password-type `BbInput` | dots | |
 | `RichText` | `string` | `BbRichTextEditor` (sanitized HTML) | text without tags | full width |
 | `Markdown` | `string` | `BbMarkdownEditor` | first line | full width |
-| `File` | `byte[]` or `[Media]` | `BbFileUpload` (one file; the value is its bytes, or with `[Media]` the id of the stored file) + *Remove* | size, or download link with the name | 10 MB for `byte[]`; for `[Media]`, `Storage:MaxFileSize` (50 MB) |
+| `File` | `byte[]` or `[Media]` | `BbFileUpload` (one file; the value is its bytes, or with `[Media]` the id of the stored file) + *Remove* | size, or download link with the name | 10 MB for `byte[]`; for `[Media]`, `Storage:MaxFileSize` (2 GB) |
 | `Image` | `byte[]`, `string` (URL) or `[Media]` | `BbFileUpload` with a `BbImage` preview, or a URL box | `BbImage` thumbnail (for `[Media]`, served by `/files/{id}`) | |
 | `Preview` | `[Media]` | `BbFileUpload` + *Remove* and, below, the file viewer (`Shared/FilePreview`: PDF in the browser viewer, image with `BbImage`) | download link in a cell; the viewer in a FactBox | 2026-11-13; on another type it is `DF0322` |
 | `Badge` | any | `BbBadge` (not editable) | `BbBadge` | style from `.Style(...)` or from the member's `[Style]` |

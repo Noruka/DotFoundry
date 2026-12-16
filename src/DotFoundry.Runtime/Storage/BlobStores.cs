@@ -35,8 +35,8 @@ public sealed class StorageOptions
     /// </summary>
     public string LocalPath { get; set; } = "App_Data/storage";
 
-    /// <summary>Maximum size of an uploaded file, in bytes (50 MB by default).</summary>
-    public long MaxFileSize { get; set; } = 50L * 1024 * 1024;
+    /// <summary>Maximum size of an uploaded file, in bytes (2 GB by default).</summary>
+    public long MaxFileSize { get; set; } = 2L * 1024 * 1024 * 1024;
 
     /// <summary>
     /// Hours the cleanup spares an unreferenced file or an object without a row before deleting it, so a file just

@@ -1,11 +1,12 @@
 # Gives a release-notes category to pull requests opened without a label (see .github/release.yml): only
 # documentation changed -> documentation; title starting with "Fix" -> bug; "Add", "Support", "Allow", "Show" or
 # "Let" -> enhancement. Anything else stays unlabeled ("Other changes") until a maintainer labels it.
-# pull_request_target so it can label pull requests from forks; it never checks out or runs their code.
+# Runs on pull_request (GitHub blocks pull_request_target in public repositories by default). Pull requests from
+# forks get a read-only token, so they are skipped and a maintainer labels them by hand.
 name: Label pull request
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened]
 
 permissions: {}
@@ -13,6 +14,7 @@ permissions: {}
 jobs:
   label:
     name: Label pull request
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

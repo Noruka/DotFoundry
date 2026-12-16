@@ -97,9 +97,9 @@ The full rules are in [`CLAUDE.md`](../CLAUDE.md). The main ones:
   from the merged PRs, grouped by label (`.github/release.yml`). The PR title is the line in the notes, so it is a clear
   English summary for whoever upgrades ("Add …", "Fix …"), and each PR gets one category label: `breaking-change` (the
   description says what an extension or instance has to change), `security`, `enhancement`, `bug`, `documentation`,
-  `dependencies`, or `ignore-for-release` for version bumps. `.github/workflows/pr-labels.yml` labels a new PR that has
-  none from its title or its files (only docs: `documentation`; "Fix…": `bug`; "Add…", "Support…", "Allow…", "Show…",
-  "Let…": `enhancement`); check the labels before releasing. `CHANGELOG.md` is frozen at 0.1.1.
+  `dependencies`, or `ignore-for-release` for version bumps. `.github/workflows/pr-labels.yml` labels a new PR from a branch
+  of this repository that has none from its title or its files (only docs: `documentation`; "Fix…": `bug`; "Add…", "Support…", "Allow…", "Show…",
+  "Let…": `enhancement`); PRs from forks are labeled by a maintainer; check the labels before releasing. `CHANGELOG.md` is frozen at 0.1.1.
 - Deployment is not automatic on merge: the project's instance is redeployed on Coolify when needed
   ([deployment.md](deployment.md)); each self-hosted instance is updated by hand ([self-hosting.md](self-hosting.md)).
 - Outside contributions: [CONTRIBUTING.md](../CONTRIBUTING.md); security issues, [SECURITY.md](../SECURITY.md).

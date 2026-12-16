@@ -141,8 +141,8 @@ impact based on what was seen; choosing which ones to tackle is the maintainer's
    grouped, totals, opened from the accounts) and *Account List* (default layouts); Subscriptions prints the invoice
    from its card and its list. Still to be done with reports: the helpdesk SLA report and the projects timesheet.
    Every sample list exports and imports Excel without declaring anything (2026-11-20, [extensions](extensions.md#excel-from-lists)).
-4. **Outgoing integrations and webhooks.** Outgoing calls are covered (2026-12-03): `IOutboundHttp` with
-   `[assembly: OutboundHost]` and the service key in a `[Secret]` field. Incoming webhooks are missing (a notification from
+4. **Outgoing integrations and webhooks.** Outgoing calls are covered (2026-12-03): `IOutboundHttp` (any
+   public host, no declaration) and the service key in a `[Secret]` field. Incoming webhooks are missing (a notification from
    Stripe or an external calendar). Inbound access for third parties (BI, another system) is already there: API pages over
    OData v4 (2026-10-15), with a sample in `Northwind.Crm/Pages/AccountApi.Page.cs`.
 5. ~~**Calendar, kanban and timeline views.**~~ Covered (2026-10-15): `CalendarPage<T>`, `KanbanPage<T>` and

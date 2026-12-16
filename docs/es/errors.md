@@ -103,6 +103,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0324` | `InvalidComparison` | `Compare` sin `Period`, o `Series` en un gráfico de tarta o de anillo (o sobre un campo que no es de la tabla) | — |
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` con un `T` que no es `int`, `long`, `decimal`, `double` ni `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](extensions.md#páginas-incrustadas) | — |
+| `DF0460` | `InvalidUsageCategory` | `[Page(typeof(X))]` o `[Report(nombre, typeof(X))]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](extensions.md#categorías-de-uso-propias) | — |
 
 ## Tramos
 
@@ -155,7 +156,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0430`–`DF0439` | Depuración y feed de símbolos (08/12/2026): errores de ejecución, abajo |
 | `DF0440`–`DF0449` | Contenedor por entorno (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0450`–`DF0459` | Depuración en vivo (08/12/2026): errores en tiempo de ejecución, abajo |
-| `DF0460`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0460`–`DF0469` | Categorías de uso propias de las extensiones (16/12/2026): `DF0460` |
+| `DF0470`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -250,8 +252,8 @@ No los produce el compilador sino la plataforma al subir, validar o ejecutar una
 | `DF0123` | `HostServiceNotAllowed` | El código de una extensión pide al contenedor un servicio interno de la plataforma que no está en el SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | Del compilador de metadatos (03/12/2026): `[IndirectPermission]` sobre un tipo que no es una tabla instalada, o sin ningún permiso. Ver [security.md](security.md#permisos-en-el-código) |
 | `DF0125` | `SuperuserConnection` | Aviso al arrancar (08/12/2026): la plataforma se conecta a PostgreSQL como superusuario, que se salta los roles de base de datos de los entornos. El host arranca y el centro de administración lo muestra en todos los entornos; una versión posterior lo rechazará. Ver [despliegue](deployment.md#usuario-de-la-base-de-datos) |
-| `DF0126` | `OutboundErrors.Denied` | Una llamada de `IOutboundHttp` a un host que no declara ninguna extensión instalada, sin HTTPS, con usuario en la dirección o a una dirección privada (`OutboundRequestDeniedException`) |
-| `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | Del compilador de metadatos: `[assembly: OutboundHost]` con algo que no es un host (esquema, ruta, puerto, sin punto o un comodín que no va como `*.` delante) |
+| `DF0126` | `OutboundErrors.Denied` | Una llamada de `IOutboundHttp` sin HTTPS, con usuario en la dirección o a una dirección privada, de loopback o de metadatos de la nube, también tras resolver el DNS o una redirección (`OutboundRequestDeniedException`) |
+| `DF0127` | — | Retirado con los hosts salientes declarados (`[assembly: OutboundHost]`); no se reutiliza |
 | `DF0128` | `ControlPlanePackage` | Se sube o instala un paquete en el plano de control (`admin`), o se iba a cargar uno registrado ahí: los paquetes solo corren dentro de un entorno |
 | `DF0129` | `EnvironmentRoleFailed` | No se pudo crear o aplicar al arrancar el rol de base de datos propio del entorno; el entorno funciona con la conexión de la plataforma y el centro de administración muestra el motivo |
 

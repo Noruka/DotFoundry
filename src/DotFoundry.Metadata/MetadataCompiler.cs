@@ -86,6 +86,7 @@ public static partial class MetadataCompiler
         }
 
         ValidateDependencies(extensions, errors);
+        var usageCategories = CompileUsageCategories(extensions, typeNames, errors);
 
         // Table extensions, once all tables exist: each one is a companion table of the table it extends.
         foreach (var extension in extensions)
@@ -134,7 +135,7 @@ public static partial class MetadataCompiler
             foreach (var type in PageTypes(extension.Assembly))
             {
                 if (!RegisterTypeName(type, extension.Assembly, typeNames, errors)) continue;
-                var page = CompilePage(type, extension, tablesByType, errors);
+                var page = CompilePage(type, extension, tablesByType, usageCategories, errors);
                 if (page is not null) pages.Add(page);
             }
         }
@@ -193,7 +194,7 @@ public static partial class MetadataCompiler
         pages = CompileApis(pages, errors);
 
         // Reports, once all tables exist; then the ones each page places with [PageReport].
-        var reports = CompileReports(extensions, tablesByType, typeNames, errors);
+        var reports = CompileReports(extensions, tablesByType, typeNames, usageCategories, errors);
         pages = CompilePageReports(pages, reports, errors);
         pagesByType = pages.ToDictionary(p => p.ClrType);
 
@@ -253,9 +254,6 @@ public static partial class MetadataCompiler
             }
             foreach (var type in types)
                 ValidateIndirectPermissions(type, tablesByType, errors);
-            foreach (var host in extension.Assembly.GetCustomAttributes<DotFoundry.Http.OutboundHostAttribute>())
-                if (!IsValidOutboundHost(host.Host.Trim()))
-                    errors.Add(new(MetadataErrorCodes.InvalidOutboundHost, $"[assembly: OutboundHost(\"{host.Host}\")] is not a host name: write only the name (api.example.com) or *.example.com.", extension.Id));
             foreach (var type in types.Where(t => !t.IsAbstract && typeof(IExtensionStartup).IsAssignableFrom(t)))
             {
                 if (type.GetConstructor(Type.EmptyTypes) is null)
@@ -274,6 +272,7 @@ public static partial class MetadataCompiler
         var model = new MetadataModel(extensions, tables, pages, Fingerprint(extensions), widgets, roleCenters,
             new ExtensibilityMetadata(subscribers, lifecycles, jobs, permissionSets, startups, removedTables), reports);
         model.SetEnums(enums);
+        model.UsageCategories = [.. usageCategories.Values];
         return model;
     }
 
@@ -1343,7 +1342,7 @@ public static partial class MetadataCompiler
 
     private static string TypeName(Type type) => Nullable.GetUnderlyingType(type) is { } inner ? $"{inner.Name}?" : type.Name;
 
-    private static PageMetadata? CompilePage(Type type, ExtensionMetadata extension, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
+    private static PageMetadata? CompilePage(Type type, ExtensionMetadata extension, Dictionary<Type, TableMetadata> tables, Dictionary<Type, UsageCategoryMetadata> usageCategories, List<MetadataError> errors)
     {
         PageDefinition definition;
         try
@@ -1397,7 +1396,7 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.InvalidExcelPage, $"Page '{type.Name}' has {named.MemberName} = true, which is only allowed on an internal ListPage or ListPartPage (it is a {definition.Kind} page{(pageAttribute?.Access is PageAccess.Public or PageAccess.Embedded ? $", {pageAttribute.Access}" : "")}).", type.FullName));
 
         return new PageMetadata(type, type.FullName!, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, definition.Kind, table, extension, layout,
-            pageAttribute?.Category ?? UsageCategory.None) { DelayedInsert = delayedInsert, Personalizable = definition.Kind != PageKind.Wizard && (pageAttribute?.Personalizable ?? true), ExcelExport = listLike && (pageAttribute?.ExcelExport ?? true), ExcelImport = listLike && (pageAttribute?.ExcelImport ?? true), IsPublic = pageAttribute?.Access == PageAccess.Public, IsEmbeddable = pageAttribute?.Access == PageAccess.Embedded, Variables = variables, HandlesRecords = HandlesRecords(type, table.ClrType), State = CompileState(type, errors),
+            pageAttribute?.Category ?? UsageCategory.None) { CustomCategory = ResolveUsageCategory(pageAttribute?.CategoryType, $"Page '{type.Name}'", type.FullName!, usageCategories, errors), DelayedInsert = delayedInsert, Personalizable = definition.Kind != PageKind.Wizard && (pageAttribute?.Personalizable ?? true), ExcelExport = listLike && (pageAttribute?.ExcelExport ?? true), ExcelImport = listLike && (pageAttribute?.ExcelImport ?? true), IsPublic = pageAttribute?.Access == PageAccess.Public, IsEmbeddable = pageAttribute?.Access == PageAccess.Embedded, Variables = variables, HandlesRecords = HandlesRecords(type, table.ClrType), State = CompileState(type, errors),
             OnOpenPage = typeof(IOnOpenPage).IsAssignableFrom(type), OnNewRecord = Implements(type, typeof(IOnNewRecord<>)), OnQueryClosePage = Implements(type, typeof(IOnQueryClosePage<>)),
             Api = definition.Kind == PageKind.Api ? CompileApi(type, table, layout, errors) : null };
     }
@@ -2429,14 +2428,6 @@ public static partial class MetadataCompiler
             RerunDelaySeconds = Math.Max(0, attribute.RerunDelaySeconds),
             Category = attribute.Category,
         };
-    }
-
-    /// <summary>A host from <c>[assembly: OutboundHost]</c>: a DNS name with at least one dot, with at most a leading <c>*.</c> (DF0127).</summary>
-    public static bool IsValidOutboundHost(string host)
-    {
-        var name = host.StartsWith("*.", StringComparison.Ordinal) ? host[2..] : host;
-        return name.Length is > 0 and <= 253 && name.Contains('.') && !name.Contains('*') && Uri.CheckHostName(name) == UriHostNameType.Dns
-            && name.Split('.').All(label => label.Length is > 0 and <= 63);
     }
 
     /// <summary>DF0124: each <c>[IndirectPermission]</c> of the class and its methods names an installed table and some permission.</summary>

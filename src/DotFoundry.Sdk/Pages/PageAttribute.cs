@@ -3,12 +3,23 @@ namespace DotFoundry.Pages;
 /// <summary>
 /// Marks a class as a page. Its identity is the full type name; there are no numeric ids. The usage category decides
 /// whether the page appears in the search (Ctrl+K) and in which group: without a category it is not searchable, although
-/// it can still be opened from other pages (a card from its list).
+/// it can still be opened from other pages (a card from its list). Besides the built-in categories, an extension can
+/// declare its own group (<see cref="UsageCategoryDefinition"/>) and pass its type: <c>[Page(typeof(FleetCategory))]</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class PageAttribute(UsageCategory category = UsageCategory.None) : Attribute
+public sealed class PageAttribute : Attribute
 {
-    public UsageCategory Category { get; } = category;
+    /// <summary>A page in a built-in search group, or out of the search with <see cref="UsageCategory.None"/>.</summary>
+    public PageAttribute(UsageCategory category = UsageCategory.None) => Category = category;
+
+    /// <summary>A page in a search group declared by an extension: a class derived from <see cref="UsageCategoryDefinition"/>.</summary>
+    public PageAttribute(Type category) => CategoryType = category;
+
+    /// <summary>The built-in search group; <see cref="UsageCategory.None"/> when the page uses <see cref="CategoryType"/>.</summary>
+    public UsageCategory Category { get; }
+
+    /// <summary>The extension's own search group (<see cref="UsageCategoryDefinition"/>), or null.</summary>
+    public Type? CategoryType { get; }
 
     /// <summary>
     /// Delayed insert: a new row is not inserted when its key is complete but when the user leaves it. In a list or list

@@ -213,9 +213,6 @@ public static class MetadataErrorCodes
     /// </summary>
     public const string InvalidIndirectPermission = "DF0124";
 
-    /// <summary><c>[assembly: OutboundHost]</c> with something that is not a host (scheme, path, port, or a wildcard other than a leading <c>*.</c>).</summary>
-    public const string InvalidOutboundHost = "DF0127";
-
     /// <summary>
     /// <c>[MaxLength]</c> on a non-text field or with a non-positive length. See docs/data.md, "Field properties".
     /// </summary>
@@ -387,4 +384,11 @@ public static class MetadataErrorCodes
     public const string InvalidChangeLogPart = "DF0280";
     /// <summary><c>[NoChangeLog]</c> where it has no effect: a virtual table or a field that is not stored (calculated or FlowFilter).</summary>
     public const string InvalidNoChangeLog = "DF0281";
+
+    // Usage categories: DF0460–DF0469.
+    /// <summary>
+    /// <c>[Page(typeof(X))]</c> or <c>[Report(name, typeof(X))]</c> with an <c>X</c> that is not a concrete class derived
+    /// from <c>UsageCategoryDefinition</c> in an installed extension.
+    /// </summary>
+    public const string InvalidUsageCategory = "DF0460";
 }

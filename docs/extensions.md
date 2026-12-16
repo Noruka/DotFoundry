@@ -2,7 +2,7 @@
 
 **English** · [Español](es/extensions.md)
 
-An extension is a C# project that references only `DotFoundry.Sdk` and declares tables and pages with attributes. `[Page(UsageCategory.Lists)]` gives a page its usage category: with it, the page appears in the search (`Ctrl+K`) within that group (`Lists`, `Tasks`, `ReportsAndAnalysis`, `Documents`, `History`, `Administration`); a `[Page]` without a category is not searchable and is opened from other pages, like a card from its list.
+An extension is a C# project that references only `DotFoundry.Sdk` and declares tables and pages with attributes. `[Page(UsageCategory.Lists)]` gives a page its usage category: with it, the page appears in the search (`Ctrl+K`) within that group (`Lists`, `Tasks`, `ReportsAndAnalysis`, `Documents`, `History`, `Administration`, or a group the extension declares itself: [Extension usage categories](#extension-usage-categories)); a `[Page]` without a category is not searchable and is opened from other pages, like a card from its list.
 It is distributed as an ordinary `.nupkg` (`dotnet pack`), whose **package id is the extension id**
 (`[assembly: Extension("acme.sales")]` ↔ `<PackageId>acme.sales</PackageId>`).
 
@@ -342,6 +342,31 @@ records it as recent. When `Ctrl+K` opens, with the search still empty, it shows
 and "Recent" groups (the last 10), with the pages the user can still open, plus a hint to type; the full list of pages
 grouped by category appears once the user types.
 
+### Extension usage categories
+
+Besides the built-in categories, an extension can declare its own search groups. A category is a sealed class derived from
+`UsageCategoryDefinition`; its caption is its `[Caption]` (translated in `Translations/*.es.json` like any other
+caption) or, without it, the class name split into words. Pages and reports pass its type instead of a `UsageCategory`:
+
+```csharp
+[Caption("Fleet")]
+public sealed class FleetCategory : UsageCategoryDefinition;
+
+[Page(typeof(FleetCategory)), Caption("Vehicles")]
+public class VehicleList : ListPage<Vehicle> { … }
+
+[Report("vehicle-usage", typeof(FleetCategory)), Caption("Vehicle usage")]
+public class VehicleUsageReport : ReportDefinition { … }
+```
+
+- `Ctrl+K` shows the built-in groups first, in their usual order, and then the extension groups that have at least one
+  page or report the user can open, by caption. Typing the category's caption finds all its pages.
+- The identity of a category is its full type name: an extension that depends on another one can place its pages and
+  reports in the other's groups by using its type. Two different classes are two different groups, even with the same caption.
+- One class per file, in `UsageCategories/` (`UsageCategories/FleetCategory.UsageCategory.cs`).
+- A type that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension is `DF0460`.
+- *Page Information* shows the caption of the category, built-in or the extension's own.
+
 ### User fields (`[UserCode]`) and `%me`
 
 To relate a record to a user: `[UserCode]` on a text field stores the code of a platform
@@ -551,6 +576,7 @@ Contoso.Sales/
 | Role Center | `RoleCenter` | `RoleCenters/` | `.RoleCenter.cs` |
 | Widget | `CueWidget<T>`, `ChartWidget<T>`, `ListWidget<T>`, `LinksWidget`, `ValueWidget<T>` | `Widgets/` | `.Widget.cs` |
 | Report | `ReportDefinition`, `ReportDefinition<TOptions>` | `Reports/` | `.Report.cs` |
+| Usage category | `UsageCategoryDefinition` | `UsageCategories/` | `.UsageCategory.cs` |
 | Query | `QueryDefinition<TRow>` | `Queries/` | `.Query.cs` |
 | Query row | `QueryRow` | `Queries/` | `.QueryRow.cs` |
 | Permission set | `PermissionSetDefinition` | `PermissionSets/` | `.PermissionSet.cs` |
@@ -572,7 +598,7 @@ The file is named after its class: `CustomerCard.Page.cs` holds `CustomerCard`. 
 - **The name says what it is**: lists end in `List`, cards in `Card`, parts in `Part`, FactBoxes in `FactBox`, API pages
   in `Api`, permission sets in `Permissions`, jobs in `Job`. A page extension is named after the page it extends plus
   what it adds (`CustomerCardFleet`).
-- `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute (`OutboundHost`, …).
+- `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute.
 
 ## Field properties
 
@@ -2203,11 +2229,9 @@ public sealed class AddDailyMileageJob : IJob
 ### Calls to external services
 
 An extension calls an outside service (payments, a calendar, a carrier) with `IOutboundHttp`, never with its own
-`HttpClient` (validation rejects it), and declares which hosts (2026-12-03):
+`HttpClient` (validation rejects it). It can call any public host without declaring it (2026-12-16):
 
 ```csharp
-[assembly: OutboundHost("api.stripe.com")]          // or "*.example.com" for its subdomains
-
 public sealed class Charges(IOutboundHttp http)
 {
     public async Task<string> CreateAsync(StripeSetup setup, decimal amount)
@@ -2220,8 +2244,8 @@ public sealed class Charges(IOutboundHttp http)
 }
 ```
 
-HTTPS only, only to hosts declared by some installed extension, no private addresses, no redirects, with maximum time
-and size and every call in the log; what is rejected is `OutboundRequestDeniedException` (`DF0126`). See
+HTTPS only, no private, loopback or cloud metadata addresses (checked on every connection, redirects included; at most
+five redirects, never from HTTPS to HTTP), with maximum time and size and every call in the log; what is rejected is `OutboundRequestDeniedException` (`DF0126`). See
 [security](security.md#outbound-calls-from-extensions).
 
 `IHttpClientFactory` and typed clients work too; every client still goes through that channel, whatever handler is

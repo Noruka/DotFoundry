@@ -11,7 +11,8 @@
 
 @*
     Page search (Ctrl+K). Lists the pages of the current MetadataModel that have a usage category
-    ([Page(UsageCategory.Lists)]), grouped by category. Pages without a category (a card) are opened from other pages
+    ([Page(UsageCategory.Lists)], or an extension's own one, [Page(typeof(FleetCategory))]), grouped by category: the
+    built-in groups first, then the extension groups by caption. Pages without a category (a card) are opened from other pages
     and are not listed, nor are pages the user cannot run under their permission sets or pages of a virtual table whose
     source the user cannot access (TableService.CanOpen). Reports with a category appear in their group next to the
     pages, with the printer icon, if they can be run. Platform screens (extensions, companies, users…) are ordinary
@@ -66,13 +67,13 @@
                 <BbTypographyMuted Class="text-xs">@T("Type to search all pages and reports.")</BbTypographyMuted>
             </div>
         }
-        @foreach (var category in Searching ? Categories().OrderBy(c => c) : Enumerable.Empty<UsageCategory>())
+        @foreach (var group in Searching ? Groups() : Enumerable.Empty<SearchGroup>())
         {
             <BbCommandSeparator />
-            <BbCommandGroup @key="category" Heading="@CategoryCaption(category)">
-                @foreach (var entry in Entries(category).OrderBy(e => e.Caption).ThenBy(e => e.Extension))
+            <BbCommandGroup @key="group.Key" Heading="@group.Caption">
+                @foreach (var entry in Entries(group).OrderBy(e => e.Caption).ThenBy(e => e.Extension))
                 {
-                    <BbCommandItem @key="entry.Value" Value="@entry.Value" SearchText="@($"{entry.Search} {category} {CategoryCaption(category)}")">
+                    <BbCommandItem @key="entry.Value" Value="@entry.Value" SearchText="@($"{entry.Search} {group.Search}")">
                         <Icon><LucideIcon Name="@entry.Icon" Size="16" /></Icon>
                         <ChildContent>
                             <BbTypographySmall Class="flex-1 font-normal">@entry.Caption</BbTypographySmall>
@@ -153,11 +154,26 @@
 
     private IEnumerable<PageMetadata> SearchablePages => Models.Current.Pages.Where(p => p.Searchable && Tables.CanOpen(p));
 
-    private IEnumerable<UsageCategory> Categories() => SearchablePages.Select(p => p.Category).Concat(Reports.Searchable.Select(r => r.Category)).Distinct();
+    /// <summary>
+    /// A search group: a built-in usage category or one declared by an extension (<c>UsageCategoryDefinition</c>). The
+    /// built-in ones keep their order and go first; the extension ones follow by caption.
+    /// </summary>
+    private sealed record SearchGroup(string Key, string Caption, int Order, string Search, UsageCategory BuiltIn, UsageCategoryMetadata? Custom);
 
-    private IEnumerable<Entry> Entries(UsageCategory category)
+    private static SearchGroup GroupOf(UsageCategory category, UsageCategoryMetadata? custom) => custom is null
+        ? new(category.ToString(), CategoryCaption(category), (int)category, $"{category} {CategoryCaption(category)}", category, null)
+        : new("custom:" + custom.Name, custom.Caption, int.MaxValue, $"{custom.SourceCaption} {custom.Caption}", UsageCategory.None, custom);
+
+    private static bool InGroup(SearchGroup group, UsageCategory category, UsageCategoryMetadata? custom)
+        => group.Custom is null ? custom is null && category == group.BuiltIn : custom?.ClrType == group.Custom.ClrType;
+
+    private IEnumerable<SearchGroup> Groups() => SearchablePages.Select(p => GroupOf(p.Category, p.CustomCategory))
+        .Concat(Reports.Searchable.Select(r => GroupOf(r.Category, r.CustomCategory)))
+        .DistinctBy(g => g.Key).OrderBy(g => g.Order).ThenBy(g => g.Caption, StringComparer.CurrentCultureIgnoreCase);
+
+    private IEnumerable<Entry> Entries(SearchGroup group)
     {
-        foreach (var page in SearchablePages.Where(p => p.Category == category))
+        foreach (var page in SearchablePages.Where(p => InGroup(group, p.Category, p.CustomCategory)))
             yield return new Entry(PageRoutes.For(Models.Current, page), page.Caption, page.Extension.Name, page.Kind switch
             {
                 PageKind.List => "table",
@@ -169,12 +185,12 @@
                 PageKind.Wizard => "wand-sparkles",
                 _ => page.Table.IsSetup ? "settings" : "file-text",
             }, $"{page.Caption} {page.SourceCaption} {page.Extension.Name} {page.Table.Caption}");
-        foreach (var report in Reports.Searchable.Where(r => r.Category == category))
+        foreach (var report in Reports.Searchable.Where(r => InGroup(group, r.Category, r.CustomCategory)))
             yield return new Entry(PageRoutes.ForReport(report), report.Caption, report.Extension.Name, "printer",
                 $"{report.Caption} {report.SourceCaption} {report.Extension.Name} {T("Report")} report");
     }
 
-    /// <summary>Heading of a search group: the usage category in the user's language.</summary>
+    /// <summary>Heading of a built-in search group: the usage category in the user's language.</summary>
     private static string CategoryCaption(UsageCategory category) => category switch
     {
         UsageCategory.Lists => T("Lists"),

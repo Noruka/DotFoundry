@@ -98,9 +98,9 @@ Las reglas completas están en [`CLAUDE.md`](../../CLAUDE.md). Las principales:
   es un resumen claro en inglés para quien actualiza («Add …», «Fix …»), y cada PR lleva una etiqueta de categoría:
   `breaking-change` (la descripción dice qué tiene que cambiar una extensión o una instancia), `security`, `enhancement`,
   `bug`, `documentation`, `dependencies`, o `ignore-for-release` para las subidas de versión.
-  `.github/workflows/pr-labels.yml` etiqueta un PR nuevo que no tenga ninguna según su título o sus archivos (solo
-  documentación: `documentation`; «Fix…»: `bug`; «Add…», «Support…», «Allow…», «Show…», «Let…»: `enhancement`); antes de
-  sacar versión se revisan las etiquetas. `CHANGELOG.md` queda congelado en la 0.1.1.
+  `.github/workflows/pr-labels.yml` etiqueta un PR nuevo de una rama de este repositorio que no tenga ninguna según su título o sus archivos (solo
+  documentación: `documentation`; «Fix…»: `bug`; «Add…», «Support…», «Allow…», «Show…», «Let…»: `enhancement`); los PR de forks
+  los etiqueta un mantenedor, y antes de sacar versión se revisan las etiquetas. `CHANGELOG.md` queda congelado en la 0.1.1.
 - El despliegue no es automático al fusionar: la instancia del proyecto se redespliega en Coolify cuando hace falta
   ([deployment.md](deployment.md)); cada instancia propia se actualiza a mano ([self-hosting.md](self-hosting.md)).
 - Contribuciones de fuera: [CONTRIBUTING.md](../../CONTRIBUTING.md); fallos de seguridad, [SECURITY.md](../../SECURITY.md).

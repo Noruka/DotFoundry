@@ -7,12 +7,16 @@ fast in C# and .NET 10 (it is a platform, not an ERP): a developer declares tabl
 platform provides the rest (PostgreSQL 18 schema with EF Core, Blazor Blueprint UI, hot installation of extensions,
 Hangfire jobs, environments and companies, security).
 
-All documentation is in English, with a Spanish translation in [`docs/es/`](es/) kept in sync; code and names are in English. Decisions are dated.
+All documentation is in English, with a Spanish translation in [`docs/es/`](es/README.md) kept in sync; code and names are in English. Decisions are dated.
+The same pages, plus an API reference generated from the code, are published as a website at
+<https://noruka.github.io/DotFoundry/> (see [Documentation site](development.md#documentation-site)).
 
 ## Where to start
 
 | If you want to… | Read |
 | --- | --- |
+| Build your first extension step by step | [Getting started](getting-started.md) |
+| See everything the SDK offers on one page | [SDK overview](sdk-overview.md) and the [API reference](https://noruka.github.io/DotFoundry/api/index.html) |
 | Understand how the pieces fit together | [Architecture](architecture.md) |
 | Write an extension (tables, pages, actions, events…) | [Extension SDK](extensions.md) and [Controls and layouts](components.md) |
 | Know what happens inside the server in each operation | [Runtime](runtime.md) |
@@ -39,6 +43,10 @@ All documentation is in English, with a Spanish translation in [`docs/es/`](es/)
 
 ## Document map
 
+- **[getting-started.md](getting-started.md)**: tutorial that builds a small extension (tables, list and card, relation,
+  FlowFields, validation, actions, permissions, translations, tests) and installs it in an instance.
+- **[sdk-overview.md](sdk-overview.md)**: map of the SDK by building block, with a minimal example of each and links to
+  the reference pages.
 - **[architecture.md](architecture.md)**: overview, solution projects and their dependencies, host startup,
   path of a request and design principles.
 - **[runtime.md](runtime.md)**: metadata compiler and `MetadataModel`, `UnitOfWorkScope`, `TableService` and queries,
@@ -88,7 +96,7 @@ All documentation is in English, with a Spanish translation in [`docs/es/`](es/)
   `DF0300`–`DF0309`.
 - **[development.md](development.md)**: local environment, xunit tests and Playwright walkthroughs, conventions, the three repositories, how to
   publish the NuGet packages (tag-triggered workflow with Trusted Publishing) and how to maintain this documentation.
-- **[agents/](agents/)**: configuration of the agent skills (issues in `.scratch/`, triage labels, glossary and ADRs).
+- **[agents/](agents/domain.md)**: configuration of the agent skills (issues in `.scratch/`, triage labels, glossary and ADRs).
 
 Other documents outside `docs/`: [`README.md`](../README.md) (introduction and roadmap),
 [`LICENSE`](../LICENSE) (MPL-2.0), [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md),

@@ -16,7 +16,7 @@ A framework for building business applications in C# and .NET 10, based on table
 
 **License:** open source under [MPL-2.0](LICENSE). You can run your own instance and use it for anything; improvements to DotFoundry's own files are published with their source (ideally as a PR here, see [CONTRIBUTING.md](CONTRIBUTING.md)), while the extensions you write with the SDK are yours and may stay private. The template and the samples are [MIT-0](templates/LICENSE).
 
-> **Documentation:** the full technical documentation is in [`docs/`](docs/README.md), in **English**, with a **Spanish** translation in [`docs/es/`](docs/es/README.md) kept in sync. It covers architecture, runtime, data and schema, UI, the extension SDK, environments, security, deployment and error codes. The UI itself defaults to English, with Spanish translations included.
+> **Documentation:** browse it at **<https://noruka.github.io/DotFoundry/>** (guides in English and Spanish plus the API reference). New to DotFoundry? Start with [Getting started: your first extension](docs/getting-started.md) and the [SDK overview](docs/sdk-overview.md). The same pages live in [`docs/`](docs/README.md), in **English**, with a **Spanish** translation in [`docs/es/`](docs/es/README.md) kept in sync. It covers architecture, runtime, data and schema, UI, the extension SDK, environments, security, deployment and error codes. The UI itself defaults to English, with Spanish translations included.
 
 ## Repositories
 
@@ -47,6 +47,8 @@ dotnet new dotfoundry-extension -n Contoso.Sales
 Or click **Use this template** on [DotFoundry-extension-template](https://github.com/Noruka/DotFoundry-extension-template). For complete, working examples, see [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples).
 
 Build the extension with `dotnet pack -c Release` and upload the `.nupkg` on the **Extensions** page of your instance (`Ctrl+K` → Extensions): it is validated in the background and, once valid, installed without a restart.
+
+The [Getting started](docs/getting-started.md) tutorial walks through a whole extension, from the first table to the installed package.
 
 ## Running your own instance
 

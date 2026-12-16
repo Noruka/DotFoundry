@@ -110,7 +110,7 @@ release workflow publishes to `ghcr.io/<owner>/dotfoundry:<version>`.
 
 ## Errors (`DF0440`–`DF0449`)
 
-`HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); the list is in [errors.md](errors.md#container-per-environment-df0410df0419).
+`HostingErrors` (`src/DotFoundry.Runtime/Hosting/HostingOptions.cs`); the list is in [errors.md](errors.md#container-per-environment-df0440df0449).
 
 ## Tests
 

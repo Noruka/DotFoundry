@@ -1,0 +1,11 @@
+- name: Guide
+  href: ../
+  topicHref: ../README.md
+- name: Guía (español)
+  href: ../es/
+  topicHref: ../es/README.md
+- name: API reference
+  href: api/
+  topicHref: api/index.md
+- name: GitHub
+  href: https://github.com/Noruka/DotFoundry

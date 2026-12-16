@@ -1,0 +1,500 @@
+# Primeros pasos: tu primera extensión
+
+[English](../getting-started.md) · **Español**
+
+Este tutorial construye una extensión pequeña desde una carpeta vacía hasta un paquete instalado en una instancia en marcha.
+Por el camino toca las piezas que usa casi cualquier extensión: tablas, listas y fichas, relaciones, campos calculados,
+validación, acciones, permisos, traducciones y pruebas. Cada paso enlaza con la página de referencia que trata el tema a
+fondo.
+
+La extensión es **Contoso Rentals**: una empresa alquila equipos (taladros, sierras, escaleras) por días. Tiene dos tablas,
+`Equipment` y `Rental`; un alquiler toma su precio de la tarifa diaria del equipo, y un equipo retirado no se puede
+alquilar.
+
+Si prefieres leer antes los conceptos, empieza por la [visión general del SDK](sdk-overview.md).
+
+## Qué necesitas
+
+- El [SDK de .NET 10](https://dotnet.microsoft.com/download).
+- Una instancia de DotFoundry en la que puedas entrar como administrador (el paso 1 explica dos formas de tenerla).
+- Un servidor PostgreSQL para las pruebas con base de datos (opcional: sin él, esas pruebas se saltan). Sirve el
+  PostgreSQL de la propia instancia o `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
+- Un editor con soporte de C# (Visual Studio, Rider o VS Code con C# Dev Kit).
+
+## 1. Arrancar una instancia de DotFoundry
+
+Una extensión es un paquete NuGet que se sube a una instancia, así que necesitas una para probarla. Elige lo que te resulte
+más fácil:
+
+- **Desde el código fuente**, para desarrollar: clona el repositorio y arranca el host con Aspire, que también levanta
+  PostgreSQL en Docker. Entra con `admin@dotfoundry.local` / `Admin12345678`.
+
+  ```bash
+  git clone https://github.com/Noruka/DotFoundry.git
+  cd DotFoundry
+  dotnet run --project src/DotFoundry.Host.AppHost
+  ```
+
+  [Desarrollo y pruebas](development.md#ejecutar) explica cómo arrancarlo sin Aspire contra un PostgreSQL local.
+- **Una instancia propia** con Docker Compose, como la ejecutarías en producción: sigue
+  [Montar tu propia instancia](self-hosting.md). El administrador es el que pongas en `.env`.
+
+Una instancia nueva tiene un entorno (`production`) con una empresa (`Main`) y ninguna extensión: la página de inicio es la
+del administrador, con información técnica del entorno. Pulsa `Ctrl+K` en cualquier sitio para buscar páginas.
+
+## 2. Crear el proyecto de la extensión
+
+Instala la herramienta de DotFoundry y ejecuta su asistente. Pregunta los datos de la extensión, enseña un resumen y crea
+el proyecto con la plantilla `dotfoundry-extension`:
+
+```bash
+dotnet tool install --global DotFoundry.Tool
+dotnet dotfoundry new Contoso.Rentals --publisher "Contoso Ltd" --description "Equipment rentals." --no-sample --yes
+cd Contoso.Rentals
+```
+
+Sin `--yes`, el asistente pregunta cada valor; sin `--no-sample`, el proyecto empieza con dos tablas de ejemplo y sus
+páginas. Todas las opciones están en [Crear una extensión](extensions.md#crear-una-extensión). El proyecto queda así:
+
+```text
+Contoso.Rentals/
+  Contoso.Rentals.csproj          referencia DotFoundry.Sdk; PackageId = el id de la extensión
+  Extension.cs                    [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
+  Contoso.Rentals.Tests/          pruebas xUnit con el kit DotFoundry.Testing
+  README.md
+```
+
+`Extension.cs` es la identidad de la extensión: su id es el id del paquete y además da nombre al esquema de PostgreSQL donde
+viven sus tablas. No hay ningún otro manifiesto. La extensión solo referencia `DotFoundry.Sdk`: todo lo que puede declarar
+o llamar está en ese paquete (ver la [referencia de la API](https://noruka.github.io/DotFoundry/api/index.html)).
+
+Según crezca la extensión, mantén **un objeto por archivo en una carpeta por tipo de objeto**, con el tipo en el nombre del
+archivo (`Tables/Equipment.Table.cs`, `Pages/EquipmentCard.Page.cs`). La convención está en
+[Estructura del proyecto](extensions.md#estructura-del-proyecto); este tutorial la sigue.
+
+## 3. Declarar una tabla
+
+Una tabla es una clase de C# que hereda de `TableEntity`. `[Table]` y `[Field]` dan los nombres físicos de PostgreSQL
+(snake_case), `[Caption]` el texto que ven los usuarios y `[Key]` la clave primaria. La plataforma crea y actualiza el
+esquema al instalar la extensión; no hay migraciones que escribir.
+
+Empieza por el estado del equipo, un enum normal de C#. `[Style]` colorea el valor en listas y fichas:
+
+```csharp
+// Enums/EquipmentStatus.Enum.cs
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+public enum EquipmentStatus
+{
+    [Style(FieldStyle.Favorable)] Available,
+    [Style(FieldStyle.Attention)] InRepair,
+    [Style(FieldStyle.Subordinate)] Retired,
+}
+```
+
+Después la tabla:
+
+```csharp
+// Tables/Equipment.Table.cs
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Table("equipment"), Caption("Equipment")]
+public class Equipment : TableEntity
+{
+    [Key, MaxLength(20)]
+    [Field("no"), Caption("No.")]
+    public string No { get; set; } = string.Empty;
+
+    [MaxLength(100), NotBlank]
+    [Field("description"), Caption("Description")]
+    public string Description { get; set; } = string.Empty;
+
+    [MinValue(0), DecimalPlaces(0, 2)]
+    [Field("daily_rate"), Caption("Daily Rate")]
+    public decimal DailyRate { get; set; }
+
+    [Field("status"), Caption("Status")]
+    public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
+
+    public override void OnInsert() => TestField(No, nameof(No));
+}
+```
+
+Algunas cosas en las que fijarse:
+
+- **Los valores por defecto salen de C#**: una fila nueva empieza con `Status = Available` porque lo dice la propiedad.
+- **Las reglas de campo** como `[MaxLength]`, `[NotBlank]`, `[MinValue]` y `[DecimalPlaces]` se comprueban en la ficha,
+  en las listas editables, en la API y cuando el código guarda una fila ([Propiedades de campo](extensions.md#propiedades-de-campo)).
+- **Los ganchos** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` y sus versiones `…Async`) se ejecutan al insertar,
+  modificar o borrar una fila o al validar un campo. `TestField` falla con un mensaje claro si el valor está vacío.
+- Toda tabla es **por empresa** salvo que escribas `[Table("…", DataPerCompany = false)]`. La plataforma añade ella sola las
+  columnas de sistema (`SystemId`, creado y modificado por y cuándo, empresa); ver [Datos y esquema](data.md).
+
+## 4. Añadir una lista y una ficha
+
+Las páginas también son clases. Una lista hereda de `ListPage<T>` y una ficha de `CardPage<T>`; `Build` describe lo que
+muestran y la plataforma las pinta con Blazor Blueprint, con la barra de acciones, los filtros, la búsqueda, la paginación
+y el guardado.
+
+```csharp
+// Pages/EquipmentList.Page.cs
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
+{
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.CardPage<EquipmentCard>();       // una fila abre esta ficha
+        list.OrderBy(e => e.No);
+    }
+}
+```
+
+```csharp
+// Pages/EquipmentCard.Page.cs
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page, Caption("Equipment Card")]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g => g.Field(e => e.DailyRate).Control(FieldControl.Currency));
+    }
+}
+```
+
+`UsageCategory.Lists` hace que la lista salga en la búsqueda de `Ctrl+K`; la ficha no tiene categoría porque se abre desde
+la lista. Cada página tiene su propia dirección dentro del entorno (`/{tenant}/{environment}/…`) y los filtros viajan en
+la query string, así que cualquier vista se puede guardar en favoritos o compartir. El guardado es automático: una ficha
+inserta la fila en cuanto su clave está completa y guarda cada campo al salir de él; no hay botón Guardar. Las listas son
+de solo lectura hasta que el usuario pulsa **Editar lista**.
+
+Lo demás que puede hacer una página (subpáginas y FactBoxes, pestañas, filtros, totales, vistas, otros tipos de página como
+asistentes, diarios, calendarios o tableros kanban) está en la [referencia del SDK de extensiones](extensions.md) y en
+[Controles y layouts](components.md).
+
+## 5. Relacionar dos tablas y calcular campos
+
+Ahora los alquileres. `Rental` numera sus filas sola con `[AutoIncrement]` y apunta al equipo con `[TableRelation]`, que
+crea una clave foránea y muestra un desplegable con búsqueda en la ficha:
+
+```csharp
+// Tables/Rental.Table.cs
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Table("rental"), Caption("Rental")]
+public class Rental : TableEntity
+{
+    [Key, AutoIncrement]
+    [Field("entry_no"), Caption("Entry No.")]
+    public int EntryNo { get; set; }
+
+    [MaxLength(20)]
+    [Field("equipment_no"), Caption("Equipment No.")]
+    [TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
+    public string EquipmentNo { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    [Field("customer_name"), Caption("Customer Name")]
+    public string CustomerName { get; set; } = string.Empty;
+
+    [Field("start_date"), Caption("Start Date")]
+    public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    [MinValue(1)]
+    [Field("days"), Caption("Days")]
+    public int Days { get; set; } = 1;
+
+    [Field("amount"), Caption("Amount")]
+    public decimal Amount { get; set; }
+
+    [Field("returned"), Caption("Returned")]
+    public bool Returned { get; set; }
+}
+```
+
+De vuelta en `Equipment`, dos **FlowFields** cuentan sus alquileres y suman sus importes. Un FlowField no es una columna:
+la plataforma lo calcula en la misma consulta SQL que lee las filas, así que las listas pueden ordenar y filtrar por él.
+
+```csharp
+// Tables/Equipment.Table.cs (dentro de la clase)
+[Field("rental_count"), Caption("Rentals")]
+[FlowField(FlowMethod.Count, typeof(Rental))]
+[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
+public int RentalCount { get; set; }
+
+[Field("revenue"), Caption("Revenue")]
+[FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
+[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
+public decimal Revenue { get; set; }
+```
+
+Añade `list.Column(e => e.RentalCount);` a la lista y los dos campos al grupo "Pricing" de la ficha. Los valores
+calculados en C# (`[Computed]`), las relaciones condicionales, el drill-down y el lookup están en
+[Relaciones entre tablas](extensions.md#relaciones-entre-tablas), [Campos calculados](extensions.md#campos-calculados) y
+[Campos computed](extensions.md#campos-computed).
+
+## 6. Validar y reaccionar a los cambios
+
+Cuando el usuario elige el equipo o cambia el número de días, el alquiler debe calcular su precio, y un equipo retirado se
+tiene que rechazar. `OnValidateAsync` se ejecuta cuando se acepta el nuevo valor de un campo y recibe un `IDataContext` para
+leer otras tablas:
+
+```csharp
+// Tables/Rental.Table.cs (dentro de la clase; añade `using static DotFoundry.Globalization.Translations;`)
+public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
+{
+    if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
+        return;
+
+    var equipment = await data.GetAsync<Equipment>(EquipmentNo);
+    if (equipment.Status != EquipmentStatus.Available)
+        throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
+    Amount = equipment.DailyRate * Days;
+}
+```
+
+- Una excepción deshace todo lo que hizo la operación y su mensaje llega al usuario junto al campo.
+- `T("…")` marca un mensaje para traducir (paso 9). El analizador avisa (`DF0092`) de los mensajes al usuario que no lo
+  están.
+- El acceso a datos es EF Core y LINQ normales a través de `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
+  `Remove`. Cada operación va en una transacción que se confirma al terminar sin excepción; las consultas ven los cambios
+  aún sin guardar. Ver [Acceso a datos: ganchos y consultas](extensions.md#acceso-a-datos-ganchos-y-consultas).
+- Para reaccionar a cambios en las tablas de **otra** extensión, suscríbete a sus eventos en lugar de cambiar su código
+  ([Eventos entre extensiones](extensions.md#eventos-entre-extensiones)).
+
+Añade una `RentalList` y una `RentalCard` como las del equipo (la lista ordenada por `EntryNo` descendente).
+
+## 7. Añadir acciones
+
+Una acción es un método público con `[PageAction]` en una página. Aparece en la barra de acciones (con `Promoted = true`) o
+en el menú de su área, se ejecuta en su propia transacción y recibe lo que pide: la fila, las filas seleccionadas como
+`IQueryable<T>`, un `ActionContext<T>` o cualquier servicio. Los cambios en las filas que recibe se guardan al terminar.
+
+En la lista de equipos, retirar los seleccionados tras una confirmación:
+
+```csharp
+// Pages/EquipmentList.Page.cs (dentro de la clase)
+[PageAction("Retire", Icon = "archive", Promoted = true, Confirm = "Retire {count} item(s)?")]
+public void Retire(IQueryable<Equipment> selected)
+{
+    foreach (var equipment in selected)
+        equipment.Status = EquipmentStatus.Retired;
+}
+```
+
+En la lista de alquileres, marcar la selección como devuelta y decir al usuario cuántos cambiaron:
+
+```csharp
+// Pages/RentalList.Page.cs (dentro de la clase)
+[PageAction("Mark as returned", Icon = "check", Promoted = true)]
+public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+{
+    var count = 0;
+    foreach (var rental in selected.Where(r => !r.Returned))
+    {
+        rental.Returned = true;
+        count++;
+    }
+    context.Message(T("{0} rental(s) returned.", count));
+}
+```
+
+Y en la ficha del equipo, un enlace a sus alquileres, que se abren ya filtrados:
+
+```csharp
+// Pages/EquipmentCard.Page.cs (dentro de la clase)
+[PageAction("Rentals", Icon = "calendar", Area = ActionArea.Related)]
+public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
+    => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+```
+
+Los iconos son nombres de [Lucide](https://lucide.dev/icons/). Las acciones también pueden pedir datos al usuario,
+ocultarse o deshabilitarse por fila, hacer preguntas a mitad del código y descargar archivos: ver
+[Acciones en las páginas](extensions.md#acciones-en-las-páginas) y [Diálogos y triggers de página](dialogs-triggers.md).
+
+## 8. Permisos
+
+Los usuarios solo ven las páginas y los datos que permiten sus roles. Una extensión declara **conjuntos de permisos** en
+código; una vez instalada, aparecen en la página **Conjuntos de permisos** como conjuntos de sistema y el administrador los
+asigna a roles.
+
+```csharp
+// PermissionSets/RentalsPermissions.PermissionSet.cs
+using DotFoundry.Security;
+
+namespace Contoso.Rentals;
+
+[PermissionSet("RENTALS", "Contoso Rentals: full access")]
+public sealed class RentalsPermissions : PermissionSetDefinition
+{
+    protected override void Build(PermissionSetBuilder permissions) => permissions.AllTables(TablePermission.All).AllPages();
+}
+```
+
+`AllTables` y `AllPages` cubren los objetos de la propia extensión; `Table<T>` y `Page<T>` añaden los de otras extensiones.
+El rol `Administrator` lleva `SUPER`, que lo puede todo, así que puedes probar la extensión antes de asignar nada. Los
+conjuntos de solo lectura, los permisos indirectos para el código y cómo se aplican están en [Seguridad](security.md) y en
+[Conjuntos de permisos en código](extensions.md#conjuntos-de-permisos-en-código).
+
+## 9. Traducir la interfaz
+
+Los textos de la interfaz se escriben en inglés, y el texto en inglés es la clave de cada traducción. Los captions, los
+valores de enum, los nombres de acciones y grupos y los mensajes con `T("…")` los recoge la herramienta
+`dotfoundry-translations`, que escribe un JSON por idioma con los textos que faltan vacíos:
+
+```bash
+dotnet tool install --global DotFoundry.Translations
+dotnet build
+dotfoundry-translations . --lang es          # escribe Translations/Contoso.Rentals.es.json
+```
+
+```json
+{
+  "Daily Rate": "Tarifa diaria",
+  "Equipment {0} is not available.": "El equipo {0} no está disponible.",
+  "Mark as returned": "Marcar como devuelto",
+  "…": "…"
+}
+```
+
+Rellena los valores y vuelve a compilar: el archivo se incrusta en el ensamblado sin declarar nada más. Ejecuta la
+herramienta con `--check` en tu build para que falle si falta algún texto. Cada usuario elige su idioma y su región en
+**Mi configuración**; ver [Idiomas y formatos regionales](languages.md).
+
+## 10. Probar la extensión
+
+El proyecto `Contoso.Rentals.Tests` usa el kit `DotFoundry.Testing`. `ModelTests` no necesita base de datos: compila el
+modelo de la extensión exactamente como lo hace la plataforma y valida el paquete. Ahora que la extensión tiene tipos,
+apunta la primera prueba a uno de ellos:
+
+```csharp
+DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);
+```
+
+Las pruebas con base de datos instalan la extensión en una base de datos nueva y usan sus páginas como lo haría una
+persona: abren una ficha, rellenan campos (cada uno se valida al salir de él), ejecutan acciones y comprueban lo guardado.
+
+```csharp
+// Contoso.Rentals.Tests/RentalTests.cs
+using DotFoundry.Tables;
+using DotFoundry.Testing;
+
+namespace Contoso.Rentals.Tests;
+
+public sealed class RentalsEnvironment : DotFoundryTestEnvironment
+{
+    protected override void Configure(DotFoundryTestOptions options) => options.AddExtension<Equipment>();
+}
+
+public class RentalTests(RentalsEnvironment env) : IClassFixture<RentalsEnvironment>
+{
+    [Fact]
+    public async Task A_rental_is_priced_from_the_daily_rate()
+    {
+        await using var session = env.Session();
+        await session.InsertAsync(new Equipment { No = "DRILL-1", Description = "Hammer drill", DailyRate = 12.5m });
+
+        var card = await session.OpenNewAsync<RentalCard>();
+        await card.SetAsync((Rental r) => r.EquipmentNo, "DRILL-1");
+        await card.SetAsync((Rental r) => r.Days, 4);
+        Assert.Equal(50m, card.Get((Rental r) => r.Amount));
+    }
+
+    [Fact]
+    public async Task Retired_equipment_cannot_be_rented()
+    {
+        await using var session = env.Session();
+        await session.InsertAsync(new Equipment { No = "SAW-1", Description = "Saw", Status = EquipmentStatus.Retired });
+
+        var card = await session.OpenNewAsync<RentalCard>();
+        await Assert.ThrowsAsync<FieldValidationException>(() => card.SetAsync((Rental r) => r.EquipmentNo, "SAW-1"));
+    }
+}
+```
+
+```bash
+export DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres"
+dotnet test --project Contoso.Rentals.Tests
+```
+
+Sin `DOTFOUNDRY_TEST_PG`, las pruebas con base de datos se saltan (`DF0300`) y las del modelo se siguen ejecutando. Las
+sesiones con un usuario y conjuntos de permisos concretos, el reloj fijo, los jobs y los eventos están en
+[Pruebas de extensiones](extension-testing.md).
+
+## 11. Empaquetar e instalar
+
+Comprueba la extensión como lo hará la plataforma y genera el paquete:
+
+```bash
+dotnet build
+dotnet dotfoundry check bin/Debug/net10.0/Contoso.Rentals.dll
+dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0.nupkg
+```
+
+`dotnet dotfoundry check` compila el modelo y comprueba que el código solo usa las API que puede usar una extensión, sin
+base de datos ni host; termina con código 1 si hay algún error `DF` (ver [Códigos de error](errors.md)).
+
+En la instancia:
+
+1. Pulsa `Ctrl+K`, abre **Extensiones** y pulsa **Cargar**. Elige el `.nupkg`.
+2. El paquete se valida en segundo plano. El informe de la fila enumera lo que se creará en la base de datos (tablas,
+   columnas, índices, claves) y cualquier problema. Todavía no se aplica nada.
+3. Pulsa **Instalar**. Se crean las tablas y las páginas aparecen en `Ctrl+K` sin reiniciar la instancia.
+4. Busca **Equipment** con `Ctrl+K`, crea algunos equipos, abre después **Rentals** y alquila uno.
+
+Solo los administradores de la plataforma pueden subir, instalar o desinstalar extensiones. Una instancia también puede
+instalar extensiones desde nuget.org o un feed NuGet privado con las [galerías de extensiones](galleries.md); la plantilla
+ya etiqueta el paquete con `dotfoundry-extension` para que la galería lo encuentre. El ciclo completo está en
+[Instalar un paquete](extensions.md#instalar-un-paquete).
+
+## 12. Publicar una versión nueva
+
+Cambia el código, sube `<Version>` en `Contoso.Rentals.csproj` (por ejemplo a `1.1.0`), empaqueta y vuelve a subirlo. La
+versión nueva sustituye a la instalada y conserva sus datos:
+
+- **Las adiciones se aplican solas**: tablas, campos e índices nuevos y campos más anchos. Un **cambio destructivo** (quitar
+  un campo, estrecharlo, cambiar su tipo) se rechaza; en su lugar, marca el campo con `[Obsoleted]` y mueve los datos en un
+  paso de actualización ([Datos y esquema](data.md)).
+- El código que debe ejecutarse una vez al instalar o actualizar la extensión (datos iniciales, migraciones de datos) va en
+  una clase `ExtensionLifecycle` ([Instalación y actualización](extensions.md#instalación-y-actualización-installupgrade)).
+- Una versión inferior a la instalada se rechaza. Otras extensiones pueden depender de la tuya con una versión mínima
+  ([Dependencias y versiones](extensions.md#dependencias-y-versiones)).
+
+## Por dónde seguir
+
+- [Visión general del SDK](sdk-overview.md): todas las piezas del SDK en una página, con enlaces a los detalles.
+- [Extensiones de ejemplo](samples.md): cinco apps completas (CRM, soporte, proyectos, reservas, suscripciones) hechas con
+  el SDK, en el repositorio [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples).
+- [Extender otras extensiones](extensions.md#fase-3-extensibilidad-entre-extensiones): añadir campos, grupos y acciones a
+  las tablas y páginas de otros.
+- [Depurar extensiones](debugging.md): símbolos, el feed de símbolos y sesiones de depuración reproducidas en VS Code.
+- [Referencia de la API](https://noruka.github.io/DotFoundry/api/index.html): todos los tipos de `DotFoundry.Sdk` y
+  `DotFoundry.Testing` (en inglés).

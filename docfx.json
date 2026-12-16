@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "src/DotFoundry.Testing/bin/Release/net10.0",
+          "files": ["DotFoundry.Sdk.dll", "DotFoundry.Testing.dll"]
+        }
+      ],
+      "dest": "docs/site/api",
+      "namespaceLayout": "flattened",
+      "memberLayout": "samePage",
+      "enumSortOrder": "declaringOrder"
+    }
+  ],
+  "build": {
+    "content": [
+      { "src": "docs/site", "files": ["index.md", "toc.yml", "api/**.{md,yml}"] },
+      {
+        "files": [
+          "docs/*.md", "docs/toc.yml", "docs/es/*.md", "docs/es/toc.yml", "docs/agents/*.md", "docs/es/agents/*.md",
+          "README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "THIRD-PARTY-NOTICES.md", "CLAUDE.md",
+          "tests/e2e/README.md", "templates/DotFoundry.Extension/README.md"
+        ]
+      }
+    ],
+    "resource": [
+      { "files": ["LICENSE", "templates/LICENSE", ".env.example"] }
+    ],
+    "output": "docs/site/_site",
+    "template": ["default", "modern"],
+    "globalMetadata": {
+      "_appName": "DotFoundry",
+      "_appTitle": "DotFoundry",
+      "_appFooter": "DotFoundry is open source under the MPL-2.0 license.",
+      "_enableSearch": true,
+      "_gitContribute": { "repo": "https://github.com/Noruka/DotFoundry", "branch": "master" }
+    },
+    "sitemap": { "baseUrl": "https://noruka.github.io/DotFoundry/" }
+  }
+}

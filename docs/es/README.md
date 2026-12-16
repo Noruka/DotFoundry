@@ -9,11 +9,15 @@ en caliente, jobs con Hangfire, entornos y empresas, seguridad).
 
 Esta es la traducción al español de la documentación, que se escribe en inglés en [`docs/`](../README.md) y se mantiene
 al día en los dos idiomas en el mismo PR. El código y los nombres están en inglés. Las decisiones van fechadas.
+Las mismas páginas, más una referencia de la API generada del código, se publican como sitio web en
+<https://noruka.github.io/DotFoundry/> (ver [Sitio de documentación](development.md#sitio-de-documentación)).
 
 ## Por dónde empezar
 
 | Si quieres… | Lee |
 | --- | --- |
+| Construir tu primera extensión paso a paso | [Primeros pasos](getting-started.md) |
+| Ver en una página todo lo que ofrece el SDK | [Visión general del SDK](sdk-overview.md) y la [referencia de la API](https://noruka.github.io/DotFoundry/api/index.html) |
 | Entender cómo encajan las piezas | [Arquitectura](architecture.md) |
 | Escribir una extensión (tablas, páginas, acciones, eventos…) | [SDK de extensiones](extensions.md) y [Controles y layouts](components.md) |
 | Saber qué pasa dentro del servidor en cada operación | [Runtime](runtime.md) |
@@ -40,6 +44,10 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
 
 ## Mapa de documentos
 
+- **[getting-started.md](getting-started.md)**: tutorial que construye una extensión pequeña (tablas, lista y ficha,
+  relación, FlowFields, validación, acciones, permisos, traducciones, pruebas) y la instala en una instancia.
+- **[sdk-overview.md](sdk-overview.md)**: mapa del SDK por piezas, con un ejemplo mínimo de cada una y enlaces a las
+  páginas de referencia.
 - **[architecture.md](architecture.md)**: visión general, proyectos de la solución y sus dependencias, arranque del host,
   recorrido de una petición y principios de diseño.
 - **[runtime.md](runtime.md)**: compilador de metadatos y `MetadataModel`, `UnitOfWorkScope`, `TableService` y consultas,
@@ -89,7 +97,7 @@ al día en los dos idiomas en el mismo PR. El código y los nombres están en in
   `DF0300`–`DF0309`.
 - **[development.md](development.md)**: entorno local, pruebas xunit y recorridos de Playwright, convenciones, los tres repositorios, cómo
   publicar los paquetes NuGet (workflow por etiqueta con Trusted Publishing) y cómo mantener esta documentación.
-- **[agents/](agents/)**: configuración de las skills de agentes (issues en `.scratch/`, etiquetas de triaje, glosario y ADR).
+- **[agents/](agents/domain.md)**: configuración de las skills de agentes (issues en `.scratch/`, etiquetas de triaje, glosario y ADR).
 
 Otros documentos fuera de `docs/`: [`README.md`](../../README.md) (presentación y hoja de ruta),
 [`LICENSE`](../../LICENSE) (MPL-2.0), [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md),

@@ -207,6 +207,7 @@ Scorecard):
 | --- | --- | --- |
 | CI | `.github/workflows/ci.yml` | En cada PR y push a `master`: compila `DotFoundry.Host.Web` y el AppHost de Aspire, pasa `tests/DotFoundry.Tests` contra un PostgreSQL 18 de servicio y empaqueta lo mismo que `publish.yml`. Un paquete con un aviso de seguridad conocido rompe la compilación (`TreatWarningsAsErrors`), también en el AppHost. El check *Build and test* es obligatorio en el ruleset de `master`. |
 | Publicación | `.github/workflows/publish.yml` | Ver «Sacar una versión». Además de subir los paquetes, firma su procedencia (`actions/attest-build-provenance`): `gh attestation verify DotFoundry.Sdk.0.2.0.nupkg --repo Noruka/DotFoundry` comprueba que salió de este repositorio y de qué commit. |
+| Sitio de documentación | `.github/workflows/docs.yml` | En cada PR que toca la documentación, el SDK o el kit de pruebas: genera el sitio con DocFX y falla con cualquier enlace o ancla rota. En cada push a `master`: lo publica en GitHub Pages. Ver «Sitio de documentación». |
 | Scorecard | `.github/workflows/scorecard.yml` | Cada push a `master` y cada lunes; resultados en la pestaña *Security* y en el badge del README. |
 | Dependencias | `.github/dependabot.yml` | PR semanales de NuGet (agrupados por familia), acciones y Docker. No propone versiones mayores de los paquetes `Microsoft.*` y `Npgsql*` ni de las imágenes (.NET 11, PostgreSQL 19): cambiar de versión mayor es una migración planificada. PDFsharp-MigraDoc se queda en 6.2.x (la 6.5 es AGPL) y los `System.Security.Cryptography.*` y `Microsoft.Bcl.Cryptography` fijados van en el grupo de OpenIddict, que es quien marca su versión mínima. Cuando un aviso afecta a un paquete transitivo, se fija la versión corregida en `Directory.Packages.props` con un comentario que diga qué paquete lo trae y qué aviso es, y se referencia desde el proyecto cuya restauración falla (`Microsoft.Bcl.Cryptography` en `DotFoundry.Security`, `Microsoft.Extensions.Validation` en las pruebas). Las imágenes base del `Dockerfile` van fijadas por digest y Dependabot propone el nuevo cada semana. |
 | Acciones | todos los workflows | Fijadas por SHA con la versión en un comentario (Dependabot las actualiza); permisos por defecto de solo lectura y los de escritura solo en el job que los necesita; `persist-credentials: false` en el checkout; ningún secreto interpolado dentro de un `run`. |
@@ -265,4 +266,31 @@ enlaza desde los dos índices; un cambio en una página se hace también en su g
 Estilo: frases completas, decisiones fechadas (fechas ISO en inglés, «2026-12-04»; «4/12/2026» en español), nombres de tipos y archivos entre
 comillas invertidas tal como están en el código, y enlaces entre documentos en vez de repetir. Si un documento deja de ser
 verdad, se corrige o se borra la parte vieja; no se añaden notas de «antes era así» salvo que expliquen una decisión.
-Un documento nuevo se enlaza desde el índice [docs/README.md](README.md).
+Un documento nuevo se enlaza desde el índice [docs/README.md](README.md) y desde la barra lateral del sitio, `docs/toc.yml`.
+
+## Sitio de documentación
+
+La documentación también se publica como sitio web (16/12/2026) en <https://noruka.github.io/DotFoundry/>, generado con
+[DocFX](https://dotnet.github.io/docfx/) a partir de los mismos archivos Markdown, así que solo hay una copia de cada
+página:
+
+- **Guide** y **Guía (español)**: `docs/*.md` y `docs/es/*.md`, con las barras laterales en `docs/toc.yml` y
+  `docs/es/toc.yml` (mismos grupos, mismo orden).
+- **Referencia de la API**: se genera de los comentarios XML de `DotFoundry.Sdk` y `DotFoundry.Testing`, así que los
+  comentarios `///` de cada tipo público de esos dos paquetes son documentación para el usuario. Se lee de los
+  ensamblados compilados (`src/DotFoundry.Testing/bin/Release/net10.0`).
+- La portada y la barra de navegación están en `docs/site/` (`index.md`, `toc.yml`, `api/index.md`); la configuración es
+  `docfx.json` en la raíz y la versión de la herramienta está fijada en `.config/dotnet-tools.json`.
+
+Para verlo en local:
+
+```bash
+dotnet build src/DotFoundry.Testing -c Release
+dotnet tool restore
+dotnet docfx docfx.json --serve          # http://localhost:8080; con --warningsAsErrors comprueba los enlaces como CI
+```
+
+Los enlaces entre páginas siguen siendo relativos (`extensions.md#crear-una-extensión`), como en GitHub; la generación
+los resuelve y falla si falta una página o un ancla. Una página nueva en `docs/` va en los dos `toc.yml` además de en los
+dos índices. `.github/workflows/docs.yml` publica el sitio en cada push a `master`; necesita **Settings → Pages → Source:
+GitHub Actions** en el repositorio, una sola vez.

@@ -1,0 +1,366 @@
+# Visión general del SDK
+
+[English](../sdk-overview.md) · **Español**
+
+`DotFoundry.Sdk` es el único paquete que referencia una extensión. Todo lo que una extensión puede declarar (tablas,
+páginas, acciones, informes, jobs, conjuntos de permisos…) es un atributo, una clase base o una interfaz de ese paquete, y
+todo lo que puede llamar en ejecución (datos, el usuario actual, diálogos, correo, jobs…) es un contrato que implementa la
+plataforma. Esta página es un mapa del SDK: cada sección dice para qué sirve una pieza, enseña el ejemplo útil más pequeño
+y enlaza con la página que la trata a fondo. Para construir algo paso a paso, sigue [Primeros pasos](getting-started.md);
+para cada miembro de cada tipo, ver la [referencia de la API](https://noruka.github.io/DotFoundry/api/index.html) (en
+inglés).
+
+## Cómo funciona una extensión
+
+- **Modelo declarativo.** Al arrancar y en cada instalación, el compilador de metadatos de la plataforma lee el ensamblado
+  de la extensión y construye un modelo de sus tablas, páginas, acciones y lo demás. Los errores se informan con códigos
+  `DFxxxx`, también desde el analizador de Roslyn que va dentro de `DotFoundry.Sdk` mientras escribes
+  ([Códigos de error](errors.md)).
+- **Nombres físicos.** Las tablas y los campos se identifican por sus nombres de PostgreSQL (`[Table("customer")]`,
+  `[Field("credit_limit")]`), nunca por números. Cada extensión tiene su propio esquema, derivado de su id.
+- **Esquema sin migraciones.** La plataforma crea y ensancha tablas, columnas, índices y claves foráneas al instalar la
+  extensión. Los cambios destructivos se rechazan y pasan por `[Obsoleted]` y un paso de actualización
+  ([Datos y esquema](data.md)).
+- **Interfaz generada.** Las páginas describen su contenido; la plataforma las pinta con Blazor Blueprint, con la barra
+  de acciones, filtros, búsqueda, paginación, guardado automático y una dirección por página. Las extensiones nunca
+  escriben Razor ni CSS ([Interfaz](ui.md)).
+- **Una transacción por operación.** Cada acción, petición a la API, job o manejador de evento se ejecuta en una unidad
+  de trabajo: se confirma si termina sin excepción y se deshace si no ([Runtime](runtime.md)).
+- **Código de confianza con límites.** El código de la extensión se ejecuta en su propio `AssemblyLoadContext`, con los
+  permisos del usuario que actúa, y el validador rechaza las API que no están en una lista blanca
+  ([Seguridad](security.md)).
+
+| Espacio de nombres | Qué contiene |
+| --- | --- |
+| `DotFoundry.Extensions` | Identidad de la extensión, dependencias, instalación y actualización, servicios de arranque, usuario, empresa y entorno actuales |
+| `DotFoundry.Tables` | Tablas, campos y sus reglas, relaciones, campos calculados y computed, enums, tablas de configuración, series numéricas, acceso a datos |
+| `DotFoundry.Pages` | Listas, fichas, subpáginas, FactBoxes, páginas API, asistentes, diarios, tableros de planificación, diagramas, Role Centers, widgets, acciones y triggers de página |
+| `DotFoundry.Events` | Eventos de tabla, eventos de acción y eventos de integración entre extensiones |
+| `DotFoundry.Queries` | Consultas declarativas con uniones, agrupación y totales |
+| `DotFoundry.Reports` | Informes con un dataset y diseños PDF y Excel |
+| `DotFoundry.Jobs` | Jobs en segundo plano y la cola de trabajos |
+| `DotFoundry.Security` | Conjuntos de permisos, permisos indirectos, comprobación de permisos y el directorio de usuarios |
+| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código |
+| `DotFoundry.Email` | Correo saliente por los buzones del entorno |
+| `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
+| `DotFoundry.Http` | HTTP saliente a hosts declarados |
+| `DotFoundry.Globalization` | `T("…")` y catálogos de traducción |
+| `DotFoundry.Linq` | Operadores LINQ asíncronos sobre las consultas de la plataforma |
+
+## Identidad y ciclo de vida de la extensión
+
+```csharp
+[assembly: Extension("contoso.rentals", Name = "Contoso Rentals", Dependencies = ["contoso.crm>=1.0"])]
+
+public sealed class RentalsLifecycle : ExtensionLifecycle
+{
+    public override async Task OnInstallPerCompanyAsync(LifecycleContext context) { /* datos iniciales por empresa */ }
+    public override async Task OnUpgradePerCompanyAsync(UpgradeContext context) { /* migrar datos, una vez por etiqueta */ }
+}
+
+public sealed class RentalsStartup : IExtensionStartup
+{
+    public void ConfigureServices(IServiceCollection services) => services.AddScoped<IPricing, Pricing>();
+}
+```
+
+- El id de `[assembly: Extension]` es el id del paquete NuGet; la versión es la del ensamblado.
+- `ExtensionLifecycle` ejecuta los pasos de instalación y actualización una vez por entorno y una vez por empresa; las
+  etiquetas de actualización hacen que una migración de datos solo se ejecute una vez
+  ([Instalación y actualización](extensions.md#instalación-y-actualización-installupgrade)).
+- `IExtensionStartup` registra los servicios de la extensión. Las acciones, los suscriptores de eventos, los jobs y los
+  pasos del ciclo de vida los reciben por inyección, junto con los de la plataforma (`IDataContext`, `ICurrentUser`,
+  `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `ILogger<T>`, `TimeProvider`…)
+  ([Servicios y jobs](extensions.md#servicios-y-jobs)).
+- Las dependencias y sus versiones mínimas se comprueban al instalar
+  ([Dependencias y versiones](extensions.md#dependencias-y-versiones)).
+
+## Tablas y campos
+
+```csharp
+[Table("equipment"), Caption("Equipment")]
+public class Equipment : TableEntity
+{
+    [Key, MaxLength(20), Field("no"), Caption("No.")]
+    public string No { get; set; } = string.Empty;
+
+    [MaxLength(100), NotBlank, Field("description"), Caption("Description")]
+    public string Description { get; set; } = string.Empty;
+
+    [MinValue(0), DecimalPlaces(0, 2), Field("daily_rate"), Caption("Daily Rate")]
+    public decimal DailyRate { get; set; }
+
+    public override void OnValidate(string fieldName) { /* reglas cuando cambia un campo */ }
+}
+```
+
+- Una tabla hereda de `TableEntity`; los campos son propiedades con `[Field]`. El tipo de .NET elige el tipo de columna y
+  el control por defecto. Las tablas son por empresa salvo `DataPerCompany = false`.
+- **Reglas de campo**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`,
+  `[Secret]` (cifrado), `[Index]`/`[Unique]` ([Propiedades de campo](extensions.md#propiedades-de-campo)).
+- **Ganchos**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename`, `OnValidate` y sus versiones `…Async(IDataContext, …)`;
+  `TestField` y `FieldValidationException` para los errores
+  ([Acceso a datos](extensions.md#acceso-a-datos-ganchos-y-consultas)).
+- **Claves autoincrementales** con `[AutoIncrement]`
+  ([Campos autoincrementales](extensions.md#campos-autoincrementales-autoincrement)).
+- **Tablas de configuración** (`SetupTable`, una fila por empresa) y **series numéricas** (`[NumberSeries]`,
+  `INumberSeries`) ([Configuración y series numéricas](extensions.md#configuración-y-series-numéricas)).
+- **Archivos**: campos `[Media]` y adjuntos en cualquier fila, guardados en disco o en S3
+  ([Archivos](extensions.md#archivos-adjuntos-y-campos-media)).
+- **Registro de cambios**: cada cambio se registra salvo que la tabla o el campo tenga `[NoChangeLog]`
+  ([Registro de cambios](extensions.md#registro-de-cambios)).
+- **Tablas virtuales** (`TableType.Virtual`) con un `TableSource<T>` que lee de donde sea
+  ([Tablas virtuales y orígenes](extensions.md#tablas-virtuales-y-orígenes)).
+- **Quitar cosas**: `[Obsoleted]` marca un campo o una tabla que va a desaparecer ([Datos y esquema](data.md)).
+
+## Relaciones, campos calculados y computed
+
+```csharp
+[TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
+public string EquipmentNo { get; set; } = string.Empty;
+
+[FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
+[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
+public decimal Revenue { get; set; }
+
+[Computed, Caption("Available Credit")]
+public decimal AvailableCredit { get; private set; }     // con IComputedFields<T>: c.Field(x => x.AvailableCredit).Sql(x => x.CreditLimit - x.Balance)
+```
+
+- `[TableRelation]` crea una clave foránea, un desplegable con búsqueda y el drill-down; las relaciones pueden ser filtradas
+  o condicionales, y renombrar una clave actualiza las filas que apuntan a ella
+  ([Relaciones entre tablas](extensions.md#relaciones-entre-tablas)).
+- `[FlowField]` (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup`) se calcula en SQL en la misma consulta que lee
+  las filas ([Campos calculados](extensions.md#campos-calculados)).
+- Los campos `[Computed]` son expresiones de C# traducidas a SQL o valores calculados en memoria, síncronos o asíncronos
+  ([Campos computed](extensions.md#campos-computed)).
+- La búsqueda, el drill-down y el lookup funcionan en todas las listas y relaciones
+  ([Búsqueda, drill-down y lookup](extensions.md#búsqueda-drill-down-y-lookup)).
+
+## Enumerados
+
+Un `enum` de C# sirve como tipo de campo; `[Style]` colorea sus valores y los enum `[Flags]` se convierten en selección
+múltiple. Cuando otras extensiones tienen que poder añadir valores, usa `ExtensibleEnum<T>`, opcionalmente con una interfaz
+que implementa cada valor ([Enumerados extensibles](extensions.md#enumerados-extensibles)).
+
+## Acceso a datos
+
+```csharp
+public async Task CloseAsync(IDataContext data, CancellationToken ct)
+{
+    var open = await data.Query<Rental>().Where(r => !r.Returned && r.StartDate < cutoff).ToListAsync(ct);
+    foreach (var rental in open)
+        rental.Returned = true;
+}   // se guarda y confirma al terminar la operación
+```
+
+- `IDataContext` es EF Core y LINQ: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`, `Remove`, `SetupAsync<T>()`, y
+  `Query<TRow>()` para las consultas declarativas. No hay una API de registros aparte; `ToListAsync` y los demás
+  operadores asíncronos vienen de `DotFoundry.Linq`.
+- Las consultas ven los cambios aún sin guardar. Los bloqueos (`LockTable`, `QueryLocking`) y confirmar a mitad están en
+  [Bloqueos y confirmar a mitad](extensions.md#bloqueos-y-confirmar-a-mitad).
+- Las lecturas y escrituras se comprueban contra los permisos del usuario que actúa.
+
+## Páginas
+
+| Página | Clase base | Para |
+| --- | --- | --- |
+| Lista | `ListPage<T>` | Recorrer, filtrar y actuar sobre muchas filas |
+| Ficha | `CardPage<T>` | Una fila con grupos, pestañas y subpáginas |
+| Subpágina de lista | `ListPartPage<T>` | Líneas dentro de una ficha o una lista (líneas de documento, filas relacionadas) |
+| FactBox | `FactBoxPage<T>` | Un resumen junto a una lista o una ficha |
+| Configuración | `SetupPage<T>` | La única fila de una tabla de configuración |
+| API | `ApiPage<T>` | Un endpoint OData v4 ([Páginas API](extensions.md#páginas-api-odata-v4)) |
+| Asistente | `WizardPage<T>` | Una secuencia guiada de pasos ([Asistentes](extensions.md#asistentes-wizardpaget)) |
+| Diario | `WorksheetPage<T>` | Líneas que se introducen, comprueban y registran juntas ([Diarios](extensions.md#diarios-worksheetpaget)) |
+| Calendario, kanban, Gantt | `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` | Vistas de planificación sobre fechas y estados ([Calendario, kanban y Gantt](extensions.md#calendario-kanban-y-gantt)) |
+| Diagrama | `DiagramPage<T>` | Nodos y enlaces ([Diagramas](extensions.md#diagramas-diagrampaget)) |
+
+```csharp
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
+{
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.CardPage<EquipmentCard>();
+        list.Start(s => s.Part<EquipmentStatsFactBox>().Link<Equipment>(x => x.No, e => e.No));
+    }
+}
+```
+
+- `[Page(UsageCategory.…)]` pone la página en la búsqueda de `Ctrl+K`; las páginas sin categoría se abren desde otras.
+- Las fichas tienen grupos, pestañas, filas de subpáginas y FactBoxes; las listas tienen columnas, filtros, vistas, totales
+  y paginación ([Subpáginas, FactBoxes y panel de filtros](extensions.md#subpáginas-factboxes-y-panel-de-filtros),
+  [Filtros](extensions.md#filtros)).
+- `.Control(FieldControl.…)` elige otro control de Blazor Blueprint para un campo: moneda, slider, valoración, color, texto
+  enriquecido, Markdown, imagen y más ([Controles y layouts](components.md)).
+- Los campos y las acciones pueden ser visibles o editables por fila, y las páginas pueden guardar variables por fila
+  ([Páginas dinámicas](extensions.md#páginas-dinámicas-visible-editable-y-variables-por-fila)).
+- Los triggers de página (`IOnOpenPage`, `IOnNewRecord`, `IOnQueryClosePage`) reaccionan al abrir una página, crear una
+  fila o cerrar la página ([Diálogos y triggers de página](dialogs-triggers.md)).
+- Las páginas pueden ser públicas o incrustarse en otro sitio ([Páginas públicas](extensions.md#páginas-públicas),
+  [Páginas incrustadas](extensions.md#páginas-incrustadas)).
+
+## Acciones
+
+```csharp
+[PageAction("Retire", Icon = "archive", Promoted = true, Confirm = "Retire {count} item(s)?")]
+public void Retire(IQueryable<Equipment> selected)
+{
+    foreach (var equipment in selected)
+        equipment.Status = EquipmentStatus.Retired;
+}
+```
+
+- Un método `[PageAction]` se ejecuta en su propia transacción y recibe lo que declara: la fila, la selección, un
+  `ActionContext<T>`, `IDataContext` o cualquier servicio.
+- `ActionContext` muestra mensajes, hace preguntas (`ConfirmAsync`, `StrMenuAsync`), abre páginas (filtradas o nuevas),
+  descarga archivos y abre enlaces. Las acciones pueden pedir datos en un diálogo
+  ([Acciones en las páginas](extensions.md#acciones-en-las-páginas),
+  [Acciones que piden datos](extensions.md#acciones-que-piden-datos)).
+- `Area` coloca la acción (proceso, navegación, informes o relacionado); `Enabled` y `Visible` pueden depender de la página
+  o de la fila; `Permission` exige un permiso de tabla.
+- Con `[ServiceEnabled]`, una acción también es una acción enlazada de la API OData.
+
+## Role Centers y widgets
+
+```csharp
+[Caption("Rented now")]
+public class RentedNowCue : CueWidget<Rental>
+{
+    protected override void Build(CueBuilder<Rental> cue) => cue.Where(r => r.Returned, FilterOperator.IsFalse).Icon("truck");
+}
+
+[Profile("RENTALS", Caption = "Rentals clerk"), Caption("Rentals")]
+public class RentalsRoleCenter : RoleCenter
+{
+    protected override void Build(RoleCenterBuilder roleCenter) { /* colocar cues, gráficos, listas y enlaces */ }
+}
+```
+
+Un Role Center es la página de inicio de un perfil. Se compone de widgets: cues (`CueWidget<T>`), gráficos
+(`ChartWidget<T>`), listas resumen (`ListWidget<T>`), valores (`ValueWidget<T>`) y enlaces (`LinksWidget`), con periodos y
+comparaciones ([Role Centers y widgets](extensions.md#role-centers-y-widgets-página-de-inicio)).
+
+## Extender otras extensiones
+
+```csharp
+[ExtendsTable(typeof(Customer))]
+public class CustomerLoyalty : TableExtension<Customer>
+{
+    [Field("loyalty_points"), Caption("Loyalty Points")]
+    public int LoyaltyPoints { get; set; }
+}
+
+[ExtendsPage(typeof(CustomerCard))]
+public class CustomerCardLoyalty : PageExtension<Customer>
+{
+    protected override void Build(PageExtensionBuilder<Customer> page)
+        => page.AddField<CustomerLoyalty>(l => l.LoyaltyPoints).After<Customer>(c => c.Email);
+}
+```
+
+- Las **extensiones de tabla** añaden campos en una tabla acompañante de la extensión que extiende; la tabla original no
+  cambia ([Extensiones de tabla](extensions.md#extensiones-de-tabla)).
+- Las **extensiones de página** añaden campos, columnas, grupos, subpáginas y acciones a las páginas de otra extensión
+  ([Extensiones de página con disposición](extensions.md#extensiones-de-página-con-disposición)).
+- Las **extensiones de enum** (`[ExtendsEnum]`) añaden valores a un `ExtensibleEnum<T>`.
+
+## Eventos
+
+```csharp
+public class RentalEvents
+{
+    [EventSubscriber(typeof(Equipment), TableEvent.OnBeforeDelete)]
+    public void PreventDeleteWithRentals(Equipment equipment, IDataContext data)
+    {
+        if (data.Query<Rental>().Any(r => r.EquipmentNo == equipment.No))
+            throw new PlatformException(T("Equipment {0} has rentals.", equipment.No));
+    }
+}
+
+public sealed record EquipmentRetired(string No) : IIntegrationEvent;   // se publica con IEventPublisher.PublishAsync
+```
+
+- Los **eventos de tabla** (`OnBefore/AfterInsert`, `Modify`, `Delete`, `OnBefore/AfterValidate`) dejan a cualquier
+  extensión reaccionar a cualquier tabla, en la misma transacción.
+- Los **eventos de acción** se ejecutan antes y después de la acción de otra página; los **eventos manejables** dejan que un
+  suscriptor sustituya el comportamiento por defecto.
+- Los **eventos de integración** son records que una extensión publica para que otras se suscriban
+  ([Eventos entre extensiones](extensions.md#eventos-entre-extensiones)).
+
+## Trabajo en segundo plano
+
+```csharp
+[Job("close-overdue-rentals", Caption = "Close overdue rentals", Cron = "0 3 * * *", MaxAttempts = 3)]
+public sealed class CloseOverdueRentalsJob : IJob
+{
+    public Task RunAsync(JobContext context) { /* context.Data, context.Company, context.Parameter("…") */ }
+}
+```
+
+- `[Job]` + `IJob` declara un job; con `Cron`, instalar la extensión crea una entrada recurrente de la cola de trabajos por
+  empresa que los administradores pueden reprogramar. `IJobScheduler` encola ejecuciones sueltas e `IJobQueue` gestiona
+  entradas desde el código ([Cola de trabajos](job-queue.md)).
+- Los jobs encolados desde una acción se encolan cuando se confirma su transacción y se ejecutan con los permisos del
+  usuario que los encoló.
+
+## Consultas, informes y exportaciones
+
+- **Consultas** (`QueryDefinition<TRow>`): uniones, columnas agrupadas, totales, campos de filtro y orden en una sola
+  sentencia SQL. Una consulta puede ser una lista de solo lectura con drill-down, alimentar widgets, publicarse en la API y
+  leerse desde código con `IDataContext.Query<TRow>()` ([Consultas](queries.md)).
+- **Informes** (`ReportDefinition<TOptions>`): un dataset de elementos de datos anidados, una página de petición con
+  filtros y opciones, un diseño PDF y un diseño Excel escritos en C#, ejecutados en segundo plano con los resultados en una
+  bandeja ([Informes](reports.md)).
+- **Excel**: toda lista se exporta a Excel, e `IExcelExport` exporta las filas de una tabla a un libro desde el código
+  ([Excel desde las listas](extensions.md#excel-desde-las-listas)).
+
+## Integración
+
+- **API OData v4**: `ApiPage<T>` publica un conjunto de entidades con campos, subpáginas anidadas y acciones enlazadas;
+  incluye `$batch` y suscripciones a cambios (webhooks). Los clientes de la API se autentican con OAuth client credentials
+  ([Páginas API](extensions.md#páginas-api-odata-v4)).
+- **HTTP saliente**: `[assembly: OutboundHost("api.example.com")]` declara los hosts a los que puede llamar una extensión,
+  e `IOutboundHttp` o `IHttpClientFactory` le dan clientes
+  ([Llamadas a servicios externos](extensions.md#llamadas-a-servicios-externos)).
+- **Correo**: `IEmail` envía por un buzón (SMTP o Microsoft Graph) elegido en un campo de configuración con
+  `[EmailAccountCode]`; los mensajes pasan por una bandeja de salida con reintentos ([Correo saliente](email.md)).
+
+## Seguridad
+
+```csharp
+[PermissionSet("RENTALS", "Contoso Rentals: full access")]
+public sealed class RentalsPermissions : PermissionSetDefinition
+{
+    protected override void Build(PermissionSetBuilder permissions) => permissions.AllTables(TablePermission.All).AllPages();
+}
+```
+
+- Los conjuntos de permisos declarados en código se convierten en conjuntos de sistema que los administradores asignan a
+  roles ([Conjuntos de permisos en código](extensions.md#conjuntos-de-permisos-en-código)).
+- `[IndirectPermission]` deja que una acción, un suscriptor o un job concreto haga más de lo que el usuario podría hacer
+  directamente, como registrar movimientos que el usuario no puede editar a mano.
+- `IPermissions` comprueba permisos desde el código; `ICurrentUser` dice quién actúa; los campos `[UserCode]` y `%me`
+  filtran por el usuario actual ([Seguridad](security.md)).
+
+## Traducciones
+
+Los textos de la interfaz se escriben en inglés. Los captions, los valores de enum, las acciones y cada mensaje con
+`T("…")` los recoge `dotfoundry-translations` en `Translations/{Assembly}.{idioma}.json`, que se incrusta en el ensamblado
+([Idiomas y formatos regionales](languages.md)).
+
+## Herramientas y pruebas
+
+| Herramienta | Paquete | Qué hace |
+| --- | --- | --- |
+| `dotnet dotfoundry new` | `DotFoundry.Tool` | Crea un proyecto de extensión (asistente sobre la plantilla) |
+| `dotnet new dotfoundry-extension` | `DotFoundry.Templates` | La misma plantilla, sin el asistente |
+| `dotnet dotfoundry check` | `DotFoundry.Tool` | Compila el modelo y comprueba las API permitidas, sin host |
+| `dotnet dotfoundry symbols`, `debug` | `DotFoundry.Tool` | Paquetes de símbolos y reproducción de sesiones de depuración en VS Code ([Depurar extensiones](debugging.md)) |
+| `dotfoundry-translations` | `DotFoundry.Translations` | Recoge los textos que hay que traducir |
+| `DotFoundryTestEnvironment`, `DotFoundryAssert` | `DotFoundry.Testing` | Pruebas contra una plataforma real sin navegador ([Pruebas de extensiones](extension-testing.md)) |
+
+Las [extensiones de ejemplo](samples.md) enseñan todo esto en apps completas.

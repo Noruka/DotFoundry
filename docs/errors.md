@@ -160,7 +160,8 @@ Each development takes the next free range of ten:
 | `DF0460`–`DF0469` | Extension usage categories (2026-12-16): `DF0460` |
 | `DF0470`–`DF0479` | Free |
 | `DF0480`–`DF0489` | Icons (2026-12-16): typed built-in icons and extension icons; see below |
-| `DF0490`– | Free: the next development that needs codes |
+| `DF0490`–`DF0499` | Metadata tables (2026-12-16): runtime errors, below; `DF0491`–`DF0499` free |
+| `DF0500`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -511,6 +512,14 @@ same allow-list, while writing the extension.
 | `DF0480` | `UnknownIcon` | An icon that is neither a built-in icon (`Icon`) nor an icon of the extension or of one it references (`ExtensionIcons`), or an extension icon on a wizard step, which only draws built-in icons | ✓ (constant values) |
 | `DF0481` | `IconAsText` | Analyzer only, warning: a valid icon written as text (`Icon = "check"`) instead of its constant; the fix writes `Icon.Check` | ✓ |
 | `DF0482` | `InvalidIconFile` | An `Icons/*.svg` file whose name is not lowercase words joined by hyphens, icons in a project without `[assembly: Extension]`, or a file that is not usable SVG: not XML, a DTD, a root that is not `<svg>`, an invalid `viewBox`, larger than 64 KB or with nothing left to draw once sanitized | ✓ (file names) |
+
+## Metadata tables (`DF0490`–`DF0499`)
+
+`MetadataErrorCodes` (`src/DotFoundry.Metadata/MetadataErrors.cs`); see [Metadata tables](extensions.md#metadata-tables).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0490` | `VirtualTableNotQueryable` | At runtime: `IDataContext.Query<T>()` over a virtual table that is not a metadata table (its rows only come from its `TableSource`, through its page) |
 
 ## Adding a code
 

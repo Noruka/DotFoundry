@@ -1530,15 +1530,49 @@ An extension's dependencies and versions (item 5.1 of the review, 2026-11-13; de
 ## Metadata and page inspection
 
 Queryable metadata and page inspection
-(item 5.4 of the review, 2026-11-13). Three platform pages, in `Ctrl+K` → *Administration*, over virtual tables
-of the environment's model (`DotFoundry.Runtime/Platform/MetadataPages`, `MetadataInformationService`); they never show
-row data:
+(item 5.4 of the review, 2026-11-13). The environment's model is exposed as **metadata tables**: virtual tables computed
+in memory from the loaded metadata, declared in the SDK (`DotFoundry.Metadata`) so that extension code can read them,
+and compiled into the platform's system extension (`dotfoundry` schema). They never show row data. Each one has a platform
+page in `Ctrl+K` → *Administration* (`DotFoundry.Runtime/Platform/MetadataPages`, `MetadataInformationService`):
 
-| Page | Address | What it shows |
+| Table (class) | Page and address | What it shows |
 | --- | --- | --- |
-| *Table Information* | `table-information` | Each table (`schema.table`): caption, extension, type (normal, virtual, table extension, setup), whether it is per company, number of fields, estimated rows and size (from `pg_class`) and whether it is obsolete. Its card lists the fields; the **Count records** action counts the actual rows, per company, and requires read permission on that table. |
-| *Fields* | `fields` | Each field: table, property, column, caption, type with neutral names (`Text`, `Integer`, `Decimal`, `Enum (Status)`...), length, class (normal, calculated, calculation filter), key, required, system, relation, obsolete and the extension that adds it. |
-| *Page Information* | `page-information` | Each page: caption, type, table, extension, usage category, number of actions and the page extensions that extend it (`PageMetadata.ExtendedBy`). |
+| `table_information` (`TableInformation`) | *Table Information*, `table-information` | Each table (`schema.table`): caption, extension, type (normal, virtual, table extension, setup, query), whether it is per company, number of fields, estimated rows and size (from `pg_class`) and whether it is obsolete. Its card lists the fields; the **Count records** action counts the actual rows, per company, and requires read permission on that table. |
+| `field` (`FieldInformation`) | *Fields*, `fields` | Each field: table, property, column, caption, type with neutral names (`Text`, `Integer`, `Decimal`, `Enum (Status)`...), length, class (normal, calculated, calculation filter), key, required, system, relation, obsolete and the extension that adds it. |
+| `page_information` (`PageInformation`) | *Page Information*, `page-information` | Each page: caption, type, table, extension, usage category, number of actions and the page extensions that extend it (`PageMetadata.ExtendedBy`). **Fields** and **Actions** open the page's fields and actions. |
+| `page_action_information` (`PageActionInformation`) | *Page Actions*, `page-actions` | Each page action, including those page extensions add: page, name, caption, area, scope, promoted, group, the permission it checks, whether it asks for confirmation, whether a page extension adds it and the extension that declares it. |
+| `enum_information` (`EnumInformation`) | *Enum Information*, `enum-information` | Each enum used by a table or declared as an extensible enum: full and short name, type (enum, flags, extensible), extension, number of values and, for an extensible enum, the interfaces its values implement. Its card lists the values. |
+| `enum_value_information` (`EnumValueInformation`) | *Enum Values*, `enum-values` | Each value in this environment: enum, ordinal, name, caption, style, obsolete and the extension that declares it (for an extensible enum, the one that adds it). |
+| `report_information` (`ReportInformation`) | *Report Information*, `report-information` | Each report: name, caption, class (the name in permissions), extension, usage category, number of data items, the tables of its dataset, whether it has a request page and whether it always runs in the background. |
+| `query_information` (`QueryInformation`) | *Query Information*, `query-information` | Each declarative query: row table (`schema.table`), caption, extension, data items, columns, whether it groups, its `Top` and the tables it reads. **Fields** opens its columns and filter fields. |
+| `permission_set_information` (`PermissionSetInformation`) | *Permission Set Information*, `permission-set-information` | Each permission set declared in code (`[PermissionSet]`): code, name, extension and how many tables, pages, reports and indirect tables it has. Its card lists the permissions. Sets created by administrators are data and stay in *Permission Sets*. |
+| `permission_information` (`PermissionInformation`) | *Permission Information*, `permission-information` | Each permission of those sets: set, object type (table, page, report), object, whether it is indirect and, for a table, read, insert, modify and delete. |
+| `extension_information` (`ExtensionInformation`) | *Extension Information*, `extension-information` | Each extension loaded in the environment, the platform's own included: id, name, version, schema, dependencies and how many tables, pages, reports and queries it has. **Tables** and **Pages** open them. |
+
+### Metadata tables
+
+Extension code reads the metadata tables with `IDataContext.Query<T>()`, like any other table; the rows are computed in
+memory from the environment's model, so the `DotFoundry.Linq` operators run synchronously and nothing reaches PostgreSQL:
+
+```csharp
+using DotFoundry.Linq;
+using DotFoundry.Metadata;
+
+// The values another extension added to our extensible enum.
+var added = await data.Query<EnumValueInformation>()
+    .Where(v => v.EnumName == typeof(CustomerStatus).FullName && v.ExtensionName != "Acme Customers")
+    .ToListAsync();
+
+// Whether an extension is loaded, and which version.
+var fleet = await data.Query<ExtensionInformation>().FirstOrDefaultAsync(e => e.ExtensionId == "fabrikam.vehicles");
+```
+
+- Reading requires read permission on the table, as usual: the **PAGE INSPECTION** set has it. Code that reads them on
+  behalf of any user declares it as an indirect permission of its permission set
+  (`.Indirect<ExtensionInformation>(TablePermission.Read)`).
+- `TableInformation.Records` and `SizeKb` are only filled in on the page, which reads them from PostgreSQL; from code they
+  are empty.
+- Any other virtual table is read only through its source, on its page: `IDataContext.Query<T>()` over it throws `DF0490`.
 
 **Page inspection**: `Ctrl+Alt+F1` or **Inspect page** in the user menu opens a side panel (`BbSheet`,
 `Shell/PageInspector`) with the page being viewed (name, type, table, extension and version, who extends it and the
@@ -1547,7 +1581,7 @@ selected row if there is only one; those from table extensions, with the extensi
 end). A link opens *Fields* filtered by that table.
 
 Permissions: these are normal tables for security purposes. The **PAGE INSPECTION** system permission set ("Page inspection and
-metadata", `PageInspectionPermissions`) grants reading the three tables and opening their pages; `SUPER` includes it. Without permission to
+metadata", `PageInspectionPermissions`) grants reading the metadata tables and opening their pages; `SUPER` includes it. Without permission to
 read *Page Information* inspection is not offered (neither the shortcut nor the menu entry).
 
 ## Role Centers and widgets (home page)

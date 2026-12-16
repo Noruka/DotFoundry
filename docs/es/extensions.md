@@ -1535,15 +1535,50 @@ Dependencias y versiones de una extensión (punto 5.1 del repaso, 13/11/2026; re
 ## Metadatos e inspección de página
 
 Metadatos consultables e inspección de página
-(punto 5.4 del repaso, 13/11/2026). Tres páginas de la plataforma, en `Ctrl+K` → *Administration*, sobre tablas virtuales
-del modelo del entorno (`DotFoundry.Runtime/Platform/MetadataPages`, `MetadataInformationService`); nunca muestran datos de
-las filas:
+(punto 5.4 del repaso, 13/11/2026). El modelo del entorno se expone como **tablas de metadatos**: tablas virtuales que se
+calculan en memoria a partir de los metadatos cargados, declaradas en el SDK (`DotFoundry.Metadata`) para que el código de
+una extensión pueda leerlas, y compiladas en la extensión de sistema de la plataforma (esquema `dotfoundry`). Nunca
+muestran datos de las filas. Cada una tiene una página de la plataforma en `Ctrl+K` → *Administration*
+(`DotFoundry.Runtime/Platform/MetadataPages`, `MetadataInformationService`):
 
-| Página | Dirección | Qué enseña |
+| Tabla (clase) | Página y dirección | Qué enseña |
 | --- | --- | --- |
-| *Table Information* | `table-information` | Cada tabla (`esquema.tabla`): caption, extensión, tipo (normal, virtual, extensión de tabla, configuración), si es por empresa, número de campos, filas estimadas y tamaño (de `pg_class`) y si está obsoleta. Su ficha lista los campos; la acción **Count records** cuenta las filas de verdad, por empresa, y pide permiso de leer esa tabla. |
-| *Fields* | `fields` | Cada campo: tabla, propiedad, columna, caption, tipo con nombres neutros (`Text`, `Integer`, `Decimal`, `Enum (Status)`…), longitud, clase (normal, calculado, filtro de cálculo), clave, obligatorio, sistema, relación, obsoleto y la extensión que lo añade. |
-| *Page Information* | `page-information` | Cada página: caption, tipo, tabla, extensión, categoría de uso, número de acciones y las extensiones de página que la amplían (`PageMetadata.ExtendedBy`). |
+| `table_information` (`TableInformation`) | *Table Information*, `table-information` | Cada tabla (`esquema.tabla`): caption, extensión, tipo (normal, virtual, extensión de tabla, configuración, consulta), si es por empresa, número de campos, filas estimadas y tamaño (de `pg_class`) y si está obsoleta. Su ficha lista los campos; la acción **Count records** cuenta las filas de verdad, por empresa, y pide permiso de leer esa tabla. |
+| `field` (`FieldInformation`) | *Fields*, `fields` | Cada campo: tabla, propiedad, columna, caption, tipo con nombres neutros (`Text`, `Integer`, `Decimal`, `Enum (Status)`…), longitud, clase (normal, calculado, filtro de cálculo), clave, obligatorio, sistema, relación, obsoleto y la extensión que lo añade. |
+| `page_information` (`PageInformation`) | *Page Information*, `page-information` | Cada página: caption, tipo, tabla, extensión, categoría de uso, número de acciones y las extensiones de página que la amplían (`PageMetadata.ExtendedBy`). **Fields** y **Actions** abren los campos y las acciones de la página. |
+| `page_action_information` (`PageActionInformation`) | *Page Actions*, `page-actions` | Cada acción de página, también las que añaden las extensiones de página: página, nombre, caption, área, ámbito, destacada, grupo, el permiso que comprueba, si pide confirmación, si la añade una extensión de página y la extensión que la declara. |
+| `enum_information` (`EnumInformation`) | *Enum Information*, `enum-information` | Cada enumerado que usa una tabla o que se declara como enumerado extensible: nombre completo y corto, tipo (enum, flags, extensible), extensión, número de valores y, en uno extensible, las interfaces que implementan sus valores. Su ficha lista los valores. |
+| `enum_value_information` (`EnumValueInformation`) | *Enum Values*, `enum-values` | Cada valor en este entorno: enumerado, ordinal, nombre, caption, estilo, obsoleto y la extensión que lo declara (en uno extensible, la que lo añade). |
+| `report_information` (`ReportInformation`) | *Report Information*, `report-information` | Cada informe: nombre, caption, clase (el nombre en los permisos), extensión, categoría de uso, número de elementos de datos, las tablas de su conjunto de datos, si tiene página de solicitud y si siempre se ejecuta en segundo plano. |
+| `query_information` (`QueryInformation`) | *Query Information*, `query-information` | Cada consulta declarativa: tabla de la fila (`esquema.tabla`), caption, extensión, elementos de datos, columnas, si agrupa, su `Top` y las tablas que lee. **Fields** abre sus columnas y campos de filtro. |
+| `permission_set_information` (`PermissionSetInformation`) | *Permission Set Information*, `permission-set-information` | Cada conjunto de permisos declarado en código (`[PermissionSet]`): código, nombre, extensión y cuántas tablas, páginas, informes y tablas indirectas tiene. Su ficha lista los permisos. Los conjuntos que crean los administradores son datos y siguen en *Permission Sets*. |
+| `permission_information` (`PermissionInformation`) | *Permission Information*, `permission-information` | Cada permiso de esos conjuntos: conjunto, tipo de objeto (tabla, página, informe), objeto, si es indirecto y, en una tabla, leer, insertar, modificar y borrar. |
+| `extension_information` (`ExtensionInformation`) | *Extension Information*, `extension-information` | Cada extensión cargada en el entorno, también la propia de la plataforma: id, nombre, versión, esquema, dependencias y cuántas tablas, páginas, informes y consultas tiene. **Tables** y **Pages** las abren. |
+
+### Tablas de metadatos
+
+El código de una extensión lee las tablas de metadatos con `IDataContext.Query<T>()`, como cualquier otra tabla; las filas
+se calculan en memoria a partir del modelo del entorno, así que los operadores de `DotFoundry.Linq` se ejecutan de forma
+síncrona y no llega nada a PostgreSQL:
+
+```csharp
+using DotFoundry.Linq;
+using DotFoundry.Metadata;
+
+// Los valores que otra extensión añadió a nuestro enumerado extensible.
+var added = await data.Query<EnumValueInformation>()
+    .Where(v => v.EnumName == typeof(CustomerStatus).FullName && v.ExtensionName != "Acme Customers")
+    .ToListAsync();
+
+// Si una extensión está cargada, y en qué versión.
+var fleet = await data.Query<ExtensionInformation>().FirstOrDefaultAsync(e => e.ExtensionId == "fabrikam.vehicles");
+```
+
+- Leerlas pide permiso de lectura sobre la tabla, como siempre: lo tiene el conjunto **PAGE INSPECTION**. El código que
+  las lee en nombre de cualquier usuario lo declara como permiso indirecto de su conjunto de permisos
+  (`.Indirect<ExtensionInformation>(TablePermission.Read)`).
+- `TableInformation.Records` y `SizeKb` solo se rellenan en la página, que los lee de PostgreSQL; desde código vienen vacíos.
+- Cualquier otra tabla virtual solo se lee a través de su origen, en su página: `IDataContext.Query<T>()` sobre ella lanza `DF0490`.
 
 **Inspección de página**: `Ctrl+Alt+F1` o **Inspect page** en el menú de usuario abre un panel lateral (`BbSheet`,
 `Shell/PageInspector`) con la página que se está viendo (nombre, tipo, tabla, extensión y versión, quién la extiende y las
@@ -1552,7 +1587,7 @@ fila seleccionada si es una sola; los de las extensiones de tabla, con la extens
 final). Un enlace abre *Fields* filtrada por esa tabla.
 
 Permisos: son tablas normales para la seguridad. El conjunto del sistema **PAGE INSPECTION** («Page inspection and
-metadata», `PageInspectionPermissions`) da leer las tres tablas y abrir sus páginas; `SUPER` lo incluye. Sin permiso de
+metadata», `PageInspectionPermissions`) da leer las tablas de metadatos y abrir sus páginas; `SUPER` lo incluye. Sin permiso de
 leer *Page Information* no se ofrece la inspección (ni el atajo ni la entrada del menú).
 
 ## Role Centers y widgets (página de inicio)

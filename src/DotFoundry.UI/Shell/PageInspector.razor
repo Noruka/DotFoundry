@@ -154,7 +154,7 @@
         var model = Models.Current;
         if (page.Table.IsExtension || model.Pages.FirstOrDefault(p => p.ClrType == typeof(FieldInformationList)) is not { } fields || !Tables.CanOpen(fields))
             return null;
-        return PageRoutes.For(model, fields, [new ListFilter(nameof(FieldInformation.TableName), ListOperator.Equals, MetadataInformationService.NameOf(page.Table))]);
+        return PageRoutes.For(model, fields, [new ListFilter(nameof(FieldInformation.TableName), ListOperator.Equals, DotFoundry.Metadata.MetadataTables.NameOf(page.Table))]);
     }
 
     public ValueTask DisposeAsync()

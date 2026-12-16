@@ -148,7 +148,9 @@ console error or 4xx/5xx response.
   the credit limit is saved rounded to two decimals (creates and deletes its own customer; screenshots in light and
   dark).
 - `lifecycle.mjs`: metadata and page inspection. *Table Information* lists the environment's tables, *Page
-  Information* the pages; Ctrl+Alt+F1 on the customer list opens the pane with the page, its table and its extension;
+  Information* the pages, *Page Actions* their actions; *Enum Information* opens `CustomerStatus` with its values,
+  *Extension Information* lists the platform and Acme, the *PAGE INSPECTION* card lists its permissions and *Report
+  Information* and *Query Information* open; Ctrl+Alt+F1 on the customer list opens the pane with the page, its table and its extension;
   "Inspect page" from the user menu on C001's card shows its fields with values (needs customer C001).
 - `reports.mjs` (with the samples): Ctrl+K finds *Sales Pipeline* under "Reports and analysis"; the request page
   renders its options and filters; *Preview* shows the PDF in the `iframe`; a mistyped filter is flagged; *PDF* and

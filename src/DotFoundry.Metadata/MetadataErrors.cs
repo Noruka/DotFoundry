@@ -399,4 +399,9 @@ public static class MetadataErrorCodes
     public const string IconAsText = "DF0481";
     /// <summary>An <c>Icons/*.svg</c> file with an invalid name, or that is not a usable SVG (not XML, a DTD, too big, nothing to draw).</summary>
     public const string InvalidIconFile = "DF0482";
+
+    // Metadata tables: DF0490–DF0499.
+
+    /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>
+    public const string VirtualTableNotQueryable = "DF0490";
 }

@@ -159,7 +159,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0460`–`DF0469` | Categorías de uso propias de las extensiones (16/12/2026): `DF0460` |
 | `DF0470`–`DF0479` | Libre |
 | `DF0480`–`DF0489` | Iconos (16/12/2026): iconos de serie tipados e iconos de extensión; ver abajo |
-| `DF0490`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0490`–`DF0499` | Tablas de metadatos (16/12/2026): errores en tiempo de ejecución, abajo; `DF0491`–`DF0499` libres |
+| `DF0500`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -510,6 +511,14 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0480` | `UnknownIcon` | Un icono que no es de serie (`Icon`) ni de la extensión o de una que referencia (`ExtensionIcons`), o un icono de extensión en el paso de un asistente, que solo dibuja iconos de serie | ✓ (valores constantes) |
 | `DF0481` | `IconAsText` | Solo analizador, aviso: un icono válido escrito como texto (`Icon = "check"`) en lugar de su constante; la corrección escribe `Icon.Check` | ✓ |
 | `DF0482` | `InvalidIconFile` | Un archivo `Icons/*.svg` cuyo nombre no son palabras en minúscula unidas por guiones, iconos en un proyecto sin `[assembly: Extension]`, o un archivo que no es un SVG utilizable: no es XML, tiene DTD, la raíz no es `<svg>`, `viewBox` inválido, más de 64 KB o nada que dibujar tras sanearlo | ✓ (nombres de archivo) |
+
+## Tablas de metadatos (`DF0490`–`DF0499`)
+
+`MetadataErrorCodes` (`src/DotFoundry.Metadata/MetadataErrors.cs`); ver [Tablas de metadatos](extensions.md#tablas-de-metadatos).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0490` | `VirtualTableNotQueryable` | En tiempo de ejecución: `IDataContext.Query<T>()` sobre una tabla virtual que no es de metadatos (sus filas solo vienen de su `TableSource`, a través de su página) |
 
 ## Añadir un código
 

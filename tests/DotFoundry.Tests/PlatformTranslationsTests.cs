@@ -45,6 +45,14 @@ public class PlatformTranslationsTests
             texts.UnionWith(TranslatableTexts.Of(model, assembly));
             texts.UnionWith(TranslatableTexts.Enums(model, assembly));
         }
+        // The metadata tables are declared in the SDK and compiled into the system extension.
+        foreach (var table in model.Tables.Where(t => t.ClrType.Namespace == "DotFoundry.Metadata"))
+        {
+            texts.Add(table.SourceCaption);
+            texts.UnionWith(table.Fields.Where(f => f.Property.DeclaringType == table.ClrType).Select(f => f.SourceCaption));
+            texts.UnionWith(table.Fields.Select(f => Nullable.GetUnderlyingType(f.ClrType) ?? f.ClrType).Where(t => t.IsEnum && t.Namespace == "DotFoundry.Metadata")
+                .SelectMany(t => Enum.GetNames(t).Select(n => FilterExpression.EnumCaption(t, n))));
+        }
         foreach (var project in Directory.GetDirectories(Path.Combine(Root, "src")))
             texts.UnionWith(TranslatableTexts.FromSources(project));
         texts.RemoveWhere(string.IsNullOrWhiteSpace);

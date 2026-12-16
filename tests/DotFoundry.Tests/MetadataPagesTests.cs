@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using DotFoundry.Data;
 using DotFoundry.Data.Querying;
+using DotFoundry.Linq;
+using DotFoundry.Tables;
 using DotFoundry.Metadata;
 using DotFoundry.Runtime;
 using DotFoundry.Runtime.Platform;
@@ -17,11 +19,11 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
     [Fact]
     public void Field_types_use_the_Business_Central_names()
     {
-        Assert.Equal("Text", MetadataInformationService.TypeName(typeof(string)));
-        Assert.Equal("Decimal", MetadataInformationService.TypeName(typeof(decimal?)));
-        Assert.Equal("Date", MetadataInformationService.TypeName(typeof(DateOnly)));
-        Assert.Equal("Enum (FuelType)", MetadataInformationService.TypeName(typeof(FuelType?)));
-        Assert.Equal("JSON", MetadataInformationService.TypeName(typeof(System.Text.Json.JsonDocument)));
+        Assert.Equal("Text", MetadataTables.TypeName(typeof(string)));
+        Assert.Equal("Decimal", MetadataTables.TypeName(typeof(decimal?)));
+        Assert.Equal("Date", MetadataTables.TypeName(typeof(DateOnly)));
+        Assert.Equal("Enum (FuelType)", MetadataTables.TypeName(typeof(FuelType?)));
+        Assert.Equal("JSON", MetadataTables.TypeName(typeof(System.Text.Json.JsonDocument)));
     }
 
     [Fact]
@@ -34,8 +36,11 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
             services.AddScoped<TableSources>();
             services.AddScoped<MetadataInformationService>();
             services.AddTableSource<TableInformation, TableInformationSource>();
-            services.AddTableSource<FieldInformation, FieldInformationSource>();
-            services.AddTableSource<PageInformation, PageInformationSource>();
+            services.AddTableSource<FieldInformation, MetadataTableSource<FieldInformation>>();
+            services.AddTableSource<PageInformation, MetadataTableSource<PageInformation>>();
+            services.AddTableSource<PageActionInformation, MetadataTableSource<PageActionInformation>>();
+            services.AddTableSource<EnumValueInformation, MetadataTableSource<EnumValueInformation>>();
+            services.AddTableSource<PermissionInformation, MetadataTableSource<PermissionInformation>>();
         }, typeof(Customer).Assembly, typeof(Vehicle).Assembly);
         var registry = await PlatformServices.StartAsync(provider);
         await using var session = PlatformServices.Session(provider, registry.Default, PostgresFixture.Company);
@@ -73,6 +78,22 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         Assert.Equal("acme_customers.customer", card.TableName);
         Assert.Contains("Fabrikam Vehicles (CustomerCardFleet)", card.ExtendedBy);
 
+        // Page actions, including those a page extension adds.
+        var actions = await Rows<PageActionInformation>();
+        Assert.Contains(actions, a => a.PageName == typeof(TableInformationList).FullName && a.ActionName == "Fields" && a.Area == DotFoundry.Pages.ActionArea.Navigation);
+        Assert.Contains(actions, a => a.PageName == typeof(CustomerCard).FullName && a.FromPageExtension && a.ExtensionName == "Fabrikam Vehicles");
+
+        // Enum values: Fabrikam's addition to Acme's extensible enum, with the extension that adds it.
+        var values = await Rows<EnumValueInformation>();
+        var review = values.Single(v => v.EnumName == typeof(CustomerStatus).FullName && v.Ordinal == 50000);
+        Assert.Equal("FleetReview", review.ValueName);
+        Assert.Equal("Fabrikam Vehicles", review.ExtensionName);
+
+        // Permissions of a set declared in code.
+        var permissions = await Rows<PermissionInformation>();
+        Assert.Contains(permissions, p => p.SetCode == "FLEET" && p.ObjectKind == PermissionObjectKind.Table && p.ObjectName == "acme_customers.customer" && p.Read && !p.Modify);
+        Assert.Contains(permissions, p => p.SetCode == "FLEET" && p.ObjectKind == PermissionObjectKind.Page && p.ObjectName == typeof(CustomerCard).FullName);
+
         // Actual count, per company.
         var metadata = session.ServiceProvider.GetRequiredService<MetadataInformationService>();
         var customers = model.Table(typeof(Customer));
@@ -83,5 +104,31 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         var counts = await metadata.CountAsync("acme_customers.customer", CancellationToken.None);
         Assert.Contains(counts, c => c.Company == PostgresFixture.Company && c.Records >= 1);
         await Assert.ThrowsAsync<InvalidOperationException>(() => metadata.CountAsync("dotfoundry.table_information", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Extension_code_queries_the_metadata_tables_in_memory()
+    {
+        pg.SkipIfUnavailable();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 9, 0, 0, TimeSpan.Zero));
+        await using var provider = PlatformServices.Build(pg, clock, typeof(Customer).Assembly, typeof(Vehicle).Assembly);
+        var registry = await PlatformServices.StartAsync(provider);
+        await using var session = PlatformServices.Session(provider, registry.Default, PostgresFixture.Company);
+        var factory = session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>();
+        await using var db = await factory.CreateDbContextAsync();
+        IDataContext data = db.Data;
+
+        var extensions = await data.Query<ExtensionInformation>().ToListAsync();
+        var fabrikam = extensions.Single(e => e.ExtensionName == "Fabrikam Vehicles");
+        Assert.Contains("acme.customers", fabrikam.Dependencies);
+        Assert.True(fabrikam.TableCount > 0);
+        Assert.Equal(EnumInformationKind.Extensible, (await data.Query<EnumInformation>().FirstAsync(e => e.EnumName == typeof(CustomerStatus).FullName)).Kind);
+        Assert.Contains(await data.Query<QueryInformation>().ToListAsync(), q => q.ExtensionName == "Acme Customers" && q.Sources.Contains("acme_customers.customer"));
+        Assert.Contains(await data.Query<PermissionSetInformation>().ToListAsync(), s => s.Code == "PAGE INSPECTION" && s.TableCount == 11);
+        Assert.Equal(0, await data.Query<TableInformation>().Where(t => t.TableName == "acme_customers.customer").Select(t => t.Records ?? 0).FirstAsync());
+
+        // Any other virtual table is read through its source only.
+        var error = Assert.Throws<PlatformException>(() => data.Query<PlatformTimeZone>());
+        Assert.Contains("DF0490", error.Message);
     }
 }

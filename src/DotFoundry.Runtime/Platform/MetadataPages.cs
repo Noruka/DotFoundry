@@ -125,7 +125,7 @@ public class PageInformationList : ListPage<PageInformation>
     public void Fields(PageInformation page, ActionContext<PageInformation> context)
         => context.OpenFiltered<FieldInformationList>(new() { [nameof(FieldInformation.TableName)] = page.TableName });
 
-    [PageAction("Actions", Icon = "zap", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The actions of this page.")]
+    [PageAction("Actions", Icon = Icon.Zap, Promoted = true, Area = ActionArea.Navigation, Tooltip = "The actions of this page.")]
     public void Actions(PageInformation page, ActionContext<PageInformation> context)
         => context.OpenFiltered<PageActionInformationList>(new() { [nameof(PageActionInformation.PageName)] = page.PageName });
 }
@@ -165,7 +165,7 @@ public class EnumInformationList : ListPage<EnumInformation>
         list.OrderBy(e => e.ShortName);
     }
 
-    [PageAction("Values", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The values of this enum.")]
+    [PageAction("Values", Icon = Icon.List, Promoted = true, Area = ActionArea.Navigation, Tooltip = "The values of this enum.")]
     public void Values(EnumInformation value, ActionContext<EnumInformation> context)
         => context.OpenFiltered<EnumValueInformationList>(new() { [nameof(EnumValueInformation.EnumName)] = value.EnumName });
 }
@@ -253,7 +253,7 @@ public class QueryInformationList : ListPage<QueryInformation>
         list.OrderBy(q => q.QueryCaption);
     }
 
-    [PageAction("Fields", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The columns and filter fields of this query.")]
+    [PageAction("Fields", Icon = Icon.List, Promoted = true, Area = ActionArea.Navigation, Tooltip = "The columns and filter fields of this query.")]
     public void Fields(QueryInformation query, ActionContext<QueryInformation> context)
         => context.OpenFiltered<FieldInformationList>(new() { [nameof(FieldInformation.TableName)] = query.QueryName });
 }
@@ -274,7 +274,7 @@ public class PermissionSetInformationList : ListPage<PermissionSetInformation>
         list.OrderBy(s => s.Code);
     }
 
-    [PageAction("Permissions", Icon = "shield-check", Promoted = true, Area = ActionArea.Navigation, Tooltip = "What this permission set grants.")]
+    [PageAction("Permissions", Icon = Icon.ShieldCheck, Promoted = true, Area = ActionArea.Navigation, Tooltip = "What this permission set grants.")]
     public void Permissions(PermissionSetInformation set, ActionContext<PermissionSetInformation> context)
         => context.OpenFiltered<PermissionInformationList>(new() { [nameof(PermissionInformation.SetCode)] = set.Code });
 }
@@ -350,11 +350,11 @@ public class ExtensionInformationList : ListPage<ExtensionInformation>
         list.OrderBy(e => e.ExtensionName);
     }
 
-    [PageAction("Tables", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The tables of this extension.")]
+    [PageAction("Tables", Icon = Icon.List, Promoted = true, Area = ActionArea.Navigation, Tooltip = "The tables of this extension.")]
     public void Tables(ExtensionInformation extension, ActionContext<ExtensionInformation> context)
         => context.OpenFiltered<TableInformationList>(new() { [nameof(TableInformation.ExtensionId)] = extension.ExtensionId });
 
-    [PageAction("Pages", Icon = "external-link", Area = ActionArea.Navigation, Tooltip = "The pages of this extension.")]
+    [PageAction("Pages", Icon = Icon.ExternalLink, Area = ActionArea.Navigation, Tooltip = "The pages of this extension.")]
     public void Pages(ExtensionInformation extension, ActionContext<ExtensionInformation> context)
         => context.OpenFiltered<PageInformationList>(new() { [nameof(PageInformation.ExtensionName)] = extension.ExtensionName });
 }

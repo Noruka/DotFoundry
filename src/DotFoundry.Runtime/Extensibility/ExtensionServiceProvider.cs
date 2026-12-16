@@ -52,7 +52,7 @@ public sealed class ExtensionServiceProvider : IAsyncDisposable
         services.AddScoped<DotFoundry.Email.IEmail>(_ => new Email.EmailService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
         services.AddScoped<IJobQueue>(_ => new JobQueue.JobQueueService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
         // IHttpClientFactory and typed clients (AddHttpClient) for extensions: whatever an extension configures, every client
-        // sends through the platform's outbound channel (declared hosts, HTTPS, no private addresses, logging).
+        // sends through the platform's outbound channel (HTTPS, no private addresses, logging).
         services.AddHttpClient();
         foreach (var startup in model.Startups)
         {

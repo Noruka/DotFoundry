@@ -1,13 +1,9 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DotFoundry.Http;
-using DotFoundry.Data;
-using DotFoundry.Metadata;
 using DotFoundry.Runtime.Api.Webhooks;
 using static DotFoundry.Globalization.Translations;
 
@@ -42,16 +38,16 @@ public sealed class OutboundOptions
 /// <summary>Outbound call error codes.</summary>
 public static class OutboundErrors
 {
-    /// <summary>A call to a host no installed extension declares, without HTTPS, or to a blocked address.</summary>
+    /// <summary>A call without HTTPS, with credentials in the address, or to a blocked address.</summary>
     public const string Denied = "DF0126";
 }
 
 /// <summary>
-/// The platform's <see cref="IOutboundHttp"/>: an <see cref="HttpClient"/> over the shared handler (no redirects or
-/// cookies, connection refused if the name resolves to a private address) fronted by <see cref="OutboundHostHandler"/>,
-/// which only lets calls through to hosts declared by installed extensions with <see cref="OutboundHostAttribute"/>.
+/// The platform's <see cref="IOutboundHttp"/>: an <see cref="HttpClient"/> over the shared handler (no cookies, at most
+/// five redirects, every connection refused if the name resolves to a private address) fronted by
+/// <see cref="OutboundRequestHandler"/>, which checks the scheme and literal addresses and logs each call.
 /// </summary>
-public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, IMetadataModelProvider models, OutboundOptions options, ILogger<OutboundHttpService> logger) : IOutboundHttp
+public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, OutboundOptions options, ILogger<OutboundHttpService> logger) : IOutboundHttp
 {
     public HttpClient CreateClient()
         // The inner handler belongs to the factory's pool: it must not be disposed with the client.
@@ -59,43 +55,13 @@ public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, IMe
 
     /// <summary>The checking handler over the shared one, for clients built elsewhere (the extensions' <c>IHttpClientFactory</c>). Never dispose it.</summary>
     public HttpMessageHandler CreateHandler()
-        => new OutboundHostHandler(OutboundHosts.Of(models.Current), options, logger) { InnerHandler = handlers.CreateHandler(OutboundOptions.HttpClientName) };
+        => new OutboundRequestHandler(options, logger) { InnerHandler = handlers.CreateHandler(OutboundOptions.HttpClientName) };
 
     public OutboundOptions Options => options;
 }
 
-/// <summary>The hosts declared by a model's extensions, and the rule for writing one.</summary>
-public static class OutboundHosts
-{
-    private static readonly ConditionalWeakTable<MetadataModel, IReadOnlyList<string>> Cache = new();
-
-    /// <summary>The hosts declared by the model's extensions (lower case; <c>*.x</c> for subdomains).</summary>
-    public static IReadOnlyList<string> Of(MetadataModel model) => Cache.GetValue(model, m =>
-        [.. m.Extensions.SelectMany(e => Declared(e.Assembly)).Distinct(StringComparer.Ordinal)]);
-
-    /// <summary>What an assembly declares with <see cref="OutboundHostAttribute"/>.</summary>
-    public static IEnumerable<string> Declared(Assembly assembly)
-        => assembly.GetCustomAttributes<OutboundHostAttribute>().Select(a => a.Host.Trim().ToLowerInvariant());
-
-    /// <summary>Whether it is a valid host: letters, digits, hyphens and dots, with at most a leading <c>*.</c>.</summary>
-    public static bool IsValid(string host) => MetadataCompiler.IsValidOutboundHost(host);
-
-    /// <summary>Whether <paramref name="host"/> is among the declared ones (exact or a subdomain of a <c>*.x</c>).</summary>
-    public static bool Allows(IReadOnlyList<string> declared, string host)
-    {
-        host = host.ToLowerInvariant();
-        return declared.Any(d => d.StartsWith("*.", StringComparison.Ordinal) ? host.EndsWith(d[1..], StringComparison.Ordinal) : host == d);
-    }
-
-    private sealed class ConditionalWeakTable<TKey, TValue> where TKey : class where TValue : class
-    {
-        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TKey, TValue> _table = new();
-        public TValue GetValue(TKey key, Func<TKey, TValue> create) => _table.GetValue(key, k => create(k));
-    }
-}
-
-/// <summary>Checks each request (declared host, HTTPS) and logs it with its outcome and duration.</summary>
-public sealed class OutboundHostHandler(IReadOnlyList<string> declared, OutboundOptions options, ILogger logger) : DelegatingHandler
+/// <summary>Checks each request (HTTPS, no credentials, no private address literal) and logs it with its outcome and duration.</summary>
+public sealed class OutboundRequestHandler(OutboundOptions options, ILogger logger) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -104,8 +70,8 @@ public sealed class OutboundHostHandler(IReadOnlyList<string> declared, Outbound
             throw Denied(T("Calls to external services must use https ({0}).", uri.Host));
         if (!string.IsNullOrEmpty(uri.UserInfo))
             throw Denied(T("The address cannot carry a user name or password."));
-        if (IPAddress.TryParse(uri.IdnHost, out var literal) ? !options.AllowPrivateNetworks && WebhookAddresses.IsPrivate(literal) || !OutboundHosts.Allows(declared, uri.IdnHost) : !OutboundHosts.Allows(declared, uri.IdnHost))
-            throw Denied(T("No installed extension declares the host {0} with [assembly: OutboundHost].", uri.IdnHost));
+        if (IPAddress.TryParse(uri.IdnHost, out var literal) && !options.AllowPrivateNetworks && WebhookAddresses.IsPrivate(literal))
+            throw Denied(T("{0} is a private address; extensions cannot call it.", uri.IdnHost));
         var watch = Stopwatch.StartNew();
         try
         {
@@ -134,7 +100,10 @@ public static class OutboundHttpServiceCollectionExtensions
         services.AddHttpClient(OutboundOptions.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
-                AllowAutoRedirect = false,
+                // Safe to follow: every connection, redirected ones included, goes through the address check below,
+                // and the handler never follows a redirect from https to http.
+                AllowAutoRedirect = true,
+                MaxAutomaticRedirections = 5,
                 UseCookies = false,
                 ConnectTimeout = TimeSpan.FromSeconds(10),
                 ConnectCallback = async (context, cancellationToken) =>

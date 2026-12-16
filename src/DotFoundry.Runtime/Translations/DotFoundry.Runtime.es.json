@@ -535,7 +535,7 @@
   "The request has no address.": "La petición no tiene dirección.",
   "Calls to external services must use https ({0}).": "Las llamadas a servicios externos tienen que usar https ({0}).",
   "The address cannot carry a user name or password.": "La dirección no puede llevar usuario ni contraseña.",
-  "No installed extension declares the host {0} with [assembly: OutboundHost].": "Ninguna extensión instalada declara el host {0} con [assembly: OutboundHost].",
+  "{0} is a private address; extensions cannot call it.": "{0} es una dirección privada; las extensiones no pueden llamarla.",
   "{0} resolves to a private address; extensions cannot call it.": "{0} apunta a una dirección privada; las extensiones no pueden llamarlo.",
   "You cannot commit inside a request that saves several records together.": "No se puede confirmar dentro de una petición que guarda varios registros juntos.",
   "We can't save your changes right now, because a record is being updated in a transaction done by another session. Try again in a moment.": "Ahora no se pueden guardar los cambios porque otra sesión está modificando un registro en una transacción. Inténtalo de nuevo en un momento.",

@@ -391,4 +391,9 @@ public static class MetadataErrorCodes
     /// from <c>UsageCategoryDefinition</c> in an installed extension.
     /// </summary>
     public const string InvalidUsageCategory = "DF0460";
+
+    // Metadata tables: DF0490–DF0499.
+
+    /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>
+    public const string VirtualTableNotQueryable = "DF0490";
 }

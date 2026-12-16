@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,143 +11,9 @@ using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Platform;
 
-// Queryable metadata: the environment model's tables, fields and pages exposed as virtual tables
-// (*Table Information*, *Fields* and *Page Information*).
-// They use regular table permissions (not admin-only) and never show row data.
-
-public enum TableInformationKind
-{
-    Normal,
-    Virtual,
-    [Caption("Table extension")] TableExtension,
-    Setup,
-    Query,
-}
-
-public enum FieldInformationClass
-{
-    Normal,
-    FlowField,
-    FlowFilter,
-    [Caption("Page variable")] PageVariable,
-    Computed,
-}
-
-/// <summary>A model table, with its row count and PostgreSQL size (estimates: the table is not scanned).</summary>
-[Table("table_information", Type = TableType.Virtual), Caption("Table Information")]
-public class TableInformation : TableEntity
-{
-    /// <summary><c>schema.table</c>: the table name as used in permissions.</summary>
-    [Key, MaxLength(130), Field("table_name"), Caption("Table")]
-    public string TableName { get; set; } = string.Empty;
-
-    [MaxLength(250), Field("caption"), Caption("Caption")]
-    public string TableCaption { get; set; } = string.Empty;
-
-    [MaxLength(200), Field("extension_name"), Caption("Extension")]
-    public string ExtensionName { get; set; } = string.Empty;
-
-    [MaxLength(100), Field("extension_id"), Caption("Extension ID")]
-    public string ExtensionId { get; set; } = string.Empty;
-
-    [Field("kind"), Caption("Type")]
-    public TableInformationKind Kind { get; set; }
-
-    [Field("per_company"), Caption("Per company")]
-    public bool PerCompany { get; set; }
-
-    [Field("field_count"), Caption("Fields")]
-    public int FieldCount { get; set; }
-
-    /// <summary>Rows according to PostgreSQL statistics (<c>pg_class.reltuples</c>); empty if the table has not been analyzed yet.</summary>
-    [Field("records"), Caption("Records (approx.)")]
-    public long? Records { get; set; }
-
-    /// <summary>Data and indexes, in KB (<c>pg_total_relation_size</c>).</summary>
-    [Field("size_kb"), Caption("Size (KB)")]
-    public long? SizeKb { get; set; }
-
-    [MaxLength(20), Field("obsolete"), Caption("Obsolete")]
-    public string? Obsolete { get; set; }
-}
-
-/// <summary>A field of a model table, including those added by its table extensions.</summary>
-[Table("field", Type = TableType.Virtual), Caption("Field")]
-public class FieldInformation : TableEntity
-{
-    [Key, MaxLength(130), Field("table_name"), Caption("Table")]
-    public string TableName { get; set; } = string.Empty;
-
-    /// <summary>The field key used in filters and sorting: the property, or <c>Class.Property</c> when a table extension adds it.</summary>
-    [Key, MaxLength(200), Field("field_key"), Caption("Field")]
-    public string FieldKey { get; set; } = string.Empty;
-
-    /// <summary>The physical column name; empty for fields without a column (computed, FlowFilter).</summary>
-    [MaxLength(63), Field("column_name"), Caption("Column")]
-    public string ColumnName { get; set; } = string.Empty;
-
-    [MaxLength(250), Field("caption"), Caption("Caption")]
-    public string FieldCaption { get; set; } = string.Empty;
-
-    [MaxLength(100), Field("data_type"), Caption("Type")]
-    public string DataType { get; set; } = string.Empty;
-
-    [Field("length"), Caption("Length")]
-    public int? Length { get; set; }
-
-    [Field("class"), Caption("Class")]
-    public FieldInformationClass FieldClass { get; set; }
-
-    [Field("is_key"), Caption("Key")]
-    public bool IsKey { get; set; }
-
-    [Field("required"), Caption("Required")]
-    public bool Required { get; set; }
-
-    [Field("system"), Caption("System")]
-    public bool IsSystem { get; set; }
-
-    [MaxLength(130), Field("relation"), Caption("Relation")]
-    public string? Relation { get; set; }
-
-    [MaxLength(20), Field("obsolete"), Caption("Obsolete")]
-    public string? Obsolete { get; set; }
-
-    [MaxLength(200), Field("extension_name"), Caption("Extension")]
-    public string ExtensionName { get; set; } = string.Empty;
-}
-
-/// <summary>A model page, with the page extensions that modify it.</summary>
-[Table("page_information", Type = TableType.Virtual), Caption("Page Information")]
-public class PageInformation : TableEntity
-{
-    /// <summary>The page class name: the page name as used in permissions.</summary>
-    [Key, MaxLength(300), Field("page_name"), Caption("Page")]
-    public string PageName { get; set; } = string.Empty;
-
-    [MaxLength(250), Field("caption"), Caption("Caption")]
-    public string PageCaption { get; set; } = string.Empty;
-
-    [Field("kind"), Caption("Type")]
-    public PageKind Kind { get; set; }
-
-    [MaxLength(130), Field("table_name"), Caption("Table")]
-    public string TableName { get; set; } = string.Empty;
-
-    [MaxLength(200), Field("extension_name"), Caption("Extension")]
-    public string ExtensionName { get; set; } = string.Empty;
-
-    /// <summary>The built-in usage category or the caption of the extension's own one; empty if the page is not searchable.</summary>
-    [MaxLength(100), Field("category"), Caption("Usage category")]
-    public string Category { get; set; } = string.Empty;
-
-    [Field("action_count"), Caption("Actions")]
-    public int ActionCount { get; set; }
-
-    /// <summary>The page extensions (<c>[ExtendsPage]</c>) that add fields or actions to it, as <c>Extension (Class)</c>, comma-separated.</summary>
-    [MaxLength(2000), Field("extended_by"), Caption("Extended by")]
-    public string ExtendedBy { get; set; } = string.Empty;
-}
+// The pages of the metadata virtual tables declared in the SDK (DotFoundry.Metadata): the environment model's tables,
+// fields, pages, actions, enums, reports, queries, permission sets and extensions. They use regular table permissions
+// (not admin-only) and never show row data.
 
 [Page(UsageCategory.Administration), Caption("Table Information")]
 public class TableInformationList : ListPage<TableInformation>
@@ -259,6 +124,239 @@ public class PageInformationList : ListPage<PageInformation>
     [PageAction("Fields", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The fields of the page's table.")]
     public void Fields(PageInformation page, ActionContext<PageInformation> context)
         => context.OpenFiltered<FieldInformationList>(new() { [nameof(FieldInformation.TableName)] = page.TableName });
+
+    [PageAction("Actions", Icon = "zap", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The actions of this page.")]
+    public void Actions(PageInformation page, ActionContext<PageInformation> context)
+        => context.OpenFiltered<PageActionInformationList>(new() { [nameof(PageActionInformation.PageName)] = page.PageName });
+}
+
+[Page(UsageCategory.Administration), Caption("Page Actions")]
+public class PageActionInformationList : ListPage<PageActionInformation>
+{
+    protected override void Build(ListBuilder<PageActionInformation> list)
+    {
+        list.Column(a => a.PageName).Width(320);
+        list.Column(a => a.ActionName).Width(180);
+        list.Column(a => a.ActionCaption).Width(200);
+        list.Column(a => a.Area).Width(120);
+        list.Column(a => a.Scope).Width(110);
+        list.Column(a => a.Promoted).Width(100);
+        list.Column(a => a.Group).Width(150);
+        list.Column(a => a.Permission).Width(110);
+        list.Column(a => a.Confirm).Width(120);
+        list.Column(a => a.FromPageExtension).Width(150);
+        list.Column(a => a.ExtensionName).Width(200);
+        list.OrderBy(a => a.PageName);
+    }
+}
+
+[Page(UsageCategory.Administration), Caption("Enum Information")]
+public class EnumInformationList : ListPage<EnumInformation>
+{
+    protected override void Build(ListBuilder<EnumInformation> list)
+    {
+        list.Column(e => e.ShortName).Width(200);
+        list.Column(e => e.EnumName).Width(340);
+        list.Column(e => e.Kind).Width(120);
+        list.Column(e => e.ValueCount).Width(90);
+        list.Column(e => e.ExtensionName).Width(200);
+        list.Column(e => e.Interfaces);
+        list.CardPage<EnumInformationCard>();
+        list.OrderBy(e => e.ShortName);
+    }
+
+    [PageAction("Values", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The values of this enum.")]
+    public void Values(EnumInformation value, ActionContext<EnumInformation> context)
+        => context.OpenFiltered<EnumValueInformationList>(new() { [nameof(EnumValueInformation.EnumName)] = value.EnumName });
+}
+
+[Page, Caption("Enum Information")]
+public class EnumInformationCard : CardPage<EnumInformation>
+{
+    protected override void Build(CardBuilder<EnumInformation> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.ShortName);
+            g.Field(e => e.EnumName);
+            g.Field(e => e.Kind);
+            g.Field(e => e.ExtensionName);
+            g.Field(e => e.ValueCount);
+            g.Field(e => e.Interfaces);
+        });
+        card.Part<EnumValueInformationPart>().Link<EnumValueInformation>(v => v.EnumName, e => e.EnumName);
+    }
+}
+
+[Page(UsageCategory.Administration), Caption("Enum Values")]
+public class EnumValueInformationList : ListPage<EnumValueInformation>
+{
+    protected override void Build(ListBuilder<EnumValueInformation> list)
+    {
+        list.Column(v => v.EnumName).Width(340);
+        list.Column(v => v.Ordinal).Width(90);
+        list.Column(v => v.ValueName).Width(180);
+        list.Column(v => v.ValueCaption);
+        list.Column(v => v.Style).Width(120);
+        list.Column(v => v.Obsolete).Width(110);
+        list.Column(v => v.ExtensionName).Width(200);
+        list.OrderBy(v => v.EnumName);
+    }
+}
+
+[Page, Caption("Enum Values")]
+public class EnumValueInformationPart : ListPartPage<EnumValueInformation>
+{
+    protected override void Build(ListBuilder<EnumValueInformation> list)
+    {
+        list.Column(v => v.Ordinal).Width(90);
+        list.Column(v => v.ValueName).Width(180);
+        list.Column(v => v.ValueCaption);
+        list.Column(v => v.Style).Width(120);
+        list.Column(v => v.Obsolete).Width(110);
+        list.Column(v => v.ExtensionName).Width(200);
+        list.OrderBy(v => v.Ordinal);
+    }
+}
+
+[Page(UsageCategory.Administration), Caption("Report Information")]
+public class ReportInformationList : ListPage<ReportInformation>
+{
+    protected override void Build(ListBuilder<ReportInformation> list)
+    {
+        list.Column(r => r.ReportCaption).Width(220);
+        list.Column(r => r.ReportName).Width(200);
+        list.Column(r => r.ClassName).Width(320);
+        list.Column(r => r.ExtensionName).Width(200);
+        list.Column(r => r.Category).Width(150);
+        list.Column(r => r.DataItemCount).Width(110);
+        list.Column(r => r.HasRequest).Width(130);
+        list.Column(r => r.Background).Width(120);
+        list.Column(r => r.Tables);
+        list.OrderBy(r => r.ReportCaption);
+    }
+}
+
+[Page(UsageCategory.Administration), Caption("Query Information")]
+public class QueryInformationList : ListPage<QueryInformation>
+{
+    protected override void Build(ListBuilder<QueryInformation> list)
+    {
+        list.Column(q => q.QueryCaption).Width(220);
+        list.Column(q => q.QueryName).Width(260);
+        list.Column(q => q.ExtensionName).Width(200);
+        list.Column(q => q.DataItemCount).Width(110);
+        list.Column(q => q.ColumnCount).Width(100);
+        list.Column(q => q.Grouped).Width(100);
+        list.Column(q => q.Top).Width(80);
+        list.Column(q => q.Sources);
+        list.OrderBy(q => q.QueryCaption);
+    }
+
+    [PageAction("Fields", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The columns and filter fields of this query.")]
+    public void Fields(QueryInformation query, ActionContext<QueryInformation> context)
+        => context.OpenFiltered<FieldInformationList>(new() { [nameof(FieldInformation.TableName)] = query.QueryName });
+}
+
+[Page(UsageCategory.Administration), Caption("Permission Set Information")]
+public class PermissionSetInformationList : ListPage<PermissionSetInformation>
+{
+    protected override void Build(ListBuilder<PermissionSetInformation> list)
+    {
+        list.Column(s => s.Code).Width(200);
+        list.Column(s => s.SetName);
+        list.Column(s => s.ExtensionName).Width(200);
+        list.Column(s => s.TableCount).Width(90);
+        list.Column(s => s.PageCount).Width(90);
+        list.Column(s => s.ReportCount).Width(90);
+        list.Column(s => s.IndirectCount).Width(90);
+        list.CardPage<PermissionSetInformationCard>();
+        list.OrderBy(s => s.Code);
+    }
+
+    [PageAction("Permissions", Icon = "shield-check", Promoted = true, Area = ActionArea.Navigation, Tooltip = "What this permission set grants.")]
+    public void Permissions(PermissionSetInformation set, ActionContext<PermissionSetInformation> context)
+        => context.OpenFiltered<PermissionInformationList>(new() { [nameof(PermissionInformation.SetCode)] = set.Code });
+}
+
+[Page, Caption("Permission Set Information")]
+public class PermissionSetInformationCard : CardPage<PermissionSetInformation>
+{
+    protected override void Build(CardBuilder<PermissionSetInformation> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(s => s.Code);
+            g.Field(s => s.SetName);
+            g.Field(s => s.ExtensionName);
+        });
+        card.Group("Objects", g =>
+        {
+            g.Field(s => s.TableCount);
+            g.Field(s => s.PageCount);
+            g.Field(s => s.ReportCount);
+            g.Field(s => s.IndirectCount);
+        });
+        card.Part<PermissionInformationPart>().Link<PermissionInformation>(p => p.SetCode, s => s.Code);
+    }
+}
+
+[Page(UsageCategory.Administration), Caption("Permission Information")]
+public class PermissionInformationList : ListPage<PermissionInformation>
+{
+    protected override void Build(ListBuilder<PermissionInformation> list)
+    {
+        list.Column(p => p.SetCode).Width(200);
+        list.Column(p => p.ObjectKind).Width(120);
+        list.Column(p => p.ObjectName);
+        list.Column(p => p.Indirect).Width(90);
+        list.Column(p => p.Read).Width(80);
+        list.Column(p => p.Insert).Width(80);
+        list.Column(p => p.Modify).Width(80);
+        list.Column(p => p.Delete).Width(80);
+        list.OrderBy(p => p.SetCode);
+    }
+}
+
+[Page, Caption("Permissions")]
+public class PermissionInformationPart : ListPartPage<PermissionInformation>
+{
+    protected override void Build(ListBuilder<PermissionInformation> list)
+    {
+        list.Column(p => p.ObjectKind).Width(120);
+        list.Column(p => p.ObjectName);
+        list.Column(p => p.Indirect).Width(90);
+        list.Column(p => p.Read).Width(80);
+        list.Column(p => p.Insert).Width(80);
+        list.Column(p => p.Modify).Width(80);
+        list.Column(p => p.Delete).Width(80);
+    }
+}
+
+[Page(UsageCategory.Administration), Caption("Extension Information")]
+public class ExtensionInformationList : ListPage<ExtensionInformation>
+{
+    protected override void Build(ListBuilder<ExtensionInformation> list)
+    {
+        list.Column(e => e.ExtensionName).Width(220);
+        list.Column(e => e.ExtensionId).Width(220);
+        list.Column(e => e.Version).Width(100);
+        list.Column(e => e.SchemaName).Width(180);
+        list.Column(e => e.TableCount).Width(90);
+        list.Column(e => e.PageCount).Width(90);
+        list.Column(e => e.ReportCount).Width(90);
+        list.Column(e => e.QueryCount).Width(90);
+        list.Column(e => e.Dependencies);
+        list.OrderBy(e => e.ExtensionName);
+    }
+
+    [PageAction("Tables", Icon = "list", Promoted = true, Area = ActionArea.Navigation, Tooltip = "The tables of this extension.")]
+    public void Tables(ExtensionInformation extension, ActionContext<ExtensionInformation> context)
+        => context.OpenFiltered<TableInformationList>(new() { [nameof(TableInformation.ExtensionId)] = extension.ExtensionId });
+
+    [PageAction("Pages", Icon = "external-link", Area = ActionArea.Navigation, Tooltip = "The pages of this extension.")]
+    public void Pages(ExtensionInformation extension, ActionContext<ExtensionInformation> context)
+        => context.OpenFiltered<PageInformationList>(new() { [nameof(PageInformation.ExtensionName)] = extension.ExtensionName });
 }
 
 internal static class MetadataActions
@@ -276,52 +374,20 @@ internal static class MetadataActions
     }
 }
 
-/// <summary>Backs the metadata virtual tables and the "Count records" action.</summary>
+/// <summary>The rows of the metadata tables for the pages, plus what only the page shows: estimated rows and size, exact counts.</summary>
 public sealed class MetadataInformationService(IMetadataModelProvider models, IDbContextFactory<PlatformDbContext> factory, IServiceProvider services)
 {
-    public static string NameOf(TableMetadata table) => $"{table.Schema}.{table.Name}";
-
-    public IReadOnlyList<TableInformation> Tables(IReadOnlyDictionary<string, (long? Records, long? SizeKb)> statistics) =>
-    [
-        .. models.Current.Tables.Select(t =>
-        {
-            var name = NameOf(t);
-            var stats = statistics.GetValueOrDefault(name);
-            return new TableInformation
-            {
-                TableName = name, TableCaption = t.Caption, ExtensionName = t.Extension.Name, ExtensionId = t.Extension.Id,
-                Kind = t.IsExtension ? TableInformationKind.TableExtension : t.IsVirtual ? TableInformationKind.Virtual : t.IsQuery ? TableInformationKind.Query : t.IsSetup ? TableInformationKind.Setup : TableInformationKind.Normal,
-                PerCompany = t.DataPerCompany, FieldCount = t.Fields.Count(f => !f.IsVariable), Records = stats.Records, SizeKb = stats.SizeKb,
-                Obsolete = t.Obsolete?.ToString(),
-            };
-        }),
-    ];
-
-    public IReadOnlyList<FieldInformation> Fields() =>
-    [
-        .. models.Current.Tables.Where(t => !t.IsExtension).SelectMany(t => t.AllFields.Where(f => !f.IsVariable).Select(f => new FieldInformation
-        {
-            TableName = NameOf(t), FieldKey = f.Key, ColumnName = f.IsStored ? f.Name : string.Empty, FieldCaption = f.Caption,
-            DataType = TypeName(f.ClrType), Length = f.MaxLength,
-            FieldClass = f.Flow is not null ? FieldInformationClass.FlowField : f.IsComputed ? FieldInformationClass.Computed : f.IsFlowFilter ? FieldInformationClass.FlowFilter : FieldInformationClass.Normal,
-            IsKey = f.IsKey, Required = f.IsRequired, IsSystem = f.IsSystem, Relation = f.Relation is { } relation ? NameOf(relation.Table) : null,
-            Obsolete = f.Obsolete?.ToString(), ExtensionName = f.Owner.Extension.Name,
-        })),
-    ];
-
-    public IReadOnlyList<PageInformation> Pages()
+    /// <summary>The model's tables with their estimated rows and size.</summary>
+    public IReadOnlyList<TableInformation> Tables(IReadOnlyDictionary<string, (long? Records, long? SizeKb)> statistics)
     {
-        var model = models.Current;
-        string Extender(Type type) => $"{model.Extensions.FirstOrDefault(e => e.Assembly == type.Assembly)?.Name ?? type.Assembly.GetName().Name} ({type.Name})";
-        return
-        [
-            .. model.Pages.Select(p => new PageInformation
-            {
-                PageName = p.Name, PageCaption = p.Caption, Kind = p.Kind, TableName = NameOf(p.Table), ExtensionName = p.Extension.Name,
-                Category = p.CustomCategory?.Caption ?? (p.Category == UsageCategory.None ? string.Empty : Of(typeof(UsageCategory).Assembly, ExtensibleEnums.Words(p.Category.ToString()))), ActionCount = p.Actions.Count, ExtendedBy = string.Join(", ", p.ExtendedBy.Select(Extender)),
-            }),
-        ];
+        var tables = MetadataTables.Tables(models.Current);
+        foreach (var table in tables)
+            (table.Records, table.SizeKb) = statistics.GetValueOrDefault(table.TableName);
+        return tables;
     }
+
+    /// <summary>The rows of any other metadata table.</summary>
+    public IReadOnlyList<T> Rows<T>() where T : TableEntity => [.. MetadataTables.Rows(models.Current, typeof(T))!.Cast<T>()];
 
     /// <summary>Estimated rows and size of each PostgreSQL table in the environment, keyed by <c>schema.table</c>.</summary>
     public async Task<IReadOnlyDictionary<string, (long? Records, long? SizeKb)>> StatisticsAsync(CancellationToken cancellationToken)
@@ -353,7 +419,7 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
     /// <summary>Counts the actual rows, per company if the table is per company. Requires read permission on the table.</summary>
     public async Task<IReadOnlyList<(string? Company, long Records)>> CountAsync(string tableName, CancellationToken cancellationToken)
     {
-        var table = models.Current.Tables.FirstOrDefault(t => NameOf(t) == tableName && t.IsStored)
+        var table = models.Current.Tables.FirstOrDefault(t => MetadataTables.NameOf(t) == tableName && t.IsStored)
             ?? throw new InvalidOperationException(T("{0} is not a table of the database: virtual tables have no rows to count.", tableName));
         services.GetService<IPermissions>()?.Require(table.ClrType, TablePermission.Read);
         static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
@@ -372,29 +438,6 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
             result.Add((reader.IsDBNull(0) ? null : reader.GetString(0), reader.GetInt64(1)));
         return result;
     }
-
-    /// <summary>The field type under a neutral name (Text, Integer, Decimal…).</summary>
-    public static string TypeName(Type type)
-    {
-        var plain = Nullable.GetUnderlyingType(type) ?? type;
-        if (plain.IsEnum) return $"Enum ({plain.Name})";
-        if (ExtensibleEnums.IsExtensible(plain)) return $"Enum ({plain.Name}, extensible)";
-        return plain switch
-        {
-            _ when plain == typeof(string) => "Text",
-            _ when plain == typeof(int) || plain == typeof(short) => "Integer",
-            _ when plain == typeof(long) => "BigInteger",
-            _ when plain == typeof(decimal) || plain == typeof(double) || plain == typeof(float) => "Decimal",
-            _ when plain == typeof(bool) => "Boolean",
-            _ when plain == typeof(DateOnly) => "Date",
-            _ when plain == typeof(TimeOnly) => "Time",
-            _ when plain == typeof(DateTime) || plain == typeof(DateTimeOffset) => "DateTime",
-            _ when plain == typeof(Guid) => "Guid",
-            _ when plain == typeof(byte[]) => "Blob",
-            _ when plain == typeof(System.Text.Json.JsonDocument) => "JSON",
-            _ => plain.Name,
-        };
-    }
 }
 
 public sealed class TableInformationSource(MetadataInformationService metadata) : TableSource<TableInformation>
@@ -403,21 +446,17 @@ public sealed class TableInformationSource(MetadataInformationService metadata) 
         => metadata.Tables(await metadata.StatisticsAsync(cancellationToken));
 }
 
-public sealed class FieldInformationSource(MetadataInformationService metadata) : TableSource<FieldInformation>
+/// <summary>The source of a metadata table that needs nothing beyond the model.</summary>
+public sealed class MetadataTableSource<T>(MetadataInformationService metadata) : TableSource<T> where T : TableEntity
 {
-    public override Task<IReadOnlyList<FieldInformation>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
-        => Task.FromResult(metadata.Fields());
-}
-
-public sealed class PageInformationSource(MetadataInformationService metadata) : TableSource<PageInformation>
-{
-    public override Task<IReadOnlyList<PageInformation>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
-        => Task.FromResult(metadata.Pages());
+    public override Task<IReadOnlyList<T>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
+        => Task.FromResult(metadata.Rows<T>());
 }
 
 /// <summary>
 /// Page inspection (Ctrl+Alt+F1) and the metadata pages: read the metadata virtual tables and open their pages.
-/// SUPER already includes it; consultants and support users get it separately.
+/// SUPER already includes it; consultants and support users get it separately. Extension code that reads the metadata
+/// tables on behalf of any user grants itself read on them as an indirect permission.
 /// </summary>
 [PermissionSet("PAGE INSPECTION", "Page inspection and metadata")]
 public sealed class PageInspectionPermissions : PermissionSetDefinition
@@ -426,9 +465,29 @@ public sealed class PageInspectionPermissions : PermissionSetDefinition
         .Table<TableInformation>(TablePermission.Read)
         .Table<FieldInformation>(TablePermission.Read)
         .Table<PageInformation>(TablePermission.Read)
+        .Table<PageActionInformation>(TablePermission.Read)
+        .Table<EnumInformation>(TablePermission.Read)
+        .Table<EnumValueInformation>(TablePermission.Read)
+        .Table<ReportInformation>(TablePermission.Read)
+        .Table<QueryInformation>(TablePermission.Read)
+        .Table<PermissionSetInformation>(TablePermission.Read)
+        .Table<PermissionInformation>(TablePermission.Read)
+        .Table<ExtensionInformation>(TablePermission.Read)
         .Page<TableInformationList>()
         .Page<TableInformationCard>()
         .Page<FieldInformationList>()
         .Page<FieldInformationPart>()
-        .Page<PageInformationList>();
+        .Page<PageInformationList>()
+        .Page<PageActionInformationList>()
+        .Page<EnumInformationList>()
+        .Page<EnumInformationCard>()
+        .Page<EnumValueInformationList>()
+        .Page<EnumValueInformationPart>()
+        .Page<ReportInformationList>()
+        .Page<QueryInformationList>()
+        .Page<PermissionSetInformationList>()
+        .Page<PermissionSetInformationCard>()
+        .Page<PermissionInformationList>()
+        .Page<PermissionInformationPart>()
+        .Page<ExtensionInformationList>();
 }

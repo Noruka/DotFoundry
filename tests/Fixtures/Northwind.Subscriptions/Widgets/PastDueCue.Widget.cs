@@ -7,5 +7,5 @@ namespace Northwind.Subscriptions;
 public class PastDueCue : CueWidget<Subscription>
 {
     protected override void Build(CueBuilder<Subscription> cue) => cue
-        .Where(s => s.Status, FilterOperator.Equals, SubscriptionStatus.PastDue).Icon("triangle-alert").Description("Unpaid invoices").OpensPage<SubscriptionList>();
+        .Where(s => s.Status, FilterOperator.Equals, SubscriptionStatus.PastDue).Icon(Icon.TriangleAlert).Description("Unpaid invoices").OpensPage<SubscriptionList>();
 }

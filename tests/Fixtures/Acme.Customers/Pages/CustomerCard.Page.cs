@@ -66,29 +66,29 @@ public class CustomerCard : CardPage<Customer>
     // Card actions: they receive the (tracked) row and whatever they change is saved at the end. The card saves its
     // own changes before running them. With a new (unsaved) row they are disabled.
 
-    [PageAction("Toggle blocked", Icon = "ban", Promoted = true)]
+    [PageAction("Toggle blocked", Icon = Icon.Ban, Promoted = true)]
     public void ToggleBlocked(Customer customer, ActionContext<Customer> context)
     {
         customer.Blocked = !customer.Blocked;
         context.Message(customer.Blocked ? T("{0} is now blocked.", customer.Name) : T("{0} is no longer blocked.", customer.Name));
     }
 
-    [PageAction("Contacted today", Icon = "phone", Promoted = true, Tooltip = "Sets the last contact to now")]
+    [PageAction("Contacted today", Icon = Icon.Phone, Promoted = true, Tooltip = "Sets the last contact to now")]
     public void ContactedToday(Customer customer) => customer.LastContactAt = DateTimeOffset.UtcNow;
 
     /// <summary>Page boolean: it is false, so the first action below is hidden and the second is disabled.</summary>
     public bool Off() => false;
 
-    [PageAction("Hidden by a boolean", Icon = "eye-off", Promoted = true, Visible = nameof(Off))]
+    [PageAction("Hidden by a boolean", Icon = Icon.EyeOff, Promoted = true, Visible = nameof(Off))]
     public void HiddenByBoolean(ActionContext<Customer> context) { }
 
-    [PageAction("Disabled by a boolean", Icon = "lock", Promoted = true, Enabled = nameof(Off))]
+    [PageAction("Disabled by a boolean", Icon = Icon.Lock, Promoted = true, Enabled = nameof(Off))]
     public void DisabledByBoolean(ActionContext<Customer> context) { }
 
-    [PageAction("All customers", Icon = "rows-3", Area = ActionArea.Navigation)]
+    [PageAction("All customers", Icon = Icon.Rows3, Area = ActionArea.Navigation)]
     public void OpenList(ActionContext<Customer> context) => context.Open<CustomerList>();
 
     /// <summary>The same card with groups in tabs, stacked on top of this one.</summary>
-    [PageAction("Customer (tabs)", Icon = "panels-top-left", Area = ActionArea.Navigation)]
+    [PageAction("Customer (tabs)", Icon = Icon.PanelsTopLeft, Area = ActionArea.Navigation)]
     public void OpenTabs(Customer customer, ActionContext<Customer> context) => context.Open<CustomerTabsCard>(customer);
 }

@@ -18,7 +18,9 @@ Decisiones (10/10/2026), también en `CLAUDE.md`:
   OKLCH, compatible con tweakcn; se carga antes de `blazorblueprint.css`) y `wwwroot/css/app.css` (utilidades de
   Tailwind compiladas; se carga después para que la capa `utilities` gane a `bb-utilities`). Única excepción aceptada: la
   hoja estructural de Z.Blazor.Diagrams (ver [Diagramas](#diagramas)). La vista previa del PDF de un informe va en un
-  `iframe` (19/10/2026; ver [Informes](#informes)).
+  `iframe` (19/10/2026; ver [Informes](#informes)). Un icono de extensión (un SVG de su carpeta `Icons/`, saneado al
+  compilar el modelo) lo escribe `Shared/AppIcon` como SVG en línea, porque Blueprint no tiene un componente para un
+  icono cualquiera (16/12/2026; ver [Iconos](extensions.md#iconos)).
 - Las clases `bb:` son internas de la librería y no se usan en el marcado de la app. Para cambiar el aspecto se cambian
   las variables del tema, no los componentes.
 - **Toda la anchura de la pantalla**: ni el shell ni las páginas llevan `max-w-*`.

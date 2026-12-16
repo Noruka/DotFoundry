@@ -264,6 +264,7 @@ public static partial class MetadataCompiler
         }
 
         ValidateVirtualTables(tables, pages, widgets, errors);
+        ValidateIcons(extensions, pages, widgets, errors);
         AssignEnums(pages, enums);
 
         if (errors.Count > 0)
@@ -369,7 +370,10 @@ public static partial class MetadataCompiler
                 dependencies.Add(dependency);
         }
 
-        return new ExtensionMetadata(attribute.Id, attribute.Name ?? attribute.Id, schema, assembly.GetName().Version ?? new Version(0, 0), assembly, dependencies);
+        return new ExtensionMetadata(attribute.Id, attribute.Name ?? attribute.Id, schema, assembly.GetName().Version ?? new Version(0, 0), assembly, dependencies)
+        {
+            Icons = ExtensionIconReader.Read(assembly, attribute.Id, errors),
+        };
     }
 
     private static IEnumerable<Type> TableTypes(Assembly assembly) =>
@@ -1523,11 +1527,6 @@ public static partial class MetadataCompiler
             if (!names.Add(name))
             {
                 errors.Add(new(MetadataErrorCodes.InvalidAction, $"Action '{method.Name}' is declared twice in '{target.Name}' (overloads are not allowed).", where));
-                continue;
-            }
-            if (!string.IsNullOrEmpty(attribute.Icon) && !Identifiers.IsValidIcon(attribute.Icon))
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidAction, $"Action '{method.Name}' has icon '{attribute.Icon}'; a Lucide icon name is lowercase words joined by hyphens.", where));
                 continue;
             }
 

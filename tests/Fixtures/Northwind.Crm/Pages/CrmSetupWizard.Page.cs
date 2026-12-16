@@ -14,25 +14,25 @@ public class CrmSetupWizard : WizardPage<CrmSetupWizardState>
     protected override void Build(WizardBuilder<CrmSetupWizardState> wizard)
     {
         wizard.Step("Welcome", s => s
-            .Icon("sparkles")
+            .Icon(Icon.Sparkles)
             .Text("This guide sets up the CRM: how accounts and opportunities are numbered, when a new opportunity is expected to close and which email account the CRM writes from.")
             .Text("Nothing is saved until you finish."));
         wizard.Step("Numbering", s =>
         {
-            s.Icon("list-ordered").Description("Number series");
+            s.Icon(Icon.ListOrdered).Description("Number series");
             s.Field(x => x.AccountNos).Help("Series that numbers new accounts.");
             s.Field(x => x.OpportunityNos).Help("Series that numbers new opportunities.");
             s.Validate(x => string.IsNullOrEmpty(x.AccountNos) ? "Choose the series for accounts." : null);
         });
         wizard.Step("Opportunities", s =>
         {
-            s.Icon("handshake").Description("Defaults");
+            s.Icon(Icon.Handshake).Description("Defaults");
             s.Field(x => x.DefaultCloseMonths).Control(FieldControl.Stepper).Range(1, 24);
             s.Field(x => x.SendEmail);
         });
         wizard.Step("Email", s =>
         {
-            s.Icon("mail").Optional().When(x => x.SendEmail);
+            s.Icon(Icon.Mail).Optional().When(x => x.SendEmail);
             s.Field(x => x.EmailAccount).Help("The email account the CRM writes from. Empty: the default account of the environment.");
         });
         wizard.FinishCaption("Save setup");

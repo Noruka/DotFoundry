@@ -21,7 +21,7 @@ public class ItemList : ListPage<Item>
 
     // An action on the selection, with its own button in the bar (Promoted) and a confirmation.
     // The rows of IQueryable<Item> are tracked: changes to them are saved when the action ends.
-    [PageAction("Block", Icon = "ban", Promoted = true, Confirm = "Block {count} item(s)?")]
+    [PageAction("Block", Icon = Icon.Ban, Promoted = true, Confirm = "Block {count} item(s)?")]
     public void Block(IQueryable<Item> selected)
     {
         foreach (var item in selected)

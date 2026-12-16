@@ -8,7 +8,7 @@ public class BlockedCustomersCue : CueWidget<Customer>
 {
     protected override void Build(CueBuilder<Customer> cue) => cue
         .Where(c => c.Blocked, FilterOperator.IsTrue)
-        .Icon("ban")
+        .Icon(Icon.Ban)
         .Description("Need attention")
         .OpensPage<CustomerList>();
 }

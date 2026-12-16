@@ -19,6 +19,6 @@ public class CrmSetupPage : SetupPage<CrmSetup>
     }
 
     /// <summary>The wizard with the same values, step by step.</summary>
-    [PageAction("Setup wizard", Icon = "wand-sparkles", Promoted = true, Area = ActionArea.Navigation)]
+    [PageAction("Setup wizard", Icon = Icon.WandSparkles, Promoted = true, Area = ActionArea.Navigation)]
     public void OpenWizard(ActionContext<CrmSetup> context) => context.Open<CrmSetupWizard>();
 }

@@ -17,7 +17,7 @@
             var caption = (link.Caption is { } own ? Of(Widget.ClrType.Assembly, own) : null) ?? page?.Caption ?? href;
             <BbItem @key="href" AsChild="a" Href="@href" Size="ItemSize.Sm" Variant="ItemVariant.Default" target="@(DotFoundry.UI.Services.WidgetNavigation.IsExternal(href) ? "_blank" : null)" Class="@(Editing ? "pointer-events-none" : null)">
                 <BbItemMedia Variant="ItemMediaVariant.Icon">
-                    <LucideIcon Name="@(link.Icon ?? (page?.Kind == PageKind.Card ? "file-text" : page is null ? "link" : "table"))" Size="16" />
+                    <AppIcon Name="@(link.Icon ?? (page?.Kind == PageKind.Card ? "file-text" : page is null ? "link" : "table"))" Size="16" />
                 </BbItemMedia>
                 <BbItemContent>
                     <BbItemTitle>@caption</BbItemTitle>

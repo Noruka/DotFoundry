@@ -31,7 +31,7 @@ public class AccountList : ListPage<Account>
         list.FactBox<AccountContactsPart>().Caption("Contacts").Link<Contact>(c => c.AccountNo, a => a.No);
     }
 
-    [PageAction("Convert to customer", Icon = "badge-check", Promoted = true, Confirm = "Convert {count} account(s) to customers?", Permission = "Modify")]
+    [PageAction("Convert to customer", Icon = Icon.BadgeCheck, Promoted = true, Confirm = "Convert {count} account(s) to customers?", Permission = "Modify")]
     public void ConvertToCustomer(IQueryable<Account> selected, ActionContext<Account> context)
     {
         var converted = 0;
@@ -43,13 +43,13 @@ public class AccountList : ListPage<Account>
         context.Message(converted == 0 ? T("No prospects in the selection.") : T("{0} account(s) are customers now.", converted));
     }
 
-    [PageAction("Hierarchy", Icon = "network", Area = ActionArea.Navigation)]
+    [PageAction("Hierarchy", Icon = Icon.Network, Area = ActionArea.Navigation)]
     public void OpenHierarchy(ActionContext<Account> context) => context.Open<AccountHierarchy>();
 
-    [PageAction("Pipeline", Icon = "funnel", Area = ActionArea.Navigation)]
+    [PageAction("Pipeline", Icon = Icon.Funnel, Area = ActionArea.Navigation)]
     public void OpenPipeline(ActionContext<Account> context) => context.Open<OpportunityList>();
 
-    [PageAction("Pipeline summary", Icon = "chart-column", Area = ActionArea.Reports)]
+    [PageAction("Pipeline summary", Icon = Icon.ChartColumn, Area = ActionArea.Reports)]
     public void PipelineSummary(ActionContext<Account> context)
     {
         var open = context.Data.Query<Opportunity>().Where(o => !o.Closed);

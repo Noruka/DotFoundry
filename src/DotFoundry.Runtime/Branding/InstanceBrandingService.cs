@@ -32,15 +32,15 @@ public sealed record EffectiveBranding(string AppName, string? Subtitle, string 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
 }
 
-/// <summary>Whether a Lucide icon exists. The UI registers the real catalog; without it only the name format is checked.</summary>
+/// <summary>Whether a built-in icon exists. The UI registers the catalog it draws; without it, the SDK's list of built-in icons.</summary>
 public interface IIconCatalog
 {
     bool Exists(string name);
 }
 
-internal sealed class IconNameFormat : IIconCatalog
+internal sealed class BuiltInIcons : IIconCatalog
 {
-    public bool Exists(string name) => Identifiers.IsValidIcon(name);
+    public bool Exists(string name) => DotFoundry.Pages.Icon.IsBuiltIn(name);
 }
 
 /// <summary>
@@ -227,7 +227,7 @@ public static class BrandingServiceCollectionExtensions
         // Bound only when there is a configuration: the extension test kit has none.
         services.AddOptions<BrandingOptions>().Configure<IServiceProvider>((options, provider) =>
             provider.GetService<Microsoft.Extensions.Configuration.IConfiguration>()?.GetSection(BrandingOptions.Section).Bind(options));
-        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<IIconCatalog, IconNameFormat>(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<IIconCatalog, BuiltInIcons>(services);
         services.AddSingleton<InstanceBrandingService>();
         services.AddTableSource<Platform.PlatformBranding, Platform.PlatformBrandingSource>();
         return services;

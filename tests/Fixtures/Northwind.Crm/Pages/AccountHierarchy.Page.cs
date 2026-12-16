@@ -11,7 +11,7 @@ public class AccountHierarchy : DiagramPage<Account>
     {
         diagram.Title(a => a.Name);
         diagram.Subtitle(a => a.No);
-        diagram.Icon("building-2");
+        diagram.Icon(Icon.Building2);
         diagram.Badge(a => a.Type);
         diagram.Accent(a => a.Type);
         diagram.Field(a => a.City);

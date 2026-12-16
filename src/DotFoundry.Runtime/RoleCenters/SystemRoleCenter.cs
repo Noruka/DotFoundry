@@ -14,7 +14,7 @@ public class InstalledExtensionsCue : CueWidget<ExtensionPackage>
 {
     protected override void Build(CueBuilder<ExtensionPackage> cue) => cue
         .Where(p => p.Status, FilterOperator.Equals, PackageStatus.Installed)
-        .Icon("blocks")
+        .Icon(Icon.Blocks)
         .Description("Loaded in this tenant")
         .OpensPage<ExtensionPackageList>();
 }
@@ -24,7 +24,7 @@ public class PendingPackagesCue : CueWidget<ExtensionPackage>
 {
     protected override void Build(CueBuilder<ExtensionPackage> cue) => cue
         .Where(p => p.Status, FilterOperator.In, new object[] { PackageStatus.Uploaded, PackageStatus.Validating })
-        .Icon("clock")
+        .Icon(Icon.Clock)
         .Description("Waiting for validation")
         .OpensPage<ExtensionPackageList>();
 }
@@ -33,7 +33,7 @@ public class PendingPackagesCue : CueWidget<ExtensionPackage>
 public class CompaniesCue : CueWidget<Company>
 {
     protected override void Build(CueBuilder<Company> cue) => cue
-        .Icon("building")
+        .Icon(Icon.Building)
         .Description("In this environment")
         .OpensPage<CompanyList>();
 }
@@ -42,7 +42,7 @@ public class CompaniesCue : CueWidget<Company>
 public class ProfilesCue : CueWidget<Profile>
 {
     protected override void Build(CueBuilder<Profile> cue) => cue
-        .Icon("users")
+        .Icon(Icon.Users)
         .Description("Role centers in use")
         .OpensPage<ProfileList>();
 }
@@ -53,7 +53,7 @@ public class PackagesByStatusChart : ChartWidget<ExtensionPackage>
     protected override void Build(ChartBuilder<ExtensionPackage> chart) => chart
         .GroupBy(p => p.Status)
         .Kind(ChartKind.Donut)
-        .Icon("chart-pie")
+        .Icon(Icon.ChartPie)
         .OpensPage<ExtensionPackageList>();
 }
 
@@ -67,7 +67,7 @@ public class LatestPackagesList : ListWidget<ExtensionPackage>
         list.Column(p => p.Status);
         list.OrderBy(p => p.UploadedAt, descending: true);
         list.Take(5);
-        list.Icon("package").OpensPage<ExtensionPackageList>();
+        list.Icon(Icon.Package).OpensPage<ExtensionPackageList>();
     }
 }
 
@@ -75,13 +75,13 @@ public class LatestPackagesList : ListWidget<ExtensionPackage>
 public class SystemLinks : LinksWidget
 {
     protected override void Build(LinksBuilder links) => links
-        .Icon("settings")
-        .Page<ExtensionPackageList>("Extensions", "package", "Install and manage packages")
-        .Page<CompanyList>("Companies", "building", "The companies of this environment")
-        .Page<ProfileList>("Profiles", "users", "Who opens which role center")
+        .Icon(Icon.Settings)
+        .Page<ExtensionPackageList>("Extensions", Icon.Package, "Install and manage packages")
+        .Page<CompanyList>("Companies", Icon.Building, "The companies of this environment")
+        .Page<ProfileList>("Profiles", Icon.Users, "Who opens which role center")
         .Page<JobQueue.JobQueueEntryList>("Job queue", "clock", "The scheduled jobs of this environment")
         // Environments, organizations and platform operations live in the admin center.
-        .Url("/admin/", "Admin center", "shield", "Environments, organizations, members and platform operations");
+        .Url("/admin/", "Admin center", Icon.Shield, "Environments, organizations, members and platform operations");
 }
 
 /// <summary>The platform administrator's home; its profile is the default if no extension declares another.</summary>

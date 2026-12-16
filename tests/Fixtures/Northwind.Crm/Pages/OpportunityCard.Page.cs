@@ -40,14 +40,14 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
             opportunity.Title = titles[chosen];
     }
 
-    [PageAction("Compact view", Icon = "minimize-2", Visible = nameof(IsFull))]
+    [PageAction("Compact view", Icon = Icon.Minimize2, Visible = nameof(IsFull))]
     public void CompactView() => Compact = true;
 
-    [PageAction("Full view", Icon = "maximize-2", Visible = nameof(IsCompact))]
+    [PageAction("Full view", Icon = Icon.Maximize2, Visible = nameof(IsCompact))]
     public void FullView() => Compact = false;
 
     /// <summary>Moves to another stage picked from a menu in the middle of the action.</summary>
-    [PageAction("Move to stage", Icon = "list-ordered", Permission = "Modify", Enabled = nameof(IsOpen))]
+    [PageAction("Move to stage", Icon = Icon.ListOrdered, Permission = "Modify", Enabled = nameof(IsOpen))]
     public async Task MoveToStage(Opportunity opportunity, ActionContext<Opportunity> context)
     {
         if (await context.StrMenuAsync<OpportunityStage>(T("Choose the new stage"), opportunity.Stage) is { } stage)
@@ -94,7 +94,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
         card.Part<OpportunityActivitiesPart>().Caption("Activities").Link<Activity>(a => a.OpportunityNo, o => o.No).Link<Activity>(a => a.AccountNo, o => o.AccountNo);
     }
 
-    [PageAction("Mark as won", Icon = "trophy", Promoted = true, Permission = "Modify", Enabled = nameof(IsOpen))]
+    [PageAction("Mark as won", Icon = Icon.Trophy, Promoted = true, Permission = "Modify", Enabled = nameof(IsOpen))]
     public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> context, IEventPublisher events)
     {
         // Ask before writing anything: a confirmation is no longer possible after the first write.

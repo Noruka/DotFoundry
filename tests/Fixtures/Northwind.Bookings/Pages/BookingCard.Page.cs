@@ -36,10 +36,10 @@ public class BookingCard : CardPage<Booking>
         card.FactBox<BookingResourceFactBox>().Link<Resource>(r => r.Code, b => b.ResourceCode);
     }
 
-    [PageAction("Check in", Icon = "door-open", Promoted = true, Permission = "Modify")]
+    [PageAction("Check in", Icon = Icon.DoorOpen, Promoted = true, Permission = "Modify")]
     public void CheckIn(Booking booking) => BookingDesk.CheckIn([booking]);
 
-    [PageAction("Complete", Icon = "circle-check", Promoted = true, Permission = "Modify")]
+    [PageAction("Complete", Icon = Icon.CircleCheck, Promoted = true, Permission = "Modify")]
     public void Complete(Booking booking)
     {
         if (booking.Status != BookingStatus.CheckedIn)
@@ -47,7 +47,7 @@ public class BookingCard : CardPage<Booking>
         booking.SetStatus(BookingStatus.Completed);
     }
 
-    [PageAction("Move to next day", Icon = "calendar-arrow-up", Area = ActionArea.Process, Permission = "Modify")]
+    [PageAction("Move to next day", Icon = Icon.CalendarArrowUp, Area = ActionArea.Process, Permission = "Modify")]
     public void NextDay(Booking booking, ActionContext<Booking> context)
     {
         booking.Date = booking.Date.AddDays(1);

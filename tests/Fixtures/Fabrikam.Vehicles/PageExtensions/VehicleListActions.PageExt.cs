@@ -6,7 +6,7 @@ namespace Fabrikam.Vehicles;
 [ExtendsPage(typeof(VehicleList))]
 public class VehicleListActions
 {
-    [PageAction("Add 1,000 km", Icon = "gauge", Promoted = true)]
+    [PageAction("Add 1,000 km", Icon = Icon.Gauge, Promoted = true)]
     public void AddMileage(IQueryable<Vehicle> selected)
     {
         foreach (var vehicle in selected)

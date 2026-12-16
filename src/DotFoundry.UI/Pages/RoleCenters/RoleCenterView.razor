@@ -66,7 +66,7 @@
                             @foreach (var widget in group.OrderBy(w => w.Caption))
                             {
                                 <BbDropdownMenuItem @key="widget.Name" OnClick="() => Add(widget)">
-                                    <Icon><LucideIcon Name="@WidgetHost.IconFor(widget)" Size="16" /></Icon>
+                                    <Icon><AppIcon Name="@WidgetHost.IconFor(widget)" Size="16" /></Icon>
                                     <ChildContent>
                                         <BbTypographySmall Class="flex-1 font-normal">@widget.Caption</BbTypographySmall>
                                         <BbDropdownMenuShortcut>@KindText(widget.Kind)</BbDropdownMenuShortcut>
@@ -167,7 +167,7 @@
                     <Header>
                         <BbDashboardWidgetHeader>
                             <BbItemContent Class="flex-row items-center gap-2">
-                                <LucideIcon Name="@WidgetHost.IconFor(placed.Widget)" Size="16" Class="text-muted-foreground" />
+                                <AppIcon Name="@WidgetHost.IconFor(placed.Widget)" Size="16" Class="text-muted-foreground" />
                                 <BbItemTitle Class="text-sm">@placed.Widget.Caption</BbItemTitle>
                             </BbItemContent>
                         </BbDashboardWidgetHeader>

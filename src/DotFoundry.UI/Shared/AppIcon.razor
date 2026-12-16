@@ -1,0 +1,31 @@
+@*
+    An icon declared by an extension: a built-in one is drawn by Blueprint's LucideIcon; an extension icon
+    (extension:name) is the SVG sanitized when the model was compiled (ExtensionIconReader), with the same size and classes.
+    The one place the UI writes SVG markup itself: Blueprint has no component for an arbitrary icon.
+*@
+@inject IServiceProvider Services
+
+@if (_icon is not null)
+{
+    @((MarkupString)ExtensionIconReader.ToSvg(_icon, Size, Class))
+}
+else if (!string.IsNullOrEmpty(Name))
+{
+    <LucideIcon Name="@Name" Size="@Size" Class="@Class" />
+}
+
+@code {
+    /// <summary>A built-in icon (<c>shopping-cart</c>) or an extension icon (<c>acme.customers:truck-trailer</c>).</summary>
+    [Parameter, EditorRequired] public string? Name { get; set; }
+
+    [Parameter] public int Size { get; set; } = 24;
+
+    [Parameter] public string? Class { get; set; }
+
+    private ExtensionIcon? _icon;
+
+    protected override void OnParametersSet()
+        => _icon = DotFoundry.Pages.Icon.IsExtensionIcon(Name)
+            ? (Services.GetService(typeof(IMetadataModelProvider)) as IMetadataModelProvider)?.Current.FindIcon(Name)
+            : null;
+}

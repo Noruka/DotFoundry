@@ -7,5 +7,5 @@ namespace Northwind.Helpdesk;
 public class NewTicketsCue : CueWidget<Ticket>
 {
     protected override void Build(CueBuilder<Ticket> cue) => cue
-        .Where(t => t.Status, FilterOperator.Equals, TicketStatus.New).Icon("inbox").Description("Waiting for an agent").OpensPage<TicketList>();
+        .Where(t => t.Status, FilterOperator.Equals, TicketStatus.New).Icon(Icon.Inbox).Description("Waiting for an agent").OpensPage<TicketList>();
 }

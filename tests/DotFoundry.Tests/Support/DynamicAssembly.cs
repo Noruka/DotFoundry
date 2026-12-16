@@ -12,8 +12,9 @@ namespace DotFoundry.Tests.Support;
 /// </summary>
 public static class DynamicAssembly
 {
-    public static Assembly Compile(string extensionId, string code, string assemblyName = "Dynamic", IEnumerable<byte[]>? references = null)
-        => Load(CompileBytes(extensionId, code, assemblyName, references: references), assemblyName);
+    public static Assembly Compile(string extensionId, string code, string assemblyName = "Dynamic", IEnumerable<byte[]>? references = null,
+        IReadOnlyDictionary<string, string>? resources = null)
+        => Load(CompileBytes(extensionId, code, assemblyName, references: references, resources: resources), assemblyName);
 
     public static Assembly Load(byte[] image, string assemblyName = "Dynamic")
         => new AssemblyLoadContext(assemblyName, isCollectible: false).LoadFromStream(new MemoryStream(image));
@@ -22,9 +23,10 @@ public static class DynamicAssembly
     /// The assembly as bytes, to put in a test .nupkg package. <paramref name="references"/> are the images of other
     /// dynamic assemblies (another extension this one depends on). With <paramref name="embedPdb"/> the image carries its
     /// symbols, as the template builds them, and the source file is <c>/src/{assemblyName}/Code.cs</c>.
+    /// <paramref name="resources"/> are embedded text resources by logical name (<c>Icons/truck.svg</c>).
     /// </summary>
     public static byte[] CompileBytes(string extensionId, string code, string assemblyName = "Dynamic", bool withExtensionAttribute = true, IEnumerable<byte[]>? references = null,
-        bool embedPdb = false, bool optimize = false)
+        bool embedPdb = false, bool optimize = false, IReadOnlyDictionary<string, string>? resources = null)
     {
         var source = $$"""
             using System;
@@ -54,9 +56,12 @@ public static class DynamicAssembly
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable,
                 optimizationLevel: optimize ? OptimizationLevel.Release : OptimizationLevel.Debug));
         using var stream = new MemoryStream();
+        var manifest = (resources ?? new Dictionary<string, string>())
+            .Select(r => new ResourceDescription(r.Key, () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(r.Value)), isPublic: true))
+            .ToList();
         var result = embedPdb
-            ? compilation.Emit(stream, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.Embedded))
-            : compilation.Emit(stream);
+            ? compilation.Emit(stream, manifestResources: manifest, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.Embedded))
+            : compilation.Emit(stream, manifestResources: manifest);
         if (!result.Success)
             throw new InvalidOperationException(string.Join(Environment.NewLine, result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         return stream.ToArray();

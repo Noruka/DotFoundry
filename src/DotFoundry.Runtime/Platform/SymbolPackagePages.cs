@@ -46,7 +46,7 @@ public class SymbolPackageList : ListPage<SymbolPackage>
         list.OrderBy(p => p.PackageId);
     }
 
-    [PageAction("Feed address", Icon = "link", Promoted = true,
+    [PageAction("Feed address", Icon = Icon.Link, Promoted = true,
         Tooltip = "Shows the address of this environment's NuGet feed and how to use it from an extension project.")]
     public Task FeedAddress(ActionContext<SymbolPackage> context, EnvironmentAccessor session, IConfiguration configuration)
     {

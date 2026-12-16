@@ -66,7 +66,10 @@ contradicts one, say so explicitly.
 - Only Blazor Blueprint components (`Bb*`), used as their documentation says (check the Blueprint docs before using one).
   No custom HTML or CSS apart from the theme: text with `BbTypography*`, lists with `BbItem*`, button bars with
   `BbButtonGroup`; the only bare elements allowed are layout containers (`<div class="flex …">`, `<main>`, `<footer>`).
-  Accepted exceptions: the Z.Blazor.Diagrams stylesheet and the PDF preview `iframe`.
+  Accepted exceptions: the Z.Blazor.Diagrams stylesheet, the PDF preview `iframe` and the inline SVG of extension icons
+  (`Shared/AppIcon`).
+- Icons: in SDK code and pages always a constant (`Icon.Check`, an extension's `ExtensionIcons.X`), never text; in the
+  UI, an icon that comes from metadata is drawn with `AppIcon` (it also draws extension icons), fixed ones with `LucideIcon`.
 - Tailwind utilities are written without prefix; `tools/tailwind` (`npm install` once, `npm run build`) regenerates
   `src/DotFoundry.UI/wwwroot/css/app.css`, which is committed (the Docker image has no Node). `bb:` classes are the
   library's own and are not used in app markup.

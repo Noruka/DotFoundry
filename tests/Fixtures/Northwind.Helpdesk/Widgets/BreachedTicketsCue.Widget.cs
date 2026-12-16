@@ -8,5 +8,5 @@ public class BreachedTicketsCue : CueWidget<Ticket>
 {
     protected override void Build(CueBuilder<Ticket> cue) => cue
         .Where(t => t.Status, Ticket.OpenFilter).Where(t => t.Breached, FilterOperator.IsTrue)
-        .Icon("siren").Description("Past their due time").OpensPage<TicketList>();
+        .Icon(Icon.Siren).Description("Past their due time").OpensPage<TicketList>();
 }

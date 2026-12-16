@@ -567,6 +567,7 @@ Contoso.Sales/
   Enums/CustomerKind.Enum.cs
   ...
   Translations/Contoso.Sales.es.json
+  Icons/loyalty-card.svg
 ```
 
 | Objeto | Tipo base o atributo | Carpeta | Sufijo del archivo |
@@ -592,6 +593,7 @@ Contoso.Sales/
 | Servicio y otro código | La implementación de un servicio o de la interfaz de un enumerado, una clase auxiliar estática | `Services/` | `.Service.cs` |
 | Arranque | `IExtensionStartup` | Raíz del proyecto | `.Startup.cs` |
 | Traducciones | `{Ensamblado}.{idioma}.json` | `Translations/` | `.es.json`, … |
+| Icono | Un archivo SVG (ver [Iconos](#iconos)) | `Icons/` | `.svg` |
 
 El archivo se llama como su clase: `CustomerCard.Page.cs` contiene `CustomerCard`. Reglas que lo acompañan:
 
@@ -604,6 +606,54 @@ El archivo se llama como su clase: `CustomerCard.Page.cs` contiene `CustomerCard
   en `FactBox`, las páginas API en `Api`, los conjuntos de permisos en `Permissions` y los trabajos en `Job`. Una
   extensión de página se llama como la página que extiende más lo que añade (`CustomerCardFleet`).
 - `Extension.cs` se queda en la raíz con `[assembly: Extension]` y cualquier otro atributo de ensamblado.
+
+## Iconos
+
+Todo lo que muestra un icono (una acción, el botón de un informe, un widget y sus enlaces, el nodo de un diagrama, el
+paso de un asistente) recibe el icono como **constante**, nunca como texto libre (16/12/2026):
+
+```csharp
+[PageAction("Post", Icon = Icon.Send, Promoted = true)]
+public void Post(Invoice invoice) { … }
+
+protected override void Build(CueBuilder<Customer> cue) => cue.Count().Icon(Icon.Users);
+```
+
+- **Iconos de serie**: `DotFoundry.Pages.Icon` tiene una constante por cada icono de [Lucide](https://lucide.dev/icons/)
+  que trae la interfaz (unos 1.700): `Icon.ShoppingCart` es `"shopping-cart"`, `Icon.Building2` es `"building-2"`. El
+  editor los autocompleta, e `IconTests` mantiene la clase igual a los iconos de la versión de Blazor Blueprint en uso.
+- **Comprobados al compilar**: el analizador del SDK revisa cada valor que se da a un icono (los parámetros y propiedades
+  marcados con `[IconName]`). Un nombre que no es un icono de serie ni un icono de la extensión o de una que referencia
+  es un error (`DF0480`); un icono válido escrito como texto (`Icon = "check"`) es un aviso (`DF0481`) con una
+  corrección que escribe la constante. Al compilar el modelo la plataforma vuelve a comprobarlo (`DF0480`), lo que
+  cubre también nombres construidos en tiempo de ejecución.
+- En una clase que tiene un miembro propio llamado `Icon`, el nombre resuelve a ese miembro: ahí se escribe
+  `Pages.Icon.Check` (o `DotFoundry.Pages.Icon.Check`).
+
+### Iconos de una extensión
+
+Una extensión añade sus propios iconos como archivos SVG en su carpeta `Icons/`, con el nombre en palabras en minúscula
+unidas por guiones (`Icons/loyalty-card.svg`). El SDK los embebe en el ensamblado y genera la clase `ExtensionIcons` en
+el espacio de nombres raíz del proyecto, con una constante por archivo cuyo valor es `{id de la extensión}:{nombre del archivo}`:
+
+```csharp
+[PageAction("Loyalty", Icon = ExtensionIcons.LoyaltyCard)]   // "contoso.sales:loyalty-card"
+```
+
+Las constantes son públicas, así que una extensión que depende de esta también puede usarlas (`Contoso.Sales.ExtensionIcons.LoyaltyCard`).
+
+- **Dibujo**: se dibujan como Lucide, sobre un `viewBox` de 24×24 con `stroke="currentColor"` y `fill="none"` en la
+  raíz, para que tomen el color del texto y sigan el tema (claro, oscuro, acciones destructivas). Un icono sin colores
+  en su raíz recibe `fill="currentColor"`.
+- **Saneados al compilar el modelo** (al validar e instalar un paquete y al arrancar): solo se conservan los elementos
+  de dibujo `g`, `path`, `circle`, `ellipse`, `line`, `polyline`, `polygon` y `rect`, con sus atributos de geometría y
+  presentación (`d`, `points`, `fill`, `stroke`, `stroke-width`, `transform`, `opacity`…); se descartan scripts,
+  manejadores de eventos, estilos, enlaces, `use`, imágenes, `foreignObject` y cualquier valor que no sea un número, un
+  color o datos de trazado. Un archivo que no es XML, tiene DTD, no es un `<svg>`, pesa más de 64 KB, tiene un nombre
+  inválido o se queda sin nada que dibujar es `DF0482`, y el paquete no se instala.
+- **Dónde se pueden usar**: en todos los sitios que llevan icono salvo el paso de un asistente, cuyo indicador de pasos
+  solo dibuja iconos de serie (`DF0480`).
+- El icono de la instancia del Centro de administración (marca) es siempre un icono de serie.
 
 ## Propiedades de campo
 
@@ -867,7 +917,7 @@ contenido). Un suscriptor de `OnAfterInsert` o `OnAfterModify` va en la transacc
 una petición de la API): puede guardar un archivo y apuntarlo en la fila, y si falla no queda ni la fila ni el archivo.
 
 ```csharp
-[PageAction("Attach summary", Icon = "paperclip", Permission = "Modify")]
+[PageAction("Attach summary", Icon = Icon.Paperclip, Permission = "Modify")]
 public async Task AttachSummary(Ticket ticket, IFileStorage files)
 {
     var text = $"Ticket {ticket.No}: {ticket.Subject}";
@@ -1184,13 +1234,13 @@ public class CustomerList : ListPage<Customer>
 {
     protected override void Build(ListBuilder<Customer> list) { /* columnas */ }
 
-    [PageAction("Block", Icon = "ban", Promoted = true, Confirm = "Block {count} customer(s)?", Destructive = true)]
+    [PageAction("Block", Icon = Icon.Ban, Promoted = true, Confirm = "Block {count} customer(s)?", Destructive = true)]
     public void Block(IQueryable<Customer> selected)            // la selección de la lista
     {
         foreach (var customer in selected) customer.Blocked = true;   // se guarda al terminar
     }
 
-    [PageAction("Customer statistics", Icon = "chart-bar", Area = ActionArea.Reports)]
+    [PageAction("Customer statistics", Icon = Icon.ChartBar, Area = ActionArea.Reports)]
     public void Statistics(ActionContext<Customer> context)      // acción de página
         => context.Message($"{context.Data.Query<Customer>().Count()} customers.");
 
@@ -1263,7 +1313,7 @@ public class RejectOptions : TableEntity
     [MaxLength(50), Field("delegate_to"), UserCode] public string DelegateTo { get; set; } = "";   // lookup de usuarios
 }
 
-[PageAction("Reject", Icon = "x")]
+[PageAction("Reject", Icon = Icon.X)]
 public void Reject(IQueryable<ApprovalStep> selected, RejectOptions options, IDataContext data)
 {
     if (options.Reason.Length == 0) throw new PlatformException(T("Give a reason."));
@@ -1552,14 +1602,14 @@ public class BlockedCustomersCue : CueWidget<Customer>              // indicador
 {
     protected override void Build(CueBuilder<Customer> cue) => cue
         .Where(c => c.Blocked, FilterOperator.IsTrue)               // filtros fijos; van también a la lista que abre
-        .Icon("ban").Description("Need attention")
+        .Icon(Icon.Ban).Description("Need attention")
         .OpensPage<CustomerList>();                                 // por defecto, la primera lista de la tabla
 }
 
 [Caption("Credit limit")]
 public class CreditLimitCue : CueWidget<Customer>
 {
-    protected override void Build(CueBuilder<Customer> cue) => cue.Sum(c => c.CreditLimit).Format("N0").Icon("wallet");
+    protected override void Build(CueBuilder<Customer> cue) => cue.Sum(c => c.CreditLimit).Format("N0").Icon(Icon.Wallet);
 }
 
 [Caption("Customers by kind")]
@@ -2363,7 +2413,7 @@ public class CrmSetupWizard : WizardPage<CrmSetupWizardState>
 {
     protected override void Build(WizardBuilder<CrmSetupWizardState> wizard)
     {
-        wizard.Step("Welcome", s => s.Icon("sparkles").Text("This guide sets up the CRM."));
+        wizard.Step("Welcome", s => s.Icon(Icon.Sparkles).Text("This guide sets up the CRM."));
         wizard.Step("Numbering", s =>
         {
             s.Field(x => x.AccountNos).Help("Series that numbers new accounts.");
@@ -2489,7 +2539,7 @@ public class CustomerNetworkDiagram : DiagramPage<Customer>
         // El nodo
         diagram.Title(c => c.Name);                                   // obligatorio: el texto del nodo
         diagram.Subtitle(c => c.No);                                  // en pequeño bajo el título
-        diagram.Icon("building-2");
+        diagram.Icon(Icon.Building2);
         diagram.Badge(c => c.Status);                                 // insignia en la cabecera, con el [Style] del valor
         diagram.Accent(c => c.Status);                                // franja e icono con el color del [Style] del valor
         diagram.Field(c => c.Kind);                                   // líneas del nodo, siempre de solo lectura

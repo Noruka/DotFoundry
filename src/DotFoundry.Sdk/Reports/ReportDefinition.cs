@@ -188,7 +188,8 @@ public sealed class PageReportAttribute(Type reportType) : Attribute
     /// <summary>A button of its own instead of an entry in the area's menu.</summary>
     public bool Promoted { get; set; }
 
-    /// <summary>Lucide icon; <c>printer</c> by default.</summary>
+    /// <summary>The icon (<see cref="Pages.Icon"/> or an extension icon); <c>Icon.Printer</c> by default.</summary>
+    [Pages.IconName]
     public string? Icon { get; set; }
 
     /// <summary>Button text; by default, the report's caption.</summary>

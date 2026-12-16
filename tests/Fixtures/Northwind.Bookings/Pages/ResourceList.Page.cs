@@ -22,7 +22,7 @@ public class ResourceList : ListPage<Resource>
         list.OrderBy(r => r.Name);
     }
 
-    [PageAction("Free slots today", Icon = "calendar-search", Area = ActionArea.Reports)]
+    [PageAction("Free slots today", Icon = Icon.CalendarSearch, Area = ActionArea.Reports)]
     public void FreeSlots(Resource resource, ActionContext<Resource> context, IAvailability availability, TimeProvider clock)
     {
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);

@@ -26,7 +26,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0008` | `AssemblyWithoutExtension` | Un ensamblado con tablas o páginas sin `[assembly: Extension(...)]` | — |
 | `DF0009` | `TableWithoutKey` | Una tabla sin `[Key]` | — |
 | `DF0010` | `UnsupportedFieldType` | Un campo de un tipo .NET que la plataforma no sabe guardar | — |
-| `DF0011` | `InvalidAction` | Una acción de página con firma, icono o nombre inválidos (no pública, estática, genérica, repetida…) | — |
+| `DF0011` | `InvalidAction` | Una acción de página con firma o nombre inválidos (no pública, estática, genérica, repetida…); un icono desconocido es `DF0480` | — |
 | `DF0012` | `ExtendsUnknownPage` | `[ExtendsPage]` sobre una página que no está instalada | — |
 | `DF0013` | `InvalidRelation` | `[TableRelation]` a una tabla no instalada, a un campo que no es su clave o con tipos distintos | — |
 | `DF0014` | `InvalidFlowField` | `[FlowField]`/`[FlowFilter]` incoherentes (campo origen inexistente, tipo, relación y calculado a la vez…) | — |
@@ -157,8 +157,10 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0440`–`DF0449` | Contenedor por entorno (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0450`–`DF0459` | Depuración en vivo (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0460`–`DF0469` | Categorías de uso propias de las extensiones (16/12/2026): `DF0460` |
+| `DF0470`–`DF0479` | Libre |
+| `DF0480`–`DF0489` | Iconos (16/12/2026): iconos de serie tipados e iconos de extensión; ver abajo |
 | `DF0490`–`DF0499` | Tablas de metadatos (16/12/2026): errores en tiempo de ejecución, abajo; `DF0491`–`DF0499` libres |
-| `DF0470`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0500`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -499,6 +501,16 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0450` | `NotSandbox` | Se pide una sesión de depuración en vivo, o se adjunta un depurador a una, fuera de un entorno sandbox |
 | `DF0451` | `TooManyStops` | Aviso en el registro (y en el depurador): una ejecución no se detuvo porque ya hay `LiveStopsPerEnvironment` o `LiveStopsPerInstance` ejecuciones detenidas |
 | `DF0452` | `AttachRejected` | Un depurador no pudo adjuntarse: entorno incorrecto, sesión desconocida o cerrada, token incorrecto, una sesión que no es en vivo, u otro depurador ya adjunto |
+
+## Iconos (`DF0480`–`DF0489`)
+
+`MetadataErrorCodes` y el analizador del SDK (`IconAnalyzer`, `ExtensionIconsGenerator`); ver [Iconos](extensions.md#iconos).
+
+| Código | Constante | Cuándo salta | Analizador |
+| --- | --- | --- | --- |
+| `DF0480` | `UnknownIcon` | Un icono que no es de serie (`Icon`) ni de la extensión o de una que referencia (`ExtensionIcons`), o un icono de extensión en el paso de un asistente, que solo dibuja iconos de serie | ✓ (valores constantes) |
+| `DF0481` | `IconAsText` | Solo analizador, aviso: un icono válido escrito como texto (`Icon = "check"`) en lugar de su constante; la corrección escribe `Icon.Check` | ✓ |
+| `DF0482` | `InvalidIconFile` | Un archivo `Icons/*.svg` cuyo nombre no son palabras en minúscula unidas por guiones, iconos en un proyecto sin `[assembly: Extension]`, o un archivo que no es un SVG utilizable: no es XML, tiene DTD, la raíz no es `<svg>`, `viewBox` inválido, más de 64 KB o nada que dibujar tras sanearlo | ✓ (nombres de archivo) |
 
 ## Tablas de metadatos (`DF0490`–`DF0499`)
 

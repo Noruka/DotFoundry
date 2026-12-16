@@ -350,7 +350,7 @@ public static partial class MetadataCompiler
                 else if (report.Items.Count == 0 || report.Items[0].Table != page.Table)
                     Fail($"needs {page.Table.ClrType.Name} as the first item of the report's dataset: the row or the selection filters it.");
                 else
-                    placed.Add(new PageReportMetadata(report, attribute.Area, attribute.Promoted, attribute.Icon ?? "printer", attribute.Caption, page.ClrType));
+                    placed.Add(new PageReportMetadata(report, attribute.Area, attribute.Promoted, attribute.Icon ?? Icon.Printer, attribute.Caption, page.ClrType));
             }
             return page with { Reports = placed };
         })];

@@ -130,7 +130,7 @@ public class PlatformQuotaPlanList : ListPage<PlatformQuotaPlan>
         list.OrderBy(p => p.Code);
     }
 
-    [PageAction("Measure usage now", Icon = "gauge", Promoted = true, Tooltip = "Measures the storage of every organization now instead of waiting for the next hourly run.")]
+    [PageAction("Measure usage now", Icon = Icon.Gauge, Promoted = true, Tooltip = "Measures the storage of every organization now instead of waiting for the next hourly run.")]
     public Task Measure(ActionContext<PlatformQuotaPlan> context, QuotaService quotas, IAdminCenterAccess access, CancellationToken cancellationToken)
         => QuotaActions.MeasureAsync(context, quotas, access, cancellationToken);
 }

@@ -21,13 +21,13 @@ public class ItemCard : CardPage<Item>
     }
 
     // An action on the card's row (the card saves its changes first).
-    [PageAction("Toggle blocked", Icon = "ban", Promoted = true)]
+    [PageAction("Toggle blocked", Icon = Icon.Ban, Promoted = true)]
     public void ToggleBlocked(Item item, ActionContext<Item> context)
     {
         item.Blocked = !item.Blocked;
         context.Message(item.Blocked ? T("Item blocked.") : T("Item unblocked."));
     }
 
-    [PageAction("All items", Icon = "rows-3", Area = ActionArea.Navigation)]
+    [PageAction("All items", Icon = Icon.Rows3, Area = ActionArea.Navigation)]
     public void OpenList(ActionContext<Item> context) => context.Open<ItemList>();
 }

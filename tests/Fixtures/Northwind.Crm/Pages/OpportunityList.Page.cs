@@ -54,7 +54,7 @@ public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunit
         list.Start(s => s.Part<AccountStatisticsFactBox>().Caption("Account").Link<Account>(a => a.No, o => o.AccountNo));
     }
 
-    [PageAction("Advance stage", Icon = "chevrons-right", Promoted = true, Permission = "Modify")]
+    [PageAction("Advance stage", Icon = Icon.ChevronsRight, Promoted = true, Permission = "Modify")]
     public void Advance(IQueryable<Opportunity> selected)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -63,14 +63,14 @@ public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunit
                 opportunity.MoveTo(opportunity.Stage + 1, today);
     }
 
-    [PageAction("Mark as won", Icon = "trophy", Group = "Close", Confirm = "Close {count} opportunity(ies) as won?", Permission = "Modify")]
+    [PageAction("Mark as won", Icon = Icon.Trophy, Group = "Close", Confirm = "Close {count} opportunity(ies) as won?", Permission = "Modify")]
     public async Task MarkWon(IQueryable<Opportunity> selected, ActionContext<Opportunity> context, IEventPublisher events)
         => await OpportunityClosing.WinAsync(selected.ToList(), context, events);
 
-    [PageAction("Mark as lost", Icon = "circle-x", Group = "Close", Destructive = true, Permission = "Modify")]
+    [PageAction("Mark as lost", Icon = Icon.CircleX, Group = "Close", Destructive = true, Permission = "Modify")]
     public void MarkLost(IQueryable<Opportunity> selected, LoseOptions options) => OpportunityClosing.Lose(selected.ToList(), options);
 
-    [PageAction("Forecast", Icon = "chart-line", Area = ActionArea.Reports)]
+    [PageAction("Forecast", Icon = Icon.ChartLine, Area = ActionArea.Reports)]
     public void Forecast(ActionContext<Opportunity> context, IPipelineForecast forecast)
     {
         var next = forecast.NextMonths(context.Data.Query<Opportunity>(), 3);

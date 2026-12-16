@@ -36,6 +36,21 @@ public sealed class MetadataModel
         _pagesByName = pages.ToDictionary(p => p.Name, StringComparer.Ordinal);
         _widgetsByName = Widgets.ToDictionary(w => w.Name, StringComparer.Ordinal);
         _roleCentersByName = RoleCenters.ToDictionary(r => r.Name, StringComparer.Ordinal);
+        _extensionsById = extensions.GroupBy(e => e.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private readonly Dictionary<string, ExtensionMetadata> _extensionsById;
+
+    /// <summary>
+    /// An icon of an installed extension, by its full name (<c>acme.customers:truck-trailer</c>); null for a built-in icon
+    /// or one that no installed extension has.
+    /// </summary>
+    public ExtensionIcon? FindIcon(string? name)
+    {
+        if (name is null) return null;
+        var colon = name.IndexOf(':');
+        if (colon <= 0) return null;
+        return _extensionsById.TryGetValue(name[..colon], out var extension) ? extension.Icons.GetValueOrDefault(name[(colon + 1)..]) : null;
     }
 
     private readonly Dictionary<Type, TableMetadata> _tablesByType;
@@ -249,7 +264,11 @@ public sealed record PermissionSetMetadata(
 /// <summary>A class that registers its extension's services.</summary>
 public sealed record StartupMetadata(Type ClrType, ExtensionMetadata Extension);
 
-public sealed record ExtensionMetadata(string Id, string Name, string Schema, Version Version, Assembly Assembly, IReadOnlyList<ExtensionDependency> Dependencies);
+public sealed record ExtensionMetadata(string Id, string Name, string Schema, Version Version, Assembly Assembly, IReadOnlyList<ExtensionDependency> Dependencies)
+{
+    /// <summary>The extension's own icons (<c>Icons/*.svg</c>), sanitized, by file name.</summary>
+    public IReadOnlyDictionary<string, ExtensionIcon> Icons { get; init; } = new Dictionary<string, ExtensionIcon>();
+}
 
 public sealed class TableMetadata
 {

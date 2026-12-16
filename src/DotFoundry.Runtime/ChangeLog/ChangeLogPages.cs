@@ -34,12 +34,12 @@ public class ChangeLogEntryList : ListPage<ChangeLogEntry>
         list.Paging(PagingMode.InfiniteScroll);
     }
 
-    [PageAction("Open record", Icon = "external-link", Promoted = true, Area = ActionArea.Navigation, Enabled = nameof(CanOpen),
+    [PageAction("Open record", Icon = Icon.ExternalLink, Promoted = true, Area = ActionArea.Navigation, Enabled = nameof(CanOpen),
         Tooltip = "Opens the card of the changed record.")]
     public void Open(ChangeLogEntry entry, ActionContext<ChangeLogEntry> context, ChangeLogService changeLog)
         => ChangeLogActions.OpenRecord(entry, context, changeLog.Model);
 
-    [PageAction("Deleted record", Icon = "file-x", Area = ActionArea.Related, Enabled = nameof(IsDeletion),
+    [PageAction("Deleted record", Icon = Icon.FileX, Area = ActionArea.Related, Enabled = nameof(IsDeletion),
         Tooltip = "Shows the values the record had when it was deleted.")]
     public void Deleted(ChangeLogEntry entry, ActionContext<ChangeLogEntry> context, ChangeLogService changeLog)
         => ChangeLogActions.ShowSnapshot(entry, context, changeLog.Model);
@@ -76,12 +76,12 @@ public class ChangeLogEntryCard : CardPage<ChangeLogEntry>
         });
     }
 
-    [PageAction("Open record", Icon = "external-link", Promoted = true, Area = ActionArea.Navigation, Enabled = nameof(CanOpen),
+    [PageAction("Open record", Icon = Icon.ExternalLink, Promoted = true, Area = ActionArea.Navigation, Enabled = nameof(CanOpen),
         Tooltip = "Opens the card of the changed record.")]
     public void Open(ChangeLogEntry entry, ActionContext<ChangeLogEntry> context, ChangeLogService changeLog)
         => ChangeLogActions.OpenRecord(entry, context, changeLog.Model);
 
-    [PageAction("Deleted record", Icon = "file-x", Promoted = true, Area = ActionArea.Related, Enabled = nameof(IsDeletion),
+    [PageAction("Deleted record", Icon = Icon.FileX, Promoted = true, Area = ActionArea.Related, Enabled = nameof(IsDeletion),
         Tooltip = "Shows the values the record had when it was deleted.")]
     public void Deleted(ChangeLogEntry entry, ActionContext<ChangeLogEntry> context, ChangeLogService changeLog)
         => ChangeLogActions.ShowSnapshot(entry, context, changeLog.Model);
@@ -101,7 +101,7 @@ public class ChangeLogSetupCard : SetupPage<ChangeLogSetup>
         });
     }
 
-    [PageAction("Delete old entries", Icon = "trash-2", Promoted = true, Destructive = true,
+    [PageAction("Delete old entries", Icon = Icon.Trash2, Promoted = true, Destructive = true,
         Confirm = "Deletes now the entries older than the retention period. They cannot be recovered.")]
     public async Task DeleteOld(ChangeLogSetup setup, ActionContext<ChangeLogSetup> context, ChangeLogService changeLog, CancellationToken cancellationToken)
     {
@@ -114,7 +114,7 @@ public class ChangeLogSetupCard : SetupPage<ChangeLogSetup>
         context.Message(T("{0} entries deleted.", removed));
     }
 
-    [PageAction("Change Log Entries", Icon = "history", Area = ActionArea.Navigation)]
+    [PageAction("Change Log Entries", Icon = Icon.History, Area = ActionArea.Navigation)]
     public void Entries(ActionContext<ChangeLogSetup> context) => context.Open<ChangeLogEntryList>();
 }
 

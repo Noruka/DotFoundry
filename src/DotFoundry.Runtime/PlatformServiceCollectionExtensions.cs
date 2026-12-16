@@ -134,9 +134,17 @@ public static class PlatformServiceCollectionExtensions
         services.AddTableSource<Platform.PlatformJobQueueEntry, Platform.PlatformBackgroundJobSource>();
         // Queryable metadata: the environment model's tables, fields and pages.
         services.AddScoped<Platform.MetadataInformationService>();
-        services.AddTableSource<Platform.TableInformation, Platform.TableInformationSource>();
-        services.AddTableSource<Platform.FieldInformation, Platform.FieldInformationSource>();
-        services.AddTableSource<Platform.PageInformation, Platform.PageInformationSource>();
+        services.AddTableSource<DotFoundry.Metadata.TableInformation, Platform.TableInformationSource>();
+        services.AddTableSource<DotFoundry.Metadata.FieldInformation, Platform.MetadataTableSource<DotFoundry.Metadata.FieldInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.PageInformation, Platform.MetadataTableSource<DotFoundry.Metadata.PageInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.PageActionInformation, Platform.MetadataTableSource<DotFoundry.Metadata.PageActionInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.EnumInformation, Platform.MetadataTableSource<DotFoundry.Metadata.EnumInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.EnumValueInformation, Platform.MetadataTableSource<DotFoundry.Metadata.EnumValueInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.ReportInformation, Platform.MetadataTableSource<DotFoundry.Metadata.ReportInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.QueryInformation, Platform.MetadataTableSource<DotFoundry.Metadata.QueryInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.PermissionSetInformation, Platform.MetadataTableSource<DotFoundry.Metadata.PermissionSetInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.PermissionInformation, Platform.MetadataTableSource<DotFoundry.Metadata.PermissionInformation>>();
+        services.AddTableSource<DotFoundry.Metadata.ExtensionInformation, Platform.MetadataTableSource<DotFoundry.Metadata.ExtensionInformation>>();
         services.AddScoped<TableService>();
         // Page actions: the authorizer is the permission system's hook; without it, everything is allowed.
         services.TryAddScoped<IPageActionAuthorizer, AllowAllActions>();

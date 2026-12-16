@@ -157,6 +157,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0440`–`DF0449` | Contenedor por entorno (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0450`–`DF0459` | Depuración en vivo (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0460`–`DF0469` | Categorías de uso propias de las extensiones (16/12/2026): `DF0460` |
+| `DF0490`–`DF0499` | Tablas de metadatos (16/12/2026): errores en tiempo de ejecución, abajo; `DF0491`–`DF0499` libres |
 | `DF0470`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
@@ -498,6 +499,14 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | `DF0450` | `NotSandbox` | Se pide una sesión de depuración en vivo, o se adjunta un depurador a una, fuera de un entorno sandbox |
 | `DF0451` | `TooManyStops` | Aviso en el registro (y en el depurador): una ejecución no se detuvo porque ya hay `LiveStopsPerEnvironment` o `LiveStopsPerInstance` ejecuciones detenidas |
 | `DF0452` | `AttachRejected` | Un depurador no pudo adjuntarse: entorno incorrecto, sesión desconocida o cerrada, token incorrecto, una sesión que no es en vivo, u otro depurador ya adjunto |
+
+## Tablas de metadatos (`DF0490`–`DF0499`)
+
+`MetadataErrorCodes` (`src/DotFoundry.Metadata/MetadataErrors.cs`); ver [Tablas de metadatos](extensions.md#tablas-de-metadatos).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0490` | `VirtualTableNotQueryable` | En tiempo de ejecución: `IDataContext.Query<T>()` sobre una tabla virtual que no es de metadatos (sus filas solo vienen de su `TableSource`, a través de su página) |
 
 ## Añadir un código
 

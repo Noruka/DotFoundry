@@ -46,6 +46,7 @@ inglés).
 | `DotFoundry.Http` | HTTP saliente a cualquier host público |
 | `DotFoundry.Globalization` | `T("…")` y catálogos de traducción |
 | `DotFoundry.Linq` | Operadores LINQ asíncronos sobre las consultas de la plataforma |
+| `DotFoundry.Metadata` | El modelo del entorno como tablas de metadatos: tablas, campos, páginas, acciones, enumerados, informes, consultas, conjuntos de permisos y extensiones |
 
 ## Identidad y ciclo de vida de la extensión
 
@@ -160,6 +161,9 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
 - Las consultas ven los cambios aún sin guardar. Los bloqueos (`LockTable`, `QueryLocking`) y confirmar a mitad están en
   [Bloqueos y confirmar a mitad](extensions.md#bloqueos-y-confirmar-a-mitad).
 - Las lecturas y escrituras se comprueban contra los permisos del usuario que actúa.
+- El modelo del entorno (sus tablas, campos, páginas, acciones, enumerados, informes, consultas, conjuntos de permisos y
+  extensiones) se lee igual, desde las tablas de metadatos de `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`.
+  Ver [Tablas de metadatos](extensions.md#tablas-de-metadatos).
 
 ## Páginas
 

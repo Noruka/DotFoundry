@@ -373,7 +373,7 @@ public static partial class MetadataCompiler
     }
 
     private static IEnumerable<Type> TableTypes(Assembly assembly) =>
-        SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(TableEntity).IsAssignableFrom(t) && !typeof(TableExtension).IsAssignableFrom(t) && !typeof(DotFoundry.Queries.QueryRow).IsAssignableFrom(t));
+        SafeTypes(assembly).Concat(assembly.IsDefined(typeof(IncludeSdkTablesAttribute), false) ? SafeTypes(typeof(TableEntity).Assembly) : []).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(TableEntity).IsAssignableFrom(t) && !typeof(TableExtension).IsAssignableFrom(t) && !typeof(DotFoundry.Queries.QueryRow).IsAssignableFrom(t));
 
     private static IEnumerable<Type> TableExtensionTypes(Assembly assembly) =>
         SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(TableExtension).IsAssignableFrom(t));

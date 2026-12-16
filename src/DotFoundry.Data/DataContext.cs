@@ -26,6 +26,11 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         // A query row: a single SQL statement over its tables, untracked.
         if (context.Metadata.FindTable(typeof(TEntity)) is { IsQuery: true } queryTable)
             return _provider.CreateQuery<TEntity>(QueryExpressions.Build(context, queryTable, null).Expression);
+        // A metadata table is computed in memory from the model; any other virtual table is only read through its source.
+        if (context.Metadata.FindTable(typeof(TEntity)) is { IsVirtual: true } virtualTable)
+            return MetadataTables.Rows(context.Metadata, typeof(TEntity)) is { } rows
+                ? rows.Cast<TEntity>().AsQueryable()
+                : throw new PlatformException(T("{0} is a virtual table: its rows come from its page's source and cannot be queried from code.", typeof(TEntity).Name) + $" ({MetadataErrorCodes.VirtualTableNotQueryable})");
         var query = _provider.CreateQuery<TEntity>(context.Set<TEntity>().AsQueryable().Expression);
         // A table locked with LockTable: every read locks for the rest of the transaction.
         return IsLocked(typeof(TEntity)) ? query.ForUpdate() : query;

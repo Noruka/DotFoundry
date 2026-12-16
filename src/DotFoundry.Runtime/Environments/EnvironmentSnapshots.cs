@@ -75,7 +75,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         await TerminateAsync(admin, database, cancellationToken);
         await ExecuteAsync(admin, $"alter database {Quote(database)} rename to {Quote(name)}", cancellationToken);
         await CommentAsync(admin, name, SnapshotKind.Trash, database, null, cancellationToken);
-        if (blobs is not null)
+        if (blobs is { StoredWithEnvironmentDatabase: false })
         {
             await blobs.CopyPrefixAsync(Storage.FileStorage.EnvironmentPrefix(database), Storage.FileStorage.EnvironmentPrefix(name), cancellationToken);
             await blobs.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(database), cancellationToken);
@@ -111,7 +111,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
             {
                 await using (var admin = await OpenAdminAsync(cancellationToken))
                     await ExecuteAsync(admin, $"drop database if exists {Quote(snapshot.Database)} with (force)", cancellationToken);
-                if (blobs is not null && snapshot.Kind == SnapshotKind.Trash)
+                if (blobs is { StoredWithEnvironmentDatabase: false } && snapshot.Kind == SnapshotKind.Trash)
                     await blobs.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(snapshot.Database), cancellationToken);
                 if (snapshot.Kind == SnapshotKind.Trash)
                     await registry.Roles.DropIfUnusedAsync(snapshot.Source, cancellationToken);

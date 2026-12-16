@@ -8,6 +8,11 @@ namespace DotFoundry.Runtime.Storage;
 /// <summary>Where the platform stores file bytes (the <c>Storage</c> configuration section).</summary>
 public enum StorageProvider
 {
+    /// <summary>
+    /// Each environment's own PostgreSQL database (the default): no volume or service to set up, and copies, backups and
+    /// restores of an environment always include its files.
+    /// </summary>
+    Database,
     /// <summary>A server folder (<see cref="StorageOptions.LocalPath"/>): development, tests or a single server with a volume.</summary>
     Local,
     /// <summary>An S3-compatible service (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi...).</summary>
@@ -22,9 +27,12 @@ public sealed class StorageOptions
 {
     public const string Section = "Storage";
 
-    public StorageProvider Provider { get; set; } = StorageProvider.Local;
+    public StorageProvider Provider { get; set; } = StorageProvider.Database;
 
-    /// <summary>Folder of the local provider; a relative path resolves from the process working directory.</summary>
+    /// <summary>
+    /// Folder of the local provider; a relative path resolves from the process working directory. With the database
+    /// provider, files found here at startup (left by the local provider) are moved into their environment's database.
+    /// </summary>
     public string LocalPath { get; set; } = "App_Data/storage";
 
     /// <summary>Maximum size of an uploaded file, in bytes (50 MB by default).</summary>
@@ -66,7 +74,7 @@ public sealed record BlobInfo(string Key, long Size, DateTimeOffset LastModified
 public sealed class StorageException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// The byte store, unaware of environments and tables: keys use <c>/</c>, as in S3. Used by <see cref="FileStorage"/>
+/// The byte store, unaware of tables: keys use <c>/</c>, as in S3. Used by <see cref="FileStorage"/>
 /// (a session's files), provisioning (copying or emptying an environment's prefix) and the cleanup.
 /// </summary>
 public interface IBlobStore
@@ -91,6 +99,12 @@ public interface IBlobStore
     /// <paramref name="inline"/>, the browser displays it instead of downloading it (only requested for previewable files).
     /// </summary>
     Uri? DownloadUri(string key, string fileName, string contentType, bool inline = false);
+
+    /// <summary>
+    /// Whether the objects of an environment live inside its database (<see cref="DatabaseBlobStore"/>): copying,
+    /// renaming or dropping the database already copies, moves or deletes them, so the environment prefix is not handled separately.
+    /// </summary>
+    bool StoredWithEnvironmentDatabase => false;
 }
 
 /// <summary>Objects in a server folder: the key is the relative path.</summary>

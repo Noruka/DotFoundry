@@ -122,7 +122,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     }
 
     /// <summary>What every store must satisfy.</summary>
-    private static async Task BlobStoreContract(IBlobStore store)
+    internal static async Task BlobStoreContract(IBlobStore store)
     {
         await store.PutAsync("env/a/files/one", new MemoryStream("one"u8.ToArray()), 3, "text/plain");
         await store.PutAsync("env/a/files/two", new MemoryStream("two"u8.ToArray()), 3, "text/plain");
@@ -142,7 +142,8 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal(2, await store.DeletePrefixAsync("env/c/"));
         Assert.Empty(await store.ListAsync("env/c/").ToListAsync());
         Assert.Single(await store.ListAsync("env/ab/").ToListAsync());
-        await store.DeletePrefixAsync("env/");
+        await store.DeletePrefixAsync("env/a/");
+        await store.DeletePrefixAsync("env/ab/");
     }
 
     [Theory]

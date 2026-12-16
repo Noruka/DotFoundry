@@ -101,27 +101,32 @@ from inside the container (`-U dotfoundry`). If the move fails, the host still s
 - Every response carries the security headers (content policy, `X-Content-Type-Options`, `Referrer-Policy`...; see `docs/security.md`, "Security headers"). If the proxy adds its own, make sure they do not duplicate them with different values.
 - The instance is **a single replica**: per-IP limits, job locks and the gallery cache live in the process. Do not scale the `web` service to several replicas (see `docs/security.md`, "Single-instance limits").
 - The whole application requires a session (`/account/login`); the Hangfire dashboard (`/jobs`, "Open dashboard" in "Platform background jobs") also requires the `Administrator` role and outside development it is read-only (queues and jobs are visible, they cannot be requeued or deleted). Previously it only accepted local requests, and behind Coolify's proxy none is: it returned 401 and the tab stayed blank.
-- Background reports run on the same Hangfire server (queue `reports`) and store their file in the platform storage (disk or S3, like attachments). The PDF font (Inter) is inside the `DotFoundry.Reporting` assembly: the image needs no installed fonts. There are no new variables.
+- Background reports run on the same Hangfire server (queue `reports`) and store their file in the platform storage (database, disk or S3, like attachments). The PDF font (Inter) is inside the `DotFoundry.Reporting` assembly: the image needs no installed fonts. There are no new variables.
 - Security data (users, roles, permission sets, OpenIddict clients) goes in the `dotfoundry_security` schema of the same database; its migrations are applied automatically on startup.
 
 ## Backups
 
 - **PostgreSQL**: schedule a `pg_dump` (or `pg_dumpall`, which includes all environment databases), for example with
-  Coolify's database backups, and store it off the server. Along with it, the `dotfoundry-files` volume (if files are
-  on disk) and `dotfoundry-keys` (without the keys, `[Secret]` fields and gallery secrets cannot be decrypted).
+  Coolify's database backups, and store it off the server (with the default file store it includes the files). Along
+  with it, the `dotfoundry-files` volume (only with `Storage__Provider=Local`) and `dotfoundry-keys` (without the keys, `[Secret]` fields and gallery secrets cannot be decrypted).
 - **Environment recycle bin**: deleting an environment does not delete its database; it renames it as recycle bin and
   keeps it for `DotFoundry__SnapshotRetentionDays` days (7). See `docs/environments.md`, "Recycle bin and backups".
 - **Before updating an extension in production** the platform copies the environment's database (same retention). The
   copy takes as much space as the database: leave room on the PostgreSQL disk.
 
-## Files: local disk or S3
+## Files: database, local disk or S3
 
-Attachments and `[Media]` fields (see [extensions.md](extensions.md#files-attachments-and-media-fields)) store their
-bytes outside PostgreSQL, in a single store for the whole platform with a prefix per environment
-(`env/<environment database>/files/<id>`):
+Attachments and `[Media]` fields (see [extensions.md](extensions.md#files-attachments-and-media-fields)) keep a row in
+`dotfoundry.stored_file` (name, type, size, hash) and store their bytes in the store chosen with `Storage__Provider`.
+Each object's key carries the environment prefix (`env/<environment database>/files/<id>`):
 
-- **Local** (default): the container's `/app/files` folder, in the `dotfoundry-files` volume. Good for a single server;
-  the volume must be included in backups along with `dotfoundry-postgres`.
+- **Database** (default): the bytes go into the environment's own PostgreSQL database, in `dotfoundry.storage_object`
+  and `dotfoundry.storage_chunk` (pieces of 1 MB, so no file is ever held whole in memory). Nothing else to set up or
+  back up: a database backup includes the files, and copying, backing up, sending to the recycle bin or restoring an
+  environment carries its files with it. The files count towards the size of the database (and of its backups and
+  copies), so leave room on the PostgreSQL disk.
+- **Local**: the container's `/app/files` folder, in the `dotfoundry-files` volume. The volume must be included in
+  backups along with `dotfoundry-postgres`.
 - **S3**: any compatible service (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi). In Coolify:
   `Storage__Provider=S3`, `Storage__S3__ServiceUrl` (for example `https://s3.eu-west-1.amazonaws.com` or the public URL
   of a MinIO created as another Coolify resource), `Storage__S3__Bucket` (already created), `Storage__S3__AccessKey` and
@@ -129,10 +134,17 @@ bytes outside PostgreSQL, in a single store for the whole platform with a prefix
   so the service URL must be reachable from outside; if it is only reachable from the internal network (a MinIO in the
   same compose without a domain), set `Storage__S3__PresignedDownloads=false` and the application will send the content.
 
-Copying an environment from the *Environments* page also copies its prefix (on S3, with `CopyObject` in the service itself) and deleting it
-empties it. A daily cleanup (Hangfire recurring job `dotfoundry:storage-cleanup`, 03:00 UTC) deletes objects without a row and
-files no row references anymore. Switching from `Local` to `S3` does not move existing files: you have to copy them to
-the bucket with the same key (for example with `mc mirror /app/files <alias>/<bucket>`).
+With `Local` or `S3`, copying an environment from the *Environments* page also copies its prefix (on S3, with
+`CopyObject` in the service itself) and deleting it moves the prefix to the recycle bin. A daily cleanup (Hangfire
+recurring job `dotfoundry:storage-cleanup`, 03:00 UTC) deletes, with any provider, objects without a row and files no
+row references anymore.
+
+**Changing the provider.** Switching from `Local` to `Database` needs no manual step: at startup, files found in
+`Storage__LocalPath` (`/app/files`) under a loaded environment's prefix are moved into that environment's database and
+deleted from the folder (files of environments that are not loaded stay there; the move is retried on every start).
+Once the folder is empty the `dotfoundry-files` volume can be removed. Switching from `S3`, or from `Local` to `S3`,
+does not move existing files: copy them with the same key (for example with `mc mirror`) before changing the variable.
+An installation that set `Storage__Provider=Local` explicitly keeps it until the variable is changed or removed.
 
 ## Environments in their own container on Coolify
 

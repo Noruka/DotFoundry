@@ -303,7 +303,7 @@ Esquema `dotfoundry` de cada entorno (extensión de sistema `dotfoundry.system`)
 | `job_queue_parameter` | No | Parámetros de cada entrada (clave entrada + nombre, texto; borrado en cascada con ella) |
 | `job_queue_log_entry` | No | Registro de la cola: una línea por ejecución (`entry_no` autoincremental) con intento, estado, inicio, fin, usuario y error; sin clave foránea a la entrada, solo lo escribe la plataforma |
 | `job_queue_category` | No | Categorías de la cola: dos entradas de la misma nunca corren a la vez |
-| `stored_file` | Sí | Archivos del almacenamiento: nombre, tipo, tamaño, SHA-256 y de qué son (adjunto: `table_name` + `record_id`; campo `[Media]`: `table_name` + `field_name`). Los bytes van fuera de PostgreSQL, en `env/<base de datos>/files/<id>` del almacén ([runtime](runtime.md#archivos)) |
+| `stored_file` | Sí | Archivos del almacenamiento: nombre, tipo, tamaño, SHA-256 y de qué son (adjunto: `table_name` + `record_id`; campo `[Media]`: `table_name` + `field_name`). Los bytes van al almacén bajo `env/<base de datos>/files/<id>`: por defecto `storage_object` y `storage_chunk` del mismo esquema; con `Local` o `S3`, fuera de PostgreSQL ([runtime](runtime.md#archivos)) |
 
 Las tablas que cambian a cada momento llevan `[NoChangeLog]` y no pasan por el registro de cambios: `extension_package`,
 `installed_extension`, `upgrade_tag`, `role_center_layout`, `environment_user`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,

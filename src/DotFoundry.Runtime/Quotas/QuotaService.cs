@@ -15,7 +15,8 @@ namespace DotFoundry.Runtime.Quotas;
 /// each organization's storage that turns its environments read-only after the grace period. Without
 /// <c>DotFoundry:Quotas:Enabled</c> every check passes.
 /// </summary>
-public sealed class QuotaService(EnvironmentRegistry registry, EntityHooksInterceptor interceptor, QuotaState state, TimeProvider time, ILogger<QuotaService> logger)
+public sealed class QuotaService(EnvironmentRegistry registry, EntityHooksInterceptor interceptor, QuotaState state, TimeProvider time, ILogger<QuotaService> logger,
+    Storage.IBlobStore? blobs = null)
 {
     public const string RecurringJobId = "dotfoundry:quota-usage";
 
@@ -108,6 +109,9 @@ public sealed class QuotaService(EnvironmentRegistry registry, EntityHooksInterc
                     size.Parameters.AddWithValue("name", environment.DatabaseName);
                     var database = Convert.ToInt64(await size.ExecuteScalarAsync(cancellationToken) ?? 0L);
                     var files = await FileBytesAsync(environment.DatabaseName, cancellationToken);
+                    // With the database store the files are part of the database size: counted once, as files.
+                    if (blobs is { StoredWithEnvironmentDatabase: true })
+                        database = Math.Max(0, database - files);
                     var current = usage.GetValueOrDefault(environment.CustomerCode);
                     usage[environment.CustomerCode] = (current.Database + database, current.Files + files);
                 }

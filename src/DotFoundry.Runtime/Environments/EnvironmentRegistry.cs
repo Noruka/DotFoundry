@@ -252,6 +252,14 @@ public sealed class EnvironmentRegistry : IDisposable
     }
 
     /// <summary>
+    /// The connection the database file store uses for <paramref name="databaseName"/>: the loaded environment's own (its
+    /// role), or the platform's for a database no environment has loaded (one being copied or restored).
+    /// </summary>
+    public string StorageConnectionStringFor(string databaseName)
+        => _environments.Values.FirstOrDefault(e => string.Equals(e.DatabaseName, databaseName, StringComparison.Ordinal))?.ConnectionString
+            ?? ConnectionStringFor(databaseName);
+
+    /// <summary>
     /// An environment's connection: the control plane's pointing to another database on the same server. Each environment has
     /// its own connection pool; without a size in the connection string, at most
     /// <see cref="PlatformOptions.EnvironmentMaxPoolSize"/> (with Npgsql's default of 100, two busy environments already

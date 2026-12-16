@@ -26,7 +26,8 @@ Each organization gets a plan on its card (*Plan and usage*, `dotfoundry_control
 
 The `dotfoundry:quota-usage` job (queue `environments`, every `MeasureEveryMinutes`, hourly by default) measures each
 environment's database (`pg_database_size`) and its stored files (`stored_file.size`), adds them up per organization and
-records them on its quota row. The organization card shows the usage and the limit; *Measure usage now* on the Plans page
+records them on its quota row. With the default file store the files are inside the database, so they are subtracted
+from the database size and counted only as files. The organization card shows the usage and the limit; *Measure usage now* on the Plans page
 runs it at once.
 
 Over the limit, the organization gets a grace period (`GraceDays`, 7 days) and then becomes **read-only**:

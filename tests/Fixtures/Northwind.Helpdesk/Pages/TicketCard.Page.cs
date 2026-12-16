@@ -48,17 +48,17 @@ public class TicketCard : CardPage<Ticket>
         card.Attachments();
     }
 
-    [PageAction("Assign to me", Icon = "user-check", Promoted = true, Permission = "Modify")]
+    [PageAction("Assign to me", Icon = Icon.UserCheck, Promoted = true, Permission = "Modify")]
     public void AssignToMe(Ticket ticket, ActionContext<Ticket> context) => TicketWork.Assign(new[] { ticket }.AsQueryable(), context);
 
-    [PageAction("Resolve", Icon = "circle-check", Promoted = true, Permission = "Modify")]
+    [PageAction("Resolve", Icon = Icon.CircleCheck, Promoted = true, Permission = "Modify")]
     public async Task Resolve(Ticket ticket, ActionContext<Ticket> context, IEventPublisher events, TimeProvider clock)
         => await TicketWork.ResolveAsync([ticket], context, events, clock);
 
-    [PageAction("Reopen", Icon = "rotate-ccw", Permission = "Modify")]
+    [PageAction("Reopen", Icon = Icon.RotateCcw, Permission = "Modify")]
     public void Reopen(Ticket ticket, TimeProvider clock) => ticket.SetStatus(TicketStatus.Open, clock.GetUtcNow());
 
-    [PageAction("Account", Icon = "building-2", Area = ActionArea.Related)]
+    [PageAction("Account", Icon = Icon.Building2, Area = ActionArea.Related)]
     public void OpenAccount(Ticket ticket, ActionContext<Ticket> context)
     {
         var account = context.Data.Query<Account>().First(a => a.No == ticket.AccountNo);

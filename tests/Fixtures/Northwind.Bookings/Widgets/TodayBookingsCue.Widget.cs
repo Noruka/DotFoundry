@@ -8,5 +8,5 @@ public class TodayBookingsCue : CueWidget<Booking>
 {
     protected override void Build(CueBuilder<Booking> cue) => cue
         .Where(b => b.Date, "t").Where(b => b.Status, Booking.ActiveFilter)
-        .Icon("calendar-days").Description("Bookings today").OpensPage<BookingList>();
+        .Icon(Icon.CalendarDays).Description("Bookings today").OpensPage<BookingList>();
 }

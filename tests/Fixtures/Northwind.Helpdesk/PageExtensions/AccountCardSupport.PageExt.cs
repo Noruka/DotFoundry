@@ -21,6 +21,6 @@ public class AccountCardSupport : PageExtension<Account>
         page.AddBefore("AccountContactsPart", c => c.Part<AccountTicketsPart>().Caption("Tickets").Link<Ticket>(t => t.AccountNo, a => a.No));
     }
 
-    [PageAction("New ticket", Icon = "life-buoy", Area = ActionArea.Process, Permission = "northwind_helpdesk.ticket:Insert")]
+    [PageAction("New ticket", Icon = Icon.LifeBuoy, Area = ActionArea.Process, Permission = "northwind_helpdesk.ticket:Insert")]
     public void NewTicket(Account account, ActionContext<Account> context) => context.Open<TicketCard>();
 }

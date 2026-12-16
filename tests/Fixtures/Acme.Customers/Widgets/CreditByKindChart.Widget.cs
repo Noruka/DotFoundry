@@ -11,6 +11,6 @@ public class CreditByKindChart : ChartWidget<Customer>
         .Sum(c => c.CreditLimit)
         .Format("N0")
         .Kind(ChartKind.HorizontalBar)
-        .Icon("chart-bar")
+        .Icon(Icon.ChartBar)
         .OpensPage<CustomerList>();
 }

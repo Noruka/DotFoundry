@@ -90,8 +90,9 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             """);
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors;
         Assert.Equal(4, errors.Count);
-        Assert.All(errors, e => Assert.Equal(MetadataErrorCodes.InvalidAction, e.Code));
+        Assert.Equal(3, errors.Count(e => e.Code == MetadataErrorCodes.InvalidAction));
         Assert.Contains(errors, e => e.Message.Contains("Int32"));
+        Assert.Contains(errors, e => e.Code == MetadataErrorCodes.UnknownIcon && e.Message.Contains("Not An Icon"));
     }
 
     [Fact]

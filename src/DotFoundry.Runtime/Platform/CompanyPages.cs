@@ -26,10 +26,10 @@ public class CompanyList : ListPage<Company>
         list.RefreshWhile(c => c.Status == CompanyStatus.Copying);
     }
 
-    [PageAction("Open", Icon = "log-in", Promoted = true, Permission = "Read", Tooltip = "Work in this company.", Enabled = nameof(IsActive))]
+    [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Tooltip = "Work in this company.", Enabled = nameof(IsActive))]
     public void Open(Company company, ActionContext<Company> context) => CompanyActions.Open(company, context);
 
-    [PageAction("Copy", Icon = "copy", Promoted = true, Tooltip = "Create a new company with all the data of this one.", Enabled = nameof(IsActive))]
+    [PageAction("Copy", Icon = Icon.Copy, Promoted = true, Tooltip = "Create a new company with all the data of this one.", Enabled = nameof(IsActive))]
     public Task Copy(Company company, CopyCompanyOptions options, CompanyCopier copier, ActionContext<Company> context) => CompanyActions.CopyAsync(company, options, copier, context);
 
     public bool IsActive(Company company) => CompanyActions.IsActive(company);
@@ -49,10 +49,10 @@ public class CompanyCard : CardPage<Company>
         });
     }
 
-    [PageAction("Open", Icon = "log-in", Promoted = true, Permission = "Read", Tooltip = "Work in this company.", Enabled = nameof(IsActive))]
+    [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Tooltip = "Work in this company.", Enabled = nameof(IsActive))]
     public void Open(Company company, ActionContext<Company> context) => CompanyActions.Open(company, context);
 
-    [PageAction("Copy", Icon = "copy", Promoted = true, Tooltip = "Create a new company with all the data of this one.", Enabled = nameof(IsActive))]
+    [PageAction("Copy", Icon = Icon.Copy, Promoted = true, Tooltip = "Create a new company with all the data of this one.", Enabled = nameof(IsActive))]
     public Task Copy(Company company, CopyCompanyOptions options, CompanyCopier copier, ActionContext<Company> context) => CompanyActions.CopyAsync(company, options, copier, context);
 
     public bool IsActive(Company company) => CompanyActions.IsActive(company);

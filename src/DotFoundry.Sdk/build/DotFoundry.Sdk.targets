@@ -12,4 +12,22 @@
     <EmbeddedResource Remove="Translations\**\*.json" />
     <EmbeddedResource Include="Translations\**\*.json" LogicalName="Translations/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
+
+  <!--
+    Icons: the project's Icons/*.svg files are embedded with the logical name Icons/{file}, where the platform reads,
+    checks and sanitizes them when it compiles the model, and passed to the SDK's source generator, which writes the
+    ExtensionIcons class with one constant per file in the project's root namespace. DotFoundryEmbedIcons=false turns
+    it off.
+  -->
+  <ItemGroup Condition="'$(DotFoundryEmbedIcons)' != 'false'">
+    <None Remove="Icons\**\*.svg" />
+    <Content Remove="Icons\**\*.svg" />
+    <EmbeddedResource Remove="Icons\**\*.svg" />
+    <EmbeddedResource Include="Icons\*.svg" LogicalName="Icons/%(Filename)%(Extension)" WithCulture="false" />
+    <AdditionalFiles Include="Icons\*.svg" DotFoundryIcon="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="DotFoundryIcon" />
+  </ItemGroup>
 </Project>

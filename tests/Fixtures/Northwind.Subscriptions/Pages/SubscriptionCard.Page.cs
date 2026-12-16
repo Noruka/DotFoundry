@@ -40,7 +40,7 @@ public class SubscriptionCard : CardPage<Subscription>
         card.FactBox<SubscriptionBillingFactBox>();
     }
 
-    [PageAction("Bill now", Icon = "receipt", Promoted = true, Permission = "northwind_subscriptions.subscription_invoice:Insert")]
+    [PageAction("Bill now", Icon = Icon.Receipt, Promoted = true, Permission = "northwind_subscriptions.subscription_invoice:Insert")]
     public void BillNow(Subscription subscription, ActionContext<Subscription> context, IBillingEngine billing, TimeProvider clock)
     {
         var plan = context.Data.Query<Plan>().First(p => p.Code == subscription.PlanCode);

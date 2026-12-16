@@ -10,6 +10,6 @@ public class CustomersByKindChart : ChartWidget<Customer>
         .GroupBy(c => c.Kind)
         .Count()
         .Kind(ChartKind.Donut)
-        .Icon("chart-pie")
+        .Icon(Icon.ChartPie)
         .OpensPage<CustomerList>();
 }

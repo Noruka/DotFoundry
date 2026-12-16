@@ -27,3 +27,6 @@ DF0281 | DotFoundry | Error | [NoChangeLog] where it does nothing
 DF0290 | DotFoundry | Error | Invalid extension dependency
 DF0192 | DotFoundry | Warning | CommitAsync while records are being saved
 DF0193 | DotFoundry | Warning | ForUpdate on an aggregate
+DF0480 | DotFoundry | Error | Unknown icon
+DF0481 | DotFoundry | Warning | Icon written as text
+DF0482 | DotFoundry | Error | Invalid icon file

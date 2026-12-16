@@ -27,7 +27,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0008` | `AssemblyWithoutExtension` | An assembly with tables or pages but without `[assembly: Extension(...)]` | — |
 | `DF0009` | `TableWithoutKey` | A table without `[Key]` | — |
 | `DF0010` | `UnsupportedFieldType` | A field of a .NET type the platform does not know how to store | — |
-| `DF0011` | `InvalidAction` | A page action with an invalid signature, icon or name (not public, static, generic, duplicated...) | — |
+| `DF0011` | `InvalidAction` | A page action with an invalid signature or name (not public, static, generic, duplicated...); an unknown icon is `DF0480` | — |
 | `DF0012` | `ExtendsUnknownPage` | `[ExtendsPage]` on a page that is not installed | — |
 | `DF0013` | `InvalidRelation` | `[TableRelation]` to a table that is not installed, to a field that is not its key, or with different types | — |
 | `DF0014` | `InvalidFlowField` | Inconsistent `[FlowField]`/`[FlowFilter]` (missing source field, type, relation and calculated at the same time...) | — |
@@ -158,8 +158,10 @@ Each development takes the next free range of ten:
 | `DF0440`–`DF0449` | Container per environment (2026-12-08): runtime errors, below |
 | `DF0450`–`DF0459` | Live debugging (2026-12-08): runtime errors, below |
 | `DF0460`–`DF0469` | Extension usage categories (2026-12-16): `DF0460` |
+| `DF0470`–`DF0479` | Free |
+| `DF0480`–`DF0489` | Icons (2026-12-16): typed built-in icons and extension icons; see below |
 | `DF0490`–`DF0499` | Metadata tables (2026-12-16): runtime errors, below; `DF0491`–`DF0499` free |
-| `DF0470`– | Free: the next development that needs codes |
+| `DF0500`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -500,6 +502,16 @@ same allow-list, while writing the extension.
 | `DF0450` | `NotSandbox` | A live debug session asked for, or a debugger attaching to one, outside a sandbox environment |
 | `DF0451` | `TooManyStops` | Logged warning (and shown in the debugger): an execution did not stop because `LiveStopsPerEnvironment` or `LiveStopsPerInstance` executions are already stopped |
 | `DF0452` | `AttachRejected` | A debugger could not attach: wrong environment, unknown or closed session, wrong token, a session that is not live, or another debugger already attached |
+
+## Icons (`DF0480`–`DF0489`)
+
+`MetadataErrorCodes` and the SDK analyzer (`IconAnalyzer`, `ExtensionIconsGenerator`); see [Icons](extensions.md#icons).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0480` | `UnknownIcon` | An icon that is neither a built-in icon (`Icon`) nor an icon of the extension or of one it references (`ExtensionIcons`), or an extension icon on a wizard step, which only draws built-in icons | ✓ (constant values) |
+| `DF0481` | `IconAsText` | Analyzer only, warning: a valid icon written as text (`Icon = "check"`) instead of its constant; the fix writes `Icon.Check` | ✓ |
+| `DF0482` | `InvalidIconFile` | An `Icons/*.svg` file whose name is not lowercase words joined by hyphens, icons in a project without `[assembly: Extension]`, or a file that is not usable SVG: not XML, a DTD, a root that is not `<svg>`, an invalid `viewBox`, larger than 64 KB or with nothing left to draw once sanitized | ✓ (file names) |
 
 ## Metadata tables (`DF0490`–`DF0499`)
 

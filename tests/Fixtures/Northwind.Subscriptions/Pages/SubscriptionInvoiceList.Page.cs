@@ -25,7 +25,7 @@ public class SubscriptionInvoiceList : ListPage<SubscriptionInvoice>
         list.OrderBy(i => i.No, descending: true);
     }
 
-    [PageAction("Mark as paid", Icon = "banknote", Promoted = true, Permission = "Modify")]
+    [PageAction("Mark as paid", Icon = Icon.Banknote, Promoted = true, Permission = "Modify")]
     public void MarkPaid(IQueryable<SubscriptionInvoice> selected, ActionContext<SubscriptionInvoice> context)
     {
         var subscriptions = new HashSet<int>();
@@ -40,7 +40,7 @@ public class SubscriptionInvoiceList : ListPage<SubscriptionInvoice>
                 subscription.Status = SubscriptionStatus.Active;
     }
 
-    [PageAction("Void", Icon = "ban", Confirm = "Void {count} invoice(s)?", Destructive = true, Permission = "Modify")]
+    [PageAction("Void", Icon = Icon.Ban, Confirm = "Void {count} invoice(s)?", Destructive = true, Permission = "Modify")]
     public void Void(IQueryable<SubscriptionInvoice> selected)
     {
         foreach (var invoice in selected)

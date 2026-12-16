@@ -1,3 +1,4 @@
+using DotFoundry.Pages;
 namespace DotFoundry.Runtime.Branding;
 
 /// <summary>
@@ -17,7 +18,7 @@ public sealed class BrandingOptions
     public string? Subtitle { get; set; }
 
     /// <summary>The DotFoundry Lucide icon.</summary>
-    public const string DefaultIcon = "anvil";
+    public const string DefaultIcon = DotFoundry.Pages.Icon.Anvil;
 
     /// <summary>
     /// Lucide icon (a <c>LucideIcon</c> name) on the theme's primary color; also draws <c>/favicon.svg</c>.

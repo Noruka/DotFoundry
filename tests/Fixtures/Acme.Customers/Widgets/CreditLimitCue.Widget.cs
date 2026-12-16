@@ -9,7 +9,7 @@ public class CreditLimitCue : CueWidget<Customer>
     protected override void Build(CueBuilder<Customer> cue) => cue
         .Sum(c => c.CreditLimit)
         .Format("N0")
-        .Icon("wallet")
+        .Icon(Icon.Wallet)
         .Description("Total granted")
         .OpensPage<CustomerList>();
 }

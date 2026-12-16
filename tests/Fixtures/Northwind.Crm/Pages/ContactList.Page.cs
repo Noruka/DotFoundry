@@ -21,7 +21,7 @@ public class ContactList : ListPage<Contact>
     }
 
     /// <summary>Opts the selected contacts out of marketing communications (GDPR).</summary>
-    [PageAction("Opt out", Icon = "mail-x", Confirm = "Stop marketing e-mails to {count} contact(s)?", Group = "Privacy")]
+    [PageAction("Opt out", Icon = Icon.MailX, Confirm = "Stop marketing e-mails to {count} contact(s)?", Group = "Privacy")]
     public void OptOut(IQueryable<Contact> selected)
     {
         foreach (var contact in selected) contact.OptedOut = true;

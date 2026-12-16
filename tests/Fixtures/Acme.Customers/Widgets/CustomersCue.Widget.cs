@@ -7,7 +7,7 @@ namespace Acme.Customers;
 public class CustomersCue : CueWidget<Customer>
 {
     protected override void Build(CueBuilder<Customer> cue) => cue
-        .Icon("users")
+        .Icon(Icon.Users)
         .Description("All customers")
         .OpensPage<CustomerList>();
 }

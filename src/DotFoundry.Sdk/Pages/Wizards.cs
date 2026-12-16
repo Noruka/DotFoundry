@@ -139,8 +139,8 @@ public sealed class WizardStepBuilder<TState> where TState : TableEntity
     /// <summary>A line under the step's title in the indicator.</summary>
     public WizardStepBuilder<TState> Description(string text) { _description = text; return this; }
 
-    /// <summary>Lucide icon of the step in the indicator (<c>"settings"</c>).</summary>
-    public WizardStepBuilder<TState> Icon(string name) { _icon = name; return this; }
+    /// <summary>Icon of the step in the indicator (<c>Icon.Settings</c>, see <see cref="Pages.Icon"/>).</summary>
+    public WizardStepBuilder<TState> Icon([IconName] string name) { _icon = name; return this; }
 
     /// <summary>A paragraph of text (translated like the page's other texts).</summary>
     public WizardStepBuilder<TState> Text(string text) { _texts.Add(text); return this; }

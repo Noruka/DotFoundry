@@ -563,6 +563,7 @@ Contoso.Sales/
   Enums/CustomerKind.Enum.cs
   ...
   Translations/Contoso.Sales.es.json
+  Icons/loyalty-card.svg
 ```
 
 | Object | Base type or attribute | Folder | File suffix |
@@ -588,6 +589,7 @@ Contoso.Sales/
 | Service and other code | A service implementation, an implementation of an enum interface, a static helper | `Services/` | `.Service.cs` |
 | Startup | `IExtensionStartup` | Project root | `.Startup.cs` |
 | Translations | `{Assembly}.{language}.json` | `Translations/` | `.es.json`, … |
+| Icon | An SVG file (see [Icons](#icons)) | `Icons/` | `.svg` |
 
 The file is named after its class: `CustomerCard.Page.cs` holds `CustomerCard`. Rules that go with it:
 
@@ -599,6 +601,54 @@ The file is named after its class: `CustomerCard.Page.cs` holds `CustomerCard`. 
   in `Api`, permission sets in `Permissions`, jobs in `Job`. A page extension is named after the page it extends plus
   what it adds (`CustomerCardFleet`).
 - `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute.
+
+## Icons
+
+Every place that shows an icon (an action, a report button, a widget and its links, a diagram node, a wizard step)
+takes the icon as a **constant**, never as free text (2026-12-16):
+
+```csharp
+[PageAction("Post", Icon = Icon.Send, Promoted = true)]
+public void Post(Invoice invoice) { … }
+
+protected override void Build(CueBuilder<Customer> cue) => cue.Count().Icon(Icon.Users);
+```
+
+- **Built-in icons**: `DotFoundry.Pages.Icon` has one constant per [Lucide](https://lucide.dev/icons/) icon the UI
+  ships (about 1,700): `Icon.ShoppingCart` is `"shopping-cart"`, `Icon.Building2` is `"building-2"`. The editor
+  completes them, and `IconTests` keeps the class equal to the icons of the Blazor Blueprint version in use.
+- **Checked when building**: the SDK analyzer checks every value given to an icon (the parameters and properties marked
+  `[IconName]`). A name that is neither a built-in icon nor an icon of the extension or of one it references is an
+  error (`DF0480`); a valid icon written as text (`Icon = "check"`) is a warning (`DF0481`) with a fix that writes the
+  constant. When the model is compiled the platform checks the same again (`DF0480`), which also covers names built at
+  run time.
+- In a class that has a member named `Icon` of its own, the name resolves to that member: write `Pages.Icon.Check` (or
+  `DotFoundry.Pages.Icon.Check`) there.
+
+### Icons of an extension
+
+An extension adds its own icons as SVG files in its `Icons/` folder, named in lowercase words joined by hyphens
+(`Icons/loyalty-card.svg`). The SDK embeds them in the assembly and generates the `ExtensionIcons` class in the project's
+root namespace, with one constant per file whose value is `{extension id}:{file name}`:
+
+```csharp
+[PageAction("Loyalty", Icon = ExtensionIcons.LoyaltyCard)]   // "contoso.sales:loyalty-card"
+```
+
+The constants are public, so an extension that depends on this one can use them too (`Contoso.Sales.ExtensionIcons.LoyaltyCard`).
+
+- **Drawing**: draw them like Lucide, on a 24×24 `viewBox` with `stroke="currentColor"` and `fill="none"` on the root, so
+  they take the text color and follow the theme (light, dark, destructive actions). An icon without colors on its root
+  gets `fill="currentColor"`.
+- **Sanitized when the model is compiled** (when a package is validated and installed, and at startup): only the
+  drawing elements `g`, `path`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `rect` are kept, with their
+  geometry and presentation attributes (`d`, `points`, `fill`, `stroke`, `stroke-width`, `transform`, `opacity`…); scripts,
+  event handlers, styles, links, `use`, images, `foreignObject` and any value that is not a number, a color or path data
+  are dropped. A file that is not XML, has a DTD, is not an `<svg>`, is larger than 64 KB, has an invalid name or has
+  nothing left to draw is `DF0482`, and the package does not install.
+- **Where they can go**: everywhere an icon goes except a wizard step, whose step indicator only draws built-in icons
+  (`DF0480`).
+- The instance icon of the Admin center (branding) is always a built-in icon.
 
 ## Field properties
 
@@ -862,7 +912,7 @@ content). An `OnAfterInsert` or `OnAfterModify` subscriber runs in the transacti
 an API request): it can save a file and point to it in the row, and if it fails neither the row nor the file remains.
 
 ```csharp
-[PageAction("Attach summary", Icon = "paperclip", Permission = "Modify")]
+[PageAction("Attach summary", Icon = Icon.Paperclip, Permission = "Modify")]
 public async Task AttachSummary(Ticket ticket, IFileStorage files)
 {
     var text = $"Ticket {ticket.No}: {ticket.Subject}";
@@ -1179,13 +1229,13 @@ public class CustomerList : ListPage<Customer>
 {
     protected override void Build(ListBuilder<Customer> list) { /* columns */ }
 
-    [PageAction("Block", Icon = "ban", Promoted = true, Confirm = "Block {count} customer(s)?", Destructive = true)]
+    [PageAction("Block", Icon = Icon.Ban, Promoted = true, Confirm = "Block {count} customer(s)?", Destructive = true)]
     public void Block(IQueryable<Customer> selected)            // the list selection
     {
         foreach (var customer in selected) customer.Blocked = true;   // saved when it finishes
     }
 
-    [PageAction("Customer statistics", Icon = "chart-bar", Area = ActionArea.Reports)]
+    [PageAction("Customer statistics", Icon = Icon.ChartBar, Area = ActionArea.Reports)]
     public void Statistics(ActionContext<Customer> context)      // page action
         => context.Message($"{context.Data.Query<Customer>().Count()} customers.");
 
@@ -1258,7 +1308,7 @@ public class RejectOptions : TableEntity
     [MaxLength(50), Field("delegate_to"), UserCode] public string DelegateTo { get; set; } = "";   // user lookup
 }
 
-[PageAction("Reject", Icon = "x")]
+[PageAction("Reject", Icon = Icon.X)]
 public void Reject(IQueryable<ApprovalStep> selected, RejectOptions options, IDataContext data)
 {
     if (options.Reason.Length == 0) throw new PlatformException(T("Give a reason."));
@@ -1546,14 +1596,14 @@ public class BlockedCustomersCue : CueWidget<Customer>              // cue: coun
 {
     protected override void Build(CueBuilder<Customer> cue) => cue
         .Where(c => c.Blocked, FilterOperator.IsTrue)               // fixed filters; also passed to the list it opens
-        .Icon("ban").Description("Need attention")
+        .Icon(Icon.Ban).Description("Need attention")
         .OpensPage<CustomerList>();                                 // by default, the table's first list
 }
 
 [Caption("Credit limit")]
 public class CreditLimitCue : CueWidget<Customer>
 {
-    protected override void Build(CueBuilder<Customer> cue) => cue.Sum(c => c.CreditLimit).Format("N0").Icon("wallet");
+    protected override void Build(CueBuilder<Customer> cue) => cue.Sum(c => c.CreditLimit).Format("N0").Icon(Icon.Wallet);
 }
 
 [Caption("Customers by kind")]
@@ -2356,7 +2406,7 @@ public class CrmSetupWizard : WizardPage<CrmSetupWizardState>
 {
     protected override void Build(WizardBuilder<CrmSetupWizardState> wizard)
     {
-        wizard.Step("Welcome", s => s.Icon("sparkles").Text("This guide sets up the CRM."));
+        wizard.Step("Welcome", s => s.Icon(Icon.Sparkles).Text("This guide sets up the CRM."));
         wizard.Step("Numbering", s =>
         {
             s.Field(x => x.AccountNos).Help("Series that numbers new accounts.");
@@ -2485,7 +2535,7 @@ public class CustomerNetworkDiagram : DiagramPage<Customer>
         // The node
         diagram.Title(c => c.Name);                                   // required: the node's text
         diagram.Subtitle(c => c.No);                                  // small, below the title
-        diagram.Icon("building-2");
+        diagram.Icon(Icon.Building2);
         diagram.Badge(c => c.Status);                                 // badge in the header, with the value's [Style]
         diagram.Accent(c => c.Status);                                // stripe and icon in the color of the value's [Style]
         diagram.Field(c => c.Kind);                                   // node lines, always read-only

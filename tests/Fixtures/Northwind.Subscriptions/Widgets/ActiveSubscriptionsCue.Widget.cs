@@ -7,5 +7,5 @@ namespace Northwind.Subscriptions;
 public class ActiveSubscriptionsCue : CueWidget<Subscription>
 {
     protected override void Build(CueBuilder<Subscription> cue) => cue
-        .Where(s => s.Status, FilterOperator.Equals, SubscriptionStatus.Active).Icon("repeat").Description("Paying customers").OpensPage<SubscriptionList>();
+        .Where(s => s.Status, FilterOperator.Equals, SubscriptionStatus.Active).Icon(Icon.Repeat).Description("Paying customers").OpensPage<SubscriptionList>();
 }

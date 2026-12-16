@@ -25,7 +25,7 @@ public class TimeJournal : WorksheetPage<TimeJournalLine>
         sheet.NewLine(l => l.Date = DateOnly.FromDateTime(DateTime.Today));
     }
 
-    [PageAction("Post", Icon = "check-check", Promoted = true, Area = ActionArea.Process, Confirm = "Post the lines of this batch as time entries?",
+    [PageAction("Post", Icon = Icon.CheckCheck, Promoted = true, Area = ActionArea.Process, Confirm = "Post the lines of this batch as time entries?",
         Permission = "northwind_projects.time_entry:Insert")]
     public async Task Post(ActionContext<TimeJournalLine> context)
     {

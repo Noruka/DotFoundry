@@ -25,7 +25,7 @@ public class ProjectList : ListPage<Project>
         list.FactBox<ProjectFiguresFactBox>();
     }
 
-    [PageAction("Start", Icon = "play", Promoted = true, Permission = "Modify")]
+    [PageAction("Start", Icon = Icon.Play, Promoted = true, Permission = "Modify")]
     public void Start(IQueryable<Project> selected)
     {
         foreach (var project in selected.Where(p => p.Status == ProjectStatus.Planning || p.Status == ProjectStatus.OnHold))
@@ -35,13 +35,13 @@ public class ProjectList : ListPage<Project>
         }
     }
 
-    [PageAction("Put on hold", Icon = "pause", Group = "Status", Permission = "Modify")]
+    [PageAction("Put on hold", Icon = Icon.Pause, Group = "Status", Permission = "Modify")]
     public void Hold(IQueryable<Project> selected)
     {
         foreach (var project in selected.Where(p => p.Status == ProjectStatus.Active)) project.Status = ProjectStatus.OnHold;
     }
 
-    [PageAction("Complete", Icon = "flag", Group = "Status", Confirm = "Complete {count} project(s)? Open tasks block it.", Permission = "Modify")]
+    [PageAction("Complete", Icon = Icon.Flag, Group = "Status", Confirm = "Complete {count} project(s)? Open tasks block it.", Permission = "Modify")]
     public void Complete(IQueryable<Project> selected, ActionContext<Project> context)
     {
         foreach (var project in selected.ToList())
@@ -53,13 +53,13 @@ public class ProjectList : ListPage<Project>
         }
     }
 
-    [PageAction("Workload", Icon = "users", Area = ActionArea.Reports)]
+    [PageAction("Workload", Icon = Icon.Users, Area = ActionArea.Reports)]
     public void Workload(ActionContext<Project> context, IWorkloadService workload)
     {
         var rows = workload.OpenHoursByAssignee(context.Data);
         context.Message(rows.Count == 0 ? T("Nobody has open work.") : string.Join(" · ", rows.Select(r => T("{0}: {1:N1} h", r.Assignee, r.Hours))));
     }
 
-    [PageAction("Dependencies", Icon = "workflow", Area = ActionArea.Navigation)]
+    [PageAction("Dependencies", Icon = Icon.Workflow, Area = ActionArea.Navigation)]
     public void OpenDependencies(ActionContext<Project> context) => context.Open<TaskDependencyDiagram>();
 }

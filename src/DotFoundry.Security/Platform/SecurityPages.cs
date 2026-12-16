@@ -33,7 +33,7 @@ public class PlatformUserList : ListPage<PlatformUser>
         list.View("Locked", v => v.Where(u => u.Locked, "Yes"));
     }
 
-    [PageAction("Roles", Icon = "shield", Area = ActionArea.Related)]
+    [PageAction("Roles", Icon = Icon.Shield, Area = ActionArea.Related)]
     public void Roles(ActionContext<PlatformUser> context) => context.Open<PlatformRoleList>();
 }
 
@@ -91,7 +91,7 @@ public class PlatformRoleList : ListPage<PlatformRole>
         list.OrderBy(r => r.Name);
     }
 
-    [PageAction("Permission sets", Icon = "key-round", Area = ActionArea.Related)]
+    [PageAction("Permission sets", Icon = Icon.KeyRound, Area = ActionArea.Related)]
     public void PermissionSets(ActionContext<PlatformRole> context) => context.Open<PlatformPermissionSetList>();
 }
 
@@ -142,7 +142,7 @@ public class PlatformPermissionSetList : ListPage<PlatformPermissionSet>
         list.OrderBy(s => s.Code);
     }
 
-    [PageAction("Objects", Icon = "boxes", Area = ActionArea.Related, Tooltip = "The tables and pages installed in this environment, with the names permissions use.")]
+    [PageAction("Objects", Icon = Icon.Boxes, Area = ActionArea.Related, Tooltip = "The tables and pages installed in this environment, with the names permissions use.")]
     public void Objects(ActionContext<PlatformPermissionSet> context) => context.Open<PlatformObjectList>();
 }
 
@@ -217,7 +217,7 @@ public class PlatformApiClientList : ListPage<PlatformApiClient>
         list.OrderBy(c => c.DisplayName);
     }
 
-    [PageAction("New secret", Icon = "key-round", Confirm = "The current secret stops working at once.", Destructive = true)]
+    [PageAction("New secret", Icon = Icon.KeyRound, Confirm = "The current secret stops working at once.", Destructive = true)]
     public Task NewSecret(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, CancellationToken cancellationToken)
         => ApiClientActions.NewSecretAsync(client, context, clients, cancellationToken);
 }
@@ -239,7 +239,7 @@ public class PlatformApiClientCard : CardPage<PlatformApiClient>
         card.Part<PlatformApiClientRolePart>().Caption("Roles").Link<PlatformApiClientRole>(r => r.ClientId, c => c.SystemId);
     }
 
-    [PageAction("New secret", Icon = "key-round", Promoted = true, Confirm = "The current secret stops working at once.", Destructive = true)]
+    [PageAction("New secret", Icon = Icon.KeyRound, Promoted = true, Confirm = "The current secret stops working at once.", Destructive = true)]
     public Task NewSecret(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, CancellationToken cancellationToken)
         => ApiClientActions.NewSecretAsync(client, context, clients, cancellationToken);
 }
@@ -345,7 +345,7 @@ public class CenterUserList : ListPage<CenterUser>
         list.View("Platform staff", v => v.Where(u => u.PlatformRoles, "<>''"));
     }
 
-    [PageAction("Unlink sign-in", Icon = "unlink", Visible = nameof(IsLinked), Destructive = true,
+    [PageAction("Unlink sign-in", Icon = Icon.Unlink, Visible = nameof(IsLinked), Destructive = true,
         Confirm = "The person is linked again by e-mail the next time they sign in. Their open sessions end.",
         Tooltip = "Forget the identity of the provider this user signs in with, for example after changing providers.")]
     public Task Unlink(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
@@ -383,7 +383,7 @@ public class CenterUserCard : CardPage<CenterUser>
         card.Part<CenterUserRolePart>().Caption("Platform roles").Link<CenterUserRole>(r => r.UserId, u => u.SystemId);
     }
 
-    [PageAction("Unlink sign-in", Icon = "unlink", Visible = nameof(IsLinked), Destructive = true,
+    [PageAction("Unlink sign-in", Icon = Icon.Unlink, Visible = nameof(IsLinked), Destructive = true,
         Confirm = "The person is linked again by e-mail the next time they sign in. Their open sessions end.",
         Tooltip = "Forget the identity of the provider this user signs in with, for example after changing providers.")]
     public Task Unlink(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
@@ -432,15 +432,15 @@ public class UserSettingsCard : SetupPage<UserSettings>
         });
     }
 
-    [PageAction("Apply", Icon = "check", Promoted = true, Tooltip = "Reload the application with the saved language and region.")]
+    [PageAction("Apply", Icon = Icon.Check, Promoted = true, Tooltip = "Reload the application with the saved language and region.")]
     public void Apply(ActionContext<UserSettings> context) => context.Hyperlink(UserCultures.Path);
 
-    [PageAction("Set up two-step verification", Icon = "smartphone", Visible = nameof(CanSetUp), Group = "Two-step verification",
+    [PageAction("Set up two-step verification", Icon = Icon.Smartphone, Visible = nameof(CanSetUp), Group = "Two-step verification",
         Tooltip = "Shows a QR code to add this account to an authenticator app.")]
     public async Task SetUpTwoStep(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me, DotFoundry.Runtime.Branding.InstanceBrandingService branding)
         => await accounts.NewAuthenticatorAsync(await Me(users, me), Issuer(branding));
 
-    [PageAction("Turn on two-step verification", Icon = "shield-check", Visible = nameof(IsPending), Group = "Two-step verification")]
+    [PageAction("Turn on two-step verification", Icon = Icon.ShieldCheck, Visible = nameof(IsPending), Group = "Two-step verification")]
     public async Task TurnOnTwoStep(UserSettings settings, ActionContext<UserSettings> context, TwoStepCode code, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me)
     {
         var codes = await accounts.EnableTwoFactorAsync(await Me(users, me), code.Code)
@@ -448,12 +448,12 @@ public class UserSettingsCard : SetupPage<UserSettings>
         context.Show(T("Recovery codes"), RecoveryText(codes));
     }
 
-    [PageAction("New recovery codes", Icon = "key-round", Visible = nameof(IsOn), Group = "Two-step verification",
+    [PageAction("New recovery codes", Icon = Icon.KeyRound, Visible = nameof(IsOn), Group = "Two-step verification",
         Confirm = "The recovery codes you have now stop working.")]
     public async Task NewRecoveryCodes(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me)
         => context.Show(T("Recovery codes"), RecoveryText(await accounts.NewRecoveryCodesAsync(await Me(users, me))));
 
-    [PageAction("Turn off two-step verification", Icon = "shield-off", Visible = nameof(IsOn), Group = "Two-step verification", Destructive = true,
+    [PageAction("Turn off two-step verification", Icon = Icon.ShieldOff, Visible = nameof(IsOn), Group = "Two-step verification", Destructive = true,
         Confirm = "Signing in will only ask for your password.")]
     public async Task TurnOffTwoStep(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me)
         => await accounts.DisableTwoFactorAsync(await Me(users, me));

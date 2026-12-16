@@ -179,8 +179,8 @@ public sealed class DiagramBuilder<TNode> where TNode : TableEntity
         return field;
     }
 
-    /// <summary>Lucide icon (<c>building-2</c>, <c>user</c>…) shown next to each node's title.</summary>
-    public DiagramBuilder<TNode> Icon(string name) { _icon = name; return this; }
+    /// <summary>Icon shown next to each node's title (<c>Icon.Building2</c>, see <see cref="Pages.Icon"/>).</summary>
+    public DiagramBuilder<TNode> Icon([IconName] string name) { _icon = name; return this; }
 
     /// <summary>Field written in small text under the title (a code, a category).</summary>
     public DiagramBuilder<TNode> Subtitle<TValue>(Expression<Func<TNode, TValue>> selector)

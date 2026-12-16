@@ -392,6 +392,14 @@ public static class MetadataErrorCodes
     /// </summary>
     public const string InvalidUsageCategory = "DF0460";
 
+    // Icons: DF0480–DF0482.
+    /// <summary>An icon that is neither a built-in one (<c>Icon</c>) nor an icon of an installed extension.</summary>
+    public const string UnknownIcon = "DF0480";
+    /// <summary>Analyzer only: a valid icon written as text instead of its constant.</summary>
+    public const string IconAsText = "DF0481";
+    /// <summary>An <c>Icons/*.svg</c> file with an invalid name, or that is not a usable SVG (not XML, a DTD, too big, nothing to draw).</summary>
+    public const string InvalidIconFile = "DF0482";
+
     // Metadata tables: DF0490–DF0499.
 
     /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>

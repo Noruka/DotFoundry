@@ -12,6 +12,6 @@ public class SalesByYearChart : ChartWidget<CustomerSalesRow>
         .Sum(r => r.Amount)
         .Format("N0")
         .Kind(ChartKind.Bar)
-        .Icon("chart-column")
+        .Icon(Icon.ChartColumn)
         .OpensPage<CustomerSalesList>();
 }

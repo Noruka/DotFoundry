@@ -7,5 +7,5 @@ namespace Northwind.Helpdesk;
 public class OpenTicketsCue : CueWidget<Ticket>
 {
     protected override void Build(CueBuilder<Ticket> cue) => cue
-        .Where(t => t.Status, Ticket.OpenFilter).Icon("life-buoy").Description("Not resolved yet").OpensPage<TicketList>();
+        .Where(t => t.Status, Ticket.OpenFilter).Icon(Icon.LifeBuoy).Description("Not resolved yet").OpensPage<TicketList>();
 }

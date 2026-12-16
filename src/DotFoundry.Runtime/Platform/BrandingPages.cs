@@ -90,10 +90,10 @@ public class PlatformBrandingCard : SetupPage<PlatformBranding>
         });
     }
 
-    [PageAction("Apply", Icon = "check", Promoted = true, Tooltip = "Reloads the page to show the saved name, icon and colors. Other users see them when they open or reload a page.")]
+    [PageAction("Apply", Icon = Icon.Check, Promoted = true, Tooltip = "Reloads the page to show the saved name, icon and colors. Other users see them when they open or reload a page.")]
     public void Apply(ActionContext<PlatformBranding> context) => context.Hyperlink("/" + AdminCenter.PathSegment + "/branding");
 
-    [PageAction("Reset to defaults", Icon = "rotate-ccw", Destructive = true, Confirm = "Every field goes back to the host configuration and the built-in theme.")]
+    [PageAction("Reset to defaults", Icon = Icon.RotateCcw, Destructive = true, Confirm = "Every field goes back to the host configuration and the built-in theme.")]
     public async Task Reset(ActionContext<PlatformBranding> context, InstanceBrandingService branding, IAdminCenterAccess access, CancellationToken cancellationToken)
     {
         access.Scope(context.User).RequireStaff();

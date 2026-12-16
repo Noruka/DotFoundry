@@ -8,7 +8,7 @@ public class NewCustomersCue : CueWidget<Customer>
 {
     protected override void Build(CueBuilder<Customer> cue) => cue
         .Where(c => c.SystemCreatedAt, FilterOperator.DateIs, "ThisMonth")
-        .Icon("user-plus")
+        .Icon(Icon.UserPlus)
         .Description("Created this month")
         .OpensPage<CustomerList>();
 }

@@ -270,8 +270,8 @@ public abstract class DataWidgetBuilder<TEntity, TBuilder> where TEntity : Table
         return (TBuilder)this;
     }
 
-    /// <summary>Lucide icon (<c>users</c>, <c>wallet</c>…) shown with the widget.</summary>
-    public TBuilder Icon(string name)
+    /// <summary>Icon shown with the widget (<c>Icon.Users</c>, see <see cref="Pages.Icon"/>).</summary>
+    public TBuilder Icon([IconName] string name)
     {
         IconName = name;
         return (TBuilder)this;
@@ -486,21 +486,22 @@ public sealed class LinksBuilder
 
     internal LinksBuilder() { }
 
-    /// <summary>Link to a declarative page (a list, or a card that opens a new record).</summary>
-    public LinksBuilder Page<TPage>(string? caption = null, string? icon = null, string? description = null) where TPage : PageDefinition
+    /// <summary>Link to a declarative page (a list, or a card that opens a new record), with an optional icon (<see cref="Pages.Icon"/>).</summary>
+    public LinksBuilder Page<TPage>(string? caption = null, [IconName] string? icon = null, string? description = null) where TPage : PageDefinition
     {
         _links.Add(new WidgetLink(typeof(TPage), null, caption, icon, description));
         return this;
     }
 
     /// <summary>Link to a platform address (the <c>/jobs</c> dashboard) or an external one.</summary>
-    public LinksBuilder Url(string href, string caption, string? icon = null, string? description = null)
+    public LinksBuilder Url(string href, string caption, [IconName] string? icon = null, string? description = null)
     {
         _links.Add(new WidgetLink(null, href, caption, icon, description));
         return this;
     }
 
-    public LinksBuilder Icon(string name) { _icon = name; return this; }
+    /// <summary>Icon shown with the widget (<see cref="Pages.Icon"/>).</summary>
+    public LinksBuilder Icon([IconName] string name) { _icon = name; return this; }
 
     internal WidgetLayout ToLayout() => new(WidgetKind.Links, [], null, null, _icon)
     {
@@ -559,7 +560,8 @@ public sealed class ValueWidgetBuilder
 
     public ValueWidgetBuilder Description(string text) { _description = text; return this; }
 
-    public ValueWidgetBuilder Icon(string name) { _icon = name; return this; }
+    /// <summary>Icon shown with the widget (<see cref="Pages.Icon"/>).</summary>
+    public ValueWidgetBuilder Icon([IconName] string name) { _icon = name; return this; }
 
     /// <summary>
     /// Table the computation reads: the widget is only offered and rendered to users who can read it (extension code does

@@ -62,7 +62,7 @@ public class AccountCard : CardPage<Account>
         card.ChangeLog();
     }
 
-    [PageAction("New opportunity", Icon = "circle-plus", Promoted = true, Permission = "northwind_crm.opportunity:Insert")]
+    [PageAction("New opportunity", Icon = Icon.CirclePlus, Promoted = true, Permission = "northwind_crm.opportunity:Insert")]
     public async Task NewOpportunity(Account account, ActionContext<Account> context)
     {
         // The "Opportunity Nos." series assigns the number on insert; the months to close come from the CRM setup.
@@ -82,7 +82,7 @@ public class AccountCard : CardPage<Account>
     /// Queues a welcome email to the account from the CRM setup's email account and logs it as an activity. Both run in
     /// the action's transaction: if anything fails, neither the email nor the activity is kept.
     /// </summary>
-    [PageAction("Send welcome email", Icon = "mail", Promoted = true, Enabled = nameof(HasEmail), Permission = "Modify",
+    [PageAction("Send welcome email", Icon = Icon.Mail, Promoted = true, Enabled = nameof(HasEmail), Permission = "Modify",
         Tooltip = "Queues a welcome email to the account; the email outbox sends it.")]
     public async Task SendWelcome(Account account, ActionContext<Account> context, DotFoundry.Email.IEmail email)
     {
@@ -101,7 +101,7 @@ public class AccountCard : CardPage<Account>
 
     public bool HasEmail(Account account) => !string.IsNullOrWhiteSpace(account.Email);
 
-    [PageAction("Log call", Icon = "phone", Promoted = true, Tooltip = "Adds a call done today to the activities")]
+    [PageAction("Log call", Icon = Icon.Phone, Promoted = true, Tooltip = "Adds a call done today to the activities")]
     public void LogCall(Account account, ActionContext<Account> context)
     {
         context.Data.Add(new Activity { AccountNo = account.No, Type = ActivityType.Call, Subject = "Call", Done = true, Owner = context.User.DisplayName });

@@ -11,7 +11,7 @@ public class TaskDependencyDiagram : DiagramPage<ProjectTask>
     {
         diagram.Title(t => t.Title);
         diagram.Subtitle(t => t.ProjectName);
-        diagram.Icon("square-check-big");
+        diagram.Icon(Icon.SquareCheckBig);
         diagram.Badge(t => t.State);
         diagram.Accent(t => t.State);
         diagram.Field(t => t.Assignee);

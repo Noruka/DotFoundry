@@ -25,7 +25,7 @@ public class SubscriptionList : ListPage<Subscription>
         list.FactBox<SubscriptionBillingFactBox>();
     }
 
-    [PageAction("Activate", Icon = "zap", Promoted = true, Permission = "Modify")]
+    [PageAction("Activate", Icon = Icon.Zap, Promoted = true, Permission = "Modify")]
     public async Task Activate(IQueryable<Subscription> selected, ActionContext<Subscription> context, IBillingEngine billing, IEventPublisher events)
     {
         foreach (var subscription in selected.Where(s => s.Status == SubscriptionStatus.Trial).ToList())
@@ -37,21 +37,21 @@ public class SubscriptionList : ListPage<Subscription>
         }
     }
 
-    [PageAction("Cancel at period end", Icon = "calendar-off", Group = "Renewal", Confirm = "Stop renewing {count} subscription(s)?", Permission = "Modify")]
+    [PageAction("Cancel at period end", Icon = Icon.CalendarOff, Group = "Renewal", Confirm = "Stop renewing {count} subscription(s)?", Permission = "Modify")]
     public void CancelAtPeriodEnd(IQueryable<Subscription> selected)
     {
         foreach (var subscription in selected) subscription.AutoRenew = false;
     }
 
     /// <summary>Runs billing now as a job (the same one that runs nightly) in the session's company.</summary>
-    [PageAction("Run billing now", Icon = "play", Area = ActionArea.Process, Confirm = "Bill every subscription due today?", Permission = "northwind_subscriptions.subscription_invoice:Insert")]
+    [PageAction("Run billing now", Icon = Icon.Play, Area = ActionArea.Process, Confirm = "Bill every subscription due today?", Permission = "northwind_subscriptions.subscription_invoice:Insert")]
     public async Task RunBilling(ActionContext<Subscription> context, DotFoundry.Jobs.IJobScheduler jobs)
     {
         await jobs.EnqueueAsync<BillingRunJob>(cancellationToken: context.CancellationToken);
         context.Message(T("Billing run queued. Refresh in a moment to see the new invoices."));
     }
 
-    [PageAction("MRR", Icon = "trending-up", Area = ActionArea.Reports)]
+    [PageAction("MRR", Icon = Icon.TrendingUp, Area = ActionArea.Reports)]
     public void Mrr(ActionContext<Subscription> context)
     {
         var subscriptions = context.Data.Query<Subscription>();

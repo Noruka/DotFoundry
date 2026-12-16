@@ -2,7 +2,7 @@
 
 [English](../extensions.md) · **Español**
 
-Una extensión es un proyecto de C# que solo referencia `DotFoundry.Sdk` y declara tablas y páginas con atributos. `[Page(UsageCategory.Lists)]` da a una página su categoría de uso: con ella aparece en el buscador (`Ctrl+K`) dentro de ese grupo (`Lists`, `Tasks`, `ReportsAndAnalysis`, `Documents`, `History`, `Administration`); un `[Page]` sin categoría no se busca y se abre desde otras páginas, como una ficha desde su lista.
+Una extensión es un proyecto de C# que solo referencia `DotFoundry.Sdk` y declara tablas y páginas con atributos. `[Page(UsageCategory.Lists)]` da a una página su categoría de uso: con ella aparece en el buscador (`Ctrl+K`) dentro de ese grupo (`Lists`, `Tasks`, `ReportsAndAnalysis`, `Documents`, `History`, `Administration`, o un grupo que declara la propia extensión: [Categorías de uso propias](#categorías-de-uso-propias)); un `[Page]` sin categoría no se busca y se abre desde otras páginas, como una ficha desde su lista.
 Se distribuye como un `.nupkg` corriente (`dotnet pack`), cuyo **id de paquete es el id de la extensión**
 (`[assembly: Extension("acme.sales")]` ↔ `<PackageId>acme.sales</PackageId>`).
 
@@ -342,6 +342,34 @@ la apunta como reciente. Al abrir `Ctrl+K`, con la búsqueda aún vacía, solo s
 «Recent» (las 10 últimas) del usuario, con las páginas que sigue pudiendo abrir, más una pista para escribir; la lista
 completa de páginas agrupadas por categoría aparece cuando el usuario escribe.
 
+### Categorías de uso propias
+
+Además de las categorías incorporadas, una extensión puede declarar sus propios grupos del buscador. Una categoría es
+una clase sellada que deriva de `UsageCategoryDefinition`; su caption es su `[Caption]` (traducido en
+`Translations/*.es.json` como cualquier otro caption) o, sin él, el nombre de la clase separado en palabras. Las páginas
+y los informes pasan su tipo en lugar de un `UsageCategory`:
+
+```csharp
+[Caption("Fleet")]
+public sealed class FleetCategory : UsageCategoryDefinition;
+
+[Page(typeof(FleetCategory)), Caption("Vehicles")]
+public class VehicleList : ListPage<Vehicle> { … }
+
+[Report("vehicle-usage", typeof(FleetCategory)), Caption("Vehicle usage")]
+public class VehicleUsageReport : ReportDefinition { … }
+```
+
+- `Ctrl+K` muestra primero los grupos incorporados, en su orden de siempre, y después los grupos de las extensiones que
+  tienen al menos una página o informe que el usuario puede abrir, por caption. Escribir el caption de la categoría
+  encuentra todas sus páginas.
+- La identidad de una categoría es el nombre completo de su tipo: una extensión que depende de otra puede poner sus
+  páginas e informes en los grupos de la otra usando su tipo. Dos clases distintas son dos grupos distintos, aunque
+  tengan el mismo caption.
+- Una clase por archivo, en `UsageCategories/` (`UsageCategories/FleetCategory.UsageCategory.cs`).
+- Un tipo que no deriva de `UsageCategoryDefinition`, es abstracto o no está en una extensión instalada es `DF0460`.
+- *Page Information* muestra el caption de la categoría, incorporada o propia.
+
 ### Campos de usuario (`[UserCode]`) y `%me`
 
 Para relacionar un registro con un usuario: `[UserCode]` en un campo de texto guarda el código de un usuario de la
@@ -552,6 +580,7 @@ Contoso.Sales/
 | Role Center | `RoleCenter` | `RoleCenters/` | `.RoleCenter.cs` |
 | Widget | `CueWidget<T>`, `ChartWidget<T>`, `ListWidget<T>`, `LinksWidget`, `ValueWidget<T>` | `Widgets/` | `.Widget.cs` |
 | Informe | `ReportDefinition`, `ReportDefinition<TOptions>` | `Reports/` | `.Report.cs` |
+| Categoría de uso | `UsageCategoryDefinition` | `UsageCategories/` | `.UsageCategory.cs` |
 | Consulta | `QueryDefinition<TRow>` | `Queries/` | `.Query.cs` |
 | Fila de consulta | `QueryRow` | `Queries/` | `.QueryRow.cs` |
 | Conjunto de permisos | `PermissionSetDefinition` | `PermissionSets/` | `.PermissionSet.cs` |

@@ -6,16 +6,35 @@ using DotFoundry.Tables;
 namespace DotFoundry.Reports;
 
 /// <summary>
-/// Marks a class as a report. <paramref name="name"/> is its identity in the environment and its address
+/// Marks a class as a report. Its name is its identity in the environment and its address
 /// (<c>/reports/customer-statement</c>): lowercase letters, digits, <c>-</c> and <c>_</c>, 1 to 50 characters, unique
-/// across extensions (<c>DF0250</c>). With a usage category it appears in the search (Ctrl+K), like a page.
+/// across extensions (<c>DF0250</c>). With a usage category it appears in the search (Ctrl+K), like a page: a built-in
+/// one or the extension's own (<see cref="UsageCategoryDefinition"/>, <c>[Report("vehicle-usage", typeof(FleetCategory))]</c>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class ReportAttribute(string name, UsageCategory category = UsageCategory.None) : Attribute
+public sealed class ReportAttribute : Attribute
 {
-    public string Name { get; } = name;
+    /// <summary>A report in a built-in search group, or out of the search with <see cref="UsageCategory.None"/>.</summary>
+    public ReportAttribute(string name, UsageCategory category = UsageCategory.None)
+    {
+        Name = name;
+        Category = category;
+    }
 
-    public UsageCategory Category { get; } = category;
+    /// <summary>A report in a search group declared by an extension: a class derived from <see cref="UsageCategoryDefinition"/>.</summary>
+    public ReportAttribute(string name, Type category)
+    {
+        Name = name;
+        CategoryType = category;
+    }
+
+    public string Name { get; }
+
+    /// <summary>The built-in search group; <see cref="UsageCategory.None"/> when the report uses <see cref="CategoryType"/>.</summary>
+    public UsageCategory Category { get; }
+
+    /// <summary>The extension's own search group (<see cref="UsageCategoryDefinition"/>), or null.</summary>
+    public Type? CategoryType { get; }
 
     /// <summary>
     /// Always in the background: the result goes to the user's report inbox instead of downloading immediately.

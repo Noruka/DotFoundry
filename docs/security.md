@@ -100,12 +100,14 @@ public form visitor, who can only insert tickets (`NW-HELPDESK-PUBLIC` carries t
 ## Outbound calls from extensions
 
 An extension does not create its own `HttpClient` (validation rejects it, `DF0121`): it asks for `IOutboundHttp` (2026-12-03, item
-3.4 of the review) and declares which services it calls with `[assembly: OutboundHost("api.example.com")]` (or `*.example.com`; something
-that is not a host is `DF0127`). The client returned by `CreateClient()` (`DotFoundry.Runtime/Http/OutboundHttpService`)
-only goes out over HTTPS to the hosts declared by some extension installed in the environment, without a user or password in the
-address, without redirects or cookies, and it rejects private, *loopback* and cloud metadata addresses, also
-if the name resolves to one (the same defense as webhooks); it limits time and response size and logs each call in
-the log (host, path, status, duration). What is rejected is `OutboundRequestDeniedException` (`DF0126`). Settings in
+3.4 of the review) or `IHttpClientFactory`, and can call any public host without declaring it (2026-12-16: the list of
+declared hosts, `[assembly: OutboundHost]` and its `DF0127`, was removed). The client returned by `CreateClient()`
+(`DotFoundry.Runtime/Http/OutboundHttpService`) only goes out over HTTPS, without a user or password in the address and
+without cookies, and it rejects private, *loopback*, link-local and cloud metadata addresses, also if the name resolves to
+one (the same defense as webhooks). The check runs on every connection, so it also covers the redirects it follows (at most
+five, never from HTTPS to HTTP); that is why `new HttpClient()` stays forbidden: its own handler would skip the check and
+reach the server's internal network, the database or another environment. It limits time and response size and logs each
+call in the log (host, path, status, duration). What is rejected is `OutboundRequestDeniedException` (`DF0126`). Settings in
 `DotFoundry:Outbound` ([deployment](deployment.md)). The secrets it uses (an API key) go in a `[Secret]` field of its
 setup table, encrypted with Data Protection.
 

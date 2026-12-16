@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DotFoundry.Tests;
 
-/// <summary>Outbound calls from extensions: only to declared hosts and over HTTPS.</summary>
+/// <summary>Outbound calls from extensions: any public host over HTTPS, never private addresses.</summary>
 public class OutboundHttpTests
 {
     /// <summary>The fake server: answers 200 to everything and counts the calls it receives.</summary>
@@ -24,46 +24,48 @@ public class OutboundHttpTests
         }
     }
 
-    private static (HttpClient Client, Echo Server) Client(OutboundOptions? options = null, params string[] declared)
+    private static (HttpClient Client, Echo Server) Client(OutboundOptions? options = null)
     {
         var server = new Echo();
-        var handler = new OutboundHostHandler(declared, options ?? new OutboundOptions(), NullLogger.Instance) { InnerHandler = server };
+        var handler = new OutboundRequestHandler(options ?? new OutboundOptions(), NullLogger.Instance) { InnerHandler = server };
         return (new HttpClient(handler), server);
     }
 
     [Fact]
-    public async Task Only_declared_hosts_over_https_get_through()
+    public async Task Any_public_host_over_https_gets_through_without_declaring_it()
     {
-        var (client, server) = Client(null, "api.stripe.com", "*.example.com");
-        Assert.Equal("ok", await client.GetStringAsync("https://api.stripe.com/v1/charges"));
-        Assert.Equal("ok", await client.GetStringAsync("https://eu.api.example.com/x"));
-        var undeclared = await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://evil.test/"));
-        Assert.Contains(OutboundErrors.Denied, undeclared.Message);
-        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("http://api.stripe.com/"));
-        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://example.com/"));
-        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://user:pass@api.stripe.com/"));
+        var (client, server) = Client();
+        Assert.Equal("ok", await client.GetStringAsync("https://api.example.com/v1/charges"));
+        Assert.Equal("ok", await client.GetStringAsync("https://eu.api.example.org/x"));
+        var plain = await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("http://api.example.com/"));
+        Assert.Contains(OutboundErrors.Denied, plain.Message);
+        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://user:pass@api.example.com/"));
         await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://169.254.169.254/latest/meta-data"));
+        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://127.0.0.1/"));
+        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://[::1]/"));
         Assert.Equal(2, server.Calls);
     }
 
     [Fact]
-    public void Hosts_are_read_from_the_installed_extensions_and_validated_with_DF0127()
+    public async Task Private_address_literals_are_allowed_only_when_the_instance_allows_private_networks()
     {
-        var assembly = DynamicAssembly.Compile("t.outbound", """
-            [assembly: DotFoundry.Http.OutboundHost("api.stripe.com")]
-            [assembly: DotFoundry.Http.OutboundHost("*.Example.com")]
-            [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
-            """, "Outbound");
-        Assert.Equal(["api.stripe.com", "*.example.com"], OutboundHosts.Of(MetadataCompiler.Compile(assembly)));
+        var (client, server) = Client(new OutboundOptions { AllowPrivateNetworks = true });
+        Assert.Equal("ok", await client.GetStringAsync("https://10.0.0.5/status"));
+        Assert.Equal(1, server.Calls);
+    }
 
-        var bad = DynamicAssembly.Compile("t.badoutbound", """
-            [assembly: DotFoundry.Http.OutboundHost("https://api.stripe.com/v1")]
-            [assembly: DotFoundry.Http.OutboundHost("api.*.com")]
-            [assembly: DotFoundry.Http.OutboundHost("localhost")]
-            [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
-            """, "BadOutbound");
-        var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(bad));
-        Assert.Equal(3, error.Errors.Count(e => e.Code == MetadataErrorCodes.InvalidOutboundHost));
+    [Fact]
+    public async Task A_name_that_resolves_to_a_private_address_is_refused_when_connecting()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<Microsoft.Extensions.Logging.ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(Microsoft.Extensions.Logging.Logger<>));
+        services.AddDotFoundryOutboundHttp(new OutboundOptions());
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        using var client = scope.ServiceProvider.GetRequiredService<IOutboundHttp>().CreateClient();
+        var denied = await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://localhost/", TestContext.Current.CancellationToken));
+        Assert.Contains("private address", denied.Message);
     }
 
     [Fact]
@@ -83,7 +85,6 @@ public class OutboundHttpTests
     public async Task Clients_from_the_extension_factory_go_through_the_outbound_channel()
     {
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.factoryhttp", """
-            [assembly: DotFoundry.Http.OutboundHost("api.example.com")]
             [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             """, "FactoryHttp"));
         var bypass = new Echo();
@@ -106,7 +107,7 @@ public class OutboundHttpTests
         var factory = (IHttpClientFactory)execution.GetRequiredService(typeof(IHttpClientFactory));
         var client = factory.CreateClient("mine");
         Assert.Equal("ok", await client.GetStringAsync("https://api.example.com/x", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("https://evil.test/", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => client.GetStringAsync("http://api.example.com/x", TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<OutboundRequestDeniedException>(() => factory.CreateClient().GetStringAsync("https://169.254.169.254/", TestContext.Current.CancellationToken));
         Assert.Equal(1, server.Calls);
         Assert.Equal(0, bypass.Calls);

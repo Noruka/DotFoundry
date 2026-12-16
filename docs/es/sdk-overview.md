@@ -43,7 +43,7 @@ inglés).
 | `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código |
 | `DotFoundry.Email` | Correo saliente por los buzones del entorno |
 | `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
-| `DotFoundry.Http` | HTTP saliente a hosts declarados |
+| `DotFoundry.Http` | HTTP saliente a cualquier host público |
 | `DotFoundry.Globalization` | `T("…")` y catálogos de traducción |
 | `DotFoundry.Linq` | Operadores LINQ asíncronos sobre las consultas de la plataforma |
 | `DotFoundry.Metadata` | El modelo del entorno como tablas de metadatos: tablas, campos, páginas, acciones, enumerados, informes, consultas, conjuntos de permisos y extensiones |
@@ -327,8 +327,8 @@ public sealed class CloseOverdueRentalsJob : IJob
 - **API OData v4**: `ApiPage<T>` publica un conjunto de entidades con campos, subpáginas anidadas y acciones enlazadas;
   incluye `$batch` y suscripciones a cambios (webhooks). Los clientes de la API se autentican con OAuth client credentials
   ([Páginas API](extensions.md#páginas-api-odata-v4)).
-- **HTTP saliente**: `[assembly: OutboundHost("api.example.com")]` declara los hosts a los que puede llamar una extensión,
-  e `IOutboundHttp` o `IHttpClientFactory` le dan clientes
+- **HTTP saliente**: `IOutboundHttp` o `IHttpClientFactory` dan a una extensión clientes que llaman a cualquier host
+  público por HTTPS, sin declararlo
   ([Llamadas a servicios externos](extensions.md#llamadas-a-servicios-externos)).
 - **Correo**: `IEmail` envía por un buzón (SMTP o Microsoft Graph) elegido en un campo de configuración con
   `[EmailAccountCode]`; los mensajes pasan por una bandeja de salida con reintentos ([Correo saliente](email.md)).

@@ -213,9 +213,6 @@ public static class MetadataErrorCodes
     /// </summary>
     public const string InvalidIndirectPermission = "DF0124";
 
-    /// <summary><c>[assembly: OutboundHost]</c> with something that is not a host (scheme, path, port, or a wildcard other than a leading <c>*.</c>).</summary>
-    public const string InvalidOutboundHost = "DF0127";
-
     /// <summary>
     /// <c>[MaxLength]</c> on a non-text field or with a non-positive length. See docs/data.md, "Field properties".
     /// </summary>

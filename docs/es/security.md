@@ -100,12 +100,14 @@ visitante del formulario público, que solo puede insertar tickets (`NW-HELPDESK
 ## Llamadas salientes de las extensiones
 
 Una extensión no crea su propio `HttpClient` (la validación lo rechaza, `DF0121`): pide `IOutboundHttp` (03/12/2026, punto
-3.4 del repaso) y declara a qué servicios llama con `[assembly: OutboundHost("api.ejemplo.com")]` (o `*.ejemplo.com`; algo
-que no es un host es `DF0127`). El cliente que devuelve `CreateClient()` (`DotFoundry.Runtime/Http/OutboundHttpService`)
-solo sale por HTTPS a los hosts que declara alguna extensión instalada en el entorno, sin usuario ni contraseña en la
-dirección, sin redirecciones ni cookies, y rechaza las direcciones privadas, de *loopback* y de metadatos de la nube también
-si el nombre resuelve a una (la misma defensa que los webhooks); limita tiempo y tamaño de respuesta y deja cada llamada en
-el registro (host, ruta, estado, duración). Lo rechazado es `OutboundRequestDeniedException` (`DF0126`). Ajustes en
+3.4 del repaso) o `IHttpClientFactory`, y puede llamar a cualquier host público sin declararlo (16/12/2026: se quitó la
+lista de hosts declarados, `[assembly: OutboundHost]` y su `DF0127`). El cliente que devuelve `CreateClient()`
+(`DotFoundry.Runtime/Http/OutboundHttpService`) solo sale por HTTPS, sin usuario ni contraseña en la dirección y sin
+cookies, y rechaza las direcciones privadas, de *loopback*, link-local y de metadatos de la nube, también si el nombre
+resuelve a una (la misma defensa que los webhooks). La comprobación se hace en cada conexión, así que cubre también las
+redirecciones que sigue (como mucho cinco, nunca de HTTPS a HTTP); por eso `new HttpClient()` sigue prohibido: su propio
+manejador se saltaría la comprobación y llegaría a la red interna del servidor, a la base de datos o a otro entorno.
+Limita tiempo y tamaño de respuesta y deja cada llamada en el registro (host, ruta, estado, duración). Lo rechazado es `OutboundRequestDeniedException` (`DF0126`). Ajustes en
 `DotFoundry:Outbound` ([despliegue](deployment.md)). Los secretos que use (una clave de API) van en un campo `[Secret]` de su
 tabla de configuración, cifrado con Data Protection.
 

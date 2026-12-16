@@ -385,6 +385,13 @@ public static class MetadataErrorCodes
     /// <summary><c>[NoChangeLog]</c> where it has no effect: a virtual table or a field that is not stored (calculated or FlowFilter).</summary>
     public const string InvalidNoChangeLog = "DF0281";
 
+    // Usage categories: DF0460–DF0469.
+    /// <summary>
+    /// <c>[Page(typeof(X))]</c> or <c>[Report(name, typeof(X))]</c> with an <c>X</c> that is not a concrete class derived
+    /// from <c>UsageCategoryDefinition</c> in an installed extension.
+    /// </summary>
+    public const string InvalidUsageCategory = "DF0460";
+
     // Metadata tables: DF0490–DF0499.
 
     /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>

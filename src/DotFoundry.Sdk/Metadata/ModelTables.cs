@@ -134,8 +134,9 @@ public class PageInformation : TableEntity
     [MaxLength(200), Field("extension_name"), Caption("Extension")]
     public string ExtensionName { get; set; } = string.Empty;
 
-    [Field("category"), Caption("Usage category")]
-    public UsageCategory Category { get; set; }
+    /// <summary>The built-in usage category or the caption of the extension's own one; empty if the page is not searchable.</summary>
+    [MaxLength(100), Field("category"), Caption("Usage category")]
+    public string Category { get; set; } = string.Empty;
 
     [Field("action_count"), Caption("Actions")]
     public int ActionCount { get; set; }

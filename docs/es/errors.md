@@ -103,6 +103,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0324` | `InvalidComparison` | `Compare` sin `Period`, o `Series` en un gráfico de tarta o de anillo (o sobre un campo que no es de la tabla) | — |
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` con un `T` que no es `int`, `long`, `decimal`, `double` ni `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](extensions.md#páginas-incrustadas) | — |
+| `DF0460` | `InvalidUsageCategory` | `[Page(typeof(X))]` o `[Report(nombre, typeof(X))]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](extensions.md#categorías-de-uso-propias) | — |
 
 ## Tramos
 
@@ -155,8 +156,9 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0430`–`DF0439` | Depuración y feed de símbolos (08/12/2026): errores de ejecución, abajo |
 | `DF0440`–`DF0449` | Contenedor por entorno (08/12/2026): errores en tiempo de ejecución, abajo |
 | `DF0450`–`DF0459` | Depuración en vivo (08/12/2026): errores en tiempo de ejecución, abajo |
+| `DF0460`–`DF0469` | Categorías de uso propias de las extensiones (16/12/2026): `DF0460` |
 | `DF0490`–`DF0499` | Tablas de metadatos (16/12/2026): errores en tiempo de ejecución, abajo; `DF0491`–`DF0499` libres |
-| `DF0460`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0470`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 

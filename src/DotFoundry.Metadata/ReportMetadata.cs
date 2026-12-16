@@ -39,7 +39,10 @@ public sealed class ReportMetadata
 
     public UsageCategory Category { get; }
 
-    public bool Searchable => Category != UsageCategory.None;
+    /// <summary>The extension's own search group (<see cref="ReportAttribute.CategoryType"/>), or null.</summary>
+    public UsageCategoryMetadata? CustomCategory { get; init; }
+
+    public bool Searchable => Category != UsageCategory.None || CustomCategory is not null;
 
     public ExtensionMetadata Extension { get; }
 

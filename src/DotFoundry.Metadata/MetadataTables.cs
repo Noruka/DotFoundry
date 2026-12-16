@@ -67,7 +67,7 @@ public static class MetadataTables
         .. model.Pages.Select(p => new PageInformation
         {
             PageName = p.Name, PageCaption = p.Caption, Kind = p.Kind, TableName = NameOf(p.Table), ExtensionName = p.Extension.Name,
-            Category = p.Category, ActionCount = p.Actions.Count,
+            Category = CategoryCaption(p.Category, p.CustomCategory), ActionCount = p.Actions.Count,
             ExtendedBy = string.Join(", ", p.ExtendedBy.Select(type => $"{ExtensionOf(model, type.Assembly)} ({type.Name})")),
         }),
     ];
@@ -107,7 +107,7 @@ public static class MetadataTables
         .. model.Reports.Select(r => new ReportInformation
         {
             ReportName = r.Name, ReportCaption = r.Caption, ClassName = r.ClrType.FullName ?? r.ClrType.Name, ExtensionName = r.Extension.Name,
-            Category = r.Category, DataItemCount = r.AllItems.Count(), Tables = string.Join(", ", r.AllItems.Select(i => NameOf(i.Table)).Distinct()),
+            Category = CategoryCaption(r.Category, r.CustomCategory), DataItemCount = r.AllItems.Count(), Tables = string.Join(", ", r.AllItems.Select(i => NameOf(i.Table)).Distinct()),
             HasRequest = r.HasRequest, Background = r.Background,
         }),
     ];
@@ -162,6 +162,11 @@ public static class MetadataTables
             PageCount = model.Pages.Count(p => p.Extension == e), ReportCount = model.Reports.Count(r => r.Extension == e),
         }),
     ];
+
+    /// <summary>The caption of a built-in usage category or of an extension's own one; empty for none.</summary>
+    public static string CategoryCaption(DotFoundry.Pages.UsageCategory category, UsageCategoryMetadata? custom)
+        => custom?.Caption ?? (category == DotFoundry.Pages.UsageCategory.None ? string.Empty
+            : DotFoundry.Globalization.Translations.Of(typeof(DotFoundry.Pages.UsageCategory).Assembly, ExtensibleEnums.Words(category.ToString())));
 
     /// <summary>The field type under a neutral name (Text, Integer, Decimal…).</summary>
     public static string TypeName(Type type)

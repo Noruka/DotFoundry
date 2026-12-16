@@ -62,7 +62,9 @@ defecto) y `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoiceRe
 
 - **`[Report("nombre", categoría)]`**: el nombre es la identidad del informe en el entorno y su dirección
   (`reports/sales-pipeline`); minúsculas, cifras, `-` y `_`, hasta 50 caracteres, único entre extensiones (`DF0250`, también
-  en el analizador). Con categoría de uso sale en Ctrl+K como una página, en su grupo y con el icono de impresora.
+  en el analizador). Con categoría de uso sale en Ctrl+K como una página, en su grupo y con el icono de impresora; la
+  categoría también puede ser una propia de la extensión (`[Report("nombre", typeof(FleetCategory))]`, ver
+  [Categorías de uso propias](extensions.md#categorías-de-uso-propias)).
   `Background = true` lo ejecuta siempre en segundo plano.
 - **`ReportDefinition<TOptions>`** o **`ReportDefinition`** (sin opciones). Las opciones son una tabla virtual sin origen,
   como las de una acción (`DF0255`): la petición pinta un editor por campo con `FieldEditor`.

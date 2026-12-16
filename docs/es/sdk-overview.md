@@ -194,7 +194,9 @@ public class EquipmentList : ListPage<Equipment>
 }
 ```
 
-- `[Page(UsageCategory.…)]` pone la página en la búsqueda de `Ctrl+K`; las páginas sin categoría se abren desde otras.
+- `[Page(UsageCategory.…)]` pone la página en la búsqueda de `Ctrl+K`; las páginas sin categoría se abren desde otras. Una
+  extensión también puede declarar sus propios grupos del buscador y usar `[Page(typeof(FleetCategory))]`
+  ([Categorías de uso propias](extensions.md#categorías-de-uso-propias)).
 - Las fichas tienen grupos, pestañas, filas de subpáginas y FactBoxes; las listas tienen columnas, filtros, vistas, totales
   y paginación ([Subpáginas, FactBoxes y panel de filtros](extensions.md#subpáginas-factboxes-y-panel-de-filtros),
   [Filtros](extensions.md#filtros)).

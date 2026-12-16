@@ -63,7 +63,8 @@ layouts) and `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoice
 - **`[Report("name", category)]`**: the name is the report's identity in the environment and its address
   (`reports/sales-pipeline`); lowercase letters, digits, `-` and `_`, up to 50 characters, unique across extensions
   (`DF0250`, also in the analyzer). With a usage category it appears in Ctrl+K like a page, in its group and with the
-  printer icon. `Background = true` always runs it in the background.
+  printer icon; the category can also be one of the extension's own (`[Report("name", typeof(FleetCategory))]`, see
+  [Extension usage categories](extensions.md#extension-usage-categories)). `Background = true` always runs it in the background.
 - **`ReportDefinition<TOptions>`** or **`ReportDefinition`** (no options). The options are a virtual table without a
   source, like those of an action (`DF0255`): the request page renders an editor per field with `FieldEditor`.
 - **Dataset**: a tree of levels. `dataset.Item<T>()` opens a root level and

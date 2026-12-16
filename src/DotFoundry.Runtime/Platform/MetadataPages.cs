@@ -138,8 +138,9 @@ public class PageInformation : TableEntity
     [MaxLength(200), Field("extension_name"), Caption("Extension")]
     public string ExtensionName { get; set; } = string.Empty;
 
-    [Field("category"), Caption("Usage category")]
-    public UsageCategory Category { get; set; }
+    /// <summary>The built-in usage category or the caption of the extension's own one; empty if the page is not searchable.</summary>
+    [MaxLength(100), Field("category"), Caption("Usage category")]
+    public string Category { get; set; } = string.Empty;
 
     [Field("action_count"), Caption("Actions")]
     public int ActionCount { get; set; }
@@ -317,7 +318,7 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
             .. model.Pages.Select(p => new PageInformation
             {
                 PageName = p.Name, PageCaption = p.Caption, Kind = p.Kind, TableName = NameOf(p.Table), ExtensionName = p.Extension.Name,
-                Category = p.Category, ActionCount = p.Actions.Count, ExtendedBy = string.Join(", ", p.ExtendedBy.Select(Extender)),
+                Category = p.CustomCategory?.Caption ?? (p.Category == UsageCategory.None ? string.Empty : Of(typeof(UsageCategory).Assembly, ExtensibleEnums.Words(p.Category.ToString()))), ActionCount = p.Actions.Count, ExtendedBy = string.Join(", ", p.ExtendedBy.Select(Extender)),
             }),
         ];
     }

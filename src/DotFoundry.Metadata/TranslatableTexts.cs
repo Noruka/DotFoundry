@@ -9,7 +9,7 @@ namespace DotFoundry.Metadata;
 
 /// <summary>
 /// The English texts of an assembly that the UI shows and therefore need a translation: captions of tables, fields, enum
-/// values, pages, actions, widgets, Role Centers, jobs and reports; layout captions, help texts and placeholders; and the
+/// values, pages, actions, widgets, Role Centers, jobs, reports and usage categories; layout captions, help texts and placeholders; and the
 /// literal messages passed to <c>T</c> in its sources. Used by <c>dotfoundry-translations</c> and by the platform's own translation test.
 /// </summary>
 public static partial class TranslatableTexts
@@ -62,6 +62,7 @@ public static partial class TranslatableTexts
             if (roleCenter.Profile?.Caption is { } profile) texts.Add(profile);
         }
         texts.AddRange(with.Jobs.Where(j => j.ClrType.Assembly == target).Select(j => j.SourceCaption));
+        texts.AddRange(with.UsageCategories.Where(c => c.ClrType.Assembly == target).Select(c => c.SourceCaption));
         // Reports: caption, data items, computed columns, fixed PDF texts, Excel sheets and columns.
         foreach (var report in with.Reports.Where(r => r.ClrType.Assembly == target))
         {

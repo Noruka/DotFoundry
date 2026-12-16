@@ -104,6 +104,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0324` | `InvalidComparison` | `Compare` without `Period`, or `Series` on a pie or donut chart (or on a field that is not from the table) | — |
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` with a `T` that is not `int`, `long`, `decimal`, `double` or `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](extensions.md#embedded-pages) | — |
+| `DF0460` | `InvalidUsageCategory` | `[Page(typeof(X))]` or `[Report(name, typeof(X))]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](extensions.md#extension-usage-categories) | — |
 
 ## Ranges
 
@@ -156,7 +157,8 @@ Each development takes the next free range of ten:
 | `DF0430`–`DF0439` | Debugging and symbol feed (2026-12-08): runtime errors, below |
 | `DF0440`–`DF0449` | Container per environment (2026-12-08): runtime errors, below |
 | `DF0450`–`DF0459` | Live debugging (2026-12-08): runtime errors, below |
-| `DF0460`– | Free: the next development that needs codes |
+| `DF0460`–`DF0469` | Extension usage categories (2026-12-16): `DF0460` |
+| `DF0470`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 

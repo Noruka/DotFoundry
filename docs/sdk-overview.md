@@ -183,7 +183,9 @@ public class EquipmentList : ListPage<Equipment>
 }
 ```
 
-- `[Page(UsageCategory.…)]` puts the page in the `Ctrl+K` search; pages without a category are opened from others.
+- `[Page(UsageCategory.…)]` puts the page in the `Ctrl+K` search; pages without a category are opened from others. An
+  extension can also declare its own search groups and use `[Page(typeof(FleetCategory))]`
+  ([Extension usage categories](extensions.md#extension-usage-categories)).
 - Cards have groups, tabs, rows of parts and FactBoxes; lists have columns, filters, views, totals and paging
   ([Parts, FactBoxes and filter pane](extensions.md#parts-factboxes-and-filter-pane), [Filters](extensions.md#filters)).
 - `.Control(FieldControl.…)` picks another Blazor Blueprint control for a field: currency, slider, rating, color,

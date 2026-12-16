@@ -19,7 +19,7 @@ public static partial class MetadataCompiler
     private static IEnumerable<Type> ReportTypes(Assembly assembly) =>
         SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ReportBase).IsAssignableFrom(t));
 
-    private static List<ReportMetadata> CompileReports(IEnumerable<ExtensionMetadata> extensions, Dictionary<Type, TableMetadata> tables, Dictionary<string, Assembly> typeNames, List<MetadataError> errors)
+    private static List<ReportMetadata> CompileReports(IEnumerable<ExtensionMetadata> extensions, Dictionary<Type, TableMetadata> tables, Dictionary<string, Assembly> typeNames, Dictionary<Type, UsageCategoryMetadata> usageCategories, List<MetadataError> errors)
     {
         var reports = new List<ReportMetadata>();
         foreach (var extension in extensions)
@@ -27,7 +27,7 @@ public static partial class MetadataCompiler
             foreach (var type in ReportTypes(extension.Assembly))
             {
                 if (!RegisterTypeName(type, extension.Assembly, typeNames, errors)) continue;
-                var report = CompileReport(type, extension, tables, errors);
+                var report = CompileReport(type, extension, tables, usageCategories, errors);
                 if (report is null) continue;
                 if (reports.FirstOrDefault(r => r.Name == report.Name) is { } other)
                 {
@@ -40,7 +40,7 @@ public static partial class MetadataCompiler
         return reports;
     }
 
-    private static ReportMetadata? CompileReport(Type type, ExtensionMetadata extension, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
+    private static ReportMetadata? CompileReport(Type type, ExtensionMetadata extension, Dictionary<Type, TableMetadata> tables, Dictionary<Type, UsageCategoryMetadata> usageCategories, List<MetadataError> errors)
     {
         var where = type.FullName;
         var attribute = type.GetCustomAttribute<ReportAttribute>();
@@ -85,7 +85,10 @@ public static partial class MetadataCompiler
         var seen = new HashSet<Type>();
         var items = layout.Items.Select(i => CompileReportItem(type, i, null, tables, seen, errors)).OfType<ReportItemMetadata>().ToList();
         var caption = type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name;
-        var report = new ReportMetadata(type, attribute.Name, caption, attribute.Category, extension, options, items, layout.Pdf, layout.Excel, attribute.Background);
+        var report = new ReportMetadata(type, attribute.Name, caption, attribute.Category, extension, options, items, layout.Pdf, layout.Excel, attribute.Background)
+        {
+            CustomCategory = ResolveUsageCategory(attribute.CategoryType, $"Report {type.Name}", where, usageCategories, errors),
+        };
         if (errors.Count == count)
         {
             ValidatePdf(report, errors);

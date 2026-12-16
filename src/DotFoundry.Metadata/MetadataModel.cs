@@ -50,6 +50,9 @@ public sealed class MetadataModel
 
     internal void SetEnums(IReadOnlyDictionary<Type, EnumMetadata> enums) => _enums = enums;
 
+    /// <summary>The search groups the installed extensions declare (<see cref="UsageCategoryDefinition"/>).</summary>
+    public IReadOnlyList<UsageCategoryMetadata> UsageCategories { get; internal set; } = [];
+
     /// <summary>The values of an enum type in this environment (including those added by extensions); for one not compiled, its type's values.</summary>
     public EnumMetadata Enum(Type type)
     {
@@ -723,6 +726,18 @@ public sealed record FlowFieldMetadata(
 /// </summary>
 public sealed record FlowFilterMetadata(FieldMetadata SourceField, FieldMetadata? Field, object? Constant, string? Filter = null);
 
+/// <summary>
+/// A search group declared by an extension (<see cref="UsageCategoryDefinition"/>). Its identity (<see cref="Name"/>) is the
+/// full type name.
+/// </summary>
+public sealed record UsageCategoryMetadata(Type ClrType, string SourceCaption, ExtensionMetadata Extension)
+{
+    public string Name => ClrType.FullName!;
+
+    /// <summary>The caption in the user's language.</summary>
+    public string Caption => Translations.Of(ClrType.Assembly, SourceCaption);
+}
+
 public sealed record PageMetadata(
     Type ClrType,
     string Name,
@@ -741,8 +756,11 @@ public sealed record PageMetadata(
     /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
 
-    /// <summary>Shows up in search (Ctrl+K) only if it has a usage category.</summary>
-    public bool Searchable => Category != UsageCategory.None;
+    /// <summary>The extension's own search group (<see cref="PageAttribute.CategoryType"/>), or null.</summary>
+    public UsageCategoryMetadata? CustomCategory { get; init; }
+
+    /// <summary>Shows up in search (Ctrl+K) only if it has a usage category, built-in or the extension's own.</summary>
+    public bool Searchable => Category != UsageCategory.None || CustomCategory is not null;
 
     /// <summary>
     /// Delayed insert (<see cref="PageAttribute.DelayedInsert"/>): on a list, "New" adds a line in the grid; on a card, the new

@@ -598,7 +598,7 @@ The file is named after its class: `CustomerCard.Page.cs` holds `CustomerCard`. 
 - **The name says what it is**: lists end in `List`, cards in `Card`, parts in `Part`, FactBoxes in `FactBox`, API pages
   in `Api`, permission sets in `Permissions`, jobs in `Job`. A page extension is named after the page it extends plus
   what it adds (`CustomerCardFleet`).
-- `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute (`OutboundHost`, …).
+- `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute.
 
 ## Field properties
 
@@ -2229,11 +2229,9 @@ public sealed class AddDailyMileageJob : IJob
 ### Calls to external services
 
 An extension calls an outside service (payments, a calendar, a carrier) with `IOutboundHttp`, never with its own
-`HttpClient` (validation rejects it), and declares which hosts (2026-12-03):
+`HttpClient` (validation rejects it). It can call any public host without declaring it (2026-12-16):
 
 ```csharp
-[assembly: OutboundHost("api.stripe.com")]          // or "*.example.com" for its subdomains
-
 public sealed class Charges(IOutboundHttp http)
 {
     public async Task<string> CreateAsync(StripeSetup setup, decimal amount)
@@ -2246,8 +2244,8 @@ public sealed class Charges(IOutboundHttp http)
 }
 ```
 
-HTTPS only, only to hosts declared by some installed extension, no private addresses, no redirects, with maximum time
-and size and every call in the log; what is rejected is `OutboundRequestDeniedException` (`DF0126`). See
+HTTPS only, no private, loopback or cloud metadata addresses (checked on every connection, redirects included; at most
+five redirects, never from HTTPS to HTTP), with maximum time and size and every call in the log; what is rejected is `OutboundRequestDeniedException` (`DF0126`). See
 [security](security.md#outbound-calls-from-extensions).
 
 `IHttpClientFactory` and typed clients work too; every client still goes through that channel, whatever handler is

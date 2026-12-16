@@ -40,7 +40,7 @@ member of every type, see the [API reference](https://noruka.github.io/DotFoundr
 | `DotFoundry.Dialogs` | Questions to the user in the middle of the code |
 | `DotFoundry.Email` | Outgoing email through the environment's mailboxes |
 | `DotFoundry.Files` | File storage and Excel export |
-| `DotFoundry.Http` | Outbound HTTP to declared hosts |
+| `DotFoundry.Http` | Outbound HTTP to any public host |
 | `DotFoundry.Globalization` | `T("…")` and translation catalogs |
 | `DotFoundry.Linq` | Async LINQ operators over the platform's queries |
 
@@ -316,8 +316,8 @@ public sealed class CloseOverdueRentalsJob : IJob
 - **OData v4 API**: `ApiPage<T>` publishes an entity set with fields, nested parts and bound actions; `$batch` and
   change subscriptions (webhooks) are included. API clients authenticate with OAuth client credentials
   ([API pages](extensions.md#api-pages-odata-v4)).
-- **Outbound HTTP**: `[assembly: OutboundHost("api.example.com")]` declares the hosts an extension may call, and
-  `IOutboundHttp` or `IHttpClientFactory` give it clients ([Calls to external services](extensions.md#calls-to-external-services)).
+- **Outbound HTTP**: `IOutboundHttp` or `IHttpClientFactory` give an extension clients that call any public host over
+  HTTPS, with no declaration ([Calls to external services](extensions.md#calls-to-external-services)).
 - **Email**: `IEmail` sends through a mailbox (SMTP or Microsoft Graph) chosen in a setup field with
   `[EmailAccountCode]`; messages go through an outbox with retries ([Outgoing email](email.md)).
 

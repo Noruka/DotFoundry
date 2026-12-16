@@ -252,8 +252,8 @@ No los produce el compilador sino la plataforma al subir, validar o ejecutar una
 | `DF0123` | `HostServiceNotAllowed` | El código de una extensión pide al contenedor un servicio interno de la plataforma que no está en el SDK |
 | `DF0124` | `MetadataErrorCodes.InvalidIndirectPermission` | Del compilador de metadatos (03/12/2026): `[IndirectPermission]` sobre un tipo que no es una tabla instalada, o sin ningún permiso. Ver [security.md](security.md#permisos-en-el-código) |
 | `DF0125` | `SuperuserConnection` | Aviso al arrancar (08/12/2026): la plataforma se conecta a PostgreSQL como superusuario, que se salta los roles de base de datos de los entornos. El host arranca y el centro de administración lo muestra en todos los entornos; una versión posterior lo rechazará. Ver [despliegue](deployment.md#usuario-de-la-base-de-datos) |
-| `DF0126` | `OutboundErrors.Denied` | Una llamada de `IOutboundHttp` a un host que no declara ninguna extensión instalada, sin HTTPS, con usuario en la dirección o a una dirección privada (`OutboundRequestDeniedException`) |
-| `DF0127` | `MetadataErrorCodes.InvalidOutboundHost` | Del compilador de metadatos: `[assembly: OutboundHost]` con algo que no es un host (esquema, ruta, puerto, sin punto o un comodín que no va como `*.` delante) |
+| `DF0126` | `OutboundErrors.Denied` | Una llamada de `IOutboundHttp` sin HTTPS, con usuario en la dirección o a una dirección privada, de loopback o de metadatos de la nube, también tras resolver el DNS o una redirección (`OutboundRequestDeniedException`) |
+| `DF0127` | — | Retirado con los hosts salientes declarados (`[assembly: OutboundHost]`); no se reutiliza |
 | `DF0128` | `ControlPlanePackage` | Se sube o instala un paquete en el plano de control (`admin`), o se iba a cargar uno registrado ahí: los paquetes solo corren dentro de un entorno |
 | `DF0129` | `EnvironmentRoleFailed` | No se pudo crear o aplicar al arrancar el rol de base de datos propio del entorno; el entorno funciona con la conexión de la plataforma y el centro de administración muestra el motivo |
 

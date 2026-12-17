@@ -92,7 +92,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         {
             await BlobStoreContract(store);
             await Assert.ThrowsAsync<StorageException>(() => store.PutAsync("env/../escape", new MemoryStream([1]), 1, "application/octet-stream"));
-            Assert.Null(store.DownloadUri("env/a/files/x", "x.txt", "text/plain"));
+            Assert.Null(await store.DownloadUriAsync("env/a/files/x", "x.txt", "text/plain"));
         }
         finally
         {
@@ -113,7 +113,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
 
         // The download is a signed link to the service itself, with the original name.
         await store.PutAsync("env/a/files/report", new MemoryStream("content"u8.ToArray()), 7, "text/plain");
-        var link = store.DownloadUri("env/a/files/report", "Report ñ.txt", "text/plain");
+        var link = await store.DownloadUriAsync("env/a/files/report", "Report ñ.txt", "text/plain");
         Assert.NotNull(link);
         using var http = new HttpClient();
         var response = await http.GetAsync(link);
@@ -249,13 +249,13 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         await tables.SaveAsync(docTable, found.Entity, found.Version);
 
         // Too large.
-        var limited = new FileStorage(session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>(), blobs,
-            new StorageOptions { MaxFileSize = 4 }, production.DatabaseName);
+        var limited = new FileStorage(session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>(), 
+            EnvironmentFileStores.Single(blobs, production.DatabaseName, 4));
         await Assert.ThrowsAsync<PlatformException>(() => limited.AttachAsync(doc, "big.bin", null, new MemoryStream(new byte[5])));
 
         // Without permission to modify the table nothing is attached; without read permission nothing is downloaded.
-        var readOnly = new FileStorage(session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>(), blobs,
-            new StorageOptions(), production.DatabaseName, new OnlyPermissions(TablePermission.None));
+        var readOnly = new FileStorage(session.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<PlatformDbContext>>(), 
+            EnvironmentFileStores.Single(blobs, production.DatabaseName), new OnlyPermissions(TablePermission.None));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => readOnly.AttachAsync(doc, "a.txt", null, new MemoryStream([1])));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => readOnly.DownloadAsync(first.Id));
         await Assert.ThrowsAsync<PermissionDeniedException>(() => readOnly.DeleteAsync(first.Id));

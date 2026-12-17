@@ -111,6 +111,15 @@ call in the log (host, path, status, duration). What is rejected is `OutboundReq
 `DotFoundry:Outbound` ([deployment](deployment.md)). The secrets it uses (an API key) go in a `[Secret]` field of its
 setup table, encrypted with Data Protection.
 
+**Private network allow-list** (2026-12-16). To reach a service on the internal network (a MinIO or a NAS for a
+[file store](file-storage.md), an internal API), platform staff list it on the Admin center's *Private network* page
+(`/admin/private-network`, control plane table `private_network_rule`): an IP address, a CIDR range or a host name
+(`*.example.internal` for its subdomains), for every environment or for one. A connection to a private address goes ahead
+only if the host name is listed or every private address it resolves to is inside a listed address or range; loopback
+and link-local addresses (the cloud metadata service) are never allowed, and an entry that includes them is rejected
+(`DF0516`). An environment with entries gets its own connection pool, so a connection opened for it is never reused by
+another environment. Every process reads the list again within 30 seconds (`PrivateNetworkRules`).
+
 ## Public pages: limits
 
 A public page has no user to hold accountable, so it is limited by IP address (`PublicPageOptions`, section `DotFoundry:PublicPages`): 60 opens per minute (ASP.NET Core policy `dotfoundry-public`, responds 429) and 5 form submissions every 10 minutes (every attempt counts, including a rejected one). Inside the circuit there is no `HttpContext`: `App.razor` passes the IP of the request that opened it (`VisitorAddress`). The form goes through Blazor's interactive circuit, which is already bound to the page that opened it, instead of a POST with an antiforgery token.

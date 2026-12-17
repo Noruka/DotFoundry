@@ -74,6 +74,9 @@ reject what is outside their scope (`scope.Require(organization)`, `scope.Requir
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
 | `PlatformBrandingCard` | `/admin/branding` | Runtime |
+| `PlatformFileSettingsCard` (staff only) | `/admin/file-storage` | Runtime |
+| `PlatformFileStoreList` / `PlatformFileStoreCard` with its `PlatformFileStoreSettingPart` (staff only) | `/admin/file-stores` | Runtime |
+| `PlatformPrivateNetworkList` / `PlatformPrivateNetworkCard` (staff only) | `/admin/private-network` | Runtime |
 | `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (only with quotas on) | `/admin/plans` | Runtime |
 | `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (only with containers or quotas on) | `/admin/environment-tiers` | Runtime |
 
@@ -81,7 +84,8 @@ With [quotas](quotas.md) on, the organization card has a *Plan and usage* group 
 only platform staff change the plan. With a [container provider](hosting.md), the environment card has a *Hosting* group
 (in process or container, always on, container status) and staff get the *Move to its own container* and *Move to
 the main instance* actions. With containers or quotas on, its *Size* group holds the tier; an owner can choose a tier up
-to their plan's largest.
+to their plan's largest. For platform staff, its *Files* group chooses the environment's [file store](file-storage.md) and
+shows its latest file migration, with the *Cancel file migration* and *Retry file migration* actions.
 
 The old addresses inside an environment (`environments`, `platform-customers`, `platform-background-jobs`,
 `api-clients`, `admin`) lead to their center page with a reload (`PageHost`, `PageRoutes.MovedTo`).

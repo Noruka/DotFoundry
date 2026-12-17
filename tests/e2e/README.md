@@ -21,6 +21,9 @@ console error or 4xx/5xx response.
   `:root`/`.dark` are rejected when Apply saves; app name, icon, primary color (from the color picker) and a pasted
   variable reach the admin center, the environment header, the drawn tab icon (versioned address) and dark mode;
   *Reset to defaults* empties everything. Screenshots `branding-*`.
+- `file-storage.mjs`: the Admin center *File storage* page (in the sidebar, Database store, *Test connection*), the
+  *File stores* list, the *Private network* allow-list (an entry with link-local addresses is rejected, a valid one is
+  saved, listed and deleted) and the *Files* group of the environment card. Screenshots `file-storage-*`.
 - `theme.mjs`: light and dark theme on home, the Ctrl+K palette, list, card and extensions; also checks that the
   Command has an opaque background.
 - `stack.mjs`: URL navigation. A row's card has a readable address (`/customers/C001`); browser back and "Back" return

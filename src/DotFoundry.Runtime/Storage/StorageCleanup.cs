@@ -14,9 +14,9 @@ public sealed record StorageCleanupResult(int Attachments, int MediaFiles, int O
 /// Daily storage cleanup across all environments: attachments whose record no longer exists (deleted via SQL or from
 /// another system), <c>[Media]</c> field files no row references any more, and store objects without a row in
 /// <c>dotfoundry.stored_file</c> (an upload whose transaction rolled back, or an already deleted file). Recent items
-/// (<see cref="StorageOptions.OrphanGraceHours"/>) are spared: they may be about to be saved.
+/// (<see cref="EffectiveFileStorage.OrphanGraceHours"/>) are spared: they may be about to be saved.
 /// </summary>
-public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blobs, StorageOptions options, IServiceScopeFactory scopes, TimeProvider time, ILogger<StorageCleanup> logger)
+public sealed class StorageCleanup(EnvironmentRegistry registry, FileStores stores, IServiceScopeFactory scopes, TimeProvider time, ILogger<StorageCleanup> logger)
 {
     public const string RecurringJobId = "dotfoundry:storage-cleanup";
 
@@ -44,15 +44,18 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blob
     {
         await using var scope = runtime.CreateScope(scopes);
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
-        return await CleanAsync(factory, runtime.DatabaseName, cancellationToken);
+        return await CleanAsync(factory, EnvironmentFileStores.For(stores, runtime), cancellationToken);
     }
 
-    /// <summary>One pass over the database of <paramref name="factory"/> (no company filter: all of them) and the prefix of <paramref name="database"/>.</summary>
-    public async Task<StorageCleanupResult> CleanAsync(IDbContextFactory<PlatformDbContext> factory, string database, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// One pass over the database of <paramref name="factory"/> (no company filter: all of them) and the environment prefix
+    /// of every store it uses: an object is kept only while a row says it is in that store.
+    /// </summary>
+    public async Task<StorageCleanupResult> CleanAsync(IDbContextFactory<PlatformDbContext> factory, EnvironmentFileStores fileStores, CancellationToken cancellationToken = default)
     {
-        var cutoff = time.GetUtcNow().AddHours(-options.OrphanGraceHours);
+        var cutoff = time.GetUtcNow().AddHours(-stores.Settings.Current.OrphanGraceHours);
         int attachments = 0, media = 0;
-        HashSet<Guid> alive;
+        Dictionary<Guid, string> alive;
         await using (var context = await factory.CreateDbContextAsync(cancellationToken))
         {
             context.CurrentCompany = null;
@@ -82,23 +85,39 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, IBlobStore blob
                     media += await context.Database.ExecuteSqlRawAsync(sql, [table.QualifiedName, field.Key, cutoff], cancellationToken);
                 }
             }
-            alive = (await context.Set<StoredFile>().IgnoreQueryFilters().Select(f => f.Id).ToListAsync(cancellationToken)).ToHashSet();
+            alive = (await context.Set<StoredFile>().IgnoreQueryFilters().Select(f => new { f.Id, f.Storage }).ToListAsync(cancellationToken))
+                .ToDictionary(f => f.Id, f => fileStores.Normalize(f.Storage));
         }
 
-        // Objects without a row.
+        // Objects without a row in each store: also a copy left in a store the file no longer records (a migration that
+        // could not delete its source).
         var objects = 0;
-        var prefix = FileStorage.EnvironmentPrefix(database) + "files/";
-        var orphans = new List<string>();
-        await foreach (var blob in blobs.ListAsync(prefix, cancellationToken))
+        var prefix = FileStorage.EnvironmentPrefix(fileStores.Database) + "files/";
+        var codes = alive.Values.Append(fileStores.Normalize((await fileStores.ActiveAsync(cancellationToken)).Code)).ToHashSet(StringComparer.Ordinal);
+        foreach (var code in codes)
         {
-            if (blob.LastModified >= cutoff) continue;
-            if (Guid.TryParseExact(blob.Key[prefix.Length..], "N", out var id) && alive.Contains(id)) continue;
-            orphans.Add(blob.Key);
-        }
-        foreach (var key in orphans)
-        {
-            await blobs.DeleteAsync(key, cancellationToken);
-            objects++;
+            IBlobStore store;
+            try
+            {
+                store = fileStores.ForFile(code);
+            }
+            catch (StorageException ex)
+            {
+                logger.LogWarning("Storage cleanup of {Database} skipped store {Store}: {Reason}", fileStores.Database, code, ex.Message);
+                continue;
+            }
+            var orphans = new List<string>();
+            await foreach (var blob in store.ListAsync(prefix, cancellationToken))
+            {
+                if (blob.LastModified >= cutoff) continue;
+                if (Guid.TryParseExact(blob.Key[prefix.Length..], "N", out var id) && alive.TryGetValue(id, out var holder) && holder == code) continue;
+                orphans.Add(blob.Key);
+            }
+            foreach (var key in orphans)
+            {
+                await store.DeleteAsync(key, cancellationToken);
+                objects++;
+            }
         }
         return new(attachments, media, objects);
     }

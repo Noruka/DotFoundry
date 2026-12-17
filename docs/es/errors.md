@@ -160,7 +160,9 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0470`–`DF0479` | Libre |
 | `DF0480`–`DF0489` | Iconos (16/12/2026): iconos de serie tipados e iconos de extensión; ver abajo |
 | `DF0490`–`DF0499` | Tablas de metadatos (16/12/2026): errores en tiempo de ejecución, abajo; `DF0491`–`DF0499` libres |
-| `DF0500`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0500`–`DF0509` | Libre |
+| `DF0510`–`DF0519` | Almacenes de ficheros (2026-12-16): almacenes de extensiones, migraciones y lista blanca de red privada; ver abajo |
+| `DF0520`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -519,6 +521,22 @@ center; ver [ui.md](ui.md#marca-desde-el-admin-center).
 | Código | Constante | Cuándo salta |
 | --- | --- | --- |
 | `DF0490` | `VirtualTableNotQueryable` | En tiempo de ejecución: `IDataContext.Query<T>()` sobre una tabla virtual que no es de metadatos (sus filas solo vienen de su `TableSource`, a través de su página) |
+
+## Almacenes de ficheros (`DF0510`–`DF0519`)
+
+`FileStoreErrors` (`src/DotFoundry.Runtime/Storage/FileStoreErrors.cs`) en tiempo de ejecución y `MetadataErrorCodes`
+para `DF0515`; ver [Almacenamiento de ficheros](file-storage.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0510` | `Unavailable` | El almacén de un fichero, o el que se elige, no está instalado en el entorno (se quitó su extensión) o no puede ejecutarse en este proceso |
+| `DF0511` | `InvalidSettings` | Faltan ajustes de un almacén, un valor no encaja con su tipo, o el almacén no responde con ellos (*Probar conexión*, al elegirlo) |
+| `DF0512` | `InUse` | Desinstalar o actualizar una extensión quitaría un almacén que el entorno usa o que aún tiene ficheros |
+| `DF0513` | `MigrationRunning` | Cambiar el almacén de un entorno cuya migración de ficheros anterior sigue pendiente o en curso |
+| `DF0514` | `VerificationFailed` | Durante una migración, un fichero no coincide con el tamaño y el SHA-256 de su fila, antes o después de copiarlo; se queda donde está |
+| `DF0515` | `InvalidFileStore` | Compilador: un `FileStoreHandler<TSettings>` cuyo tipo de ajustes no tiene constructor público sin parámetros o tiene una propiedad que no es `string`, `bool`, `int`, `long` o `decimal` |
+| `DF0516` | `InvalidPrivateAddress` | Una entrada de la lista blanca de red privada que no es una dirección IP, un rango CIDR ni un nombre de host, o que incluye direcciones de loopback o de enlace local |
+| `DF0517` | `NotHere` | Copiar un entorno cuyos ficheros están en un almacén de extensión que solo funciona donde está cargado el entorno |
 
 ## Añadir un código
 

@@ -108,6 +108,13 @@ public class TenantEnvironment : TableEntity
     [Field("always_on"), Caption("Always on")]
     public bool? AlwaysOn { get; set; }
 
+    /// <summary>
+    /// Where the environment stores its files: <c>database</c>, <c>local</c>, <c>s3</c> or the full type name of an extension's
+    /// file store handler. Empty means the platform's (<see cref="FileStorageSettings.Store"/>).
+    /// </summary>
+    [MaxLength(250), Field("file_store"), Caption("File store")]
+    public string? FileStore { get; set; }
+
     /// <summary>Whether the environment keeps running without traffic, applying the default by type.</summary>
     public bool IsAlwaysOn => AlwaysOn ?? Type == EnvironmentType.Production;
 

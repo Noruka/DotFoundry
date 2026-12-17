@@ -137,7 +137,10 @@ saltar varias.
 - **Inicio de sesión.** Por defecto, usuarios locales (`DotFoundry__Identity__Mode=Local`). Para entrar con Entra ID,
   Google, Keycloak u otro proveedor OpenID Connect, `Oidc` (ver [security.md](security.md)).
 - **Archivos.** Se guardan por defecto en la base de cada entorno (se copian con ella). Para sacarlos de PostgreSQL,
-  `Storage__Provider=S3` con cualquier servicio compatible o `Local` con un volumen (ver [deployment.md](deployment.md#archivos-base-de-datos-disco-local-o-s3)).
+  elige S3 (cualquier servicio compatible) o una carpeta en un volumen en la página *Almacenamiento de ficheros* del
+  centro de administración, o un almacén que añada una extensión (ver [file-storage.md](file-storage.md) y
+  [deployment.md](deployment.md#archivos-base-de-datos-disco-local-o-s3)). `Storage__LocalPath` solo da el valor inicial de
+  la carpeta de esa página en el primer arranque.
 - **Marca.** Nombre, icono y colores de la cabecera y de la pestaña salen de `DotFoundry__Branding__*` (ver
   [deployment.md](deployment.md#variables-de-entorno) e [ui.md](ui.md)). El personal de la plataforma también puede
   cambiarlos, y los colores del tema, en la página *Branding* del Admin center sin volver a desplegar

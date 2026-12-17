@@ -22,6 +22,8 @@
       href: reports.md
     - name: Outgoing email
       href: email.md
+    - name: File storage
+      href: file-storage.md
     - name: Job queue
       href: job-queue.md
     - name: Languages and regional formats

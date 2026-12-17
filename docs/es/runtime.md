@@ -168,11 +168,14 @@ El código de una extensión recibe `INumberSeries` por inyección (`ExtensionSe
   `LocalDiskBlobStore` (una
   carpeta; escribe aparte y mueve, rechaza claves con `..`) y `S3BlobStore` (AWSSDK.S3 4, `ForcePathStyle`, sumas de
   verificación solo cuando hacen falta para que los compatibles no fallen, copia de prefijo con `CopyObject` y borrado por
-  lotes de 1000, enlaces firmados con el nombre original). Lo elige `StorageOptions.Provider` (sección `Storage`, ver
-  [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3)); un singleton para toda la plataforma.
+  lotes de 1000, enlaces firmados con el nombre original), más `HandlerBlobStore`, que ejecuta el `FileStoreHandler` de
+  una extensión dentro de una `ExtensionExecution` en cada operación. `FileStorageSettingsService` guarda los ajustes de los
+  almacenes integrados (plano de control, página *Almacenamiento de ficheros*), `FileStores` resuelve el almacén de cada
+  entorno y de cada archivo (`stored_file.storage`; vacío es el almacén de los ficheros antiguos) y `FileMigrationRunner`
+  mueve los archivos entre almacenes; ver [Almacenamiento de ficheros](file-storage.md).
 - `FileStorage` (scoped, `IFileStorage` del SDK): sube el contenido a un temporal calculando tamaño y SHA-256 (límite
-  `MaxFileSize`, 2 GB por defecto; el navegador envía el archivo por partes y nada lo tiene entero en memoria), lo pone en `env/<base de datos del entorno>/files/<id>` y guarda la fila `stored_file` de la empresa de la
-  sesión; dentro de código de extensión (`ExtensionExecution.Current`) la fila va en su transacción. Permisos sobre la
+  `MaxFileSize`, 2 GB por defecto; el navegador envía el archivo por partes y nada lo tiene entero en memoria), lo pone en `env/<base de datos del entorno>/files/<id>` del almacén actual del entorno y guarda la fila `stored_file` de la empresa de la
+  sesión con ese almacén; dentro de código de extensión (`ExtensionExecution.Current`) la fila va en su transacción. Permisos sobre la
   tabla del archivo: `Read` para listar y descargar, `Modify` (o `Insert` para un campo) para subir y borrar; un archivo de
   una tabla ya desinstalada solo lo toca quien es SUPER. `DownloadAsync` devuelve un enlace firmado (S3 con
   `PresignedDownloads`) o el contenido.
@@ -180,9 +183,11 @@ El código de una extensión recibe `INumberSeries` por inyección (`ExtensionSe
   borrar sus adjuntos (sin filtro de empresa) en la misma transacción.
 - `StorageCleanup`: job recurrente diario `dotfoundry:storage-cleanup` (cola `default`, 03:00 UTC, registrado al arrancar) que
   recorre los entornos y borra, con `OrphanGraceHours` de margen, los adjuntos cuyo registro ya no existe, los archivos
-  `[Media]` que no referencia ninguna fila (también en tablas compañeras) y los objetos sin fila.
-- `EnvironmentProvisioner` copia el prefijo del entorno al copiarlo (antes de dejarlo `Active`; el mensaje dice cuántos
-  archivos) y lo vacía al borrarlo.
+  `[Media]` que no referencia ninguna fila (también en tablas compañeras) y los objetos sin fila, en cada almacén que usan
+  los archivos del entorno (un objeto solo cuenta como vivo en el almacén que dice su fila).
+- `EnvironmentProvisioner` copia el prefijo del entorno en cada almacén que usan sus archivos al copiarlo (antes de dejarlo
+  `Active`; el mensaje dice cuántos archivos), junto con el almacén elegido y sus ajustes, y lo vacía al borrarlo. La
+  papelera y la purga dejan en su sitio los objetos de un almacén de extensión, con un aviso en el log.
 
 ## Registro de cambios
 

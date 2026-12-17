@@ -161,7 +161,9 @@ Each development takes the next free range of ten:
 | `DF0470`–`DF0479` | Free |
 | `DF0480`–`DF0489` | Icons (2026-12-16): typed built-in icons and extension icons; see below |
 | `DF0490`–`DF0499` | Metadata tables (2026-12-16): runtime errors, below; `DF0491`–`DF0499` free |
-| `DF0500`– | Free: the next development that needs codes |
+| `DF0500`–`DF0509` | Free |
+| `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
+| `DF0520`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -520,6 +522,22 @@ same allow-list, while writing the extension.
 | Code | Constant | When it fires |
 | --- | --- | --- |
 | `DF0490` | `VirtualTableNotQueryable` | At runtime: `IDataContext.Query<T>()` over a virtual table that is not a metadata table (its rows only come from its `TableSource`, through its page) |
+
+## File stores (`DF0510`–`DF0519`)
+
+`FileStoreErrors` (`src/DotFoundry.Runtime/Storage/FileStoreErrors.cs`) at runtime and `MetadataErrorCodes` for
+`DF0515`; see [File storage](file-storage.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0510` | `Unavailable` | A file's store, or the one being chosen, is not installed in the environment (its extension was removed) or cannot run in this process |
+| `DF0511` | `InvalidSettings` | A store's settings are missing, a value does not fit its type, or the store does not answer with them (*Test connection*, choosing it) |
+| `DF0512` | `InUse` | Uninstalling or updating an extension would remove a store that the environment uses or that still holds files |
+| `DF0513` | `MigrationRunning` | Changing the store of an environment whose previous file migration is still pending or running |
+| `DF0514` | `VerificationFailed` | During a migration, a file does not match the size and SHA-256 of its row, before or after copying it; it stays where it is |
+| `DF0515` | `InvalidFileStore` | Compiler: a `FileStoreHandler<TSettings>` whose settings type has no public parameterless constructor or a property that is not `string`, `bool`, `int`, `long` or `decimal` |
+| `DF0516` | `InvalidPrivateAddress` | A private network allow-list entry that is not an IP address, a CIDR range or a host name, or that includes loopback or link-local addresses |
+| `DF0517` | `NotHere` | Copying an environment whose files are in an extension store that only runs where the environment is loaded |
 
 ## Adding a code
 

@@ -137,6 +137,28 @@ public class PlatformEnvironment : TableEntity
     [Field("tiers_available"), Caption("Tiers available")]
     public bool TiersAvailable { get; set; }
 
+    /// <summary>The store its files go to; empty follows the platform's (File storage page).</summary>
+    [MaxLength(250), Field("file_store"), Caption("File store")]
+    [TableRelation(typeof(PlatformFileStoreOption), Filter = "Environment=FIELD(Name)", DisplayField = nameof(PlatformFileStoreOption.Caption))]
+    public string? FileStore { get; set; }
+
+    /// <summary>Its latest file migration: state and how many files it moved.</summary>
+    [MaxLength(250), Field("file_migration"), Caption("File migration")]
+    public string? FileMigration { get; set; }
+
+    [MaxLength(2000), Field("file_migration_error"), Caption("Last migration error")]
+    public string? FileMigrationError { get; set; }
+
+    [Field("file_migration_open"), Caption("Moving files")]
+    public bool FileMigrationOpen { get; set; }
+
+    [Field("file_migration_retry"), Caption("Migration can be retried")]
+    public bool FileMigrationRetry { get; set; }
+
+    /// <summary>Whether the reader is platform staff: only they see and choose the file store.</summary>
+    [Field("manages_files"), Caption("Manages files")]
+    public bool ManagesFiles { get; set; }
+
     /// <summary>Whether the row is already an environment (being created or created): its name, customer and type no longer change.</summary>
     public static bool IsNew(PlatformEnvironment environment) => environment.DatabaseName.Length == 0;
 
@@ -280,12 +302,20 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
             g.Field(e => e.AlwaysOn).Help("Keep its container running without traffic. Empty: production environments do, sandboxes stop when idle.");
             g.Field(e => e.ContainerStatus).ReadOnly();
         });
+        card.Group("Files", g =>
+        {
+            g.Visible(e => e.ManagesFiles && e.DatabaseName.Length > 0);
+            g.Field(e => e.FileStore).Editable<PlatformEnvironment>(e => !e.FileMigrationOpen)
+                .Help("Where its files are kept. Empty: the platform's store (File storage page). Only the stores its extensions add are offered; changing it moves the files in the background, and it cannot change again until that finishes or is cancelled.");
+            g.Field(e => e.FileMigration).ReadOnly();
+            g.Field(e => e.FileMigrationError).ReadOnly().FullWidth();
+        });
         card.Group("Size", g =>
         {
             g.Visible(e => e.TiersAvailable);
             g.Field(e => e.TierCode).Help("Its size: database connections, parallel jobs and, in a container, CPU and memory. A container takes a new size when it restarts, right after the change.");
         });
-        card.RefreshWhile(PlatformEnvironment.InProgress);
+        card.RefreshWhile(e => PlatformEnvironment.InProgress(e) || e.FileMigrationOpen);
     }
 
     [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]
@@ -308,6 +338,38 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
     public Task MoveToMainInstance(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, ControlPlaneService control, IAdminCenterAccess access,
         CancellationToken cancellationToken)
         => PlatformEnvironmentActions.MoveAsync(environment, EnvironmentHosting.InProcess, context, control, access, cancellationToken);
+
+    [PageAction("Cancel file migration", Icon = Icon.CircleStop, Visible = nameof(CanCancelFileMigration), Destructive = true,
+        Confirm = "The files already moved stay in the new store and the rest where they were. The store can then be changed again.",
+        Tooltip = "Stops moving the environment's files.")]
+    public async Task CancelFileMigration(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, Storage.FileMigrations migrations,
+        IAdminCenterAccess access, CancellationToken cancellationToken)
+    {
+        access.Scope(context.User).RequireStaff();
+        await migrations.CancelAsync(environment.Name, cancellationToken);
+        context.Message(T("File migration cancelled."));
+    }
+
+    [PageAction("Retry file migration", Icon = Icon.RotateCcw, Visible = nameof(CanRetryFileMigration),
+        Tooltip = "Moves again the files that are not yet in the environment's store.")]
+    public async Task RetryFileMigration(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context, Storage.FileMigrations migrations,
+        IAdminCenterAccess access, CancellationToken cancellationToken)
+    {
+        access.Scope(context.User).RequireStaff();
+        await migrations.RetryAsync(environment.Name, cancellationToken);
+        context.Message(T("File migration queued."));
+    }
+
+    [PageAction("Private network", Icon = Icon.Network, Area = ActionArea.Related, Visible = nameof(ManagesFiles),
+        Tooltip = "The internal addresses this environment's extensions may call.")]
+    public void PrivateNetwork(PlatformEnvironment environment, ActionContext<PlatformEnvironment> context)
+        => context.Hyperlink($"/{AdminCenter.PathSegment}/private-network?Environment={Uri.EscapeDataString(environment.Name)}");
+
+    public bool CanCancelFileMigration(PlatformEnvironment environment) => environment.ManagesFiles && environment.FileMigrationOpen;
+
+    public bool CanRetryFileMigration(PlatformEnvironment environment) => environment.ManagesFiles && environment.FileMigrationRetry && !environment.FileMigrationOpen;
+
+    public bool ManagesFiles(PlatformEnvironment environment) => environment.ManagesFiles;
 
     public bool IsActive(PlatformEnvironment environment) => environment.State == EnvironmentState.Active;
 
@@ -451,7 +513,7 @@ public sealed class PlatformCustomerSource(ControlPlaneService control, IAdminCe
 /// </summary>
 public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdminCenterAccess access, ICurrentUser user,
     EnvironmentRegistry? registry = null, Hosting.HostingOptions? hosting = null,
-    Hosting.ContainerEnvironments? containers = null, Quotas.QuotaOptions? quotas = null)
+    Hosting.ContainerEnvironments? containers = null, Quotas.QuotaOptions? quotas = null, Storage.FileMigrations? migrations = null)
     : TableSource<PlatformEnvironment>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
@@ -463,10 +525,40 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
     public override async Task<IReadOnlyList<PlatformEnvironment>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
     {
         var scope = Scope;
-        return [.. (await control.ListEnvironmentsAsync(cancellationToken))
+        var rows = (await control.ListEnvironmentsAsync(cancellationToken))
             .Where(e => scope.Covers(e.Environment.CustomerCode))
             .Where(e => !query.TryGet<string>(nameof(PlatformEnvironment.CustomerCode), out var customer) || e.Environment.CustomerCode == customer)
-            .Select(e => WithHosting(WithLoadState(Row(e.Environment, e.Companies))))];
+            .Where(e => !query.TryGet<string>(nameof(PlatformEnvironment.Name), out var name) || e.Environment.Name == name)
+            .Select(e => WithHosting(WithLoadState(Row(e.Environment, e.Companies)))).ToList();
+        if (scope.IsStaff && migrations is not null)
+        {
+            var latest = await migrations.LatestByEnvironmentAsync(cancellationToken);
+            foreach (var row in rows)
+                WithFiles(row, latest.GetValueOrDefault(row.Name));
+        }
+        else
+            foreach (var row in rows)
+                row.FileStore = null;
+        return rows;
+    }
+
+    /// <summary>The file store fields, for platform staff: the latest migration's state and progress.</summary>
+    private static void WithFiles(PlatformEnvironment row, FileMigration? migration)
+    {
+        row.ManagesFiles = true;
+        if (migration is null) return;
+        var state = migration.Status switch
+        {
+            FileMigrationStatus.Pending => T("Waiting to start"),
+            FileMigrationStatus.Running => T("Moving files"),
+            FileMigrationStatus.Completed => T("Completed"),
+            FileMigrationStatus.Cancelled => T("Cancelled"),
+            _ => T("Failed"),
+        };
+        row.FileMigration = T("{0}: {1} of {2} files moved, {3} failed", state, migration.Moved, migration.Total, migration.Failed);
+        row.FileMigrationError = migration.LastError;
+        row.FileMigrationOpen = migration.IsOpen;
+        row.FileMigrationRetry = migration.Status is FileMigrationStatus.Failed or FileMigrationStatus.Cancelled;
     }
 
     /// <summary>Whether containers can be started here and, for a container environment, whether it is running.</summary>
@@ -534,6 +626,9 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
     {
         var current = await FindAsync(row.Name, cancellationToken);
         Scope.Require(current.CustomerCode);
+        var fileStore = string.IsNullOrWhiteSpace(row.FileStore) ? null : row.FileStore.Trim();
+        if (Scope.IsStaff && migrations is not null && fileStore != (string.IsNullOrWhiteSpace(current.FileStore) ? null : current.FileStore))
+            await migrations.ChangeEnvironmentStoreAsync(row.Name, fileStore, cancellationToken);
         await control.SetTimeZoneAsync(row.Name, row.TimeZone, cancellationToken);
         if (!string.Equals(current.TierCode, string.IsNullOrWhiteSpace(row.TierCode) ? null : row.TierCode.Trim(), StringComparison.OrdinalIgnoreCase) || current.AlwaysOn != row.AlwaysOn)
             await control.SetSizeAsync(row.Name, row.TierCode, row.AlwaysOn, Scope.IsStaff, cancellationToken);
@@ -560,6 +655,7 @@ public sealed class PlatformEnvironmentSource(ControlPlaneService control, IAdmi
         Companies = environment.State == EnvironmentState.Active ? companies : 0, DatabaseName = environment.DatabaseName,
         CopiedFrom = environment.CopiedFrom, FirstCompany = string.Empty, StatusMessage = environment.StatusMessage, ReadyAt = environment.ReadyAt,
         TimeZone = environment.TimeZone, Hosting = environment.Hosting, TierCode = environment.TierCode, AlwaysOn = environment.AlwaysOn,
+        FileStore = environment.FileStore,
         SystemCreatedAt = environment.SystemCreatedAt, SystemModifiedAt = environment.SystemModifiedAt,
     };
 }

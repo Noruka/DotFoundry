@@ -245,6 +245,7 @@ Which document each change touches:
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |
 | Declarative queries: SDK, translation to SQL, drill-down | [queries.md](queries.md) |
 | Outgoing email: mailboxes, connectors, outbox, `IEmail` | [email.md](email.md) |
+| File stores, `FileStoreHandler`, file migrations, the private network allow-list | [file-storage.md](file-storage.md) |
 | Job queue: entries, scheduling, dispatcher, log, `IJobQueue` | [job-queue.md](job-queue.md) |
 | Questions to the user, page triggers, page state, AssistEdit | [dialogs-triggers.md](dialogs-triggers.md) |
 | New `DF` code or new range | [errors.md](errors.md) |

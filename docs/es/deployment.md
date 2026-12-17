@@ -50,10 +50,7 @@ El resto ya lo fijan `docker-compose.yml` y el `Dockerfile`; solo se ponen en Co
 | `DotFoundry__Branding__AppName`, `DotFoundry__Branding__Subtitle`, `DotFoundry__Branding__Icon` | `DotFoundry`, «Platform» traducido, `anvil` | Nombre, línea bajo el nombre (vacía, no se pinta) e icono de Lucide de la cabecera, la pantalla de inicio de sesión y el título del navegador. El personal de la plataforma puede cambiarlos en la página *Branding* del Admin center. Ver `docs/es/ui.md`, «Tema y marca» |
 | `DotFoundry__Branding__Favicon`, `DotFoundry__Branding__AppleTouchIcon`, `DotFoundry__Branding__IconBackground`, `DotFoundry__Branding__IconForeground` | vacío, vacío, `#b45000`, `#fcfaf7` | Icono de la pestaña: archivo propio (y el de iOS) o, vacíos, el icono de la marca dibujado con esos colores. Ver `docs/es/ui.md`, «Tema y marca» |
 | `DotFoundry__TimeZone` | (sin valor: UTC) | Zona horaria IANA (`Europe/Madrid`) con la que se cortan días, semanas y meses de los gráficos por periodo cuando ni el usuario (*My settings* o su navegador) ni el entorno (ficha del entorno) tienen una; ver `docs/es/extensions.md`, «Zona horaria». La imagen tiene la base de zonas de .NET (ICU) |
-| `Storage__Provider` | `Local` | Dónde van los archivos: `Local` (carpeta `Storage__LocalPath`, volumen `dotfoundry-files` en `/app/files`) o `S3` (un servicio compatible con S3). Ver «Archivos» abajo |
-| `Storage__S3__ServiceUrl`, `Storage__S3__Region`, `Storage__S3__Bucket`, `Storage__S3__AccessKey`, `Storage__S3__SecretKey` | (vacías; región `us-east-1`) | El servicio S3 con `Storage__Provider=S3`. Sin `ServiceUrl`, AWS por la región |
-| `Storage__S3__ForcePathStyle`, `Storage__S3__Prefix`, `Storage__S3__PresignedDownloads`, `Storage__S3__DownloadLinkMinutes` | `true`, vacío, `true`, `5` | Direcciones `servicio/bucket` (MinIO y la mayoría de compatibles), prefijo común en el bucket, descarga por enlace firmado y su duración |
-| `Storage__MaxFileSize`, `Storage__OrphanGraceHours` | `2147483648` (2 GB), `24` | Tamaño máximo de una subida (se guarda antes en un archivo temporal, así que deja sitio en la carpeta temporal del contenedor); horas que la limpieza diaria respeta un archivo sin referenciar |
+| `Storage__Provider`, `Storage__LocalPath`, `Storage__S3__*`, `Storage__MaxFileSize`, `Storage__OrphanGraceHours` | (ninguno) | **Obsoletas**: el almacenamiento de ficheros se configura en el centro de administración (página *Almacenamiento de ficheros*). Si existen en el primer arranque tras actualizar, se copian allí una vez, con un aviso en el log, y después se ignoran. Ver «Archivos» abajo |
 | `DotFoundry__Api__Webhooks__AllowPrivateNetworks` | (sin valor: `false`) | `true` deja que una suscripción de la API avise a una dirección privada o de la propia máquina (un ERP en la red interna). Por defecto se rechazan para que un cliente no use la plataforma contra la red interna (ver `docs/es/security.md`) |
 | `DotFoundry__Data__LockTimeout` | `00:00:10` | Cuánto espera una transacción a que otra suelte una fila bloqueada; después, el usuario ve que otra sesión está cambiando el registro |
 | `DotFoundry__Outbound__Timeout`, `__MaxResponseBytes` | `00:00:30`, `10485760` | Llamadas salientes de las extensiones (`IOutboundHttp`, ver `docs/es/security.md`): tiempo máximo y tamaño máximo de la respuesta |
@@ -108,7 +105,7 @@ arranca igualmente y el centro de administración muestra `DF0125` con el motivo
 
 - **PostgreSQL**: haz un `pg_dump` (o `pg_dumpall`, que incluye todas las bases de los entornos) programado, por ejemplo con
   las copias de bases de datos de Coolify, y guárdalo fuera del servidor (con el almacén por defecto incluye los
-  archivos). Junto con él, el volumen `dotfoundry-files` (solo con `Storage__Provider=Local`) y `dotfoundry-keys` (sin las claves, los campos `[Secret]` y los secretos de las galerías no
+  archivos). Junto con él, el volumen `dotfoundry-files` (solo si los archivos se guardan en una carpeta) y `dotfoundry-keys` (sin las claves, los campos `[Secret]` y los secretos de las galerías no
   se pueden descifrar).
 - **Papelera de entornos**: borrar un entorno no borra su base; la renombra como papelera y la conserva
   `DotFoundry__SnapshotRetentionDays` días (7). Ver `docs/es/environments.md`, «Papelera y copias».
@@ -118,34 +115,27 @@ arranca igualmente y el centro de administración muestra `DF0125` con el motivo
 ## Archivos: base de datos, disco local o S3
 
 Los adjuntos y los campos `[Media]` (ver [extensions.md](extensions.md#archivos-adjuntos-y-campos-media)) guardan una fila
-en `dotfoundry.stored_file` (nombre, tipo, tamaño, hash) y sus bytes en el almacén elegido con `Storage__Provider`. La
-clave de cada objeto lleva el prefijo del entorno (`env/<base de datos del entorno>/files/<id>`):
+en `dotfoundry.stored_file` (nombre, tipo, tamaño, hash) y sus bytes en un almacén que elige el personal de la plataforma
+en el centro de administración, para toda la plataforma (página *Almacenamiento de ficheros*) o para un entorno (ficha del
+entorno); ver [Almacenamiento de ficheros](file-storage.md). En un despliegue:
 
-- **Database** (por defecto): los bytes van a la propia base PostgreSQL del entorno, en `dotfoundry.storage_object` y
-  `dotfoundry.storage_chunk` (trozos de 1 MB, así que ningún archivo se tiene entero en memoria). No hay nada más que
-  configurar ni que copiar: una copia de la base incluye los archivos, y copiar, hacer copia de seguridad, mandar a la
-  papelera o restaurar un entorno lleva sus archivos con él. Los archivos cuentan en el tamaño de la base (y de sus
-  copias), así que deja sitio en el disco de PostgreSQL.
-- **Local**: la carpeta `/app/files` del contenedor, en el volumen `dotfoundry-files`. Hay que incluir el volumen en las
-  copias de seguridad junto con `dotfoundry-postgres`.
-- **S3**: cualquier servicio compatible (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi). En Coolify:
-  `Storage__Provider=S3`, `Storage__S3__ServiceUrl` (por ejemplo `https://s3.eu-west-1.amazonaws.com` o la URL pública de
-  un MinIO creado como otro recurso de Coolify), `Storage__S3__Bucket` (ya creado), `Storage__S3__AccessKey` y
-  `Storage__S3__SecretKey`. La descarga redirige al navegador a un enlace firmado de `DownloadLinkMinutes` minutos, así
-  que la URL del servicio tiene que ser accesible desde fuera; si solo lo es desde la red interna (un MinIO del mismo
-  compose sin dominio), pon `Storage__S3__PresignedDownloads=false` y la aplicación enviará el contenido.
+- **Base de datos** (por defecto): los bytes van a la propia base PostgreSQL del entorno. No hay nada más que configurar
+  ni que copiar: una copia de la base incluye los archivos, y copiar, hacer copia de seguridad, mandar a la papelera o
+  restaurar un entorno lleva sus archivos con él. Los archivos cuentan en el tamaño de la base (y de sus copias), así que
+  deja sitio en el disco de PostgreSQL.
+- **Carpeta**: una carpeta del contenedor, que tiene que ser un volumen (`/app/files`, volumen `dotfoundry-files`)
+  incluido en las copias de seguridad junto con `dotfoundry-postgres`.
+- **S3**: cualquier servicio compatible (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi), con su dirección, su bucket
+  (ya creado) y sus claves en la página *Almacenamiento de ficheros*. Las descargas redirigen al navegador a un enlace
+  firmado, así que el servicio tiene que ser accesible desde fuera; si solo lo es desde la red interna (un MinIO del mismo
+  compose sin dominio), desactiva *Descargas directas* y la aplicación envía el contenido. Un servicio en una dirección
+  privada necesita además su entrada en la página *Red privada*.
 
-Con `Local` o `S3`, copiar un entorno desde la página *Environments* copia también su prefijo (en S3, con `CopyObject` en
-el propio servicio) y borrarlo mueve el prefijo a la papelera. Una limpieza diaria (job recurrente de Hangfire
-`dotfoundry:storage-cleanup`, 03:00 UTC) borra, con cualquier proveedor, los objetos sin fila y los archivos que ya no
-referencia ninguna fila.
-
-**Cambiar de proveedor.** Pasar de `Local` a `Database` no necesita ningún paso a mano: al arrancar, los archivos de
-`Storage__LocalPath` (`/app/files`) bajo el prefijo de un entorno cargado se mueven a la base de ese entorno y se borran
-de la carpeta (los de entornos no cargados se quedan; se reintenta en cada arranque). Cuando la carpeta quede vacía se
-puede quitar el volumen `dotfoundry-files`. Pasar desde `S3`, o de `Local` a `S3`, no mueve los archivos existentes:
-cópialos con la misma clave (por ejemplo con `mc mirror`) antes de cambiar la variable. Una instalación que fijó
-`Storage__Provider=Local` de forma explícita lo mantiene hasta que se cambie o se quite la variable.
+Cambiar el almacén mueve los archivos existentes con una tarea de migración, en segundo plano y comprobando archivo a
+archivo; no hay nada que copiar a mano. Una limpieza diaria (job recurrente de Hangfire `dotfoundry:storage-cleanup`,
+03:00 UTC) borra, en cada almacén, los objetos sin fila y los archivos que ya no referencia ninguna fila. Los archivos que
+dejó en `/app/files` una instalación anterior que usaba la carpeta se mueven a la base de cada entorno al arrancar cuando
+el almacén es Base de datos.
 
 ## Entornos en su propio contenedor en Coolify
 

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DotFoundry.Http;
 using DotFoundry.Runtime.Api.Webhooks;
+using DotFoundry.Runtime.Environments;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Http;
@@ -45,23 +46,53 @@ public static class OutboundErrors
 /// <summary>
 /// The platform's <see cref="IOutboundHttp"/>: an <see cref="HttpClient"/> over the shared handler (no cookies, at most
 /// five redirects, every connection refused if the name resolves to a private address) fronted by
-/// <see cref="OutboundRequestHandler"/>, which checks the scheme and literal addresses and logs each call.
+/// <see cref="OutboundRequestHandler"/>, which checks the scheme and literal addresses and logs each call. An environment
+/// with entries in the private network allow-list (<see cref="PrivateNetworkRules"/>) gets its own handler, so a pooled
+/// connection opened for it is never reused by another environment.
 /// </summary>
-public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, OutboundOptions options, ILogger<OutboundHttpService> logger) : IOutboundHttp
+public sealed class OutboundHttpService(IHttpMessageHandlerFactory handlers, OutboundOptions options, ILogger<OutboundHttpService> logger,
+    PrivateNetworkRules? rules = null, EnvironmentAccessor? environment = null) : IOutboundHttp
 {
     public HttpClient CreateClient()
-        // The inner handler belongs to the factory's pool: it must not be disposed with the client.
+        // The inner handler belongs to a shared pool: it must not be disposed with the client.
         => new(CreateHandler(), disposeHandler: false) { Timeout = options.Timeout, MaxResponseContentBufferSize = options.MaxResponseBytes };
 
     /// <summary>The checking handler over the shared one, for clients built elsewhere (the extensions' <c>IHttpClientFactory</c>). Never dispose it.</summary>
     public HttpMessageHandler CreateHandler()
-        => new OutboundRequestHandler(options, logger) { InnerHandler = handlers.CreateHandler(OutboundOptions.HttpClientName) };
+    {
+        var policy = Policy;
+        var inner = policy.IsEmpty ? handlers.CreateHandler(OutboundOptions.HttpClientName) : AllowListHandlers.For(Environment!, policy, options);
+        return new OutboundRequestHandler(options, logger, policy) { InnerHandler = inner };
+    }
 
     public OutboundOptions Options => options;
+
+    private string? Environment => environment is { HasSelection: true } accessor ? accessor.Current.Name : null;
+
+    private PrivateNetworkPolicy Policy => rules is null || options.AllowPrivateNetworks ? PrivateNetworkPolicy.None : rules.PolicyFor(Environment);
+}
+
+/// <summary>
+/// One connection pool per environment with allow-list entries, rebuilt when its entries change. The replaced pool is
+/// left to the garbage collector rather than disposed, since a request may still be using it.
+/// </summary>
+internal static class AllowListHandlers
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Fingerprint, SocketsHttpHandler Handler)> Pools = new();
+
+    public static HttpMessageHandler For(string environment, PrivateNetworkPolicy policy, OutboundOptions options)
+    {
+        var key = environment ?? string.Empty;
+        var current = Pools.GetValueOrDefault(key);
+        if (current.Fingerprint == policy.Fingerprint && current.Handler is not null) return current.Handler;
+        var created = (policy.Fingerprint, OutboundHttpServiceCollectionExtensions.CreatePrimaryHandler(options, policy));
+        Pools[key] = created;
+        return created.Item2;
+    }
 }
 
 /// <summary>Checks each request (HTTPS, no credentials, no private address literal) and logs it with its outcome and duration.</summary>
-public sealed class OutboundRequestHandler(OutboundOptions options, ILogger logger) : DelegatingHandler
+public sealed class OutboundRequestHandler(OutboundOptions options, ILogger logger, PrivateNetworkPolicy? policy = null) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -70,8 +101,9 @@ public sealed class OutboundRequestHandler(OutboundOptions options, ILogger logg
             throw Denied(T("Calls to external services must use https ({0}).", uri.Host));
         if (!string.IsNullOrEmpty(uri.UserInfo))
             throw Denied(T("The address cannot carry a user name or password."));
-        if (IPAddress.TryParse(uri.IdnHost, out var literal) && !options.AllowPrivateNetworks && WebhookAddresses.IsPrivate(literal))
-            throw Denied(T("{0} is a private address; extensions cannot call it.", uri.IdnHost));
+        if (IPAddress.TryParse(uri.IdnHost, out var literal) && !options.AllowPrivateNetworks
+            && !(policy ?? PrivateNetworkPolicy.None).Allows(uri.IdnHost, [literal]))
+            throw Denied(T("{0} is a private address; extensions cannot call it unless platform staff allow it on the Private network page.", uri.IdnHost));
         var watch = Stopwatch.StartNew();
         try
         {
@@ -98,32 +130,38 @@ public static class OutboundHttpServiceCollectionExtensions
         services.AddSingleton(options);
         services.AddScoped<IOutboundHttp, OutboundHttpService>();
         services.AddHttpClient(OutboundOptions.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            {
-                // Safe to follow: every connection, redirected ones included, goes through the address check below,
-                // and the handler never follows a redirect from https to http.
-                AllowAutoRedirect = true,
-                MaxAutomaticRedirections = 5,
-                UseCookies = false,
-                ConnectTimeout = TimeSpan.FromSeconds(10),
-                ConnectCallback = async (context, cancellationToken) =>
-                {
-                    var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
-                    if (!options.AllowPrivateNetworks && addresses.Any(WebhookAddresses.IsPrivate))
-                        throw new OutboundRequestDeniedException($"{T("{0} resolves to a private address; extensions cannot call it.", context.DnsEndPoint.Host)} ({OutboundErrors.Denied})");
-                    var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
-                        return new NetworkStream(socket, ownsSocket: true);
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                        throw;
-                    }
-                },
-            });
+            .ConfigurePrimaryHttpMessageHandler(() => CreatePrimaryHandler(options, PrivateNetworkPolicy.None));
         return services;
     }
+
+    /// <summary>
+    /// The handler that opens the connections: every one, redirected ones included, is refused if the name resolves to a
+    /// private address that <paramref name="policy"/> does not allow.
+    /// </summary>
+    internal static SocketsHttpHandler CreatePrimaryHandler(OutboundOptions options, PrivateNetworkPolicy policy) => new()
+    {
+        // Safe to follow: every connection goes through the address check below, and the handler never follows a redirect
+        // from https to http.
+        AllowAutoRedirect = true,
+        MaxAutomaticRedirections = 5,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        ConnectCallback = async (context, cancellationToken) =>
+        {
+            var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
+            if (!options.AllowPrivateNetworks && !policy.Allows(context.DnsEndPoint.Host, addresses))
+                throw new OutboundRequestDeniedException($"{T("{0} resolves to a private address; extensions cannot call it unless platform staff allow it on the Private network page.", context.DnsEndPoint.Host)} ({OutboundErrors.Denied})");
+            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        },
+    };
 }

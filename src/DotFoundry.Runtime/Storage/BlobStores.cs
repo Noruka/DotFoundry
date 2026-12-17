@@ -98,7 +98,7 @@ public interface IBlobStore
     /// A temporary direct download link, or null if the download must go through the application. With
     /// <paramref name="inline"/>, the browser displays it instead of downloading it (only requested for previewable files).
     /// </summary>
-    Uri? DownloadUri(string key, string fileName, string contentType, bool inline = false);
+    Task<Uri?> DownloadUriAsync(string key, string fileName, string contentType, bool inline = false, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Whether the objects of an environment live inside its database (<see cref="DatabaseBlobStore"/>): copying,
@@ -178,7 +178,8 @@ public sealed class LocalDiskBlobStore : IBlobStore
         return Task.FromResult(files.Count);
     }
 
-    public Uri? DownloadUri(string key, string fileName, string contentType, bool inline = false) => null;
+    public Task<Uri?> DownloadUriAsync(string key, string fileName, string contentType, bool inline = false, CancellationToken cancellationToken = default)
+        => Task.FromResult<Uri?>(null);
 
     private IEnumerable<string> Files(string prefix)
     {
@@ -316,7 +317,10 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         return count;
     }
 
-    public Uri? DownloadUri(string key, string fileName, string contentType, bool inline = false)
+    public Task<Uri?> DownloadUriAsync(string key, string fileName, string contentType, bool inline = false, CancellationToken cancellationToken = default)
+        => Task.FromResult(DownloadUri(key, fileName, contentType, inline));
+
+    private Uri? DownloadUri(string key, string fileName, string contentType, bool inline)
     {
         if (!_options.PresignedDownloads) return null;
         var request = new GetPreSignedUrlRequest

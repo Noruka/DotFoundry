@@ -195,7 +195,7 @@ public sealed class CompanyCopier(
     /// </summary>
     private async Task<int> CopyFilesAsync(PlatformDbContext context, TableMetadata? files, string source, CancellationToken cancellationToken)
     {
-        if (files is null || services.GetService<IBlobStore>() is not { } blobs) return 0;
+        if (files is null || services.GetService<EnvironmentFileStores>() is not { } stores) return 0;
         var pairs = new List<(Guid Old, Guid New)>();
         await using (var command = Command(context, $"select m.old, m.new from {MapTable} m join {Quote(files)} f on f.id = m.old and f.company_name = @source"))
         {
@@ -207,21 +207,25 @@ public sealed class CompanyCopier(
             while (await reader.ReadAsync(cancellationToken))
                 pairs.Add((reader.GetGuid(0), reader.GetGuid(1)));
         }
-        var database = session.Current.DatabaseName;
         var copied = 0;
+        var (code, target) = await stores.ActiveAsync(cancellationToken);
         foreach (var (old, @new) in pairs)
         {
-            await using var content = await blobs.OpenReadAsync(FileStorage.KeyOf(database, old), cancellationToken);
+            var original = await context.Set<StoredFile>().IgnoreQueryFilters().AsNoTracking().Where(f => f.Id == old).Select(f => new { f.Storage, f.ContentType }).FirstOrDefaultAsync(cancellationToken);
+            if (original is null) continue;
+            await using var content = await stores.ForFile(original.Storage).OpenReadAsync(stores.KeyOf(old), cancellationToken);
             if (content is null) continue;
-            // Through a temporary file, not memory: a file can be as large as Storage:MaxFileSize, and S3 needs the length.
+            // Through a temporary file, not memory: a file can be as large as the maximum file size, and S3 needs the length.
             var temporary = Path.GetTempFileName();
             try
             {
                 await using var buffer = new FileStream(temporary, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous);
                 await content.CopyToAsync(buffer, cancellationToken);
                 buffer.Position = 0;
-                var type = await context.Set<StoredFile>().AsNoTracking().Where(f => f.Id == old).Select(f => f.ContentType).FirstOrDefaultAsync(cancellationToken) ?? "application/octet-stream";
-                await blobs.PutAsync(FileStorage.KeyOf(database, @new), buffer, buffer.Length, type, cancellationToken);
+                await target.PutAsync(stores.KeyOf(@new), buffer, buffer.Length, original.ContentType, cancellationToken);
+                // The copy goes to the environment's current store, which may not be the one the original is in.
+                var record = $"update {Quote(files)} set storage = {{0}} where id = {{1}}";
+                await context.Database.ExecuteSqlRawAsync(record, [code, @new], cancellationToken);
             }
             finally
             {

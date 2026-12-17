@@ -68,6 +68,12 @@ public sealed class MetadataModel
     /// <summary>The search groups the installed extensions declare (<see cref="UsageCategoryDefinition"/>).</summary>
     public IReadOnlyList<UsageCategoryMetadata> UsageCategories { get; internal set; } = [];
 
+    /// <summary>The file storage providers the installed extensions declare (<see cref="DotFoundry.Files.FileStoreHandler"/>).</summary>
+    public IReadOnlyList<FileStoreMetadata> FileStores { get; internal set; } = [];
+
+    /// <summary>A file storage provider by its code (the handler's full type name), or null.</summary>
+    public FileStoreMetadata? FindFileStore(string code) => FileStores.FirstOrDefault(s => s.Code == code);
+
     /// <summary>The values of an enum type in this environment (including those added by extensions); for one not compiled, its type's values.</summary>
     public EnumMetadata Enum(Type type)
     {
@@ -755,6 +761,37 @@ public sealed record UsageCategoryMetadata(Type ClrType, string SourceCaption, E
 
     /// <summary>The caption in the user's language.</summary>
     public string Caption => Translations.Of(ClrType.Assembly, SourceCaption);
+}
+
+/// <summary>
+/// A file storage provider declared by an extension (<see cref="DotFoundry.Files.FileStoreHandler"/>). Its identity
+/// (<see cref="Code"/>) is the full type name.
+/// </summary>
+public sealed record FileStoreMetadata(Type ClrType, string SourceCaption, ExtensionMetadata Extension, Type? SettingsType, IReadOnlyList<FileStoreSettingMetadata> Settings)
+{
+    public string Code => ClrType.FullName!;
+
+    /// <summary>The caption in the user's language.</summary>
+    public string Caption => Translations.Of(ClrType.Assembly, SourceCaption);
+}
+
+/// <summary>The type of a file storage provider setting.</summary>
+public enum FileStoreSettingType
+{
+    Text,
+    Boolean,
+    Integer,
+    BigInteger,
+    Decimal,
+}
+
+/// <summary>One setting of a file storage provider: a public property of its settings type.</summary>
+public sealed record FileStoreSettingMetadata(System.Reflection.PropertyInfo Property, string SourceCaption, FileStoreSettingType Type, bool Secret, bool Required, int Order)
+{
+    public string Name => Property.Name;
+
+    /// <summary>The caption in the user's language.</summary>
+    public string Caption => Translations.Of(Property.DeclaringType!.Assembly, SourceCaption);
 }
 
 public sealed record PageMetadata(

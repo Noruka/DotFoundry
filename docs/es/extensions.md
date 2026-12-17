@@ -862,9 +862,10 @@ public sealed class CrmLifecycle(INumberSeries numbers) : ExtensionLifecycle
 
 ## Archivos: adjuntos y campos `[Media]`
 
-15/10/2026 (punto 9 del plan SaaS). Los archivos de un entorno van a su almacenamiento (por defecto su propia base de datos; disco local o un servicio
-compatible con S3 si el despliegue lo indica: [despliegue](deployment.md#archivos-base-de-datos-disco-local-o-s3)), nunca a la fila, y viajan
-con él al copiarlo a un sandbox.
+15/10/2026 (punto 9 del plan SaaS). Los archivos de un entorno van a su almacenamiento (por defecto su propia base de datos; una carpeta, un servicio
+compatible con S3 o un almacén que añada una extensión si el personal de la plataforma lo elige: [Almacenamiento de ficheros](file-storage.md)), nunca a la fila, y viajan
+con él al copiarlo a un sandbox. Para añadir un almacén propio (una unidad en la nube, un servidor FTP), deriva de
+`FileStoreHandler<TSettings>`: ver [Escribir un almacén](file-storage.md#escribir-un-almacén).
 
 - **Adjuntos de un registro**: `card.Attachments()` o `list.Attachments()` añade el
   FactBox *Attachments* con los archivos del registro (en la lista, de la fila seleccionada): subir varios, descargar y

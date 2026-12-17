@@ -167,11 +167,14 @@ Extension code receives `INumberSeries` through injection (`ExtensionServiceProv
   moves into the databases what a previous `Local` store left in `LocalPath`), `LocalDiskBlobStore` (a
   folder; writes separately and moves, rejects keys with `..`) and `S3BlobStore` (AWSSDK.S3 4, `ForcePathStyle`, checksums
   only when needed so that compatible stores do not fail, prefix copy with `CopyObject` and deletion in
-  batches of 1000, signed links with the original name). It is chosen by `StorageOptions.Provider` (section `Storage`, see
-  [deployment](deployment.md#files-database-local-disk-or-s3)); a singleton for the whole platform.
+  batches of 1000, signed links with the original name), plus `HandlerBlobStore`, which runs an extension's
+  `FileStoreHandler` inside an `ExtensionExecution` for each operation. `FileStorageSettingsService` keeps the built-in
+  stores' settings (control plane, *File storage* page), `FileStores` resolves the store of each environment and of each
+  file (`stored_file.storage`; empty means the store of older files) and `FileMigrationRunner` moves files between stores;
+  see [File storage](file-storage.md).
 - `FileStorage` (scoped, the SDK's `IFileStorage`): uploads the content to a temporary file computing size and SHA-256 (limit
-  `MaxFileSize`, 2 GB by default; the browser streams the file, nothing holds it whole in memory), puts it in `env/<environment database>/files/<id>` and saves the `stored_file` row of the session's
-  company; inside extension code (`ExtensionExecution.Current`) the row goes in its transaction. Permissions on the
+  `MaxFileSize`, 2 GB by default; the browser streams the file, nothing holds it whole in memory), puts it in `env/<environment database>/files/<id>` of the environment's current store and saves the `stored_file` row of the session's
+  company with that store; inside extension code (`ExtensionExecution.Current`) the row goes in its transaction. Permissions on the
   file's table: `Read` to list and download, `Modify` (or `Insert` for a field) to upload and delete; a file of
   an already uninstalled table can only be touched by a SUPER user. `DownloadAsync` returns a signed link (S3 with
   `PresignedDownloads`) or the content.
@@ -179,9 +182,11 @@ Extension code receives `INumberSeries` through injection (`ExtensionServiceProv
   attachments for deletion (without company filter) in the same transaction.
 - `StorageCleanup`: daily recurring job `dotfoundry:storage-cleanup` (queue `default`, 03:00 UTC, registered at startup) that
   walks the environments and deletes, with `OrphanGraceHours` of margin, the attachments whose record no longer exists, the
-  `[Media]` files not referenced by any row (also in companion tables) and the objects without a row.
-- `EnvironmentProvisioner` copies the environment prefix when copying it (before leaving it `Active`; the message says how many
-  files) and empties it when deleting it.
+  `[Media]` files not referenced by any row (also in companion tables) and the objects without a row, in every store the
+  environment's files use (an object counts as alive only in the store its row names).
+- `EnvironmentProvisioner` copies the environment prefix in each store its files use when copying it (before leaving it
+  `Active`; the message says how many files), together with its store choice and settings, and empties it when deleting
+  it. Trash and purge leave the objects of an extension store in place, with a warning in the log.
 
 ## Change log
 

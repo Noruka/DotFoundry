@@ -22,6 +22,8 @@
       href: reports.md
     - name: Correo saliente
       href: email.md
+    - name: Almacenamiento de ficheros
+      href: file-storage.md
     - name: Cola de trabajos
       href: job-queue.md
     - name: Idiomas y formatos regionales

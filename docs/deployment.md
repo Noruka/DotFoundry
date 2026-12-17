@@ -50,10 +50,7 @@ The rest is already set by `docker-compose.yml` and the `Dockerfile`; set them i
 | `DotFoundry__Branding__AppName`, `DotFoundry__Branding__Subtitle`, `DotFoundry__Branding__Icon` | `DotFoundry`, "Platform" translated, `anvil` | Name, line under the name (empty, not rendered) and Lucide icon of the header, the sign-in screen and the browser title. Platform staff can override them in the Admin center *Branding* page. See `docs/ui.md`, "Theme and branding" |
 | `DotFoundry__Branding__Favicon`, `DotFoundry__Branding__AppleTouchIcon`, `DotFoundry__Branding__IconBackground`, `DotFoundry__Branding__IconForeground` | empty, empty, `#b45000`, `#fcfaf7` | Tab icon: your own file (and the iOS one) or, when empty, the brand icon drawn with those colors. See `docs/ui.md`, "Theme and branding" |
 | `DotFoundry__TimeZone` | (no value: UTC) | IANA time zone (`Europe/Madrid`) used to cut days, weeks and months in period charts when neither the user (*My settings* or their browser) nor the environment (environment card) has one; see `docs/extensions.md`, "Time zone". The image includes the .NET zone database (ICU) |
-| `Storage__Provider` | `Local` | Where files go: `Local` (folder `Storage__LocalPath`, volume `dotfoundry-files` at `/app/files`) or `S3` (an S3-compatible service). See "Files" below |
-| `Storage__S3__ServiceUrl`, `Storage__S3__Region`, `Storage__S3__Bucket`, `Storage__S3__AccessKey`, `Storage__S3__SecretKey` | (empty; region `us-east-1`) | The S3 service with `Storage__Provider=S3`. Without `ServiceUrl`, AWS by region |
-| `Storage__S3__ForcePathStyle`, `Storage__S3__Prefix`, `Storage__S3__PresignedDownloads`, `Storage__S3__DownloadLinkMinutes` | `true`, empty, `true`, `5` | `service/bucket` addresses (MinIO and most compatible services), common prefix in the bucket, download through a signed link and its duration |
-| `Storage__MaxFileSize`, `Storage__OrphanGraceHours` | `2147483648` (2 GB), `24` | Maximum size of an upload (the upload is buffered in a temporary file first, so leave room in the container's temporary folder); hours the daily cleanup spares an unreferenced file |
+| `Storage__Provider`, `Storage__LocalPath`, `Storage__S3__*`, `Storage__MaxFileSize`, `Storage__OrphanGraceHours` | (none) | **Deprecated**: file storage is set up in the Admin center (*File storage* page). If present on the first start after upgrading, they are copied there once, with a warning in the log, and ignored from then on. See "Files" below |
 | `DotFoundry__Api__Webhooks__AllowPrivateNetworks` | (no value: `false`) | `true` lets an API subscription notify a private address or the machine itself (an ERP on the internal network). By default they are rejected so a client cannot use the platform against the internal network (see `docs/security.md`) |
 | `DotFoundry__Data__LockTimeout` | `00:00:10` | How long a transaction waits for another to release a locked row; after that, the user sees that another session is changing the record |
 | `DotFoundry__Outbound__Timeout`, `__MaxResponseBytes` | `00:00:30`, `10485760` | Outbound calls from extensions (`IOutboundHttp`, see `docs/security.md`): maximum time and maximum response size |
@@ -108,7 +105,7 @@ from inside the container (`-U dotfoundry`). If the move fails, the host still s
 
 - **PostgreSQL**: schedule a `pg_dump` (or `pg_dumpall`, which includes all environment databases), for example with
   Coolify's database backups, and store it off the server (with the default file store it includes the files). Along
-  with it, the `dotfoundry-files` volume (only with `Storage__Provider=Local`) and `dotfoundry-keys` (without the keys, `[Secret]` fields and gallery secrets cannot be decrypted).
+  with it, the `dotfoundry-files` volume (only when files are kept in a folder) and `dotfoundry-keys` (without the keys, `[Secret]` fields and gallery secrets cannot be decrypted).
 - **Environment recycle bin**: deleting an environment does not delete its database; it renames it as recycle bin and
   keeps it for `DotFoundry__SnapshotRetentionDays` days (7). See `docs/environments.md`, "Recycle bin and backups".
 - **Before updating an extension in production** the platform copies the environment's database (same retention). The
@@ -117,34 +114,26 @@ from inside the container (`-U dotfoundry`). If the move fails, the host still s
 ## Files: database, local disk or S3
 
 Attachments and `[Media]` fields (see [extensions.md](extensions.md#files-attachments-and-media-fields)) keep a row in
-`dotfoundry.stored_file` (name, type, size, hash) and store their bytes in the store chosen with `Storage__Provider`.
-Each object's key carries the environment prefix (`env/<environment database>/files/<id>`):
+`dotfoundry.stored_file` (name, type, size, hash) and store their bytes in a store that platform staff choose in the
+Admin center, for the whole platform (*File storage* page) or for one environment (environment card); see
+[File storage](file-storage.md). In a deployment:
 
-- **Database** (default): the bytes go into the environment's own PostgreSQL database, in `dotfoundry.storage_object`
-  and `dotfoundry.storage_chunk` (pieces of 1 MB, so no file is ever held whole in memory). Nothing else to set up or
-  back up: a database backup includes the files, and copying, backing up, sending to the recycle bin or restoring an
+- **Database** (default): the bytes go into the environment's own PostgreSQL database. Nothing else to set up or back
+  up: a database backup includes the files, and copying, backing up, sending to the recycle bin or restoring an
   environment carries its files with it. The files count towards the size of the database (and of its backups and
   copies), so leave room on the PostgreSQL disk.
-- **Local**: the container's `/app/files` folder, in the `dotfoundry-files` volume. The volume must be included in
+- **Folder**: a folder of the container, which must be a volume (`/app/files`, volume `dotfoundry-files`) included in
   backups along with `dotfoundry-postgres`.
-- **S3**: any compatible service (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi). In Coolify:
-  `Storage__Provider=S3`, `Storage__S3__ServiceUrl` (for example `https://s3.eu-west-1.amazonaws.com` or the public URL
-  of a MinIO created as another Coolify resource), `Storage__S3__Bucket` (already created), `Storage__S3__AccessKey` and
-  `Storage__S3__SecretKey`. The download redirects the browser to a signed link valid for `DownloadLinkMinutes` minutes,
-  so the service URL must be reachable from outside; if it is only reachable from the internal network (a MinIO in the
-  same compose without a domain), set `Storage__S3__PresignedDownloads=false` and the application will send the content.
+- **S3**: any compatible service (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi), with its address, bucket (already
+  created) and keys on the *File storage* page. Downloads redirect the browser to a signed link, so the service must be
+  reachable from outside; if it is only reachable from the internal network (a MinIO in the same compose without a
+  domain), turn off *Direct downloads* and the application sends the content. A service on a private address also
+  needs its entry on the *Private network* page.
 
-With `Local` or `S3`, copying an environment from the *Environments* page also copies its prefix (on S3, with
-`CopyObject` in the service itself) and deleting it moves the prefix to the recycle bin. A daily cleanup (Hangfire
-recurring job `dotfoundry:storage-cleanup`, 03:00 UTC) deletes, with any provider, objects without a row and files no
-row references anymore.
-
-**Changing the provider.** Switching from `Local` to `Database` needs no manual step: at startup, files found in
-`Storage__LocalPath` (`/app/files`) under a loaded environment's prefix are moved into that environment's database and
-deleted from the folder (files of environments that are not loaded stay there; the move is retried on every start).
-Once the folder is empty the `dotfoundry-files` volume can be removed. Switching from `S3`, or from `Local` to `S3`,
-does not move existing files: copy them with the same key (for example with `mc mirror`) before changing the variable.
-An installation that set `Storage__Provider=Local` explicitly keeps it until the variable is changed or removed.
+Changing the store moves the existing files with a migration task, in the background and verified file by file; there
+is nothing to copy by hand. A daily cleanup (Hangfire recurring job `dotfoundry:storage-cleanup`, 03:00 UTC) deletes, in
+every store, objects without a row and files no row references anymore. Files left in `/app/files` by an older
+installation that used the folder are moved into each environment's database at startup when the store is Database.
 
 ## Environments in their own container on Coolify
 

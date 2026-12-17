@@ -303,7 +303,7 @@ Schema `dotfoundry` of each environment (system extension `dotfoundry.system`):
 | `job_queue_parameter` | No | Parameters of each entry (key entry + name, text; cascade-deleted with it) |
 | `job_queue_log_entry` | No | Job queue log: one line per run (auto-increment `entry_no`) with attempt, status, start, end, user and error; no foreign key to the entry, only the platform writes it |
 | `job_queue_category` | No | Job queue categories: two entries of the same category never run at the same time |
-| `stored_file` | Yes | Storage files: name, type, size, SHA-256 and what they belong to (attachment: `table_name` + `record_id`; `[Media]` field: `table_name` + `field_name`). The bytes go to the store under `env/<database>/files/<id>`: by default `storage_object` and `storage_chunk` of the same schema; with `Local` or `S3`, outside PostgreSQL ([runtime](runtime.md#files)) |
+| `stored_file` | Yes | Storage files: name, type, size, SHA-256 and what they belong to (attachment: `table_name` + `record_id`; `[Media]` field: `table_name` + `field_name`). The bytes go to the store under `env/<database>/files/<id>`: by default `storage_object` and `storage_chunk` of the same schema; in a folder, S3 or an extension's store, outside PostgreSQL. `storage` says which store holds them, empty for files older than that column ([file storage](file-storage.md)) |
 
 The tables that change all the time carry `[NoChangeLog]` and do not go through the change log: `extension_package`,
 `installed_extension`, `upgrade_tag`, `role_center_layout`, `environment_user`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,
@@ -313,7 +313,11 @@ Used".
 Extension setup tables (`SetupTable`) have the `primary_key` column as key (always `''`,
 plus the company if they are per company) and a single row; see [extensions](extensions.md#setup-and-number-series).
 
-Control plane, schema `dotfoundry_control` of the `dotfoundry` database: `customer` and `environment`.
+Control plane, schema `dotfoundry_control` of the `dotfoundry` database: `customer` and `environment` (with `file_store`, the environment's
+chosen store), plus, for [file storage](file-storage.md), `file_storage_settings` (the platform's store and its settings),
+`environment_file_store` (the stores each environment's extensions add, with their settings, secrets encrypted),
+`file_migration` (each migration with its state, counts, last error and lease) and `private_network_rule` (the private
+network allow-list).
 
 Virtual system tables (without columns in PostgreSQL): `dotfoundry.platform_customer`, `dotfoundry.platform_environment`,
 `dotfoundry.job_definition` (the model's jobs) and `dotfoundry.platform_job_queue_entry` (runtime), and `dotfoundry_security.user`, `user_role`, `role`, `role_permission_set`,

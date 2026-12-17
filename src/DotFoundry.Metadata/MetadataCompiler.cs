@@ -87,6 +87,7 @@ public static partial class MetadataCompiler
 
         ValidateDependencies(extensions, errors);
         var usageCategories = CompileUsageCategories(extensions, typeNames, errors);
+        var fileStores = CompileFileStores(extensions, typeNames, errors);
 
         // Table extensions, once all tables exist: each one is a companion table of the table it extends.
         foreach (var extension in extensions)
@@ -274,6 +275,7 @@ public static partial class MetadataCompiler
             new ExtensibilityMetadata(subscribers, lifecycles, jobs, permissionSets, startups, removedTables), reports);
         model.SetEnums(enums);
         model.UsageCategories = [.. usageCategories.Values];
+        model.FileStores = fileStores;
         return model;
     }
 

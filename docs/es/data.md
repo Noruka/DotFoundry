@@ -303,7 +303,7 @@ Esquema `dotfoundry` de cada entorno (extensión de sistema `dotfoundry.system`)
 | `job_queue_parameter` | No | Parámetros de cada entrada (clave entrada + nombre, texto; borrado en cascada con ella) |
 | `job_queue_log_entry` | No | Registro de la cola: una línea por ejecución (`entry_no` autoincremental) con intento, estado, inicio, fin, usuario y error; sin clave foránea a la entrada, solo lo escribe la plataforma |
 | `job_queue_category` | No | Categorías de la cola: dos entradas de la misma nunca corren a la vez |
-| `stored_file` | Sí | Archivos del almacenamiento: nombre, tipo, tamaño, SHA-256 y de qué son (adjunto: `table_name` + `record_id`; campo `[Media]`: `table_name` + `field_name`). Los bytes van al almacén bajo `env/<base de datos>/files/<id>`: por defecto `storage_object` y `storage_chunk` del mismo esquema; con `Local` o `S3`, fuera de PostgreSQL ([runtime](runtime.md#archivos)) |
+| `stored_file` | Sí | Archivos del almacenamiento: nombre, tipo, tamaño, SHA-256 y de qué son (adjunto: `table_name` + `record_id`; campo `[Media]`: `table_name` + `field_name`). Los bytes van al almacén bajo `env/<base de datos>/files/<id>`: por defecto `storage_object` y `storage_chunk` del mismo esquema; en una carpeta, en S3 o en el almacén de una extensión, fuera de PostgreSQL. `storage` dice qué almacén los tiene, vacío en los archivos anteriores a esa columna ([almacenamiento de ficheros](file-storage.md)) |
 
 Las tablas que cambian a cada momento llevan `[NoChangeLog]` y no pasan por el registro de cambios: `extension_package`,
 `installed_extension`, `upgrade_tag`, `role_center_layout`, `environment_user`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,
@@ -313,7 +313,11 @@ Used».
 Las tablas de configuración de las extensiones (`SetupTable`) tienen la columna `primary_key` como clave (siempre `''`,
 más la empresa si son por empresa) y una sola fila; ver [extensiones](extensions.md#configuración-y-series-numéricas).
 
-Plano de control, esquema `dotfoundry_control` de la base `dotfoundry`: `customer` y `environment`.
+Plano de control, esquema `dotfoundry_control` de la base `dotfoundry`: `customer` y `environment` (con `file_store`, el almacén
+elegido para el entorno), más, para el [almacenamiento de ficheros](file-storage.md), `file_storage_settings` (el almacén de
+la plataforma y sus ajustes), `environment_file_store` (los almacenes que añaden las extensiones de cada entorno, con sus
+ajustes, los secretos cifrados), `file_migration` (cada migración con su estado, cuentas, último error y reserva) y
+`private_network_rule` (la lista blanca de red privada).
 
 Tablas virtuales de sistema (sin columnas en PostgreSQL): `dotfoundry.platform_customer`, `dotfoundry.platform_environment`,
 `dotfoundry.job_definition` (los jobs del modelo) y `dotfoundry.platform_job_queue_entry` (runtime), y `dotfoundry_security.user`, `user_role`, `role`, `role_permission_set`,

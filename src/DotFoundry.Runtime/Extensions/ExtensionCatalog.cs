@@ -440,6 +440,12 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
     {
         var previous = Models.Current;
         var model = MetadataCompiler.Compile(Assemblies);
+        Storage.FileStores? stores;
+        using (var lookup = scopes.CreateScope())
+            stores = lookup.ServiceProvider.GetService<Storage.FileStores>();
+        // Files must never become unreachable: a store in use stays installed until its files are migrated elsewhere.
+        if (_reconcile && stores is not null)
+            await stores.EnsureAvailableAsync(environment, model, cancellationToken);
         await environment.ReplaceModelAsync(model);
         try
         {
@@ -466,6 +472,8 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 await environment.ReplaceModelAsync(previous);
                 throw;
             }
+            if (stores is not null)
+                await stores.SyncAsync(environment, cancellationToken);
         }
     }
 

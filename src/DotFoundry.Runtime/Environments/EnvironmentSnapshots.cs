@@ -26,7 +26,7 @@ public enum SnapshotKind
 /// (docs/environments.md, "Recycle bin and backups").
 /// </summary>
 public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformOptions options, TimeProvider time, ILogger<EnvironmentSnapshots> logger,
-    Storage.IBlobStore? blobs = null)
+    Storage.FileStores? stores = null)
 {
     public const string RecurringJobId = "dotfoundry:environment-snapshots";
     private const string CommentPrefix = "dotfoundry:";
@@ -71,14 +71,15 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
     {
         await using var admin = await OpenAdminAsync(cancellationToken);
         if (!await ExistsAsync(admin, database, cancellationToken)) return null;
+        var external = await ExternalStoresAsync(database, cancellationToken);
         var name = NameFor("trash", database);
         await TerminateAsync(admin, database, cancellationToken);
         await ExecuteAsync(admin, $"alter database {Quote(database)} rename to {Quote(name)}", cancellationToken);
         await CommentAsync(admin, name, SnapshotKind.Trash, database, null, cancellationToken);
-        if (blobs is { StoredWithEnvironmentDatabase: false })
+        foreach (var store in external)
         {
-            await blobs.CopyPrefixAsync(Storage.FileStorage.EnvironmentPrefix(database), Storage.FileStorage.EnvironmentPrefix(name), cancellationToken);
-            await blobs.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(database), cancellationToken);
+            await store.CopyPrefixAsync(Storage.FileStorage.EnvironmentPrefix(database), Storage.FileStorage.EnvironmentPrefix(name), cancellationToken);
+            await store.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(database), cancellationToken);
         }
         logger.LogInformation("Database {Database} moved to the trash as {Trash}.", database, name);
         return name;
@@ -109,10 +110,11 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         {
             try
             {
+                var external = snapshot.Kind == SnapshotKind.Trash ? await ExternalStoresAsync(snapshot.Database, cancellationToken) : [];
                 await using (var admin = await OpenAdminAsync(cancellationToken))
                     await ExecuteAsync(admin, $"drop database if exists {Quote(snapshot.Database)} with (force)", cancellationToken);
-                if (blobs is { StoredWithEnvironmentDatabase: false } && snapshot.Kind == SnapshotKind.Trash)
-                    await blobs.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(snapshot.Database), cancellationToken);
+                foreach (var store in external)
+                    await store.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(snapshot.Database), cancellationToken);
                 if (snapshot.Kind == SnapshotKind.Trash)
                     await registry.Roles.DropIfUnusedAsync(snapshot.Source, cancellationToken);
                 logger.LogInformation("{Kind} {Database} of {Source} removed after {Days} days.", snapshot.Kind, snapshot.Database, snapshot.Source, options.SnapshotRetentionDays);
@@ -181,4 +183,24 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
     }
 
     private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
+
+    /// <summary>
+    /// The platform's stores outside the database holding files of that database. An extension's store cannot be reached
+    /// once its environment is gone: its objects stay where they are and a warning says so.
+    /// </summary>
+    private async Task<IReadOnlyList<Storage.IBlobStore>> ExternalStoresAsync(string database, CancellationToken cancellationToken)
+    {
+        if (stores is null) return [];
+        var result = new List<Storage.IBlobStore>();
+        foreach (var code in await stores.CodesInDatabaseAsync(database, cancellationToken))
+        {
+            if (stores.Settings.BuiltIn(code) is { } store)
+            {
+                if (!store.StoredWithEnvironmentDatabase && !result.Contains(store)) result.Add(store);
+            }
+            else
+                logger.LogWarning("Files of {Database} in the extension store {Store} are not moved or deleted with it; remove them from that store if needed.", database, code);
+        }
+        return result;
+    }
 }

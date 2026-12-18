@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AspireVersion>17.0.1</AspireVersion>
+    <AspireVersion>17.0.2</AspireVersion>
     <AspNetCoreVersion>10.0.16</AspNetCoreVersion>
     <EfCoreVersion>10.0.16</EfCoreVersion>
     <NpgsqlEfVersion>10.0.4</NpgsqlEfVersion>
@@ -12,11 +12,11 @@
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="10.11.1" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
     <!-- Data -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfCoreVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfCoreVersion)" />
@@ -50,22 +50,22 @@
     <!-- Instruments extension packages for session debugging. -->
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <!-- S3-compatible file storage: AWS S3, MinIO, Cloudflare R2, Backblaze B2... -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.1" />
     <!-- OData v4: EDM model, $metadata and parsing of $filter/$orderby/$select/$expand for API pages -->
     <PackageVersion Include="Microsoft.OData.Core" Version="8.5.0" />
     <PackageVersion Include="Microsoft.OData.Edm" Version="8.5.0" />
     <!-- Reports, with no paid libraries: ClosedXML (MIT) for Excel, PDFsharp-MigraDoc (MIT) for PDF.
          MigraDoc stays on 6.2.x: from 6.5.0 the license is AGPL-3.0. PdfPig (Apache-2.0) only in tests, to read the PDF. -->
     <!-- Outgoing email: SMTP with MailKit (MIT) and HTML sanitizing with HtmlSanitizer (MIT). -->
-    <PackageVersion Include="MailKit" Version="5.1.0" />
-    <PackageVersion Include="HtmlSanitizer" Version="11.0.88" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
+    <PackageVersion Include="HtmlSanitizer" Version="11.0.90" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <!-- Web -->
     <!-- YARP (MIT): the main instance forwards requests to the environments that run in their own container. -->
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
-    <PackageVersion Include="BlazorBlueprint.Components" Version="4.2.0" />
+    <PackageVersion Include="BlazorBlueprint.Components" Version="4.3.0" />
     <!-- Diagrams: Blueprint has none; Z.Blazor.Diagrams (MIT) provides the canvas and Blueprint renders the nodes. -->
     <PackageVersion Include="Z.Blazor.Diagrams" Version="3.0.5" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />

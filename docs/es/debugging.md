@@ -32,12 +32,12 @@ Un feed NuGet v3 de solo lectura en `/{organización}/{entorno}/_feed/v3/index.j
 
 | Paquete | Versión | De dónde sale |
 | --- | --- | --- |
-| Cada paquete de extensión instalado en el entorno | La instalada | El `.nupkg` guardado, byte a byte, PDB incluidos |
+| Cada paquete de extensión instalado en el entorno | La instalada | El `.nupkg` guardado, byte a byte, PDB incluidos; solo su estructura si la extensión oculta su código (abajo) |
 | `DotFoundry.Sdk`, `DotFoundry.Testing` | La de la instancia (`PlatformSdkVersion`) | Una redirección a `DotFoundry:SymbolFeed:PlatformPackagesAddress` (el contenedor plano de nuget.org por defecto) |
 
 - Solo se ofrece el contenedor plano (`PackageBaseAddress/3.0.0`): el `index.json` de un paquete lista sus versiones y
   `{id}.{versión}.nupkg` lo descarga. Es todo lo que necesita `dotnet restore`; buscar en el feed no está soportado.
-- `/_feed/manifest.json` lista los mismos paquetes con su tipo y si tienen símbolos, más la versión de la instancia y la
+- `/_feed/manifest.json` lista los mismos paquetes con su tipo, si tienen símbolos y si muestran su código, más la versión de la instancia y la
   dirección del feed. Lo lee `dotnet dotfoundry symbols`.
 - Cada petición necesita un **cliente de API M2M**: su token (`Authorization: Bearer`) o, como NuGet solo envía usuario
   y contraseña, HTTP Basic con su id de cliente y su secreto (`SecurityDefaults.ClientBasicScheme`, que solo acepta el
@@ -47,10 +47,32 @@ Un feed NuGet v3 de solo lectura en `/{organización}/{entorno}/_feed/v3/index.j
   de permisos de sus roles); si no, 403 con `DF0431`. Los clientes con el rol Administrator pueden.
 - Las peticiones cuentan para el límite de la API del cliente (`DotFoundry:Api:RequestsPerMinute`).
 
+### Ocultar el código de una extensión
+
+Una extensión sobre la que se puede construir pero cuyo código no se debe poder leer lo declara en su `App.cs`:
+
+```csharp
+[assembly: Extension("contoso.pricing", ShowMyCode = false)]
+```
+
+`ShowMyCode` vale `true` por defecto: el feed sirve el paquete tal como se instaló. Con `false` (19/12/2026):
+
+- El feed sirve un **paquete de referencia** (`ReferencePackage`) que se genera a partir del instalado al descargarlo:
+  cada ensamblado conserva sus tipos, miembros, firmas, atributos y recursos, el cuerpo de cada método pasa a ser
+  `throw null`, no lleva PDB (ni incrustado ni al lado, así que tampoco fuentes incrustadas) y se marca con
+  `[ReferenceAssembly]`, así que el runtime se niega a ejecutarlo. Se quitan los `.pdb`, `.cs`, `src/` y la firma del
+  paquete. Un proyecto que depende de la extensión restaura y compila contra él como siempre.
+- Los ensamblados reales nunca salen del servidor: el entorno sigue ejecutando el paquete instalado.
+- La página, el manifiesto y `dotnet dotfoundry symbols` lo muestran como *código oculto* y sin símbolos.
+- La extensión **no se instrumenta** para las sesiones de depuración, ni siquiera en un sandbox: una sesión mostraría
+  sus líneas y valores locales. Sus propios desarrolladores la depuran desde una compilación con `ShowMyCode = true` o
+  desde su propio entorno.
+- Es una propiedad de la versión de la extensión: una versión posterior puede cambiarla.
+
 ### Página Symbol packages
 
 *Symbol packages* (Ctrl+K, Administración) lista lo que sirve el feed: paquete, versión, tipo (Extension o Platform),
-nombre y si tiene símbolos. *Feed address* muestra la dirección del feed del entorno (con la dirección pública de la
+nombre, si tiene símbolos y si muestra su código. *Feed address* muestra la dirección del feed del entorno (con la dirección pública de la
 instancia cuando `DotFoundry:PublicUrl` está configurada) y la orden para conectar un proyecto.
 
 ### Configuración
@@ -283,6 +305,8 @@ reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_D
 - Grabar SQL es opcional por sesión, con los valores de los parámetros ocultos.
 - El personal de la plataforma solo depura los entornos de una organización después de que un propietario lo permita.
 - Los paquetes sin símbolos se instalan con un aviso (`DF0430`) y no se graban.
+- Una extensión puede ocultar su código (`ShowMyCode = false`, 19/12/2026): el feed sirve su paquete de referencia y
+  nunca se graba.
 - El feed sirve el SDK y el kit de pruebas.
 - Sin evaluación de expresiones: solo se pueden leer los valores grabados.
 - Depuración en vivo solo en sandboxes, como mucho 2 ejecuciones detenidas por entorno y 10 por instancia, cada una

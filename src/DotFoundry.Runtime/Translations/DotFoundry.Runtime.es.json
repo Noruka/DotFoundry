@@ -919,6 +919,7 @@
   "Package": "Paquete",
   "Kind": "Tipo",
   "Has symbols": "Tiene símbolos",
+  "Shows code": "Muestra el código",
   "Platform": "Plataforma",
   "Feed address": "Dirección del feed",
   "Shows the address of this environment's NuGet feed and how to use it from an extension project.": "Muestra la dirección del feed NuGet de este entorno y cómo usarlo desde un proyecto de extensión.",

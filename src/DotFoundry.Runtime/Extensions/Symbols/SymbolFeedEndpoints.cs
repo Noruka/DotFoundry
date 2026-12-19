@@ -10,7 +10,8 @@ namespace DotFoundry.Runtime.Extensions.Symbols;
 
 /// <summary>
 /// An environment's symbol feed: a read-only NuGet v3 feed at <c>/{tenant}/{environment}/_feed/v3/index.json</c> with
-/// the extension packages installed there (as installed, PDBs included) and the platform packages at the instance's
+/// the extension packages installed there (as installed, PDBs included, or only their structure when the extension
+/// hides its code) and the platform packages at the instance's
 /// version. Only the flat container (<c>PackageBaseAddress</c>) is offered: it is all <c>dotnet restore</c> needs.
 /// <c>manifest.json</c> lists the same packages for <c>dotnet dotfoundry symbols</c>. The host requires an M2M client
 /// (HTTP Basic with its client id and secret, or its token) on the returned group; the client must also be allowed to
@@ -55,7 +56,7 @@ public static class SymbolFeedEndpoints
             environment = $"{tenant}/{environment}",
             platformVersion = SymbolFeed.PlatformVersion,
             feed = $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}{IndexPath(tenant, environment)}",
-            packages = (await symbols.ListAsync(http.RequestAborted)).Select(p => new { id = p.Id, version = p.Version, kind = p.Kind.ToString(), name = p.Name, hasSymbols = p.HasSymbols }),
+            packages = (await symbols.ListAsync(http.RequestAborted)).Select(p => new { id = p.Id, version = p.Version, kind = p.Kind.ToString(), name = p.Name, hasSymbols = p.HasSymbols, showsCode = p.ShowsCode }),
         })));
         // Anything else under the feed is a real 404, not the pages' catch-all route.
         feed.Map("/{**rest}", () => Results.NotFound());

@@ -27,6 +27,10 @@ public class SymbolPackage : TableEntity
 
     [Field("has_symbols"), Caption("Has symbols")]
     public bool HasSymbols { get; set; }
+
+    /// <summary>False when the extension hides its code: the feed serves only its structure, without method bodies or symbols.</summary>
+    [Field("shows_code"), Caption("Shows code")]
+    public bool ShowsCode { get; set; }
 }
 
 /// <summary>
@@ -43,6 +47,7 @@ public class SymbolPackageList : ListPage<SymbolPackage>
         list.Column(p => p.Kind).Width(130);
         list.Column(p => p.Name);
         list.Column(p => p.HasSymbols).Width(140);
+        list.Column(p => p.ShowsCode).Width(140);
         list.OrderBy(p => p.PackageId);
     }
 
@@ -72,5 +77,6 @@ public sealed class SymbolPackageSource(SymbolFeed feed) : TableSource<SymbolPac
             Kind = p.Kind,
             Name = p.Name,
             HasSymbols = p.HasSymbols,
+            ShowsCode = p.ShowsCode,
         })];
 }

@@ -65,6 +65,11 @@ Los `DbContext` ya creados siguen con el suyo.
 - Cada transacción abre con `SET LOCAL lock_timeout` (`LockingInterceptor`, `PlatformOptions.LockTimeout`,
   `DotFoundry:Data:LockTimeout`, 10 s). `UserErrors` y `TableService` traducen `55P03` y `40P01` al mensaje de registro
   bloqueado por otra sesión.
+- Fallos transitorios: un tiempo de espera de bloqueo agotado (`55P03`), un interbloqueo (`40P01`), un fallo de
+  serialización (`40001`) o un tiempo máximo de sentencia (`57014`) pasan a `TransientDataException` (`DF0530`), una
+  `PlatformException` que la UI muestra como cualquier otra. `TransientErrors.IsTransient` los reconoce, también
+  envueltos. La API los responde con 503 y `Retry-After`, y la cola de trabajos vuelve a ejecutar el job
+  ([cola de trabajos](job-queue.md#intentos-tiempo-máximo-y-categorías)); ambos solo repiten trabajo que no confirmó nada.
 
 Lo usan `TableService` (cada escritura), `PageActionRunner`, los jobs de extensión, el ciclo de vida, `DiagramService`,
 `RoleCenterService`, `CompanyService` y el aprovisionamiento de entornos.
@@ -83,6 +88,7 @@ de OData. Todas sus operaciones comprueban antes el permiso de tabla con `IPermi
 | `SaveAsync(table, entity, version)` | Inserta o actualiza en su `UnitOfWorkScope`, comprobando la versión. Traduce la violación de clave foránea (23503) a `FieldValidationException` (al borrar, también la 23001 con la que PostgreSQL 18 avisa de una relación `Restrict`, a `PlatformException`) y el texto demasiado largo (22001) al campo que se pasa de su `[MaxLength]` (`TableService.TooLong`). En una tabla virtual aplica antes las [propiedades de campo](data.md#propiedades-de-campo). |
 | `SaveAsync(page, entity, version)` | Igual, comprobando antes sobre la fila guardada las reglas `Editable` de la página y de sus campos (`CheckEditable`); lo usan la ficha y «Edit list». |
 | `DeleteAsync(table, filters)` / `DeleteAsync(table, systemIds)` | Borra por filtros o por ids pasando por `OnDelete`; la violación de clave foránea llega como `PlatformException`. |
+| `DeleteAsync(table, systemId, version)` / `DeleteAsync(table, rows)` | Borra la fila tal como se leyó (su `xmin`; la ficha y la API) o las filas tal como las leyó la lista (su `SystemModifiedAt`). Si alguna cambió desde entonces, no se borra nada: `ConcurrentChangeException` (`DF0382`, `TableService.ChangedSinceRead`). |
 
 Campos computed (03/12/2026): después de leer, `ListAsync` y `FindAsync` (también en tablas virtuales) pasan las filas por
 `Extensibility/ComputedFieldsRunner`, que calcula los computed de memoria (`Value`, `ValueAsync`, `Batch`) en el orden de la
@@ -244,7 +250,14 @@ que crea la implementación con `ExtensionExecution.CreateInstance` cuando hay u
   `EventDispatcher.ValidateAsync` por propiedad y `PageActionRunner` para las acciones `[ServiceEnabled]`. Escribe el
   JSON de OData con `Utf8JsonWriter` (`ApiJson` convierte los valores) y traduce las excepciones a errores de OData:
   400 (`ApiRequestException`, `FieldValidationException` con `target`, `PlatformException`), 403 (permisos), 404, 405,
-  412 (etag), 428 (sin `If-Match`).
+  412 (etag), 428 (sin `If-Match`), 503 con `Retry-After` (`TransientDataException` o cualquier fallo transitorio de la
+  base de datos). Un `PATCH` valida sus propiedades dentro del `InTransactionAsync` del guardado; una acción recibe una
+  función que rellena sus opciones dentro de la propia transacción de la acción (`TableService.Enlist` hace de esa
+  transacción la actual mientras se ejecuta).
+- `ApiIdempotency` (19/12/2026): un `POST` con `Idempotency-Key` (no las operaciones de un `$batch`, marcadas con
+  `ApiIdempotency.NestedItem`) reserva la clave en `api_idempotency_key` en su propia transacción, guarda la respuesta en
+  memoria y la conserva si el estado es menor que 400; si no, libera la clave. Ver
+  [extensiones](extensions.md#base-de-datos-ocupada-y-peticiones-repetidas).
 - `ApiBatch` (13/11/2026): el `$batch` JSON. Valida el lote (ids, grupos seguidos, `dependsOn` hacia atrás, 100 como
   mucho) y pasa cada operación por `ApiService.HandleAsync` con un `HttpContext` propio (mismos servicios, usuario y
   cancelación; respuesta en memoria), sustituyendo `$<id>` por la `Location` de la operación anterior. Un grupo atómico

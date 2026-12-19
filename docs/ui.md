@@ -163,7 +163,10 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   (2026-10-11): `EditMode=Cell`, a draft with `TableEntity.Clone()`, Enter or another cell accept the value and
   `CommitCellAsync` copies it to the row, which stays in `_modified`; the row is written when leaving it (2026-10-17:
   `LeaveLinesAsync` from `EditCellAsync` towards another row, stop editing, reload, `BeforeRun` of the actions, New and
-  `RegisterLocationChangingHandler`) checking `SystemModifiedAt` (`ModifyRowAsync`); Escape discards. `ProvideAsync`
+  `RegisterLocationChangingHandler`) checking `SystemModifiedAt` (`ModifyRowAsync`): the row is read again with its
+  version, must still have the `SystemModifiedAt` the list loaded and is saved with that version, so a change by someone
+  else is rejected with the standard error (`DF0382`); Escape discards. Deleting the selection also deletes the rows only
+  if they still have the `SystemModifiedAt` the list loaded, and the card deletes its row only with the version it read. `ProvideAsync`
   keeps the in-memory instance of an unwritten row when changing page or sorting, and `NavigationLock` asks for
   confirmation when reloading or closing with unwritten rows. In a part, `RecordHost` (cascaded from the card)
   writes the header before New, before opening a cell or a line and before an action. Key, calculated fields, variables, system fields and `ReadOnly` fields are not editable, nor are the cells

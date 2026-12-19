@@ -309,6 +309,7 @@ Schema `dotfoundry` of each environment (system extension `dotfoundry.system`):
 | `report_inbox_entry` | Yes | Report Inbox: one per background request, with the user, the request as JSON, the status and the file (`[Media]`); not copied with the company (`CopyWithCompany = false`); see [reports](reports.md#background-and-inbox) |
 | `api_subscription` | No | API subscriptions to changes (webhooks): client, receiver, entity set and company, expiration, last notified change (`last_entry_no`) and delivery status (attempts, failing since when, last error) ([extensions](extensions.md#change-subscriptions-webhooks)) |
 | `api_change` | No | Log of changes pending notification (auto-increment `entry_no`, table, `SystemId` of the row, company, type); only written for tables with an active subscription and emptied as soon as all of them have been notified |
+| `api_idempotency_key` | No | API `Idempotency-Key` values: client, key, a hash of the request and, once it succeeded, its response (status, `Location`, `ETag`, body) for replay; deleted after `DotFoundry:Api:IdempotencyHours` (24) ([extensions](extensions.md#busy-database-and-repeated-requests)) |
 | `change_log_entry` | No | Change log (always on): one entry per inserted or deleted row (with the snapshot in `snapshot`) and per modified field, with who, when, the origin and the company in a column. The runtime writes it with `COPY` after the commit, in another transaction ([extensions](extensions.md#change-log), [runtime](runtime.md#change-log)) |
 | `change_log_setup` | No | Change log setup: retention days (365 by default) |
 | `email_account` | No | Mailboxes: connector (SMTP or Microsoft Graph), sender, default, enabled, maximum per minute and `[Secret]` credentials ([email](email.md)) |
@@ -323,7 +324,7 @@ Schema `dotfoundry` of each environment (system extension `dotfoundry.system`):
 
 The tables that change all the time carry `[NoChangeLog]` and do not go through the change log: `extension_package`,
 `installed_extension`, `upgrade_tag`, `role_center_layout`, `environment_user`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,
-`report_inbox_entry`, `api_change`, `stored_file`, `email_outbox`, `job_queue_entry`, `job_queue_parameter`, `job_queue_log_entry` and the log itself; from `no_series_line`, "Last No. Used" and "Last Date
+`report_inbox_entry`, `api_change`, `api_idempotency_key`, `stored_file`, `email_outbox`, `job_queue_entry`, `job_queue_parameter`, `job_queue_log_entry` and the log itself; from `no_series_line`, "Last No. Used" and "Last Date
 Used".
 
 Extension setup tables (`SetupTable`) have the `primary_key` column as key (always `''`,

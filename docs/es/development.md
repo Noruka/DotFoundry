@@ -208,10 +208,10 @@ El paquete de GitHub tiene que ser público (*Packages → dotfoundry → Packag
 
 También puede subir las mismas etiquetas a Docker Hub. Una vez, fuera del repositorio:
 
-1. En Docker Hub, crea el repositorio (por ejemplo `noruka/dotfoundry`, público) y un token de acceso con permiso
+1. En Docker Hub, crea el repositorio (público, por ejemplo `<usuario>/dotfoundry`) y un token de acceso con permiso
    *Read & Write* (*Account settings → Personal access tokens*).
 2. En GitHub, *Settings → Secrets and variables → Actions*: los secretos `DOCKERHUB_USERNAME` (el usuario de Docker Hub) y
-   `DOCKERHUB_TOKEN` (el token), y la variable `DOCKERHUB_IMAGE` con el repositorio (`noruka/dotfoundry`).
+   `DOCKERHUB_TOKEN` (el token), y la variable `DOCKERHUB_IMAGE` con el repositorio (`<usuario>/dotfoundry`).
 
 Sin la variable `DOCKERHUB_IMAGE` el job solo sube a GitHub. La atestación de procedencia va en la imagen de GitHub.
 

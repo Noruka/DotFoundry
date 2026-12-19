@@ -34,6 +34,7 @@ The same pages, plus an API reference generated from the code, are published as 
 | Understand a `DFxxxx` error | [Error codes](errors.md) |
 | Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Write a report (dataset, PDF, Excel, inbox) | [Reports](reports.md) |
+| Call an API page from an integration (token, reading, writing, actions, `$batch`, webhooks, errors) | [Calling API pages](api.md) |
 | Declare a query (joins, totals, grouping) and use it in lists, widgets, API and code | [Queries](queries.md) |
 | Send email from an extension and configure the mailboxes (SMTP, Microsoft Graph) | [Outgoing email](email.md) |
 | Choose where files are stored, add a file store from an extension and move files between stores | [File storage](file-storage.md) |
@@ -59,6 +60,8 @@ The same pages, plus an API reference generated from the code, are published as 
   Role Center, diagrams, theme and Tailwind build, Blueprint usage rules.
 - **[extensions.md](extensions.md)**: SDK guide for extension developers (create, install, actions,
   parts, Role Centers, relations, calculated fields, phase 3, diagrams, calendar, kanban and Gantt, inline insertion).
+- **[api.md](api.md)**: consumer guide for API pages: API clients and tokens, addresses, `$metadata`, reading with
+  `$filter`/`$select`/`$expand`/paging, writing with ETags, deep insert, bound actions, `$batch`, webhooks and errors.
 - **[queries.md](queries.md)**: declarative queries (`QueryDefinition<TRow>`): joins, grouped columns and totals,
   filter fields, ordering and `Top` in a single SQL statement; read-only list with drill-down, widgets, API and code.
 - **[email.md](email.md)**: outgoing email: SMTP and Microsoft Graph mailboxes, outbox with retries, `IEmail`

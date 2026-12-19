@@ -266,6 +266,7 @@ Qué documento toca cada cambio:
 | Textos nuevos de la interfaz o mensajes al usuario (con su traducción en `Translations/*.es.json`), idiomas o regiones | [languages.md](languages.md) |
 | Informes: SDK, motores PDF y Excel, petición, bandeja | [reports.md](reports.md) |
 | Consultas declarativas: SDK, traducción a SQL, drill-down | [queries.md](queries.md) |
+| Cómo responden las páginas API a un cliente: direcciones, opciones de consulta, escrituras, acciones, `$batch`, webhooks, códigos de estado | [api.md](api.md) y el apartado de API de [extensions.md](extensions.md) |
 | Correo saliente: buzones, conectores, bandeja, `IEmail` | [email.md](email.md) |
 | Almacenes de ficheros, `FileStoreHandler`, migraciones de ficheros, lista blanca de red privada | [file-storage.md](file-storage.md) |
 | Cola de trabajos: entradas, programación, despachador, registro, `IJobQueue` | [job-queue.md](job-queue.md) |

@@ -493,7 +493,7 @@ compilados en local (antes de publicar una versión):
 for p in Sdk Metadata Data ControlPlane Runtime Security Testing; do
   dotnet pack src/DotFoundry.$p -c Release -o ./nupkgs              # el SDK y el kit de pruebas (y lo que este trae)
 done
-dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # el asistente (DotFoundry.Tool.0.3.0.nupkg)
+dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # el asistente (DotFoundry.Tool.0.4.0.nupkg)
 dotnet tool install -g DotFoundry.Tool --add-source ./nupkgs      # o sin -g, en un dotnet-tools.json del repositorio
 dotnet dotfoundry new                                             # pregunta todo
 ```
@@ -536,8 +536,8 @@ Para crear la plantilla de `dotnet new` sin el asistente (los mismos datos son s
 `--publisher`, `--extensionVersion`, `--description`, `--sample`, `--tests`, `--dotfoundryVersion`):
 
 ```bash
-dotnet pack templates -c Release -o ./nupkgs                    # la plantilla (DotFoundry.Templates.0.3.0.nupkg)
-dotnet new install ./nupkgs/DotFoundry.Templates.0.3.0.nupkg
+dotnet pack templates -c Release -o ./nupkgs                    # la plantilla (DotFoundry.Templates.0.4.0.nupkg)
+dotnet new install ./nupkgs/DotFoundry.Templates.0.4.0.nupkg
 dotnet new dotfoundry-extension -n Acme.Sales                       # tablas, listas, fichas y su proyecto de pruebas
 cd Acme.Sales && dotnet new nugetconfig && dotnet nuget add source ../nupkgs -n local
 ```
@@ -1031,7 +1031,9 @@ hace falta una secuencia compartida y el orden por clave es el de captura.
 
 15/10/2026 (punto 4 del plan SaaS). Una clase
 `ApiPage<T>` con `[ApiPage]` publica una tabla por OData v4 para integraciones (BI, Power Automate, otro ERP). Solo sale
-lo que declara `Build`, con el nombre que se le da; nada de exponer una tabla entera por defecto.
+lo que declara `Build`, con el nombre que se le da; nada de exponer una tabla entera por defecto. Este apartado trata de
+publicarla; para llamarla desde una integración (token, leer, escribir, acciones, `$batch`, webhooks, errores), ver
+[Llamar a las páginas API](api.md).
 
 ```csharp
 [Page, ApiPage(Publisher = "northwind", Group = "crm", EntityName = "account", EntitySetName = "accounts")]

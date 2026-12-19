@@ -264,6 +264,7 @@ Which document each change touches:
 | New UI texts or user messages (with their translation in `Translations/*.es.json`), languages or regions | [languages.md](languages.md) |
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |
 | Declarative queries: SDK, translation to SQL, drill-down | [queries.md](queries.md) |
+| How API pages answer a client: addresses, query options, writes, actions, `$batch`, webhooks, status codes | [api.md](api.md) and the API section of [extensions.md](extensions.md) |
 | Outgoing email: mailboxes, connectors, outbox, `IEmail` | [email.md](email.md) |
 | File stores, `FileStoreHandler`, file migrations, the private network allow-list | [file-storage.md](file-storage.md) |
 | Job queue: entries, scheduling, dispatcher, log, `IJobQueue` | [job-queue.md](job-queue.md) |

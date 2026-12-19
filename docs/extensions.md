@@ -489,7 +489,7 @@ built locally (before publishing a version):
 for p in Sdk Metadata Data ControlPlane Runtime Security Testing; do
   dotnet pack src/DotFoundry.$p -c Release -o ./nupkgs              # the SDK and the test kit (and what it brings)
 done
-dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # the wizard (DotFoundry.Tool.0.3.0.nupkg)
+dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # the wizard (DotFoundry.Tool.0.4.0.nupkg)
 dotnet tool install -g DotFoundry.Tool --add-source ./nupkgs      # or without -g, in a dotnet-tools.json in the repository
 dotnet dotfoundry new                                             # asks for everything
 ```
@@ -532,8 +532,8 @@ To create from the `dotnet new` template without the wizard (the same details ar
 `--publisher`, `--extensionVersion`, `--description`, `--sample`, `--tests`, `--dotfoundryVersion`):
 
 ```bash
-dotnet pack templates -c Release -o ./nupkgs                    # the template (DotFoundry.Templates.0.3.0.nupkg)
-dotnet new install ./nupkgs/DotFoundry.Templates.0.3.0.nupkg
+dotnet pack templates -c Release -o ./nupkgs                    # the template (DotFoundry.Templates.0.4.0.nupkg)
+dotnet new install ./nupkgs/DotFoundry.Templates.0.4.0.nupkg
 dotnet new dotfoundry-extension -n Acme.Sales                       # tables, lists, cards and their test project
 cd Acme.Sales && dotnet new nugetconfig && dotnet nuget add source ../nupkgs -n local
 ```
@@ -1025,7 +1025,9 @@ shared sequence is needed and ordering by key is capture order.
 
 2026-10-15 (item 4 of the SaaS plan). An
 `ApiPage<T>` class with `[ApiPage]` publishes a table over OData v4 for integrations (BI, Power Automate, another ERP). Only
-what `Build` declares is exposed, with the name it is given; a whole table is never exposed by default.
+what `Build` declares is exposed, with the name it is given; a whole table is never exposed by default. This section is
+about publishing one; to call it from an integration (token, reading, writing, actions, `$batch`, webhooks, errors), see
+[Calling API pages](api.md).
 
 ```csharp
 [Page, ApiPage(Publisher = "northwind", Group = "crm", EntityName = "account", EntitySetName = "accounts")]

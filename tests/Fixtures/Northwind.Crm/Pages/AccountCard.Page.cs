@@ -9,7 +9,7 @@ namespace Northwind.Crm;
 // when the first field is typed. Embeddable: another application opens it read-only with the link from the API's
 // embedLink action.
 [Page(DelayedInsert = true, Access = PageAccess.Embedded), Caption("Account Card")]
-[PageReport(typeof(SalesPipelineReport), Promoted = true)]
+[PageReport<SalesPipelineReport>(Promoted = true)]
 public class AccountCard : CardPage<Account>
 {
     protected override void Build(CardBuilder<Account> card)

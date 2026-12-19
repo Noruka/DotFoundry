@@ -7,7 +7,7 @@ namespace Northwind.Projects;
 public class TaskEvents
 {
     /// <summary>Two tasks cannot depend on each other in both directions.</summary>
-    [EventSubscriber(typeof(TaskDependency), TableEvent.OnBeforeInsert)]
+    [EventSubscriber<TaskDependency>(TableEvent.OnBeforeInsert)]
     public void CheckDependency(TaskDependency dependency, IDataContext data)
     {
         if (data.Query<TaskDependency>().Any(d => d.FromTaskNo == dependency.ToTaskNo && d.ToTaskNo == dependency.FromTaskNo))
@@ -15,7 +15,7 @@ public class TaskEvents
     }
 
     /// <summary>A task blocked by an unfinished task cannot start (checked when the state is accepted on the card).</summary>
-    [EventSubscriber(typeof(ProjectTask), TableEvent.OnAfterValidate, Field = nameof(ProjectTask.State))]
+    [EventSubscriber<ProjectTask>(TableEvent.OnAfterValidate, Field = nameof(ProjectTask.State))]
     public void RespectBlockers(ProjectTask task, IDataContext data)
     {
         if (task.State == TaskState.ToDo) return;
@@ -26,7 +26,7 @@ public class TaskEvents
     }
 
     /// <summary>Logging hours on a task that has not started moves it to "In progress": someone is already working on it.</summary>
-    [EventSubscriber(typeof(TimeEntry), TableEvent.OnAfterInsert)]
+    [EventSubscriber<TimeEntry>(TableEvent.OnAfterInsert)]
     public void ReopenOnTime(TimeEntry entry, IDataContext data)
     {
         if (entry.TaskNo is null) return;

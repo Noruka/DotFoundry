@@ -48,7 +48,7 @@ public class AnalyzerTests
                 public decimal CreditLimit { get; set; }
             }
 
-            [ExtendsTable(typeof(Customer))]
+            [ExtendsTable<Customer>]
             public class FleetCustomer : TableExtension<Customer>
             {
                 public decimal CreditLimit { get; set; }
@@ -147,14 +147,14 @@ public class AnalyzerTests
             [Table("sales_order")]
             public class SalesOrder : TableEntity
             {
-                [Key, MaxLength(20), Field("no"), NumberSeries(typeof(ShopSetup), nameof(ShopSetup.OrderNos))] public string No { get; set; } = "";
-                [MaxLength(20), Field("ref"), NumberSeries(typeof(ShopSetup), nameof(ShopSetup.OrderNos))] public string Ref { get; set; } = "";
+                [Key, MaxLength(20), Field("no"), NumberSeries<ShopSetup>(nameof(ShopSetup.OrderNos))] public string No { get; set; } = "";
+                [MaxLength(20), Field("ref"), NumberSeries<ShopSetup>(nameof(ShopSetup.OrderNos))] public string Ref { get; set; } = "";
             }
 
             [Table("invoice")]
             public class Invoice : TableEntity
             {
-                [Key, Field("no"), NumberSeries(typeof(SalesOrder), "No")] public int No { get; set; }
+                [Key, Field("no"), NumberSeries<SalesOrder>("No")] public int No { get; set; }
             }
             """;
         var diagnostics = await AnalyzeAsync(source);
@@ -298,14 +298,14 @@ public class AnalyzerTests
             public class Open : ExtensibleEnum<Open> { public static readonly Open A = Value(0); }
             public sealed class Wrong : ExtensibleEnum<Method> { }
 
-            [ExtendsEnum(typeof(Method))]
+            [ExtendsEnum<Method>]
             public static class Drones { public static readonly Method Drone = Method.Value(50000); internal static readonly Method Hidden = Method.Value(50001); }
 
-            [ExtendsEnum(typeof(Method))]
+            [ExtendsEnum<Method>]
             public class NotStatic { }
 
             public enum Closed { A }
-            [ExtendsEnum(typeof(Closed))]
+            [ExtendsEnum<Closed>]
             public static class OnClosed { }
             """;
         var compilation = Compile(source).WithAnalyzers([new ExtensibleEnumAnalyzer()]);
@@ -335,7 +335,7 @@ public class AnalyzerTests
             }
             public class Subs
             {
-                [EventSubscriber(typeof(Item), TableEvent.OnAfterModify)]
+                [EventSubscriber<Item>(TableEvent.OnAfterModify)]
                 public async Task Changed(Item item, IDataContext data) { await data.CommitAsync(); }
                 public async Task Fine(IDataContext data)
                 {

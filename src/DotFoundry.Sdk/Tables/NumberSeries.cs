@@ -2,17 +2,27 @@ namespace DotFoundry.Tables;
 
 /// <summary>
 /// The field is numbered from a number series: when a row is inserted with the field empty, the platform takes the next
-/// number of the series whose code is stored in field <paramref name="setupField"/> of setup table
-/// <paramref name="setupType"/> (<c>[NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]</c>). If the user types
+/// number of the series whose code is stored in a field of a setup table
+/// (<c>[NumberSeries&lt;CrmSetup&gt;(nameof(CrmSetup.AccountNos))]</c>). If the user types
 /// the number, the series must allow manual numbers. Only on a text field of the primary key; the setup is a
 /// <see cref="SetupTable"/> and its field is text (<c>DF0081</c>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
-public sealed class NumberSeriesAttribute(Type setupType, string setupField) : Attribute
+public abstract class NumberSeriesAttribute : Attribute
 {
-    public Type SetupType { get; } = setupType;
-    public string SetupField { get; } = setupField;
+    private protected NumberSeriesAttribute(Type setupType, string setupField)
+    {
+        SetupType = setupType;
+        SetupField = setupField;
+    }
+
+    public Type SetupType { get; }
+    public string SetupField { get; }
 }
+
+/// <summary>Numbers the field from the series whose code is in <paramref name="setupField"/> of <typeparamref name="TSetup"/>.</summary>
+public sealed class NumberSeriesAttribute<TSetup>(string setupField) : NumberSeriesAttribute(typeof(TSetup), setupField)
+    where TSetup : SetupTable;
 
 /// <summary>
 /// The field stores a number series code (a setup table's "Account Nos."): on the card it is picked from the company's

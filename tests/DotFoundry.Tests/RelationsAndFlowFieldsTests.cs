@@ -47,7 +47,7 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
         [Table("invoice")] public class Invoice : TableEntity
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
-            [MaxLength(20), Field("customer_no"), TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name))] public string CustomerNo { get; set; } = "";
+            [MaxLength(20), Field("customer_no"), TableRelation<Customer>(DisplayField = nameof(Customer.Name))] public string CustomerNo { get; set; } = "";
             [Field("amount")] public decimal Amount { get; set; }
             [Field("open")] public bool Open { get; set; } = true;
             [Field("posting_date")] public DateOnly PostingDate { get; set; }
@@ -78,9 +78,9 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
     }
 
     [Theory]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other))] public int X { get; set; }""", "", "DF0013")]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other), "Missing")] public string X { get; set; } = "";""", "", "DF0013")]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other), OnDelete = RelationDelete.SetNull)] public string X { get; set; } = "";""", "", "DF0013")]
+    [InlineData("""[Field("x"), TableRelation<Other>] public int X { get; set; }""", "", "DF0013")]
+    [InlineData("""[Field("x"), TableRelation<Other>("Missing")] public string X { get; set; } = "";""", "", "DF0013")]
+    [InlineData("""[Field("x"), TableRelation<Other>(OnDelete = RelationDelete.SetNull)] public string X { get; set; } = "";""", "", "DF0013")]
     [InlineData("""[Field("x"), Computed] public int X { get; private set; }""", "c.Field(x => x.X).Sum<Other>(o => o.No.Length);", "DF0014")]
     [InlineData("""[Field("x"), Computed] public long X { get; private set; }""", "c.Field(x => x.X).Count<Other>();", "DF0014")]
     [InlineData("""[Field("x"), Computed] public decimal X { get; private set; }""", "c.Field(x => x.X).Max<Other>(o => o.Amount);", "DF0014")]
@@ -119,8 +119,8 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
             [Table("shared", DataPerCompany = false)] public class Shared : TableEntity
             {
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
-                [MaxLength(20), Field("other_no"), TableRelation(typeof(Other))] public string OtherNo { get; set; } = "";
-                [Field("other_id"), TableRelation(typeof(Other), "SystemId")] public Guid OtherId { get; set; }
+                [MaxLength(20), Field("other_no"), TableRelation<Other>] public string OtherNo { get; set; } = "";
+                [Field("other_id"), TableRelation<Other>("SystemId")] public Guid OtherId { get; set; }
             }
             """;
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("acme.shared", source)));
@@ -271,7 +271,7 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
             [Table("vehicle")] public class Vehicle : TableEntity
             {
                 [Key, MaxLength(10), Field("plate")] public string Plate { get; set; } = "";
-                [Field("owner_id"), TableRelation(typeof(Customer), nameof(TableEntity.SystemId), OnDelete = RelationDelete.SetNull)] public Guid? OwnerId { get; set; }
+                [Field("owner_id"), TableRelation<Customer>(nameof(TableEntity.SystemId), OnDelete = RelationDelete.SetNull)] public Guid? OwnerId { get; set; }
             }
             """, assemblyName: "Fabrikam.Cars.Dyn", references: [customersImage])));
         var model = MetadataCompiler.Compile(customers, vehicles);

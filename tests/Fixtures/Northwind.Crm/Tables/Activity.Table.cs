@@ -23,12 +23,12 @@ public class Activity : TableEntity, ITableRelations<Activity>, IComputedFields<
 
     [MaxLength(20)]
     [Field("account_no"), Caption("Account No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Account>(DisplayField = nameof(Account.Name), OnDelete = RelationDelete.Cascade)]
     public string AccountNo { get; set; } = string.Empty;
 
     [MaxLength(20)]
     [Field("opportunity_no"), Caption("Opportunity No.")]
-    [TableRelation(typeof(Opportunity), DisplayField = nameof(Opportunity.Title), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<Opportunity>(DisplayField = nameof(Opportunity.Title), OnDelete = RelationDelete.SetNull)]
     public string? OpportunityNo { get; set; }
 
     [Field("type"), Caption("Type")]

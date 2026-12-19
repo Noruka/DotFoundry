@@ -9,10 +9,10 @@ namespace DotFoundry.Reports;
 /// Marks a class as a report. Its name is its identity in the environment and its address
 /// (<c>/reports/customer-statement</c>): lowercase letters, digits, <c>-</c> and <c>_</c>, 1 to 50 characters, unique
 /// across extensions (<c>DF0250</c>). With a usage category it appears in the search (Ctrl+K), like a page: a built-in
-/// one or the extension's own (<see cref="UsageCategoryDefinition"/>, <c>[Report("vehicle-usage", typeof(FleetCategory))]</c>).
+/// one or the extension's own (<see cref="UsageCategoryDefinition"/>, <c>[Report&lt;FleetCategory&gt;("vehicle-usage")]</c>).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class ReportAttribute : Attribute
+public class ReportAttribute : Attribute
 {
     /// <summary>A report in a built-in search group, or out of the search with <see cref="UsageCategory.None"/>.</summary>
     public ReportAttribute(string name, UsageCategory category = UsageCategory.None)
@@ -21,8 +21,7 @@ public sealed class ReportAttribute : Attribute
         Category = category;
     }
 
-    /// <summary>A report in a search group declared by an extension: a class derived from <see cref="UsageCategoryDefinition"/>.</summary>
-    public ReportAttribute(string name, Type category)
+    private protected ReportAttribute(string name, Type category)
     {
         Name = name;
         CategoryType = category;
@@ -42,6 +41,9 @@ public sealed class ReportAttribute : Attribute
     /// </summary>
     public bool Background { get; set; }
 }
+
+/// <summary>A report in a search group declared by an extension: <typeparamref name="TCategory"/> derives from <see cref="UsageCategoryDefinition"/>.</summary>
+public sealed class ReportAttribute<TCategory>(string name) : ReportAttribute(name, typeof(TCategory)) where TCategory : UsageCategoryDefinition;
 
 /// <summary>The options of a report that asks for nothing: its request page only has the filters and the format.</summary>
 public sealed class NoReportOptions;
@@ -178,9 +180,11 @@ public interface IReportRunner
 /// reports.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
-public sealed class PageReportAttribute(Type reportType) : Attribute
+public abstract class PageReportAttribute : Attribute
 {
-    public Type ReportType { get; } = reportType;
+    private protected PageReportAttribute(Type reportType) => ReportType = reportType;
+
+    public Type ReportType { get; }
 
     /// <summary>Area of the action bar; "Reports" by default.</summary>
     public ActionArea Area { get; set; } = ActionArea.Reports;
@@ -194,6 +198,12 @@ public sealed class PageReportAttribute(Type reportType) : Attribute
 
     /// <summary>Button text; by default, the report's caption.</summary>
     public string? Caption { get; set; }
+}
+
+/// <summary>Puts the report <typeparamref name="TReport"/> in the page's reports area.</summary>
+public sealed class PageReportAttribute<TReport> : PageReportAttribute where TReport : ReportBase
+{
+    public PageReportAttribute() : base(typeof(TReport)) { }
 }
 
 internal static class ReportExpressions

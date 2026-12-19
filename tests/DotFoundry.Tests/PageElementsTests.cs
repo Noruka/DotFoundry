@@ -127,7 +127,7 @@ public class PageElementsTests
                     card.Group("Notes", g => g.Field(o => o.Note));
                 }
             }
-            [ExtendsPage(typeof(OrderCard))]
+            [ExtendsPage<OrderCard>]
             public class OrderCardMore : PageExtension<Order>
             {
                 protected override void Build(PageExtensionBuilder<Order> page)
@@ -163,7 +163,7 @@ public class PageElementsTests
                     card.Part<OrderLines>().Link<OrderLine>(l => l.OrderNo, o => o.No);
                 }
             }
-            [ExtendsPage(typeof(OrderCard))]
+            [ExtendsPage<OrderCard>]
             public class OrderCardMore : PageExtension<Order>
             {
                 protected override void Build(PageExtensionBuilder<Order> page)
@@ -188,7 +188,7 @@ public class PageElementsTests
             {
                 protected override void Build(CardBuilder<Order> card) => card.Group("General", g => g.Field(o => o.No));
             }
-            [ExtendsPage(typeof(OrderCard))]
+            [ExtendsPage<OrderCard>]
             public class OrderCardStats : PageExtension<Order>
             {
                 protected override void Build(PageExtensionBuilder<Order> page) => page.AddLast(PageZones.End, c => c.Part<OrderTotals>());
@@ -196,7 +196,7 @@ public class PageElementsTests
             """, assemblyName: "T.El5.Base");
         var baseAssembly = DynamicAssembly.Load(baseImage, "T.El5.Base");
         var other = new ResolvingLoadContext(baseAssembly).LoadFromStream(new MemoryStream(DynamicAssembly.CompileBytes("t.el5.hide", """
-            [ExtendsPage(typeof(OrderCard))]
+            [ExtendsPage<OrderCard>]
             public class HideStats : PageExtension<Order>
             {
                 protected override void Build(PageExtensionBuilder<Order> page) => page.Modify("OrderTotals", m => m.Visible(false));
@@ -234,7 +234,7 @@ public class PageElementsTests
             {
                 protected override void Build(CardBuilder<Order> card) => card.Group("General", g => g.Field(o => o.No));
             }
-            [ExtendsPage(typeof(OrderCard))]
+            [ExtendsPage<OrderCard>]
             public class OrderCardMore : PageExtension<Order>
             {
                 protected override void Build(PageExtensionBuilder<Order> page)
@@ -260,7 +260,7 @@ public class PageElementsTests
                     card.Content(c => c.Repeater());
                 }
             }
-            [ExtendsPage(typeof(OrderCard))]
+            [ExtendsPage<OrderCard>]
             public class OrderCardMore : PageExtension<Order>
             {
                 protected override void Build(PageExtensionBuilder<Order> page)

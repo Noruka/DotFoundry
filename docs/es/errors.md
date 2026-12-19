@@ -104,7 +104,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0324` | `InvalidComparison` | `Compare` sin `Period`, o `Series` en un gráfico de tarta o de anillo (o sobre un campo que no es de la tabla) | — |
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` con un `T` que no es `int`, `long`, `decimal`, `double` ni `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](extensions.md#páginas-incrustadas) | — |
-| `DF0460` | `InvalidUsageCategory` | `[Page(typeof(X))]` o `[Report(nombre, typeof(X))]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](extensions.md#categorías-de-uso-propias) | — |
+| `DF0460` | `InvalidUsageCategory` | `[Page<X>]` o `[Report<X>(nombre)]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](extensions.md#categorías-de-uso-propias) | — |
 
 ## Tramos
 
@@ -269,7 +269,7 @@ Una lectura o escritura sin permiso desde el código sigue siendo `PermissionDen
 
 | Código | Constante | Cuándo salta | Analizador |
 | --- | --- | --- | --- |
-| `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | Un suscriptor de acción (`[EventSubscriber(typeof(Página), nameof(Acción), ActionEvent.X)]`) sobre una página que no está instalada, una acción que no existe en ella, con `Field`, con una fila de otra tabla o con un parámetro que el despachador no sabe dar | — |
+| `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | Un suscriptor de acción (`[EventSubscriber<Página>(nameof(Acción), ActionEvent.X)]`) sobre una página que no está instalada, una acción que no existe en ella, con `Field`, con una fila de otra tabla o con un parámetro que el despachador no sabe dar | — |
 | `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Aviso: `CommitAsync` dentro de un gancho de tabla (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`, `OnValidateAsync`…) o de un suscriptor de evento de tabla; al ejecutar se niega con `PlatformException` | Sí, aviso |
 | `DF0193` | `TransactionAnalyzer.ForUpdateOnAggregate` / `LockingInterceptor.ForUpdateOnAggregate` | `ForUpdate()` seguido de `Count`, `Sum`, `Any`, `GroupBy`, `Distinct` u otro agregado: aviso al escribir y `PlatformException` con el código al ejecutar | Sí, aviso |
 
@@ -293,7 +293,7 @@ un `CommitAsync` donde no toca son `PlatformException` sin código ([Otros error
 | `DF0220` | `InvalidWizardState` | El estado de un `WizardPage<T>` no es una tabla virtual (`[Table("…", Type = TableType.Virtual)]`) o tiene un `TableSource`: el estado de un asistente vive solo en memoria; ver [Asistentes](extensions.md#asistentes-wizardpaget) | — |
 | `DF0221` | `InvalidWizard` | Un asistente sin pasos, con dos pasos del mismo caption, público o incrustado, con acciones de página (`[PageAction]`) o con subpáginas y FactBoxes | — |
 | `DF0222` | `InvalidWizardStep` | Un paso sin campos ni texto, un campo en dos pasos, o un campo de sistema u obsoleto en un paso | — |
-| `DF0223` | `InvalidWorksheetBatch` | `Batch<TLote>(…)` de un diario sobre un campo que no es de la clave de la línea, sin `[TableRelation(typeof(TLote))]`, o con una tabla de lotes de clave de más de un campo; ver [Diarios](extensions.md#diarios-worksheetpaget) | — |
+| `DF0223` | `InvalidWorksheetBatch` | `Batch<TLote>(…)` de un diario sobre un campo que no es de la clave de la línea, sin `[TableRelation<TLote>]`, o con una tabla de lotes de clave de más de un campo; ver [Diarios](extensions.md#diarios-worksheetpaget) | — |
 | `DF0224` | `InvalidWorksheet` | Un diario sobre una tabla virtual o una consulta, que abre una ficha (`CardPage`/`OpensCard`), con `PerUser` sobre un campo que no es `[UserCode]`, o con un campo de la clave que no rellena nadie (ni el lote, ni el usuario, ni `[AutoIncrement]`, ni una columna editable) | — |
 
 `DF0225`–`DF0229` quedan libres. Son del compilador y no tienen regla en el analizador.

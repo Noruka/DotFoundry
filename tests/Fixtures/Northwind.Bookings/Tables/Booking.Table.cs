@@ -17,12 +17,12 @@ public class Booking : TableEntity, IComputedFields<Booking>
 
     [MaxLength(20)]
     [Field("resource_code"), Caption("Resource")]
-    [TableRelation(typeof(Resource), DisplayField = nameof(Resource.Name))]
+    [TableRelation<Resource>(DisplayField = nameof(Resource.Name))]
     public string ResourceCode { get; set; } = string.Empty;
 
     [MaxLength(20)]
     [Field("service_code"), Caption("Service")]
-    [TableRelation(typeof(Service), DisplayField = nameof(Service.Name))]
+    [TableRelation<Service>(DisplayField = nameof(Service.Name))]
     public string ServiceCode { get; set; } = string.Empty;
 
     [Field("date"), Caption("Date")]

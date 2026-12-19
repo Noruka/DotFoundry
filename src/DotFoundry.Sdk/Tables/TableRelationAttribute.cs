@@ -21,8 +21,8 @@ public enum RelationDelete
 }
 
 /// <summary>
-/// Relation between tables: the field stores a value of a field of <paramref name="table"/> (from this extension or one it
-/// depends on), by default its primary key. The card offers a dropdown with paged search and the value is checked on
+/// Relation between tables: the field stores a value of a field of another table (from this extension or one it depends
+/// on), by default its primary key: <c>[TableRelation&lt;Customer&gt;]</c>. The card offers a dropdown with paged search and the value is checked on
 /// save. The field must have the same .NET type as the field it points to (nullable if the relation is optional).
 /// <para>
 /// When the target is the primary key (or <c>SystemId</c>), the synchronizer creates a foreign key in PostgreSQL. Any
@@ -31,16 +31,22 @@ public enum RelationDelete
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false, AllowMultiple = false)]
-public sealed class TableRelationAttribute(Type table, string? field = null) : Attribute
+public abstract class TableRelationAttribute : Attribute
 {
+    private protected TableRelationAttribute(Type table, string? field)
+    {
+        Table = table;
+        Field = field;
+    }
+
     /// <summary>Related table (a class that inherits from <see cref="TableEntity"/>).</summary>
-    public Type Table { get; } = table;
+    public Type Table { get; }
 
     /// <summary>
     /// Property of the related table the field points to. Defaults to its primary key; it can be any stored field
     /// (<c>nameof(Item.SearchName)</c>), unique or not.
     /// </summary>
-    public string? Field { get; } = field;
+    public string? Field { get; }
 
     /// <summary>
     /// Property of the related table that the dropdown shows next to the key (a name, a description).
@@ -59,3 +65,10 @@ public sealed class TableRelationAttribute(Type table, string? field = null) : A
     /// </summary>
     public RelationDelete OnDelete { get; init; } = RelationDelete.Restrict;
 }
+
+/// <summary>
+/// Relation to <typeparamref name="TTable"/>: to its primary key, or to <paramref name="field"/>
+/// (<c>[TableRelation&lt;Item&gt;(nameof(Item.SearchName))]</c>).
+/// </summary>
+public sealed class TableRelationAttribute<TTable>(string? field = null) : TableRelationAttribute(typeof(TTable), field)
+    where TTable : TableEntity;

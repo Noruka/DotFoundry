@@ -191,7 +191,7 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
                 [Key, Field("no")] public string No { get; set; } = "";
                 [Field("kind")] public K Kind { get; set; }
                 [Field("amount")] public decimal Amount { get; set; }
-                [MaxLength(10), Field("name"), TableRelation(typeof(D))] public string Name { get; set; } = "";
+                [MaxLength(10), Field("name"), TableRelation<D>] public string Name { get; set; } = "";
                 [MaxLength(10), Field("ref")] public string? Ref { get; set; }
                 public string Calc => Name + "!";
                 private static bool Check(C c) => c.No != "";

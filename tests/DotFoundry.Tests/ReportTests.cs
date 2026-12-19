@@ -171,8 +171,8 @@ public class ReportCompilerTests
     {
         var errors = Errors("""
             [Report("customers")] public class Customers : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Customer>(); }
-            [Page, PageReport(typeof(Customers))] public class OrderList : ListPage<Order> { protected override void Build(ListBuilder<Order> l) => l.Column(o => o.No); }
-            [Page, PageReport(typeof(string))] public class CustomerList : ListPage<Customer> { protected override void Build(ListBuilder<Customer> l) => l.Column(o => o.No); }
+            [Page, PageReport<Customers>] public class OrderList : ListPage<Order> { protected override void Build(ListBuilder<Order> l) => l.Column(o => o.No); }
+            [Page, PageReport<string>] public class CustomerList : ListPage<Customer> { protected override void Build(ListBuilder<Customer> l) => l.Column(o => o.No); }
             """);
         Assert.Equal(2, errors.Count);
         Assert.All(errors, e => Assert.Equal(MetadataErrorCodes.InvalidPageReport, e.Code));

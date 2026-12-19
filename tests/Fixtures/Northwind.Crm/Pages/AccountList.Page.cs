@@ -6,8 +6,8 @@ using static DotFoundry.Globalization.Translations;
 namespace Northwind.Crm;
 
 [Page(UsageCategory.Lists), Caption("Accounts")]
-[PageReport(typeof(SalesPipelineReport))]
-[PageReport(typeof(AccountListReport))]
+[PageReport<SalesPipelineReport>]
+[PageReport<AccountListReport>]
 public class AccountList : ListPage<Account>
 {
     protected override void Build(ListBuilder<Account> list)

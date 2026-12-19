@@ -17,7 +17,7 @@ public class ProjectTask : TableEntity, IComputedFields<ProjectTask>
 
     [MaxLength(20)]
     [Field("project_code"), Caption("Project")]
-    [TableRelation(typeof(Project), DisplayField = nameof(Project.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Project>(DisplayField = nameof(Project.Name), OnDelete = RelationDelete.Cascade)]
     public string ProjectCode { get; set; } = string.Empty;
 
     [MaxLength(120)]

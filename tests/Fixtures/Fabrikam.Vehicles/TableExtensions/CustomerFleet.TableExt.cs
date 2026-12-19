@@ -11,7 +11,7 @@ namespace Fabrikam.Vehicles;
 /// linked by <c>SystemId</c>); code reads and writes them with <c>customer.Extension&lt;CustomerFleet&gt;()</c> and
 /// pages place them with a <see cref="DotFoundry.Pages.PageExtension{TEntity}"/>.
 /// </summary>
-[ExtendsTable(typeof(Customer))]
+[ExtendsTable<Customer>]
 public class CustomerFleet : TableExtension<Customer>
 {
     [Field("fleet_discount"), Caption("Fleet Discount %")]

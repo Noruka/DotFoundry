@@ -59,7 +59,7 @@ public sealed class WorksheetBuilder<TLine> : ListBuilder<TLine> where TLine : T
     internal WorksheetBuilder() { }
 
     /// <summary>
-    /// The batch: <paramref name="field"/> is a field of the line's key with <c>[TableRelation(typeof(TBatch))]</c>, and
+    /// The batch: <paramref name="field"/> is a field of the line's key with <c>[TableRelation&lt;TBatch&gt;]</c>, and
     /// <typeparamref name="TBatch"/> a table with a single-field key (<c>DF0223</c>). A selector with the batches appears
     /// at the top of the worksheet; the selected one filters the lines and fills new ones. With
     /// <paramref name="createDefault"/>, that batch is created when the worksheet opens if the batch table is empty.

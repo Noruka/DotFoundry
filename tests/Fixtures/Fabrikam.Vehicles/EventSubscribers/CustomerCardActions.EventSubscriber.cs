@@ -14,7 +14,7 @@ namespace Fabrikam.Vehicles;
 /// </summary>
 public class CustomerCardActions
 {
-    [EventSubscriber(typeof(CustomerCard), nameof(CustomerCard.ToggleBlocked), ActionEvent.OnBefore)]
+    [EventSubscriber<CustomerCard>(nameof(CustomerCard.ToggleBlocked), ActionEvent.OnBefore)]
     public void WarnAboutVehicles(Customer customer, ActionContext<Customer> context, IDataContext data)
     {
         if (customer.Blocked) return;   // the action is about to unblock it

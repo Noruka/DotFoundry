@@ -7,7 +7,7 @@ namespace Fabrikam.Vehicles;
 /// <summary>
 /// Actions that receive services: the extension's own and the platform's (<see cref="IEventPublisher"/>).
 /// </summary>
-[ExtendsPage(typeof(VehicleList))]
+[ExtendsPage<VehicleList>]
 public class VehicleFleetActions
 {
     [PageAction("Average mileage", Icon = Icon.Gauge, Area = ActionArea.Reports)]

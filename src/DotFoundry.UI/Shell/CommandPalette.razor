@@ -11,7 +11,7 @@
 
 @*
     Page search (Ctrl+K). Lists the pages of the current MetadataModel that have a usage category
-    ([Page(UsageCategory.Lists)], or an extension's own one, [Page(typeof(FleetCategory))]), grouped by category: the
+    ([Page(UsageCategory.Lists)], or an extension's own one, [Page<FleetCategory>]), grouped by category: the
     built-in groups first, then the extension groups by caption. Pages without a category (a card) are opened from other pages
     and are not listed, nor are pages the user cannot run under their permission sets or pages of a virtual table whose
     source the user cannot access (TableService.CanOpen). Reports with a category appear in their group next to the

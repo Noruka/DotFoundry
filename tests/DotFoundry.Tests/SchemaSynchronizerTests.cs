@@ -57,7 +57,7 @@ public class SchemaSynchronizerTests(PostgresFixture pg) : IClassFixture<Postgre
             [Table("order")] public class Order : TableEntity
             {
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
-                [MaxLength(20), Field("customer_no"), TableRelation(typeof(Customer))] public string? CustomerNo { get; set; }
+                [MaxLength(20), Field("customer_no"), TableRelation<Customer>] public string? CustomerNo { get; set; }
             }
             """;
         await using var v2 = pg.CreateContext(MetadataCompiler.Compile(DynamicAssembly.Compile("acme.online", v2Code)));

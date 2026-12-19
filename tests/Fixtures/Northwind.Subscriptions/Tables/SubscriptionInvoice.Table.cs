@@ -13,12 +13,12 @@ public class SubscriptionInvoice : TableEntity, IComputedFields<SubscriptionInvo
     public int No { get; set; }
 
     [Field("subscription_no"), Caption("Subscription No.")]
-    [TableRelation(typeof(Subscription), DisplayField = nameof(Subscription.AccountNo))]
+    [TableRelation<Subscription>(DisplayField = nameof(Subscription.AccountNo))]
     public int SubscriptionNo { get; set; }
 
     [MaxLength(20)]
     [Field("account_no"), Caption("Account No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name))]
+    [TableRelation<Account>(DisplayField = nameof(Account.Name))]
     public string AccountNo { get; set; } = string.Empty;
 
     [Field("date"), Caption("Date")]

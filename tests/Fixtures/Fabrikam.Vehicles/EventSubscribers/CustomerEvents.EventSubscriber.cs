@@ -14,7 +14,7 @@ public class CustomerEvents
     /// <summary>
     /// A customer with vehicles cannot be deleted (an <c>OnBeforeDeleteEvent</c> that throws an error).
     /// </summary>
-    [EventSubscriber(typeof(Customer), TableEvent.OnBeforeDelete)]
+    [EventSubscriber<Customer>(TableEvent.OnBeforeDelete)]
     public void PreventDeleteWithVehicles(Customer customer, IDataContext data)
     {
         if (data.Query<Vehicle>().Any(v => v.CustomerNo == customer.No))
@@ -22,7 +22,7 @@ public class CustomerEvents
     }
 
     /// <summary>Blocking a customer unlinks its vehicles; the change goes in the same transaction.</summary>
-    [EventSubscriber(typeof(Customer), TableEvent.OnBeforeModify)]
+    [EventSubscriber<Customer>(TableEvent.OnBeforeModify)]
     public void ReleaseVehiclesWhenBlocked(Customer customer, IDataContext data)
     {
         if (!customer.Blocked) return;
@@ -34,7 +34,7 @@ public class CustomerEvents
     /// Per field, when a value is accepted on the card (<c>OnAfterValidateEvent</c>): a high discount requires a fleet
     /// manager.
     /// </summary>
-    [EventSubscriber(typeof(Customer), TableEvent.OnAfterValidate, Field = nameof(CustomerFleet.FleetDiscount))]
+    [EventSubscriber<Customer>(TableEvent.OnAfterValidate, Field = nameof(CustomerFleet.FleetDiscount))]
     public void RequireManagerForBigDiscounts(Customer customer)
     {
         var fleet = customer.Extension<CustomerFleet>();

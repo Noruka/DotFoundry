@@ -14,7 +14,7 @@ public class Account : TableEntity, IComputedFields<Account>
     /// <summary>Numbered by the CRM setup's "Account Nos." series (or typed, if the series allows it).</summary>
     [Key, MaxLength(20)]
     [Field("no"), Caption("No.")]
-    [NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]
+    [NumberSeries<CrmSetup>(nameof(CrmSetup.AccountNos))]
     public string No { get; set; } = string.Empty;
 
     [MaxLength(100)]
@@ -29,7 +29,7 @@ public class Account : TableEntity, IComputedFields<Account>
 
     [MaxLength(20)]
     [Field("parent_no"), Caption("Parent Account")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Name), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<Account>(DisplayField = nameof(Name), OnDelete = RelationDelete.SetNull)]
     public string? ParentNo { get; set; }
 
     [MaxLength(80)]

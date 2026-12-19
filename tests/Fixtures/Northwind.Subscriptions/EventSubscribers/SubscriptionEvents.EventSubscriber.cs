@@ -8,8 +8,8 @@ namespace Northwind.Subscriptions;
 public class SubscriptionEvents
 {
     /// <summary>Changing plan, seats, discount or status on the card recalculates the price and the MRR.</summary>
-    [EventSubscriber(typeof(Subscription), TableEvent.OnBeforeModify)]
-    [EventSubscriber(typeof(Subscription), TableEvent.OnBeforeInsert)]
+    [EventSubscriber<Subscription>(TableEvent.OnBeforeModify)]
+    [EventSubscriber<Subscription>(TableEvent.OnBeforeInsert)]
     public void Reprice(Subscription subscription, IDataContext data, IBillingEngine billing)
     {
         var plan = data.Query<Plan>().FirstOrDefault(p => p.Code == subscription.PlanCode);
@@ -17,7 +17,7 @@ public class SubscriptionEvents
     }
 
     /// <summary>An inactive plan cannot be selected (validated when the field is accepted).</summary>
-    [EventSubscriber(typeof(Subscription), TableEvent.OnAfterValidate, Field = nameof(Subscription.PlanCode))]
+    [EventSubscriber<Subscription>(TableEvent.OnAfterValidate, Field = nameof(Subscription.PlanCode))]
     public void PlanChosen(Subscription subscription, IDataContext data, IBillingEngine billing)
     {
         var plan = data.Query<Plan>().FirstOrDefault(p => p.Code == subscription.PlanCode);
@@ -40,7 +40,7 @@ public class SubscriptionEvents
     }
 
     /// <summary>An account with active subscriptions cannot be deleted.</summary>
-    [EventSubscriber(typeof(Account), TableEvent.OnBeforeDelete)]
+    [EventSubscriber<Account>(TableEvent.OnBeforeDelete)]
     public void KeepSubscribedAccounts(Account account, IDataContext data)
     {
         if (data.Query<Subscription>().Any(s => s.AccountNo == account.No && s.Status != SubscriptionStatus.Cancelled))

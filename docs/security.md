@@ -88,7 +88,7 @@ a job or a table hook reads and writes with the permissions of **whoever acts** 
 
 **Indirect permissions.** As when posting a document, code sometimes has to write where the user cannot write
 by hand (a ledger entry, a CRM activity). Two things are needed: the code declares it with
-`[IndirectPermission(typeof(T), permissions)]` (on the method or its class, on the table for its hooks) and one of the
+`[IndirectPermission<T>(permissions)]` (on the method or its class, on the table for its hooks) and one of the
 user's sets grants that permission as **indirect** (*Indirect* column of the set line; in code,
 `PermissionSetBuilder.Indirect<T>(…)`; `indirect_permissions` column of `permission_set_entry`). The declaration alone grants
 nothing, so the administrator stays in charge; the indirect permission alone is not valid outside that code either (neither from the

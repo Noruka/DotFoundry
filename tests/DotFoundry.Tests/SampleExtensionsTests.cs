@@ -82,7 +82,7 @@ public class SampleExtensionsCompilerTests
             {
                 protected override void Build(DotFoundry.Pages.CardBuilder<Thing> c) => c.Group("G", g => g.Field(t => t.No));
             }
-            [DotFoundry.Pages.ExtendsPage(typeof(ThingCard))] public class ThingCardMore : DotFoundry.Pages.PageExtension<Thing>
+            [DotFoundry.Pages.ExtendsPage<ThingCard>] public class ThingCardMore : DotFoundry.Pages.PageExtension<Thing>
             {
                 protected override void Build(DotFoundry.Pages.PageExtensionBuilder<Thing> p) => p.AddField<Thing>(t => t.Pct).After<Thing>(t => t.No)
                     .Control(DotFoundry.Pages.FieldControl.Slider).Range(0, 100, 5).Help("Help").Importance(DotFoundry.Pages.Importance.Promoted).FullWidth();

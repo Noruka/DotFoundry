@@ -5,7 +5,7 @@ using DotFoundry.Tables;
 namespace Northwind.Subscriptions;
 
 [Page, Caption("Subscription Invoice")]
-[PageReport(typeof(SubscriptionInvoiceReport), Promoted = true, Caption = "Print")]
+[PageReport<SubscriptionInvoiceReport>(Promoted = true, Caption = "Print")]
 public class SubscriptionInvoiceCard : CardPage<SubscriptionInvoice>
 {
     protected override void Build(CardBuilder<SubscriptionInvoice> card)

@@ -28,7 +28,7 @@ public class FieldRulesTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             [MinValue("2020-01-01"), Field("since")] public System.DateOnly? Since { get; set; }
         }
 
-        [ExtendsTable(typeof(Item), Name = "item_color")] public class ItemColor : TableExtension<Item>
+        [ExtendsTable<Item>(Name = "item_color")] public class ItemColor : TableExtension<Item>
         {
             [MaxLength(3), Field("color")] public string Color { get; set; } = "";
         }

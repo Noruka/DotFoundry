@@ -76,7 +76,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
 
         public class CounterSubscribers
         {
-            [EventSubscriber(typeof(CounterCard), nameof(CounterCard.Bump), ActionEvent.OnBefore)]
+            [EventSubscriber<CounterCard>(nameof(CounterCard.Bump), ActionEvent.OnBefore)]
             public void BeforeBump(Counter counter, PageActionEvent e, ActionContext<Counter> context)
             {
                 Trace.Steps.Add("Before");
@@ -84,20 +84,20 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
                 if (counter.Code == "SKIP") { counter.Value = 50; e.Handled = true; }
             }
 
-            [EventSubscriber(typeof(CounterCard), nameof(CounterCard.Bump), ActionEvent.OnAfter)]
+            [EventSubscriber<CounterCard>(nameof(CounterCard.Bump), ActionEvent.OnAfter)]
             public void AfterBump(PageActionEvent e, IQueryable<Counter> selected) => Trace.Steps.Add("After:" + e.Handled + ":" + selected.Count());
 
-            [EventSubscriber(typeof(Counter), TableEvent.OnBeforeValidate, Field = nameof(Counter.Limit))]
+            [EventSubscriber<Counter>(TableEvent.OnBeforeValidate, Field = nameof(Counter.Limit))]
             public void BeforeLimit(Counter counter, string fieldName)
             {
                 Trace.Steps.Add("Before:" + counter.Limit);
                 if (counter.Limit > 1000) throw new FieldValidationException(nameof(Counter.Limit), "Too high.");
             }
 
-            [EventSubscriber(typeof(Counter), TableEvent.OnAfterValidate, Field = nameof(Counter.Limit))]
+            [EventSubscriber<Counter>(TableEvent.OnAfterValidate, Field = nameof(Counter.Limit))]
             public void AfterLimit(Counter counter) => Trace.Steps.Add("After:" + counter.Limit);
 
-            [EventSubscriber(typeof(Counter), TableEvent.OnAfterModify)]
+            [EventSubscriber<Counter>(TableEvent.OnAfterModify)]
             public async Task Modified(Counter counter, IDataContext data)
             {
                 if (counter.Code == "SUBCOMMIT") await data.CommitAsync();
@@ -417,10 +417,10 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
             }
             public class Bad
             {
-                [EventSubscriber(typeof(ThingCard), "Missing", ActionEvent.OnBefore)] public void A() { }
-                [EventSubscriber(typeof(ThingCard), nameof(ThingCard.Go), ActionEvent.OnAfter)] public void B(Other other) { }
-                [EventSubscriber(typeof(ThingCard), nameof(ThingCard.Go), ActionEvent.OnAfter)] public void C(int count) { }
-                [EventSubscriber(typeof(ThingCard), nameof(ThingCard.Go), ActionEvent.OnBefore)] public void Fine(Thing thing, PageActionEvent e) { }
+                [EventSubscriber<ThingCard>("Missing", ActionEvent.OnBefore)] public void A() { }
+                [EventSubscriber<ThingCard>(nameof(ThingCard.Go), ActionEvent.OnAfter)] public void B(Other other) { }
+                [EventSubscriber<ThingCard>(nameof(ThingCard.Go), ActionEvent.OnAfter)] public void C(int count) { }
+                [EventSubscriber<ThingCard>(nameof(ThingCard.Go), ActionEvent.OnBefore)] public void Fine(Thing thing, PageActionEvent e) { }
             }
             """, "TxBad")));
         var ours = errors.Errors.Where(e => e.Code == MetadataErrorCodes.InvalidActionSubscriber).ToList();

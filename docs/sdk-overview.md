@@ -28,6 +28,13 @@ member of every type, see the [API reference](https://noruka.github.io/DotFoundr
   when it ends without an exception and rolls back otherwise ([Runtime](runtime.md)).
 - **Trusted code with limits.** Extension code runs in its own `AssemblyLoadContext`, with the permissions of the user
   who is acting, and the validator refuses APIs outside an allow-list ([Security](security.md)).
+- **Typed attributes.** An attribute that names another type takes it as a generic argument, so the C# compiler checks
+  it: `[ExtendsTable<Customer>]`, `[TableRelation<Customer>]`, `[EventSubscriber<Customer>(TableEvent.OnAfterInsert)]`,
+  `[ExtendsPage<CustomerCard>]`, `[PageReport<CustomerStatement>]`, `[Page<FleetCategory>]`,
+  `[Report<FleetCategory>("vehicle-usage")]`, `[NumberSeries<CrmSetup>(nameof(CrmSetup.AccountNos))]`,
+  `[IndirectPermission<Ledger>(TablePermission.Insert)]`, `[ExtendsEnum<ShipmentMethod>]`, `[Implements<IShipping>]` and
+  `[Implementation<DroneShipping>]`. Only named properties that hold a type keep `typeof` (`DrillDownPage`, `LookupPage`,
+  `Default`, `UnknownValue`), because C# has no generic properties.
 
 | Namespace | What it holds |
 | --- | --- |
@@ -113,7 +120,7 @@ public class Equipment : TableEntity
 ## Relations, calculated and computed fields
 
 ```csharp
-[TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
+[TableRelation<Equipment>(DisplayField = nameof(Equipment.Description))]
 public string EquipmentNo { get; set; } = string.Empty;
 
 [Computed]
@@ -191,7 +198,7 @@ public class EquipmentList : ListPage<Equipment>
 ```
 
 - `[Page(UsageCategory.…)]` puts the page in the `Ctrl+K` search; pages without a category are opened from others. An
-  extension can also declare its own search groups and use `[Page(typeof(FleetCategory))]`
+  extension can also declare its own search groups and use `[Page<FleetCategory>]`
   ([Extension usage categories](extensions.md#extension-usage-categories)).
 - Cards have groups, tabs, rows of parts and FactBoxes; lists have columns, filters, views, totals and paging
   ([Parts, FactBoxes and filter pane](extensions.md#parts-factboxes-and-filter-pane), [Filters](extensions.md#filters)).
@@ -247,14 +254,14 @@ summary lists (`ListWidget<T>`), values (`ValueWidget<T>`) and links (`LinksWidg
 ## Extending other extensions
 
 ```csharp
-[ExtendsTable(typeof(Customer))]
+[ExtendsTable<Customer>]
 public class CustomerLoyalty : TableExtension<Customer>
 {
     [Field("loyalty_points"), Caption("Loyalty Points")]
     public int LoyaltyPoints { get; set; }
 }
 
-[ExtendsPage(typeof(CustomerCard))]
+[ExtendsPage<CustomerCard>]
 public class CustomerCardLoyalty : PageExtension<Customer>
 {
     protected override void Build(PageExtensionBuilder<Customer> page)
@@ -273,7 +280,7 @@ public class CustomerCardLoyalty : PageExtension<Customer>
 ```csharp
 public class RentalEvents
 {
-    [EventSubscriber(typeof(Equipment), TableEvent.OnBeforeDelete)]
+    [EventSubscriber<Equipment>(TableEvent.OnBeforeDelete)]
     public void PreventDeleteWithRentals(Equipment equipment, IDataContext data)
     {
         if (data.Query<Rental>().Any(r => r.EquipmentNo == equipment.No))

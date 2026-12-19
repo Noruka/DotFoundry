@@ -18,7 +18,7 @@ public class Opportunity : TableEntity, ITableRelations<Opportunity>, IComputedF
 
     [Key, MaxLength(20)]
     [Field("no"), Caption("No.")]
-    [NumberSeries(typeof(CrmSetup), nameof(CrmSetup.OpportunityNos))]
+    [NumberSeries<CrmSetup>(nameof(CrmSetup.OpportunityNos))]
     public string No { get; set; } = string.Empty;
 
     [MaxLength(100)]
@@ -27,7 +27,7 @@ public class Opportunity : TableEntity, ITableRelations<Opportunity>, IComputedF
 
     [MaxLength(20)]
     [Field("account_no"), Caption("Account No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name))]
+    [TableRelation<Account>(DisplayField = nameof(Account.Name))]
     public string AccountNo { get; set; } = string.Empty;
 
     [Field("contact_no"), Caption("Contact No.")]

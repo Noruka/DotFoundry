@@ -11,14 +11,14 @@ namespace Northwind.Helpdesk;
 /// ticket cannot do so directly (a visitor of the public form): they declare indirect permissions, and the permission sets
 /// that grant them say <c>Indirect</c>.
 /// </summary>
-[IndirectPermission(typeof(Account), TablePermission.Read)]
-[IndirectPermission(typeof(SlaPolicy), TablePermission.Read)]
-[IndirectPermission(typeof(Ticket), TablePermission.Read | TablePermission.Modify)]
-[IndirectPermission(typeof(Activity), TablePermission.Insert)]
+[IndirectPermission<Account>(TablePermission.Read)]
+[IndirectPermission<SlaPolicy>(TablePermission.Read)]
+[IndirectPermission<Ticket>(TablePermission.Read | TablePermission.Modify)]
+[IndirectPermission<Activity>(TablePermission.Insert)]
 public class TicketEvents
 {
     /// <summary>On ticket creation: opening date and due dates from the account's support tier and the priority.</summary>
-    [EventSubscriber(typeof(Ticket), TableEvent.OnBeforeInsert)]
+    [EventSubscriber<Ticket>(TableEvent.OnBeforeInsert)]
     public async Task ApplySla(Ticket ticket, IDataContext data, TimeProvider clock)
     {
         if (ticket.OpenedAt == default) ticket.OpenedAt = clock.GetUtcNow();
@@ -26,11 +26,11 @@ public class TicketEvents
     }
 
     /// <summary>Changing the priority on the card recalculates the due dates (a per-field <c>OnAfterValidate</c>).</summary>
-    [EventSubscriber(typeof(Ticket), TableEvent.OnAfterValidate, Field = nameof(Ticket.Priority))]
+    [EventSubscriber<Ticket>(TableEvent.OnAfterValidate, Field = nameof(Ticket.Priority))]
     public Task PriorityChanged(Ticket ticket, IDataContext data) => SlaCalculator.ApplyAsync(ticket, data);
 
     /// <summary>An agent's first reply to the customer counts for the SLA and moves the ticket from "New" to "Open".</summary>
-    [EventSubscriber(typeof(TicketMessage), TableEvent.OnAfterInsert)]
+    [EventSubscriber<TicketMessage>(TableEvent.OnAfterInsert)]
     public void FirstResponse(TicketMessage message, IDataContext data, TimeProvider clock)
     {
         if (!message.FromAgent || message.Internal) return;
@@ -41,7 +41,7 @@ public class TicketEvents
     }
 
     /// <summary>A CRM account with open tickets cannot be deleted (a table event from another extension).</summary>
-    [EventSubscriber(typeof(Account), TableEvent.OnBeforeDelete)]
+    [EventSubscriber<Account>(TableEvent.OnBeforeDelete)]
     public void KeepAccountsWithOpenTickets(Account account, IDataContext data)
     {
         var open = data.Query<Ticket>().Count(t => t.AccountNo == account.No && !Ticket.Done.Contains(t.Status));

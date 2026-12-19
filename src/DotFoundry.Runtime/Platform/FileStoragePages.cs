@@ -413,7 +413,7 @@ public class PlatformPrivateNetworkEntry : TableEntity
 
     /// <summary>The environment it applies to; empty means every environment.</summary>
     [MaxLength(40), Field("environment"), Caption("Environment")]
-    [TableRelation(typeof(PlatformEnvironment))]
+    [TableRelation<PlatformEnvironment>]
     public string? Environment { get; set; }
 
     [MaxLength(250), Field("description"), Caption("Description")]

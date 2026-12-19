@@ -42,7 +42,7 @@ public class PlatformCustomer : TableEntity
 
     /// <summary>The organization's plan when quotas are on; empty means the default plan.</summary>
     [MaxLength(20), Field("plan_code"), Caption("Plan")]
-    [TableRelation(typeof(PlatformQuotaPlan), DisplayField = nameof(PlatformQuotaPlan.Name))]
+    [TableRelation<PlatformQuotaPlan>(DisplayField = nameof(PlatformQuotaPlan.Name))]
     public string? PlanCode { get; set; }
 
     /// <summary>Databases plus files of its environments at the last measurement.</summary>
@@ -82,7 +82,7 @@ public class PlatformEnvironment : TableEntity, ITableRelations<PlatformEnvironm
     public string Name { get; set; } = string.Empty;
 
     [MaxLength(40), Field("customer_code"), Caption("Organization")]
-    [TableRelation(typeof(PlatformCustomer), DisplayField = nameof(PlatformCustomer.Name))]
+    [TableRelation<PlatformCustomer>(DisplayField = nameof(PlatformCustomer.Name))]
     public string CustomerCode { get; set; } = string.Empty;
 
     [Field("type"), Caption("Type")]
@@ -113,7 +113,7 @@ public class PlatformEnvironment : TableEntity, ITableRelations<PlatformEnvironm
 
     /// <summary>Time zone for what runs without a browser (jobs, API, email); empty means the platform's.</summary>
     [MaxLength(64), Field("time_zone"), Caption("Time zone")]
-    [TableRelation(typeof(PlatformTimeZone), DisplayField = nameof(PlatformTimeZone.Name))]
+    [TableRelation<PlatformTimeZone>(DisplayField = nameof(PlatformTimeZone.Name))]
     public string? TimeZone { get; set; }
 
     /// <summary>Where it runs: in the main instance or in its own container.</summary>
@@ -121,7 +121,7 @@ public class PlatformEnvironment : TableEntity, ITableRelations<PlatformEnvironm
     public EnvironmentHosting Hosting { get; set; }
 
     [MaxLength(20), Field("tier_code"), Caption("Tier")]
-    [TableRelation(typeof(PlatformEnvironmentTier), DisplayField = nameof(PlatformEnvironmentTier.Name))]
+    [TableRelation<PlatformEnvironmentTier>(DisplayField = nameof(PlatformEnvironmentTier.Name))]
     public string? TierCode { get; set; }
 
     /// <summary>Whether its container keeps running without traffic; empty means only production does.</summary>

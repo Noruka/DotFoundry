@@ -401,7 +401,7 @@ public static class MetadataErrorCodes
 
     // Usage categories: DF0460–DF0469.
     /// <summary>
-    /// <c>[Page(typeof(X))]</c> or <c>[Report(name, typeof(X))]</c> with an <c>X</c> that is not a concrete class derived
+    /// <c>[Page&lt;X&gt;]</c> or <c>[Report&lt;X&gt;(name)]</c> with an <c>X</c> that is not a concrete class derived
     /// from <c>UsageCategoryDefinition</c> in an installed extension.
     /// </summary>
     public const string InvalidUsageCategory = "DF0460";

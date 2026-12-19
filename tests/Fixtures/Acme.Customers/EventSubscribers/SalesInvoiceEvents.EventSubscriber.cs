@@ -10,7 +10,7 @@ namespace Acme.Customers;
 /// </summary>
 public class SalesInvoiceEvents
 {
-    [EventSubscriber(typeof(SalesInvoice), TableEvent.OnBeforeInsert)]
+    [EventSubscriber<SalesInvoice>(TableEvent.OnBeforeInsert)]
     public void CheckCustomerStatus(SalesInvoice invoice, IDataContext data, IEnumImplementations implementations)
     {
         var customer = data.Query<Customer>().FirstOrDefault(c => c.No == invoice.CustomerNo);

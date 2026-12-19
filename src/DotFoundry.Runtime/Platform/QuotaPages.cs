@@ -58,7 +58,7 @@ public class PlatformQuotaPlan : TableEntity
     public int MaxStorageMb { get; set; }
 
     [MaxLength(20), Field("max_tier_code"), Caption("Largest tier")]
-    [TableRelation(typeof(PlatformEnvironmentTier), DisplayField = nameof(PlatformEnvironmentTier.Name))]
+    [TableRelation<PlatformEnvironmentTier>(DisplayField = nameof(PlatformEnvironmentTier.Name))]
     public string? MaxTierCode { get; set; }
 
     [Field("requests_per_minute"), Caption("Requests per minute")]

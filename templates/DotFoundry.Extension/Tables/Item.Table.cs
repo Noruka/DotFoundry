@@ -24,7 +24,7 @@ public class Item : TableEntity
 
     // TableRelation: foreign key to item_category, shown as a searchable dropdown on the card. Optional (string?).
     [MaxLength(20)]
-    [TableRelation(typeof(ItemCategory), DisplayField = nameof(ItemCategory.Description), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<ItemCategory>(DisplayField = nameof(ItemCategory.Description), OnDelete = RelationDelete.SetNull)]
     public string? CategoryCode { get; set; }
 
     public override void OnInsert() => TestField(No);

@@ -88,7 +88,7 @@ un job o un gancho de tabla lee y escribe con los permisos de **quien actúa** m
 
 **Permisos indirectos.** Como al registrar un documento, el código a veces tiene que escribir donde el usuario no puede
 escribir a mano (un movimiento contable, una actividad del CRM). Hacen falta las dos cosas: el código lo declara con
-`[IndirectPermission(typeof(T), permisos)]` (en el método o en su clase, en la tabla para sus ganchos) y un conjunto del
+`[IndirectPermission<T>(permisos)]` (en el método o en su clase, en la tabla para sus ganchos) y un conjunto del
 usuario da ese permiso como **indirecto** (columna *Indirect* de la línea del conjunto; en código,
 `PermissionSetBuilder.Indirect<T>(…)`; columna `indirect_permissions` de `permission_set_entry`). La declaración sola no da
 nada, así que el administrador sigue mandando; el permiso indirecto solo tampoco vale fuera de ese código (ni desde la

@@ -3,7 +3,7 @@ using DotFoundry.Pages;
 
 namespace Northwind.Helpdesk;
 
-[ExtendsPage(typeof(AccountCard))]
+[ExtendsPage<AccountCard>]
 public class AccountCardSupport : PageExtension<Account>
 {
     protected override void Build(PageExtensionBuilder<Account> page)

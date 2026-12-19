@@ -38,7 +38,7 @@ public class QueryTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, IA
         public class SalesInvoice : TableEntity
         {
             [Key, AutoIncrement, Field("entry_no")] public int EntryNo { get; set; }
-            [MaxLength(10), Field("customer_no"), TableRelation(typeof(Customer))] public string CustomerNo { get; set; } = "";
+            [MaxLength(10), Field("customer_no"), TableRelation<Customer>] public string CustomerNo { get; set; } = "";
             [Field("posting_date")] public DateOnly PostingDate { get; set; }
             [Field("posted_at")] public DateTimeOffset? PostedAt { get; set; }
             [Field("amount")] public decimal Amount { get; set; }

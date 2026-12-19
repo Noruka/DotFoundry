@@ -18,7 +18,7 @@ public class Contact : TableEntity, IComputedFields<Contact>
 
     [MaxLength(20)]
     [Field("account_no"), Caption("Account No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<Account>(DisplayField = nameof(Account.Name), OnDelete = RelationDelete.SetNull)]
     public string? AccountNo { get; set; }
 
     [MaxLength(60)]

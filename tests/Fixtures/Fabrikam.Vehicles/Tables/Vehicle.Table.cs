@@ -33,7 +33,7 @@ public class Vehicle : TableEntity, IComputedFields<Vehicle>
     // schemas and the card's drop-down searches customers. It is optional (string?), so it can stay empty.
     [MaxLength(20)]
     [Field("customer_no"), Caption("Customer No.")]
-    [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<Customer>(DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.SetNull)]
     public string? CustomerNo { get; set; }
 
     [MaxLength(100)]

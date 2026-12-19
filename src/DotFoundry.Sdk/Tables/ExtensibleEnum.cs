@@ -186,7 +186,7 @@ public static class ExtensibleEnums
 /// Static class that adds values to an extensible enum of another extension. Each value is a
 /// <c>public static readonly</c> field of the extended type:
 /// <code>
-/// [ExtendsEnum(typeof(ShipmentMethod))]
+/// [ExtendsEnum&lt;ShipmentMethod&gt;]
 /// public static class FabrikamShipment
 /// {
 ///     [Caption("Drone")] public static readonly ShipmentMethod Drone = ShipmentMethod.Value(50000);
@@ -195,9 +195,17 @@ public static class ExtensibleEnums
 /// The ordinal cannot repeat that of another value of the enum or of another installed extension (DF0171).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class ExtendsEnumAttribute(Type enumType) : Attribute
+public abstract class ExtendsEnumAttribute : Attribute
 {
-    public Type EnumType { get; } = enumType;
+    private protected ExtendsEnumAttribute(Type enumType) => EnumType = enumType;
+
+    public Type EnumType { get; }
+}
+
+/// <summary>Adds values to the extensible enum <typeparamref name="TEnum"/>.</summary>
+public sealed class ExtendsEnumAttribute<TEnum> : ExtendsEnumAttribute
+{
+    public ExtendsEnumAttribute() : base(typeof(TEnum)) { }
 }
 
 /// <summary>
@@ -206,13 +214,21 @@ public sealed class ExtendsEnumAttribute(Type enumType) : Attribute
 /// installed (without it, requesting it throws).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
-public sealed class ImplementsAttribute(Type interfaceType) : Attribute
+public abstract class ImplementsAttribute : Attribute
 {
-    public Type InterfaceType { get; } = interfaceType;
+    private protected ImplementsAttribute(Type interfaceType) => InterfaceType = interfaceType;
+
+    public Type InterfaceType { get; }
 
     public Type? Default { get; init; }
 
     public Type? UnknownValue { get; init; }
+}
+
+/// <summary>Each value of the enum implements <typeparamref name="TInterface"/>.</summary>
+public sealed class ImplementsAttribute<TInterface> : ImplementsAttribute
+{
+    public ImplementsAttribute() : base(typeof(TInterface)) { }
 }
 
 /// <summary>
@@ -220,9 +236,17 @@ public sealed class ImplementsAttribute(Type interfaceType) : Attribute
 /// the enum declares several, repeat it once per interface (or use a class that implements several).
 /// </summary>
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
-public sealed class ImplementationAttribute(Type implementationType) : Attribute
+public abstract class ImplementationAttribute : Attribute
 {
-    public Type ImplementationType { get; } = implementationType;
+    private protected ImplementationAttribute(Type implementationType) => ImplementationType = implementationType;
+
+    public Type ImplementationType { get; }
+}
+
+/// <summary>For this value, <typeparamref name="TImplementation"/> implements an interface the enum declares.</summary>
+public sealed class ImplementationAttribute<TImplementation> : ImplementationAttribute
+{
+    public ImplementationAttribute() : base(typeof(TImplementation)) { }
 }
 
 /// <summary>

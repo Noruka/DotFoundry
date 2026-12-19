@@ -72,7 +72,7 @@ public class LinqRelationsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
             }
         }
 
-        [ExtendsTable(typeof(Line), Name = "line_resource")]
+        [ExtendsTable<Line>(Name = "line_resource")]
         public class LineResource : TableExtension<Line>, ITableRelations<LineResource>
         {
             [MaxLength(10)] public string Note { get; set; } = "";

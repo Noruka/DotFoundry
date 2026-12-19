@@ -20,7 +20,7 @@ public class SalesInvoice : TableEntity, IComputedFields<SalesInvoice>
     // Relation to Customer's primary key; DisplayField is what the drop-down shows next to the number.
     [MaxLength(20)]
     [Field("customer_no"), Caption("Customer No.")]
-    [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name))]
+    [TableRelation<Customer>(DisplayField = nameof(Customer.Name))]
     public string CustomerNo { get; set; } = string.Empty;
 
     [Field("posting_date"), Caption("Posting Date")]

@@ -342,7 +342,7 @@ public static partial class MetadataCompiler
             var placed = new List<PageReportMetadata>();
             foreach (var attribute in attributes)
             {
-                void Fail(string why) => errors.Add(new(MetadataErrorCodes.InvalidPageReport, $"[PageReport(typeof({attribute.ReportType.Name}))] on {page.ClrType.Name} {why}", page.Name));
+                void Fail(string why) => errors.Add(new(MetadataErrorCodes.InvalidPageReport, $"[PageReport<{attribute.ReportType.Name}>] on {page.ClrType.Name} {why}", page.Name));
                 if (!byType.TryGetValue(attribute.ReportType, out var report))
                     Fail("is not an installed report.");
                 else if (page.Kind is not (PageKind.List or PageKind.Card or PageKind.ListPart))

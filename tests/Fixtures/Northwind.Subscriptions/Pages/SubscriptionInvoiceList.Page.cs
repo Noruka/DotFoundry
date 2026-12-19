@@ -6,7 +6,7 @@ using static DotFoundry.Globalization.Translations;
 namespace Northwind.Subscriptions;
 
 [Page(UsageCategory.History), Caption("Subscription Invoices")]
-[PageReport(typeof(SubscriptionInvoiceReport), Promoted = true, Caption = "Print")]
+[PageReport<SubscriptionInvoiceReport>(Promoted = true, Caption = "Print")]
 public class SubscriptionInvoiceList : ListPage<SubscriptionInvoice>
 {
     protected override void Build(ListBuilder<SubscriptionInvoice> list)

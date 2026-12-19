@@ -4,16 +4,15 @@ namespace DotFoundry.Pages;
 /// Marks a class as a page. Its identity is the full type name; there are no numeric ids. The usage category decides
 /// whether the page appears in the search (Ctrl+K) and in which group: without a category it is not searchable, although
 /// it can still be opened from other pages (a card from its list). Besides the built-in categories, an extension can
-/// declare its own group (<see cref="UsageCategoryDefinition"/>) and pass its type: <c>[Page(typeof(FleetCategory))]</c>.
+/// declare its own group (<see cref="UsageCategoryDefinition"/>) and pass its type: <c>[Page&lt;FleetCategory&gt;]</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class PageAttribute : Attribute
+public class PageAttribute : Attribute
 {
     /// <summary>A page in a built-in search group, or out of the search with <see cref="UsageCategory.None"/>.</summary>
     public PageAttribute(UsageCategory category = UsageCategory.None) => Category = category;
 
-    /// <summary>A page in a search group declared by an extension: a class derived from <see cref="UsageCategoryDefinition"/>.</summary>
-    public PageAttribute(Type category) => CategoryType = category;
+    private protected PageAttribute(Type category) => CategoryType = category;
 
     /// <summary>The built-in search group; <see cref="UsageCategory.None"/> when the page uses <see cref="CategoryType"/>.</summary>
     public UsageCategory Category { get; }
@@ -61,6 +60,12 @@ public sealed class PageAttribute : Attribute
     /// page kinds (<c>DF0257</c>).
     /// </summary>
     public bool ExcelImport { get; set; } = true;
+}
+
+/// <summary>A page in a search group declared by an extension: <typeparamref name="TCategory"/> derives from <see cref="UsageCategoryDefinition"/>.</summary>
+public sealed class PageAttribute<TCategory> : PageAttribute where TCategory : UsageCategoryDefinition
+{
+    public PageAttribute() : base(typeof(TCategory)) { }
 }
 
 /// <summary>Who can open a page: only signed-in users, or also visitors without a session.</summary>

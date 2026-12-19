@@ -13,7 +13,7 @@ public class UsageRecord : TableEntity
     public int EntryNo { get; set; }
 
     [Field("subscription_no"), Caption("Subscription No.")]
-    [TableRelation(typeof(Subscription), DisplayField = nameof(Subscription.AccountNo), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Subscription>(DisplayField = nameof(Subscription.AccountNo), OnDelete = RelationDelete.Cascade)]
     public int SubscriptionNo { get; set; }
 
     [Field("date"), Caption("Date")]

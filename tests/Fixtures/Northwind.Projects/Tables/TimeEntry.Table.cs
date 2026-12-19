@@ -14,11 +14,11 @@ public class TimeEntry : TableEntity
 
     [MaxLength(20)]
     [Field("project_code"), Caption("Project")]
-    [TableRelation(typeof(Project), DisplayField = nameof(Project.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Project>(DisplayField = nameof(Project.Name), OnDelete = RelationDelete.Cascade)]
     public string ProjectCode { get; set; } = string.Empty;
 
     [Field("task_no"), Caption("Task")]
-    [TableRelation(typeof(ProjectTask), DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<ProjectTask>(DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.SetNull)]
     public int? TaskNo { get; set; }
 
     [Field("date"), Caption("Date")]

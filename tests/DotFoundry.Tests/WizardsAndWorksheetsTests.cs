@@ -82,7 +82,7 @@ public sealed class WizardsTestEnvironment : DotFoundryTestEnvironment
 
         [Table("wz_line")] public class JournalLine : TableEntity
         {
-            [Key, MaxLength(10), Field("batch_name"), TableRelation(typeof(JournalBatch))] public string BatchName { get; set; } = "";
+            [Key, MaxLength(10), Field("batch_name"), TableRelation<JournalBatch>] public string BatchName { get; set; } = "";
             [Key, AutoIncrement, Field("line_no")] public int LineNo { get; set; }
             [MaxLength(50), Field("owner"), UserCode] public string Owner { get; set; } = "";
             [Field("amount")] public decimal Amount { get; set; }
@@ -266,7 +266,7 @@ public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixtu
         [Table("l")] public class L : TableEntity
         {
             [Key, AutoIncrement, Field("line_no")] public int LineNo { get; set; }
-            [MaxLength(5), Field("batch"), TableRelation(typeof(B))] public string Batch { get; set; } = "";
+            [MaxLength(5), Field("batch"), TableRelation<B>] public string Batch { get; set; } = "";
         }
         [Page] public class J : WorksheetPage<L> { protected override void Build(WorksheetBuilder<L> s) { s.Batch<B>(l => l.Batch); s.Column(l => l.LineNo); } }
         """, "DF0223", "not a key field")]
@@ -274,7 +274,7 @@ public class WizardsAndWorksheetsTests(WizardsTestEnvironment env) : IClassFixtu
         [Table("b")] public class B : TableEntity { [Key, MaxLength(5), Field("name")] public string Name { get; set; } = ""; }
         [Table("l")] public class L : TableEntity
         {
-            [Key, MaxLength(5), Field("batch"), TableRelation(typeof(B))] public string Batch { get; set; } = "";
+            [Key, MaxLength(5), Field("batch"), TableRelation<B>] public string Batch { get; set; } = "";
             [Key, Field("line_no")] public int LineNo { get; set; }
             [MaxLength(5), Field("owner")] public string Owner { get; set; } = "";
         }

@@ -74,10 +74,9 @@ public sealed class PageActionEvent(Type pageType, string actionName, ActionEven
 /// It runs inside the publisher's transaction: if it throws, everything rolls back and the error reaches the user.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false, AllowMultiple = true)]
-public sealed class EventSubscriberAttribute : Attribute
+public class EventSubscriberAttribute : Attribute
 {
-    /// <summary>Subscribes to a table event.</summary>
-    public EventSubscriberAttribute(Type tableType, TableEvent tableEvent)
+    private protected EventSubscriberAttribute(Type tableType, TableEvent tableEvent)
     {
         TableType = tableType;
         Event = tableEvent;
@@ -86,14 +85,7 @@ public sealed class EventSubscriberAttribute : Attribute
     /// <summary>Subscribes to an integration event: the event type is that of the method's <see cref="IIntegrationEvent"/> parameter.</summary>
     public EventSubscriberAttribute() { }
 
-    /// <summary>
-    /// Subscribes to a page action: <c>[EventSubscriber(typeof(CustomerCard), nameof(CustomerCard.Block), ActionEvent.OnBefore)]</c>.
-    /// Works for the page's actions and those added by an <c>[ExtendsPage]</c> class from any extension. The method takes,
-    /// in any order, the same as the action (the row, <c>IQueryable&lt;T&gt;</c> with the selection,
-    /// <c>ActionContext&lt;T&gt;</c>, <c>IDataContext</c>, <c>ICurrentUser</c>, <c>CancellationToken</c>, services) and
-    /// <see cref="PageActionEvent"/>. It runs in the action's transaction.
-    /// </summary>
-    public EventSubscriberAttribute(Type pageType, string actionName, ActionEvent actionEvent)
+    private protected EventSubscriberAttribute(Type pageType, string actionName, ActionEvent actionEvent)
     {
         PageType = pageType;
         ActionName = actionName;
@@ -114,6 +106,24 @@ public sealed class EventSubscriberAttribute : Attribute
 
     /// <summary>In <see cref="TableEvent.OnBeforeValidate"/> and <see cref="TableEvent.OnAfterValidate"/>, only when this field changes (property name); null means any field.</summary>
     public string? Field { get; init; }
+}
+
+/// <summary>
+/// Subscribes to an event of the table <typeparamref name="T"/> (<c>[EventSubscriber&lt;Customer&gt;(TableEvent.OnAfterInsert)]</c>)
+/// or to an action of the page <typeparamref name="T"/>:
+/// <c>[EventSubscriber&lt;CustomerCard&gt;(nameof(CustomerCard.Block), ActionEvent.OnBefore)]</c>. An action subscriber works
+/// for the page's actions and those added by an <c>[ExtendsPage]</c> class from any extension; the method takes, in any
+/// order, the same as the action (the row, <c>IQueryable&lt;T&gt;</c> with the selection, <c>ActionContext&lt;T&gt;</c>,
+/// <c>IDataContext</c>, <c>ICurrentUser</c>, <c>CancellationToken</c>, services) and <see cref="PageActionEvent"/>, and runs
+/// in the action's transaction.
+/// </summary>
+public sealed class EventSubscriberAttribute<T> : EventSubscriberAttribute
+{
+    /// <summary>Subscribes to a table event.</summary>
+    public EventSubscriberAttribute(TableEvent tableEvent) : base(typeof(T), tableEvent) { }
+
+    /// <summary>Subscribes to a page action.</summary>
+    public EventSubscriberAttribute(string actionName, ActionEvent actionEvent) : base(typeof(T), actionName, actionEvent) { }
 }
 
 /// <summary>

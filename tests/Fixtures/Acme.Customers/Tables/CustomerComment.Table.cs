@@ -17,7 +17,7 @@ public class CustomerComment : TableEntity
 
     [MaxLength(20)]
     [Field("customer_no"), Caption("Customer No.")]
-    [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Customer>(DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.Cascade)]
     public string CustomerNo { get; set; } = string.Empty;
 
     [Field("date"), Caption("Date")]

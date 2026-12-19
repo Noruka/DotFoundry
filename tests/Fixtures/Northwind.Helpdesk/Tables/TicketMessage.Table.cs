@@ -12,7 +12,7 @@ public class TicketMessage : TableEntity
     public int EntryNo { get; set; }
 
     [Field("ticket_no"), Caption("Ticket No.")]
-    [TableRelation(typeof(Ticket), DisplayField = nameof(Ticket.Subject), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Ticket>(DisplayField = nameof(Ticket.Subject), OnDelete = RelationDelete.Cascade)]
     public int TicketNo { get; set; }
 
     [Field("from_agent"), Caption("From Agent")]

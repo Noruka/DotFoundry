@@ -7,7 +7,7 @@ namespace Fabrikam.Vehicles;
 /// A page extension with layout: adds to (Acme's) customer card a group with the table extension's fields and places
 /// one of them after a field of the card itself.
 /// </summary>
-[ExtendsPage(typeof(CustomerCard))]
+[ExtendsPage<CustomerCard>]
 public class CustomerCardFleet : PageExtension<Customer>
 {
     protected override void Build(PageExtensionBuilder<Customer> page)

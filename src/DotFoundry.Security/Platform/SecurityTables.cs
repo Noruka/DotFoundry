@@ -48,15 +48,15 @@ public class PlatformUser : TableEntity
 
     /// <summary>The profile (Role Center) the user gets in this environment; if empty, the default profile.</summary>
     [MaxLength(30), Field("profile_code"), Caption("Profile")]
-    [TableRelation(typeof(Profile), DisplayField = nameof(Profile.Caption))]
+    [TableRelation<Profile>(DisplayField = nameof(Profile.Caption))]
     public string? ProfileCode { get; set; }
 
     [MaxLength(10), Field("language"), Caption("Language")]
-    [TableRelation(typeof(PlatformLanguage), DisplayField = nameof(PlatformLanguage.Name))]
+    [TableRelation<PlatformLanguage>(DisplayField = nameof(PlatformLanguage.Name))]
     public string? Language { get; set; }
 
     [MaxLength(10), Field("region"), Caption("Region")]
-    [TableRelation(typeof(PlatformRegion), DisplayField = nameof(PlatformRegion.Name))]
+    [TableRelation<PlatformRegion>(DisplayField = nameof(PlatformRegion.Name))]
     public string? Region { get; set; }
 
     /// <summary>
@@ -93,11 +93,11 @@ public enum RoleScope
 public class PlatformUserRole : TableEntity
 {
     [Key, Field("user_id"), Caption("User")]
-    [TableRelation(typeof(PlatformUser), nameof(SystemId), DisplayField = nameof(PlatformUser.Email))]
+    [TableRelation<PlatformUser>(nameof(SystemId), DisplayField = nameof(PlatformUser.Email))]
     public Guid UserId { get; set; }
 
     [Key, MaxLength(256), Field("role_name"), Caption("Role")]
-    [TableRelation(typeof(PlatformRole), DisplayField = nameof(PlatformRole.Description))]
+    [TableRelation<PlatformRole>(DisplayField = nameof(PlatformRole.Description))]
     public string RoleName { get; set; } = string.Empty;
 
     [Key, Field("scope"), Caption("Applies to")]
@@ -140,11 +140,11 @@ public class PlatformRole : TableEntity
 public class PlatformRolePermissionSet : TableEntity
 {
     [Key, MaxLength(256), Field("role_name"), Caption("Role")]
-    [TableRelation(typeof(PlatformRole))]
+    [TableRelation<PlatformRole>]
     public string RoleName { get; set; } = string.Empty;
 
     [Key, MaxLength(20), Field("permission_set_code"), Caption("Permission set")]
-    [TableRelation(typeof(PlatformPermissionSet), DisplayField = nameof(PlatformPermissionSet.Name))]
+    [TableRelation<PlatformPermissionSet>(DisplayField = nameof(PlatformPermissionSet.Name))]
     public string PermissionSetCode { get; set; } = string.Empty;
 }
 
@@ -175,7 +175,7 @@ public class PlatformPermissionSet : TableEntity
 public class PlatformPermissionEntry : TableEntity
 {
     [Key, MaxLength(20), Field("set_code"), Caption("Permission set")]
-    [TableRelation(typeof(PlatformPermissionSet))]
+    [TableRelation<PlatformPermissionSet>]
     public string SetCode { get; set; } = string.Empty;
 
     [Key, Field("object_type"), Caption("Object type")]
@@ -183,7 +183,7 @@ public class PlatformPermissionEntry : TableEntity
 
     /// <summary>The table (<c>schema.table</c>) or page (full type name), or <c>*</c> for all of its type.</summary>
     [Key, MaxLength(300), Field("object_name"), Caption("Object")]
-    [TableRelation(typeof(PlatformObject), DisplayField = nameof(PlatformObject.Caption))]
+    [TableRelation<PlatformObject>(DisplayField = nameof(PlatformObject.Caption))]
     public string ObjectName { get; set; } = string.Empty;
 
     [Field("read"), Caption("Read")]
@@ -252,7 +252,7 @@ public class PlatformApiClient : TableEntity
     /// only).
     /// </summary>
     [MaxLength(40), Field("customer_code"), Caption("Organization")]
-    [TableRelation(typeof(DotFoundry.Runtime.Platform.PlatformCustomer), DisplayField = nameof(DotFoundry.Runtime.Platform.PlatformCustomer.Name))]
+    [TableRelation<DotFoundry.Runtime.Platform.PlatformCustomer>(DisplayField = nameof(DotFoundry.Runtime.Platform.PlatformCustomer.Name))]
     public string? CustomerCode { get; set; }
 
     /// <summary>
@@ -271,11 +271,11 @@ public class PlatformApiClient : TableEntity
 public class PlatformApiClientRole : TableEntity
 {
     [Key, Field("client_id"), Caption("API client")]
-    [TableRelation(typeof(PlatformApiClient), nameof(SystemId), DisplayField = nameof(PlatformApiClient.DisplayName))]
+    [TableRelation<PlatformApiClient>(nameof(SystemId), DisplayField = nameof(PlatformApiClient.DisplayName))]
     public Guid ClientId { get; set; }
 
     [Key, MaxLength(256), Field("role_name"), Caption("Role")]
-    [TableRelation(typeof(PlatformRole), DisplayField = nameof(PlatformRole.Description))]
+    [TableRelation<PlatformRole>(DisplayField = nameof(PlatformRole.Description))]
     public string RoleName { get; set; } = string.Empty;
 }
 
@@ -287,7 +287,7 @@ public class PlatformApiClientRole : TableEntity
 public class OrganizationMember : TableEntity
 {
     [Key, MaxLength(40), Field("customer_code"), Caption("Organization")]
-    [TableRelation(typeof(DotFoundry.Runtime.Platform.PlatformCustomer), DisplayField = nameof(DotFoundry.Runtime.Platform.PlatformCustomer.Name))]
+    [TableRelation<DotFoundry.Runtime.Platform.PlatformCustomer>(DisplayField = nameof(DotFoundry.Runtime.Platform.PlatformCustomer.Name))]
     public string CustomerCode { get; set; } = string.Empty;
 
     [Key, MaxLength(256), Field("email"), Caption("E-mail")]
@@ -359,11 +359,11 @@ public class CenterUser : TableEntity
 public class CenterUserRole : TableEntity
 {
     [Key, Field("user_id"), Caption("User")]
-    [TableRelation(typeof(CenterUser), nameof(SystemId), DisplayField = nameof(CenterUser.Email))]
+    [TableRelation<CenterUser>(nameof(SystemId), DisplayField = nameof(CenterUser.Email))]
     public Guid UserId { get; set; }
 
     [Key, MaxLength(256), Field("role_name"), Caption("Role")]
-    [TableRelation(typeof(PlatformRole), DisplayField = nameof(PlatformRole.Description))]
+    [TableRelation<PlatformRole>(DisplayField = nameof(PlatformRole.Description))]
     public string RoleName { get; set; } = string.Empty;
 }
 
@@ -412,7 +412,7 @@ public class UserSettings : SetupTable
     /// Empty: the default profile.
     /// </summary>
     [MaxLength(30), Field("profile_code"), Caption("Profile")]
-    [TableRelation(typeof(Profile), DisplayField = nameof(Profile.Caption))]
+    [TableRelation<Profile>(DisplayField = nameof(Profile.Caption))]
     public string? ProfileCode { get; set; }
 
     /// <summary>Whether the session is in an environment, which has profiles (the admin center has none).</summary>
@@ -421,17 +421,17 @@ public class UserSettings : SetupTable
 
     /// <summary>Empty: the browser's language.</summary>
     [MaxLength(10), Field("language"), Caption("Language")]
-    [TableRelation(typeof(PlatformLanguage), DisplayField = nameof(PlatformLanguage.Name))]
+    [TableRelation<PlatformLanguage>(DisplayField = nameof(PlatformLanguage.Name))]
     public string? Language { get; set; }
 
     /// <summary>Empty: the language's region.</summary>
     [MaxLength(10), Field("region"), Caption("Region")]
-    [TableRelation(typeof(PlatformRegion), DisplayField = nameof(PlatformRegion.Name))]
+    [TableRelation<PlatformRegion>(DisplayField = nameof(PlatformRegion.Name))]
     public string? Region { get; set; }
 
     /// <summary>Empty: the browser's. Splits days and months in charts and per-period KPIs.</summary>
     [MaxLength(64), Field("time_zone"), Caption("Time zone")]
-    [TableRelation(typeof(DotFoundry.Runtime.Platform.PlatformTimeZone), DisplayField = nameof(DotFoundry.Runtime.Platform.PlatformTimeZone.Name))]
+    [TableRelation<DotFoundry.Runtime.Platform.PlatformTimeZone>(DisplayField = nameof(DotFoundry.Runtime.Platform.PlatformTimeZone.Name))]
     public string? TimeZone { get; set; }
 
     /// <summary>A date and an amount in the chosen region, to preview the format.</summary>

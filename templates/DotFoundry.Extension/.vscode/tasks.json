@@ -1,0 +1,24 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dotfoundry: publish",
+      "detail": "Packs the extension and installs it in the sandbox of dotfoundry.json",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["dotfoundry", "publish"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "dotfoundry: publish and debug",
+      "detail": "Publishes, then opens a live debug session and the sandbox in the browser",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["dotfoundry", "publish", "--debug"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

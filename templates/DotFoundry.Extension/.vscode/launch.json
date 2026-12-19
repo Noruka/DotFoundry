@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "dotfoundry",
+      "request": "attach",
+      "name": "Publish and debug in the sandbox",
+      "preLaunchTask": "dotfoundry: publish and debug",
+      "sessionFile": "${workspaceFolder}/obj/dotfoundry/debug-session.json",
+      "sourceRoot": "${workspaceFolder}"
+    }
+  ]
+}

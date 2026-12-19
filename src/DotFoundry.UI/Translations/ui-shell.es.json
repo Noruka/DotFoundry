@@ -456,5 +456,14 @@
   "{0} widgets": "Widgets de {0}",
   "{0} · Role center": "{0} · Área de trabajo",
   "This session is being debugged": "Esta sesión se está depurando",
-  "What the extensions run in this tab is being recorded, with the values they use, until the debug session closes.": "Se está grabando lo que ejecutan las extensiones en esta pestaña, con los valores que usan, hasta que se cierre la sesión de depuración."
+  "What the extensions run in this tab is being recorded, with the values they use, until the debug session closes.": "Se está grabando lo que ejecutan las extensiones en esta pestaña, con los valores que usan, hasta que se cierre la sesión de depuración.",
+  "Publish from the command line": "Publicar desde la línea de comandos",
+  "dotnet dotfoundry publish on your computer asks to upload and install extensions in {0} as {1}.": "dotnet dotfoundry publish en tu equipo pide subir e instalar extensiones en {0} como {1}.",
+  "Cannot allow it": "No se puede permitir",
+  "Allowed": "Permitido",
+  "Cancelled": "Cancelado",
+  "You can close this window and go back to the command line.": "Puedes cerrar esta ventana y volver a la línea de comandos.",
+  "Allow it only if you just ran the command yourself. The access lasts {0} days; a super administrator revokes it on the Developer tokens page of the Admin center.": "Permítelo solo si acabas de ejecutar el comando tú. El acceso dura {0} días; un superadministrador lo revoca en la página Tokens de desarrollo del Centro de administración.",
+  "Allow": "Permitir",
+  "This address is only opened by dotnet dotfoundry publish.": "Esta dirección solo la abre dotnet dotfoundry publish."
 }

@@ -269,7 +269,7 @@ public class CliTests
                 TextReader.Null, TextWriter.Null, stderr, interactive: false);
 
             Assert.True(code == 0, stderr.ToString());
-            Assert.Equal(["App.cs", "Fabrikam.Fleet.csproj", "README.md", "global.json"],
+            Assert.Equal(["App.cs", "Fabrikam.Fleet.csproj", "README.md", "dotfoundry.json", "global.json"],
                 Directory.GetFiles(output).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
             var tests = File.ReadAllText(Path.Combine(output, "Fabrikam.Fleet.Tests", "ModelTests.cs"));
             Assert.Contains("""Assembly.Load("Fabrikam.Fleet")""", tests);

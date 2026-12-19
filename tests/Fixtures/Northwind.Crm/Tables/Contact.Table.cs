@@ -45,7 +45,7 @@ public class Contact : TableEntity
     [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
     public string? AccountName { get; set; }
 
-    public override void OnInsert() => TestField(Name, nameof(Name));
+    public override void OnInsert() => TestField(Name);
 
     public override void OnValidate(string fieldName)
     {

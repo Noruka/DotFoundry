@@ -343,6 +343,30 @@ public class AnalyzerTests
     }
 
     [Fact]
+    public async Task Reports_TestField_with_the_field_name_passed_by_hand_DF0135()
+    {
+        const string source = """
+            using DotFoundry.Tables;
+            public class Item : TableEntity
+            {
+                public string No { get; set; } = "";
+                public int Qty { get; set; }
+                public override void OnInsert()
+                {
+                    TestField(No, nameof(No));
+                    TestField(Qty, field: "Qty");
+                    TestField(No);
+                    TestField(No, "A");
+                    TestField(Qty, 3);
+                }
+            }
+            """;
+        var diagnostics = await Compile(source).WithAnalyzers([new TestFieldAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+        Assert.Equal(["DF0135", "DF0135"], diagnostics.Select(d => d.Id));
+        Assert.Contains(diagnostics, d => d.GetMessage().Contains("'TestField(No)'"));
+    }
+
+    [Fact]
     public async Task Warns_of_apis_outside_the_extension_allow_list_DF0121()
     {
         const string source = """

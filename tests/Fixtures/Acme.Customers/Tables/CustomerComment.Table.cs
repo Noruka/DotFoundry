@@ -29,7 +29,7 @@ public class CustomerComment : TableEntity
 
     public override void OnInsert()
     {
-        TestField(CustomerNo, nameof(CustomerNo));
-        TestField(Comment, nameof(Comment));
+        TestField(CustomerNo);
+        TestField(Comment);
     }
 }

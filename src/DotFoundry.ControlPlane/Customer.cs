@@ -30,7 +30,7 @@ public class Customer : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Code, nameof(Code));
-        TestField(Name, nameof(Name));
+        TestField(Code);
+        TestField(Name);
     }
 }

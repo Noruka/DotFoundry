@@ -29,7 +29,7 @@ public class Item : TableEntity
     [TableRelation(typeof(ItemCategory), DisplayField = nameof(ItemCategory.Description), OnDelete = RelationDelete.SetNull)]
     public string? CategoryCode { get; set; }
 
-    public override void OnInsert() => TestField(No, nameof(No));
+    public override void OnInsert() => TestField(No);
 
     public override void OnValidate(string fieldName)
     {

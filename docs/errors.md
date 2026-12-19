@@ -77,6 +77,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0132` | `InvalidDecimalPlaces` | `[DecimalPlaces]` outside `decimal`/`double`, with the minimum greater than the maximum or with more than 18 decimals | ✓ |
 | `DF0133` | `InvalidFieldRule` | `[NotBlank]` on a field that is not text or that is calculated or FlowFilter, `[BlankZero]` on one that is not numeric, or `[Secret]` on one that is not stored text (calculated, FlowFilter, key, relation or in a virtual table) or published on an API page; see [Secret fields](data.md#secret-fields) | ✓ |
 | `DF0134` | `PageRangeOutsideTable` | The `Range(min, max)` of a field on a page goes beyond the table's `[MinValue]`/`[MaxValue]` | — |
+| `DF0135` | `TestFieldWithName` | Analyzer only: `TestField` called with the field name as an argument (`TestField(Code, nameof(Code))`); the name comes from the expression, see [Data access](extensions.md#data-access-hooks-and-queries) | ✓ |
 | `DF0170` | `InvalidEnumValue` | An `ExtensibleEnum` that is not a sealed class, does not derive from `ExtensibleEnum` of itself or has no parameterless constructor, or a value that is not `public static readonly`, is null or reuses another; see [Extensible enums](extensions.md#extensible-enums) | ✓ |
 | `DF0171` | `DuplicateEnumOrdinal` | Two values of the same enum with the same ordinal in an environment (from the same extension or from two) | — |
 | `DF0172` | `DuplicateEnumName` | Two values of the same enum with the same name in an environment | — |
@@ -124,7 +125,7 @@ Each development takes the next free range of ten:
 | `DF0100`–`DF0109` | System screens as pages (2026-10-15): virtual tables and actions with a file |
 | `DF0110`–`DF0119` | Data and actions for product extensions (2026-10-19): secondary keys, `jsonb` fields, actions with a dialog, API |
 | `DF0120`–`DF0129` | Extension security (2026-12-03): who installs them, forbidden APIs, broken references and internal services; runtime errors, below |
-| `DF0130`–`DF0139` | Table field properties (2026-11-12): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` |
+| `DF0130`–`DF0139` | Table field properties (2026-11-12): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `TestField` |
 | `DF0140`–`DF0149` | Search, drill-down and lookup (2026-12-03, items 4.1–4.3 of the review): `DF0140`–`DF0142`; see below |
 | `DF0150`–`DF0159` | Computed fields (2026-12-03, item 2.1 of the review): `DF0150`–`DF0156`; see below |
 | `DF0160`–`DF0169` | Reserved by range for the threads of the base system review (2026-11-12) |

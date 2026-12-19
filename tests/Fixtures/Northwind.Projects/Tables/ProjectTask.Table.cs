@@ -100,8 +100,8 @@ public class ProjectTask : TableEntity
 
     public override void OnInsert()
     {
-        TestField(ProjectCode, nameof(ProjectCode));
-        TestField(Title, nameof(Title));
+        TestField(ProjectCode);
+        TestField(Title);
     }
 
     public override void OnValidate(string fieldName)

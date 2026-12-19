@@ -67,7 +67,7 @@ public static partial class SymbolsCommand
         output.WriteLine(Texts.T("Environment {0}: DotFoundry {1}.", manifest.Environment, manifest.PlatformVersion));
         var width = Math.Max(10, manifest.Packages.Max(p => p.Id.Length) + 2);
         foreach (var package in manifest.Packages)
-            output.WriteLine($"  {package.Id.PadRight(width)}{package.Version,-14}{(package.HasSymbols ? Texts.T("symbols") : Texts.T("no symbols"))}");
+            output.WriteLine($"  {package.Id.PadRight(width)}{package.Version,-14}{(!package.ShowsCode ? Texts.T("code hidden") : package.HasSymbols ? Texts.T("symbols") : Texts.T("no symbols"))}");
 
         var config = Path.Combine(project, "nuget.config");
         WriteConfig(config, sourceName, manifest.Feed, clientId);
@@ -82,7 +82,7 @@ public static partial class SymbolsCommand
 
     public sealed record Manifest(string Environment, string PlatformVersion, string Feed, IReadOnlyList<ManifestPackage> Packages);
 
-    public sealed record ManifestPackage(string Id, string Version, string Kind, string Name, bool HasSymbols);
+    public sealed record ManifestPackage(string Id, string Version, string Kind, string Name, bool HasSymbols, bool ShowsCode = true);
 
     private static async Task<Manifest> ReadManifestAsync(Uri address, string clientId, string secret, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {

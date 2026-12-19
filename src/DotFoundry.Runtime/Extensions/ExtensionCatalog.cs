@@ -419,7 +419,8 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         var context = new ExtensionLoadContext($"{package.ExtensionId}:{package.Version}:{package.SystemId:N}", package.ExtensionId, contents.Assemblies, () => Assemblies)
         {
             Symbols = contents.Symbols,
-            Instrument = _instrumented,
+            // An extension that hides its code is never recorded: a session would show its lines and locals.
+            Instrument = _instrumented && !DotFoundry.Runtime.Extensions.Symbols.ReferencePackage.HidesCode(contents.Assemblies),
         };
         var assembly = context.LoadExtension(Policy, LibraryConsent.Hashes(package.LibraryConsent));
         DotFoundry.Globalization.Translations.Scope(assembly, environment.Name);

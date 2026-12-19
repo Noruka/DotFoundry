@@ -292,6 +292,19 @@ environment, session and token come from the file that `dotnet dotfoundry publis
 }
 ```
 
+### Visual Studio and Rider (planned)
+
+Not implemented yet. Both IDEs can reuse the same adapter, `dotnet dotfoundry debug --dap`, for snapshot replay and
+live sessions in any sandbox, remote ones included:
+
+- **Visual Studio**: a VSIX that registers the adapter with Visual Studio's Debug Adapter Host (a `.pkgdef` engine
+  entry) and a launch profile for F5. Visual Studio stops and resumes all threads together, so the adapter needs a mode
+  where continuing resumes every stopped execution; Visual Studio has no step back or reverse continue.
+- **Rider**: a plugin with a Debug Adapter Protocol client that mirrors Rider's own C# line breakpoints to the adapter
+  and starts `publish --debug` before attaching.
+
+Until then, Visual Studio and Rider debug extensions on an instance of one's own (next section).
+
 ## Debugging on your own instance
 
 When the instance runs on the developer's machine (the host started from this repository, see

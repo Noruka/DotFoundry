@@ -449,13 +449,13 @@ specific user and permission sets, a fixed clock, jobs and events are in [Extens
 Check the extension the way the platform will, then build the package:
 
 ```bash
-dotnet build
-dotnet dotfoundry check bin/Debug/net10.0/Contoso.Rentals.dll
+dotnet dotfoundry check                      # builds the project in this folder and checks it
 dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0.nupkg
 ```
 
-`dotnet dotfoundry check` compiles the model and checks that the code only uses the APIs an extension may use, without a
-database or a host; it exits with code 1 if there is any `DF` error (see [Error codes](errors.md)).
+`dotnet dotfoundry check` builds the extension, compiles its model and checks that the code only uses the APIs an
+extension may use, without a database or a host; it exits with code 1 if there is any `DF` error (see
+[Error codes](errors.md)).
 
 In the instance:
 

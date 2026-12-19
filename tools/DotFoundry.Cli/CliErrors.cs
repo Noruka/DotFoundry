@@ -30,7 +30,7 @@ public static class CliErrors
     /// <summary>An unknown option, an option without its value, or a value that is not <c>true</c>/<c>false</c>.</summary>
     public const string InvalidArguments = "DF0347";
 
-    /// <summary><c>check</c>: the assembly does not exist, cannot be loaded or is not an extension.</summary>
+    /// <summary><c>check</c>: no extension project found, the build failed, or the assembly does not exist, cannot be loaded or is not an extension.</summary>
     public const string CheckFailed = "DF0348";
 
     /// <summary><c>symbols</c>: no API client, the instance cannot be reached, it rejects the client, or the folder does not exist.</summary>

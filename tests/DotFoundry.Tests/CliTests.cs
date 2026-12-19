@@ -26,6 +26,57 @@ public class CliTests
     }
 
     [Fact]
+    public async Task Check_finds_and_checks_the_extension_project_of_a_folder()
+    {
+#if DEBUG
+        const string configuration = "Debug";
+#else
+        const string configuration = "Release";
+#endif
+        var fixture = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Fixtures", "Acme.Customers"));
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, await DotFoundryCli.RunAsync(["check", fixture, "-c", configuration, "--no-build"], TextReader.Null, output, error, interactive: false));
+        Assert.Contains("Acme.Customers.dll: the model compiles without errors", output.ToString());
+        Assert.Equal(2, await DotFoundryCli.RunAsync(["check", "--bogus"], TextReader.Null, output, error, interactive: false));
+    }
+
+    [Fact]
+    public void Check_picks_the_only_extension_project_of_a_folder()
+    {
+        var root = Directory.CreateTempSubdirectory("dotfoundry-check-");
+        try
+        {
+            void Project(string relative, string reference)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root.FullName, relative))!);
+                File.WriteAllText(Path.Combine(root.FullName, relative), $"<Project><ItemGroup><PackageReference Include=\"{reference}\" /></ItemGroup></Project>");
+            }
+
+            var empty = Assert.Throws<CliException>(() => CheckCommand.FindProject(root.FullName));
+            Assert.Equal(CliErrors.CheckFailed, empty.Code);
+
+            // A solution folder: the extension project in a subfolder, its test project next to it.
+            Project("Contoso.Sales/Contoso.Sales.csproj", "DotFoundry.Sdk");
+            Project("Contoso.Sales.Tests/Contoso.Sales.Tests.csproj", "DotFoundry.Testing");
+            Assert.Equal(Path.Combine(root.FullName, "Contoso.Sales", "Contoso.Sales.csproj"), CheckCommand.FindProject(root.FullName));
+
+            // The template's layout: the extension project in the folder itself, tests inside it.
+            var extension = Path.Combine(root.FullName, "Contoso.Sales");
+            Project("Contoso.Sales/Contoso.Sales.Tests/Contoso.Sales.Tests.csproj", "DotFoundry.Testing");
+            Assert.Equal(Path.Combine(extension, "Contoso.Sales.csproj"), CheckCommand.FindProject(extension));
+
+            Project("Contoso.Service/Contoso.Service.csproj", "DotFoundry.Sdk");
+            var two = Assert.Throws<CliException>(() => CheckCommand.FindProject(root.FullName));
+            Assert.Contains("more than one extension project", two.Message);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Arguments_fill_the_options_and_leave_the_rest_to_the_wizard()
     {
         var options = NewExtensionOptions.Parse(["Contoso.Sales", "--publisher", "Contoso Ltd", "--version", "2.0.0", "--no-sample", "--tests", "false", "-y"]);

@@ -5,7 +5,7 @@ Command-line tool for [DotFoundry](https://github.com/Noruka/DotFoundry).
 ```bash
 dotnet tool install --global DotFoundry.Tool
 dotnet dotfoundry new      # wizard: creates an extension, asking for name, id, publisher, version…
-dotnet dotfoundry check bin/Debug/net10.0/Acme.Sales.dll   # compiles its model like the platform does (all DF rules)
+dotnet dotfoundry check    # in the extension's folder: builds it and compiles its model like the platform does (all DF rules)
 ```
 
 The extension template ships inside the tool, so the wizard and the template always have the same version.

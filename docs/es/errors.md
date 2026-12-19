@@ -242,7 +242,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0345` | `InvalidSource` | El origen de paquetes no es una dirección http(s) ni una carpeta que exista |
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
-| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
+| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no encuentra el proyecto de la extensión (ninguno o varios), la compilación falla, o el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
 | `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no hay cliente de API (`--client-id`/`DOTFOUNDRY_CLIENT_ID` y `DOTFOUNDRY_CLIENT_SECRET`), no se llega a la instancia o rechaza al cliente, o la carpeta del proyecto no existe |
 
 ## Seguridad de las extensiones (`DF0120`–`DF0129`)

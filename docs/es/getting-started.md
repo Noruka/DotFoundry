@@ -448,13 +448,13 @@ sesiones con un usuario y conjuntos de permisos concretos, el reloj fijo, los jo
 Comprueba la extensión como lo hará la plataforma y genera el paquete:
 
 ```bash
-dotnet build
-dotnet dotfoundry check bin/Debug/net10.0/Contoso.Rentals.dll
+dotnet dotfoundry check                      # compila el proyecto de esta carpeta y lo comprueba
 dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0.nupkg
 ```
 
-`dotnet dotfoundry check` compila el modelo y comprueba que el código solo usa las API que puede usar una extensión, sin
-base de datos ni host; termina con código 1 si hay algún error `DF` (ver [Códigos de error](errors.md)).
+`dotnet dotfoundry check` compila la extensión, compila su modelo y comprueba que el código solo usa las API que puede
+usar una extensión, sin base de datos ni host; termina con código 1 si hay algún error `DF` (ver
+[Códigos de error](errors.md)).
 
 En la instancia:
 

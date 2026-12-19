@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Xml.Linq;
 
 namespace DotFoundry.Cli;
@@ -66,35 +65,9 @@ public static class TemplateRunner
 
     private static async Task DotnetAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
-        // When running as a dotnet tool, DOTNET_HOST_PATH is the dotnet executable running it.
-        var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host && File.Exists(host) ? host : "dotnet";
-        var start = new ProcessStartInfo(dotnet)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        start.Environment["DOTNET_NOLOGO"] = "1";
-
-        Process process;
-        try
-        {
-            process = Process.Start(start) ?? throw new CliException(CliErrors.TemplateFailed, Texts.T("Could not run dotnet: {0}", dotnet));
-        }
-        catch (System.ComponentModel.Win32Exception ex)
-        {
-            throw new CliException(CliErrors.TemplateFailed, Texts.T("Could not run dotnet: {0}", ex.Message));
-        }
-        using (process)
-        {
-            var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-            if (process.ExitCode != 0)
-                throw new CliException(CliErrors.TemplateFailed,
-                    Texts.T("dotnet new failed (exit code {0}):", process.ExitCode) + Environment.NewLine + (await stdout + await stderr).Trim());
-        }
+        var result = await DotnetProcess.RunAsync(arguments, CliErrors.TemplateFailed, cancellationToken);
+        if (result.ExitCode != 0)
+            throw new CliException(CliErrors.TemplateFailed,
+                Texts.T("dotnet new failed (exit code {0}):", result.ExitCode) + Environment.NewLine + result.Combined);
     }
 }

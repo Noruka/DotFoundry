@@ -540,9 +540,14 @@ Mientras los paquetes no estén en un feed, la carpeta `./nupkgs` hace de origen
 `<Nombre>.Tests` usa el [kit de pruebas](extension-testing.md): comprueba el modelo y el paquete sin base de datos y, con el
 ejemplo, instala la extensión en un PostgreSQL de prueba para usar sus fichas y listas.
 
-**Comprobar sin instalar.** `dotnet dotfoundry check bin/Debug/net10.0/Contoso.Sales.dll` compila el modelo de la extensión
-como lo hará la plataforma (las dependencias, las DLL con `[Extension]` de la misma carpeta) y lista los errores `DF` con su
-tipo, sin base de datos ni host; termina con código 1 si hay alguno (`DF0348` si la DLL no es una extensión). Sirve en el
+**Comprobar sin instalar.** `dotnet dotfoundry check`, lanzado en la carpeta de la extensión, compila el proyecto y
+compila el modelo de la extensión como lo hará la plataforma (las dependencias, las DLL con `[Extension]` de la carpeta de
+salida) y lista los errores `DF` con su tipo, sin base de datos ni host; termina con código 1 si hay alguno. Sin argumento
+busca el proyecto de la extensión en la carpeta actual: el único `.csproj` que haya o, en una carpeta con varios proyectos
+(una solución), el único de ella o de sus subcarpetas que referencia `DotFoundry.Sdk` y no `DotFoundry.Testing`. También
+admite una carpeta, un `.csproj` o un `.dll` ya compilado (`dotnet dotfoundry check Contoso.Sales`), `-c Release` para
+compilar y comprobar otra configuración (por defecto `Debug`) y `--no-build` para comprobar la última compilación.
+`DF0348` indica que no encontró el proyecto, que la compilación falló o que la DLL no es una extensión. Sirve en el
 proceso de compilación de la extensión antes de subir el paquete.
 
 El asistente se prueba en `CliTests`: los argumentos, las reglas, las preguntas con respuestas escritas y la extensión creada
@@ -2381,7 +2386,7 @@ colecciones, LINQ, texto, JSON y XML sobre flujos, fechas, criptografía, `Task`
 máximo por defecto de 2 s), flujos y las funciones de texto de `Path`, entre otras. Archivos, procesos, variables de
 entorno, hilos, sockets, reflexión que invoca, código inseguro o nativo no están disponibles; el SDK da la alternativa
 (`IFileStorage`, `ActionContext.Download`, `IOutboundHttp`, la cola de trabajos). El analizador lo avisa en el editor
-(`DF0121`) y `dotnet dotfoundry check bin/Debug/net10.0/MiExtension.dll` comprueba la extensión compilada y las
+(`DF0121`) y `dotnet dotfoundry check` compila y comprueba la extensión y las
 bibliotecas que trae.
 
 ### Conjuntos de permisos en código

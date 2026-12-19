@@ -31,7 +31,7 @@ Without `Control(...)`, the .NET type of the field decides (`FieldControls.Defau
 | field with `.Style(...)` | `Badge` | read-only `BbBadge` |
 
 An enum whose members carry `[Style(FieldStyle.X)]` is shown as a badge in lists and FactBoxes without asking for it
-(on the card it is still editable with the matching control). The same goes for an [extensible enum](extensions.md#extensible-enums):
+(on the card it is still editable with the matching control). The same goes for an [extensible enum](sdk/enums.md):
 the options of `Select`, `Radio` and `ToggleGroup` are the environment's values (including those added by other extensions),
 without the obsolete ones, and a stored value that can no longer be chosen is shown as one more option.
 
@@ -108,7 +108,7 @@ control does not prevent is rejected by the server and the error appears under t
   `Importance.Additional`: the field goes under *Show more* (`BbCollapsible`).
 - `.Visible((T r) => ...)` and `.Editable((T r) => ...)`: the field depends on the row; and
   `Variable(() => X)` renders a read-only page variable. See
-  [extensions.md, "Dynamic pages"](extensions.md#dynamic-pages-visible-editable-and-per-row-variables).
+  [Dynamic pages](sdk/dynamic-pages.md).
 - `.FullWidth()`: the field takes both columns of the group.
 - `[PageAction(..., Tooltip = "...")]`: the action's button gets a `BbTooltip`.
 
@@ -184,7 +184,7 @@ wizard state is a virtual table row edited with `FieldEditor`, not a Blueprint f
 | `BbCheckboxGroup` | Covered by `MultiSelect` over a `[Flags]`; with many options the multi-select is more compact. |
 | `BbQuantityStepper` | It is a stepper with a minimum of 1 for shopping carts; `Stepper` with `Range` covers it. |
 | `BbAutocomplete` | The `Lookup` over `[TableRelation]` already searches on the server; free-text autocomplete waits until there is a declarable source of suggestions. |
-| `BbCalendar`, `BbTimeline`, `BbKanban`, `BbGantt`, `BbScheduler`, `BbMap` | They are page views, not field controls; they would come as new page types (like `ListPage`). The first of those types is `DiagramPage<T>` (2026-10-10): Blueprint has no diagram, so the canvas is Z.Blazor.Diagrams and the nodes are `BbItem`; see `extensions.md`, "Diagrams". |
+| `BbCalendar`, `BbTimeline`, `BbKanban`, `BbGantt`, `BbScheduler`, `BbMap` | They are page views, not field controls; they would come as new page types (like `ListPage`). The first of those types is `DiagramPage<T>` (2026-10-10): Blueprint has no diagram, so the canvas is Z.Blazor.Diagrams and the nodes are `BbItem`; see [Diagrams](sdk/diagrams-planning.md#diagrams-diagrampaget). |
 | `BbChart` in fields, `BbSparkline` | A chart per cell needs series, not a value. Charts live in the Role Center widgets. |
 | `BbCarousel`, `BbGallery`, `BbVideo`, `BbAudio` | Several files per record: needs an attachments table (1-N relation), out of this scope. |
 | Code `BbEditor`, `BbJsonViewer` | No use case in an ERP for now; `RichText`/`Markdown` cover long text. |

@@ -191,7 +191,7 @@ temporal guarda viejo → nuevo y toda columna `uuid` que apuntaba a una fila co
 tabla, adjunto, campo `[Media]`) apunta a la copia. Los archivos (`stored_file`) se copian en el almacenamiento con su id
 nuevo. La empresa nueva hereda el estado de instalación de las extensiones (`installed_extension`, `upgrade_tag`), así no
 se vuelven a ejecutar las instalaciones por empresa, y al final se publica `CompanyCopied` (ver
-[extensiones](extensions.md#copiar-empresa)).
+[Excel y copiar empresa](sdk/excel-copy-company.md#copiar-empresa)).
 
 ## Organizaciones bloqueadas
 

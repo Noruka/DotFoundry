@@ -9,7 +9,7 @@ navegador con su cuenta de siempre; no hay ningún token que crear ni copiar a m
 
 Solo llega a entornos **sandbox** de una instancia, la local o cualquier otra, y necesita un administrador de la
 plataforma (superadministrador), los únicos usuarios que instalan código (ver [Seguridad](security.md)). Producción
-mantiene el ciclo habitual: subir en la página Extensiones e instalar ([Instalar un paquete](extensions.md#instalar-un-paquete)).
+mantiene el ciclo habitual: subir en la página Extensiones e instalar ([Instalar un paquete](sdk/install-upgrade.md#instalar-un-paquete)).
 
 ## El proyecto: `dotfoundry.json`
 
@@ -42,7 +42,7 @@ dotnet dotfoundry publish --debug            # y después abrir una sesión de d
 En la carpeta de la extensión, el comando:
 
 1. Empaqueta el proyecto en `Debug` (`dotnet pack`, en `obj/dotfoundry/publish`); un error de compilación lo detiene.
-2. Comprueba el ensamblado compilado como [`dotnet dotfoundry check`](extensions.md#crear-una-extensión): los errores del
+2. Comprueba el ensamblado compilado como [`dotnet dotfoundry check`](sdk/create-extension.md): los errores del
    modelo y las APIs que una extensión no puede usar lo detienen antes de que nada llegue a la instancia (`DF0523`).
 3. Inicia sesión si no tiene token para ese sandbox (ver abajo).
 4. Sube el paquete a `/{organización}/{entorno}/_dev/packages`. Las publicaciones anteriores de la misma extensión que no

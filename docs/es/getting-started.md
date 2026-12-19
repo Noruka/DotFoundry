@@ -54,7 +54,7 @@ cd Contoso.Rentals
 ```
 
 Sin `--yes`, el asistente pregunta cada valor; sin `--no-sample`, el proyecto empieza con dos tablas de ejemplo y sus
-páginas. Todas las opciones están en [Crear una extensión](extensions.md#crear-una-extensión). El proyecto queda así:
+páginas. Todas las opciones están en [Crear una extensión](sdk/create-extension.md). El proyecto queda así:
 
 ```text
 Contoso.Rentals/
@@ -70,7 +70,7 @@ o llamar está en ese paquete (ver la [referencia de la API](https://noruka.gith
 
 Según crezca la extensión, mantén **un objeto por archivo en una carpeta por tipo de objeto**, con el tipo en el nombre del
 archivo (`Tables/Equipment.Table.cs`, `Pages/EquipmentCard.Page.cs`). La convención está en
-[Estructura del proyecto](extensions.md#estructura-del-proyecto); este tutorial la sigue.
+[Estructura del proyecto](sdk/create-extension.md#estructura-del-proyecto); este tutorial la sigue.
 
 ## 3. Declarar una tabla
 
@@ -132,7 +132,7 @@ Algunas cosas en las que fijarse:
 - **Los nombres son únicos**: dos objetos (tablas, páginas, informes…) de las extensiones instaladas no pueden tener el
   mismo nombre de clase, sea cual sea su namespace, así que pon a los tuyos un prefijo propio cuando el nombre sea genérico.
 - **Las reglas de campo** como `[MaxLength]`, `[NotBlank]`, `[MinValue]` y `[DecimalPlaces]` se comprueban en la ficha,
-  en las listas editables, en la API y cuando el código guarda una fila ([Propiedades de campo](extensions.md#propiedades-de-campo)).
+  en las listas editables, en la API y cuando el código guarda una fila ([Propiedades de campo](sdk/fields.md#propiedades-de-campo)).
 - **Los ganchos** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` y sus versiones `…Async`) se ejecutan al insertar,
   modificar o borrar una fila o al validar un campo. `TestField(No)` falla con un mensaje claro si el campo está vacío, y `TestField(Status, EquipmentStatus.Available)` si tiene otro valor.
 - Toda tabla es **por empresa** salvo que escribas `[Table(DataPerCompany = false)]`. La plataforma añade ella sola las
@@ -196,7 +196,7 @@ inserta la fila en cuanto su clave está completa y guarda cada campo al salir d
 de solo lectura hasta que el usuario pulsa **Editar lista**.
 
 Lo demás que puede hacer una página (subpáginas y FactBoxes, pestañas, filtros, totales, vistas, otros tipos de página como
-asistentes, diarios, calendarios o tableros kanban) está en la [referencia del SDK de extensiones](extensions.md) y en
+asistentes, diarios, calendarios o tableros kanban) está en la [visión general del SDK](sdk-overview.md) y en
 [Controles y layouts](components.md).
 
 ## 5. Relacionar dos tablas y calcular campos
@@ -254,8 +254,8 @@ public static void Computed(ComputedBuilder<Equipment> c)
 
 Añade `list.Column(e => e.RentalCount);` a la lista y los dos campos al grupo "Pricing" de la ficha. Los valores
 calculados en C# (`[Computed]`), las relaciones condicionales, el drill-down y el lookup están en
-[Relaciones entre tablas](extensions.md#relaciones-entre-tablas), [Campos calculados](extensions.md#campos-calculados) y
-[Campos computed](extensions.md#campos-computed).
+[Relaciones entre tablas](sdk/relations.md), [Campos calculados](sdk/flowfields.md) y
+[Campos computed](sdk/computed-fields.md).
 
 ## 6. Validar y reaccionar a los cambios
 
@@ -282,9 +282,9 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
   están.
 - El acceso a datos es EF Core y LINQ normales a través de `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
   `Remove`. Cada operación va en una transacción que se confirma al terminar sin excepción; las consultas ven los cambios
-  aún sin guardar. Ver [Acceso a datos: ganchos y consultas](extensions.md#acceso-a-datos-ganchos-y-consultas).
+  aún sin guardar. Ver [Acceso a datos: ganchos y consultas](sdk/data-access.md).
 - Para reaccionar a cambios en las tablas de **otra** extensión, suscríbete a sus eventos en lugar de cambiar su código
-  ([Eventos entre extensiones](extensions.md#eventos-entre-extensiones)).
+  ([Eventos entre extensiones](sdk/events.md)).
 
 Añade una `RentalList` y una `RentalCard` como las del equipo (la lista ordenada por `EntryNo` descendente).
 
@@ -333,9 +333,9 @@ public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
 ```
 
 Los iconos son constantes de `Icon`, una por icono de [Lucide](https://lucide.dev/icons/), y una extensión puede añadir
-los suyos (ver [Iconos](extensions.md#iconos)). Las acciones también pueden pedir datos al usuario,
+los suyos (ver [Iconos](sdk/icons-personalization.md#iconos)). Las acciones también pueden pedir datos al usuario,
 ocultarse o deshabilitarse por fila, hacer preguntas a mitad del código y descargar archivos: ver
-[Acciones en las páginas](extensions.md#acciones-en-las-páginas) y [Diálogos y triggers de página](dialogs-triggers.md).
+[Acciones en las páginas](sdk/actions.md) y [Diálogos y triggers de página](dialogs-triggers.md).
 
 ## 8. Permisos
 
@@ -359,7 +359,7 @@ public sealed class RentalsPermissions : PermissionSetDefinition
 `AllTables` y `AllPages` cubren los objetos de la propia extensión; `Table<T>` y `Page<T>` añaden los de otras extensiones.
 El rol `Administrator` lleva `SUPER`, que lo puede todo, así que puedes probar la extensión antes de asignar nada. Los
 conjuntos de solo lectura, los permisos indirectos para el código y cómo se aplican están en [Seguridad](security.md) y en
-[Conjuntos de permisos en código](extensions.md#conjuntos-de-permisos-en-código).
+[Conjuntos de permisos en código](sdk/permissions.md).
 
 ## 9. Traducir la interfaz
 
@@ -474,7 +474,7 @@ proyecto dice cuál), y F5 en VS Code lo hace y conecta el depurador: ver
 Solo los administradores de la plataforma pueden subir, instalar o desinstalar extensiones. Una instancia también puede
 instalar extensiones desde nuget.org o un feed NuGet privado con las [galerías de extensiones](galleries.md); la plantilla
 ya etiqueta el paquete con `dotfoundry-extension` para que la galería lo encuentre. El ciclo completo está en
-[Instalar un paquete](extensions.md#instalar-un-paquete).
+[Instalar un paquete](sdk/install-upgrade.md#instalar-un-paquete).
 
 ## 12. Publicar una versión nueva
 
@@ -485,16 +485,16 @@ versión nueva sustituye a la instalada y conserva sus datos:
   un campo, estrecharlo, cambiar su tipo) se rechaza; en su lugar, marca el campo con `[Obsoleted]` y mueve los datos en un
   paso de actualización ([Datos y esquema](data.md)).
 - El código que debe ejecutarse una vez al instalar o actualizar la extensión (datos iniciales, migraciones de datos) va en
-  una clase `ExtensionLifecycle` ([Instalación y actualización](extensions.md#instalación-y-actualización-installupgrade)).
+  una clase `ExtensionLifecycle` ([Instalación y actualización](sdk/install-upgrade.md#código-de-instalación-y-actualización)).
 - Una versión inferior a la instalada se rechaza. Otras extensiones pueden depender de la tuya con una versión mínima
-  ([Dependencias y versiones](extensions.md#dependencias-y-versiones)).
+  ([Dependencias y versiones](sdk/create-extension.md#dependencias-y-versiones)).
 
 ## Por dónde seguir
 
 - [Visión general del SDK](sdk-overview.md): todas las piezas del SDK en una página, con enlaces a los detalles.
 - [Extensiones de ejemplo](samples.md): cinco apps completas (CRM, soporte, proyectos, reservas, suscripciones) hechas con
   el SDK, en el repositorio [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples).
-- [Extender otras extensiones](extensions.md#fase-3-extensibilidad-entre-extensiones): añadir campos, grupos y acciones a
+- [Extender otras extensiones](sdk/table-page-extensions.md): añadir campos, grupos y acciones a
   las tablas y páginas de otros.
 - [Depurar extensiones](debugging.md): símbolos, el feed de símbolos y sesiones de depuración reproducidas en VS Code.
 - [Referencia de la API](https://noruka.github.io/DotFoundry/api/index.html): todos los tipos de `DotFoundry.Sdk` y

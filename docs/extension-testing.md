@@ -112,7 +112,7 @@ The jobs that the code enqueues or schedules with `IJobScheduler` do not go to H
 `IJobQueue` does write real entries to the test environment's [job queue](job-queue.md) (there is no
 dispatcher: they are read with `Data` and the job is run with `RunJobAsync`).
 
-The [change log](extensions.md#change-log) is captured as in the platform, but without the background service
+The [change log](sdk/change-log.md) is captured as in the platform, but without the background service
 that writes it: before checking it, `IChangeLog.FlushAsync()` (or read it with `HistoryAsync` after calling that).
 
 ## Pages

@@ -41,7 +41,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml logs -f 
    (see [samples.md](samples.md)).
 
 To write your own extensions: `dotnet tool install --global DotFoundry.Tool` and `dotnet dotfoundry new` (see
-[extensions.md](extensions.md#create-an-extension)).
+[Create an extension](sdk/create-extension.md)).
 
 ## Using the published image
 

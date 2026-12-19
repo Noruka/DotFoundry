@@ -112,7 +112,7 @@ Los jobs que el código encola o programa con `IJobScheduler` no van a Hangfire:
 `IJobQueue` sí escribe las entradas de verdad en la [cola de trabajos](job-queue.md) del entorno de prueba (no hay
 despachador: se leen con `Data` y el job se ejecuta con `RunJobAsync`).
 
-El [registro de cambios](extensions.md#registro-de-cambios) se captura como en la plataforma, pero sin el servicio de
+El [registro de cambios](sdk/change-log.md) se captura como en la plataforma, pero sin el servicio de
 fondo que lo escribe: antes de comprobarlo, `IChangeLog.FlushAsync()` (o se lee con `HistoryAsync` después de llamarlo).
 
 ## Páginas

@@ -9,6 +9,44 @@ is a map of the SDK: each section says what a building block is for, shows the s
 page that covers it in depth. To build something step by step, follow [Getting started](getting-started.md); for every
 member of every type, see the [API reference](https://noruka.github.io/DotFoundry/api/index.html).
 
+## SDK pages
+
+Each feature of the SDK has its own page, with what it is for, a minimal example, its options and the error codes that go with it:
+
+| Area | Page | What it covers |
+| --- | --- | --- |
+| Extension project | [Create an extension](sdk/create-extension.md) | Project, wizard, layout, dependencies and versions |
+|  | [Install and upgrade](sdk/install-upgrade.md) | Upload, validation, install, uninstall; install and upgrade code |
+| Data | [Tables](sdk/tables.md) | `TableEntity`, `[Table]` options, keys, setup tables, number series, auto-increment |
+|  | [Fields and validation](sdk/fields.md) | Field types, names, rules (`[MaxLength]`, `[NotBlank]`…), `TestField`, user fields |
+|  | [Extensible enums](sdk/enums.md) | `ExtensibleEnum<T>`, values added by other extensions, behavior per value |
+|  | [Relations between tables](sdk/relations.md) | `[TableRelation<T>]`, conditional relations with LINQ, renaming records |
+|  | [Calculated fields (FlowFields)](sdk/flowfields.md) | Sums, counts and lookups over another table, FlowFilters |
+|  | [Computed fields](sdk/computed-fields.md) | Values calculated from the row, in SQL or in memory |
+|  | [Data access](sdk/data-access.md) | `IDataContext`, LINQ, table hooks, previous values, locks, commits |
+|  | [Attachments and media fields](sdk/files.md) | Attachments, `[Media]` fields, preview, `IFileStorage` |
+|  | [Change log](sdk/change-log.md) | What is logged, excluding tables and fields, reading the history |
+|  | [Virtual and metadata tables](sdk/virtual-tables.md) | `TableSource<T>`, metadata tables, page inspection |
+| Pages | [Pages: addresses, navigation and saving](sdk/pages.md) | Page types, `[Page]` options, addresses, saving, inline insertion |
+|  | [Lists: filters, views, totals and search](sdk/lists.md) | Filter syntax, views, totals, search, drill-down and lookup |
+|  | [Parts, FactBoxes and composite pages](sdk/parts.md) | `ListPartPage`, `FactBoxPage`, filter pane, zones and named elements |
+|  | [Dynamic pages: Visible, Editable and variables](sdk/dynamic-pages.md) | `Visible`, `Editable`, page variables, page triggers |
+|  | [Actions](sdk/actions.md) | `[PageAction]`, scope, transaction, permissions, actions that ask for data |
+|  | [Role Centers and widgets](sdk/role-centers.md) | Cues, charts, lists, links and value widgets; profiles; periods |
+|  | [Wizards and journals](sdk/wizards-journals.md) | `WizardPage<T>`, `WorksheetPage<T>` |
+|  | [Diagrams, calendar, kanban and Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |
+|  | [Public and embedded pages](sdk/public-embedded-pages.md) | Pages without a session; pages inside another application |
+|  | [Icons, usage categories and personalization](sdk/icons-personalization.md) | `Icon.X`, extension icons, usage categories, personalization, favorites |
+| Logic and integration | [Events](sdk/events.md) | Table events, `OnBeforeValidate`, action events, integration events, `HandledEvent` |
+|  | [Extending other extensions](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anchors |
+|  | [API pages](sdk/api-pages.md) | `ApiPage<T>`: publishing a table over OData v4 |
+|  | [Services and background jobs](sdk/services-jobs.md) | `IExtensionStartup`, injected services, `[Job]` and `IJob` |
+|  | [External calls and allowed .NET APIs](sdk/http-and-apis.md) | `IOutboundHttp`, typed clients, the .NET allow-list |
+|  | [Permission sets in code](sdk/permissions.md) | `[PermissionSet]`, indirect permissions |
+|  | [Excel and copy company](sdk/excel-copy-company.md) | Export and import lists, `IExcelExport`, copy company |
+
+Other guides for extension developers: [Controls and layouts](components.md), [Dialogs and page triggers](dialogs-triggers.md), [Queries](queries.md), [Reports](reports.md), [Outgoing email](email.md), [File storage](file-storage.md), [Job queue](job-queue.md), [Languages and regional formats](languages.md), [Extension testing](extension-testing.md), [Publishing to a sandbox](developer-publish.md), [Debugging extensions](debugging.md), [Calling API pages](api.md) and [Error codes](errors.md).
+
 ## How an extension works
 
 - **Declarative model.** At startup and on every install, the platform's metadata compiler reads the extension's
@@ -73,12 +111,12 @@ public sealed class RentalsStartup : IExtensionStartup
 
 - The id in `[assembly: Extension]` is the NuGet package id; the version is the assembly version.
 - `ExtensionLifecycle` runs install and upgrade steps once per environment and once per company; upgrade tags make data
-  migrations run only once ([Installation and upgrade](extensions.md#installation-and-upgrade-installupgrade)).
+  migrations run only once ([Installation and upgrade](sdk/install-upgrade.md#install-and-upgrade-code)).
 - `IExtensionStartup` registers the extension's services. Actions, event subscribers, jobs and lifecycle steps receive
   them, and the platform's (`IDataContext`, `ICurrentUser`, `ICompanyContext`, `IEventPublisher`, `IJobScheduler`,
-  `ILogger<T>`, `TimeProvider`…), by injection ([Services and jobs](extensions.md#services-and-jobs)).
+  `ILogger<T>`, `TimeProvider`…), by injection ([Services and jobs](sdk/services-jobs.md)).
 - Dependencies and their minimum versions are checked on install
-  ([Dependencies and versions](extensions.md#dependencies-and-versions)).
+  ([Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)).
 
 ## Tables and fields
 
@@ -102,19 +140,19 @@ public class Equipment : TableEntity
   unless `[Caption]` says otherwise ("Daily Rate"). The .NET type picks the column type and the
   default control. Tables are per company unless `DataPerCompany = false`.
 - **Field rules**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `[Secret]`
-  (encrypted), `[Index]`/`[Unique]` ([Field properties](extensions.md#field-properties)).
+  (encrypted), `[Index]`/`[Unique]` ([Field properties](sdk/fields.md#field-properties)).
 - **Hooks**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename`, `OnValidate` and their `…Async(IDataContext, …)` versions;
-  `TestField` and `FieldValidationException` for errors ([Data access](extensions.md#data-access-hooks-and-queries)).
-- **Auto-increment keys** with `[AutoIncrement]` ([Auto-increment fields](extensions.md#auto-increment-fields-autoincrement)).
+  `TestField` and `FieldValidationException` for errors ([Data access](sdk/data-access.md)).
+- **Auto-increment keys** with `[AutoIncrement]` ([Auto-increment fields](sdk/tables.md#auto-increment-fields-autoincrement)).
 - **Setup tables** (`SetupTable`, one row per company) and **number series** (`[NumberSeries]`, `INumberSeries`)
-  ([Setup and number series](extensions.md#setup-and-number-series)).
+  ([Setup and number series](sdk/tables.md#setup-and-number-series)).
 - **Files**: `[Media]` fields and attachments on any row, stored in the environment's database, a folder, S3 or a store
-  an extension adds with `FileStoreHandler<TSettings>` ([Files](extensions.md#files-attachments-and-media-fields),
+  an extension adds with `FileStoreHandler<TSettings>` ([Files](sdk/files.md),
   [File storage](file-storage.md)).
 - **Change log**: every change is recorded unless the table or field has `[NoChangeLog]`
-  ([Change log](extensions.md#change-log)).
+  ([Change log](sdk/change-log.md)).
 - **Virtual tables** (`TableType.Virtual`) with a `TableSource<T>` that reads from anywhere
-  ([Virtual tables and sources](extensions.md#virtual-tables-and-sources)).
+  ([Virtual tables and sources](sdk/virtual-tables.md#virtual-tables-and-sources)).
 - **Removing things**: `[Obsoleted]` marks a field or table on its way out ([Data and schema](data.md)).
 
 ## Relations, calculated and computed fields
@@ -133,19 +171,19 @@ public decimal AvailableCredit { get; private set; }     // with IComputedFields
 - `[TableRelation]` creates a foreign key, a searchable dropdown and drill-down; it can point to any field, and
   `ITableRelations<T>` declares filtered or conditional relations with typed expressions; renaming a key updates the rows
   that point to it
-  ([Relations between tables](extensions.md#relations-between-tables)).
+  ([Relations between tables](sdk/relations.md)).
 - FlowFields (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup` in `IComputedFields<T>`) are calculated in SQL in the same query that
-  reads the rows ([Calculated fields](extensions.md#calculated-fields)).
+  reads the rows ([Calculated fields](sdk/flowfields.md)).
 - `[Computed]` fields are C# expressions translated to SQL, or values calculated in memory, sync or async
-  ([Computed fields](extensions.md#computed-fields)).
+  ([Computed fields](sdk/computed-fields.md)).
 - Search, drill-down and lookup work on every list and relation
-  ([Search, drill-down and lookup](extensions.md#search-drill-down-and-lookup)).
+  ([Search, drill-down and lookup](sdk/lists.md#search-drill-down-and-lookup)).
 
 ## Enums
 
 A C# `enum` works as a field type; `[Style]` colors its values and `[Flags]` enums become multi-selects. When other
 extensions must be able to add values, use `ExtensibleEnum<T>`, optionally with an interface each value implements
-([Extensible enums](extensions.md#extensible-enums)).
+([Extensible enums](sdk/enums.md)).
 
 ## Data access
 
@@ -162,11 +200,11 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
   `Query<TRow>()` for declarative queries. There is no separate record API; `ToListAsync` and the other async operators
   come from `DotFoundry.Linq`.
 - Queries see changes that are not saved yet. Locks (`LockTable`, `QueryLocking`) and committing midway are in
-  [Locks and committing midway](extensions.md#locks-and-committing-midway).
+  [Locks and committing midway](sdk/data-access.md#locks-and-committing-midway).
 - Reads and writes are checked against the acting user's permissions.
 - The environment's model (its tables, fields, pages, actions, enums, reports, queries, permission sets and extensions)
   is read the same way, from the metadata tables of `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`. See
-  [Metadata tables](extensions.md#metadata-tables).
+  [Metadata tables](sdk/virtual-tables.md#metadata-tables).
 
 ## Pages
 
@@ -177,11 +215,11 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
 | List part | `ListPartPage<T>` | Lines inside a card or a list (document lines, related rows) |
 | FactBox | `FactBoxPage<T>` | A summary next to a list or card |
 | Setup | `SetupPage<T>` | The single row of a setup table |
-| API | `ApiPage<T>` | An OData v4 endpoint ([API pages](extensions.md#api-pages-odata-v4)) |
-| Wizard | `WizardPage<T>` | A guided sequence of steps ([Wizards](extensions.md#wizards-wizardpaget)) |
-| Journal | `WorksheetPage<T>` | Lines that are entered, checked and posted together ([Journals](extensions.md#journals-worksheetpaget)) |
-| Calendar, kanban, Gantt | `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` | Planning views over dates and states ([Calendar, kanban and Gantt](extensions.md#calendar-kanban-and-gantt)) |
-| Diagram | `DiagramPage<T>` | Nodes and links ([Diagrams](extensions.md#diagrams-diagrampaget)) |
+| API | `ApiPage<T>` | An OData v4 endpoint ([API pages](sdk/api-pages.md)) |
+| Wizard | `WizardPage<T>` | A guided sequence of steps ([Wizards](sdk/wizards-journals.md#wizards-wizardpaget)) |
+| Journal | `WorksheetPage<T>` | Lines that are entered, checked and posted together ([Journals](sdk/wizards-journals.md#journals-worksheetpaget)) |
+| Calendar, kanban, Gantt | `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` | Planning views over dates and states ([Calendar, kanban and Gantt](sdk/diagrams-planning.md#calendar-kanban-and-gantt)) |
+| Diagram | `DiagramPage<T>` | Nodes and links ([Diagrams](sdk/diagrams-planning.md#diagrams-diagrampaget)) |
 
 ```csharp
 [Page(UsageCategory.Lists), Caption("Equipment")]
@@ -199,17 +237,17 @@ public class EquipmentList : ListPage<Equipment>
 
 - `[Page(UsageCategory.…)]` puts the page in the `Ctrl+K` search; pages without a category are opened from others. An
   extension can also declare its own search groups and use `[Page<FleetCategory>]`
-  ([Extension usage categories](extensions.md#extension-usage-categories)).
+  ([Extension usage categories](sdk/icons-personalization.md#usage-categories)).
 - Cards have groups, tabs, rows of parts and FactBoxes; lists have columns, filters, views, totals and paging
-  ([Parts, FactBoxes and filter pane](extensions.md#parts-factboxes-and-filter-pane), [Filters](extensions.md#filters)).
+  ([Parts, FactBoxes and filter pane](sdk/parts.md), [Filters](sdk/lists.md#filters)).
 - `.Control(FieldControl.…)` picks another Blazor Blueprint control for a field: currency, slider, rating, color,
   rich text, Markdown, image and more ([Controls and layouts](components.md)).
 - Fields and actions can be visible or editable per row, and pages can keep variables per row
-  ([Dynamic pages](extensions.md#dynamic-pages-visible-editable-and-per-row-variables)).
+  ([Dynamic pages](sdk/dynamic-pages.md)).
 - Page triggers (`IOnOpenPage`, `IOnNewRecord`, `IOnQueryClosePage`) react when a page opens, a row is created or the
   page closes ([Dialogs and page triggers](dialogs-triggers.md)).
-- Pages can be public or embedded in another site ([Public pages](extensions.md#public-pages),
-  [Embedded pages](extensions.md#embedded-pages)).
+- Pages can be public or embedded in another site ([Public pages](sdk/public-embedded-pages.md#public-pages),
+  [Embedded pages](sdk/public-embedded-pages.md#embedded-pages)).
 
 ## Actions
 
@@ -226,7 +264,7 @@ public void Retire(IQueryable<Equipment> selected)
   `ActionContext<T>`, `IDataContext` or any service.
 - `ActionContext` shows messages, asks questions (`ConfirmAsync`, `StrMenuAsync`), opens pages (filtered or new),
   downloads files and opens links. Actions can ask for data in a dialog
-  ([Actions on pages](extensions.md#actions-on-pages), [Actions that ask for data](extensions.md#actions-that-ask-for-data)).
+  ([Actions on pages](sdk/actions.md), [Actions that ask for data](sdk/actions.md#actions-that-ask-for-data)).
 - `Area` places the action (process, navigation, reports or related); `Enabled` and `Visible` can depend on the page or the
   row; `Permission` requires a table permission.
 - With `[ServiceEnabled]`, an action is also a bound action in the OData API.
@@ -249,7 +287,7 @@ public class RentalsRoleCenter : RoleCenter
 
 A Role Center is the home page of a profile. It is made of widgets: cues (`CueWidget<T>`), charts (`ChartWidget<T>`),
 summary lists (`ListWidget<T>`), values (`ValueWidget<T>`) and links (`LinksWidget`), with periods and comparisons
-([Role Centers and widgets](extensions.md#role-centers-and-widgets-home-page)).
+([Role Centers and widgets](sdk/role-centers.md)).
 
 ## Extending other extensions
 
@@ -270,9 +308,9 @@ public class CustomerCardLoyalty : PageExtension<Customer>
 ```
 
 - **Table extensions** add fields in a companion table of the extending extension; the original table does not change
-  ([Table extensions](extensions.md#table-extensions)).
+  ([Table extensions](sdk/table-page-extensions.md#table-extensions)).
 - **Page extensions** add fields, columns, groups, parts and actions to another extension's pages
-  ([Page extensions with layout](extensions.md#page-extensions-with-layout)).
+  ([Page extensions with layout](sdk/table-page-extensions.md#page-extensions-with-layout)).
 - **Enum extensions** (`[ExtendsEnum]`) add values to an `ExtensibleEnum<T>`.
 
 ## Events
@@ -296,7 +334,7 @@ public sealed record EquipmentRetired(string No) : IIntegrationEvent;   // publi
 - **Action events** run before and after another page's action; **handled events** let a subscriber replace the default
   behaviour.
 - **Integration events** are records an extension publishes for others to subscribe to
-  ([Events between extensions](extensions.md#events-between-extensions)).
+  ([Events between extensions](sdk/events.md)).
 
 ## Background work
 
@@ -323,15 +361,15 @@ public sealed class CloseOverdueRentalsJob : IJob
   a PDF layout and an Excel layout written in C#, run in the background with results in an inbox
   ([Reports](reports.md)).
 - **Excel**: every list exports to Excel, and `IExcelExport` exports a table's rows to a workbook from code
-  ([Excel from lists](extensions.md#excel-from-lists)).
+  ([Excel from lists](sdk/excel-copy-company.md#excel-from-lists)).
 
 ## Integration
 
 - **OData v4 API**: `ApiPage<T>` publishes an entity set with fields, nested parts and bound actions; `$batch` and
   change subscriptions (webhooks) are included. API clients authenticate with OAuth client credentials
-  ([API pages](extensions.md#api-pages-odata-v4)).
+  ([API pages](sdk/api-pages.md)).
 - **Outbound HTTP**: `IOutboundHttp` or `IHttpClientFactory` give an extension clients that call any public host over
-  HTTPS, with no declaration ([Calls to external services](extensions.md#calls-to-external-services)).
+  HTTPS, with no declaration ([Calls to external services](sdk/http-and-apis.md#calls-to-external-services)).
 - **Email**: `IEmail` sends through a mailbox (SMTP or Microsoft Graph) chosen in a setup field with
   `[EmailAccountCode]`; messages go through an outbox with retries ([Outgoing email](email.md)).
 
@@ -346,7 +384,7 @@ public sealed class RentalsPermissions : PermissionSetDefinition
 ```
 
 - Permission sets declared in code become system sets that administrators assign to roles
-  ([Permission sets in code](extensions.md#permission-sets-in-code)).
+  ([Permission sets in code](sdk/permissions.md)).
 - `[IndirectPermission]` lets a specific action, subscriber or job do more than the user could do directly, such as
   posting entries the user cannot edit by hand.
 - `IPermissions` checks permissions from code; `ICurrentUser` says who is acting; `[UserCode]` fields and `%me` filter

@@ -85,7 +85,7 @@ siempre sigue comprobando el paquete entero.
 
 `ExtensionGalleryService.InstallAsync` descarga el `.nupkg` (hasta 32 MB) y lo entrega a
 `ExtensionPackageService.UploadAsync` con su origen (`extension_package.source`) y la marca `auto_install`. A partir de
-ahí es [el ciclo de siempre](extensions.md#instalar-un-paquete): queda *Uploaded*, el job de la cola `validation` lo
+ahí es [el ciclo de siempre](sdk/install-upgrade.md#instalar-un-paquete): queda *Uploaded*, el job de la cola `validation` lo
 valida (formato, id, dependencias, metadatos, plan de esquema) y, **si es válido, lo instala sin más pasos**
 (`ExtensionValidationJob`); si no, queda *Invalid*, *Needs consent* (se instala cuando el personal da su consentimiento
 a sus bibliotecas) o *Failed* con su informe en *Extensions*, como cualquier otro. Una

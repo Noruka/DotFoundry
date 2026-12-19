@@ -3,7 +3,7 @@
 **English** · [Español](es/runtime.md)
 
 What happens inside the server: from the extension assemblies to the metadata model, and from a user action to
-a transaction in PostgreSQL. The guide for those who *write* extensions is [extensions.md](extensions.md); this page
+a transaction in PostgreSQL. The guide for those who *write* extensions is [SDK overview](sdk-overview.md); this page
 explains how it works on the inside.
 
 ## Metadata
@@ -15,7 +15,7 @@ package is validated (to reject it before loading it).
 Compilation order (it matters, because an extension can point to objects of another one):
 
 1. The extensions, in dependency order (`[assembly: Extension(..., Dependencies = ...)]`, each one `id` or
-   `id>=X.Y`, see [Dependencies and versions](extensions.md#dependencies-and-versions)) and by name among the
+   `id>=X.Y`, see [Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)) and by name among the
    independent ones. A malformed dependency is `DF0290`, a missing one or one older than the minimum is `DF0291` and a
    cycle is `DF0292`. An extension's schema is its `Schema` or, if it does not give one, its id in snake_case (`acme.customers` →
    `acme_customers`).
@@ -99,7 +99,7 @@ field needs to read (`FieldMetadata.CalculationSources`: the source of a FlowFie
 `CardSession` recomputes the `Value` fields every time a field is accepted (`ComputedFieldsRunner.ApplyValues`).
 
 Table sources (2026-10-15): if the table is virtual or has a registered `TableSource<T>`
-([extensions.md](extensions.md#virtual-tables-and-sources)), `TableService` goes through `TableSources` (scoped, one source
+([Virtual and metadata tables](sdk/virtual-tables.md#virtual-tables-and-sources)), `TableService` goes through `TableSources` (scoped, one source
 at a time per scope with a semaphore, because the platform sources share the circuit's `DbContext` for
 Identity and OpenIddict). In a virtual table `ListAsync`/`CountAsync`/`FindAsync` read from the source and filter, sort and
 paginate in memory with the same filters (`TableQuery.Condition`), with a deterministic `SystemId`
@@ -197,7 +197,7 @@ Extension code receives `INumberSeries` through injection (`ExtensionServiceProv
 ## Change log
 
 `DotFoundry.Data` + `DotFoundry.Runtime/ChangeLog` (2026-11-20, item 3.6 of the review; guide in
-[extensions](extensions.md#change-log)):
+[Change log](sdk/change-log.md)):
 
 - **Capture** (`DotFoundry.Data/ChangeLogCapture`): at the end of `SavingChanges`, after hooks and field rules,
   `EntityHooksInterceptor` compares the original and current values of each row with `TableMetadata.IsChangeLogged` and leaves
@@ -229,11 +229,11 @@ types of fields and page variables). Pages that name values (the columns of a ka
 checked against it (`DF0175`). The SDK services are provided by `DotFoundry.Runtime/Extensibility/EnumServices`: `EnumValues`
 (`IEnumValues`, singleton of the extensions' container) and `EnumImplementations` (`IEnumImplementations`, scoped),
 which creates the implementation with `ExtensionExecution.CreateInstance` when there is an execution in progress. See
-[extensions.md](extensions.md#extensible-enums) and [data.md](data.md#enums).
+[Extensible enums](sdk/enums.md) and [data.md](data.md#enums).
 
 ## OData API
 
-`DotFoundry.Runtime/Api` publishes the API pages ([guide](extensions.md#api-pages-odata-v4)) at
+`DotFoundry.Runtime/Api` publishes the API pages ([guide](sdk/api-pages.md)) at
 `/{tenant}/{environment}/api/{publisher}/{group}/{version}/{**path}` (`ApiEndpoints.MapDotFoundryApi`, which the host protects with
 `SecurityDefaults.ApiPolicy`):
 
@@ -255,7 +255,7 @@ which creates the implementation with `ExtensionExecution.CreateInstance` when t
 - `ApiIdempotency` (2026-12-19): a `POST` with `Idempotency-Key` (not the operations of a `$batch`, marked with
   `ApiIdempotency.NestedItem`) claims the key in `api_idempotency_key` in its own transaction, buffers the response and
   keeps it when the status is below 400; otherwise it releases the key. See
-  [extensions](extensions.md#busy-database-and-repeated-requests).
+  [API pages](sdk/api-pages.md#busy-database-and-repeated-requests).
 - `ApiBatch` (2026-11-13): the JSON `$batch`. It validates the batch (ids, contiguous groups, backward `dependsOn`, 100 at
   most) and passes each operation through `ApiService.HandleAsync` with its own `HttpContext` (same services, user and
   cancellation; response in memory), replacing `$<id>` with the `Location` of the previous operation. An atomic group
@@ -285,7 +285,7 @@ the entity, `IQueryable<T>`, `IDataContext`, `ICurrentUser`, extension services,
 It returns an `ActionOutcome` with the notifications, the pages the UI must open (also a new card with
 values, `OpenNew`), the text dialogs (`Show`) and the address to navigate to (`Hyperlink`). An `ActionFile`
 parameter is requested by the UI before running and reaches `RunAsync(…, file)`. Usage guide:
-[extensions.md, "Actions on pages"](extensions.md#actions-on-pages). `Availability(action, row)` evaluates
+[Actions](sdk/actions.md). `Availability(action, row)` evaluates
 `Enabled`/`Visible` (`PageActionMetadata.EnabledWhen`/`VisibleWhen`) for the UI, and `RunAsync` refuses to run an action
 that is not available for the row.
 
@@ -351,7 +351,7 @@ In `DotFoundry.Runtime/Extensions`, a catalog per environment:
    (`ExtensionValidationOptions`: the host's extensions, the content of the installed packages and the environment's
    schema plan). It compiles the package in a separate `ExtensionLoadContext`; if it is a new version of an extension that
    installed packages depend on, it reloads them in their own contexts against it, to check that they still
-   compile. It checks the versions (`CheckVersions`, see [Dependencies and versions](extensions.md#dependencies-and-versions)),
+   compile. It checks the versions (`CheckVersions`, see [Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)),
    compiles the metadata and asks `EnvironmentRuntime.PlanSchemaAsync` for the schema plan that would be applied
    (`SchemaSynchronizer.PlanAsync`, without executing anything; see [data.md](data.md#schema-synchronization)). It unloads
    everything and leaves the report (status `Valid` or `Invalid`; statuses go from `Uploaded` and `Validating` to `Installed`,
@@ -410,7 +410,7 @@ Hangfire stores its tables in the `dotfoundry` database (control plane). Job ser
 
 Jobs receive the environment as a parameter and open their scope with `EnvironmentRuntime.CreateScope`; they act as the
 system user, except reports and jobs enqueued by an extension (as whoever enqueued them; see
-[extensions](extensions.md#services-and-jobs)), which set their identity with `IUserImpersonation` (`ScopeIdentity`, which `PrincipalCurrentUser`
+[Services and background jobs](sdk/services-jobs.md)), which set their identity with `IUserImpersonation` (`ScopeIdentity`, which `PrincipalCurrentUser`
 checks before the cookie or the token). The dashboard is `/jobs` (only `Administrator`, read-only outside development).
 
 ## Replaceable services

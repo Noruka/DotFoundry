@@ -1,0 +1,102 @@
+/*
+  DotFoundry "Ember" look for the documentation site, on top of DocFX's modern template (Bootstrap 5.3).
+  The colors are the app's theme variables (src/DotFoundry.UI/wwwroot/css/theme.css) converted to sRGB, because
+  Bootstrap combines some of them with an opacity through their "-rgb" twins. Keep both files in step.
+  The Inter font and the logo are served from the app's own wwwroot (resources in docfx.json).
+*/
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 500;
+  font-display: swap;
+  src: url("../src/DotFoundry.UI/wwwroot/fonts/Inter-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("../src/DotFoundry.UI/wwwroot/fonts/Inter-Bold.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../src/DotFoundry.UI/wwwroot/fonts/Inter-Italic.ttf") format("truetype");
+}
+
+:root,
+[data-bs-theme="light"] {
+  --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-bg: #fcfaf7;
+  --bs-body-bg-rgb: 252, 250, 247;
+  --bs-body-color: #201914;
+  --bs-body-color-rgb: 32, 25, 20;
+  --bs-emphasis-color: #201914;
+  --bs-secondary-color: #6c6158;
+  --bs-secondary-bg: #f3efea;
+  --bs-tertiary-bg: #f3efea;
+  --bs-border-color: #e2ddd7;
+  --bs-primary: #b45000;
+  --bs-primary-rgb: 180, 80, 0;
+  --bs-link-color: #b45000;
+  --bs-link-color-rgb: 180, 80, 0;
+  --bs-link-hover-color: #6c2d0a;
+  --bs-link-hover-color-rgb: 108, 45, 10;
+  --bs-code-color: #6c2d0a;
+  --bs-heading-color: #201914;
+}
+
+[data-bs-theme="dark"] {
+  --bs-body-bg: #130e0b;
+  --bs-body-bg-rgb: 19, 14, 11;
+  --bs-body-color: #f2eee9;
+  --bs-body-color-rgb: 242, 238, 233;
+  --bs-emphasis-color: #f2eee9;
+  --bs-secondary-color: #aba39b;
+  --bs-secondary-bg: #26201c;
+  --bs-tertiary-bg: #1b1612;
+  --bs-border-color: #322c28;
+  --bs-primary: #f2823b;
+  --bs-primary-rgb: 242, 130, 59;
+  --bs-link-color: #f2823b;
+  --bs-link-color-rgb: 242, 130, 59;
+  --bs-link-hover-color: #f6a26c;
+  --bs-link-hover-color-rgb: 246, 162, 108;
+  --bs-code-color: #f6a26c;
+  --bs-heading-color: #f2eee9;
+}
+
+/* The top bar and the sidebars carry the page background instead of Bootstrap's gray. */
+header .navbar,
+.toc-offcanvas,
+.affix {
+  background-color: var(--bs-body-bg);
+}
+
+header .navbar {
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+#logo {
+  width: 32px;
+  height: 32px;
+  margin-right: 0.5rem;
+}
+
+/* The current page in the sidebar and in the navbar, in the brand color. */
+.toc a.active,
+.navbar .nav-link.active {
+  color: var(--bs-link-color);
+  font-weight: 600;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-bg: var(--bs-link-hover-color);
+  --bs-btn-hover-border-color: var(--bs-link-hover-color);
+}

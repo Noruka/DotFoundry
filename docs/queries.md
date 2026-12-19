@@ -67,7 +67,7 @@ chart (`Widgets/SalesByYearChart.Widget.cs`) and the API page (`Pages/CustomerSa
   - `Left`: all rows of the previous one; this one's columns are empty if there is no match (they must be nullable,
     except the `Sum` and `Count` totals, which give 0).
   - `Cross`: each row with each row, without `On`.
-- `item.Where(x => x.Field, "filter")`: a fixed filter with the [filter syntax](extensions.md) (`"No"`,
+- `item.Where(x => x.Field, "filter")`: a fixed filter with the [filter syntax](sdk/lists.md#filters) (`"No"`,
   `"Open|Pending"`, `"-CM..CM"`, `"<>''"`), applied to that table before joining it.
 - Up to 8 tables per query. Only tables stored in PostgreSQL from the extension itself or from those it depends on: no
   virtual tables, no table extensions, no other queries.

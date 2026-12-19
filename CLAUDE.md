@@ -100,7 +100,7 @@ contradicts one, say so explicitly.
   id is a schema). In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs .NET 10 and starts a local
   PostgreSQL.
 - Extension projects (the template, the samples) keep one object per file in a folder per object type with the type in
-  the file name (`Tables/Customer.Table.cs`, `Pages/CustomerCard.Page.cs`); the table is in `docs/extensions.md`,
+  the file name (`Tables/Customer.Table.cs`, `Pages/CustomerCard.Page.cs`); the table is in `docs/sdk/create-extension.md`,
   "Project structure".
 - The sample extensions live here only as a test copy in `tests/Fixtures/` (project references, not published); a change
   to a sample goes there in the pull request and to the DotFoundry-samples repository when the version is released.

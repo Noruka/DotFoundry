@@ -5,7 +5,7 @@
 Esta guía es para quien **consume** una página API: una integración, una herramienta de BI, un script u otra aplicación
 que lee y escribe los datos de un entorno por HTTP. Va paso a paso, desde conseguir un token hasta los webhooks, con
 ejemplos para copiar. Cómo **publica** una extensión una página API (`ApiPage<T>`, `[ApiPage]`, `Build`,
-`[ServiceEnabled]`) está en [Páginas API (OData v4)](extensions.md#páginas-api-odata-v4).
+`[ServiceEnabled]`) está en [Páginas API (OData v4)](sdk/api-pages.md).
 
 Los ejemplos usan la API `accounts`, `contacts` y `opportunities` de la muestra Northwind CRM
 (`tests/Fixtures/Northwind.Crm/Pages/*Api.Page.cs`), publicada en `northwind/crm/v1.0`, y una instancia en
@@ -389,7 +389,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 - Un parámetro que la acción no tiene es un 400 (`'reason' is not a parameter of DotFoundry.markLost.`).
 
 **Acciones que devuelven un valor.** Una acción que abre una dirección en la aplicación (`context.Hyperlink(url)`, como
-el enlace de una [página incrustada](extensions.md#páginas-incrustadas)) responde **200** con esa dirección en lugar
+el enlace de una [página incrustada](sdk/public-embedded-pages.md#páginas-incrustadas)) responde **200** con esa dirección en lugar
 de 204:
 
 ```bash
@@ -671,7 +671,7 @@ En una integración real, registra el `HttpClient` con `IHttpClientFactory`, gua
 
 ## Ver también
 
-- [Páginas API (OData v4)](extensions.md#páginas-api-odata-v4): cómo publica una extensión una página API, sus campos,
+- [Páginas API (OData v4)](sdk/api-pages.md): cómo publica una extensión una página API, sus campos,
   partes y acciones.
 - [Consultas](queries.md): una consulta publicada como página API es de solo lectura (solo `GET`).
 - [Seguridad](security.md#clientes-de-la-api): clientes de la API, tokens y permisos.

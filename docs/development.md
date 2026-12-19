@@ -92,7 +92,7 @@ The full rules are in [`CLAUDE.md`](../CLAUDE.md). The main ones:
 - UI only with Blazor Blueprint components ([ui.md](ui.md#interface-rules)).
 - Every package with its version in `Directory.Packages.props`. After updating Blazor Blueprint, `IconTests` fails if its
   Lucide icons changed and writes the new `Icon.g.cs` next to the test assembly: copy it to `src/DotFoundry.Sdk/Pages/`
-  (a removed icon is a breaking change for extensions; see [Icons](extensions.md#icons)).
+  (a removed icon is a breaking change for extensions; see [Icons](sdk/icons-personalization.md#icons)).
 - A new error code goes in `MetadataErrorCodes`, in the analyzer if it applies, and in [errors.md](errors.md).
 
 ## Workflow
@@ -248,7 +248,7 @@ Which document each change touches:
 
 | Change | Document |
 | --- | --- |
-| New attribute, base class, builder or contract in `DotFoundry.Sdk` | [extensions.md](extensions.md) (guide with example) and, if it is a control or layout, [components.md](components.md) |
+| New attribute, base class, builder or contract in `DotFoundry.Sdk` | The page of its feature in `docs/sdk/` (guide with example; a new feature gets its own page, linked from [sdk-overview.md](sdk-overview.md) and both `toc.yml`) and, if it is a control or layout, [components.md](components.md) |
 | New project, dependency between projects or startup step | [architecture.md](architecture.md) |
 | Metadata compiler, `TableService`, queries, actions, events, jobs, queues, extension installation, replaceable services | [runtime.md](runtime.md) |
 | System columns, system tables, synchronizer rules, physical names, keys | [data.md](data.md) |
@@ -264,7 +264,7 @@ Which document each change touches:
 | New UI texts or user messages (with their translation in `Translations/*.es.json`), languages or regions | [languages.md](languages.md) |
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |
 | Declarative queries: SDK, translation to SQL, drill-down | [queries.md](queries.md) |
-| How API pages answer a client: addresses, query options, writes, actions, `$batch`, webhooks, status codes | [api.md](api.md) and the API section of [extensions.md](extensions.md) |
+| How API pages answer a client: addresses, query options, writes, actions, `$batch`, webhooks, status codes | [api.md](api.md) and [sdk/api-pages.md](sdk/api-pages.md) |
 | Outgoing email: mailboxes, connectors, outbox, `IEmail` | [email.md](email.md) |
 | File stores, `FileStoreHandler`, file migrations, the private network allow-list | [file-storage.md](file-storage.md) |
 | Job queue: entries, scheduling, dispatcher, log, `IJobQueue` | [job-queue.md](job-queue.md) |
@@ -301,6 +301,9 @@ The documentation is also published as a website (2026-12-16) at <https://noruka
   (`src/DotFoundry.Testing/bin/Release/net10.0`).
 - The home page and the navigation bar are in `docs/site/` (`index.md`, `toc.yml`, `api/index.md`); the configuration is
   `docfx.json` at the root and the tool version is pinned in `.config/dotnet-tools.json`.
+- **Look**: DocFX's `modern` template plus `docs/site/template/public/main.css`, which gives the site the Ember theme
+  (the colors of `src/DotFoundry.UI/wwwroot/css/theme.css` converted to sRGB, light and dark) and the Inter font; the logo
+  and favicon are the app's `src/DotFoundry.UI/wwwroot/favicon/favicon.svg`. A change to the theme colors updates that file too.
 
 To preview it locally:
 
@@ -310,7 +313,7 @@ dotnet tool restore
 dotnet docfx docfx.json --serve          # http://localhost:8080; add --warningsAsErrors to check links like CI
 ```
 
-Links between pages stay relative (`extensions.md#create-an-extension`), as on GitHub; the build resolves them and
+Links between pages stay relative (`sdk/tables.md#declare-a-table`), as on GitHub; the build resolves them and
 fails on a missing page or anchor. A new page in `docs/` goes in both `toc.yml` files as well as both indexes.
 `.github/workflows/docs.yml` publishes the site on every push to `master`; it needs **Settings → Pages → Source: GitHub
 Actions** in the repository, set once.

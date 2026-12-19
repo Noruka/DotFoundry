@@ -92,7 +92,7 @@ Las reglas completas están en [`CLAUDE.md`](../../CLAUDE.md). Las principales:
 - UI solo con componentes de Blazor Blueprint ([ui.md](ui.md#reglas-de-la-interfaz)).
 - Cada paquete con su versión en `Directory.Packages.props`. Al actualizar Blazor Blueprint, `IconTests` falla si sus
   iconos de Lucide cambiaron y deja el nuevo `Icon.g.cs` junto al ensamblado de pruebas: se copia a
-  `src/DotFoundry.Sdk/Pages/` (un icono que desaparece rompe extensiones; ver [Iconos](extensions.md#iconos)).
+  `src/DotFoundry.Sdk/Pages/` (un icono que desaparece rompe extensiones; ver [Iconos](sdk/icons-personalization.md#iconos)).
 - Un código de error nuevo va en `MetadataErrorCodes`, en el analizador si aplica y en [errors.md](errors.md).
 
 ## Flujo de trabajo
@@ -250,7 +250,7 @@ Qué documento toca cada cambio:
 
 | Cambio | Documento |
 | --- | --- |
-| Atributo, clase base, builder o contrato nuevo en `DotFoundry.Sdk` | [extensions.md](extensions.md) (guía con ejemplo) y, si es un control o layout, [components.md](components.md) |
+| Atributo, clase base, builder o contrato nuevo en `DotFoundry.Sdk` | La página de su funcionalidad en `docs/sdk/` (guía con ejemplo; una funcionalidad nueva tiene su propia página, enlazada desde [sdk-overview.md](sdk-overview.md) y los dos `toc.yml`) y, si es un control o layout, [components.md](components.md) |
 | Proyecto nuevo, dependencia entre proyectos o paso de arranque | [architecture.md](architecture.md) |
 | Compilador de metadatos, `TableService`, consultas, acciones, eventos, jobs, colas, instalación de extensiones, servicios sustituibles | [runtime.md](runtime.md) |
 | Columnas de sistema, tablas de sistema, reglas del sincronizador, nombres físicos, claves | [data.md](data.md) |
@@ -266,7 +266,7 @@ Qué documento toca cada cambio:
 | Textos nuevos de la interfaz o mensajes al usuario (con su traducción en `Translations/*.es.json`), idiomas o regiones | [languages.md](languages.md) |
 | Informes: SDK, motores PDF y Excel, petición, bandeja | [reports.md](reports.md) |
 | Consultas declarativas: SDK, traducción a SQL, drill-down | [queries.md](queries.md) |
-| Cómo responden las páginas API a un cliente: direcciones, opciones de consulta, escrituras, acciones, `$batch`, webhooks, códigos de estado | [api.md](api.md) y el apartado de API de [extensions.md](extensions.md) |
+| Cómo responden las páginas API a un cliente: direcciones, opciones de consulta, escrituras, acciones, `$batch`, webhooks, códigos de estado | [api.md](api.md) y [sdk/api-pages.md](sdk/api-pages.md) |
 | Correo saliente: buzones, conectores, bandeja, `IEmail` | [email.md](email.md) |
 | Almacenes de ficheros, `FileStoreHandler`, migraciones de ficheros, lista blanca de red privada | [file-storage.md](file-storage.md) |
 | Cola de trabajos: entradas, programación, despachador, registro, `IJobQueue` | [job-queue.md](job-queue.md) |
@@ -305,6 +305,10 @@ página:
   ensamblados compilados (`src/DotFoundry.Testing/bin/Release/net10.0`).
 - La portada y la barra de navegación están en `docs/site/` (`index.md`, `toc.yml`, `api/index.md`); la configuración es
   `docfx.json` en la raíz y la versión de la herramienta está fijada en `.config/dotnet-tools.json`.
+- **Aspecto**: la plantilla `modern` de DocFX más `docs/site/template/public/main.css`, que da al sitio el tema Ember (los
+  colores de `src/DotFoundry.UI/wwwroot/css/theme.css` pasados a sRGB, claro y oscuro) y la fuente Inter; el logo y el
+  favicon son el `src/DotFoundry.UI/wwwroot/favicon/favicon.svg` de la aplicación. Un cambio en los colores del tema
+  actualiza también ese archivo.
 
 Para verlo en local:
 
@@ -314,7 +318,7 @@ dotnet tool restore
 dotnet docfx docfx.json --serve          # http://localhost:8080; con --warningsAsErrors comprueba los enlaces como CI
 ```
 
-Los enlaces entre páginas siguen siendo relativos (`extensions.md#crear-una-extensión`), como en GitHub; la generación
+Los enlaces entre páginas siguen siendo relativos (`sdk/tables.md#declarar-una-tabla`), como en GitHub; la generación
 los resuelve y falla si falta una página o un ancla. Una página nueva en `docs/` va en los dos `toc.yml` además de en los
 dos índices. `.github/workflows/docs.yml` publica el sitio en cada push a `master`; necesita **Settings → Pages → Source:
 GitHub Actions** en el repositorio, una sola vez.

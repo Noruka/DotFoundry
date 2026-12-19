@@ -5,7 +5,7 @@
 This guide is for whoever **consumes** an API page: an integration, a BI tool, a script or another application that
 reads and writes an environment's data over HTTP. It goes step by step, from getting a token to webhooks, with examples
 you can copy. How an extension **publishes** an API page (`ApiPage<T>`, `[ApiPage]`, `Build`, `[ServiceEnabled]`) is in
-[API pages (OData v4)](extensions.md#api-pages-odata-v4).
+[API pages (OData v4)](sdk/api-pages.md).
 
 The examples use the `accounts`, `contacts` and `opportunities` API of the Northwind CRM sample
 (`tests/Fixtures/Northwind.Crm/Pages/*Api.Page.cs`), published at `northwind/crm/v1.0`, and an instance at
@@ -385,7 +385,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 - A parameter the action does not have is a 400 (`'reason' is not a parameter of DotFoundry.markLost.`).
 
 **Actions that return a value.** An action that opens an address in the app (`context.Hyperlink(url)`, such as the
-link of an [embedded page](extensions.md#embedded-pages)) answers **200** with that address instead of 204:
+link of an [embedded page](sdk/public-embedded-pages.md#embedded-pages)) answers **200** with that address instead of 204:
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
@@ -665,7 +665,7 @@ In a real integration, register the `HttpClient` with `IHttpClientFactory`, cach
 
 ## See also
 
-- [API pages (OData v4)](extensions.md#api-pages-odata-v4): how an extension publishes an API page, its fields, parts
+- [API pages (OData v4)](sdk/api-pages.md): how an extension publishes an API page, its fields, parts
   and actions.
 - [Queries](queries.md): a query published as an API page is read-only (`GET` only).
 - [Security](security.md#api-clients): API clients, tokens and permissions.

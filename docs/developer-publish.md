@@ -9,7 +9,7 @@ account; there is no token to create or copy by hand.
 
 It only reaches **sandbox** environments of an instance, the local one or any other, and it needs a platform
 administrator (super administrator), the only users who install code (see [Security](security.md)). Production keeps
-the usual cycle: upload on the Extensions page and install ([Installing a package](extensions.md#installing-a-package)).
+the usual cycle: upload on the Extensions page and install ([Installing a package](sdk/install-upgrade.md#installing-a-package)).
 
 ## The project: `dotfoundry.json`
 
@@ -42,7 +42,7 @@ dotnet dotfoundry publish --debug            # then open a live debug session
 In the extension's folder, the command:
 
 1. Packs the project in `Debug` (`dotnet pack`, into `obj/dotfoundry/publish`); a build error stops it.
-2. Checks the built assembly like [`dotnet dotfoundry check`](extensions.md#create-an-extension): model errors and APIs an
+2. Checks the built assembly like [`dotnet dotfoundry check`](sdk/create-extension.md): model errors and APIs an
    extension may not use stop it before anything reaches the instance (`DF0523`).
 3. Signs in if it has no token for that sandbox (below).
 4. Uploads the package to `/{organization}/{environment}/_dev/packages`. Earlier publishes of the same extension that are

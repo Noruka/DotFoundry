@@ -47,7 +47,7 @@ Para escribir tus propias extensiones: `dotnet tool install --global DotFoundry.
 
 Cada versión publica también la imagen del host web en `ghcr.io/noruka/dotfoundry` (`:<versión>` y `:latest`), así que el
 servidor no tiene que compilarla. Añade `deploy/docker-compose.image.yml` después de los otros compose y elige la versión en
-`.env` con `DOTFOUNDRY_VERSION=0.4.0` (sin ella, `latest`, la última versión estable):
+`.env` con `DOTFOUNDRY_VERSION=0.4.1` (sin ella, `latest`, la última versión estable):
 
 ```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml -f deploy/docker-compose.image.yml up -d
@@ -56,7 +56,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml -f deplo
 Los ficheros compose siguen haciendo falta, así que clona el repositorio (o descárgalos de la etiqueta de esa versión). En
 producción fija una versión: la instancia solo cambia de versión cuando cambias `DOTFOUNDRY_VERSION`. `DOTFOUNDRY_IMAGE`
 apunta a otro registro con la misma imagen, como una copia en Docker Hub. La imagen la compila el workflow de publicación y
-su procedencia va firmada: `gh attestation verify oci://ghcr.io/noruka/dotfoundry:0.4.0 --repo Noruka/DotFoundry`.
+su procedencia va firmada: `gh attestation verify oci://ghcr.io/noruka/dotfoundry:0.4.1 --repo Noruka/DotFoundry`.
 
 ## Con otro proxy (nginx, Traefik, el de tu proveedor)
 

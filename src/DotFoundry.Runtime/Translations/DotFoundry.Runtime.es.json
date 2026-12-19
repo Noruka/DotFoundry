@@ -1151,5 +1151,15 @@
   "{0} is not a valid value for {1}. ({2})": "{0} no es un valor válido para {1}. ({2})",
   "{0} is not an IP address.": "{0} no es una dirección IP.",
   "{0}: {1} of {2} files moved, {3} failed": "{0}: {1} de {2} ficheros movidos, {3} con error",
-  "{0} is already in the list.": "{0} ya está en la lista."
+  "{0} is already in the list.": "{0} ya está en la lista.",
+  "Developer Token": "Token de desarrollo",
+  "Developer tokens": "Tokens de desarrollo",
+  "Extensions are only published from the command line to sandbox environments; {0} is not one. ({1})": "Desde la línea de órdenes solo se publican extensiones en entornos sandbox; {0} no lo es. ({1})",
+  "Last used": "Último uso",
+  "Only platform administrators publish extensions: an extension is code that runs with the rights of the platform.": "Solo los administradores de la plataforma publican extensiones: una extensión es código que se ejecuta con los permisos de la plataforma.",
+  "Starts with": "Empieza por",
+  "The environment '{0}' does not exist.": "El entorno «{0}» no existe.",
+  "Token Hash": "Hash del token",
+  "The command line must listen on a loopback address (http://127.0.0.1).": "La línea de comandos debe escuchar en una dirección local (http://127.0.0.1).",
+  "The request has no valid PKCE challenge.": "La petición no tiene un desafío PKCE válido."
 }

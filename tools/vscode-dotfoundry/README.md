@@ -57,10 +57,30 @@ can only be read.
 
 3. Set breakpoints, start debugging and reproduce the problem in the browser, the API or the job.
 
+## Publish and debug with F5
+
+A project made by `dotnet dotfoundry new` already has `.vscode/launch.json` and `.vscode/tasks.json`: F5 runs
+`dotnet dotfoundry publish --debug`, which installs the extension in the sandbox of `dotfoundry.json`, opens a live
+session and writes `obj/dotfoundry/debug-session.json`, and attaches with:
+
+```json
+{
+  "type": "dotfoundry",
+  "request": "attach",
+  "name": "DotFoundry: publish and debug in the sandbox",
+  "preLaunchTask": "dotfoundry: publish and debug",
+  "sessionFile": "${workspaceFolder}/obj/dotfoundry/debug-session.json",
+  "sourceRoot": "${workspaceFolder}"
+}
+```
+
+The browser tab that opens stops at your breakpoints. See "Publishing to a sandbox from the editor" in the DotFoundry
+documentation.
+
 ## Install from source
 
 ```bash
 npm install -g @vscode/vsce
 vsce package
-code --install-extension dotfoundry-debug-0.1.0.vsix
+code --install-extension dotfoundry-debug-0.2.0.vsix
 ```

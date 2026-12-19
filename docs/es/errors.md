@@ -163,7 +163,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0490`–`DF0499` | Tablas de metadatos (16/12/2026): errores en tiempo de ejecución, abajo; `DF0491`–`DF0499` libres |
 | `DF0500`–`DF0509` | Libre |
 | `DF0510`–`DF0519` | Almacenes de ficheros (2026-12-16): almacenes de extensiones, migraciones y lista blanca de red privada; ver abajo |
-| `DF0520`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
+| `DF0530`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -538,6 +539,20 @@ para `DF0515`; ver [Almacenamiento de ficheros](file-storage.md).
 | `DF0515` | `InvalidFileStore` | Compilador: un `FileStoreHandler<TSettings>` cuyo tipo de ajustes no tiene constructor público sin parámetros o tiene una propiedad que no es `string`, `bool`, `int`, `long` o `decimal` |
 | `DF0516` | `InvalidPrivateAddress` | Una entrada de la lista blanca de red privada que no es una dirección IP, un rango CIDR ni un nombre de host, o que incluye direcciones de loopback o de enlace local |
 | `DF0517` | `NotHere` | Copiar un entorno cuyos ficheros están en un almacén de extensión que solo funciona donde está cargado el entorno |
+
+## Publicación de desarrollo (`DF0520`–`DF0529`)
+
+`DF0520` y `DF0521` son de la instancia (`DeveloperPublishErrors`, `src/DotFoundry.Runtime/Extensions/Development`);
+`DF0522`–`DF0524` son errores de `dotnet dotfoundry` (`CliErrors`), que salen como `error DF0522: …` con código de salida
+1. Ver [Publicar en un sandbox desde el editor](developer-publish.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0520` | `NotSandbox` | Publicar desde la línea de comandos, su pantalla de aprobación o un token de desarrollo para un entorno que no es un sandbox |
+| `DF0521` | `TokenRejected` | Un token de desarrollo desconocido, caducado, revocado, de otro entorno, o cuyo propietario está bloqueado o ya no es administrador de la plataforma; o un código del inicio de sesión en el navegador desconocido, caducado, ya usado o que no corresponde a su verificador PKCE |
+| `DF0522` | `PublishFailed` | `dotnet dotfoundry publish`: sin destino, un `dotfoundry.json` incorrecto, `dotnet pack` ha fallado, la instancia no responde o lo rechaza, o no se ha permitido publicar en el navegador |
+| `DF0523` | `PackageRejected` | `dotnet dotfoundry publish`: la comprobación ha encontrado errores (no se sube nada), o el sandbox no ha instalado el paquete (errores de validación, instalación fallida o bibliotecas pendientes de consentimiento) |
+| `DF0524` | `InvalidTarget` | `dotnet dotfoundry new`: `--dev-url` no es una dirección http(s) o `--dev-environment` no es `organización/entorno` |
 
 ## Añadir un código
 

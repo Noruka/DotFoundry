@@ -35,6 +35,8 @@ public static class TemplateRunner
                 "--extensionVersion", options.Version!,
                 "--description", options.Description!,
                 "--dotfoundryVersion", options.DotFoundryVersion!,
+                "--devUrl", options.DevUrl!,
+                "--devEnvironment", options.DevEnvironment!,
                 "--sample", options.Sample!.Value ? "true" : "false",
                 "--tests", options.Tests!.Value ? "true" : "false",
             ], cancellationToken);

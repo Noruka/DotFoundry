@@ -506,6 +506,8 @@ dotnet dotfoundry new                                             # asks for eve
 | Test project | `--tests [true\|false]`, `--no-tests` | Yes | `<Name>.Tests` with the [test kit](extension-testing.md) |
 | Folder | `-o`, `--output` | `./<Name>` | It cannot exist with content (`DF0343`) |
 | Source of the DotFoundry packages | `--source` | Empty (nuget.org) | An existing folder or an http(s) address (`DF0345`): writes a `nuget.config` that adds it |
+| Instance to publish to while developing | `--dev-url` | `https://localhost:7501` | An http(s) address (`DF0524`); the `local` target of `dotfoundry.json` |
+| Sandbox to publish to | `--dev-environment` | `default/sandbox` | `organization/environment` (`DF0524`); see [Publishing to a sandbox](developer-publish.md) |
 | — | `--dotfoundry-version` | The tool's version | Version of `DotFoundry.Sdk` and `DotFoundry.Testing` that are referenced |
 
 What comes on the command line is not asked and, if it is wrong, is an error (`error DF0342: …`, exit code 1; 2 if
@@ -549,6 +551,11 @@ takes a folder, a `.csproj` or an already built `.dll` (`dotnet dotfoundry check
 and check another configuration (default `Debug`) and `--no-build` to check the last build. `DF0348` means that it found
 no project, the build failed, or the DLL is not an extension. It is useful in the extension's build process before
 uploading the package.
+
+**Publishing to a sandbox in one step.** The project also has a `dotfoundry.json` with the sandbox it is published to
+and the VS Code tasks for it: `dotnet dotfoundry publish` checks, packs, uploads and installs it (signing in through the
+browser the first time), and F5 does the same and attaches the debugger. See
+[Publishing to a sandbox from the editor](developer-publish.md).
 
 The wizard is tested in `CliTests`: the arguments, the rules, the questions with typed answers and the extension created
 end to end with the repository's template (`--template`, an internal option for that).

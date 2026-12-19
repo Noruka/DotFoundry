@@ -464,6 +464,10 @@ En la instancia:
 3. Pulsa **Instalar**. Se crean las tablas y las páginas aparecen en `Ctrl+K` sin reiniciar la instancia.
 4. Busca **Equipment** con `Ctrl+K`, crea algunos equipos, abre después **Rentals** y alquila uno.
 
+Mientras desarrollas, `dotnet dotfoundry publish` hace todo esto en un paso contra un sandbox (el `dotfoundry.json` del
+proyecto dice cuál), y F5 en VS Code lo hace y conecta el depurador: ver
+[Publicar en un sandbox desde el editor](developer-publish.md).
+
 Solo los administradores de la plataforma pueden subir, instalar o desinstalar extensiones. Una instancia también puede
 instalar extensiones desde nuget.org o un feed NuGet privado con las [galerías de extensiones](galleries.md); la plantilla
 ya etiqueta el paquete con `dotfoundry-extension` para que la galería lo encuentre. El ciclo completo está en

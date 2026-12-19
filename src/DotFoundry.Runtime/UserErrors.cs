@@ -14,6 +14,16 @@ public sealed class ConcurrentChangeException(string message, Exception inner) :
 }
 
 /// <summary>
+/// A transient database failure (<c>DF0530</c>): a lock that was not released in time, a deadlock, a serialization failure
+/// or a timeout. Nothing was saved and the same request may succeed if retried; the API returns it as 503 with
+/// <c>Retry-After</c>, and the job queue retries the run.
+/// </summary>
+public sealed class TransientDataException(string message, Exception inner) : PlatformException(message)
+{
+    public Exception Cause { get; } = inner;
+}
+
+/// <summary>
 /// An unforeseen error in extension or platform code (<c>DF0381</c>): the user sees a message with
 /// <see cref="ErrorId"/> and the details are logged under that id. The API returns it as 500.
 /// </summary>
@@ -63,6 +73,8 @@ public static class UserErrors
             };
             var id = ErrorId();
             logger.LogWarning(exception, "Database error {ErrorId} in {What}: {SqlState} {Constraint}.", id, what, postgres.SqlState, postgres.ConstraintName);
+            if (TransientErrors.IsTransient(postgres))
+                return new TransientDataException(message + $" ({ResilienceErrors.Transient} · {id})", exception);
             return new PlatformException((message ?? T("The database rejected the change.")) + $" ({HardeningErrors.DatabaseError} · {id})");
         }
         var errorId = ErrorId();
@@ -77,16 +89,38 @@ public static class UserErrors
     /// </summary>
     public static PlatformException? Locked(Exception exception, Metadata.TableMetadata table)
         => Postgres(exception) is { SqlState: PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected }
-            ? new PlatformException(T("We can't save your changes right now, because a record in table '{0}' is being updated in a transaction done by another session.", table.Caption))
+            ? new TransientDataException(T("We can't save your changes right now, because a record in table '{0}' is being updated in a transaction done by another session.", table.Caption)
+                + $" ({ResilienceErrors.Transient})", exception)
             : null;
 
     /// <summary>A short id for finding the error in the log.</summary>
     public static string ErrorId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
 
-    private static PostgresException? Postgres(Exception exception)
+    internal static PostgresException? Postgres(Exception exception)
     {
         for (var current = exception; current is not null; current = current.InnerException)
             if (current is PostgresException postgres) return postgres;
         return null;
     }
+}
+
+/// <summary>Which database failures are transient: the same work may succeed if it is run again from the start.</summary>
+public static class TransientErrors
+{
+    /// <summary>
+    /// Whether the exception (or one it wraps) is a lock timeout, a deadlock, a serialization failure or a statement
+    /// timeout, or a <see cref="TransientDataException"/>.
+    /// </summary>
+    public static bool IsTransient(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is TransientDataException) return true;
+            if (current is PostgresException postgres) return IsTransient(postgres);
+        }
+        return false;
+    }
+
+    private static bool IsTransient(PostgresException postgres) => postgres.SqlState is PostgresErrorCodes.LockNotAvailable
+        or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.QueryCanceled;
 }

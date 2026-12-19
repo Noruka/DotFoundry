@@ -164,7 +164,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0500`–`DF0509` | Libre |
 | `DF0510`–`DF0519` | Almacenes de ficheros (2026-12-16): almacenes de extensiones, migraciones y lista blanca de red privada; ver abajo |
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
-| `DF0530`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
+| `DF0540`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -556,6 +557,19 @@ para `DF0515`; ver [Almacenamiento de ficheros](file-storage.md).
 | `DF0522` | `PublishFailed` | `dotnet dotfoundry publish`: sin destino, un `dotfoundry.json` incorrecto, `dotnet pack` ha fallado, la instancia no responde o lo rechaza, o no se ha permitido publicar en el navegador |
 | `DF0523` | `PackageRejected` | `dotnet dotfoundry publish`: la comprobación ha encontrado errores (no se sube nada), o el sandbox no ha instalado el paquete (errores de validación, instalación fallida o bibliotecas pendientes de consentimiento) |
 | `DF0524` | `InvalidTarget` | `dotnet dotfoundry new`: `--dev-url` no es una dirección http(s) o `--dev-environment` no es `organización/entorno` |
+
+## Resiliencia transaccional (`DF0530`–`DF0539`)
+
+Códigos de ejecución (`ResilienceErrors`, `src/DotFoundry.Runtime`). Ver [la API](sdk/api-pages.md#base-de-datos-ocupada-y-peticiones-repetidas)
+y [la cola de trabajos](job-queue.md#intentos-tiempo-máximo-y-categorías).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0530` | `Transient` | Un bloqueo de otra sesión que dura más que el límite de espera, un interbloqueo, un fallo de serialización o un tiempo máximo de sentencia: no se guardó nada y el mismo trabajo puede salir bien si se repite. La API responde 503 con `Retry-After` |
+| `DF0531` | `JobRetried` | En el log del servidor: la ejecución de un job tuvo un fallo transitorio antes de confirmar nada y se repite sin gastar un intento |
+| `DF0532` | `IdempotencyMismatch` | Una `Idempotency-Key` enviada otra vez con otro método, dirección o cuerpo (422) |
+| `DF0533` | `IdempotencyTooLarge` | Una `Idempotency-Key` repetida cuya primera respuesta pasaba de 1 MB y no se guardó (409): la petición se hizo; el resultado se lee con `GET` |
+| `DF0534` | `IdempotencyInvalid` | Una `Idempotency-Key` vacía, de más de 255 caracteres o que no es ASCII imprimible (400) |
 
 ## Añadir un código
 

@@ -61,6 +61,10 @@ On the card, the *Recurrence* group:
 - **Maximum Attempts** (1 by default: no retries) and **Rerun Delay (sec.)**: a failed attempt goes back to the queue
   after that many seconds while attempts remain; the last one leaves the entry in *Error* with the message in *Last Error*.
   A recurring entry that finishes successfully resets its attempts and is scheduled for the next time.
+- **Transient failures**: a run that fails on a lock held by another session, a deadlock or a serialization failure, and
+  had not committed anything, runs again from the start after 1 second and then after 5 (`TransientRetries`, 2). These
+  repeats happen inside the same attempt: they do not use one of the entry's attempts, and the log shows a single line.
+  The server log records each one with `DF0531`. A run that already called `CommitAsync` is not repeated.
 - **Timeout (min.)** (60 by default; 0 for no limit): after that time the run is canceled, rolled back and counts as
   failed (`DF0386`).
 - **Category**: two entries in the same category never run at the same time (for example, two postings of the same
@@ -88,6 +92,7 @@ Section `DotFoundry:JobQueue` (variables `DotFoundry__JobQueue__*`):
 | `BatchSize` | `50` | Maximum entries it takes in each pass per environment |
 | `LogRetentionDays` | `30` | Days the log is kept (recurring job `dotfoundry:job-queue-log-retention`, 2:00 UTC) |
 | `StuckGrace` | `00:05:00` | Margin over the timeout before an in-process entry is considered crashed |
+| `TransientRetries` | `2` | Times a run is repeated after a transient database failure (1 s, then 5 s); 0 turns it off |
 
 ## For extension developers
 

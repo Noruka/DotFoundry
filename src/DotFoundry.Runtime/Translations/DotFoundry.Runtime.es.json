@@ -1161,5 +1161,14 @@
   "The environment '{0}' does not exist.": "El entorno «{0}» no existe.",
   "Token Hash": "Hash del token",
   "The command line must listen on a loopback address (http://127.0.0.1).": "La línea de comandos debe escuchar en una dirección local (http://127.0.0.1).",
-  "The request has no valid PKCE challenge.": "La petición no tiene un desafío PKCE válido."
+  "The request has no valid PKCE challenge.": "La petición no tiene un desafío PKCE válido.",
+  "API Idempotency Key": "Clave de idempotencia de la API",
+  "Idempotency Key": "Clave de idempotencia",
+  "Request Hash": "Hash de la petición",
+  "Response Status": "Estado de la respuesta",
+  "Location": "Ubicación",
+  "ETag": "ETag",
+  "Response Body": "Cuerpo de la respuesta",
+  "Too Large": "Demasiado grande",
+  "Created At": "Creado el"
 }

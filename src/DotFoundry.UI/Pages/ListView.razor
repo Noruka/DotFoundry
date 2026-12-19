@@ -1197,9 +1197,10 @@ else
     }
 
     /// <summary>
-    /// Writes a row changed inline with the database's current version: if someone changed it since the list was
-    /// loaded, it is rejected. Then it is re-read to continue with its database values (system stamps, calculated
-    /// fields).
+    /// Writes a row changed inline as the list read it: the row is read again with its version, must still have the
+    /// <c>SystemModifiedAt</c> the list loaded, and is saved with that version, so a change by someone else before or
+    /// after this check is rejected with the standard error (<c>DF0382</c>). Then it is re-read to continue with its
+    /// database values (system stamps, calculated fields).
     /// </summary>
     private async Task<bool> ModifyRowAsync(TableEntity row)
     {
@@ -1210,9 +1211,16 @@ else
             if (current is null)
                 throw new PlatformException(T("The row no longer exists."));
             if (current.Entity.SystemModifiedAt != row.SystemModifiedAt)
-                throw new PlatformException(T("Someone else changed this row after the list was loaded. Refresh to see the current values."));
+                throw TableService.ChangedSinceRead();
             var draft = row.Clone();
-            await Tables.SaveAsync(Page, draft, current.Version);
+            try
+            {
+                await Tables.SaveAsync(Page, draft, current.Version);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                throw TableService.ChangedSinceRead(ex);
+            }
             if (!Page.Table.IsVirtual && await Tables.FindAsync(Page.Table, row.SystemId) is { } saved)
                 foreach (var field in Page.Table.AllFields)
                     field.SetValue(row, field.GetValue(saved.Entity));
@@ -1770,7 +1778,7 @@ else
         {
             var deleted = _allMatching
                 ? await Tables.DeleteAsync(Page.Table, _filters)
-                : await Tables.DeleteAsync(Page.Table, _state.Selection.SelectedItems.Select(e => e.SystemId).ToList());
+                : await Tables.DeleteAsync(Page.Table, _state.Selection.SelectedItems.ToList());
             // Selected new lines do not exist in the database yet: they are simply removed.
             foreach (var line in _lines.Where(l => _state.Selection.SelectedItems.Any(s => s.SystemId == l.SystemId)).ToList())
             {

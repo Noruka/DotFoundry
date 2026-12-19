@@ -23,6 +23,22 @@ public static partial class ExtensionNames
 
     public const string DefaultVersion = "1.0.0";
 
+    /// <summary>The development host's address (its launch settings): where <c>dotnet dotfoundry publish</c> installs by default.</summary>
+    public const string DefaultDevUrl = "https://localhost:7501";
+
+    /// <summary>The sandbox <c>dotnet dotfoundry publish</c> installs into by default: <c>sandbox</c> of the first organization.</summary>
+    public const string DefaultDevEnvironment = "default/sandbox";
+
+    public static string? DevUrlError(string url)
+        => Uri.TryCreate(url.TrimEnd('/'), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? null
+            : Texts.T("'{0}' is not an http(s) address.", url);
+
+    public static string? DevEnvironmentError(string environment)
+        => environment.Trim('/').Split('/') is [{ Length: > 0 }, { Length: > 0 }]
+            ? null
+            : Texts.T("'{0}' is not an environment: use organization/environment, like default/sandbox.", environment);
+
     /// <summary>A project and namespace name: <c>Contoso.Sales</c>.</summary>
     public static string? NameError(string name)
         => NamePattern().IsMatch(name) ? null : Texts.T("'{0}' is not a valid project name: use letters, digits and dots, like Contoso.Sales.", name);

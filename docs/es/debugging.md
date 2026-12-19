@@ -283,7 +283,10 @@ se ven afectados.
 `dotnet dotfoundry debug --dap` también acepta una petición `attach` (`ReplayAdapter.Live.cs`): se conecta a la sesión,
 envía los puntos de interrupción y el filtro de excepciones (*Exceptions in extension code*), muestra cada ejecución en
 marcha como un hilo y cada parada con su pila y sus variables. Retroceder y continuar hacia atrás solo existen al
-reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_DEBUG_TOKEN`.
+reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_DEBUG_TOKEN`. Con `sessionFile`, la dirección, el
+entorno, la sesión y el token salen del archivo que escribe `dotnet dotfoundry publish --debug`
+(`obj/dotfoundry/debug-session.json`), que es lo que usa F5 en un proyecto creado con `dotnet dotfoundry new` (ver
+[Publicar en un sandbox desde el editor](developer-publish.md#f5-en-vs-code)); las demás propiedades lo sustituyen.
 
 ```json
 {

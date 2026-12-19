@@ -114,6 +114,8 @@ public static class SecurityServiceCollectionExtensions
         services.AddAuthentication()
             // NuGet only sends user name and password: the symbol feed takes an M2M client's id and secret that way.
             .AddScheme<AuthenticationSchemeOptions, ClientBasicAuthenticationHandler>(SecurityDefaults.ClientBasicScheme, null)
+            // dotnet dotfoundry publish: a super administrator's developer token for one sandbox.
+            .AddScheme<AuthenticationSchemeOptions, DeveloperTokenAuthenticationHandler>(SecurityDefaults.DeveloperTokenScheme, null)
             // The identity server session: who identified on the sign-in screen.
             .AddCookie(SecurityDefaults.SsoScheme, sso =>
             {
@@ -262,7 +264,12 @@ public static class SecurityServiceCollectionExtensions
                 .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme, SecurityDefaults.ClientBasicScheme)
                 .RequireAuthenticatedUser()
                 .RequireClaim(SecurityDefaults.ClientIdClaim)
-                .AddRequirements(new ActiveApiClientRequirement()));
+                .AddRequirements(new ActiveApiClientRequirement()))
+            .AddPolicy(SecurityDefaults.DeveloperPolicy, policy => policy
+                .AddAuthenticationSchemes(SecurityDefaults.DeveloperTokenScheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(DotFoundry.Runtime.Extensions.Development.DeveloperTokens.TokenClaim)
+                .RequireRole(SecurityDefaults.AdministratorRole));
         services.AddSingleton<ActiveApiClients>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ActiveApiClientHandler>();
         services.AddCascadingAuthenticationState();

@@ -21,10 +21,13 @@ public sealed partial class ReplayAdapter
     /// <summary>Opens the connection to a live sandbox session and sends it the breakpoints set so far.</summary>
     private async Task AttachAsync(JsonNode request, JsonObject arguments)
     {
-        var address = arguments["address"]?.GetValue<string>();
-        var environment = arguments["environment"]?.GetValue<string>()?.Trim('/');
-        var session = arguments["session"]?.GetValue<string>();
-        var token = arguments["token"]?.GetValue<string>() is { Length: > 0 } given ? given : Environment.GetEnvironmentVariable(TokenVariable);
+        // dotnet dotfoundry publish --debug writes the session it opened; what launch.json gives wins.
+        var saved = SessionFile(arguments["sessionFile"]?.GetValue<string>());
+        string? Value(string name) => arguments[name]?.GetValue<string>() is { Length: > 0 } given ? given : saved?[name]?.GetValue<string>();
+        var address = Value("address");
+        var environment = Value("environment")?.Trim('/');
+        var session = Value("session");
+        var token = Value("token") ?? Environment.GetEnvironmentVariable(TokenVariable);
         if (string.IsNullOrWhiteSpace(address) || string.IsNullOrWhiteSpace(environment) || !Guid.TryParse(session, out var id))
             throw new CliException(CliErrors.DebugFailed, Texts.T("Give the instance address, the environment (tenant/environment) and the session id to attach (\"address\", \"environment\" and \"session\" in launch.json)."));
         if (string.IsNullOrWhiteSpace(token))
@@ -38,6 +41,22 @@ public sealed partial class ReplayAdapter
             await _live.SendAsync(new JsonObject { ["type"] = "breakpoints", ["file"] = file, ["lines"] = new JsonArray([.. lines.Select(l => (JsonNode)l)]) });
         await _live.SendAsync(new JsonObject { ["type"] = "exceptions", ["enabled"] = _exceptions });
         _ = ReceiveLiveAsync(_live);
+    }
+
+    private static JsonObject? SessionFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+        if (!File.Exists(path))
+            throw new CliException(CliErrors.DebugFailed, Texts.T("The session file '{0}' does not exist: run dotnet dotfoundry publish --debug first.", path));
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+        }
+        catch (JsonException ex)
+        {
+            throw new CliException(CliErrors.DebugFailed, Texts.T("The session file '{0}' cannot be read: {1}", path, ex.Message));
+        }
     }
 
     /// <summary>A request while attached: breakpoints and stepping go to the environment, the rest reads the stops received.</summary>

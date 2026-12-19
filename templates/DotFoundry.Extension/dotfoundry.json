@@ -1,0 +1,9 @@
+{
+  "defaultTarget": "local",
+  "targets": {
+    "local": {
+      "url": "DEV_URL",
+      "environment": "DEV_ENVIRONMENT"
+    }
+  }
+}

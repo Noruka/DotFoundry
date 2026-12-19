@@ -164,7 +164,8 @@ Each development takes the next free range of ten:
 | `DF0490`–`DF0499` | Metadata tables (2026-12-16): runtime errors, below; `DF0491`–`DF0499` free |
 | `DF0500`–`DF0509` | Free |
 | `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
-| `DF0520`– | Free: the next development that needs codes |
+| `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
+| `DF0530`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -539,6 +540,20 @@ same allow-list, while writing the extension.
 | `DF0515` | `InvalidFileStore` | Compiler: a `FileStoreHandler<TSettings>` whose settings type has no public parameterless constructor or a property that is not `string`, `bool`, `int`, `long` or `decimal` |
 | `DF0516` | `InvalidPrivateAddress` | A private network allow-list entry that is not an IP address, a CIDR range or a host name, or that includes loopback or link-local addresses |
 | `DF0517` | `NotHere` | Copying an environment whose files are in an extension store that only runs where the environment is loaded |
+
+## Developer publish (`DF0520`–`DF0529`)
+
+`DF0520` and `DF0521` are the instance's (`DeveloperPublishErrors`, `src/DotFoundry.Runtime/Extensions/Development`);
+`DF0522`–`DF0524` are `dotnet dotfoundry` errors (`CliErrors`), shown as `error DF0522: …` with exit code 1. See
+[Publishing to a sandbox from the editor](developer-publish.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0520` | `NotSandbox` | Publishing from the command line, its approval screen or a developer token for an environment that is not a sandbox |
+| `DF0521` | `TokenRejected` | A developer token that is unknown, expired, revoked, for another environment, or whose owner is locked or no longer a platform administrator; or a browser sign-in code that is unknown, expired, already used or does not match its PKCE verifier |
+| `DF0522` | `PublishFailed` | `dotnet dotfoundry publish`: no target, a wrong `dotfoundry.json`, `dotnet pack` failed, the instance cannot be reached or refuses, or publishing was not allowed in the browser |
+| `DF0523` | `PackageRejected` | `dotnet dotfoundry publish`: the check found errors (nothing is uploaded), or the sandbox did not install the package (validation errors, failed install, or libraries waiting for consent) |
+| `DF0524` | `InvalidTarget` | `dotnet dotfoundry new`: `--dev-url` is not an http(s) address or `--dev-environment` is not `organization/environment` |
 
 ## Adding a code
 

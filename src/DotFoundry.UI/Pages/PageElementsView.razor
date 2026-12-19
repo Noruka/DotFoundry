@@ -21,6 +21,11 @@
     [Parameter, EditorRequired] public IReadOnlyList<PageElement> Elements { get; set; } = [];
     /// <summary>The page's record: the card's, or the list's selected row (null if none).</summary>
     [Parameter] public TableEntity? Record { get; set; }
+    /// <summary>
+    /// Mount key of the subpages that follow <see cref="Record"/>; by default its SystemId. A card passes its own so that
+    /// inserting a new row, whose source may give it another SystemId, does not remount the subpage in use.
+    /// </summary>
+    [Parameter] public string? RecordKey { get; set; }
     /// <summary>Whether subpages are rendered (a new card has nothing to link them to yet).</summary>
     [Parameter] public bool ShowParts { get; set; } = true;
     /// <summary>The rows selected in the page's ListParts, for subpages with FromPart.</summary>
@@ -165,7 +170,7 @@
             }
             else if (page.Kind == PageKind.ListPart)
             {
-                <ListView @key="@($"{page.Name}:{source.SystemId}")" Page="page" FixedFilters="@PartLinks.Filters(layout.Links, source)" Embedded="true"
+                <ListView @key="@($"{page.Name}:{(layout.FromPart is null && RecordKey is not null ? RecordKey : source.SystemId.ToString())}")" Page="page" FixedFilters="@PartLinks.Filters(layout.Links, source)" Embedded="true"
                           CurrentChanged="@(row => Selections?.Set(layout.ElementName, row))" />
             }
             else

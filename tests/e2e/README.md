@@ -60,8 +60,9 @@ console error or 4xx/5xx response.
   *Second* company with "Copy", waits for it to go from *Copying* to *Active*, opens the copy with its customers and
   deletes it.
 - `company-picker.mjs`: the app bar's company picker follows company changes without a reload, in the tab that makes
-  them and in another tab: a company created, its display name changed and the company deleted; the tab whose company
-  was deleted moves to another one (creates and deletes its own company).
+  them and in another tab: a company created (only when its card is left), its display name changed and the company
+  deleted; the tab whose company was deleted moves to another one and stays on the Companies page, also when it deletes
+  its own company from the card (creates and deletes its own companies).
 - `components.mjs`: declarative Blueprint controls. The customer card in FastTabs (collapsed groups with a summary of
   promoted fields, *Show more*, descriptions and help texts), the new editors (button group, radio, mask, time, tags,
   stars, slider, stepper, multi-select, checkbox, color, rich text, image), styled badges and links in the list, the

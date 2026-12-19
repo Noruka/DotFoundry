@@ -316,7 +316,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         if (!await runner.IsAllowedAsync(Metadata, metadata, cancellationToken))
             throw new DotFoundryTestException(DotFoundryTestErrors.ActionDenied, $"User {_session.User.UserCode} cannot run '{metadata.Caption}' on '{Metadata.Caption}'.");
         var target = await TargetAsync(cancellationToken);
-        var current = IsCard ? (IsNew ? null : Card.Stored) : _selected.Count == 1 && !_allMatching ? _rows.FirstOrDefault(r => _selected.Contains(r.SystemId)) : null;
+        var current = IsCard ? (Card.ActionsWait ? null : IsNew ? Card.Entity : Card.Stored) : _selected.Count == 1 && !_allMatching ? _rows.FirstOrDefault(r => _selected.Contains(r.SystemId)) : null;
         var (visible, enabled) = runner.Availability(metadata, current);
         if (!visible || !enabled || !PageActionRunner.IsEnabled(metadata, target))
             throw new DotFoundryTestException(DotFoundryTestErrors.ActionUnavailable,
@@ -331,6 +331,9 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         }
         if (IsCard && !await Card.SaveBeforeActionAsync(cancellationToken))
             throw new PlatformException(Card.Error ?? $"The {Metadata.Table.Caption.ToLowerInvariant()} could not be saved.");
+        // A row just inserted by the action may have received another SystemId from its source.
+        if (IsCard)
+            target = await TargetAsync(cancellationToken);
         var outcome = await runner.RunAsync(Metadata, metadata, target, cancellationToken, file, values);
         if (IsCard)
             await Card.ReloadAsync(cancellationToken);
@@ -350,7 +353,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         var runner = _session.Services.GetRequiredService<PageActionRunner>();
         var allowed = await runner.IsAllowedAsync(Metadata, metadata, cancellationToken);
         var target = await TargetAsync(cancellationToken);
-        var current = IsCard ? (IsNew ? null : Card.Stored) : _selected.Count == 1 && !_allMatching ? _rows.FirstOrDefault(r => _selected.Contains(r.SystemId)) : null;
+        var current = IsCard ? (Card.ActionsWait ? null : IsNew ? Card.Entity : Card.Stored) : _selected.Count == 1 && !_allMatching ? _rows.FirstOrDefault(r => _selected.Contains(r.SystemId)) : null;
         var (visible, enabled) = runner.Availability(metadata, current);
         return new TestAction(metadata, allowed, visible, enabled && PageActionRunner.IsEnabled(metadata, target));
     }
@@ -358,7 +361,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     private async Task<ActionTarget> TargetAsync(CancellationToken cancellationToken)
     {
         if (IsCard)
-            return IsNew ? ActionTarget.None : ActionTarget.Record(Metadata.Table, Record.SystemId);
+            return Card.ActionsWait ? ActionTarget.None : ActionTarget.Record(Metadata.Table, Record.SystemId);
         if (_allMatching)
             return new ActionTarget(Filters, await _session.Tables.CountAsync(Metadata.Table, Filters, cancellationToken));
         return _selected.Count == 0 ? ActionTarget.None : ActionTarget.Rows(Metadata.Table, _selected);

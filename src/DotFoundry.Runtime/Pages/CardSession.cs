@@ -59,6 +59,12 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
     /// <summary>The key is complete (auto-increment does not count: PostgreSQL assigns it).</summary>
     public bool KeyComplete => Entity is not null && Page.Table.IsKeyComplete(Entity);
 
+    /// <summary>
+    /// Whether the row actions wait for the record: a new row only offers them with DelayedInsert and a complete key, and
+    /// running one inserts the row first (<see cref="SaveBeforeActionAsync"/>).
+    /// </summary>
+    public bool ActionsWait => IsNew && !(Page.DelayedInsert && KeyComplete);
+
     /// <summary>The key fields still to fill in, for notifications.</summary>
     public string MissingKey() => string.Join(", ", Page.Table.KeyToFill.Where(k => k.GetValue(Entity!) is null or "").Select(k => k.Caption));
 
@@ -282,9 +288,14 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         return saved && !IsNew;
     }
 
-    /// <summary>Writes pending changes before an action on the row; if that fails, the action does not run.</summary>
+    /// <summary>
+    /// Writes pending changes before an action on the row; if that fails, the action does not run. A new row with
+    /// DelayedInsert and a complete key is inserted first.
+    /// </summary>
     public Task<bool> SaveBeforeActionAsync(CancellationToken cancellationToken = default)
-        => IsNew ? Task.FromResult(true) : FlushAsync(cancellationToken);
+        => !IsNew ? FlushAsync(cancellationToken)
+            : Page.DelayedInsert && KeyComplete ? EnsureSavedAsync(cancellationToken)
+            : Task.FromResult(true);
 
     /// <summary>Writes the record (Insert or Modify). Errors go to <see cref="Error"/> and <see cref="FieldErrors"/>; true if written.</summary>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)

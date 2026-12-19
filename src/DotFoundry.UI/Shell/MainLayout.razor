@@ -256,7 +256,8 @@
 
     /// <summary>
     /// A company of this environment was created, deleted, renamed or copied (in this tab or any other): the picker
-    /// reloads its list; if the session's company no longer exists, the session moves to the first one left.
+    /// reloads its list; if the session's company no longer exists, the session moves to the first one left and stays
+    /// on the same page.
     /// </summary>
     private void OnCompaniesChanged() => _ = InvokeAsync(async () =>
     {
@@ -271,11 +272,24 @@
         }
         if (Session.CompanyName is { } current && !_companies.Any(c => c.Name == current) && _companies.FirstOrDefault() is { } first)
         {
-            Navigation.NavigateTo(SessionEndpoints.SelectUrl(null, first.Name, EnvironmentAddress.Home(Session.Current)), forceLoad: true);
+            Navigation.NavigateTo(SessionEndpoints.SelectUrl(null, first.Name, EnvironmentAddress.Prefix(Session.Current) + "/" + AddressInAnotherCompany()), forceLoad: true);
             return;
         }
         StateHasChanged();
     });
+
+    /// <summary>
+    /// The current page, relative to the environment, to reopen in another company: a list or page as it is, a record
+    /// as its list (the row belonged to the company that is gone).
+    /// </summary>
+    private string AddressInAnotherCompany()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var path = relative.Split('?', '#')[0];
+        if (PageRoutes.Resolve(Models.Current, path) is not { IsRecord: true } match)
+            return relative;
+        return PageRoutes.ListFor(Models.Current, match.Page) is { } list ? PageRoutes.For(Models.Current, list) : string.Empty;
+    }
 
     private void Reload() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
 

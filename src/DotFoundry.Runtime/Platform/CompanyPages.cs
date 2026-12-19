@@ -35,7 +35,7 @@ public class CompanyList : ListPage<Company>
     public bool IsActive(Company company) => CompanyActions.IsActive(company);
 }
 
-[Page, Caption("Company")]
+[Page(DelayedInsert = true), Caption("Company")]
 public class CompanyCard : CardPage<Company>
 {
     protected override void Build(CardBuilder<Company> card)

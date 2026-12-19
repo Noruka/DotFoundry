@@ -98,7 +98,7 @@ else
                 </ActionGroup>
                 @* Not disabled while saving: the click that follows a field's blur waits for the save (BeforeRun)
                    instead of being lost. *@
-                <PageActions Page="Page" Position="40" Target="@(IsNew ? ActionTarget.None : ActionTarget.Record(Page.Table, _entity.SystemId))" Record="@(IsNew ? null : _stored)" Disabled="@(_errors.Count > 0)"
+                <PageActions Page="Page" Position="40" Target="@(ActionsWait ? ActionTarget.None : ActionTarget.Record(Page.Table, _entity.SystemId))" Record="@(ActionsWait ? null : IsNew ? _entity : _stored)" Disabled="@(_errors.Count > 0)"
                              BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
                 <ActionGroup Name="back" Position="50">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="BackAsync">
@@ -192,7 +192,7 @@ else
            because there is nothing to link them to yet. They receive the card as a cascading value: before a line is
            touched, the header is saved. *@
         <CascadingValue Value="_host" IsFixed="true">
-            <PageElementsView Host="Page" Elements="Page.Layout.Content" Record="_entity" ShowParts="@(!IsNew || (Page.DelayedInsert && KeyComplete))"
+            <PageElementsView Host="Page" Elements="Page.Layout.Content" Record="_entity" ShowParts="@(!IsNew || (Page.DelayedInsert && KeyComplete))" RecordKey="@_partsKey"
                               Selections="_selections" Groups="_groups" PartOrder="_personalization.Parts" GroupRun="GroupRun" />
         </CascadingValue>
 
@@ -238,6 +238,8 @@ else
     [Parameter] public IReadOnlyList<ListFilter>? Defaults { get; set; }
 
     private bool IsNew => _card.IsNew;
+
+    private bool ActionsWait => _card.ActionsWait;
 
     // ---- Saving ----
     private RecordHost _host = null!;
@@ -694,9 +696,13 @@ else
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>The address the card was opened with: the subpages' mount key, which stays when a new row is inserted.</summary>
+    private string? _partsKey;
+
     private async Task LoadAsync()
     {
         _loaded = Record;
+        _partsKey = Record;
         if (_openError is not null) return;
         if (Record == PageRoutes.New)
         {
@@ -762,7 +768,7 @@ else
     /// </summary>
     private async Task<bool> SaveBeforeActionAsync()
     {
-        if (IsNew) return true;
+        if (IsNew) return !ActionsWait && await EnsureSavedAsync();
         var hadPending = _dirty;
         if (!await FlushAsync())
         {

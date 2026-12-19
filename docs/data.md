@@ -17,10 +17,24 @@ The prefix of the environment databases is `PlatformOptions.EnvironmentDatabaseP
 
 ## Physical names
 
-- A table is `<extension schema>.<[Table] name>`; a column, the `[Field]` name. Everything in snake_case
-  (`^[a-z][a-z0-9_]*$`, validated by `Identifiers` and by the analyzer: `DF0001`–`DF0003`).
-- The physical name **is** the identity (2026-10-10): renaming the class or the property changes nothing in the
-  database; changing the physical name means another table or column, and the data is migrated with the upgrade step.
+- A table is `<extension schema>.<name>`; a column, the field's name. The name is the C# name in snake_case
+  (`SalesLine` → `sales_line`, `CreditLimit` → `credit_limit`) unless `[Table("…")]` or `[Field("…")]` gives another
+  one (2026-12-19; before, both attributes were required). Everything in snake_case (`^[a-z][a-z0-9_]*$`, validated by
+  `Identifiers` and by the analyzer: `DF0003`, also for a name taken from the C# name). Every public read/write property
+  of a table is a field; `[NotMapped]` leaves one out.
+- The physical name **is** the identity (2026-10-10): changing it means another table or column, and the data is
+  migrated with the upgrade step. A class or property with a declared name can be renamed freely; one without, takes
+  its physical name with it. Synchronization does not leave data behind silently: a column that is no longer in the
+  model, and a table that is no longer in an extension's schema, are destructive changes (below), and the message says
+  which `[Field("…")]` or `[Table("…")]` keeps the old name. Tables of the platform's own schema (`dotfoundry`) are not
+  checked: it also holds tables outside the model (file storage).
+- **Object names are unique** in an environment by class name, whatever the namespace (2026-12-19): two tables, pages,
+  reports, queries, widgets, Role Centers, table or page extensions… with the same class name in the installed
+  extensions are `DF0006`. An extension prefixes generic names with its own (`FabrikamVehicle`), so a name always points
+  to one object. Fields too: a table extension cannot add a field with the name of a field of the table or of another
+  extension of it (`DF0050`), so the table can add fields in a later version without clashing with an extension.
+- The **caption** (the text users see, and its translation key) is `[Caption]`, or else the C# name split into words
+  (`CreditLimit` → "Credit Limit"), for tables, fields, pages, widgets, Role Centers and reports, as for enum values.
 - A table extension is a companion table with the **same name** as the base table, in the extending extension's schema.
 - Relation foreign keys: `fk_<table>_<field>`; those of table extensions, through `system_id` with cascade delete.
   All of them have `ON UPDATE CASCADE`: renaming a row (changing its key) carries along the rows that reference it. A conditional
@@ -88,8 +102,9 @@ synchronizer. See [security.md](security.md#schema-and-migrations).
   identity while keeping its values.
 - Dropping the tables and columns marked `[Obsoleted(ObsoleteState.Removed)]`.
 
-**Rejected** with `DestructiveSchemaChangeException` (and startup stops with the details): dropping a column,
-changing a type, shortening a length or making a column required when it was not. The path is to mark the
+**Rejected** with `DestructiveSchemaChangeException` (and startup stops with the details): a column or a table
+of an extension that is in the database but no longer in the model (it would be dropped, or left behind with its data;
+see [Physical names](#physical-names): a table removed from the code goes through `[Obsoleted]` like a column), changing a type, shortening a length or making a column required when it was not. The path is to mark the
 field `[Obsoleted(ObsoleteState.Pending)]`, migrate the data in an upgrade step and then `Removed`. The `force`
 parameter exists for tests and tools, not for the host.
 

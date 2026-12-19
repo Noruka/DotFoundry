@@ -180,8 +180,8 @@ done
 ```
 
 and build DotFoundry-samples and a new extension from the template against them with
-`dotnet build -p:RestoreAdditionalProjectSources=<path>/artifacts` (with their tests: the analyzer flags a table without
-`[Table]` with `DF0001`). Note: a package restored this way stays in the NuGet cache (`~/.nuget/packages/dotfoundry.*`)
+`dotnet build -p:RestoreAdditionalProjectSources=<path>/artifacts` (with their tests: the analyzer flags a physical name that is not
+snake_case with `DF0003`). Note: a package restored this way stays in the NuGet cache (`~/.nuget/packages/dotfoundry.*`)
 with that version; delete it before testing the published one.
 
 ### Trusted Publishing on nuget.org

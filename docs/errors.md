@@ -17,12 +17,12 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0001` | `TableWithoutId` | A table without `[Table("name")]` | Yes, with a fix |
-| `DF0002` | `FieldWithoutId` | A field without `[Field("name")]` | Yes, with a fix |
-| `DF0003` | `InvalidId` | A physical table, field or schema name that is not snake_case (`^[a-z][a-z0-9_]*$`) | Yes |
+| `DF0001` | — | Retired: a table without `[Table]` takes its name from the class; not reused | — |
+| `DF0002` | — | Retired: a field without `[Field]` takes its name from the property; not reused | — |
+| `DF0003` | `InvalidId` | A physical table, field or schema name that is not snake_case (`^[a-z][a-z0-9_]*$`), declared or taken from the C# name; see [Physical names](data.md#physical-names) | Yes |
 | `DF0004` | `DuplicateTableId` | Two tables with the same `schema.name` | — |
 | `DF0005` | `DuplicateFieldId` | Two fields with the same physical name in a table | — |
-| `DF0006` | `DuplicateTypeName` | The same full type name in two assemblies | — |
+| `DF0006` | `DuplicateTypeName` | Two objects (tables, table or page extensions, pages, widgets, Role Centers, reports, queries…) with the same class name in the environment, whatever the namespace: prefix them with the extension's name; see [Physical names](data.md#physical-names) | — |
 | `DF0007` | `PageWithoutTable` | A page that cannot be constructed or has no valid table | — |
 | `DF0008` | `AssemblyWithoutExtension` | An assembly with tables or pages but without `[assembly: Extension(...)]` | — |
 | `DF0009` | `TableWithoutKey` | A table without `[Key]` | — |
@@ -43,7 +43,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0030` | `RelationAcrossCompanies` | A shared table (`DataPerCompany = false`) relates to the business key of a per-company table; it must go through `SystemId` (does not apply to virtual tables) | — |
 | `DF0040` | `InvalidControl` | The control requested with `Control(...)` does not suit the field type | — |
 | `DF0041` | `InvalidControlOptions` | Inconsistent control options (`Range`, `Mask`, `Style`) | — |
-| `DF0050` | `InvalidTableExtension` | Badly declared table extension: table does not exist, has `[Key]`, duplicated field or a clash with another extension | — |
+| `DF0050` | `InvalidTableExtension` | Badly declared table extension: table does not exist, has `[Key]`, duplicated field, a clash with another extension, or a field with the name of a field of the table or of another of its extensions (the analyzer flags the latter against the table) | Yes |
 | `DF0051` | `InvalidPageExtension` | Page extension that places a field from outside the table or next to one the page does not show | — |
 | `DF0052` | `InvalidEventSubscriber` | Event subscriber with an invalid signature or target | — |
 | `DF0053` | `InvalidLifecycle` | More than one install step per extension, or one that cannot be constructed | — |

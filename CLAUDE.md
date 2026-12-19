@@ -40,9 +40,10 @@ contradicts one, say so explicitly.
 
 - An extension references only `DotFoundry.Sdk`. No EF Core, Blueprint or runtime types in that library: whatever an
   extension needs is declared there as an attribute, base class or interface.
-- Tables and fields are identified by their physical PostgreSQL name (`[Table("customer")]`, `[Field("credit_limit")]`,
-  snake_case, filled in by the analyzer). No numeric ids and no hidden id: renaming the physical name needs an upgrade
-  step that moves the data.
+- Tables and fields are identified by their physical PostgreSQL name: the C# name in snake_case unless
+  `[Table("…")]`/`[Field("…")]` gives another. No numeric ids and no hidden id: renaming the physical name (also by
+  renaming a class or property without a declared name) needs an upgrade step that moves the data. Object class names
+  are unique in an environment whatever the namespace, and table extension fields cannot reuse a field name of the table.
 - No hand-written migrations: `SchemaSynchronizer` applies additions and widenings and rejects destructive changes. A
   destructive change goes through `[Obsoleted]` plus an upgrade step. (The security schema is the exception: classic EF
   migrations in `DotFoundry.Security/Model/Migrations`.)

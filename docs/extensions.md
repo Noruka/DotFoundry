@@ -2058,6 +2058,10 @@ public class CustomerFleet : TableExtension<Customer>
   row; `IsPersisted` says whether it exists in the database) and whatever is changed is saved with the base row in the same
   `SaveChanges`, also if only extension fields were touched. A row read with `IDataContext.Query<T>()` brings its
   companions with `data.LoadExtensionsAsync(row)`; those loaded by `TableService` (list, card, actions) already come with them.
+- An extension field cannot have the name of a field of the table or of another extension of it (`DF0050`, also flagged
+  by the analyzer against the table): prefix the fields of an extension with its own name (`FleetDiscount`), so that the
+  table can add fields in a later version without breaking it. The class names of extensions, like those of every
+  object, are unique in the environment too (`DF0006`; see [Physical names](data.md#physical-names)).
 - An extension field is identified in filters and sorting by its **key** `Extension.Property`
   (`FieldMetadata.Key`: `CustomerFleet.FleetDiscount`); the table's own fields are still `Property`.
   `TableMetadata.AllFields` iterates over its own and those of all extensions; `FindField(key)` and `Field(PropertyInfo)`

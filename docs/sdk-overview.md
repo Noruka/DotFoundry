@@ -14,8 +14,10 @@ member of every type, see the [API reference](https://noruka.github.io/DotFoundr
 - **Declarative model.** At startup and on every install, the platform's metadata compiler reads the extension's
   assembly and builds a model of its tables, pages, actions and the rest. Mistakes are reported as `DFxxxx` codes, also
   by the Roslyn analyzer inside `DotFoundry.Sdk` while you type ([Error codes](errors.md)).
-- **Physical names.** Tables and fields are identified by their PostgreSQL names (`[Table("customer")]`,
-  `[Field("credit_limit")]`), never by numbers. Each extension has its own schema, derived from its id.
+- **Physical names.** Tables and fields are identified by their PostgreSQL names, never by numbers: the C# names in
+  snake_case (`CreditLimit` → `credit_limit`), or another one given with `[Table("…")]`/`[Field("…")]`. Each extension
+  has its own schema, derived from its id, and object class names are unique in an environment, so each extension
+  prefixes its own ([Physical names](data.md#physical-names)).
 - **Schema without migrations.** The platform creates and widens tables, columns, indexes and foreign keys when the
   extension is installed. Destructive changes are refused and go through `[Obsoleted]` and an upgrade step
   ([Data and schema](data.md)).
@@ -74,23 +76,23 @@ public sealed class RentalsStartup : IExtensionStartup
 ## Tables and fields
 
 ```csharp
-[Table("equipment"), Caption("Equipment")]
 public class Equipment : TableEntity
 {
-    [Key, MaxLength(20), Field("no"), Caption("No.")]
+    [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
 
-    [MaxLength(100), NotBlank, Field("description"), Caption("Description")]
+    [MaxLength(100), NotBlank]
     public string Description { get; set; } = string.Empty;
 
-    [MinValue(0), DecimalPlaces(0, 2), Field("daily_rate"), Caption("Daily Rate")]
+    [MinValue(0), DecimalPlaces(0, 2)]
     public decimal DailyRate { get; set; }
 
     public override void OnValidate(string fieldName) { /* rules when a field changes */ }
 }
 ```
 
-- A table inherits from `TableEntity`; fields are properties with `[Field]`. The .NET type picks the column type and the
+- A table inherits from `TableEntity`; its public properties are its fields, captioned with the name split into words
+  unless `[Caption]` says otherwise ("Daily Rate"). The .NET type picks the column type and the
   default control. Tables are per company unless `DataPerCompany = false`.
 - **Field rules**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `[Secret]`
   (encrypted), `[Index]`/`[Unique]` ([Field properties](extensions.md#field-properties)).

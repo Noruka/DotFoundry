@@ -5,7 +5,7 @@ namespace DotFoundry.Data.Querying;
 
 /// <summary>
 /// What calculated fields need to resolve in a query: the time, for the relative dates in their
-/// filters (<c>[FlowFilter(..., Filter = "&lt;t")]</c>), and the value of the table's FlowFilter fields
+/// filters (<c>i.DueDate.MatchesFilter("&lt;t")</c>), and the value of the table's FlowFilter fields
 /// (<c>[FlowFilterField]</c>, "Filter totals by" in the filter pane), by their <see cref="FieldMetadata.Key"/>.
 /// </summary>
 public sealed record FlowScope(DateTimeOffset Now, IReadOnlyDictionary<string, string>? Filters = null)

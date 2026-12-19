@@ -9,7 +9,7 @@ namespace Northwind.Projects;
 /// <c>task</c>. Single auto-increment key (the diagram's dependencies point to it).
 /// </summary>
 [Table("task"), Caption("Task")]
-public class ProjectTask : TableEntity
+public class ProjectTask : TableEntity, IComputedFields<ProjectTask>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -74,20 +74,16 @@ public class ProjectTask : TableEntity
     public string? Notes { get; set; }
 
     [Field("hours_logged"), Caption("Hours Logged")]
-    [FlowField(FlowMethod.Sum, typeof(TimeEntry), nameof(TimeEntry.Hours))]
-    [FlowFilter(nameof(TimeEntry.TaskNo), Field = nameof(No))]
+    [Computed]
     public decimal HoursLogged { get; set; }
 
     [MaxLength(100)]
     [Field("project_name"), Caption("Project Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Project), nameof(Project.Name))]
-    [FlowFilter(nameof(Project.Code), Field = nameof(ProjectCode))]
+    [Computed]
     public string? ProjectName { get; set; }
 
     [Field("blocked_by"), Caption("Blocked By")]
-    [FlowField(FlowMethod.Count, typeof(TaskDependency))]
-    [FlowFilter(nameof(TaskDependency.ToTaskNo), Field = nameof(No))]
-    [FlowFilter(nameof(TaskDependency.FromState), Filter = "<>Done")]
+    [Computed]
     public int BlockedBy { get; set; }
 
     /// <summary>Changes the state and keeps progress consistent.</summary>
@@ -121,5 +117,12 @@ public class ProjectTask : TableEntity
             case nameof(StartDate) or nameof(DueDate) when StartDate > DueDate:
                 throw new FieldValidationException(fieldName, T("The task cannot start after its due date."));
         }
+    }
+
+    public static void Computed(ComputedBuilder<ProjectTask> c)
+    {
+        c.Field(x => x.HoursLogged).Sum<TimeEntry>(t => t.Hours, (x, t) => t.TaskNo == x.No);
+        c.Field(x => x.ProjectName).Lookup<Project>(p => p.Name, (x, p) => p.Code == x.ProjectCode);
+        c.Field(x => x.BlockedBy).Count<TaskDependency>((x, t) => t.ToTaskNo == x.No && t.FromState != TaskState.Done);
     }
 }

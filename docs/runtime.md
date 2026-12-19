@@ -21,7 +21,7 @@ Compilation order (it matters, because an extension can point to objects of anot
    `acme_customers`).
 2. The tables and their fields (`TableMetadata`, `FieldMetadata`), with their physical names validated (`Identifiers`).
 3. The table extensions, once all the tables exist.
-4. The relations (`[TableRelation]` and `ITableRelations<T>`, with the branches added by table extensions) and calculated fields (`[FlowField]`), in a second pass.
+4. The relations (`[TableRelation]` and `ITableRelations<T>`, with the branches added by table extensions) and the FlowFields of `IComputedFields<T>`, in a second pass.
 5. The pages (`PageMetadata`), widgets and Role Centers.
 6. The actions (`[PageAction]`) and page extensions (`[ExtendsPage]`, `PageExtension<T>`), at the end.
 7. Event subscribers, lifecycle steps, jobs, permission sets and services (`IExtensionStartup`).

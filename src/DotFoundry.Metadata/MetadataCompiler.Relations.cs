@@ -11,7 +11,7 @@ public static partial class MetadataCompiler
     private const string EmailAccountTable = "email_account";
 
     /// <summary>
-    /// Fills <see cref="FieldMetadata.Relation"/>, <see cref="FieldMetadata.Relations"/> and <see cref="FieldMetadata.Flow"/>
+    /// Fills <see cref="FieldMetadata.Relation"/> and <see cref="FieldMetadata.Relations"/>
     /// for every table: first each table's own relations, then the branches table extensions add to fields of the tables
     /// they extend, and finally the references the framework checks on delete.
     /// </summary>
@@ -28,8 +28,7 @@ public static partial class MetadataCompiler
     }
 
     /// <summary>
-    /// The table's relations (<see cref="TableRelationAttribute"/> and <see cref="ITableRelations{TEntity}"/>) and
-    /// FlowFields. Returns the branches it adds to fields of the table it extends, which are resolved once every table has
+    /// The table's relations (<see cref="TableRelationAttribute"/> and <see cref="ITableRelations{TEntity}"/>). Returns the branches it adds to fields of the table it extends, which are resolved once every table has
     /// its own.
     /// </summary>
     private static List<RelationDefinition> ResolveRelations(TableMetadata table, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, List<MetadataError> warnings)
@@ -77,16 +76,13 @@ public static partial class MetadataCompiler
                 if (definitions.Count == 0 && tables.Values.FirstOrDefault(t => t.Schema == NoSeriesSchema && t.Name == EmailAccountTable) is { } accounts)
                     definitions.Add(Simple(field, table, accounts, "Name"));
             }
-            var flow = field.Property.GetCustomAttribute<FlowFieldAttribute>();
-            if (definitions.Count > 0 && flow is not null)
+            if (definitions.Count > 0 && field.IsComputed)
             {
-                errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"Field '{table.ClrType.Name}.{field.Property.Name}' cannot be both a relation and a calculated field.", name));
+                errors.Add(new(MetadataErrorCodes.InvalidComputedField, $"Field '{table.ClrType.Name}.{field.Property.Name}' cannot be both a relation and a computed field.", name));
                 continue;
             }
             if (definitions.Count > 0)
                 ResolveFieldRelations(table, field, definitions, tables, errors, warnings, name);
-            if (flow is not null)
-                field.Flow = CompileFlow(table, field, flow, tables, errors, name);
         }
         return added;
     }

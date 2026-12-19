@@ -235,15 +235,18 @@ Back in `Equipment`, two **FlowFields** count its rentals and add up their amoun
 platform calculates it in the same SQL query that reads the rows, so lists can sort and filter by it.
 
 ```csharp
-// Tables/Equipment.Table.cs (inside the class)
-[Caption("Rentals")]
-[FlowField(FlowMethod.Count, typeof(Rental))]
-[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
-public int RentalCount { get; set; }
+// Tables/Equipment.Table.cs: the class also implements IComputedFields<Equipment>
+[Computed, Caption("Rentals")]
+public int RentalCount { get; private set; }
 
-[FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
-[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
-public decimal Revenue { get; set; }
+[Computed]
+public decimal Revenue { get; private set; }
+
+public static void Computed(ComputedBuilder<Equipment> c)
+{
+    c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
+    c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+}
 ```
 
 Add `list.Column(e => e.RentalCount);` to the list and both fields to the card's "Pricing" group. Calculated values in

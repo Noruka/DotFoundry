@@ -6,7 +6,7 @@ namespace Northwind.Crm;
 
 /// <summary>Contact person. Numbered by PostgreSQL (<c>[AutoIncrement]</c>); may have no account (a standalone lead).</summary>
 [Table("contact"), Caption("Contact")]
-public class Contact : TableEntity
+public class Contact : TableEntity, IComputedFields<Contact>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -41,8 +41,7 @@ public class Contact : TableEntity
 
     [MaxLength(100)]
     [Field("account_name"), Caption("Account Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Account.Name))]
-    [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
+    [Computed]
     public string? AccountName { get; set; }
 
     public override void OnInsert() => TestField(Name);
@@ -51,5 +50,10 @@ public class Contact : TableEntity
     {
         if (fieldName == nameof(Email) && Email is { Length: > 0 } && !Email.Contains('@'))
             throw new FieldValidationException(nameof(Email), T("That does not look like an e-mail address."));
+    }
+
+    public static void Computed(ComputedBuilder<Contact> c)
+    {
+        c.Field(x => x.AccountName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.AccountNo);
     }
 }

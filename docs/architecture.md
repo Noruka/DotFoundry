@@ -79,7 +79,7 @@ graph TD
 
 | Project | Responsibility | Key packages |
 | --- | --- | --- |
-| `DotFoundry.Sdk` | The SDK: the only thing an extension references. Attributes (`[Table]`, `[Field]`, `[Page]`, `[PageAction]`, `[TableRelation]`, `[FlowField]`…), `TableEntity`, `TableExtension<T>`, pages (`ListPage<T>`, `CardPage<T>`, `DiagramPage<T>`…), widgets and Role Centers, events, jobs, lifecycle, contracts (`IDataContext`, `ICurrentUser`, `IPermissions`), translations (`Globalization/Translations`, `build/DotFoundry.Sdk.targets`). No EF Core, Blueprint or runtime. | `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| `DotFoundry.Sdk` | The SDK: the only thing an extension references. Attributes (`[Table]`, `[Field]`, `[Page]`, `[PageAction]`, `[TableRelation]`, `[Computed]`…), `TableEntity`, `TableExtension<T>`, pages (`ListPage<T>`, `CardPage<T>`, `DiagramPage<T>`…), widgets and Role Centers, events, jobs, lifecycle, contracts (`IDataContext`, `ICurrentUser`, `IPermissions`), translations (`Globalization/Translations`, `build/DotFoundry.Sdk.targets`). No EF Core, Blueprint or runtime. | `Microsoft.Extensions.DependencyInjection.Abstractions` |
 | `DotFoundry.Metadata` | `MetadataCompiler` (from assemblies to `MetadataModel`), validation with the [`DF`](errors.md) codes, `FieldControls`, `Identifiers`. | — |
 | `DotFoundry.Data` | `PlatformDbContext` with a dynamic model, `SchemaSynchronizer`, `EntityHooksInterceptor`, generic queries (`Querying/`: `TableQuery`, `ListQuery`, `FlowFields`, `TableAggregates`). | EF Core, Npgsql |
 | `DotFoundry.ControlPlane` | Control plane model (`customer`, `environment`, `dotfoundry_control` schema), declared as one more extension. | — |

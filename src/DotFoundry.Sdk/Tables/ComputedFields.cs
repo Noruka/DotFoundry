@@ -8,17 +8,20 @@ namespace DotFoundry.Tables;
 /// Computed field: a <c>{ get; private set; }</c> property of the table whose value is computed, without a database
 /// column. How it is computed is stated by the static method of <see cref="IComputedFields{TEntity}"/> on the same table:
 /// with an expression translated to SQL (<see cref="ComputedField{TEntity, TValue}.Sql"/>, which can be sorted and
-/// filtered by) or with code that runs in memory after the rows are read (<c>Value</c>, <c>ValueAsync</c>,
-/// <c>Batch</c>; not sortable or filterable). Without <see cref="FieldAttribute"/>, its name is the property's in
-/// snake_case.
+/// filtered by), as an aggregate over another table (a FlowField: <c>Sum</c>, <c>Count</c>, <c>Exist</c>, <c>Lookup</c>,
+/// <c>Min</c>, <c>Max</c>, <c>Average</c>; also in SQL, with drill-down) or with code that runs in memory after the rows
+/// are read (<c>Value</c>, <c>ValueAsync</c>, <c>Batch</c>; not sortable or filterable). Without
+/// <see cref="FieldAttribute"/>, its name is the property's in snake_case.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ComputedAttribute : Attribute;
 
 /// <summary>
 /// The table declares how its <see cref="ComputedAttribute"/> fields are computed:
-/// <c>c.Field(x =&gt; x.Total).Sql(x =&gt; x.Quantity * x.UnitPrice)</c>. Each computed field has exactly one definition.
-/// <typeparamref name="TEntity"/> is the table itself.
+/// <c>c.Field(x =&gt; x.Total).Sql(x =&gt; x.Quantity * x.UnitPrice)</c>,
+/// <c>c.Field(x =&gt; x.Balance).Sum&lt;SalesInvoice&gt;(i =&gt; i.Amount, (x, i) =&gt; i.CustomerNo == x.No)</c>. Each computed
+/// field has exactly one definition. <typeparamref name="TEntity"/> is the table itself; a table extension can declare
+/// FlowFields only.
 /// </summary>
 public interface IComputedFields<TEntity> where TEntity : TableEntity
 {
@@ -38,6 +41,8 @@ public enum ComputedKind
     ValueAsync,
     /// <summary>Asynchronous code for the whole range read at once (one query for all rows), in memory.</summary>
     Batch,
+    /// <summary>A FlowField: an aggregate over another table, in the same query as the row; sortable, filterable and with drill-down.</summary>
+    Flow,
 }
 
 /// <summary>The definitions of a table's computed fields (<see cref="IComputedFields{TEntity}.Computed"/>).</summary>
@@ -58,7 +63,10 @@ public sealed class ComputedBuilder<TEntity> where TEntity : TableEntity
     }
 }
 
-/// <summary>How a computed field is computed: one of the four ways, exactly one.</summary>
+/// <summary>
+/// How a computed field is computed: exactly one of <c>Sql</c>, a FlowField aggregate, <c>Value</c>, <c>ValueAsync</c> or
+/// <c>Batch</c>.
+/// </summary>
 public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
 {
     private readonly ComputedDefinition _definition;
@@ -74,6 +82,52 @@ public sealed class ComputedField<TEntity, TValue> where TEntity : TableEntity
     {
         ArgumentNullException.ThrowIfNull(expression);
         _definition.Define(ComputedKind.Sql, expression);
+    }
+
+    /// <summary>
+    /// FlowField: the sum of <paramref name="field"/> over the rows of <typeparamref name="TSource"/> that meet
+    /// <paramref name="where"/>, in the same query as the row (sortable, filterable, and clicking it opens those rows).
+    /// The field has the source field's type.
+    /// </summary>
+    /// <param name="field">The source field: <c>i =&gt; i.Amount</c>.</param>
+    /// <param name="where">
+    /// Which source rows count, <c>(x, i) =&gt; i.CustomerNo == x.No &amp;&amp; !i.Paid</c>: comparisons of a source field with
+    /// a field of the row (<c>==</c>) or a constant, combined with <c>&amp;&amp;</c>; <c>new[] { … }.Contains(i.Field)</c>;
+    /// a FlowFilter field with <see cref="FlowFilters.Matches{T}(T, T)"/>; a relative date with
+    /// <see cref="FlowFilters.MatchesFilter{T}(T, string)"/>. In a table extension, <c>x.Base()</c> gives the fields of the
+    /// extended row.
+    /// </param>
+    public void Sum<TSource>(Expression<Func<TSource, TValue>> field, Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Sum, typeof(TSource), field, where);
+
+    /// <summary>FlowField: how many rows of <typeparamref name="TSource"/> meet <paramref name="where"/> (all of them without it). The field is <c>int</c>.</summary>
+    public void Count<TSource>(Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Count, typeof(TSource), null, where);
+
+    /// <summary>FlowField: whether any row of <typeparamref name="TSource"/> meets <paramref name="where"/>. The field is <c>bool</c>.</summary>
+    public void Exist<TSource>(Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Exist, typeof(TSource), null, where);
+
+    /// <summary>FlowField: <paramref name="field"/> of the first row (by primary key) that meets <paramref name="where"/>, or null. The field is nullable.</summary>
+    public void Lookup<TSource>(Expression<Func<TSource, TValue>> field, Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Lookup, typeof(TSource), field, where);
+
+    /// <summary>FlowField: the minimum of <paramref name="field"/>, or null without rows. The field is nullable.</summary>
+    public void Min<TSource>(Expression<Func<TSource, TValue>> field, Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Min, typeof(TSource), field, where);
+
+    /// <summary>FlowField: the maximum of <paramref name="field"/>, or null without rows. The field is nullable.</summary>
+    public void Max<TSource>(Expression<Func<TSource, TValue>> field, Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Max, typeof(TSource), field, where);
+
+    /// <summary>FlowField: the average of <paramref name="field"/>, or null without rows. The field is nullable (<c>double?</c> for integers).</summary>
+    public void Average<TSource>(Expression<Func<TSource, TValue>> field, Expression<Func<TEntity, TSource, bool>>? where = null) where TSource : TableEntity
+        => Flow(FlowMethod.Average, typeof(TSource), field, where);
+
+    private void Flow(FlowMethod method, Type source, LambdaExpression? field, LambdaExpression? where)
+    {
+        if (method is not (FlowMethod.Count or FlowMethod.Exist)) ArgumentNullException.ThrowIfNull(field);
+        _definition.Define(ComputedKind.Flow, flow: new FlowDefinition(method, source, field, where));
     }
 
     /// <summary>Code over the row already read, without data access. The field cannot be sorted or filtered by.</summary>
@@ -123,11 +177,14 @@ internal sealed class ComputedDefinition(PropertyInfo property)
     public Func<TableEntity, object?>? Value { get; private set; }
     public Func<TableEntity, RecordContext, Task<object?>>? ValueAsync { get; private set; }
     public Func<IReadOnlyList<TableEntity>, RecordContext, Task<IReadOnlyDictionary<TableEntity, object?>>>? Batch { get; private set; }
+    public FlowDefinition? Flow { get; private set; }
 
     public void Define(ComputedKind kind, LambdaExpression? sql = null, Func<TableEntity, object?>? value = null,
         Func<TableEntity, RecordContext, Task<object?>>? valueAsync = null,
-        Func<IReadOnlyList<TableEntity>, RecordContext, Task<IReadOnlyDictionary<TableEntity, object?>>>? batch = null)
+        Func<IReadOnlyList<TableEntity>, RecordContext, Task<IReadOnlyDictionary<TableEntity, object?>>>? batch = null,
+        FlowDefinition? flow = null)
     {
+        Flow = flow;
         Definitions++;
         Kind = kind;
         Sql = sql;
@@ -136,3 +193,6 @@ internal sealed class ComputedDefinition(PropertyInfo property)
         Batch = batch;
     }
 }
+
+/// <summary>A FlowField as declared: the aggregate, the source table, its field and the condition (row, source).</summary>
+internal sealed record FlowDefinition(FlowMethod Method, Type Source, LambdaExpression? Field, LambdaExpression? Where);

@@ -372,7 +372,7 @@ public sealed class TableMetadata
     public bool AllowRename { get; internal init; }
 
     /// <summary>
-    /// Fields calculated in the query: <see cref="FlowFieldAttribute"/> and <c>Sql</c> computed fields
+    /// Fields calculated in the query: FlowFields and <c>Sql</c> computed fields
     /// (<see cref="ComputedAttribute"/>); not in the database, computed in the same query as the row.
     /// </summary>
     public IEnumerable<FieldMetadata> FlowFields => Fields.Where(f => f.IsSqlCalculated);
@@ -565,7 +565,7 @@ public sealed record FieldMetadata(
     /// Its value only exists in memory, after reading the row: a page variable or a non-<c>Sql</c> computed field.
     /// It cannot be sorted or filtered.
     /// </summary>
-    public bool IsInMemory => IsVariable || IsComputed && Computed?.Kind != ComputedKind.Sql;
+    public bool IsInMemory => IsVariable || IsComputed && Flow is null && Computed?.Kind != ComputedKind.Sql;
 
     /// <summary>FlowFilter field (<see cref="FlowFilterFieldAttribute"/>): a filter for calculated fields, with no column or value of its own.</summary>
     public bool IsFlowFilter { get; init; }
@@ -800,7 +800,7 @@ public sealed class ComputedMetadata
     public IReadOnlyList<FieldMetadata> Dependencies { get; internal set; } = [];
 }
 
-/// <summary>How a calculated field (<see cref="FlowFieldAttribute"/>) is calculated, resolved against the model.</summary>
+/// <summary>How a FlowField (<see cref="ComputedKind.Flow"/>) is calculated, resolved against the model.</summary>
 public sealed record FlowFieldMetadata(
     FlowMethod Method,
     TableMetadata Source,
@@ -808,11 +808,19 @@ public sealed record FlowFieldMetadata(
     IReadOnlyList<FlowFilterMetadata> Filters);
 
 /// <summary>
-/// A calculated field condition: <c>SourceField == Field</c> of this table, <c>SourceField == Constant</c>, or
-/// <c>SourceField</c> matches <see cref="Filter"/> (filter syntax). With a FlowFilter <see cref="Field"/>, the filter is that
-/// field's value in the query (<c>FlowScope</c>).
+/// A FlowField condition: <c>SourceField == Field</c> of this table, <c>SourceField</c> compared with
+/// <see cref="Constant"/> by <see cref="Operator"/> (or in it, with <see cref="In"/>), or <c>SourceField</c> matches
+/// <see cref="Filter"/> (filter syntax). With a FlowFilter <see cref="Field"/>, the filter is that field's value in the query
+/// (<c>FlowScope</c>).
 /// </summary>
-public sealed record FlowFilterMetadata(FieldMetadata SourceField, FieldMetadata? Field, object? Constant, string? Filter = null);
+public sealed record FlowFilterMetadata(FieldMetadata SourceField, FieldMetadata? Field, object? Constant, string? Filter = null)
+{
+    /// <summary>How <see cref="SourceField"/> is compared with <see cref="Constant"/>: <c>Equal</c>, <c>NotEqual</c>, <c>LessThan</c>…</summary>
+    public System.Linq.Expressions.ExpressionType Operator { get; init; } = System.Linq.Expressions.ExpressionType.Equal;
+
+    /// <summary><see cref="Constant"/> is a list of values and the source field must be one of them.</summary>
+    public bool In { get; init; }
+}
 
 /// <summary>
 /// A search group declared by an extension (<see cref="UsageCategoryDefinition"/>). Its identity (<see cref="Name"/>) is the

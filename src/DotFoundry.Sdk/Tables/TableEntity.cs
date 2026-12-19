@@ -61,6 +61,7 @@ public abstract class TableEntity
             extension = (TableExtension)Activator.CreateInstance(extensionType)!;
             extension.SystemId = SystemId;
             extension.CompanyName = CompanyName;
+            extension.Row = this;
             _extensions[extensionType] = extension;
         }
         return extension;
@@ -72,6 +73,7 @@ public abstract class TableEntity
     public void AttachExtension(TableExtension extension)
     {
         _extensions ??= [];
+        extension.Row = this;
         _extensions[extension.GetType()] = extension;
     }
 
@@ -83,6 +85,7 @@ public abstract class TableEntity
     {
         var copy = (TableEntity)MemberwiseClone();
         copy._extensions = _extensions?.ToDictionary(pair => pair.Key, pair => (TableExtension)pair.Value.Clone());
+        if (copy._extensions is not null) foreach (var extension in copy._extensions.Values) extension.Row = copy;
         copy._pageVariables = _pageVariables is null ? null : new(_pageVariables, StringComparer.Ordinal);
         return copy;
     }

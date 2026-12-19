@@ -238,15 +238,18 @@ De vuelta en `Equipment`, dos **FlowFields** cuentan sus alquileres y suman sus 
 la plataforma lo calcula en la misma consulta SQL que lee las filas, así que las listas pueden ordenar y filtrar por él.
 
 ```csharp
-// Tables/Equipment.Table.cs (dentro de la clase)
-[Caption("Rentals")]
-[FlowField(FlowMethod.Count, typeof(Rental))]
-[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
-public int RentalCount { get; set; }
+// Tables/Equipment.Table.cs: la clase implementa también IComputedFields<Equipment>
+[Computed, Caption("Rentals")]
+public int RentalCount { get; private set; }
 
-[FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
-[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
-public decimal Revenue { get; set; }
+[Computed]
+public decimal Revenue { get; private set; }
+
+public static void Computed(ComputedBuilder<Equipment> c)
+{
+    c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
+    c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+}
 ```
 
 Añade `list.Column(e => e.RentalCount);` a la lista y los dos campos al grupo "Pricing" de la ficha. Los valores

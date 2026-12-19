@@ -11,7 +11,7 @@ namespace Acme.Customers;
 /// </summary>
 // Clicking a customer's balance opens this list filtered by that customer (DrillDownPage).
 [Table("sales_invoice", DrillDownPage = typeof(SalesInvoiceList)), Caption("Sales Invoice")]
-public class SalesInvoice : TableEntity
+public class SalesInvoice : TableEntity, IComputedFields<SalesInvoice>
 {
     [Key, MaxLength(20)]
     [Field("no"), Caption("No.")]
@@ -35,8 +35,7 @@ public class SalesInvoice : TableEntity
     // A Lookup FlowField: the customer's name, read from its table in the same query that loads the invoice.
     [MaxLength(100)]
     [Field("customer_name"), Caption("Customer Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Customer), nameof(Customer.Name))]
-    [FlowFilter(nameof(Customer.No), Field = nameof(CustomerNo))]
+    [Computed]
     public string? CustomerName { get; set; }
 
     public override void OnInsert()
@@ -49,5 +48,10 @@ public class SalesInvoice : TableEntity
     {
         if (fieldName == nameof(Amount) && Amount < 0)
             throw new FieldValidationException(nameof(Amount), T("The amount cannot be negative."));
+    }
+
+    public static void Computed(ComputedBuilder<SalesInvoice> c)
+    {
+        c.Field(x => x.CustomerName).Lookup<Customer>(cu => cu.Name, (x, cu) => cu.No == x.CustomerNo);
     }
 }

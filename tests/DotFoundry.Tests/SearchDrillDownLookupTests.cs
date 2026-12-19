@@ -108,7 +108,7 @@ public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixtur
         var total = parent.Field("Total");
 
         // Without "Filter totals by", the FlowFilter does not filter (like the total).
-        Assert.Equal([new ListFilter("ParentNo", ListOperator.Equals, "P1"), ListFilter.Of("Amount", "<>0")], FlowFields.DrillDownFilters(total, row)!);
+        Assert.Equal([new ListFilter("ParentNo", ListOperator.Equals, "P1"), new ListFilter("Amount", ListOperator.NotEquals, 0m)], FlowFields.DrillDownFilters(total, row)!);
         var scope = FlowScope.From(parent, [ListFilter.Of("DateFilter", "2026-01-01..2026-01-31")], DateTimeOffset.UtcNow);
         Assert.Contains(ListFilter.Of("Date", "2026-01-01..2026-01-31"), FlowFields.DrillDownFilters(total, row, scope)!);
         // No value in the row: "empty" (an equality with null would not filter).
@@ -134,16 +134,14 @@ public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixtur
     }
 
     private const string Source = """
-        [Table("parent")] public class Parent : TableEntity
+        [Table("parent")] public class Parent : TableEntity, IComputedFields<Parent>
         {
             [Key, MaxLength(10), Field("no")] public string? No { get; set; }
             [MaxLength(30), Field("name")] public string Name { get; set; } = "";
             [Field("date_filter"), FlowFilterField] public DateOnly? DateFilter { get; set; }
-            [Field("total"), FlowField(FlowMethod.Sum, typeof(Line), nameof(Line.Amount))]
-            [FlowFilter(nameof(Line.ParentNo), Field = nameof(No))]
-            [FlowFilter(nameof(Line.Amount), Filter = "<>0")]
-            [FlowFilter(nameof(Line.Date), Field = nameof(DateFilter))]
-            public decimal Total { get; set; }
+            [Field("total"), Computed] public decimal Total { get; private set; }
+            public static void Computed(ComputedBuilder<Parent> c)
+                => c.Field(x => x.Total).Sum<Line>(l => l.Amount, (x, l) => l.ParentNo == x.No && l.Amount != 0 && x.DateFilter.Matches(l.Date));
         }
 
         [Table("line", DrillDownPage = typeof(LineList), LookupPage = typeof(LineLookup))] public class Line : TableEntity
@@ -176,10 +174,11 @@ public class SearchDrillDownLookupTests(FleetTestEnvironment env) : IClassFixtur
     public void Rejects_bad_search_fields_and_table_pages(string pages, string code, string message)
     {
         var source = """
-            [Table("a")] public class A : TableEntity
+            [Table("a")] public class A : TableEntity, IComputedFields<A>
             {
                 [Key, MaxLength(5), Field("no")] public string No { get; set; } = "";
-                [Field("total"), FlowField(FlowMethod.Count, typeof(B))] public int Total { get; set; }
+                [Field("total"), Computed] public int Total { get; private set; }
+                public static void Computed(ComputedBuilder<A> c) => c.Field(x => x.Total).Count<B>();
             }
             [Table("b")] public class B : TableEntity { [Key, MaxLength(5), Field("no")] public string No { get; set; } = ""; }
             """ + pages;

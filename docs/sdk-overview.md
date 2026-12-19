@@ -116,9 +116,8 @@ public class Equipment : TableEntity
 [TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
 public string EquipmentNo { get; set; } = string.Empty;
 
-[FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
-[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
-public decimal Revenue { get; set; }
+[Computed]
+public decimal Revenue { get; private set; }             // with IComputedFields<T>: c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No)
 
 [Computed, Caption("Available Credit")]
 public decimal AvailableCredit { get; private set; }     // with IComputedFields<T>: c.Field(x => x.AvailableCredit).Sql(x => x.CreditLimit - x.Balance)
@@ -128,7 +127,7 @@ public decimal AvailableCredit { get; private set; }     // with IComputedFields
   `ITableRelations<T>` declares filtered or conditional relations with typed expressions; renaming a key updates the rows
   that point to it
   ([Relations between tables](extensions.md#relations-between-tables)).
-- `[FlowField]` (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup`) is calculated in SQL in the same query that
+- FlowFields (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup` in `IComputedFields<T>`) are calculated in SQL in the same query that
   reads the rows ([Calculated fields](extensions.md#calculated-fields)).
 - `[Computed]` fields are C# expressions translated to SQL, or values calculated in memory, sync or async
   ([Computed fields](extensions.md#computed-fields)).

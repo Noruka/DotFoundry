@@ -4,7 +4,7 @@ using DotFoundry.Tables;
 namespace Northwind.Helpdesk;
 
 [Table("agent"), Caption("Agent")]
-public class Agent : TableEntity
+public class Agent : TableEntity, IComputedFields<Agent>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -35,14 +35,17 @@ public class Agent : TableEntity
     public Guid? Photo { get; set; }
 
     [Field("open_tickets"), Caption("Open Tickets")]
-    [FlowField(FlowMethod.Count, typeof(Ticket))]
-    [FlowFilter(nameof(Ticket.AgentCode), Field = nameof(Code))]
-    [FlowFilter(nameof(Ticket.Status), Filter = Ticket.OpenFilter)]
+    [Computed]
     public int OpenTickets { get; set; }
 
     public override void OnInsert()
     {
         TestField(Code);
         TestField(Name);
+    }
+
+    public static void Computed(ComputedBuilder<Agent> c)
+    {
+        c.Field(x => x.OpenTickets).Count<Ticket>((x, t) => t.AgentCode == x.Code && t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed);
     }
 }

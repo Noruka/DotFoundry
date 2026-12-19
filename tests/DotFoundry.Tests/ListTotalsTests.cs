@@ -16,13 +16,12 @@ namespace DotFoundry.Tests;
 public class ListTotalsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Source = """
-        [Table("customer")] public class Customer : TableEntity
+        [Table("customer")] public class Customer : TableEntity, IComputedFields<Customer>
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
             [MaxLength(50), Field("name")] public string Name { get; set; } = "";
-            [Field("sales"), FlowField(FlowMethod.Sum, typeof(SalesLine), nameof(SalesLine.Amount))]
-            [FlowFilter(nameof(SalesLine.CustomerNo), Field = nameof(No))]
-            public decimal Sales { get; set; }
+            [Field("sales"), Computed] public decimal Sales { get; private set; }
+            public static void Computed(ComputedBuilder<Customer> c) => c.Field(x => x.Sales).Sum<SalesLine>(l => l.Amount, (x, l) => l.CustomerNo == x.No);
         }
 
         [Table("sales_line")] public class SalesLine : TableEntity

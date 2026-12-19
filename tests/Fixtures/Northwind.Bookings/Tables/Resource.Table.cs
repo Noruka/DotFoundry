@@ -6,7 +6,7 @@ namespace Northwind.Bookings;
 
 /// <summary>Something that can be booked: a room, a person (a professional) or equipment, with its weekly hours.</summary>
 [Table("resource"), Caption("Resource")]
-public class Resource : TableEntity
+public class Resource : TableEntity, IComputedFields<Resource>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -42,15 +42,11 @@ public class Resource : TableEntity
     public byte[]? Photo { get; set; }
 
     [Field("booking_count"), Caption("Bookings")]
-    [FlowField(FlowMethod.Count, typeof(Booking))]
-    [FlowFilter(nameof(Booking.ResourceCode), Field = nameof(Code))]
+    [Computed]
     public int BookingCount { get; set; }
 
     [Field("next_booking"), Caption("Next Booking")]
-    [FlowField(FlowMethod.Min, typeof(Booking), nameof(Booking.Date))]
-    [FlowFilter(nameof(Booking.ResourceCode), Field = nameof(Code))]
-    [FlowFilter(nameof(Booking.Status), Filter = Booking.ActiveFilter)]
-    [FlowFilter(nameof(Booking.Date), Filter = "t..")]
+    [Computed]
     public DateOnly? NextBooking { get; set; }
 
     public bool WorksOn(DayOfWeek day) => WorkingDays.HasFlag(day switch
@@ -76,5 +72,11 @@ public class Resource : TableEntity
             throw new FieldValidationException(fieldName, T("The resource must close after it opens."));
         if (fieldName == nameof(Capacity) && Capacity < 1)
             throw new FieldValidationException(nameof(Capacity), T("The capacity is at least one."));
+    }
+
+    public static void Computed(ComputedBuilder<Resource> c)
+    {
+        c.Field(x => x.BookingCount).Count<Booking>((x, b) => b.ResourceCode == x.Code);
+        c.Field(x => x.NextBooking).Min<Booking>(b => b.Date, (x, b) => b.ResourceCode == x.Code && b.Status != BookingStatus.Cancelled && b.Status != BookingStatus.NoShow && b.Date.MatchesFilter("t.."));
     }
 }

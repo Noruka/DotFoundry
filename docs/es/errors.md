@@ -29,7 +29,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0011` | `InvalidAction` | Una acción de página con firma o nombre inválidos (no pública, estática, genérica, repetida…); un icono desconocido es `DF0480` | — |
 | `DF0012` | `ExtendsUnknownPage` | `[ExtendsPage]` sobre una página que no está instalada | — |
 | `DF0013` | `InvalidRelation` | Una relación a una tabla no instalada, a un campo que no existe o no se guarda, con tipos distintos, o sin campo destino cuando la clave tiene varios campos | — |
-| `DF0014` | `InvalidFlowField` | `[FlowField]`/`[FlowFilter]` incoherentes (campo origen inexistente, tipo, relación y calculado a la vez…) | — |
+| `DF0014` | `InvalidFlowField` | FlowField incoherente (`Sum`, `Count`… en `IComputedFields<T>`): tabla origen no instalada, origen que no es un campo guardado, tipo de propiedad que no encaja con el método, una parte de la condición que no es una comparación con un campo de la fila o una constante, una lista constante, `Matches` o `MatchesFilter`, o un FlowField que filtra por un FlowField que a su vez filtra por un campo calculado | — |
 | `DF0015` | `WidgetWithoutTable` | Un widget del Role Center que no se puede construir o sin tabla | — |
 | `DF0016` | `RoleCenterWithoutWidget` | Un Role Center que no se puede construir o coloca un widget inexistente | — |
 | `DF0020` | `InvalidPagePart` | Una subpágina o FactBox que no es una página instalada del tipo adecuado | — |
@@ -54,7 +54,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0071` | `InvalidDelayedInsert` | `[Page(DelayedInsert = true)]` en una página que no es lista ni ficha, o en una lista que no deja rellenar su clave | Sí |
 | `DF0080` | `InvalidSetupTable` | Una tabla de configuración (`SetupTable`) declara su propio `[Key]`: su única clave es `PrimaryKey` | Sí |
 | `DF0081` | `InvalidNumberSeries` | `[NumberSeries]` fuera de un campo de texto de la clave, o que apunta a algo que no es un campo de texto de una `SetupTable` instalada | Sí |
-| `DF0082` | `InvalidFilter` | Un filtro que no se entiende o no encaja con el tipo del campo (`[FlowFilter(Filter = …)]`, `Where(campo, "…")` de un widget, un diagrama o una vista), un `[FlowFilter]` sin exactamente uno de `Field`, `Const` o `Filter`, un `[FlowFilterField]` no anulable, puesto como columna o campo de ficha, o una vista sin caption, repetida o sobre un campo que no existe | — |
+| `DF0082` | `InvalidFilter` | Un filtro que no se entiende o no encaja con el tipo del campo (`MatchesFilter("…")` en un FlowField, `Where(campo, "…")` de un widget, un diagrama o una vista), un `[FlowFilterField]` no anulable, puesto como columna o campo de ficha, o una vista sin caption, repetida o sobre un campo que no existe | — |
 | `DF0083` | `InvalidActionCondition` | `[PageAction(Enabled = …)]` o `Visible = …` que no nombra un método público `bool M()` o `bool M(TEntity)` de la misma clase, o un `bool M(TEntity)` en una acción que no actúa sobre una fila | — |
 | `DF0084` | `InvalidPageVariable` | Variable de página sin `[PageVariable]`, de otra página, de un tipo no admitido, con el nombre de un campo de la tabla, como campo de filtro, o una página que muestra variables sin implementar `IAfterGetRecord<T>` (o con otra tabla) | — |
 | `DF0085` | `InvalidMedia` | `[Media]` en un campo que no es `Guid?`, o que además es clave, calculado, FlowFilter o relación | — |
@@ -303,7 +303,7 @@ un `CommitAsync` donde no toca son `PlatformException` sin código ([Otros error
 | Código | Constante | Cuándo salta | Analizador |
 | --- | --- | --- | --- |
 | `DF0150` | `MissingComputedDefinition` | Un `[Computed]` sin definición en `IComputedFields<T>.Computed` (o la tabla no implementa la interfaz), una definición sin `Sql`/`Value`/`ValueAsync`/`Batch`, una definición de una propiedad sin `[Computed]`, o el método `Computed` lanza; ver [Campos computed](extensions.md#campos-computed) | — |
-| `DF0151` | `InvalidComputedField` | Un computed definido dos veces, o `[Computed]` junto a `[Key]`, `[FlowField]`, `[FlowFilterField]` o `[TableRelation]` | — |
+| `DF0151` | `InvalidComputedField` | Un computed definido dos veces, o `[Computed]` junto a `[Key]`, `[FlowFilterField]` o `[TableRelation]` | — |
 | `DF0152` | `UntranslatableComputed` / `ComputedChecks.Untranslatable` | La expresión `Sql` usa algo que no es un campo de la tabla o pasa la fila entera a un método (compilador), o EF Core no la traduce a SQL (validación del paquete) | — |
 | `DF0153` | `ComputedNotAllowedHere` | `Sql` en una tabla virtual, campos computed en una extensión de tabla, o una expresión `Sql` que usa un computed de memoria | — |
 | `DF0154` | `MemoryComputedInQuery` | Un computed de memoria donde hace falta SQL: un total de lista o el origen o un filtro de un FlowField (compilador); filtrar, ordenar o consultar por él (`ListQueryException` en la lista, `PlatformException` en una consulta del código) | — |

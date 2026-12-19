@@ -29,9 +29,18 @@ public abstract class TableExtension : TableEntity
     /// <see cref="TableEntity.Extension{TExtension}"/>). Maintained by the framework; decides between insert and update.
     /// </summary>
     public bool IsPersisted { get; set; }
+
+    /// <summary>The row of the extended table this extension row belongs to, once it is attached to one.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    internal TableEntity? Row { get; set; }
 }
 
 /// <summary>Fields added to the <typeparamref name="TTable"/> table.</summary>
 public abstract class TableExtension<TTable> : TableExtension where TTable : TableEntity
 {
+    /// <summary>
+    /// The row of <typeparamref name="TTable"/> these fields belong to. In the condition of a FlowField declared by the
+    /// extension it gives the extended row's fields: <c>(x, t) =&gt; t.AccountNo == x.Base().No</c>.
+    /// </summary>
+    public TTable Base() => (TTable)(Row ?? throw new InvalidOperationException($"{GetType().Name} is not attached to a {typeof(TTable).Name} row."));
 }

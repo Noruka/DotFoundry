@@ -9,7 +9,7 @@ namespace Northwind.Crm;
 /// table, rendered as a tree by the hierarchy diagram. The pipeline totals are FlowFields over the opportunities.
 /// </summary>
 [Table("account"), Caption("Account")]
-public class Account : TableEntity
+public class Account : TableEntity, IComputedFields<Account>
 {
     /// <summary>Numbered by the CRM setup's "Account Nos." series (or typed, if the series allows it).</summary>
     [Key, MaxLength(20)]
@@ -82,42 +82,32 @@ public class Account : TableEntity
     // ---- FlowFields over opportunities and activities ----
 
     [Field("open_pipeline"), Caption("Open Pipeline")]
-    [FlowField(FlowMethod.Sum, typeof(Opportunity), nameof(Opportunity.Amount))]
-    [FlowFilter(nameof(Opportunity.AccountNo), Field = nameof(No))]
-    [FlowFilter(nameof(Opportunity.Closed), Const = false)]
+    [Computed]
     public decimal OpenPipeline { get; set; }
 
     [Field("won_amount"), Caption("Won Amount")]
-    [FlowField(FlowMethod.Sum, typeof(Opportunity), nameof(Opportunity.Amount))]
-    [FlowFilter(nameof(Opportunity.AccountNo), Field = nameof(No))]
-    [FlowFilter(nameof(Opportunity.Stage), Const = nameof(OpportunityStage.Won))]
+    [Computed]
     public decimal WonAmount { get; set; }
 
     [Field("opportunity_count"), Caption("Opportunities")]
-    [FlowField(FlowMethod.Count, typeof(Opportunity))]
-    [FlowFilter(nameof(Opportunity.AccountNo), Field = nameof(No))]
+    [Computed]
     public int OpportunityCount { get; set; }
 
     [Field("has_open_opportunities"), Caption("Open Deals")]
-    [FlowField(FlowMethod.Exist, typeof(Opportunity))]
-    [FlowFilter(nameof(Opportunity.AccountNo), Field = nameof(No))]
-    [FlowFilter(nameof(Opportunity.Closed), Const = false)]
+    [Computed]
     public bool HasOpenOpportunities { get; set; }
 
     [Field("average_deal"), Caption("Average Deal")]
-    [FlowField(FlowMethod.Average, typeof(Opportunity), nameof(Opportunity.Amount))]
-    [FlowFilter(nameof(Opportunity.AccountNo), Field = nameof(No))]
+    [Computed]
     public decimal? AverageDeal { get; set; }
 
     [Field("last_activity"), Caption("Last Activity")]
-    [FlowField(FlowMethod.Max, typeof(Activity), nameof(Activity.Date))]
-    [FlowFilter(nameof(Activity.AccountNo), Field = nameof(No))]
+    [Computed]
     public DateOnly? LastActivity { get; set; }
 
     [MaxLength(100)]
     [Field("parent_name"), Caption("Parent Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Name))]
-    [FlowFilter(nameof(No), Field = nameof(ParentNo))]
+    [Computed]
     public string? ParentName { get; set; }
 
     public override void OnInsert()
@@ -140,5 +130,16 @@ public class Account : TableEntity
             case nameof(Employees) when Employees < 0:
                 throw new FieldValidationException(nameof(Employees), T("The number of employees cannot be negative."));
         }
+    }
+
+    public static void Computed(ComputedBuilder<Account> c)
+    {
+        c.Field(x => x.ParentName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.ParentNo);
+        c.Field(x => x.OpenPipeline).Sum<Opportunity>(o => o.Amount, (x, o) => o.AccountNo == x.No && !o.Closed);
+        c.Field(x => x.WonAmount).Sum<Opportunity>(o => o.Amount, (x, o) => o.AccountNo == x.No && o.Stage == OpportunityStage.Won);
+        c.Field(x => x.OpportunityCount).Count<Opportunity>((x, o) => o.AccountNo == x.No);
+        c.Field(x => x.HasOpenOpportunities).Exist<Opportunity>((x, o) => o.AccountNo == x.No && !o.Closed);
+        c.Field(x => x.AverageDeal).Average<Opportunity>(o => o.Amount, (x, o) => o.AccountNo == x.No);
+        c.Field(x => x.LastActivity).Max<Activity>(a => a.Date, (x, a) => a.AccountNo == x.No);
     }
 }

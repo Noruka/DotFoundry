@@ -38,28 +38,27 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
         }
 
         [ExtendsTable(typeof(Customer), Name = "customer_support")]
-        public class CustomerSupport : TableExtension<Customer>
+        public class CustomerSupport : TableExtension<Customer>, IComputedFields<CustomerSupport>
         {
             [MaxLength(10), Field("agent_code"), TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
             public string? AgentCode { get; set; }
 
             // Filters by a field of the extended table...
-            [Field("open_invoices"), FlowField(FlowMethod.Count, typeof(Invoice))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(Customer.No))]
-            [FlowFilter(nameof(Invoice.Open), Const = true)]
-            public int OpenInvoices { get; set; }
+            [Field("open_invoices"), Computed] public int OpenInvoices { get; private set; }
 
             // ...or by one of the extension itself.
-            [Field("agent_name"), FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.Name))]
-            [FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
-            public string? AgentName { get; set; }
+            [Field("agent_name"), Computed] public string? AgentName { get; private set; }
 
             [Field("invoice_date_filter"), FlowFilterField] public DateOnly? InvoiceDateFilter { get; set; }
 
-            [Field("invoiced"), FlowField(FlowMethod.Sum, typeof(Invoice), nameof(Invoice.Amount))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(Customer.No))]
-            [FlowFilter(nameof(Invoice.PostingDate), Field = nameof(InvoiceDateFilter))]
-            public decimal Invoiced { get; set; }
+            [Field("invoiced"), Computed] public decimal Invoiced { get; private set; }
+
+            public static void Computed(ComputedBuilder<CustomerSupport> c)
+            {
+                c.Field(x => x.OpenInvoices).Count<Invoice>((x, i) => i.CustomerNo == x.Base().No && i.Open);
+                c.Field(x => x.AgentName).Lookup<Agent>(a => a.Name, (x, a) => a.Code == x.AgentCode);
+                c.Field(x => x.Invoiced).Sum<Invoice>(i => i.Amount, (x, i) => i.CustomerNo == x.Base().No && x.InvoiceDateFilter.Matches(i.PostingDate));
+            }
         }
         """;
 
@@ -89,14 +88,14 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
                 [MaxLength(20), Field("customer_no")] public string CustomerNo { get; set; } = "";
             }
             [ExtendsTable(typeof(Customer), Name = "customer_support")]
-            public class CustomerSupport : TableExtension<Customer>
+            public class CustomerSupport : TableExtension<Customer>, IComputedFields<CustomerSupport>
             {
-                [Field("open_invoices"), FlowField(FlowMethod.Count, typeof(Invoice))]
-                [FlowFilter(nameof(Invoice.CustomerNo), Field = "Missing")]
-                public int OpenInvoices { get; set; }
+                [Field("open_invoices"), Computed] public int OpenInvoices { get; private set; }
+                public static void Computed(ComputedBuilder<CustomerSupport> c)
+                    => c.Field(x => x.OpenInvoices).Count<Invoice>((x, i) => i.CustomerNo.ToUpper() == x.Base().No);
             }
             """)));
-        Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.InvalidFlowField && e.Message.Contains("Missing"));
+        Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.InvalidFlowField && e.Message.Contains("OpenInvoices"));
     }
 
     [Fact]

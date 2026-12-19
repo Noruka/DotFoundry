@@ -22,7 +22,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     private const string Source = """
         public enum Grade { Bronze, Silver, Gold }
 
-        [Table("account")] public class Account : TableEntity
+        [Table("account")] public class Account : TableEntity, IComputedFields<Account>
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
             [MaxLength(100), Field("name")] public string Name { get; set; } = "";
@@ -31,8 +31,8 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
             [Field("since")] public DateOnly? Since { get; set; }
             [MaxLength(50), Field("pin")] public string Pin { get; set; } = "";
             [NoChangeLog, Field("visits")] public int Visits { get; set; }
-            [FlowField(FlowMethod.Count, typeof(Note), nameof(Note.LineNo)), FlowFilter(nameof(Note.AccountNo), Field = nameof(No))]
-            [Field("note_count")] public int NoteCount { get; set; }
+            [Computed, Field("note_count")] public int NoteCount { get; private set; }
+            public static void Computed(ComputedBuilder<Account> c) => c.Field(x => x.NoteCount).Count<Note>((x, n) => n.AccountNo == x.No);
         }
 
         [Table("note")] public class Note : TableEntity
@@ -90,10 +90,11 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     public void NoChangeLog_where_it_does_nothing_is_DF0281()
     {
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.changelog.wk0281", """
-            [Table("doc")] public class Doc : TableEntity
+            [Table("doc")] public class Doc : TableEntity, IComputedFields<Doc>
             {
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
-                [NoChangeLog, FlowField(FlowMethod.Count, typeof(Doc), nameof(No))] [Field("count")] public int Count { get; set; }
+                [NoChangeLog, Computed] [Field("count")] public int Count { get; private set; }
+                public static void Computed(ComputedBuilder<Doc> c) => c.Field(x => x.Count).Count<Doc>();
             }
             [Table("vdoc", Type = TableType.Virtual), NoChangeLog] public class VirtualDoc : TableEntity
             {

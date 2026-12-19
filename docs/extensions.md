@@ -227,7 +227,7 @@ card.Content(c => c.Tabs("Details", t =>
 ## Filters
 
 The whole platform understands the same filter syntax (`DotFoundry.Metadata/FilterExpression`): the filter pane,
-a list's address (`/tasks?State=<>Done&DueDate=..t`), `[FlowFilter]`, widgets, diagrams and
+a list's address (`/tasks?State=<>Done&DueDate=..t`), `MatchesFilter` in a FlowField, widgets, diagrams and
 views.
 
 | Type | Means |
@@ -385,10 +385,10 @@ deletion filters. Without a user (an M2M client, a job), `%me` matches nothing. 
 [UserCode, MaxLength(50), Field("user_code"), Caption("User")]
 public string? UserCode { get; set; }                                   // Agent: the user who works as the agent
 
-[UserCode, MaxLength(50), Field("agent_user"), Caption("Agent User")]
-[FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.UserCode))]
-[FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
+[UserCode, MaxLength(50), Field("agent_user"), Caption("Agent User"), Computed]
 public string? AgentUser { get; set; }                                  // Ticket: the assigned agent's user
+// In Ticket.Computed:
+c.Field(x => x.AgentUser).Lookup<Agent>(a => a.UserCode, (x, a) => a.Code == x.AgentCode);
 
 list.View("My tickets", v => v.Where(t => t.Status, Ticket.OpenFilter).Where(t => t.AgentUser, "%me"));
 ```
@@ -896,7 +896,7 @@ with it when it is copied to a sandbox. To add a store of your own (a cloud driv
 - **File field**: a `Guid?` with `[Media]` stores the id of a file in storage.
   The card edits it with `FieldControl.File` (the default) or `Image`, which upload the file and set its id; the list and the
   FactBoxes show the thumbnail or the download link. A file no row references anymore is deleted by the
-  daily cleanup (after 24 h). `[Media]` on another type, or together with `[Key]`, `[FlowField]`, `[FlowFilterField]` or
+  daily cleanup (after 24 h). `[Media]` on another type, or together with `[Key]`, `[Computed]`, `[FlowFilterField]` or
   `[TableRelation]`, is `DF0085`.
 
 ```csharp
@@ -1678,7 +1678,7 @@ public class SalesManagerRoleCenter : RoleCenter
   type name, carry `[Caption]` and go into the tenant's **catalog** (`MetadataModel.Widgets`): any user
   can add a widget from any installed extension to their home page. Fixed filters (`Where`) use the same
   operators as lists (`FilterOperator`) or a filter (`.Where(t => t.DueDate, "<t")`, also with relative
-  dates, which are recalculated on each load), also on calculated fields (`[FlowField]`, like `%me` in an
+  dates, which are recalculated on each load), also on calculated fields (FlowFields, like `%me` in an
   `Exist`), and aggregates (`Count`, `Sum`, `GroupBy`) are calculated in SQL.
 - **Role Center**: `RoleCenter` with `Build`, which places widgets on a 12-column grid (`At`, `Size`; without `At`
   they are placed from left to right; a widget that would cover one placed before it moves down until it is clear). The `[Profile]` on the class creates the profile in `dotfoundry.profile` the first time
@@ -1923,57 +1923,72 @@ table (`AllowRename = true` on one of those that cannot be renamed is `DF0184`).
   of each key field.
 ## Calculated fields
 
-A field with `[FlowField]` is a calculated field: it has no column; it is a subquery over another table
+A FlowField is a calculated field that aggregates another table: it has no column; it is a subquery over that table
 that travels in the same query that brings the rows of the list or card (one query, not one per row). It is shown
 read-only and, like any column, it can be sorted and filtered (the subquery goes into the `ORDER BY` and the
-`WHERE`). Each condition is a `[FlowFilter]` on a field of the source table, with exactly one of: `Field` (equal to
-a field of this table), `Const` (equal to a constant) or `Filter` (a filter:
-`Filter = "<>Resolved&<>Closed"`, `Filter = "..t"`); several are combined with AND.
+`WHERE`). It is a `[Computed]` property declared in the table's `IComputedFields<T>` (like the
+[computed fields](#computed-fields)) with typed expressions: the source table, its field and the condition that says
+which of its rows count.
 
 ```csharp
-[Field("balance"), Caption("Balance")]
-[FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]
-[FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
-[FlowFilter(nameof(SalesInvoice.Open), Const = true)]
-public decimal Balance { get; set; }
+public class Customer : TableEntity, IComputedFields<Customer>
+{
+    [Key, MaxLength(20)] public string No { get; set; } = string.Empty;
 
-[Field("customer_name"), Caption("Customer Name")]
-[FlowField(FlowMethod.Lookup, typeof(Customer), nameof(Customer.Name))]
-[FlowFilter(nameof(Customer.No), Field = nameof(CustomerNo))]
-public string? CustomerName { get; set; }
+    [Computed] public decimal Balance { get; private set; }
+    [Computed] public int InvoiceCount { get; private set; }
+
+    public static void Computed(ComputedBuilder<Customer> c)
+    {
+        c.Field(x => x.Balance).Sum<SalesInvoice>(i => i.Amount, (x, i) => i.CustomerNo == x.No && i.Open);
+        c.Field(x => x.InvoiceCount).Count<SalesInvoice>((x, i) => i.CustomerNo == x.No);
+    }
+}
+
+// In SalesInvoice: the customer's name.
+c.Field(x => x.CustomerName).Lookup<Customer>(cu => cu.Name, (x, cu) => cu.No == x.CustomerNo);
 ```
 
 | Method | What it calculates | Property type |
 | --- | --- | --- |
-| `Sum` | sum of the source field (0 without rows) | the source field's (`decimal`, `int`...) |
-| `Count` | rows that meet the filters | `int` |
-| `Exist` | whether any row meets the filters | `bool` |
-| `Lookup` | the source field of the first row by primary key | the source field's, nullable (`string?`, `decimal?`) |
+| `Sum<T>(t => t.Field, …)` | sum of the source field (0 without rows) | the source field's (`decimal`, `int`...) |
+| `Count<T>(…)` | rows that meet the condition | `int` |
+| `Exist<T>(…)` | whether any row meets the condition | `bool` |
+| `Lookup<T>(t => t.Field, …)` | the source field of the first row by primary key | the source field's, nullable (`string?`, `decimal?`) |
 | `Min`, `Max` | minimum or maximum (null without rows) | the source field's, nullable |
 | `Average` | average (null without rows) | nullable; `double?` if the source is an integer |
 
-The metadata compiler rejects a badly declared relation or calculation (`DF0013`, `DF0014`): a table or field that does
-not exist, different types, a calculated field as source or as key, `SetNull` on a required field. A `Filter` filter
-that cannot be parsed is `DF0082`.
+The condition `(x, t) => …` (optional: without it every row counts) is a chain of `&&` whose parts are:
 
-**Filtering by another calculated field.** The source field of a `[FlowFilter]` can itself be a calculated field of the
-source table (one level only): a task dependency filters by `FromState`, a `Lookup` of the state of the task it depends
-on, without storing a boolean copy.
+- a source field equal to a field of the row: `i.CustomerNo == x.No`;
+- a source field compared with a constant: `i.Open`, `!i.Blocked`, `t.Status != TicketStatus.Closed`,
+  `i.Amount > 0`, `i.Note == null`;
+- a source field in a constant list: `new[] { TaskState.Open, TaskState.Blocked }.Contains(t.State)` (instead of `||`);
+- a FlowFilter field of the row: `x.DateFilter.Matches(t.Date)` (below);
+- a filter text, for relative dates: `t.DueDate.MatchesFilter("..t-1D")`.
 
-**FlowFilter fields (`[FlowFilterField]`).** They have no column, are not columns or
-card fields and only serve to filter totals. They must be nullable. A `[FlowFilter(..., Field = ...)]` that
-points to one uses the filter the user has set on it, and is ignored while it is empty; filtering by it does not remove
-rows from the list. In the filter panel they appear under **Filter totals by**:
+Anything else (`||`, a method, a calculation) is `DF0014`, which the metadata compiler also gives for a table that is not
+installed, a source that is not a stored field, or a property type that does not match the method. A `MatchesFilter`
+text that cannot be parsed is `DF0082`. Each part also becomes a filter of the drill-down (below), which is why the
+condition only takes these forms.
+
+**Filtering by another calculated field.** The source field of a condition can itself be a FlowField of the source table
+(one level only): a task dependency filters by `FromState`, a `Lookup` of the state of the task it depends on, without
+storing a boolean copy.
+
+**FlowFilter fields (`[FlowFilterField]`).** They have no column, are not columns or card fields and only serve to filter
+totals. They must be nullable. A condition `x.DateFilter.Matches(t.Date)` uses the filter the user has set on it, and is
+ignored while it is empty; filtering by it does not remove rows from the list. In the filter panel they appear under
+**Filter totals by**:
 
 ```csharp
 [Field("date_filter"), Caption("Date Filter"), FlowFilterField]
 public DateOnly? DateFilter { get; set; }
 
-[Field("hours_logged"), Caption("Hours Logged")]
-[FlowField(FlowMethod.Sum, typeof(TimeEntry), nameof(TimeEntry.Hours))]
-[FlowFilter(nameof(TimeEntry.ProjectCode), Field = nameof(Code))]
-[FlowFilter(nameof(TimeEntry.Date), Field = nameof(DateFilter))]
-public decimal HoursLogged { get; set; }
+[Computed] public decimal HoursLogged { get; private set; }
+
+// In Computed:
+c.Field(x => x.HoursLogged).Sum<TimeEntry>(t => t.Hours, (x, t) => t.ProjectCode == x.Code && x.DateFilter.Matches(t.Date));
 ```
 
 With `DateFilter` = `-CM..CM` the project list shows the hours of the current month.
@@ -1981,8 +1996,8 @@ With `DateFilter` = `-CM..CM` the project list shows the hours of the current mo
 **In code queries.** `data.Query<Customer>().Where(c => c.Balance > 0).OrderBy(c => c.Balance)` is translated:
 when compiling the query, `Querying/CalculatedFieldsQueries` replaces each FlowField (and each `Sql` computed field) with
 its subquery. The rows `Query` returns arrive **uncalculated**; to get the values, `CalcFieldsAsync` (below). Relative
-dates in a `Filter` (`t`, `-7D`) are fixed when the query is compiled for the first time: in a code query that repeats
-over several days, prefer a filter with the date as a parameter.
+dates in a `MatchesFilter` (`t`, `-7D`) are fixed when the query is compiled for the first time: in a code query that
+repeats over several days, prefer a filter with the date as a parameter.
 
 ## Search, drill-down and lookup
 
@@ -2014,14 +2029,14 @@ public sealed class SalesInvoice : TableEntity { … }
   one of those). It is an OR across the fields: text that contains, enum whose display name contains, and number, date or
   yes/no equal if the text can be read as that type. For code it is `ListFilter.Search(fields, text)` in a `ListQuery`,
   which `TableQuery.Where` translates; count, delete all, actions and Excel respect it.
-- **Drill-down**: the value of a `[FlowField]` in lists, cards and FactBoxes is a link to the list of its source table
-  with the row's `[FlowFilter]`s as address filters (`Field` → equal to the row's value, or empty if it is null;
-  `Const` → equal; `Filter` → the text as is; a `[FlowFilterField]` → whatever value the panel has, or nothing if it is
-  empty). The list is `DrillDownPage` or, without it, the table's first `ListPage` (`MetadataModel.DrillDownPageFor`);
+- **Drill-down**: the value of a FlowField in lists, cards and FactBoxes is a link to the list of its source table
+  with the parts of its condition as address filters (a row field → equal to the row's value, or empty if it is null;
+  a constant → the same comparison; a list → one of its values; `MatchesFilter` → the text as is; `Matches` with a
+  `[FlowFilterField]` → whatever value the panel has, or nothing if it is empty). The list is `DrillDownPage` or, without it, the table's first `ListPage` (`MetadataModel.DrillDownPageFor`);
   `DF0141` if it is not a list of that table.
 - **Lookup**: next to a relation's dropdown there is a button that opens the full list in a dialog to search, filter and
   choose. It is `LookupPage`, or the drill-down one (`MetadataModel.LookupPageFor`); `DF0142` if it is not a list of that
-  table. The relation's filters (`Filter`, conditionals) are applied as fixed filters. "New" only appears if that list is
+  table. The relation's filters (`Where`, conditionals) are applied as fixed filters. "New" only appears if that list is
   `[Page(DelayedInsert = true)]`. In a list cell in edit mode the button does not appear (it took almost the whole column
   width from the dropdown): there you search in the dropdown.
 
@@ -2055,6 +2070,7 @@ public class Customer : TableEntity, IComputedFields<Customer>
 | Form | Where it is calculated | Sort and filter | Used for |
 | --- | --- | --- | --- |
 | `.Sql(x => …)` | In the same query as the row (like a FlowField) | Yes, also in code queries and in totals | Arithmetic and text over columns, FlowFields and other `Sql` |
+| `.Sum<T>(…)`, `.Count<T>(…)`… | In the same query as the row | Yes | FlowFields: aggregates over another table ([Calculated fields](#calculated-fields)) |
 | `.Value(x => …)` | In memory, on read, and again on the card each time a field is accepted | No | What does not translate to SQL and reads no data |
 | `.ValueAsync((x, ctx) => …)` | In memory, one call per row, with `RecordContext` (data, user, today) | No | What reads data, with few rows (the card) |
 | `.Batch((rows, ctx) => …)` | In memory, one call for the whole chunk; returns a row → value dictionary | No | What reads data in a list: one query for all rows |
@@ -2078,8 +2094,8 @@ await data.CalcFieldsAsync(customer, c => c.Balance);     // only those
 Using an in-memory computed field in a query (`Where(c => c.CreditUsedPct > 80)`) throws with `DF0154`. A calculated
 field whose source table the acting user cannot read stays uncalculated, as in the list. The `Sql` expression can only use
 fields of the row (not the whole row or in-memory fields) and is checked when validating the package: if EF Core does not
-translate it to SQL, `DF0152`. Computed fields are declared on tables, not on table extensions nor (the `Sql` ones) on
-virtual tables (`DF0153`). The other codes (`DF0150`–`DF0156`) are in [errors.md](errors.md#computed-fields-df0150df0159).
+translate it to SQL, `DF0152`. Computed fields are declared on tables; a table extension only declares FlowFields, and a
+virtual table no `Sql` ones (`DF0153`). The other codes (`DF0150`–`DF0156`) are in [errors.md](errors.md#computed-fields-df0150df0159).
 
 **Asynchronous queries.** Extensions only see the SDK, so EF Core's asynchronous operators are not available; the SDK's
 are in `using DotFoundry.Linq;`: `ToListAsync`, `ToArrayAsync`, `ToDictionaryAsync`, `FirstAsync`, `FirstOrDefaultAsync`,
@@ -2124,28 +2140,35 @@ public class CustomerFleet : TableExtension<Customer>
   find any of them. An extension field is only calculated and filtered if the acting user can read the companion table.
 - Rules (`DF0050`): the class derives from `TableExtension<T>` and carries `[ExtendsTable(typeof(T))]` with the same `T`;
   `T` is an installed table and not another extension; two extensions of the same table do not share a class name.
-- **Relations and calculated fields** (2026-10-15): a table extension declares `[TableRelation]`, `[FlowField]` and
-  `[FlowFilterField]` like a table. The relation is a foreign key of the companion table (the violation arrives as an
-  error on the field `Extension.Property`; deleting the referenced target is prevented). In a `[FlowFilter(..., Field = ...)]`
-  the field belongs to the extension itself or to the extended table. The calculated field is evaluated over the
-  extended row, so it has a value even if the row has no companion, and it is sorted, filtered and used in views like any
-  other (`AccountSupport.OpenTickets` with `>0`). Sample in the helpdesk, on the CRM account:
+- **Relations and calculated fields** (2026-10-15): a table extension declares `[TableRelation]`, FlowFields and
+  `[FlowFilterField]` like a table (its `IComputedFields<T>` can only declare FlowFields). The relation is a foreign key of
+  the companion table (the violation arrives as an error on the field `Extension.Property`; deleting the referenced target
+  is prevented). In a FlowField condition, `x.Field` is a field of the extension itself and `x.Base().Field` one of the
+  extended table. The calculated field is evaluated over the extended row, so it has a value even if the row has no
+  companion, and it is sorted, filtered and used in views like any other (`AccountSupport.OpenTickets` with `>0`). Sample
+  in the helpdesk, on the CRM account:
 
   ```csharp
-  [MaxLength(20), Field("support_agent"), Caption("Support Agent")]
-  [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
-  public string? SupportAgent { get; set; }
+  [ExtendsTable(typeof(Account))]
+  public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSupport>
+  {
+      [MaxLength(20), Field("support_agent"), Caption("Support Agent")]
+      [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
+      public string? SupportAgent { get; set; }
 
-  [Field("support_agent_email"), Caption("Agent E-Mail")]
-  [FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.Email))]
-  [FlowFilter(nameof(Agent.Code), Field = nameof(SupportAgent))]          // field of the extension
-  public string? SupportAgentEmail { get; set; }
+      [Field("support_agent_email"), Caption("Agent E-Mail"), Computed]
+      public string? SupportAgentEmail { get; set; }
 
-  [Field("open_tickets"), Caption("Open Tickets")]
-  [FlowField(FlowMethod.Count, typeof(Ticket))]
-  [FlowFilter(nameof(Ticket.AccountNo), Field = nameof(Account.No))]      // field of the extended table
-  [FlowFilter(nameof(Ticket.Status), Filter = Ticket.OpenFilter)]
-  public int OpenTickets { get; set; }
+      [Field("open_tickets"), Caption("Open Tickets"), Computed]
+      public int OpenTickets { get; set; }
+
+      public static void Computed(ComputedBuilder<AccountSupport> c)
+      {
+          c.Field(x => x.SupportAgentEmail).Lookup<Agent>(a => a.Email, (x, a) => a.Code == x.SupportAgent); // field of the extension
+          c.Field(x => x.OpenTickets).Count<Ticket>((x, t) => t.AccountNo == x.Base().No                     // field of the extended table
+              && t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed);
+      }
+  }
   ```
 - What is not available: changing fields of the base table.
 

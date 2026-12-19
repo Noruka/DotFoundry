@@ -228,7 +228,7 @@ card.Content(c => c.Tabs("Details", t =>
 ## Filtros
 
 Toda la plataforma entiende la misma sintaxis de filtros (`DotFoundry.Metadata/FilterExpression`): el panel de filtros,
-la dirección de una lista (`/tasks?State=<>Done&DueDate=..t`), los `[FlowFilter]`, los widgets, los diagramas y las
+la dirección de una lista (`/tasks?State=<>Done&DueDate=..t`), `MatchesFilter` en un FlowField, los widgets, los diagramas y las
 vistas.
 
 | Escribe | Significa |
@@ -389,10 +389,10 @@ filtros de borrado. Sin usuario (un cliente M2M, un job), `%me` no coincide con 
 [UserCode, MaxLength(50), Field("user_code"), Caption("User")]
 public string? UserCode { get; set; }                                   // Agent: el usuario que trabaja como agente
 
-[UserCode, MaxLength(50), Field("agent_user"), Caption("Agent User")]
-[FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.UserCode))]
-[FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
+[UserCode, MaxLength(50), Field("agent_user"), Caption("Agent User"), Computed]
 public string? AgentUser { get; set; }                                  // Ticket: el usuario del agente asignado
+// In Ticket.Computed:
+c.Field(x => x.AgentUser).Lookup<Agent>(a => a.UserCode, (x, a) => a.Code == x.AgentCode);
 
 list.View("My tickets", v => v.Where(t => t.Status, Ticket.OpenFilter).Where(t => t.AgentUser, "%me"));
 ```
@@ -902,7 +902,7 @@ con él al copiarlo a un sandbox. Para añadir un almacén propio (una unidad en
 - **Campo de archivo**: un `Guid?` con `[Media]` guarda el id de un archivo del almacenamiento.
   La ficha lo edita con `FieldControl.File` (por defecto) o `Image`, que suben el archivo y ponen su id; la lista y los
   FactBoxes enseñan la miniatura o el enlace de descarga. Un archivo que ya no referencia ninguna fila lo borra la
-  limpieza diaria (pasadas 24 h). `[Media]` en otro tipo, o junto con `[Key]`, `[FlowField]`, `[FlowFilterField]` o
+  limpieza diaria (pasadas 24 h). `[Media]` en otro tipo, o junto con `[Key]`, `[Computed]`, `[FlowFilterField]` o
   `[TableRelation]`, es `DF0085`.
 
 ```csharp
@@ -1686,7 +1686,7 @@ public class SalesManagerRoleCenter : RoleCenter
   nombre de tipo, llevan `[Caption]` y entran en el **catálogo** del tenant (`MetadataModel.Widgets`): cualquier usuario
   puede añadir a su inicio un widget de cualquier extensión instalada. Los filtros fijos (`Where`) usan los mismos
   operadores que las listas (`FilterOperator`) o un filtro (`.Where(t => t.DueDate, "<t")`, también con fechas
-  relativas, que se recalculan en cada carga), también sobre campos calculados (`[FlowField]`, como `%me` en un
+  relativas, que se recalculan en cada carga), también sobre campos calculados (FlowFields, como `%me` en un
   `Exist`), y los agregados (`Count`, `Sum`, `GroupBy`) se calculan en SQL.
 - **Role Center**: `RoleCenter` con `Build`, que coloca widgets en una rejilla de 12 columnas (`At`, `Size`; sin `At`
   se colocan de izquierda a derecha; un widget que taparía a uno colocado antes baja hasta quedar libre). El `[Profile]` sobre la clase crea el perfil en `dotfoundry.profile` la primera vez
@@ -1935,66 +1935,81 @@ concreta (`AllowRename = true` en una de las que no se pueden renombrar es `DF01
 
 ## Campos calculados
 
-Un campo con `[FlowField]` es un campo calculado: no tiene columna; es una subconsulta sobre otra tabla
-que viaja en la misma consulta que trae las filas de la lista o de la ficha (una consulta, sin una por fila). Se muestra
-de solo lectura y, como cualquier columna, se puede ordenar y filtrar por él (la subconsulta va al `ORDER BY` y al
-`WHERE`). Cada condición es un `[FlowFilter]` sobre un campo de la tabla origen, con exactamente uno de: `Field` (igual a
-un campo de esta tabla), `Const` (igual a una constante) o `Filter` (un filtro:
-`Filter = "<>Resolved&<>Closed"`, `Filter = "..t"`); varias se combinan con Y.
+Un FlowField es un campo calculado que agrega otra tabla: no tiene columna; es una subconsulta sobre esa tabla que viaja
+en la misma consulta que trae las filas de la lista o la ficha (una consulta, no una por fila). Se muestra de solo
+lectura y, como cualquier columna, se puede ordenar y filtrar (la subconsulta entra en el `ORDER BY` y en el `WHERE`). Es
+una propiedad `[Computed]` declarada en el `IComputedFields<T>` de la tabla (como los
+[campos computed](#campos-computed)) con expresiones tipadas: la tabla origen, su campo y la condición que dice qué filas
+suyas cuentan.
 
 ```csharp
-[Field("balance"), Caption("Balance")]
-[FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]
-[FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
-[FlowFilter(nameof(SalesInvoice.Open), Const = true)]
-public decimal Balance { get; set; }
+public class Customer : TableEntity, IComputedFields<Customer>
+{
+    [Key, MaxLength(20)] public string No { get; set; } = string.Empty;
 
-[Field("customer_name"), Caption("Customer Name")]
-[FlowField(FlowMethod.Lookup, typeof(Customer), nameof(Customer.Name))]
-[FlowFilter(nameof(Customer.No), Field = nameof(CustomerNo))]
-public string? CustomerName { get; set; }
+    [Computed] public decimal Balance { get; private set; }
+    [Computed] public int InvoiceCount { get; private set; }
+
+    public static void Computed(ComputedBuilder<Customer> c)
+    {
+        c.Field(x => x.Balance).Sum<SalesInvoice>(i => i.Amount, (x, i) => i.CustomerNo == x.No && i.Open);
+        c.Field(x => x.InvoiceCount).Count<SalesInvoice>((x, i) => i.CustomerNo == x.No);
+    }
+}
+
+// In SalesInvoice: the customer's name.
+c.Field(x => x.CustomerName).Lookup<Customer>(cu => cu.Name, (x, cu) => cu.No == x.CustomerNo);
 ```
 
 | Método | Qué calcula | Tipo de la propiedad |
 | --- | --- | --- |
-| `Sum` | suma del campo origen (0 sin filas) | el del campo origen (`decimal`, `int`…) |
-| `Count` | filas que cumplen los filtros | `int` |
-| `Exist` | si alguna fila cumple los filtros | `bool` |
-| `Lookup` | el campo origen de la primera fila por clave primaria | el del campo origen, anulable (`string?`, `decimal?`) |
+| `Sum<T>(t => t.Campo, …)` | suma del campo origen (0 sin filas) | el del campo origen (`decimal`, `int`...) |
+| `Count<T>(…)` | filas que cumplen la condición | `int` |
+| `Exist<T>(…)` | si alguna fila cumple la condición | `bool` |
+| `Lookup<T>(t => t.Campo, …)` | el campo origen de la primera fila por clave primaria | el del campo origen, anulable (`string?`, `decimal?`) |
 | `Min`, `Max` | mínimo o máximo (null sin filas) | el del campo origen, anulable |
 | `Average` | media (null sin filas) | anulable; `double?` si el origen es entero |
 
-El compilador de metadatos rechaza una relación o un cálculo mal declarado (`DF0013`, `DF0014`): tabla o campo que no
-existe, tipos distintos, un campo calculado como origen o como clave, `SetNull` sobre un campo obligatorio. Un filtro de
-`Filter` que no se entiende es `DF0082`.
+La condición `(x, t) => …` (opcional: sin ella cuentan todas las filas) es una cadena de `&&` cuyas partes son:
 
-**Filtrar por otro campo calculado.** El campo origen de un `[FlowFilter]` puede ser a su vez un campo calculado de la
-tabla origen (un solo nivel): la dependencia de una tarea filtra por `FromState`, un `Lookup` del estado de la tarea de la
-que depende, sin guardar una copia booleana.
+- un campo origen igual a un campo de la fila: `i.CustomerNo == x.No`;
+- un campo origen comparado con una constante: `i.Open`, `!i.Blocked`, `t.Status != TicketStatus.Closed`,
+  `i.Amount > 0`, `i.Note == null`;
+- un campo origen en una lista constante: `new[] { TaskState.Open, TaskState.Blocked }.Contains(t.State)` (en vez de `||`);
+- un campo FlowFilter de la fila: `x.DateFilter.Matches(t.Date)` (más abajo);
+- un texto de filtro, para fechas relativas: `t.DueDate.MatchesFilter("..t-1D")`.
 
-**Campos FlowFilter (`[FlowFilterField]`).** No tienen columna, no son columnas ni
-campos de ficha y solo sirven para filtrar los totales. Tienen que ser anulables. Un `[FlowFilter(..., Field = …)]` que
-apunta a uno usa el filtro que el usuario le ha puesto, y se ignora mientras está vacío; filtrar por él no quita filas de
-la lista. En el panel de filtros salen en **Filter totals by**:
+Cualquier otra cosa (`||`, un método, un cálculo) es `DF0014`, que el compilador de metadatos da también para una tabla
+que no está instalada, un origen que no es un campo guardado o un tipo de propiedad que no encaja con el método. Un texto
+de `MatchesFilter` que no se entiende es `DF0082`. Cada parte pasa también a ser un filtro del drill-down (más abajo), por
+eso la condición solo admite estas formas.
+
+**Filtrar por otro campo calculado.** El campo origen de una condición puede ser a su vez un FlowField de la tabla origen
+(un solo nivel): una dependencia de tarea filtra por `FromState`, un `Lookup` del estado de la tarea de la que depende,
+sin guardar una copia booleana.
+
+**Campos FlowFilter (`[FlowFilterField]`).** No tienen columna, no son columnas ni campos de ficha y solo sirven para
+filtrar los totales. Tienen que ser anulables. Una condición `x.DateFilter.Matches(t.Date)` usa el filtro que el usuario
+haya puesto en él, y se ignora mientras está vacío; filtrar por él no quita filas de la lista. En el panel de filtros
+salen bajo **Filter totals by**:
 
 ```csharp
 [Field("date_filter"), Caption("Date Filter"), FlowFilterField]
 public DateOnly? DateFilter { get; set; }
 
-[Field("hours_logged"), Caption("Hours Logged")]
-[FlowField(FlowMethod.Sum, typeof(TimeEntry), nameof(TimeEntry.Hours))]
-[FlowFilter(nameof(TimeEntry.ProjectCode), Field = nameof(Code))]
-[FlowFilter(nameof(TimeEntry.Date), Field = nameof(DateFilter))]
-public decimal HoursLogged { get; set; }
+[Computed] public decimal HoursLogged { get; private set; }
+
+// In Computed:
+c.Field(x => x.HoursLogged).Sum<TimeEntry>(t => t.Hours, (x, t) => t.ProjectCode == x.Code && x.DateFilter.Matches(t.Date));
 ```
 
-Con `DateFilter` = `-CM..CM` la lista de proyectos enseña las horas del mes en curso.
+Con `DateFilter` = `-CM..CM` la lista de proyectos muestra las horas del mes en curso.
 
-**En las consultas del código.** `data.Query<Customer>().Where(c => c.Balance > 0).OrderBy(c => c.Balance)` se traduce:
-al compilar la consulta, `Querying/CalculatedFieldsQueries` cambia cada FlowField (y cada computed `Sql`) por su
-subconsulta. Las filas que devuelve `Query` llegan **sin calcular**; para tener los valores, `CalcFieldsAsync` (abajo). Las
-fechas relativas de un `Filter` (`t`, `-7D`) se fijan al compilar la consulta por primera vez: en una consulta del código
-que se repite durante días, mejor un filtro con la fecha como parámetro.
+**En consultas de código.** `data.Query<Customer>().Where(c => c.Balance > 0).OrderBy(c => c.Balance)` se traduce:
+al compilar la consulta, `Querying/CalculatedFieldsQueries` sustituye cada FlowField (y cada campo computed `Sql`) por su
+subconsulta. Las filas que devuelve `Query` llegan **sin calcular**; para tener los valores, `CalcFieldsAsync` (más
+abajo). Las fechas relativas de un `MatchesFilter` (`t`, `-7D`) se fijan al compilar la consulta la primera vez: en una
+consulta de código que se repite durante varios días, mejor un filtro con la fecha como parámetro.
 
 ## Búsqueda, drill-down y lookup
 
@@ -2026,14 +2041,14 @@ public sealed class SalesInvoice : TableEntity { … }
   esos). Es un O entre los campos: texto que contiene, enumerado cuyo nombre visible contiene, y número, fecha o sí/no
   iguales si el texto se lee como ese tipo. Para el código es `ListFilter.Search(campos, texto)` en un `ListQuery`, que
   `TableQuery.Where` traduce; recuento, borrar todo, acciones y Excel lo respetan.
-- **Drill-down**: el valor de un `[FlowField]` en listas, fichas y FactBoxes es un enlace a la lista de su tabla origen
-  con los `[FlowFilter]` de la fila como filtros de la dirección (`Field` → igual al valor de la fila, o vacío si es
-  null; `Const` → igual; `Filter` → el texto tal cual; un `[FlowFilterField]` → el valor que tenga el panel, o nada si
-  está vacío). La lista es `DrillDownPage` o, sin él, la primera `ListPage` de la tabla (`MetadataModel.DrillDownPageFor`);
+- **Drill-down**: el valor de un FlowField en listas, fichas y FactBoxes es un enlace a la lista de su tabla origen
+  con las partes de su condición como filtros de la dirección (un campo de la fila → igual al valor de la fila, o vacío
+  si es null; una constante → la misma comparación; una lista → uno de sus valores; `MatchesFilter` → el texto tal cual;
+  `Matches` con un `[FlowFilterField]` → el valor que tenga el panel, o nada si está vacío). La lista es `DrillDownPage` o, sin él, la primera `ListPage` de la tabla (`MetadataModel.DrillDownPageFor`);
   `DF0141` si no es una lista de esa tabla.
 - **Lookup**: junto al desplegable de una relación hay un botón que abre la lista completa en un diálogo para buscar,
   filtrar y elegir. Es `LookupPage`, o la del drill-down (`MetadataModel.LookupPageFor`); `DF0142` si no es una lista de
-  esa tabla. Los filtros de la relación (`Filter`, condicionales) se aplican como fijos. «New» solo sale si esa lista
+  esa tabla. Los filtros de la relación (`Where`, condicionales) se aplican como fijos. «New» solo sale si esa lista
   es `[Page(DelayedInsert = true)]`. En una celda de la lista en edición el botón no sale (le quitaba al desplegable casi
   todo el ancho de la columna): ahí se busca en el desplegable.
 
@@ -2067,6 +2082,7 @@ public class Customer : TableEntity, IComputedFields<Customer>
 | Forma | Dónde se calcula | Ordenar y filtrar | Para qué |
 | --- | --- | --- | --- |
 | `.Sql(x => …)` | En la misma consulta que la fila (como un FlowField) | Sí, también en las consultas del código y en los totales | Aritmética y texto sobre columnas, FlowFields y otros `Sql` |
+| `.Sum<T>(…)`, `.Count<T>(…)`… | En la misma consulta que la fila | Sí | FlowFields: agregados sobre otra tabla ([Campos calculados](#campos-calculados)) |
 | `.Value(x => …)` | En memoria, al leer, y otra vez en la ficha cada vez que se acepta un campo | No | Lo que no se traduce a SQL y no lee datos |
 | `.ValueAsync((x, ctx) => …)` | En memoria, una llamada por fila, con `RecordContext` (datos, usuario, hoy) | No | Lo que lee datos, con pocas filas (la ficha) |
 | `.Batch((rows, ctx) => …)` | En memoria, una llamada para todo el tramo; devuelve un diccionario fila → valor | No | Lo que lee datos en una lista: una consulta para todas las filas |
@@ -2089,7 +2105,7 @@ await data.CalcFieldsAsync(customer, c => c.Balance);     // solo esos
 Usar un computed de memoria en una consulta (`Where(c => c.CreditUsedPct > 80)`) lanza con `DF0154`. Un calculado cuya
 tabla origen no puede leer quien actúa se queda sin calcular, como en la lista. La expresión `Sql` solo puede usar campos
 de la fila (no la fila entera ni campos de memoria) y se comprueba al validar el paquete: si EF Core no la traduce a SQL,
-`DF0152`. Los computed se declaran en tablas, no en extensiones de tabla ni (los `Sql`) en tablas virtuales (`DF0153`). El
+`DF0152`. Los computed se declaran en tablas; una extensión de tabla solo declara FlowFields, y una tabla virtual ningún `Sql` (`DF0153`). El
 resto de códigos (`DF0150`–`DF0156`) está en [errors.md](errors.md#campos-computed-df0150df0159).
 
 **Consultas asíncronas.** Las extensiones solo ven el SDK, así que los operadores asíncronos de EF Core no están; los del SDK
@@ -2135,28 +2151,35 @@ public class CustomerFleet : TableExtension<Customer>
   encuentran cualquiera. Un campo de extensión solo se calcula y se filtra si quien actúa puede leer la tabla compañera.
 - Reglas (`DF0050`): la clase deriva de `TableExtension<T>` y lleva `[ExtendsTable(typeof(T))]` con la misma `T`; `T` es
   una tabla instalada y no otra extensión; dos extensiones de la misma tabla no comparten nombre de clase.
-- **Relaciones y campos calculados** (15/10/2026): una extensión de tabla declara `[TableRelation]`, `[FlowField]` y
-  `[FlowFilterField]` como una tabla. La relación es una clave foránea de la tabla compañera (la violación llega como error
-  del campo `Extensión.Propiedad`; borrar el destino referenciado se impide). En un `[FlowFilter(..., Field = …)]` el campo
-  es de la propia extensión o de la tabla extendida. El calculado se evalúa sobre la
-  fila extendida, así que tiene valor aunque la fila no tenga compañera, y se ordena, filtra y usa en vistas como cualquier
-  otro (`AccountSupport.OpenTickets` con `>0`). Muestra en el helpdesk, sobre la cuenta del CRM:
+- **Relaciones y campos calculados** (15/10/2026): una extensión de tabla declara `[TableRelation]`, FlowFields y
+  `[FlowFilterField]` como una tabla (su `IComputedFields<T>` solo puede declarar FlowFields). La relación es una clave
+  foránea de la tabla compañera (la violación llega como error del campo `Extensión.Propiedad`; borrar el destino
+  referenciado se impide). En la condición de un FlowField, `x.Campo` es un campo de la propia extensión y
+  `x.Base().Campo` uno de la tabla extendida. El calculado se evalúa sobre la fila extendida, así que tiene valor aunque
+  la fila no tenga compañera, y se ordena, filtra y usa en vistas como cualquier otro (`AccountSupport.OpenTickets` con
+  `>0`). Muestra en el helpdesk, sobre la cuenta del CRM:
 
   ```csharp
-  [MaxLength(20), Field("support_agent"), Caption("Support Agent")]
-  [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
-  public string? SupportAgent { get; set; }
+  [ExtendsTable(typeof(Account))]
+  public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSupport>
+  {
+      [MaxLength(20), Field("support_agent"), Caption("Support Agent")]
+      [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
+      public string? SupportAgent { get; set; }
 
-  [Field("support_agent_email"), Caption("Agent E-Mail")]
-  [FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.Email))]
-  [FlowFilter(nameof(Agent.Code), Field = nameof(SupportAgent))]          // campo de la extensión
-  public string? SupportAgentEmail { get; set; }
+      [Field("support_agent_email"), Caption("Agent E-Mail"), Computed]
+      public string? SupportAgentEmail { get; set; }
 
-  [Field("open_tickets"), Caption("Open Tickets")]
-  [FlowField(FlowMethod.Count, typeof(Ticket))]
-  [FlowFilter(nameof(Ticket.AccountNo), Field = nameof(Account.No))]      // campo de la tabla extendida
-  [FlowFilter(nameof(Ticket.Status), Filter = Ticket.OpenFilter)]
-  public int OpenTickets { get; set; }
+      [Field("open_tickets"), Caption("Open Tickets"), Computed]
+      public int OpenTickets { get; set; }
+
+      public static void Computed(ComputedBuilder<AccountSupport> c)
+      {
+          c.Field(x => x.SupportAgentEmail).Lookup<Agent>(a => a.Email, (x, a) => a.Code == x.SupportAgent); // field of the extension
+          c.Field(x => x.OpenTickets).Count<Ticket>((x, t) => t.AccountNo == x.Base().No                     // field of the extended table
+              && t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed);
+      }
+  }
   ```
 - Lo que no hay: cambiar campos de la tabla base.
 

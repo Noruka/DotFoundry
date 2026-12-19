@@ -6,7 +6,7 @@ EXTENSION_DESCRIPTION
 It declares tables (`Tables/Item.Table.cs`, `Tables/ItemCategory.Table.cs`) and pages (`Pages/ItemList.Page.cs`,
 `Pages/ItemCard.Page.cs`…) with C# attributes; the platform creates the schema and renders the list and the card.
 `Item.CategoryCode` is a relation (`[TableRelation]`: a foreign key and a dropdown with search) and
-`ItemCategory.ItemCount` is a calculated field (`[FlowField]` + `[FlowFilter]`: a subquery, no column). The
+`ItemCategory.ItemCount` is a FlowField (`[Computed]` + `Count<Item>(…)` in `IComputedFields<T>`: a subquery, no column). The
 `[PageAction]` methods of a page are its actions: they appear in the action bar (promoted) or in their area's menu, run
 in their own transaction and receive the selection or the row.
 <!--#else -->

@@ -186,9 +186,9 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   (`ListFilter.Search`), así que el recuento, «Filtered», «seleccionar todo», borrar, las acciones, Excel y los totales
   lo respetan. No va en la dirección (respuesta aceptada del plan): `ListStates.KeepSearch` lo recuerda al volver
   de una ficha en el mismo circuito. `list.Searchable(false)` quita la lupa.
-- **Enlaces de drill-down** (punto 4.2): el valor de un campo calculado (`[FlowField]`) es un botón `Link`
+- **Enlaces de drill-down** (punto 4.2): el valor de un FlowField es un botón `Link`
   (`Pages/DrillDownValue`, `data-drill-down`) en las celdas, la cabecera de los FastTabs, los FactBoxes y la ficha de
-  solo lectura; pulsarlo abre la lista de la tabla origen filtrada por los `[FlowFilter]` de esa fila
+  solo lectura; pulsarlo abre la lista de la tabla origen filtrada por las partes de su condición para esa fila
   (`FlowFields.DrillDownFilters`, `Services/DrillDowns`, `PageNavigation.OpenList`), con los filtros en la dirección. La
   lista es `[Table(DrillDownPage = …)]` o la primera lista de la tabla; sin permiso para abrirla o leer la tabla, el valor
   se pinta sin enlace.

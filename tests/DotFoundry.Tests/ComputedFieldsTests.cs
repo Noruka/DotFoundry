@@ -38,9 +38,7 @@ public class ComputedFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFix
             [Field("quantity")] public decimal Quantity { get; set; }
             [Field("unit_price")] public decimal UnitPrice { get; set; }
 
-            [Field("lines_total"), FlowField(FlowMethod.Sum, typeof(OrderLine), nameof(OrderLine.Amount))]
-            [FlowFilter(nameof(OrderLine.OrderNo), Field = nameof(No))]
-            public decimal LinesTotal { get; set; }
+            [Field("lines_total"), Computed] public decimal LinesTotal { get; private set; }
 
             [Computed] public decimal Total { get; private set; }
             [Computed] public decimal GrandTotal { get; private set; }
@@ -50,6 +48,7 @@ public class ComputedFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFix
 
             public static void Computed(ComputedBuilder<SalesOrder> c)
             {
+                c.Field(x => x.LinesTotal).Sum<OrderLine>(l => l.Amount, (x, l) => l.OrderNo == x.No);
                 c.Field(x => x.Total).Sql(x => x.Quantity * x.UnitPrice);
                 c.Field(x => x.GrandTotal).Sql(x => x.Total + x.LinesTotal);
                 c.Field(x => x.Label).Value(x => x.No + ":" + x.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
@@ -119,7 +118,7 @@ public class ComputedFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFix
     [InlineData("[Field(\"b\")] public int B { get; set; }", "c.Field(x => x.B).Value(x => 1);", MetadataErrorCodes.MissingComputedDefinition)]
     [InlineData("[Computed] public int A { get; private set; }", "c.Field(x => x.A).Value(x => 1); c.Field(x => x.A).Value(x => 2);", MetadataErrorCodes.InvalidComputedField)]
     [InlineData("[Computed] public int A { get; private set; }", "var a = c.Field(x => x.A); a.Value(x => 1); a.Sql(x => 2);", MetadataErrorCodes.InvalidComputedField)]
-    [InlineData("[Computed, FlowField(FlowMethod.Count, typeof(T))] public int A { get; private set; }", "c.Field(x => x.A).Value(x => 1);", MetadataErrorCodes.InvalidComputedField)]
+    [InlineData("[Computed] public int A { get; private set; }", "c.Field(x => x.A).Count<T>(); c.Field(x => x.A).Value(x => 1);", MetadataErrorCodes.InvalidComputedField)]
     [InlineData("[Computed] public int A { get; private set; } [Computed] public int B { get; private set; }", "c.Field(x => x.A).Value(x => 1); c.Field(x => x.B).Sql(x => x.A + 1);", MetadataErrorCodes.ComputedNotAllowedHere)]
     [InlineData("[Computed] public int A { get; private set; } [Computed] public int B { get; private set; }", "c.Field(x => x.A).Sql(x => x.B + 1); c.Field(x => x.B).Sql(x => x.A + 1);", MetadataErrorCodes.ComputedCycle)]
     [InlineData("[Computed] public int A { get; private set; }", "throw new System.InvalidOperationException(\"no\");", MetadataErrorCodes.MissingComputedDefinition)]

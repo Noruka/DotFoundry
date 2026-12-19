@@ -185,7 +185,7 @@ exists or cannot sign in, the run fails and the entry must be set to ready again
 
 ### Calculated fields, relations, parts and widgets
 
-- A calculated field (`[FlowField]`) requires **read on the source table**: without that permission `TableService` leaves it uncalculated (its default value) and rejects sorting or filtering by it with `PermissionDeniedException` (`TableService.CanCalculate`).
+- A FlowField requires **read on the source table**: without that permission `TableService` leaves it uncalculated (its default value) and rejects sorting or filtering by it with `PermissionDeniedException` (`TableService.CanCalculate`).
 - A relation (`[TableRelation]`) requires read on the related table to offer the dropdown: without that permission the card edits the field as text and the foreign key checks the value on save (`TableService.CanLookup`).
 - A part (`Part<T>()`, `FactBox<T>()`) is rendered only if whoever acts can execute its page and read its table (`PageParts.Allowed`); "New" in a part requires insert and "Delete" requires delete, as in any list.
 - A Role Center widget is rendered and offered in "Add widget" only if its table can be read (`WidgetDataService.CanShow`); its data goes through the same checks as `TableService`; clicking a widget only opens pages that can be executed, and a link to a page without execute permission does not appear (`WidgetNavigation`, `LinksWidgetView`).

@@ -5,7 +5,7 @@ namespace Northwind.Crm;
 
 /// <summary>An activity (call, meeting, task...) on an account and, optionally, an opportunity. Created inline.</summary>
 [Table("activity"), Caption("Activity")]
-public class Activity : TableEntity, ITableRelations<Activity>
+public class Activity : TableEntity, ITableRelations<Activity>, IComputedFields<Activity>
 {
     // Conditional relation: depending on RelatedType, an account or an open opportunity; with None, nothing (no dropdown
     // and no check). Not a foreign key: the platform checks it on validate and on save.
@@ -57,13 +57,17 @@ public class Activity : TableEntity, ITableRelations<Activity>
 
     [MaxLength(100)]
     [Field("account_name"), Caption("Account Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Account.Name))]
-    [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
+    [Computed]
     public string? AccountName { get; set; }
 
     public override void OnInsert()
     {
         TestField(AccountNo);
         TestField(Subject);
+    }
+
+    public static void Computed(ComputedBuilder<Activity> c)
+    {
+        c.Field(x => x.AccountName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.AccountNo);
     }
 }

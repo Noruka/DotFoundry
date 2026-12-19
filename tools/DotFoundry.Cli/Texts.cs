@@ -77,6 +77,7 @@ public static class Texts
         ["Environment {0}: DotFoundry {1}."] = "Entorno {0}: DotFoundry {1}.",
         ["symbols"] = "símbolos",
         ["no symbols"] = "sin símbolos",
+        ["code hidden"] = "código oculto",
         ["Added the source {0} to {1}."] = "Añadido el origen {0} a {1}.",
         ["warning: {0} references DotFoundry.Sdk {1}, the environment runs {2}."] = "aviso: {0} usa DotFoundry.Sdk {1} y el entorno ejecuta {2}.",
         ["Next: set {0} and run dotnet restore."] = "Siguiente paso: define {0} y ejecuta dotnet restore.",

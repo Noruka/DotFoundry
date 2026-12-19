@@ -16,21 +16,25 @@ public enum SymbolPackageKind
     Platform,
 }
 
-/// <summary>A package of an environment's symbol feed.</summary>
-public sealed record SymbolFeedPackage(string Id, string Version, SymbolPackageKind Kind, string Name, bool HasSymbols);
+/// <summary>
+/// A package of an environment's symbol feed. <paramref name="ShowsCode"/> is false for an extension that declares
+/// <c>ShowMyCode = false</c>: the feed serves its reference package (<see cref="ReferencePackage"/>), which has no symbols.
+/// </summary>
+public sealed record SymbolFeedPackage(string Id, string Version, SymbolPackageKind Kind, string Name, bool HasSymbols, bool ShowsCode = true);
 
 /// <summary>
 /// What an environment's symbol feed serves: exactly what runs there, so a developer restores the same versions and
-/// debugs against the same symbols. The installed extension packages (with the PDBs they carry) and the platform
-/// packages an extension references, at the instance's version. Uses the scope's environment.
+/// debugs against the same symbols. The installed extension packages (with the PDBs they carry, or only their structure
+/// when the extension hides its code) and the platform packages an extension references, at the instance's version.
+/// Uses the scope's environment.
 /// </summary>
 public sealed class SymbolFeed(IDbContextFactory<PlatformDbContext> contexts, SymbolFeedOptions options)
 {
     /// <summary>The platform packages an extension project references.</summary>
     public static readonly string[] PlatformPackages = [PlatformSdkVersion.PackageId, "DotFoundry.Testing"];
 
-    // Whether a stored package has symbols, by package row: the content of an installed row never changes.
-    private static readonly ConcurrentDictionary<Guid, bool> SymbolsByPackage = new();
+    // What a stored package offers, by package row: the content of an installed row never changes.
+    private static readonly ConcurrentDictionary<Guid, (bool HasSymbols, bool HidesCode)> ContentByPackage = new();
 
     public static string PlatformVersion => PlatformSdkVersion.Current.Version.ToNormalizedString();
 
@@ -44,14 +48,15 @@ public sealed class SymbolFeed(IDbContextFactory<PlatformDbContext> contexts, Sy
         var packages = new List<SymbolFeedPackage>();
         foreach (var row in installed.OrderBy(p => p.ExtensionId, StringComparer.OrdinalIgnoreCase))
         {
-            if (!SymbolsByPackage.TryGetValue(row.SystemId, out var hasSymbols))
+            if (!ContentByPackage.TryGetValue(row.SystemId, out var offered))
             {
                 var content = await context.Set<ExtensionPackage>().AsNoTracking().Where(p => p.SystemId == row.SystemId)
                     .Select(p => p.Content).FirstAsync(cancellationToken);
-                hasSymbols = HasSymbols(content);
-                SymbolsByPackage[row.SystemId] = hasSymbols;
+                offered = Describe(content);
+                ContentByPackage[row.SystemId] = offered;
             }
-            packages.Add(new SymbolFeedPackage(row.ExtensionId, row.Version, SymbolPackageKind.Extension, row.Name, hasSymbols));
+            packages.Add(new SymbolFeedPackage(row.ExtensionId, row.Version, SymbolPackageKind.Extension, row.Name,
+                offered.HasSymbols && !offered.HidesCode, ShowsCode: !offered.HidesCode));
         }
         packages.AddRange(PlatformPackages.Select(id => new SymbolFeedPackage(id, PlatformVersion, SymbolPackageKind.Platform, id, HasSymbols: true)));
         return packages;
@@ -61,7 +66,10 @@ public sealed class SymbolFeed(IDbContextFactory<PlatformDbContext> contexts, Sy
     public async Task<IReadOnlyList<string>> VersionsAsync(string id, CancellationToken cancellationToken = default)
         => [.. (await ListAsync(cancellationToken)).Where(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)).Select(p => p.Version)];
 
-    /// <summary>The <c>.nupkg</c> of an installed extension package, or null if the environment does not have that version.</summary>
+    /// <summary>
+    /// The <c>.nupkg</c> of an installed extension package, or null if the environment does not have that version. An
+    /// extension that hides its code is served as its reference package.
+    /// </summary>
     public async Task<byte[]?> ContentAsync(string id, string version, CancellationToken cancellationToken = default)
     {
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
@@ -70,7 +78,8 @@ public sealed class SymbolFeed(IDbContextFactory<PlatformDbContext> contexts, Sy
             .Where(p => p.Status == PackageStatus.Installed && p.ExtensionId.ToLower() == lowerId)
             .Select(p => new { p.Version, p.Content })
             .ToListAsync(cancellationToken);
-        return candidates.FirstOrDefault(p => SameVersion(p.Version, version))?.Content;
+        var content = candidates.FirstOrDefault(p => SameVersion(p.Version, version))?.Content;
+        return content is not null && ReferencePackage.HidesCode(content) ? ReferencePackage.Build(content) : content;
     }
 
     /// <summary>Where a platform package is downloaded from, or null if the id is not a platform package or the version is not this instance's.</summary>
@@ -92,6 +101,19 @@ public sealed class SymbolFeed(IDbContextFactory<PlatformDbContext> contexts, Sy
         => NuGetVersion.TryParse(a, out var left) && NuGetVersion.TryParse(b, out var right)
             ? left.Equals(right, VersionComparison.Default)
             : string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static (bool HasSymbols, bool HidesCode) Describe(byte[] package)
+    {
+        try
+        {
+            var contents = ExtensionPackageReader.Read(package);
+            return (contents.WithoutSymbols.Count == 0, ReferencePackage.HidesCode(contents.Assemblies));
+        }
+        catch (PackageFormatException)
+        {
+            return (false, false);
+        }
+    }
 
     /// <summary>Whether every assembly of a package carries symbols; an unreadable package has none.</summary>
     public static bool HasSymbols(byte[] package)

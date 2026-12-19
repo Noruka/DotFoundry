@@ -22,4 +22,13 @@ public sealed class ExtensionAttribute(string id) : Attribute
     /// (<c>DF0290</c>–<c>DF0292</c>), when validating and installing a package, and at startup.
     /// </summary>
     public string[] Dependencies { get; init; } = [];
+
+    /// <summary>
+    /// Whether developers who download the extension from an environment's symbol feed get its code. <c>true</c> (the
+    /// default): the package as it was installed, with its symbols, so they can step into it. <c>false</c>: a reference
+    /// assembly with the types and member signatures but no method bodies and no symbols, enough to build an extension on
+    /// top of it but not to read or debug its code; the extension is not instrumented for debug sessions either. The real
+    /// assemblies stay on the server.
+    /// </summary>
+    public bool ShowMyCode { get; init; } = true;
 }

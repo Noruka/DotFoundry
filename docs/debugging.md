@@ -32,12 +32,12 @@ A read-only NuGet v3 feed at `/{organization}/{environment}/_feed/v3/index.json`
 
 | Package | Version | Where it comes from |
 | --- | --- | --- |
-| Every extension package installed in the environment | The installed one | The stored `.nupkg`, byte for byte, PDBs included |
+| Every extension package installed in the environment | The installed one | The stored `.nupkg`, byte for byte, PDBs included; only its structure if the extension hides its code (below) |
 | `DotFoundry.Sdk`, `DotFoundry.Testing` | The instance's (`PlatformSdkVersion`) | A redirect to `DotFoundry:SymbolFeed:PlatformPackagesAddress` (nuget.org's flat container by default) |
 
 - Only the flat container (`PackageBaseAddress/3.0.0`) is offered: `index.json` of a package lists its versions and
   `{id}.{version}.nupkg` downloads it. That is all `dotnet restore` needs; searching the feed is not supported.
-- `/_feed/manifest.json` lists the same packages with their kind and whether they have symbols, plus the instance
+- `/_feed/manifest.json` lists the same packages with their kind, whether they have symbols and whether they show their code, plus the instance
   version and the feed address. `dotnet dotfoundry symbols` reads it.
 - Every request needs an **M2M API client**: its token (`Authorization: Bearer`) or, because NuGet only sends a user
   name and password, HTTP Basic with its client id and secret (`SecurityDefaults.ClientBasicScheme`, accepted only by
@@ -47,10 +47,31 @@ A read-only NuGet v3 feed at `/{organization}/{environment}/_feed/v3/index.json`
   of its roles' permission sets); otherwise 403 with `DF0431`. Clients with the Administrator role can.
 - Requests count toward the client's API rate limit (`DotFoundry:Api:RequestsPerMinute`).
 
+### Hiding an extension's code
+
+An extension that people may build on but should not read declares it in its `App.cs`:
+
+```csharp
+[assembly: Extension("contoso.pricing", ShowMyCode = false)]
+```
+
+`ShowMyCode` is `true` by default: the feed serves the package as it was installed. With `false` (2026-12-19):
+
+- The feed serves a **reference package** (`ReferencePackage`) built from the installed one when it is downloaded: every
+  assembly keeps its types, members, signatures, attributes and resources, every method body becomes `throw null`, it
+  carries no PDB (neither embedded nor next to it, so no embedded sources either) and it is marked
+  `[ReferenceAssembly]`, so the runtime refuses to run it. `.pdb`, `.cs`, `src/` and the package signature are left out.
+  A project that depends on the extension restores and compiles against it as usual.
+- The real assemblies never leave the server: the environment keeps running the installed package.
+- The page, the manifest and `dotnet dotfoundry symbols` show it as *code hidden* and without symbols.
+- The extension is **not instrumented** for debug sessions, even in a sandbox: a session would show its lines and local
+  values. Its own developers debug it from a build with `ShowMyCode = true` or from their own environment.
+- It is a property of the extension version: a later version can change it.
+
 ### Symbol packages page
 
 *Symbol packages* (Ctrl+K, Administration) lists what the feed serves: package, version, kind (Extension or Platform),
-name and whether it has symbols. *Feed address* shows the feed URL of the environment (with the instance's public
+name, whether it has symbols and whether it shows its code. *Feed address* shows the feed URL of the environment (with the instance's public
 address when `DotFoundry:PublicUrl` is set) and the command to connect a project to it.
 
 ### Settings
@@ -278,6 +299,8 @@ environment, session and token come from the file that `dotnet dotfoundry publis
 - SQL recording is optional per session, with parameter values masked.
 - Platform staff debug an organization's environments only after an owner allows it.
 - Packages without symbols install with a warning (`DF0430`) and are not recorded.
+- An extension can hide its code (`ShowMyCode = false`, 2026-12-19): the feed serves its reference package and it is
+  never recorded.
 - The feed serves the SDK and the test kit.
 - No expression evaluation: only recorded values can be read.
 - Live debugging only in sandboxes, at most 2 stopped executions per environment and 10 per instance, each continuing

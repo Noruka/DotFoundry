@@ -165,7 +165,8 @@ Each development takes the next free range of ten:
 | `DF0500`–`DF0509` | Free |
 | `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
-| `DF0530`– | Free: the next development that needs codes |
+| `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
+| `DF0540`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -557,6 +558,19 @@ same allow-list, while writing the extension.
 | `DF0522` | `PublishFailed` | `dotnet dotfoundry publish`: no target, a wrong `dotfoundry.json`, `dotnet pack` failed, the instance cannot be reached or refuses, or publishing was not allowed in the browser |
 | `DF0523` | `PackageRejected` | `dotnet dotfoundry publish`: the check found errors (nothing is uploaded), or the sandbox did not install the package (validation errors, failed install, or libraries waiting for consent) |
 | `DF0524` | `InvalidTarget` | `dotnet dotfoundry new`: `--dev-url` is not an http(s) address or `--dev-environment` is not `organization/environment` |
+
+## Transactional resilience (`DF0530`–`DF0539`)
+
+Runtime codes (`ResilienceErrors`, `src/DotFoundry.Runtime`). See [the API](extensions.md#busy-database-and-repeated-requests)
+and [the job queue](job-queue.md#attempts-timeout-and-categories).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0530` | `Transient` | A lock held by another session for longer than the lock timeout, a deadlock, a serialization failure or a statement timeout: nothing was saved and the same work may succeed if repeated. The API answers 503 with `Retry-After` |
+| `DF0531` | `JobRetried` | In the server log: a job run hit a transient failure before committing anything and runs again without using an attempt |
+| `DF0532` | `IdempotencyMismatch` | An `Idempotency-Key` sent again with another method, address or body (422) |
+| `DF0533` | `IdempotencyTooLarge` | A repeated `Idempotency-Key` whose first response was larger than 1 MB and was not kept (409): the request was done; read the result with `GET` |
+| `DF0534` | `IdempotencyInvalid` | An `Idempotency-Key` that is empty, longer than 255 characters or not printable ASCII (400) |
 
 ## Adding a code
 

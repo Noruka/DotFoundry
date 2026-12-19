@@ -61,6 +61,11 @@ En la ficha, el grupo *Recurrence*:
 - **Maximum Attempts** (1 por defecto: sin reintentos) y **Rerun Delay (sec.)**: un intento fallido vuelve a la cola
   pasados esos segundos mientras queden intentos; el último deja la entrada en *Error* con el mensaje en *Last Error*. Una
   recurrente que acaba bien pone a cero los intentos y se programa para la siguiente vez.
+- **Fallos transitorios**: una ejecución que falla por un bloqueo de otra sesión, un interbloqueo o un fallo de
+  serialización, y que no había confirmado nada, se repite desde el principio pasado 1 segundo y después pasados 5
+  (`TransientRetries`, 2). Estas repeticiones ocurren dentro del mismo intento: no gastan intentos de la entrada y el
+  registro muestra una sola línea. El log del servidor anota cada una con `DF0531`. Una ejecución que ya llamó a
+  `CommitAsync` no se repite.
 - **Timeout (min.)** (60 por defecto; 0 sin límite): pasado ese tiempo se cancela la ejecución, se revierte y cuenta como
   fallida (`DF0386`).
 - **Category**: dos entradas de la misma categoría nunca corren a la vez (por ejemplo, dos registros de un mismo diario).
@@ -87,6 +92,7 @@ Sección `DotFoundry:JobQueue` (variables `DotFoundry__JobQueue__*`):
 | `BatchSize` | `50` | Entradas que toma como mucho en cada pasada por entorno |
 | `LogRetentionDays` | `30` | Días que se guarda el registro (job recurrente `dotfoundry:job-queue-log-retention`, 2:00 UTC) |
 | `StuckGrace` | `00:05:00` | Margen sobre el tiempo máximo antes de dar por caída una entrada en proceso |
+| `TransientRetries` | `2` | Veces que se repite una ejecución tras un fallo transitorio de la base de datos (1 s, después 5 s); 0 lo desactiva |
 
 ## Para quien escribe una extensión
 

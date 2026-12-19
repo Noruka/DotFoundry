@@ -40,6 +40,10 @@ public static class PlatformServiceCollectionExtensions
             options.EnvironmentMaxPoolSize = pool;
         if (TimeSpan.TryParse(builder.Configuration["DotFoundry:Data:LockTimeout"], System.Globalization.CultureInfo.InvariantCulture, out var lockTimeout) && lockTimeout > TimeSpan.Zero)
             options.LockTimeout = lockTimeout;
+        if (int.TryParse(builder.Configuration["DotFoundry:JobQueue:TransientRetries"], out var retries) && retries >= 0)
+            options.JobTransientRetries = retries;
+        if (int.TryParse(builder.Configuration["DotFoundry:Api:IdempotencyHours"], out var idempotency) && idempotency > 0)
+            options.IdempotencyHours = idempotency;
         if (TimeSpan.TryParse(builder.Configuration["DotFoundry:Dialogs:Timeout"], System.Globalization.CultureInfo.InvariantCulture, out var dialogTimeout) && dialogTimeout > TimeSpan.Zero)
             options.DialogTimeout = dialogTimeout;
         // Container per environment: a process started with DotFoundry:Hosting:Environment serves only that environment.

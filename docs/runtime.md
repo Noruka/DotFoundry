@@ -65,6 +65,11 @@ The `DbContext` instances already created keep theirs.
 - Every transaction starts with `SET LOCAL lock_timeout` (`LockingInterceptor`, `PlatformOptions.LockTimeout`,
   `DotFoundry:Data:LockTimeout`, 10 s). `UserErrors` and `TableService` translate `55P03` and `40P01` into the message about a record
   locked by another session.
+- Transient failures: a lock timeout (`55P03`), a deadlock (`40P01`), a serialization failure (`40001`) or a statement
+  timeout (`57014`) become `TransientDataException` (`DF0530`), a `PlatformException` that the UI shows like any other.
+  `TransientErrors.IsTransient` recognizes them, also wrapped. The API answers them with 503 and `Retry-After`, and the
+  job queue runs the job again ([job queue](job-queue.md#attempts-timeout-and-categories)); both only repeat work that
+  committed nothing.
 
 It is used by `TableService` (every write), `PageActionRunner`, extension jobs, the lifecycle, `DiagramService`,
 `RoleCenterService`, `CompanyService` and environment provisioning.
@@ -83,6 +88,7 @@ pages. All its operations first check the table permission with `IPermissions` (
 | `SaveAsync(table, entity, version)` | Inserts or updates in its `UnitOfWorkScope`, checking the version. Translates the foreign key violation (23503) into `FieldValidationException` (on delete, also 23001, with which PostgreSQL 18 reports a `Restrict` relation, into `PlatformException`) and the text that is too long (22001) to the field that exceeds its `[MaxLength]` (`TableService.TooLong`). In a virtual table it first applies the [field properties](data.md#field-properties). |
 | `SaveAsync(page, entity, version)` | The same, first checking against the saved row the `Editable` rules of the page and its fields (`CheckEditable`); used by the card and "Edit list". |
 | `DeleteAsync(table, filters)` / `DeleteAsync(table, systemIds)` | Deletes by filters or by ids going through `OnDelete`; the foreign key violation arrives as `PlatformException`. |
+| `DeleteAsync(table, systemId, version)` / `DeleteAsync(table, rows)` | Deletes the row as it was read (its `xmin`; the card and the API) or the rows as the list read them (their `SystemModifiedAt`). If any changed since, nothing is deleted: `ConcurrentChangeException` (`DF0382`, `TableService.ChangedSinceRead`). |
 
 Computed fields (2026-12-03): after reading, `ListAsync` and `FindAsync` (also in virtual tables) pass the rows through
 `Extensibility/ComputedFieldsRunner`, which computes the in-memory computed fields (`Value`, `ValueAsync`, `Batch`) in the table's
@@ -243,7 +249,13 @@ which creates the implementation with `ExtensionExecution.CreateInstance` when t
   `EventDispatcher.ValidateAsync` per property and `PageActionRunner` for `[ServiceEnabled]` actions. It writes the
   OData JSON with `Utf8JsonWriter` (`ApiJson` converts the values) and translates exceptions into OData errors:
   400 (`ApiRequestException`, `FieldValidationException` with `target`, `PlatformException`), 403 (permissions), 404, 405,
-  412 (etag), 428 (no `If-Match`).
+  412 (etag), 428 (no `If-Match`), 503 with `Retry-After` (`TransientDataException` or any transient database failure).
+  A `PATCH` validates its properties inside the save's `InTransactionAsync`; an action receives a callback that fills its
+  options inside the action's own transaction (`TableService.Enlist` makes that transaction the current one while it runs).
+- `ApiIdempotency` (2026-12-19): a `POST` with `Idempotency-Key` (not the operations of a `$batch`, marked with
+  `ApiIdempotency.NestedItem`) claims the key in `api_idempotency_key` in its own transaction, buffers the response and
+  keeps it when the status is below 400; otherwise it releases the key. See
+  [extensions](extensions.md#busy-database-and-repeated-requests).
 - `ApiBatch` (2026-11-13): the JSON `$batch`. It validates the batch (ids, contiguous groups, backward `dependsOn`, 100 at
   most) and passes each operation through `ApiService.HandleAsync` with its own `HttpContext` (same services, user and
   cancellation; response in memory), replacing `$<id>` with the `Location` of the previous operation. An atomic group

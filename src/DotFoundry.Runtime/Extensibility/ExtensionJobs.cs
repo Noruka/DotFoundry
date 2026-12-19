@@ -199,13 +199,39 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
                 entry is null ? [job.Id] : [job.Id, entry.Id.ToString()], debugSession, entry?.Description ?? job.Id, time);
         try
         {
-            return await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, cancellationToken);
+            var retries = Math.Max(0, services.GetService<PlatformOptions>()?.JobTransientRetries ?? 2);
+            for (var retry = 0; ; retry++)
+            {
+                try
+                {
+                    return await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, cancellationToken);
+                }
+                catch (TransientJobFailure failure) when (retry < retries)
+                {
+                    // Another session held the same rows: nothing of this run was saved, so it runs again from the start
+                    // without using one of the entry's attempts.
+                    logger.LogWarning(failure.InnerException, "Job {Job} hit a transient database error in {Environment}; running it again ({Retry} of {Retries}). ({Code})",
+                        job.Id, runtime.Name, retry + 1, retries, ResilienceErrors.JobRetried);
+                    await Task.Delay(TransientDelays[Math.Min(retry, TransientDelays.Length - 1)], time, cancellationToken);
+                }
+                catch (TransientJobFailure failure)
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure.InnerException!);
+                    throw;
+                }
+            }
         }
         finally
         {
             origin?.End();
         }
     }
+
+    /// <summary>The waits before each repeat of a run that hit a transient database failure.</summary>
+    private static readonly TimeSpan[] TransientDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)];
+
+    /// <summary>A run that failed on a transient database error before committing anything: it can run again.</summary>
+    private sealed class TransientJobFailure(Exception inner) : Exception(inner.Message, inner);
 
     private async Task<bool> RunJobAsync(EnvironmentRuntime runtime, JobMetadata job, string? company, Dictionary<string, string> parameters,
         int timeoutMinutes, JobQueueEntryInfo? entry, AsyncServiceScope scope, CancellationToken cancellationToken)
@@ -238,6 +264,10 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException($"Job {job.Id} ran for more than {timeoutMinutes} minutes and was cancelled; nothing it did was saved. ({HardeningErrors.JobTimeout})");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && !unit.Context.Committed && TransientErrors.IsTransient(ex))
+        {
+            throw new TransientJobFailure(ex);
         }
         logger.LogInformation("Job {Job} finished.", job.Id);
         return true;

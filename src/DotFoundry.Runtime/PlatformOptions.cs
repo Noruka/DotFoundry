@@ -64,6 +64,18 @@ public sealed class PlatformOptions
     public TimeSpan LockTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
+    /// Times a job run is repeated after a transient database failure (lock timeout, deadlock, serialization failure;
+    /// <c>DotFoundry:JobQueue:TransientRetries</c>, 2), after 1 and 5 seconds. These retries do not use the entry's
+    /// attempts. A run that already committed part of its work is not repeated. 0 turns them off.
+    /// </summary>
+    public int JobTransientRetries { get; set; } = 2;
+
+    /// <summary>
+    /// Hours an API <c>Idempotency-Key</c> and its response are kept for replay (<c>DotFoundry:Api:IdempotencyHours</c>, 24).
+    /// </summary>
+    public int IdempotencyHours { get; set; } = 24;
+
+    /// <summary>
     /// Maximum connections per environment when the connection string does not set <c>Maximum Pool Size</c>. With N
     /// active environments, N times this number (plus the control plane and Hangfire connections) must fit in
     /// PostgreSQL's <c>max_connections</c>.

@@ -230,6 +230,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
             RequestServices = http.RequestServices,
             User = http.User,
             RequestAborted = http.RequestAborted,
+            Items = { [ApiIdempotency.NestedItem] = true },
         };
         var request = context.Request;
         request.Method = operation.Method;
@@ -261,6 +262,7 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
         if (context.Response.ContentType is { } contentType) headers["content-type"] = contentType;
         if (context.Response.Headers.Location.ToString() is { Length: > 0 } location) headers["location"] = location;
         if (context.Response.Headers.ETag.ToString() is { Length: > 0 } etag) headers["etag"] = etag;
+        if (context.Response.Headers.RetryAfter.ToString() is { Length: > 0 } retryAfter) headers["retry-after"] = retryAfter;
         var status = context.Response.StatusCode;
         return new Result(operation.Id, status, headers, IsJson(context.Response.ContentType) ? output.ToArray() : []);
     }

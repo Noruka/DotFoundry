@@ -126,14 +126,21 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
     /// <see cref="ConcurrentChangeException"/>, PostgreSQL errors translated and unexpected ones as
     /// <see cref="UnexpectedErrorException"/> with an id in the log (<see cref="UserErrors"/>); only cancellation passes through.
     /// </remarks>
-    public async Task<ActionOutcome> RunAsync(PageMetadata page, PageActionMetadata action, ActionTarget target, CancellationToken cancellationToken = default, ActionFile? file = null, TableEntity? options = null)
+    public Task<ActionOutcome> RunAsync(PageMetadata page, PageActionMetadata action, ActionTarget target, CancellationToken cancellationToken = default, ActionFile? file = null, TableEntity? options = null)
+        => RunAsync(page, action, target, fillOptions: null, cancellationToken, file, options);
+
+    /// <summary>
+    /// Runs the action after <paramref name="fillOptions"/> has filled its options inside the action's transaction, so what
+    /// option validation writes is kept only if the action succeeds (the API, which receives the options with the call).
+    /// </summary>
+    internal async Task<ActionOutcome> RunAsync(PageMetadata page, PageActionMetadata action, ActionTarget target, Func<TableEntity, Task>? fillOptions, CancellationToken cancellationToken = default, ActionFile? file = null, TableEntity? options = null)
     {
         // Misusing the runner (options of another action) is a programming error: it propagates as is.
         if (options is not null && (action.Options is null || options.GetType() != action.Options.ClrType))
             throw new ArgumentException($"'{action.Name}' does not receive a {options.GetType().Name}.", nameof(options));
         try
         {
-            return await RunCoreAsync(page, action, target, cancellationToken, file, options);
+            return await RunCoreAsync(page, action, target, cancellationToken, file, options, fillOptions);
         }
         catch (Exception ex) when (ex is not PlatformException and not PartlyCommittedException && UserErrors.Translate(ex, _logger, $"{page.Caption} · {action.Caption}") is { } translated)
         {
@@ -141,7 +148,7 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         }
     }
 
-    private async Task<ActionOutcome> RunCoreAsync(PageMetadata page, PageActionMetadata action, ActionTarget target, CancellationToken cancellationToken, ActionFile? file, TableEntity? options)
+    private async Task<ActionOutcome> RunCoreAsync(PageMetadata page, PageActionMetadata action, ActionTarget target, CancellationToken cancellationToken, ActionFile? file, TableEntity? options, Func<TableEntity, Task>? fillOptions)
     {
         if (options is not null && (action.Options is null || options.GetType() != action.Options.ClrType))
             throw new ArgumentException($"'{action.Name}' does not receive a {options.GetType().Name}.", nameof(options));
@@ -165,6 +172,9 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         await using var execution = Extensibility.ExtensionExecution.Begin(db, services ?? Extensibility.ExtensionExecution.EmptyHost, session?.Current.Services);
         try
         {
+            if (fillOptions is not null && options is not null)
+                using (TableService.Enlist(own))
+                    await fillOptions(options);
             return await RunInContextAsync(page, action, target, file, options, db, own, execution, cancellationToken);
         }
         catch (Exception ex) when (db.Committed && ex is not OperationCanceledException)

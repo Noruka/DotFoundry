@@ -164,7 +164,10 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   (11/10/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
   `CommitCellAsync` lo copia a la fila, que queda en `_modified`; la fila se escribe al salir de ella (17/10/2026:
   `LeaveLinesAsync` desde `EditCellAsync` hacia otra fila, dejar de editar, recargar, `BeforeRun` de las acciones, New y
-  `RegisterLocationChangingHandler`) comprobando `SystemModifiedAt` (`ModifyRowAsync`), Escape descarta. `ProvideAsync`
+  `RegisterLocationChangingHandler`) comprobando `SystemModifiedAt` (`ModifyRowAsync`): la fila se vuelve a leer con su
+  versión, debe seguir teniendo el `SystemModifiedAt` que cargó la lista y se guarda con esa versión, así que un cambio de
+  otra persona se rechaza con el error estándar (`DF0382`); Escape descarta. Borrar la selección también borra las filas
+  solo si siguen teniendo el `SystemModifiedAt` que cargó la lista, y la ficha borra su fila solo con la versión que leyó. `ProvideAsync`
   conserva la instancia en memoria de una fila sin escribir al cambiar de página u ordenar, y `NavigationLock` pide
   confirmación al recargar o cerrar con filas sin escribir. En una subpágina, `RecordHost` (en cascada desde la ficha)
   escribe la cabecera antes de New, de abrir una celda o una línea y de una acción. Clave, calculados, variables, sistema y `ReadOnly` no se editan, ni las celdas

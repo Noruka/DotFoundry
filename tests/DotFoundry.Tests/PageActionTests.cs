@@ -60,7 +60,7 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         // A class from another extension adds an action to CustomerList (the Fabrikam sample does it with its own
         // list).
         var assembly = DynamicAssembly.Compile("t.pageext", """
-            [ExtendsPage(typeof(Acme.Customers.CustomerList))]
+            [ExtendsPage<Acme.Customers.CustomerList>]
             public class CustomerListMore { [PageAction("More", Icon = "plus")] public void More(System.Linq.IQueryable<Acme.Customers.Customer> selected) { } }
             """);
         var model = MetadataCompiler.Compile(typeof(Customer).Assembly, assembly);
@@ -100,7 +100,7 @@ public class PageActionTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     {
         var assembly = DynamicAssembly.Compile("t.extends", """
             [Table("thing")] public class Thing : TableEntity { [Field("no")] public string No { get; set; } = ""; }
-            [ExtendsPage(typeof(string))] public class Nope { [PageAction("X")] public void X() { } }
+            [ExtendsPage<string>] public class Nope { [PageAction("X")] public void X() { } }
             """);
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.Single();
         Assert.Equal(MetadataErrorCodes.ExtendsUnknownPage, error.Code);

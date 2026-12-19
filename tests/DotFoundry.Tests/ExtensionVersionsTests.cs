@@ -189,7 +189,7 @@ public class ExtensionVersionsTests(PostgresFixture pg) : IClassFixture<Postgres
         await service.InstallAsync(base1.SystemId);
         var baseImage = Image("lc.base", "1.1.0", "lc_item", extra: "[MaxLength(30)] [Field(\"name\")] public string Name { get; set; } = \"\";");
         var depImage = Image("lc.dep", "1.0.0", "lc_note", "\"lc.base>=1.0\"",
-            "[MaxLength(20)] [Field(\"item_code\")] [TableRelation(typeof(LcBase.LcBaseRow))] public string ItemCode { get; set; } = \"\";",
+            "[MaxLength(20)] [Field(\"item_code\")] [TableRelation<LcBase.LcBaseRow>] public string ItemCode { get; set; } = \"\";",
             references: [Image("lc.base", "1.0.0", "lc_item")]);
         var dep = await Upload("lc.dep", "1.0.0", depImage);
         await service.InstallAsync(dep.SystemId);

@@ -13,11 +13,11 @@ public class TaskDependency : TableEntity, IComputedFields<TaskDependency>
     public int EntryNo { get; set; }
 
     [Field("from_task_no"), Caption("From Task")]
-    [TableRelation(typeof(ProjectTask), DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<ProjectTask>(DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.Cascade)]
     public int FromTaskNo { get; set; }
 
     [Field("to_task_no"), Caption("To Task")]
-    [TableRelation(typeof(ProjectTask), DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<ProjectTask>(DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.Cascade)]
     public int ToTaskNo { get; set; }
 
     [Field("kind"), Caption("Kind")]

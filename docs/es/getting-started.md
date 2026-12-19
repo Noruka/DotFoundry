@@ -217,7 +217,7 @@ public class Rental : TableEntity
     public int EntryNo { get; set; }
 
     [MaxLength(20), Caption("Equipment No.")]
-    [TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
+    [TableRelation<Equipment>(DisplayField = nameof(Equipment.Description))]
     public string EquipmentNo { get; set; } = string.Empty;
 
     [MaxLength(100)]

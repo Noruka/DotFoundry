@@ -32,7 +32,7 @@ public class HardeningLoopTests(PostgresFixture pg) : IClassFixture<PostgresFixt
             public class Loop
             {
                 public static int Calls;
-                [DotFoundry.Events.EventSubscriber(typeof(Counter), DotFoundry.Events.TableEvent.OnAfterModify)]
+                [DotFoundry.Events.EventSubscriber<Counter>(DotFoundry.Events.TableEvent.OnAfterModify)]
                 public void Touch(Counter c) { Calls++; c.N++; }
             }
             """, "HdLoop");

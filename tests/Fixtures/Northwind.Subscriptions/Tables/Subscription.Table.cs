@@ -15,12 +15,12 @@ public class Subscription : TableEntity, IComputedFields<Subscription>
 
     [MaxLength(20)]
     [Field("account_no"), Caption("Account No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name))]
+    [TableRelation<Account>(DisplayField = nameof(Account.Name))]
     public string AccountNo { get; set; } = string.Empty;
 
     [MaxLength(20)]
     [Field("plan_code"), Caption("Plan")]
-    [TableRelation(typeof(Plan), DisplayField = nameof(Plan.Name))]
+    [TableRelation<Plan>(DisplayField = nameof(Plan.Name))]
     public string PlanCode { get; set; } = string.Empty;
 
     [Field("status"), Caption("Status")]

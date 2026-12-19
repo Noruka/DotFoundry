@@ -14,12 +14,12 @@ public class CustomerLink : TableEntity
 {
     [MaxLength(20)]
     [Field("from_no"), Caption("From Customer")]
-    [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Customer>(DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.Cascade)]
     public string FromNo { get; set; } = string.Empty;
 
     [MaxLength(20)]
     [Field("to_no"), Caption("To Customer")]
-    [TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Customer>(DisplayField = nameof(Customer.Name), OnDelete = RelationDelete.Cascade)]
     public string ToNo { get; set; } = string.Empty;
 
     [Field("kind"), Caption("Kind")]

@@ -25,7 +25,7 @@ public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixt
             }
         }
 
-        [ExtendsTable(typeof(Item), Name = "item_color")] public class ItemColor : TableExtension<Item>
+        [ExtendsTable<Item>(Name = "item_color")] public class ItemColor : TableExtension<Item>
         {
             [MaxLength(20), Field("color")] public string Color { get; set; } = "";
         }
@@ -39,7 +39,7 @@ public class PreviousValueTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         public class PriceEvents
         {
             // After writing, the database already has the new value: the previous one comes from the save snapshot.
-            [DotFoundry.Events.EventSubscriber(typeof(Item), DotFoundry.Events.TableEvent.OnAfterModify)]
+            [DotFoundry.Events.EventSubscriber<Item>(DotFoundry.Events.TableEvent.OnAfterModify)]
             public async System.Threading.Tasks.Task Log(Item item, IDataContext data, System.Threading.CancellationToken cancellationToken)
             {
                 var before = await data.OriginalAsync(item, cancellationToken);

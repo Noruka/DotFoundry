@@ -141,7 +141,7 @@ public class EmailOutboxEntry : TableEntity
     public int EntryNo { get; set; }
 
     [MaxLength(20)]
-    [TableRelation(typeof(EmailAccount), DisplayField = nameof(EmailAccount.Name))]
+    [TableRelation<EmailAccount>(DisplayField = nameof(EmailAccount.Name))]
     [Field("account_code"), Caption("Email Account")]
     public string AccountCode { get; set; } = string.Empty;
 
@@ -230,7 +230,7 @@ public class EmailOutboxEntry : TableEntity
 public class EmailOutboxAttachment : TableEntity
 {
     [Key]
-    [TableRelation(typeof(EmailOutboxEntry), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<EmailOutboxEntry>(OnDelete = RelationDelete.Cascade)]
     [Field("entry_no"), Caption("Entry No.")]
     public int EntryNo { get; set; }
 

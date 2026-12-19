@@ -26,7 +26,7 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
         [Table("ledger")] public class Ledger : TableEntity { [Key, Field("entry_no")] public int EntryNo { get; set; } [Field("invoice_no")] public string InvoiceNo { get; set; } = ""; }
         public class Poster
         {
-            [DotFoundry.Security.IndirectPermission(typeof(Ledger), DotFoundry.Security.TablePermission.Insert | DotFoundry.Security.TablePermission.Read)]
+            [DotFoundry.Security.IndirectPermission<Ledger>(DotFoundry.Security.TablePermission.Insert | DotFoundry.Security.TablePermission.Read)]
             public void Post() { }
             public void Plain() { }
         }
@@ -177,8 +177,8 @@ public class CodePermissionsTests(PostgresFixture pg) : IClassFixture<PostgresFi
             [Table("thing")] public class Thing : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             public class Code
             {
-                [DotFoundry.Security.IndirectPermission(typeof(string), DotFoundry.Security.TablePermission.Read)] public void A() { }
-                [DotFoundry.Security.IndirectPermission(typeof(Thing), DotFoundry.Security.TablePermission.None)] public void B() { }
+                [DotFoundry.Security.IndirectPermission<TableEntity>(DotFoundry.Security.TablePermission.Read)] public void A() { }
+                [DotFoundry.Security.IndirectPermission<Thing>(DotFoundry.Security.TablePermission.None)] public void B() { }
             }
             """, "BadIndirect");
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly));

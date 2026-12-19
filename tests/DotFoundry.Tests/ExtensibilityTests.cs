@@ -120,15 +120,10 @@ public class ExtensibilityCompilerTests
         var wrongBase = DynamicAssembly.Compile("x.two", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             [Table("other")] public class Other : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
-            [ExtendsTable(typeof(Other))] public class ItemExtra : TableExtension<Item> { [Field("color")] public string? Color { get; set; } }
+            [ExtendsTable<Other>] public class ItemExtra : TableExtension<Item> { [Field("color")] public string? Color { get; set; } }
             """);
         Assert.Equal(MetadataErrorCodes.InvalidTableExtension, Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(wrongBase)).Errors.Single().Code);
-
-        var notATable = DynamicAssembly.Compile("x.three", """
-            public class Plain { }
-            [ExtendsTable(typeof(Plain))] public class PlainExtra : TableExtension { [Field("color")] public string? Color { get; set; } }
-            """);
-        Assert.Equal(MetadataErrorCodes.InvalidTableExtension, Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(notATable)).Errors.Single().Code);
+        // Extending a class that is not a table is a C# compile error through the generic constraint.
     }
 
     [Fact]
@@ -138,7 +133,7 @@ public class ExtensibilityCompilerTests
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             [Table("other")] public class Other : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("name")] public string? Name { get; set; } }
             [Page] public class ItemList : ListPage<Item> { protected override void Build(ListBuilder<Item> list) => list.Column(i => i.No); }
-            [ExtendsPage(typeof(ItemList))] public class ItemListMore : PageExtension<Item>
+            [ExtendsPage<ItemList>] public class ItemListMore : PageExtension<Item>
             {
                 protected override void Build(PageExtensionBuilder<Item> page) => page.AddColumn<Other>(o => o.Name);
             }
@@ -151,7 +146,7 @@ public class ExtensibilityCompilerTests
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             [Table("other")] public class Other : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             [Page] public class ItemList : ListPage<Item> { protected override void Build(ListBuilder<Item> list) => list.Column(i => i.No); }
-            [ExtendsPage(typeof(ItemList))] public class ItemListMore : PageExtension<Other>
+            [ExtendsPage<ItemList>] public class ItemListMore : PageExtension<Other>
             {
                 protected override void Build(PageExtensionBuilder<Other> page) => page.AddColumn<Other>(o => o.No);
             }
@@ -161,7 +156,7 @@ public class ExtensibilityCompilerTests
         var missingAnchor = DynamicAssembly.Compile("x.six", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("name")] public string? Name { get; set; } [Field("size")] public int Size { get; set; } }
             [Page] public class ItemList : ListPage<Item> { protected override void Build(ListBuilder<Item> list) => list.Column(i => i.No); }
-            [ExtendsPage(typeof(ItemList))] public class ItemListMore : PageExtension<Item>
+            [ExtendsPage<ItemList>] public class ItemListMore : PageExtension<Item>
             {
                 protected override void Build(PageExtensionBuilder<Item> page) => page.AddColumn<Item>(i => i.Size).After<Item>(i => i.Name);
             }
@@ -176,9 +171,9 @@ public class ExtensibilityCompilerTests
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; }
             public class Handlers
             {
-                [DotFoundry.Events.EventSubscriber(typeof(Item), DotFoundry.Events.TableEvent.OnBeforeInsert)] public int Wrong(Item item) => 0;
-                [DotFoundry.Events.EventSubscriber(typeof(string), DotFoundry.Events.TableEvent.OnBeforeInsert)] public void NotATable(string s) { }
-                [DotFoundry.Events.EventSubscriber(typeof(Item), DotFoundry.Events.TableEvent.OnBeforeInsert, Field = "No")] public void FieldOnInsert(Item item) { }
+                [DotFoundry.Events.EventSubscriber<Item>(DotFoundry.Events.TableEvent.OnBeforeInsert)] public int Wrong(Item item) => 0;
+                [DotFoundry.Events.EventSubscriber<string>(DotFoundry.Events.TableEvent.OnBeforeInsert)] public void NotATable(string s) { }
+                [DotFoundry.Events.EventSubscriber<Item>(DotFoundry.Events.TableEvent.OnBeforeInsert, Field = "No")] public void FieldOnInsert(Item item) { }
             }
             """);
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(subscriber)).Errors;

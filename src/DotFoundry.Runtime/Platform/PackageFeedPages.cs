@@ -24,7 +24,7 @@ public class PlatformPackageFeed : TableEntity
 
     /// <summary>The organization whose environments use the feed; empty means every environment of the platform.</summary>
     [MaxLength(40), Field("customer_code"), Caption("Organization")]
-    [TableRelation(typeof(PlatformCustomer), DisplayField = nameof(PlatformCustomer.Name))]
+    [TableRelation<PlatformCustomer>(DisplayField = nameof(PlatformCustomer.Name))]
     public string? CustomerCode { get; set; }
 
     [Field("enabled"), Caption("Enabled")]

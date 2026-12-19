@@ -95,7 +95,7 @@ public static partial class MetadataCompiler
                 if (batch is null || !batch.IsKey)
                     Error(MetadataErrorCodes.InvalidWorksheetBatch, $"uses '{batchProperty.Name}' as its batch, which is not a key field of {table.ClrType.Name}");
                 else if (batch.Relation is not { } relation || relation.Table.ClrType != sheet.BatchTable)
-                    Error(MetadataErrorCodes.InvalidWorksheetBatch, $"uses '{batch.Key}' as its batch, which has no [TableRelation(typeof({sheet.BatchTable?.Name}))]");
+                    Error(MetadataErrorCodes.InvalidWorksheetBatch, $"uses '{batch.Key}' as its batch, which has no [TableRelation<{sheet.BatchTable?.Name}>]");
                 else if (relation.Table.BusinessKey.Count() != 1)
                     Error(MetadataErrorCodes.InvalidWorksheetBatch, $"keeps its batches in {relation.Table.ClrType.Name}, whose key has more than one field");
             }

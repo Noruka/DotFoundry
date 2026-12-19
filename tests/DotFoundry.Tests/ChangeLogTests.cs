@@ -64,7 +64,7 @@ public class ChangeLogTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         """;
 
     private const string ExtensionSource = """
-        [ExtendsTable(typeof(Account), Name = "account_rating")] public class AccountRating : TableExtension<Account>
+        [ExtendsTable<Account>(Name = "account_rating")] public class AccountRating : TableExtension<Account>
         {
             [Field("rating")] public int Rating { get; set; }
         }

@@ -9,12 +9,12 @@ public class ResourceService : TableEntity, IComputedFields<ResourceService>
 {
     [Key, MaxLength(20)]
     [Field("resource_code"), Caption("Resource")]
-    [TableRelation(typeof(Resource), DisplayField = nameof(Resource.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Resource>(DisplayField = nameof(Resource.Name), OnDelete = RelationDelete.Cascade)]
     public string ResourceCode { get; set; } = string.Empty;
 
     [Key, MaxLength(20)]
     [Field("service_code"), Caption("Service")]
-    [TableRelation(typeof(Service), DisplayField = nameof(Service.Name), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Service>(DisplayField = nameof(Service.Name), OnDelete = RelationDelete.Cascade)]
     public string ServiceCode { get; set; } = string.Empty;
 
     [MaxLength(80)]

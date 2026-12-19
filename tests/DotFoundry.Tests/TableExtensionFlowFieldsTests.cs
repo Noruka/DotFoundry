@@ -31,16 +31,16 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
         [Table("invoice")] public class Invoice : TableEntity
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
-            [MaxLength(20), Field("customer_no"), TableRelation(typeof(Customer))] public string CustomerNo { get; set; } = "";
+            [MaxLength(20), Field("customer_no"), TableRelation<Customer>] public string CustomerNo { get; set; } = "";
             [Field("amount")] public decimal Amount { get; set; }
             [Field("open")] public bool Open { get; set; } = true;
             [Field("posting_date")] public DateOnly PostingDate { get; set; }
         }
 
-        [ExtendsTable(typeof(Customer), Name = "customer_support")]
+        [ExtendsTable<Customer>(Name = "customer_support")]
         public class CustomerSupport : TableExtension<Customer>, IComputedFields<CustomerSupport>
         {
-            [MaxLength(10), Field("agent_code"), TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
+            [MaxLength(10), Field("agent_code"), TableRelation<Agent>(DisplayField = nameof(Agent.Name))]
             public string? AgentCode { get; set; }
 
             // Filters by a field of the extended table...
@@ -87,7 +87,7 @@ public class TableExtensionFlowFieldsTests(PostgresFixture pg) : IClassFixture<P
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
                 [MaxLength(20), Field("customer_no")] public string CustomerNo { get; set; } = "";
             }
-            [ExtendsTable(typeof(Customer), Name = "customer_support")]
+            [ExtendsTable<Customer>(Name = "customer_support")]
             public class CustomerSupport : TableExtension<Customer>, IComputedFields<CustomerSupport>
             {
                 [Field("open_invoices"), Computed] public int OpenInvoices { get; private set; }

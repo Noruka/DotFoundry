@@ -10,7 +10,7 @@ public class TimeJournalLine : TableEntity
 {
     [Key, MaxLength(20)]
     [Field("batch_name"), Caption("Batch")]
-    [TableRelation(typeof(TimeJournalBatch), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<TimeJournalBatch>(OnDelete = RelationDelete.Cascade)]
     public string BatchName { get; set; } = string.Empty;
 
     [Key, AutoIncrement]
@@ -22,11 +22,11 @@ public class TimeJournalLine : TableEntity
 
     [MaxLength(20)]
     [Field("project_code"), Caption("Project")]
-    [TableRelation(typeof(Project), DisplayField = nameof(Project.Name))]
+    [TableRelation<Project>(DisplayField = nameof(Project.Name))]
     public string ProjectCode { get; set; } = string.Empty;
 
     [Field("task_no"), Caption("Task")]
-    [TableRelation(typeof(ProjectTask), DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<ProjectTask>(DisplayField = nameof(ProjectTask.Title), OnDelete = RelationDelete.SetNull)]
     public int? TaskNo { get; set; }
 
     [Field("hours"), Caption("Hours")]

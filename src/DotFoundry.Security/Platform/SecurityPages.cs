@@ -318,7 +318,7 @@ public class OrganizationMemberPart : ListPartPage<OrganizationMember>
 }
 
 /// <summary>The members on the organization card (the page belongs to the runtime, the members to security).</summary>
-[ExtendsPage(typeof(PlatformCustomerCard))]
+[ExtendsPage<PlatformCustomerCard>]
 public class PlatformCustomerCardMembers : PageExtension<PlatformCustomer>
 {
     protected override void Build(PageExtensionBuilder<PlatformCustomer> page)

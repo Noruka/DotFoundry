@@ -45,7 +45,7 @@ public class JobQueueEntry : TableEntity
 
     /// <summary>The job, as <c>extension:name</c> (<c>fabrikam.vehicles:add-daily-mileage</c>).</summary>
     [MaxLength(250)]
-    [TableRelation(typeof(JobDefinition), DisplayField = nameof(JobDefinition.Caption))]
+    [TableRelation<JobDefinition>(DisplayField = nameof(JobDefinition.Caption))]
     [Field("job"), Caption("Job")]
     public string Job { get; set; } = string.Empty;
 
@@ -55,7 +55,7 @@ public class JobQueueEntry : TableEntity
 
     /// <summary>The company for a per-company job; empty for a per-environment job.</summary>
     [MaxLength(30)]
-    [TableRelation(typeof(Company), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<Company>(OnDelete = RelationDelete.Cascade)]
     [Field("company"), Caption("Company")]
     public string? Company { get; set; }
 
@@ -87,7 +87,7 @@ public class JobQueueEntry : TableEntity
 
     /// <summary>IANA time zone of the times; empty means the environment's.</summary>
     [MaxLength(64)]
-    [TableRelation(typeof(PlatformTimeZone), DisplayField = nameof(PlatformTimeZone.Name))]
+    [TableRelation<PlatformTimeZone>(DisplayField = nameof(PlatformTimeZone.Name))]
     [Field("time_zone"), Caption("Time Zone")]
     public string? TimeZone { get; set; }
 
@@ -119,7 +119,7 @@ public class JobQueueEntry : TableEntity
     public int TimeoutMinutes { get; set; } = 60;
 
     [MaxLength(20)]
-    [TableRelation(typeof(JobQueueCategory), DisplayField = nameof(JobQueueCategory.Description))]
+    [TableRelation<JobQueueCategory>(DisplayField = nameof(JobQueueCategory.Description))]
     [Field("category"), Caption("Category")]
     public string? Category { get; set; }
 
@@ -168,7 +168,7 @@ public class JobQueueEntry : TableEntity
 public class JobQueueParameter : TableEntity
 {
     [Key]
-    [TableRelation(typeof(JobQueueEntry), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<JobQueueEntry>(OnDelete = RelationDelete.Cascade)]
     [Field("entry_id"), Caption("Entry Id")]
     public Guid EntryId { get; set; }
 

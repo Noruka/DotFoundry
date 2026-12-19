@@ -192,7 +192,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         var reportBase = context.Compilation.GetTypeByMetadataName(ReportBaseName);
         if (reportBase is null || !Inherits(type, reportBase)) return;
         var reportAttribute = context.Compilation.GetTypeByMetadataName(ReportAttributeName);
-        var attribute = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, reportAttribute));
+        var attribute = type.GetAttributes().FirstOrDefault(a => IsAttribute(a, reportAttribute));
         var name = attribute is { ConstructorArguments.Length: > 0 } ? attribute.ConstructorArguments[0].Value as string : null;
         if (name is null || !IsReportName(name))
             context.ReportDiagnostic(Diagnostic.Create(InvalidReport, type.Locations[0], type.Name));
@@ -229,12 +229,12 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     private static void CheckNumberSeries(SymbolAnalysisContext context, IPropertySymbol member, ImmutableArray<AttributeData> attributes)
     {
         var numberSeries = context.Compilation.GetTypeByMetadataName(NumberSeriesAttributeName);
-        var attribute = attributes.FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, numberSeries));
+        var attribute = attributes.FirstOrDefault(a => IsAttribute(a, numberSeries));
         if (numberSeries is null || attribute is null) return;
         var key = context.Compilation.GetTypeByMetadataName(KeyAttributeName);
         var setupTable = context.Compilation.GetTypeByMetadataName(SetupTableName);
         var isKey = attributes.Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, key));
-        var setupOk = attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is INamedTypeSymbol setup && setupTable is not null && Inherits(setup, setupTable);
+        var setupOk = attribute.AttributeClass is { TypeArguments.Length: 1 } generic && generic.TypeArguments[0] is INamedTypeSymbol setup && setupTable is not null && Inherits(setup, setupTable);
         if (!isKey || member.Type.SpecialType != SpecialType.System_String || !setupOk)
             context.ReportDiagnostic(Diagnostic.Create(InvalidNumberSeries, member.Locations[0], member.Name));
     }
@@ -324,8 +324,13 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     private static AttributeData? Find(SymbolAnalysisContext context, ImmutableArray<AttributeData> attributes, string name)
     {
         var symbol = context.Compilation.GetTypeByMetadataName(name);
-        return symbol is null ? null : attributes.FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, symbol));
+        return symbol is null ? null : attributes.FirstOrDefault(a => IsAttribute(a, symbol));
     }
+
+    /// <summary>The attribute is <paramref name="symbol"/> or its generic form (<c>[NumberSeries&lt;T&gt;]</c> derives from <c>NumberSeriesAttribute</c>).</summary>
+    internal static bool IsAttribute(AttributeData attribute, INamedTypeSymbol? symbol)
+        => symbol is not null && (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, symbol)
+            || attribute.AttributeClass is { IsGenericType: true } generic && SymbolEqualityComparer.Default.Equals(generic.BaseType, symbol));
 
     private static void Report(SymbolAnalysisContext context, DiagnosticDescriptor descriptor, AttributeData attribute, ISymbol member, params object[] args)
     {
@@ -337,7 +342,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     private static void CheckDelayedInsert(SymbolAnalysisContext context, INamedTypeSymbol type)
     {
         var pageAttribute = context.Compilation.GetTypeByMetadataName(PageAttributeName);
-        var page = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, pageAttribute));
+        var page = type.GetAttributes().FirstOrDefault(a => IsAttribute(a, pageAttribute));
         if (page is null || !page.NamedArguments.Any(a => a.Key == "DelayedInsert" && a.Value.Value is true)) return;
         var listPage = context.Compilation.GetTypeByMetadataName(ListPageName);
         var cardPage = context.Compilation.GetTypeByMetadataName(CardPageName);
@@ -354,7 +359,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     private static void CheckExcel(SymbolAnalysisContext context, INamedTypeSymbol type)
     {
         var pageAttribute = context.Compilation.GetTypeByMetadataName(PageAttributeName);
-        var page = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, pageAttribute));
+        var page = type.GetAttributes().FirstOrDefault(a => IsAttribute(a, pageAttribute));
         var named = page?.NamedArguments.FirstOrDefault(a => a.Key is "ExcelExport" or "ExcelImport" && a.Value.Value is true);
         if (page is null || named?.Key is not { } member) return;
         var listPage = context.Compilation.GetTypeByMetadataName(ListPageName);

@@ -4,7 +4,7 @@ using DotFoundry.Pages;
 namespace Fabrikam.Vehicles;
 
 /// <summary>Adds a table extension column to the customer list and offers it in the filter pane.</summary>
-[ExtendsPage(typeof(CustomerList))]
+[ExtendsPage<CustomerList>]
 public class CustomerListFleet : PageExtension<Customer>
 {
     protected override void Build(PageExtensionBuilder<Customer> page)

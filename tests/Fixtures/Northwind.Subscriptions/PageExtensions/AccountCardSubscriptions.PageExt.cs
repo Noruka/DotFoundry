@@ -5,7 +5,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Subscriptions;
 
-[ExtendsPage(typeof(AccountCard))]
+[ExtendsPage<AccountCard>]
 public class AccountCardSubscriptions : PageExtension<Account>
 {
     protected override void Build(PageExtensionBuilder<Account> page)

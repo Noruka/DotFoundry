@@ -9,7 +9,7 @@ namespace Northwind.Helpdesk;
 /// Fields the helpdesk adds to the CRM account without modifying the CRM (a table extension): they live in the companion
 /// table <c>northwind_helpdesk.account</c> and are saved with the account.
 /// </summary>
-[ExtendsTable(typeof(Account))]
+[ExtendsTable<Account>]
 public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSupport>
 {
     [Field("support_tier"), Caption("Support Tier")]
@@ -25,7 +25,7 @@ public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSu
     // Relation and FlowFields in the table extension: the CRM account knows nothing about agents or tickets.
     [MaxLength(20)]
     [Field("support_agent"), Caption("Support Agent")]
-    [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
+    [TableRelation<Agent>(DisplayField = nameof(Agent.Name))]
     public string? SupportAgent { get; set; }
 
     [Field("support_agent_email"), Caption("Agent E-Mail")]

@@ -19,9 +19,9 @@ public class UsageCategoryTests
         var model = MetadataCompiler.Compile(DynamicAssembly.Compile("t.cat", Table + """
             [Caption("Fleet")] public sealed class FleetCategory : UsageCategoryDefinition;
             public sealed class SpareParts : UsageCategoryDefinition;
-            [Page(typeof(FleetCategory))] public class VehicleList : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
+            [Page<FleetCategory>] public class VehicleList : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
             [Page(UsageCategory.Lists)] public class VehicleLookup : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
-            [Report("vehicles", typeof(FleetCategory))] public class VehicleReport : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Vehicle>(); }
+            [Report<FleetCategory>("vehicles")] public class VehicleReport : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Vehicle>(); }
             """));
 
         var list = model.Pages.Single(p => p.ClrType.Name == "VehicleList");
@@ -48,7 +48,7 @@ public class UsageCategoryTests
             """, assemblyName: "CatFleet");
         var maintenance = DynamicAssembly.CompileBytes("t.maintenance", """
             [assembly: Extension("t.maintenance", Dependencies = ["t.fleet"])]
-            [Page(typeof(FleetCategory))] public class ServiceList : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
+            [Page<FleetCategory>] public class ServiceList : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
             """, assemblyName: "CatMaintenance", withExtensionAttribute: false, references: [fleet]);
 
         var fleetAssembly = DynamicAssembly.Load(fleet, "CatFleet");
@@ -60,14 +60,14 @@ public class UsageCategoryTests
         Assert.Single(model.UsageCategories);
     }
 
+    // A class that does not derive from UsageCategoryDefinition no longer compiles: [Page<T>] constrains T.
     [Theory]
-    [InlineData("public class NotACategory { }", "does not derive from UsageCategoryDefinition")]
     [InlineData("public abstract class NotACategory : UsageCategoryDefinition { }", "is abstract")]
     public void A_type_that_is_not_a_category_is_DF0460(string declaration, string message)
     {
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.catbad", Table + declaration + """
-            [Page(typeof(NotACategory))] public class VehicleList : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
-            [Report("vehicles", typeof(NotACategory))] public class VehicleReport : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Vehicle>(); }
+            [Page<NotACategory>] public class VehicleList : ListPage<Vehicle> { protected override void Build(ListBuilder<Vehicle> list) => list.Column(v => v.No); }
+            [Report<NotACategory>("vehicles")] public class VehicleReport : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<Vehicle>(); }
             """)));
         Assert.Equal(2, error.Errors.Count(e => e.Code == MetadataErrorCodes.InvalidUsageCategory && e.Message.Contains(message)));
     }

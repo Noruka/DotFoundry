@@ -53,20 +53,17 @@ public class NumberSeriesCompilerTests
     [InlineData("""[Table("my_setup")] public class MySetup : SetupTable { [Key, MaxLength(10), Field("code")] public string Code { get; set; } = ""; }""", "DF0080")]
     [InlineData("""
         [Table("my_setup")] public class MySetup : SetupTable { [MaxLength(10), Field("nos")] public string Nos { get; set; } = ""; [Field("count")] public int Count { get; set; } }
-        [Table("doc")] public class Doc : TableEntity { [Key, Field("no"), NumberSeries(typeof(MySetup), nameof(MySetup.Nos))] public int No { get; set; } }
+        [Table("doc")] public class Doc : TableEntity { [Key, Field("no"), NumberSeries<MySetup>(nameof(MySetup.Nos))] public int No { get; set; } }
         """, "DF0081")]
     [InlineData("""
         [Table("my_setup")] public class MySetup : SetupTable { [Field("count")] public int Count { get; set; } }
-        [Table("doc")] public class Doc : TableEntity { [Key, MaxLength(20), Field("no"), NumberSeries(typeof(MySetup), nameof(MySetup.Count))] public string No { get; set; } = ""; }
-        """, "DF0081")]
-    [InlineData("""
-        [Table("other")] public class Other : TableEntity { [Key, MaxLength(10), Field("nos")] public string Nos { get; set; } = ""; }
-        [Table("doc")] public class Doc : TableEntity { [Key, MaxLength(20), Field("no"), NumberSeries(typeof(Other), nameof(Other.Nos))] public string No { get; set; } = ""; }
+        [Table("doc")] public class Doc : TableEntity { [Key, MaxLength(20), Field("no"), NumberSeries<MySetup>(nameof(MySetup.Count))] public string No { get; set; } = ""; }
         """, "DF0081")]
     [InlineData("""
         [Table("my_setup")] public class MySetup : SetupTable { [MaxLength(10), Field("nos")] public string Nos { get; set; } = ""; }
-        [Table("doc")] public class Doc : TableEntity { [Key, MaxLength(20), Field("no")] public string No { get; set; } = ""; [MaxLength(20), Field("ref"), NumberSeries(typeof(MySetup), nameof(MySetup.Nos))] public string Ref { get; set; } = ""; }
+        [Table("doc")] public class Doc : TableEntity { [Key, MaxLength(20), Field("no")] public string No { get; set; } = ""; [MaxLength(20), Field("ref"), NumberSeries<MySetup>(nameof(MySetup.Nos))] public string Ref { get; set; } = ""; }
         """, "DF0081")]
+    // A number series on a table that is not a SetupTable is a C# compile error through the generic constraint.
     public void Invalid_setup_tables_and_number_series_are_reported(string code, string expected)
     {
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.series", code, assemblyName: "Series" + Guid.NewGuid().ToString("N")))).Errors.First();

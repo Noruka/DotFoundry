@@ -7,10 +7,10 @@ public class BookingEvents
 {
     // End time, price and auto-confirmation live in Booking's triggers; only what needs a service goes here.
 
-    [EventSubscriber(typeof(Booking), TableEvent.OnBeforeInsert)]
+    [EventSubscriber<Booking>(TableEvent.OnBeforeInsert)]
     public void BeforeInsert(Booking booking, IDataContext data, IAvailability availability) => Check(booking, data, availability);
 
-    [EventSubscriber(typeof(Booking), TableEvent.OnBeforeModify)]
+    [EventSubscriber<Booking>(TableEvent.OnBeforeModify)]
     public void BeforeModify(Booking booking, IDataContext data, IAvailability availability)
     {
         if (booking.IsActive) Check(booking, data, availability);

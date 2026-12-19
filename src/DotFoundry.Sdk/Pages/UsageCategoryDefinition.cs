@@ -8,10 +8,10 @@ namespace DotFoundry.Pages;
 /// [Caption("Fleet")]
 /// public sealed class FleetCategory : UsageCategoryDefinition;
 ///
-/// [Page(typeof(FleetCategory)), Caption("Vehicles")]
+/// [Page&lt;FleetCategory&gt;, Caption("Vehicles")]
 /// public class VehicleList : ListPage&lt;Vehicle&gt; { … }
 ///
-/// [Report("vehicle-usage", typeof(FleetCategory)), Caption("Vehicle usage")]
+/// [Report&lt;FleetCategory&gt;("vehicle-usage"), Caption("Vehicle usage")]
 /// public class VehicleUsageReport : ReportDefinition { … }
 /// </code>
 /// Its identity is the full type name, so another extension that depends on this one can place its own pages and reports

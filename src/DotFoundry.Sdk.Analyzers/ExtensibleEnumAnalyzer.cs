@@ -49,11 +49,11 @@ public sealed class ExtensibleEnumAnalyzer : DiagnosticAnalyzer
             CheckValues(context, type, type);
         }
 
-        var extends = type.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ExtendsEnumName);
+        var extends = type.GetAttributes().FirstOrDefault(a => a.AttributeClass is { IsGenericType: true } generic && generic.BaseType?.ToDisplayString() == ExtendsEnumName);
         if (extends is null) return;
         if (!type.IsStatic)
             context.ReportDiagnostic(Diagnostic.Create(InvalidExtension, location, $"'{type.Name}' has [ExtendsEnum] and must be a static class."));
-        if (extends.ConstructorArguments.FirstOrDefault().Value is not INamedTypeSymbol target) return;
+        if (extends.AttributeClass!.TypeArguments.FirstOrDefault() is not INamedTypeSymbol target) return;
         if (ExtensibleBase(target) is null)
             context.ReportDiagnostic(Diagnostic.Create(InvalidExtension, location,
                 $"'{type.Name}' extends {target.Name}, which is not an ExtensibleEnum; only an ExtensibleEnum can be extended (a C# enum is a closed set)."));

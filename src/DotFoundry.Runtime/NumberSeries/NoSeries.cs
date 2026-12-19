@@ -50,7 +50,7 @@ public class NoSeriesLine : TableEntity
 {
     [Key, MaxLength(20)]
     [Field("series_code"), Caption("Series Code")]
-    [TableRelation(typeof(NoSeries), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<NoSeries>(OnDelete = RelationDelete.Cascade)]
     public string SeriesCode { get; set; } = string.Empty;
 
     [Key, AutoIncrement]
@@ -122,12 +122,12 @@ public class NoSeriesRelationship : TableEntity
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
-    [TableRelation(typeof(NoSeries), OnDelete = RelationDelete.Cascade)]
+    [TableRelation<NoSeries>(OnDelete = RelationDelete.Cascade)]
     public string Code { get; set; } = string.Empty;
 
     [Key, MaxLength(20)]
     [Field("series_code"), Caption("Series Code")]
-    [TableRelation(typeof(NoSeries), DisplayField = nameof(NoSeries.Description))]
+    [TableRelation<NoSeries>(DisplayField = nameof(NoSeries.Description))]
     public string SeriesCode { get; set; } = string.Empty;
 }
 

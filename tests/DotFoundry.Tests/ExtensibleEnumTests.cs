@@ -31,11 +31,11 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
         public sealed class Truck : IShipping { public string Carrier() => "truck"; }
         public sealed class Lost : IShipping { public string Carrier() => "lost"; }
 
-        [Implements(typeof(IShipping), Default = typeof(Walk), UnknownValue = typeof(Lost))]
+        [Implements<IShipping>(Default = typeof(Walk), UnknownValue = typeof(Lost))]
         public sealed class ShipmentMethod : ExtensibleEnum<ShipmentMethod>
         {
             [Caption("Pickup")] public static readonly ShipmentMethod Pickup = Value(0);
-            [Caption("Courier"), Style(FieldStyle.Favorable), Implementation(typeof(Truck))] public static readonly ShipmentMethod Courier = Value(1);
+            [Caption("Courier"), Style(FieldStyle.Favorable), Implementation<Truck>] public static readonly ShipmentMethod Courier = Value(1);
             [Obsoleted(ObsoleteState.Pending)] public static readonly ShipmentMethod Pigeon = Value(2);
         }
 
@@ -50,10 +50,10 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
     private const string Drones = """
         public sealed class Flight : IShipping { public string Carrier() => "drone"; }
 
-        [ExtendsEnum(typeof(ShipmentMethod))]
+        [ExtendsEnum<ShipmentMethod>]
         public static class DroneShipping
         {
-            [Caption("Drone"), Style(FieldStyle.Ambiguous), Implementation(typeof(Flight))] public static readonly ShipmentMethod Drone = ShipmentMethod.Value(50000);
+            [Caption("Drone"), Style(FieldStyle.Ambiguous), Implementation<Flight>] public static readonly ShipmentMethod Drone = ShipmentMethod.Value(50000);
             public static readonly ShipmentMethod DeliveryRobot = ShipmentMethod.Value(50001);
         }
         """;
@@ -143,11 +143,11 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
     [InlineData("public sealed class Empty : ExtensibleEnum<Empty> { public static readonly Empty? A = null; }", MetadataErrorCodes.InvalidEnumValue)]
     [InlineData("public sealed class Shared : ExtensibleEnum<Shared> { public static readonly Shared A = Value(0); public static readonly Shared B = A; }", MetadataErrorCodes.InvalidEnumValue)]
     [InlineData("public sealed class Twice : ExtensibleEnum<Twice> { public static readonly Twice A = Value(0); public static readonly Twice B = Value(0); }", MetadataErrorCodes.DuplicateEnumOrdinal)]
-    [InlineData("[ExtendsEnum(typeof(Lane))] public class NotStatic { public static readonly Lane B = Lane.Value(1); }", MetadataErrorCodes.InvalidEnumExtension)]
-    [InlineData("[ExtendsEnum(typeof(System.DayOfWeek))] public static class Closed { }", MetadataErrorCodes.InvalidEnumExtension)]
-    [InlineData("public interface IRule { } [Implements(typeof(IRule))] public sealed class Ruled : ExtensibleEnum<Ruled> { public static readonly Ruled A = Value(0); }", MetadataErrorCodes.InvalidEnumImplementation)]
-    [InlineData("public interface IRule { } public abstract class Base : IRule { } [Implements(typeof(IRule))] public sealed class Ruled : ExtensibleEnum<Ruled> { [Implementation(typeof(Base))] public static readonly Ruled A = Value(0); }", MetadataErrorCodes.InvalidEnumImplementation)]
-    [InlineData("public interface IRule { } [Implements(typeof(IRule), Default = typeof(string))] public sealed class Ruled : ExtensibleEnum<Ruled> { public static readonly Ruled A = Value(0); }", MetadataErrorCodes.InvalidEnumImplementation)]
+    [InlineData("[ExtendsEnum<Lane>] public class NotStatic { public static readonly Lane B = Lane.Value(1); }", MetadataErrorCodes.InvalidEnumExtension)]
+    [InlineData("[ExtendsEnum<System.DayOfWeek>] public static class Closed { }", MetadataErrorCodes.InvalidEnumExtension)]
+    [InlineData("public interface IRule { } [Implements<IRule>] public sealed class Ruled : ExtensibleEnum<Ruled> { public static readonly Ruled A = Value(0); }", MetadataErrorCodes.InvalidEnumImplementation)]
+    [InlineData("public interface IRule { } public abstract class Base : IRule { } [Implements<IRule>] public sealed class Ruled : ExtensibleEnum<Ruled> { [Implementation<Base>] public static readonly Ruled A = Value(0); }", MetadataErrorCodes.InvalidEnumImplementation)]
+    [InlineData("public interface IRule { } [Implements<IRule>(Default = typeof(string))] public sealed class Ruled : ExtensibleEnum<Ruled> { public static readonly Ruled A = Value(0); }", MetadataErrorCodes.InvalidEnumImplementation)]
     public void Wrong_declarations_are_errors(string code, string expected)
     {
         var assembly = DynamicAssembly.Compile("t.enum3", $$"""
@@ -162,7 +162,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
     public void Two_extensions_cannot_take_the_same_ordinal_or_name()
     {
         var (baseAssembly, drones) = Load("t.enum4", extra: """
-            [ExtendsEnum(typeof(ShipmentMethod))]
+            [ExtendsEnum<ShipmentMethod>]
             public static class Clash
             {
                 public static readonly ShipmentMethod Rocket = ShipmentMethod.Value(1);
@@ -219,7 +219,7 @@ public class ExtensibleEnumTests(PostgresFixture pg) : IClassFixture<PostgresFix
             public sealed class Clock { public string Now => "noon"; }
             public interface IGreeting { string Say(); }
             public sealed class Timed(Clock clock) : IGreeting { public string Say() => clock.Now; }
-            [Implements(typeof(IGreeting), Default = typeof(Timed))]
+            [Implements<IGreeting>(Default = typeof(Timed))]
             public sealed class Mood : ExtensibleEnum<Mood> { public static readonly Mood Happy = Value(0); }
             [Table("thing")] public class Thing : TableEntity { [Key, MaxLength(10), Field("no")] public string No { get; set; } = ""; [Field("mood")] public Mood Mood { get; set; } = Mood.Happy; }
             """);

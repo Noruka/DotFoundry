@@ -75,8 +75,8 @@ public sealed class TransactionAnalyzer : DiagnosticAnalyzer
         if (subscriber is null || tableEvent is null) return null;
         foreach (var attribute in method.GetAttributes())
         {
-            if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, subscriber)) continue;
-            if (attribute.ConstructorArguments.Length == 2 && SymbolEqualityComparer.Default.Equals(attribute.ConstructorArguments[1].Type, tableEvent))
+            if (!TableObjectsAnalyzer.IsAttribute(attribute, subscriber)) continue;
+            if (attribute.ConstructorArguments.Length == 1 && SymbolEqualityComparer.Default.Equals(attribute.ConstructorArguments[0].Type, tableEvent))
                 return $"a table event subscriber ({method.Name})";
         }
         return null;

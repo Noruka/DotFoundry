@@ -38,7 +38,7 @@ public sealed class EnumImplementations(MetadataModel model, IServiceProvider se
     {
         var enumeration = model.Enum(value.GetType());
         var declared = enumeration.Interfaces.FirstOrDefault(i => i.Interface == contract)
-            ?? throw new InvalidOperationException($"{value.GetType().Name} does not declare [Implements(typeof({contract.Name}))].");
+            ?? throw new InvalidOperationException($"{value.GetType().Name} does not declare [Implements<{contract.Name}>].");
         if (enumeration.Find(value) is { } known)
             return known.Implementations.GetValueOrDefault(contract) ?? declared.Default
                 ?? throw new InvalidOperationException($"Value '{known.Name}' of {value.GetType().Name} has no implementation of {contract.Name}.");

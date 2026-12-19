@@ -22,11 +22,11 @@ public class Ticket : TableEntity, IComputedFields<Ticket>
 
     [MaxLength(20)]
     [Field("account_no"), Caption("Account No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name))]
+    [TableRelation<Account>(DisplayField = nameof(Account.Name))]
     public string AccountNo { get; set; } = string.Empty;
 
     [Field("contact_no"), Caption("Contact No.")]
-    [TableRelation(typeof(Contact), DisplayField = nameof(Contact.Name), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<Contact>(DisplayField = nameof(Contact.Name), OnDelete = RelationDelete.SetNull)]
     public int? ContactNo { get; set; }
 
     [Field("priority"), Caption("Priority")]
@@ -53,7 +53,7 @@ public class Ticket : TableEntity, IComputedFields<Ticket>
 
     [MaxLength(20)]
     [Field("agent_code"), Caption("Agent")]
-    [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name), OnDelete = RelationDelete.SetNull)]
+    [TableRelation<Agent>(DisplayField = nameof(Agent.Name), OnDelete = RelationDelete.SetNull)]
     public string? AgentCode { get; set; }
 
     [MaxLength(200)]

@@ -3,7 +3,7 @@ using DotFoundry.Pages;
 namespace Fabrikam.Vehicles;
 
 /// <summary>Actions added to a page from another class, here to the list itself.</summary>
-[ExtendsPage(typeof(VehicleList))]
+[ExtendsPage<VehicleList>]
 public class VehicleListActions
 {
     [PageAction("Add 1,000 km", Icon = Icon.Gauge, Promoted = true)]

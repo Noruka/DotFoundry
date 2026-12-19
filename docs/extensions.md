@@ -355,10 +355,10 @@ caption) or, without it, the class name split into words. Pages and reports pass
 [Caption("Fleet")]
 public sealed class FleetCategory : UsageCategoryDefinition;
 
-[Page(typeof(FleetCategory)), Caption("Vehicles")]
+[Page<FleetCategory>, Caption("Vehicles")]
 public class VehicleList : ListPage<Vehicle> { … }
 
-[Report("vehicle-usage", typeof(FleetCategory)), Caption("Vehicle usage")]
+[Report<FleetCategory>("vehicle-usage"), Caption("Vehicle usage")]
 public class VehicleUsageReport : ReportDefinition { … }
 ```
 
@@ -682,12 +682,12 @@ A field with a set of values that other extensions can extend is declared with `
 is stored in the database:
 
 ```csharp
-[Implements(typeof(ICustomerStatusPolicy), Default = typeof(InvoicingAllowed), UnknownValue = typeof(InvoicingBlocked))]
+[Implements<ICustomerStatusPolicy>(Default = typeof(InvoicingAllowed), UnknownValue = typeof(InvoicingBlocked))]
 public sealed class CustomerStatus : ExtensibleEnum<CustomerStatus>
 {
     [Caption("Active"), Style(FieldStyle.Favorable)] public static readonly CustomerStatus Active = Value(0);
     [Caption("On hold"), Style(FieldStyle.Attention)] public static readonly CustomerStatus OnHold = Value(1);
-    [Caption("Closed"), Style(FieldStyle.Unfavorable), Implementation(typeof(InvoicingBlocked))]
+    [Caption("Closed"), Style(FieldStyle.Unfavorable), Implementation<InvoicingBlocked>]
     public static readonly CustomerStatus Closed = Value(2);
 }
 
@@ -699,10 +699,10 @@ Another extension adds values to it with a static `[ExtendsEnum]` class. Its val
 card, the list, the filters, the kanban and the API of every environment where both are installed:
 
 ```csharp
-[ExtendsEnum(typeof(CustomerStatus))]
+[ExtendsEnum<CustomerStatus>]
 public static class FleetCustomerStatus
 {
-    [Caption("Fleet review"), Style(FieldStyle.Ambiguous), Implementation(typeof(InvoicingBlocked))]
+    [Caption("Fleet review"), Style(FieldStyle.Ambiguous), Implementation<InvoicingBlocked>]
     public static readonly CustomerStatus FleetReview = CustomerStatus.Value(50000);
 }
 ```
@@ -722,8 +722,8 @@ public static class FleetCustomerStatus
 - **The environment's values in code**: `IEnumValues` (through the constructor or as a parameter of an action, a subscriber or a
   job) provides `All<T>()`, `TryParse<T>(text, out value)` by name, caption or ordinal and `FromOrdinal<T>(n)`. What you should not
   do is a `switch` over the values: it does not know the ones other extensions add.
-- **Behavior per value**: `[Implements(typeof(IInterface), Default = …, UnknownValue = …)]` on the class and
-  `[Implementation(typeof(Class))]` on each value that does not use the `Default`. `IEnumImplementations.Get<IInterface>(value)`
+- **Behavior per value**: `[Implements<IInterface>(Default = …, UnknownValue = …)]` on the class and
+  `[Implementation<Class>]` on each value that does not use the `Default`. `IEnumImplementations.Get<IInterface>(value)`
   creates the value's implementation, resolving its constructor with the extension's and the platform's services; an
   unknown value uses `UnknownValue` and, without it, gives an error that explains it. A value with neither an implementation nor a `Default` is
   `DF0174`. Sample: `SalesInvoiceEvents` in Acme asks the customer status policy whether the customer can be invoiced,
@@ -794,7 +794,7 @@ public override void OnInsert()
   (one more query per save). A table extension requests its own with its row: `data.OriginalAsync(row.Extension<X>())`.
 
 ```csharp
-[EventSubscriber(typeof(ApprovalDocumentValue), TableEvent.OnAfterModify)]
+[EventSubscriber<ApprovalDocumentValue>(TableEvent.OnAfterModify)]
 public async Task Log(ApprovalDocumentValue value, IDataContext data)
 {
     if (await data.OriginalAsync(value) is { } before && before.Value != value.Value)
@@ -854,7 +854,7 @@ if (++batch % 500 == 0) await data.CommitAsync(cancellationToken);
   "New" or "Delete", at its own address (`/crm-setup`); with `[Page(UsageCategory.Administration)]` it shows up in Ctrl+K.
 - **Number series**: maintained by the administrator in `/no-series` (code, "Default Nos.", "Manual Nos.", "Date
   Order" and lines with a starting date, starting and ending number, increment and "Allow Gaps"). A key text field
-  with `[NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]` is numbered automatically on insert if it is empty, with the
+  with `[NumberSeries<CrmSetup>(nameof(CrmSetup.AccountNos))]` is numbered automatically on insert if it is empty, with the
   series whose code is stored in that setup field; if typed by hand, the series must allow it (`DF0081`
   if the attribute is misplaced). The setup field carries `[NoSeriesCode]` to choose the series from a list.
 - **`INumberSeries`** through injection: `GetNextNoAsync`, `PeekNextNoAsync`, `TestManualAsync`, `AreRelatedAsync` and
@@ -872,7 +872,7 @@ public class CrmSetup : SetupTable
 public class Account : TableEntity
 {
     [Key, MaxLength(20), Field("no"), Caption("No.")]
-    [NumberSeries(typeof(CrmSetup), nameof(CrmSetup.AccountNos))]
+    [NumberSeries<CrmSetup>(nameof(CrmSetup.AccountNos))]
     public string No { get; set; } = string.Empty;
 }
 
@@ -1306,7 +1306,7 @@ A real report (dataset, request page, PDF and Excel) is a `[Report]` and is plac
   from the extension's code does not bring down the page: the notice says something failed, with an identifier (`DF0381`), and the
   detail goes to the application log with that same identifier. A concurrency conflict is `DF0382` and a database
   error that no rule translates, `DF0383`.
-- **Actions from another class.** `[ExtendsPage(typeof(CustomerList))]` on a class with `[PageAction]` methods
+- **Actions from another class.** `[ExtendsPage<CustomerList>]` on a class with `[PageAction]` methods
   adds them to that page, also from another extension (declaring the dependency). The
   class needs a parameterless constructor (`DF0012` if the page does not exist).
 - **A file.** An `ActionFile` parameter (name, type and content) makes the action ask for the file before
@@ -1806,11 +1806,11 @@ another one this extension depends on (`Dependencies` in `[assembly: Extension]`
 
 ```csharp
 [MaxLength(20), Field("customer_no"), Caption("Customer No.")]
-[TableRelation(typeof(Customer), DisplayField = nameof(Customer.Name))]
+[TableRelation<Customer>(DisplayField = nameof(Customer.Name))]
 public string CustomerNo { get; set; } = string.Empty;          // string? if the relation is optional
 ```
 
-- By default it points to the primary key of the related table; the second argument names another field
+- By default it points to the primary key of the related table; an argument names another field
   (`nameof(Item.SearchName)`, `nameof(TableEntity.SystemId)`), unique or not. The field must have the same .NET type as
   the field it points to.
 - **Foreign key** when the target is unique: the primary key (a single field, or completed by the row, see below) or
@@ -1901,7 +1901,7 @@ enum. The table's author allows it with `Extensible()` on the field (every branc
 added branches go after the table's own.
 
 ```csharp
-[ExtendsTable(typeof(SalesLine))]
+[ExtendsTable<SalesLine>]
 public class SalesLineRental : TableExtension<SalesLine>, ITableRelations<SalesLineRental>
 {
     public static void Relations(RelationBuilder<SalesLineRental> r)
@@ -2116,7 +2116,7 @@ What lets an extension be built on top of another without touching it (2026-10-1
 ### Table extensions
 
 ```csharp
-[ExtendsTable(typeof(Customer))]
+[ExtendsTable<Customer>]
 public class CustomerFleet : TableExtension<Customer>
 {
     [Field("fleet_discount"), Caption("Fleet Discount %")]
@@ -2145,7 +2145,7 @@ public class CustomerFleet : TableExtension<Customer>
   (`FieldMetadata.Key`: `CustomerFleet.FleetDiscount`); the table's own fields are still `Property`.
   `TableMetadata.AllFields` iterates over its own and those of all extensions; `FindField(key)` and `Field(PropertyInfo)`
   find any of them. An extension field is only calculated and filtered if the acting user can read the companion table.
-- Rules (`DF0050`): the class derives from `TableExtension<T>` and carries `[ExtendsTable(typeof(T))]` with the same `T`;
+- Rules (`DF0050`): the class derives from `TableExtension<T>` and carries `[ExtendsTable<T>]` with the same `T`;
   `T` is an installed table and not another extension; two extensions of the same table do not share a class name.
 - **Relations and calculated fields** (2026-10-15): a table extension declares `[TableRelation]`, FlowFields and
   `[FlowFilterField]` like a table (its `IComputedFields<T>` can only declare FlowFields). The relation is a foreign key of
@@ -2156,11 +2156,11 @@ public class CustomerFleet : TableExtension<Customer>
   in the helpdesk, on the CRM account:
 
   ```csharp
-  [ExtendsTable(typeof(Account))]
+  [ExtendsTable<Account>]
   public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSupport>
   {
       [MaxLength(20), Field("support_agent"), Caption("Support Agent")]
-      [TableRelation(typeof(Agent), DisplayField = nameof(Agent.Name))]
+      [TableRelation<Agent>(DisplayField = nameof(Agent.Name))]
       public string? SupportAgent { get; set; }
 
       [Field("support_agent_email"), Caption("Agent E-Mail"), Computed]
@@ -2182,7 +2182,7 @@ public class CustomerFleet : TableExtension<Customer>
 ### Page extensions with layout
 
 ```csharp
-[ExtendsPage(typeof(CustomerCard))]
+[ExtendsPage<CustomerCard>]
 public class CustomerCardFleet : PageExtension<Customer>
 {
     protected override void Build(PageExtensionBuilder<Customer> page)
@@ -2195,7 +2195,7 @@ public class CustomerCardFleet : PageExtension<Customer>
     public void OpenVehicles(ActionContext<Customer> context) => context.Open<VehicleList>();
 }
 
-[ExtendsPage(typeof(CustomerList))]
+[ExtendsPage<CustomerList>]
 public class CustomerListFleet : PageExtension<Customer>
 {
     protected override void Build(PageExtensionBuilder<Customer> page)
@@ -2241,14 +2241,14 @@ page.Modify("Activities", m => m.Visible(false));                               
 ```csharp
 public class CustomerEvents
 {
-    [EventSubscriber(typeof(Customer), TableEvent.OnBeforeDelete)]
+    [EventSubscriber<Customer>(TableEvent.OnBeforeDelete)]
     public void PreventDeleteWithVehicles(Customer customer, IDataContext data)
     {
         if (data.Query<Vehicle>().Any(v => v.CustomerNo == customer.No))
             throw new PlatformException($"Customer {customer.No} still has vehicles.");
     }
 
-    [EventSubscriber(typeof(Customer), TableEvent.OnAfterValidate, Field = nameof(CustomerFleet.FleetDiscount))]
+    [EventSubscriber<Customer>(TableEvent.OnAfterValidate, Field = nameof(CustomerFleet.FleetDiscount))]
     public void RequireManager(Customer customer) { /* when the value is accepted on the card */ }
 }
 
@@ -2282,7 +2282,7 @@ them throws, the field gets its previous value back and the error appears next t
 API, planning, Excel and code use it:
 
 ```csharp
-[EventSubscriber(typeof(Customer), TableEvent.OnBeforeValidate, Field = nameof(Customer.CreditLimit))]
+[EventSubscriber<Customer>(TableEvent.OnBeforeValidate, Field = nameof(Customer.CreditLimit))]
 public async Task CheckLimit(Customer customer, IDataContext data)
 {
     if (customer.CreditLimit > 100_000 && !await data.Query<Manager>().AnyAsync())
@@ -2304,7 +2304,7 @@ An extension hooks into a page action of another one, defined on the page itself
 ```csharp
 public class CustomerCardActions
 {
-    [EventSubscriber(typeof(CustomerCard), nameof(CustomerCard.ToggleBlocked), ActionEvent.OnBefore)]
+    [EventSubscriber<CustomerCard>(nameof(CustomerCard.ToggleBlocked), ActionEvent.OnBefore)]
     public void WarnAboutVehicles(Customer customer, ActionContext<Customer> context, IDataContext data)
     {
         if (customer.Blocked) return;
@@ -2480,7 +2480,7 @@ A set also grants **indirect** permissions (2026-12-03): `permissions.Indirect<C
 TablePermission.Insert)` only applies inside the code that declares it with `[IndirectPermission]`:
 
 ```csharp
-[IndirectPermission(typeof(CustLedgerEntry), TablePermission.Insert | TablePermission.Read)]
+[IndirectPermission<CustLedgerEntry>(TablePermission.Insert | TablePermission.Read)]
 [PageAction("Post", Area = ActionArea.Process)]
 public async Task PostAsync(ActionContext<SalesInvoice> context, IDataContext data) { … }
 ```
@@ -2575,7 +2575,7 @@ written by the extension: the framework provides the batch, the lines and the to
 [Table("time_journal_line")]
 public class TimeJournalLine : TableEntity
 {
-    [Key, MaxLength(20), Field("batch_name"), TableRelation(typeof(TimeJournalBatch))] public string BatchName { get; set; } = "";
+    [Key, MaxLength(20), Field("batch_name"), TableRelation<TimeJournalBatch>] public string BatchName { get; set; } = "";
     [Key, AutoIncrement, Field("line_no")] public int LineNo { get; set; }
     [Field("date")] public DateOnly Date { get; set; }
     [Field("hours")] public decimal Hours { get; set; }
@@ -2604,7 +2604,7 @@ public class TimeJournal : WorksheetPage<TimeJournalLine>
 - `WorksheetBuilder<T>` is a list's `ListBuilder<T>` (`Column`, `Total`, `FilterField`, `OrderBy`, `View`,
   `FactBox`...) plus:
   - `Batch<TBatch>(line => line.Batch, createDefault)`: the batch field is part of the line's key and has
-    `[TableRelation(typeof(TBatch))]`, and the batch table has a single-field key (`DF0223`). At the top, next to
+    `[TableRelation<TBatch>]`, and the batch table has a single-field key (`DF0223`). At the top, next to
     "Filters", a selector with the batches; the chosen one goes in the address as a filter on its field
     (`/time-journal?BatchName=DEFAULT`), filters the lines and fills in new ones. With `createDefault`, that batch is
     created when the journal opens if the batch table is empty (if whoever opens it can insert into it).

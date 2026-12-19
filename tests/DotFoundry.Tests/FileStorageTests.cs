@@ -295,7 +295,7 @@ public class FileStorageTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         // Like a PDF arriving through the API: an after-insert subscriber stores the file.
         public class InboxEvents
         {
-            [DotFoundry.Events.EventSubscriber(typeof(Inbox), DotFoundry.Events.TableEvent.OnAfterInsert)]
+            [DotFoundry.Events.EventSubscriber<Inbox>(DotFoundry.Events.TableEvent.OnAfterInsert)]
             public async System.Threading.Tasks.Task Store(Inbox row, DotFoundry.Files.IFileStorage files, System.Threading.CancellationToken cancellationToken)
             {
                 row.Pdf = (await files.SaveAsync("doc.pdf", "application/pdf", new System.IO.MemoryStream(new byte[] { 37, 80, 68, 70 }), typeof(Inbox), nameof(Inbox.Pdf), cancellationToken)).Id;

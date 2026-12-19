@@ -44,8 +44,8 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         [Table("xl_note")] public class Note : TableEntity
         {
             [Key, AutoIncrement, Field("entry_no")] public int EntryNo { get; set; }
-            [TableRelation(typeof(Item)), MaxLength(20), Field("item_no")] public string ItemNo { get; set; } = "";
-            [TableRelation(typeof(Item), nameof(TableEntity.SystemId)), Field("item_id")] public Guid? ItemId { get; set; }
+            [TableRelation<Item>, MaxLength(20), Field("item_no")] public string ItemNo { get; set; } = "";
+            [TableRelation<Item>(nameof(TableEntity.SystemId)), Field("item_id")] public Guid? ItemId { get; set; }
             [MaxLength(100), Field("text")] public string Text { get; set; } = "";
         }
 

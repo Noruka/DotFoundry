@@ -116,7 +116,7 @@ public class MetadataCompilerTests
                 public decimal CreditLimit { get; set; }
             }
 
-            [ExtendsTable(typeof(Customer))]
+            [ExtendsTable<Customer>]
             public class FleetCustomer : TableExtension<Customer>
             {
                 [Field("fleet_credit_limit")] public decimal CreditLimit { get; set; }

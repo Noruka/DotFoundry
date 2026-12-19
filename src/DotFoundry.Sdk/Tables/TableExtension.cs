@@ -8,13 +8,21 @@ namespace DotFoundry.Tables;
 /// <c>row.Extension&lt;TExtension&gt;()</c>; on pages it is placed with <see cref="Pages.ExtendsPageAttribute"/>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class ExtendsTableAttribute(Type tableType) : Attribute
+public abstract class ExtendsTableAttribute : Attribute
 {
+    private protected ExtendsTableAttribute(Type tableType) => TableType = tableType;
+
     /// <summary>The table being extended.</summary>
-    public Type TableType { get; } = tableType;
+    public Type TableType { get; }
 
     /// <summary>Physical name of the companion table; defaults to the extended table's name.</summary>
     public string? Name { get; init; }
+}
+
+/// <summary>Adds fields to the table <typeparamref name="TTable"/>: <c>[ExtendsTable&lt;Customer&gt;]</c>.</summary>
+public sealed class ExtendsTableAttribute<TTable> : ExtendsTableAttribute where TTable : TableEntity
+{
+    public ExtendsTableAttribute() : base(typeof(TTable)) { }
 }
 
 /// <summary>

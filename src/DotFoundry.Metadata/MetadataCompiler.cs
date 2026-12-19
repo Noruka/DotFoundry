@@ -677,7 +677,7 @@ public static partial class MetadataCompiler
         var attribute = type.GetCustomAttribute<ExtendsTableAttribute>();
         if (attribute is null)
         {
-            errors.Add(new(MetadataErrorCodes.InvalidTableExtension, $"'{type.Name}' derives from TableExtension and needs [ExtendsTable(typeof(...))].", type.FullName));
+            errors.Add(new(MetadataErrorCodes.InvalidTableExtension, $"'{type.Name}' derives from TableExtension and needs [ExtendsTable<...>].", type.FullName));
             return null;
         }
         if (!tables.TryGetValue(attribute.TableType, out var extended))
@@ -1042,7 +1042,7 @@ public static partial class MetadataCompiler
 
         // Excel: list actions; on by default in internal lists, and an error on other pages only if explicitly requested.
         var listLike = definition.Kind is PageKind.List or PageKind.ListPart && pageAttribute?.Access is null or PageAccess.Internal;
-        foreach (var named in type.GetCustomAttributesData().Where(a => a.AttributeType == typeof(PageAttribute)).SelectMany(a => a.NamedArguments))
+        foreach (var named in type.GetCustomAttributesData().Where(a => typeof(PageAttribute).IsAssignableFrom(a.AttributeType)).SelectMany(a => a.NamedArguments))
             if (named.MemberName is nameof(PageAttribute.ExcelExport) or nameof(PageAttribute.ExcelImport) && named.TypedValue.Value is true && !listLike)
                 errors.Add(new(MetadataErrorCodes.InvalidExcelPage, $"Page '{type.Name}' has {named.MemberName} = true, which is only allowed on an internal ListPage or ListPartPage (it is a {definition.Kind} page{(pageAttribute?.Access is PageAccess.Public or PageAccess.Embedded ? $", {pageAttribute.Access}" : "")}).", type.FullName));
 

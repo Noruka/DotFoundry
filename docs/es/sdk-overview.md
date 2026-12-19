@@ -31,6 +31,14 @@ inglés).
 - **Código de confianza con límites.** El código de la extensión se ejecuta en su propio `AssemblyLoadContext`, con los
   permisos del usuario que actúa, y el validador rechaza las API que no están en una lista blanca
   ([Seguridad](security.md)).
+- **Atributos tipados.** Un atributo que nombra otro tipo lo recibe como argumento genérico, así que lo comprueba el
+  compilador de C#: `[ExtendsTable<Customer>]`, `[TableRelation<Customer>]`,
+  `[EventSubscriber<Customer>(TableEvent.OnAfterInsert)]`, `[ExtendsPage<CustomerCard>]`,
+  `[PageReport<CustomerStatement>]`, `[Page<FleetCategory>]`, `[Report<FleetCategory>("vehicle-usage")]`,
+  `[NumberSeries<CrmSetup>(nameof(CrmSetup.AccountNos))]`, `[IndirectPermission<Ledger>(TablePermission.Insert)]`,
+  `[ExtendsEnum<ShipmentMethod>]`, `[Implements<IShipping>]` e `[Implementation<DroneShipping>]`. Solo las propiedades
+  con nombre que guardan un tipo siguen con `typeof` (`DrillDownPage`, `LookupPage`, `Default`, `UnknownValue`), porque
+  C# no tiene propiedades genéricas.
 
 | Espacio de nombres | Qué contiene |
 | --- | --- |
@@ -120,7 +128,7 @@ public class Equipment : TableEntity
 ## Relaciones, campos calculados y computed
 
 ```csharp
-[TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
+[TableRelation<Equipment>(DisplayField = nameof(Equipment.Description))]
 public string EquipmentNo { get; set; } = string.Empty;
 
 [Computed]
@@ -198,7 +206,7 @@ public class EquipmentList : ListPage<Equipment>
 ```
 
 - `[Page(UsageCategory.…)]` pone la página en la búsqueda de `Ctrl+K`; las páginas sin categoría se abren desde otras. Una
-  extensión también puede declarar sus propios grupos del buscador y usar `[Page(typeof(FleetCategory))]`
+  extensión también puede declarar sus propios grupos del buscador y usar `[Page<FleetCategory>]`
   ([Categorías de uso propias](extensions.md#categorías-de-uso-propias)).
 - Las fichas tienen grupos, pestañas, filas de subpáginas y FactBoxes; las listas tienen columnas, filtros, vistas, totales
   y paginación ([Subpáginas, FactBoxes y panel de filtros](extensions.md#subpáginas-factboxes-y-panel-de-filtros),
@@ -256,14 +264,14 @@ comparaciones ([Role Centers y widgets](extensions.md#role-centers-y-widgets-pá
 ## Extender otras extensiones
 
 ```csharp
-[ExtendsTable(typeof(Customer))]
+[ExtendsTable<Customer>]
 public class CustomerLoyalty : TableExtension<Customer>
 {
     [Field("loyalty_points"), Caption("Loyalty Points")]
     public int LoyaltyPoints { get; set; }
 }
 
-[ExtendsPage(typeof(CustomerCard))]
+[ExtendsPage<CustomerCard>]
 public class CustomerCardLoyalty : PageExtension<Customer>
 {
     protected override void Build(PageExtensionBuilder<Customer> page)
@@ -282,7 +290,7 @@ public class CustomerCardLoyalty : PageExtension<Customer>
 ```csharp
 public class RentalEvents
 {
-    [EventSubscriber(typeof(Equipment), TableEvent.OnBeforeDelete)]
+    [EventSubscriber<Equipment>(TableEvent.OnBeforeDelete)]
     public void PreventDeleteWithRentals(Equipment equipment, IDataContext data)
     {
         if (data.Query<Rental>().Any(r => r.EquipmentNo == equipment.No))

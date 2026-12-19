@@ -12,11 +12,21 @@ namespace DotFoundry.Security;
 /// not an installed table.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
-public sealed class IndirectPermissionAttribute(Type table, TablePermission permission) : Attribute
+public abstract class IndirectPermissionAttribute : Attribute
 {
+    private protected IndirectPermissionAttribute(Type table, TablePermission permission)
+    {
+        Table = table;
+        Permission = permission;
+    }
+
     /// <summary>The table class.</summary>
-    public Type Table { get; } = table;
+    public Type Table { get; }
 
     /// <summary>What the code does on it.</summary>
-    public TablePermission Permission { get; } = permission;
+    public TablePermission Permission { get; }
 }
+
+/// <summary>Declares an indirect permission on <typeparamref name="TTable"/>: <c>[IndirectPermission&lt;Customer&gt;(TablePermission.Modify)]</c>.</summary>
+public sealed class IndirectPermissionAttribute<TTable>(TablePermission permission) : IndirectPermissionAttribute(typeof(TTable), permission)
+    where TTable : TableEntity;

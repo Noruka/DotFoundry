@@ -105,7 +105,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0324` | `InvalidComparison` | `Compare` without `Period`, or `Series` on a pie or donut chart (or on a field that is not from the table) | — |
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` with a `T` that is not `int`, `long`, `decimal`, `double` or `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](extensions.md#embedded-pages) | — |
-| `DF0460` | `InvalidUsageCategory` | `[Page(typeof(X))]` or `[Report(name, typeof(X))]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](extensions.md#extension-usage-categories) | — |
+| `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](extensions.md#extension-usage-categories) | — |
 
 ## Ranges
 
@@ -271,7 +271,7 @@ A read or write without permission from code is still a `PermissionDeniedExcepti
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | An action subscriber (`[EventSubscriber(typeof(Page), nameof(Action), ActionEvent.X)]`) on a page that is not installed, an action that does not exist on it, with `Field`, with a row from another table, or with a parameter the dispatcher cannot supply | — |
+| `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | An action subscriber (`[EventSubscriber<Page>(nameof(Action), ActionEvent.X)]`) on a page that is not installed, an action that does not exist on it, with `Field`, with a row from another table, or with a parameter the dispatcher cannot supply | — |
 | `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Warning: `CommitAsync` inside a table hook (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`, `OnValidateAsync`...) or a table event subscriber; at runtime it is refused with `PlatformException` | Yes, warning |
 | `DF0193` | `TransactionAnalyzer.ForUpdateOnAggregate` / `LockingInterceptor.ForUpdateOnAggregate` | `ForUpdate()` followed by `Count`, `Sum`, `Any`, `GroupBy`, `Distinct` or another aggregate: a warning while writing and a `PlatformException` with the code at runtime | Yes, warning |
 
@@ -295,7 +295,7 @@ and a `CommitAsync` where it does not belong are `PlatformException` without a c
 | `DF0220` | `InvalidWizardState` | The state of a `WizardPage<T>` is not a virtual table (`[Table("…", Type = TableType.Virtual)]`) or has a `TableSource`: a wizard's state lives only in memory; see [Wizards](extensions.md#wizards-wizardpaget) | — |
 | `DF0221` | `InvalidWizard` | A wizard without steps, with two steps with the same caption, public or embedded, with page actions (`[PageAction]`) or with parts and FactBoxes | — |
 | `DF0222` | `InvalidWizardStep` | A step without fields or text, a field in two steps, or a system or obsolete field in a step | — |
-| `DF0223` | `InvalidWorksheetBatch` | `Batch<TBatch>(…)` of a journal on a field that is not part of the line key, without `[TableRelation(typeof(TBatch))]`, or with a batch table whose key has more than one field; see [Journals](extensions.md#journals-worksheetpaget) | — |
+| `DF0223` | `InvalidWorksheetBatch` | `Batch<TBatch>(…)` of a journal on a field that is not part of the line key, without `[TableRelation<TBatch>]`, or with a batch table whose key has more than one field; see [Journals](extensions.md#journals-worksheetpaget) | — |
 | `DF0224` | `InvalidWorksheet` | A journal on a virtual table or a query, that opens a card (`CardPage`/`OpensCard`), with `PerUser` on a field that is not `[UserCode]`, or with a key field that nobody fills in (not the batch, not the user, not `[AutoIncrement]`, not an editable column) | — |
 
 `DF0225`–`DF0229` remain free. They come from the compiler and have no analyzer rule.

@@ -63,7 +63,7 @@ defecto) y `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoiceRe
 - **`[Report("nombre", categoría)]`**: el nombre es la identidad del informe en el entorno y su dirección
   (`reports/sales-pipeline`); minúsculas, cifras, `-` y `_`, hasta 50 caracteres, único entre extensiones (`DF0250`, también
   en el analizador). Con categoría de uso sale en Ctrl+K como una página, en su grupo y con el icono de impresora; la
-  categoría también puede ser una propia de la extensión (`[Report("nombre", typeof(FleetCategory))]`, ver
+  categoría también puede ser una propia de la extensión (`[Report<FleetCategory>("nombre")]`, ver
   [Categorías de uso propias](extensions.md#categorías-de-uso-propias)).
   `Background = true` lo ejecuta siempre en segundo plano.
 - **`ReportDefinition<TOptions>`** o **`ReportDefinition`** (sin opciones). Las opciones son una tabla virtual sin origen,
@@ -95,7 +95,7 @@ defecto) y `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoiceRe
 
 ## Abrir un informe desde una página
 
-`[PageReport(typeof(SalesPipelineReport))]` en una lista o una ficha lo pone en el área *Reports* de su barra de acciones
+`[PageReport<SalesPipelineReport>]` en una lista o una ficha lo pone en el área *Reports* de su barra de acciones
 (`Promoted = true` para un botón propio, `Caption`, `Icon`, `Area`; se puede repetir). El primer nivel del dataset tiene que
 ser la tabla de la página (`DF0256`). Desde una ficha abre la petición con esa fila (`?record=<SystemId>`); desde una lista,
 con las filas seleccionadas (también «todas las que coinciden»), hasta 1.000, que viajan por un token del circuito

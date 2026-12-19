@@ -109,7 +109,15 @@ public enum ActionScope
 /// instantiated on every run.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
-public sealed class ExtendsPageAttribute(Type pageType) : Attribute
+public abstract class ExtendsPageAttribute : Attribute
 {
-    public Type PageType { get; } = pageType;
+    private protected ExtendsPageAttribute(Type pageType) => PageType = pageType;
+
+    public Type PageType { get; }
+}
+
+/// <summary>Adds the actions of this class to the page <typeparamref name="TPage"/>.</summary>
+public sealed class ExtendsPageAttribute<TPage> : ExtendsPageAttribute
+{
+    public ExtendsPageAttribute() : base(typeof(TPage)) { }
 }

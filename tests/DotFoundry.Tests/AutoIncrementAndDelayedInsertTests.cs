@@ -87,7 +87,7 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
 
         var extension = DynamicAssembly.Compile("t.ai3", """
             [Table("entry")] public class Entry : TableEntity { [Key, MaxLength(10), Field("no")] public string No { get; set; } = ""; }
-            [ExtendsTable(typeof(Entry))] public class EntryMore : TableExtension<Entry> { [AutoIncrement, Field("counter")] public int Counter { get; set; } }
+            [ExtendsTable<Entry>] public class EntryMore : TableExtension<Entry> { [AutoIncrement, Field("counter")] public int Counter { get; set; } }
             """);
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(extension)).Errors;
         Assert.Contains(errors, e => e.Code == MetadataErrorCodes.InvalidAutoIncrement && e.Message.Contains("EntryMore.Counter"));

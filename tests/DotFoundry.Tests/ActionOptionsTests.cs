@@ -64,7 +64,7 @@ public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
     {
         var source = Source.Replace("[Table(\"ticket\")] public class Ticket", "[Table(\"other\")] public class Other : TableEntity { [Field(\"no\")] public string No { get; set; } = \"\"; }\n[Table(\"ticket\")] public class Ticket")
             + $$"""
-            [ExtendsPage(typeof(TicketList))] public class MoreActions { [PageAction("Wrong")] public void Wrong({{parameters.Replace("Ticket other", "Other other")}}) { } }
+            [ExtendsPage<TicketList>] public class MoreActions { [PageAction("Wrong")] public void Wrong({{parameters.Replace("Ticket other", "Other other")}}) { } }
             """;
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.opt2", source))).Errors.Single(e => e.Code == MetadataErrorCodes.InvalidActionOptions);
         Assert.Contains(message, error.Message);

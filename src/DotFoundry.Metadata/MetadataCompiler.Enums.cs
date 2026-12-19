@@ -96,7 +96,7 @@ public static partial class MetadataCompiler
             }
             foreach (var (implementation, role) in new[] { (contract.Default, "Default"), (contract.UnknownValue, "UnknownValue") })
                 if (implementation is not null && !Creatable(implementation, contract.Interface))
-                    errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"{type.Name} has [Implements({contract.Interface.Name}, {role} = typeof({implementation.Name}))], which is not a concrete class implementing {contract.Interface.Name}.", type.FullName));
+                    errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"{type.Name} has [Implements<{contract.Interface.Name}>({role} = typeof({implementation.Name}))], which is not a concrete class implementing {contract.Interface.Name}.", type.FullName));
         }
         foreach (var value in metadata.Values)
         {
@@ -105,12 +105,12 @@ public static partial class MetadataCompiler
             {
                 var implementing = metadata.Interfaces.Where(i => i.Interface.IsAssignableFrom(implementation.ImplementationType)).ToList();
                 if (implementing.Count == 0)
-                    errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"Value '{value.Name}' of {type.Name} has [Implementation(typeof({implementation.ImplementationType.Name}))], which implements none of the interfaces in [Implements] of {type.Name}.", where));
+                    errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"Value '{value.Name}' of {type.Name} has [Implementation<{implementation.ImplementationType.Name}>], which implements none of the interfaces in [Implements] of {type.Name}.", where));
                 else if (!Creatable(implementation.ImplementationType, implementing[0].Interface))
-                    errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"Value '{value.Name}' of {type.Name} has [Implementation(typeof({implementation.ImplementationType.Name}))], which must be a concrete class with a public constructor.", where));
+                    errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"Value '{value.Name}' of {type.Name} has [Implementation<{implementation.ImplementationType.Name}>], which must be a concrete class with a public constructor.", where));
             }
             foreach (var contract in metadata.Interfaces.Where(i => i.Interface.IsInterface && i.Default is null && !value.Implementations.ContainsKey(i.Interface)))
-                errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"Value '{value.Name}' of {type.Name} has no implementation of {contract.Interface.Name}; add [Implementation(typeof(...))] or a Default in [Implements].", where));
+                errors.Add(new(MetadataErrorCodes.InvalidEnumImplementation, $"Value '{value.Name}' of {type.Name} has no implementation of {contract.Interface.Name}; add [Implementation<...>] or a Default in [Implements].", where));
         }
 
         static bool Creatable(Type implementation, Type contract)

@@ -15,6 +15,12 @@ public sealed class NewExtensionOptions
     public string? Output { get; set; }
     public string? Source { get; set; }
     public string? DotFoundryVersion { get; set; }
+
+    /// <summary>Instance address <c>dotnet dotfoundry publish</c> installs into (<c>dotfoundry.json</c>).</summary>
+    public string? DevUrl { get; set; }
+
+    /// <summary>Sandbox <c>dotnet dotfoundry publish</c> installs into, as <c>organization/environment</c>.</summary>
+    public string? DevEnvironment { get; set; }
     public bool? Sample { get; set; }
     public bool? Tests { get; set; }
 
@@ -26,7 +32,7 @@ public sealed class NewExtensionOptions
 
     /// <summary>
     /// Parses the <c>new</c> arguments: <c>[name] [-n|--name] [--id] [--display-name] [--publisher] [--version]
-    /// [--description] [-o|--output] [--source] [--dotfoundry-version] [--sample [true|false]] [--no-sample]
+    /// [--description] [-o|--output] [--source] [--dotfoundry-version] [--dev-url] [--dev-environment] [--sample [true|false]] [--no-sample]
     /// [--tests [true|false]] [--no-tests] [-y|--yes] [--template]</c>.
     /// </summary>
     public static NewExtensionOptions Parse(IReadOnlyList<string> args)
@@ -64,6 +70,8 @@ public sealed class NewExtensionOptions
                 case "-o" or "--output": options.Output = Value(); break;
                 case "--source": options.Source = Value(); break;
                 case "--dotfoundry-version": options.DotFoundryVersion = Value(); break;
+                case "--dev-url": options.DevUrl = Value(); break;
+                case "--dev-environment": options.DevEnvironment = Value(); break;
                 case "--template": options.Template = Value(); break;
                 case "--sample": options.Sample = Flag(); break;
                 case "--no-sample": options.Sample = false; break;

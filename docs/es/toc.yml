@@ -30,6 +30,8 @@
       href: languages.md
     - name: Pruebas de extensiones
       href: extension-testing.md
+    - name: Publicar en un sandbox
+      href: developer-publish.md
     - name: Depurar extensiones
       href: debugging.md
     - name: Códigos de error

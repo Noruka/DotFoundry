@@ -253,7 +253,10 @@ session targets waits; other users of the sandbox are not affected.
 `dotnet dotfoundry debug --dap` also accepts an `attach` request (`ReplayAdapter.Live.cs`): it connects to the session,
 sends the breakpoints and the exception filter (*Exceptions in extension code*), shows each running execution as a
 thread and each stop with its stack and variables. Step back and reverse continue are only available in a replay. The
-token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment variable.
+token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment variable. With `sessionFile`, the address,
+environment, session and token come from the file that `dotnet dotfoundry publish --debug` writes
+(`obj/dotfoundry/debug-session.json`), which is what F5 of a project made by `dotnet dotfoundry new` uses (see
+[Publishing to a sandbox from the editor](developer-publish.md#f5-in-vs-code)); the other properties override it.
 
 ```json
 {

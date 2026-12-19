@@ -510,6 +510,8 @@ dotnet dotfoundry new                                             # pregunta tod
 | Proyecto de pruebas | `--tests [true\|false]`, `--no-tests` | Sí | `<Nombre>.Tests` con el [kit de pruebas](extension-testing.md) |
 | Carpeta | `-o`, `--output` | `./<Nombre>` | No puede existir con contenido (`DF0343`) |
 | Origen de los paquetes de DotFoundry | `--source` | Vacío (nuget.org) | Una carpeta que exista o una dirección http(s) (`DF0345`): escribe un `nuget.config` que la añade |
+| Instancia en la que publicar mientras se desarrolla | `--dev-url` | `https://localhost:7501` | Una dirección http(s) (`DF0524`); el destino `local` de `dotfoundry.json` |
+| Sandbox en el que publicar | `--dev-environment` | `default/sandbox` | `organización/entorno` (`DF0524`); ver [Publicar en un sandbox](developer-publish.md) |
 | — | `--dotfoundry-version` | La de la herramienta | Versión de `DotFoundry.Sdk` y `DotFoundry.Testing` que se referencian |
 
 Lo que viene en la línea de órdenes no se pregunta y, si está mal, es un error (`error DF0342: …`, código de salida 1; 2 si
@@ -553,6 +555,11 @@ admite una carpeta, un `.csproj` o un `.dll` ya compilado (`dotnet dotfoundry ch
 compilar y comprobar otra configuración (por defecto `Debug`) y `--no-build` para comprobar la última compilación.
 `DF0348` indica que no encontró el proyecto, que la compilación falló o que la DLL no es una extensión. Sirve en el
 proceso de compilación de la extensión antes de subir el paquete.
+
+**Publicar en un sandbox en un paso.** El proyecto también tiene un `dotfoundry.json` con el sandbox en el que se
+publica y las tareas de VS Code para ello: `dotnet dotfoundry publish` lo comprueba, empaqueta, sube e instala (la
+primera vez inicia sesión en el navegador), y F5 hace lo mismo y conecta el depurador. Ver
+[Publicar en un sandbox desde el editor](developer-publish.md).
 
 El asistente se prueba en `CliTests`: los argumentos, las reglas, las preguntas con respuestas escritas y la extensión creada
 de punta a punta con la plantilla del repositorio (`--template`, opción interna para eso).

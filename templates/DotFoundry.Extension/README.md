@@ -51,7 +51,15 @@ dotnet pack -c Release          # produces bin/Release/acme.template.EXTENSION_V
 
 `dotnet build` also leaves the package in `bin/Debug`, which is the one the tests check.
 
-Upload the `.nupkg` on the **Extensions** page (`Ctrl+K` → Extensions) of your DotFoundry environment: it is validated
+While developing, publish to the sandbox of `dotfoundry.json` in one step: it checks, packs, uploads and installs the
+extension (the first time, the browser opens to sign in and allow it). In VS Code, F5 does the same and attaches the
+debugger.
+
+```bash
+dotnet dotfoundry publish        # or Ctrl+Shift+B / F5 in VS Code
+```
+
+For other environments, upload the `.nupkg` on the **Extensions** page (`Ctrl+K` → Extensions) of your DotFoundry environment: it is validated
 in the background and, if valid, installed without a restart.
 
 ## Tests

@@ -5,7 +5,7 @@
   "identity": "DotFoundry.Extension",
   "name": "DotFoundry extension",
   "shortName": "dotfoundry-extension",
-  "description": "A DotFoundry extension: two related tables with a calculated field, their lists and cards (--sample false to start empty). dotnet pack produces the .nupkg you upload in Extensions. Includes a test project on DotFoundry.Testing (--tests false to leave it out). The dotnet dotfoundry new wizard asks for all of this.",
+  "description": "A DotFoundry extension: two related tables with a calculated field, their lists and cards (--sample false to start empty). dotnet pack produces the .nupkg you upload in Extensions, and dotnet dotfoundry publish (or F5 in VS Code) installs it in a sandbox in one step. Includes a test project on DotFoundry.Testing (--tests false to leave it out). The dotnet dotfoundry new wizard asks for all of this.",
   "tags": { "language": "C#", "type": "project" },
   "sourceName": "Acme.Template",
   "preferNameDirectory": true,
@@ -79,6 +79,20 @@
       "defaultValue": "0.2.1",
       "description": "Version of the referenced DotFoundry.Sdk package.",
       "replaces": "DOTFOUNDRY_VERSION"
+    },
+    "devUrl": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "https://localhost:7501",
+      "description": "Address of the DotFoundry instance dotnet dotfoundry publish installs into (dotfoundry.json). Defaults to the development host.",
+      "replaces": "DEV_URL"
+    },
+    "devEnvironment": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "default/sandbox",
+      "description": "Sandbox dotnet dotfoundry publish installs into, as organization/environment (dotfoundry.json).",
+      "replaces": "DEV_ENVIRONMENT"
     },
     "sample": {
       "type": "parameter",

@@ -74,6 +74,7 @@ reject what is outside their scope (`scope.Require(organization)`, `scope.Requir
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
 | `PlatformBrandingCard` | `/admin/branding` | Runtime |
+| `PlatformDeveloperTokenList` (staff only; see [Publishing to a sandbox](developer-publish.md)) | `/admin/developer-tokens` | Runtime |
 | `PlatformFileSettingsCard` (staff only) | `/admin/file-storage` | Runtime |
 | `PlatformFileStoreList` / `PlatformFileStoreCard` with its `PlatformFileStoreSettingPart` (staff only) | `/admin/file-stores` | Runtime |
 | `PlatformPrivateNetworkList` / `PlatformPrivateNetworkCard` (staff only) | `/admin/private-network` | Runtime |

@@ -202,6 +202,11 @@ console error or 4xx/5xx response.
   a customer (deleted at the end); Active sessions lists it; closing the tab closes the session, the owner downloads the
   `.dfsnap` and `dotnet dotfoundry debug` reads recorded lines from it; debug mode is turned off. Screenshots
   `debugging-*`.
+- `publish.mjs`: publishing from the developer's machine. Creates a sandbox, a project with `dotnet dotfoundry new`
+  pointing at it, and runs `dotnet dotfoundry publish`: the first time it signs in through the approval screen
+  (*Allow*), checks, uploads and installs; again with the saved token; `--debug` opens a live session and writes its file;
+  production is refused on the approval screen (`DF0520`), a wrong token too (`DF0521`), and a token deleted on
+  *Developer tokens* signs in again. Deletes the sandbox. Screenshots `publish-*`.
 - `symbols.mjs` (with Acme Customers installed): the Symbol packages page and *Feed address*; the environment's symbol
   feed asks for Basic without credentials, refuses a wrong secret and a client whose roles cannot open the page
   (`DF0431`), serves the service index, versions and the installed `.nupkg` and redirects `DotFoundry.Sdk` to nuget.org;

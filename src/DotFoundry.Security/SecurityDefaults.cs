@@ -70,6 +70,15 @@ public static class SecurityDefaults
     public const string ClientBasicScheme = "DotFoundry.ClientBasic";
 
     /// <summary>
+    /// Authorization policy for publishing from the developer's machine (<c>/{tenant}/{environment}/_dev</c>): a
+    /// developer token of a super administrator, for that sandbox.
+    /// </summary>
+    public const string DeveloperPolicy = "DotFoundry.Developer";
+
+    /// <summary>A developer token (<c>Authorization: Bearer dfdev_…</c>); only the publish endpoints accept it.</summary>
+    public const string DeveloperTokenScheme = "DotFoundry.DeveloperToken";
+
+    /// <summary>
     /// Identity server (OpenIddict) session cookie: written by the sign-in screen and read by
     /// <c>/connect/authorize</c>. The application session is a different one, the Identity cookie set by the OIDC client.
     /// </summary>

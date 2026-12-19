@@ -74,6 +74,7 @@ filas y rechazan lo que no le toca con su ámbito (`scope.Require(organización)
 | `PlatformApiClientList` / `PlatformApiClientCard` | `/admin/api-clients` | Security |
 | `CenterUserList` / `CenterUserCard` | `/admin/platform-users` | Security |
 | `PlatformBrandingCard` | `/admin/branding` | Runtime |
+| `PlatformDeveloperTokenList` (solo personal; ver [Publicar en un sandbox](developer-publish.md)) | `/admin/developer-tokens` | Runtime |
 | `PlatformFileSettingsCard` (solo personal) | `/admin/file-storage` | Runtime |
 | `PlatformFileStoreList` / `PlatformFileStoreCard` con su `PlatformFileStoreSettingPart` (solo personal) | `/admin/file-stores` | Runtime |
 | `PlatformPrivateNetworkList` / `PlatformPrivateNetworkCard` (solo personal) | `/admin/private-network` | Runtime |

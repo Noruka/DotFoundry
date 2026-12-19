@@ -73,5 +73,9 @@
   "S3 secret key": "Clave secreta de S3",
   "Settings definition": "Definición de la configuración",
   "Store of older files": "Almacén de los ficheros antiguos",
-  "Worker": "Proceso"
+  "Worker": "Proceso",
+  "Developer Token": "Token de desarrollo",
+  "Last used": "Último uso",
+  "Starts with": "Empieza por",
+  "Token Hash": "Hash del token"
 }

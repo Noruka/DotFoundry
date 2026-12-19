@@ -26,13 +26,15 @@
       }
     ],
     "resource": [
-      { "files": ["LICENSE", "templates/LICENSE", ".env.example"] }
+      { "files": ["LICENSE", "templates/LICENSE", ".env.example", "src/DotFoundry.UI/wwwroot/favicon/favicon.svg", "src/DotFoundry.UI/wwwroot/fonts/Inter-*.ttf"] }
     ],
     "output": "docs/site/_site",
-    "template": ["default", "modern"],
+    "template": ["default", "modern", "docs/site/template"],
     "globalMetadata": {
       "_appName": "DotFoundry",
       "_appTitle": "DotFoundry",
+      "_appLogoPath": "src/DotFoundry.UI/wwwroot/favicon/favicon.svg",
+      "_appFaviconPath": "src/DotFoundry.UI/wwwroot/favicon/favicon.svg",
       "_appFooter": "DotFoundry is open source under the MPL-2.0 license.",
       "_enableSearch": true,
       "_gitContribute": { "repo": "https://github.com/Noruka/DotFoundry", "branch": "master" }

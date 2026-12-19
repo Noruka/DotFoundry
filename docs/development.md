@@ -301,6 +301,9 @@ The documentation is also published as a website (2026-12-16) at <https://noruka
   (`src/DotFoundry.Testing/bin/Release/net10.0`).
 - The home page and the navigation bar are in `docs/site/` (`index.md`, `toc.yml`, `api/index.md`); the configuration is
   `docfx.json` at the root and the tool version is pinned in `.config/dotnet-tools.json`.
+- **Look**: DocFX's `modern` template plus `docs/site/template/public/main.css`, which gives the site the Ember theme
+  (the colors of `src/DotFoundry.UI/wwwroot/css/theme.css` converted to sRGB, light and dark) and the Inter font; the logo
+  and favicon are the app's `src/DotFoundry.UI/wwwroot/favicon/favicon.svg`. A change to the theme colors updates that file too.
 
 To preview it locally:
 

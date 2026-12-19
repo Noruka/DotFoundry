@@ -305,6 +305,10 @@ página:
   ensamblados compilados (`src/DotFoundry.Testing/bin/Release/net10.0`).
 - La portada y la barra de navegación están en `docs/site/` (`index.md`, `toc.yml`, `api/index.md`); la configuración es
   `docfx.json` en la raíz y la versión de la herramienta está fijada en `.config/dotnet-tools.json`.
+- **Aspecto**: la plantilla `modern` de DocFX más `docs/site/template/public/main.css`, que da al sitio el tema Ember (los
+  colores de `src/DotFoundry.UI/wwwroot/css/theme.css` pasados a sRGB, claro y oscuro) y la fuente Inter; el logo y el
+  favicon son el `src/DotFoundry.UI/wwwroot/favicon/favicon.svg` de la aplicación. Un cambio en los colores del tema
+  actualiza también ese archivo.
 
 Para verlo en local:
 

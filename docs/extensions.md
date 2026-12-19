@@ -499,7 +499,7 @@ dotnet dotfoundry new                                             # asks for eve
 | Publisher | `--publisher` | The first part of the name (`Contoso`) | Package `Authors` |
 | Version | `--version` | `1.0.0` | `major.minor.patch` with an optional fourth number, no suffixes (`DF0342`) |
 | Description | `--description` | "A DotFoundry extension." | Package `Description` and first line of the README |
-| Sample tables and pages | `--sample [true\|false]`, `--no-sample` | Yes | Without them, only `Extension.cs`: the extension starts empty |
+| Sample tables and pages | `--sample [true\|false]`, `--no-sample` | Yes | Without them, only `App.cs`: the extension starts empty |
 | Test project | `--tests [true\|false]`, `--no-tests` | Yes | `<Name>.Tests` with the [test kit](extension-testing.md) |
 | Folder | `-o`, `--output` | `./<Name>` | It cannot exist with content (`DF0343`) |
 | Source of the DotFoundry packages | `--source` | Empty (nuget.org) | An existing folder or an http(s) address (`DF0345`): writes a `nuget.config` that adds it |
@@ -553,7 +553,7 @@ before `.cs` (2026-12-04). The template, the wizard and the sample extensions fo
 
 ```text
 Contoso.Sales/
-  Extension.cs                         [assembly: Extension(...)] and other assembly attributes
+  App.cs                               [assembly: Extension(...)] and other assembly attributes
   SalesStartup.Startup.cs              IExtensionStartup
   Tables/Customer.Table.cs
   TableExtensions/CustomerLoyalty.TableExt.cs
@@ -600,7 +600,7 @@ The file is named after its class: `CustomerCard.Page.cs` holds `CustomerCard`. 
 - **The name says what it is**: lists end in `List`, cards in `Card`, parts in `Part`, FactBoxes in `FactBox`, API pages
   in `Api`, permission sets in `Permissions`, jobs in `Job`. A page extension is named after the page it extends plus
   what it adds (`CustomerCardFleet`).
-- `Extension.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute.
+- `App.cs` stays at the root with `[assembly: Extension]` and any other assembly attribute.
 
 ## Icons
 

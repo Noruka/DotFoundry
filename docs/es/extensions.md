@@ -502,7 +502,7 @@ dotnet dotfoundry new                                             # pregunta tod
 | Editor | `--publisher` | La primera parte del nombre (`Contoso`) | `Authors` del paquete |
 | Versión | `--version` | `1.0.0` | `mayor.menor.revisión` con un cuarto número opcional, sin sufijos (`DF0342`) |
 | Descripción | `--description` | «Extensión de DotFoundry.» | `Description` del paquete y primera línea del README |
-| Tablas y páginas de ejemplo | `--sample [true\|false]`, `--no-sample` | Sí | Sin ellas, solo `Extension.cs`: la extensión empieza vacía |
+| Tablas y páginas de ejemplo | `--sample [true\|false]`, `--no-sample` | Sí | Sin ellas, solo `App.cs`: la extensión empieza vacía |
 | Proyecto de pruebas | `--tests [true\|false]`, `--no-tests` | Sí | `<Nombre>.Tests` con el [kit de pruebas](extension-testing.md) |
 | Carpeta | `-o`, `--output` | `./<Nombre>` | No puede existir con contenido (`DF0343`) |
 | Origen de los paquetes de DotFoundry | `--source` | Vacío (nuget.org) | Una carpeta que exista o una dirección http(s) (`DF0345`): escribe un `nuget.config` que la añade |
@@ -557,7 +557,7 @@ recorra igual:
 
 ```text
 Contoso.Sales/
-  Extension.cs                         [assembly: Extension(...)] y otros atributos de ensamblado
+  App.cs                               [assembly: Extension(...)] y otros atributos de ensamblado
   SalesStartup.Startup.cs              IExtensionStartup
   Tables/Customer.Table.cs
   TableExtensions/CustomerLoyalty.TableExt.cs
@@ -605,7 +605,7 @@ El archivo se llama como su clase: `CustomerCard.Page.cs` contiene `CustomerCard
 - **El nombre dice lo que es**: las listas acaban en `List`, las fichas en `Card`, las partes en `Part`, los FactBoxes
   en `FactBox`, las páginas API en `Api`, los conjuntos de permisos en `Permissions` y los trabajos en `Job`. Una
   extensión de página se llama como la página que extiende más lo que añade (`CustomerCardFleet`).
-- `Extension.cs` se queda en la raíz con `[assembly: Extension]` y cualquier otro atributo de ensamblado.
+- `App.cs` se queda en la raíz con `[assembly: Extension]` y cualquier otro atributo de ensamblado.
 
 ## Iconos
 

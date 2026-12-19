@@ -10,7 +10,7 @@ It declares tables (`Tables/Item.Table.cs`, `Tables/ItemCategory.Table.cs`) and 
 `[PageAction]` methods of a page are its actions: they appear in the action bar (promoted) or in their area's menu, run
 in their own transaction and receive the selection or the row.
 <!--#else -->
-The extension starts empty: `Extension.cs` declares its identity. Tables (classes with `[Table]` that inherit from
+The extension starts empty: `App.cs` declares its identity. Tables (classes with `[Table]` that inherit from
 `TableEntity`) and pages (`ListPage<T>`, `CardPage<T>`…) are declared with C# attributes, and the platform creates the
 schema and renders the list and the card. The guide is in the DotFoundry documentation, "Installable extensions".
 <!--#endif -->

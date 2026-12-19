@@ -334,6 +334,11 @@ host, por eso es solo para una instancia propia y nunca para una compartida.
    marcha.
 3. Instala el paquete en un sandbox y pon puntos de interrupción en los archivos de la extensión.
 
+El ciclo de desarrollo es publicar y reasociar: deja el depurador adjunto, ejecuta `dotnet dotfoundry publish` (o
+instala el paquete nuevo) tras cada cambio, y los puntos de interrupción se enlazan en la versión nueva al cargarse; tras
+reiniciar el host, **Reattach to Process** en Visual Studio o **Run > Reattach to Process** en Rider vuelve a adjuntarse
+en un paso.
+
 Puede que algunos depuradores no enlacen los paquetes cargados antes de adjuntarse; arrancar el host desde el depurador,
 o reinstalar el paquete después de adjuntarse, funciona siempre.
 

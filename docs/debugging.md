@@ -323,6 +323,10 @@ instance of one's own and never for a shared one.
 2. Debug the `DotFoundry.Host.Web: https` run configuration, or use **Run > Attach to Process** on the running host.
 3. Install the package in a sandbox and set breakpoints in the extension's files.
 
+The development loop is publish and reattach: keep the debugger attached, run `dotnet dotfoundry publish` (or install
+the new package) after each change, and the breakpoints bind on the new version as it loads; after restarting the host,
+**Reattach to Process** in Visual Studio or **Run > Reattach to Process** in Rider attaches again in one step.
+
 Packages loaded before the debugger attaches may not bind with every debugger; starting the host from the debugger, or
 reinstalling the package after attaching, always works.
 

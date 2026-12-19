@@ -43,7 +43,7 @@ public class TimeEntry : TableEntity
 
     public override void OnInsert()
     {
-        TestField(ProjectCode, nameof(ProjectCode));
+        TestField(ProjectCode);
         if (Hours <= 0) throw new FieldValidationException(nameof(Hours), T("Log at least some time."));
     }
 

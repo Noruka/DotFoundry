@@ -753,6 +753,25 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 }
 ```
 
+- **Check a field** with `TestField`, from a hook or on any row (`invoice.TestField(invoice.Status, …)`). It has two forms:
+  - `TestField(Name)` fails if the field holds its type's default value: null, an empty or blank text, `0`, `false`, the
+    default date or time, `Guid.Empty` or an enum value with ordinal 0. Message: "Name must have a value."
+  - `TestField(Status, DocumentStatus.Open)` fails if the field holds any other value (text is compared exactly, and a
+    null text equals `""`). Message: "Status must be equal to 'Open'. Current value is 'Released'."
+
+  Both throw `FieldValidationException` for that field, so the card shows the error next to it. The field name is taken
+  from the expression and the message shows its caption in the user's language. Do not pass the name yourself:
+  `TestField(Code, nameof(Code))` is analyzer error `DF0135`, because on a text field the second argument is the value it
+  must have.
+
+```csharp
+public override void OnInsert()
+{
+    TestField(CustomerNo);
+    TestField(Status, DocumentStatus.Open);
+}
+```
+
 - **Previous value** (2026-10-19): `await data.OriginalAsync(this)` in `OnModifyAsync`/`OnDeleteAsync`
   (or `data.OriginalAsync(row)` in a before-write or after-write subscriber) gives an untracked copy of the row as
   it was stored when the save started; null on a new row. It is useful for change history or to compare

@@ -120,7 +120,7 @@ public class Equipment : TableEntity
     [Field("status"), Caption("Status")]
     public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
 
-    public override void OnInsert() => TestField(No, nameof(No));
+    public override void OnInsert() => TestField(No);
 }
 ```
 
@@ -130,7 +130,7 @@ A few things to notice:
 - **Field rules** such as `[MaxLength]`, `[NotBlank]`, `[MinValue]` and `[DecimalPlaces]` are checked on the card, in
   editable lists, in the API and when code saves a row ([Field properties](extensions.md#field-properties)).
 - **Hooks** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` and their `…Async` versions) run when a row is inserted,
-  changed, deleted or a field is validated. `TestField` fails with a clear message if the value is empty.
+  changed, deleted or a field is validated. `TestField(No)` fails with a clear message if the field is empty, and `TestField(Status, EquipmentStatus.Available)` if it holds another value.
 - Every table is **per company** unless you write `[Table("…", DataPerCompany = false)]`. The platform adds the system
   columns (`SystemId`, created and modified by and at, company) itself; see [Data and schema](data.md).
 

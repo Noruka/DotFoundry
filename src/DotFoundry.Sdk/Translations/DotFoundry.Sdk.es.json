@@ -1,5 +1,6 @@
 {
-  "'{0}' must have a value.": "'{0}' debe tener un valor.",
+  "{0} must have a value.": "{0} debe tener un valor.",
+  "{0} must be equal to '{1}'. Current value is '{2}'.": "{0} debe ser igual a '{1}'. El valor actual es '{2}'.",
   "Additional": "Adicional",
   "Administration": "Administración",
   "All": "Todos",
@@ -160,5 +161,7 @@
   "Saturday": "Sábado",
   "Sunday": "Domingo",
   "Weekdays": "Laborables",
-  "This needs an answer from a user and there is none: {0} ({1})": "Esto necesita la respuesta de un usuario y no hay ninguno: {0} ({1})"
+  "This needs an answer from a user and there is none: {0} ({1})": "Esto necesita la respuesta de un usuario y no hay ninguno: {0} ({1})",
+  "Yes": "Sí",
+  "No": "No"
 }

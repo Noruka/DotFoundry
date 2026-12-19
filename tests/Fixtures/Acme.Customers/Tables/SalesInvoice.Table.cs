@@ -41,8 +41,8 @@ public class SalesInvoice : TableEntity
 
     public override void OnInsert()
     {
-        TestField(No, nameof(No));
-        TestField(CustomerNo, nameof(CustomerNo));
+        TestField(No);
+        TestField(CustomerNo);
     }
 
     public override void OnValidate(string fieldName)

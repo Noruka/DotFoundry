@@ -42,7 +42,7 @@ public class Vehicle : TableEntity
     [FlowFilter(nameof(Customer.No), Field = nameof(CustomerNo))]
     public string? CustomerName { get; set; }
 
-    public override void OnInsert() => TestField(Plate, nameof(Plate));
+    public override void OnInsert() => TestField(Plate);
 
     public override void OnValidate(string fieldName)
     {

@@ -122,7 +122,7 @@ public class Equipment : TableEntity
     [Field("status"), Caption("Status")]
     public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
 
-    public override void OnInsert() => TestField(No, nameof(No));
+    public override void OnInsert() => TestField(No);
 }
 ```
 
@@ -132,7 +132,7 @@ Algunas cosas en las que fijarse:
 - **Las reglas de campo** como `[MaxLength]`, `[NotBlank]`, `[MinValue]` y `[DecimalPlaces]` se comprueban en la ficha,
   en las listas editables, en la API y cuando el código guarda una fila ([Propiedades de campo](extensions.md#propiedades-de-campo)).
 - **Los ganchos** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` y sus versiones `…Async`) se ejecutan al insertar,
-  modificar o borrar una fila o al validar un campo. `TestField` falla con un mensaje claro si el valor está vacío.
+  modificar o borrar una fila o al validar un campo. `TestField(No)` falla con un mensaje claro si el campo está vacío, y `TestField(Status, EquipmentStatus.Available)` si tiene otro valor.
 - Toda tabla es **por empresa** salvo que escribas `[Table("…", DataPerCompany = false)]`. La plataforma añade ella sola las
   columnas de sistema (`SystemId`, creado y modificado por y cuándo, empresa); ver [Datos y esquema](data.md).
 

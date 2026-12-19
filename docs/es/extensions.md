@@ -758,6 +758,25 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 }
 ```
 
+- **Comprobar un campo** con `TestField`, desde un gancho o sobre cualquier fila (`invoice.TestField(invoice.Status, …)`). Tiene dos formas:
+  - `TestField(Name)` falla si el campo tiene el valor por defecto de su tipo: null, un texto vacío o en blanco, `0`,
+    `false`, la fecha u hora por defecto, `Guid.Empty` o un valor de enumerado con ordinal 0. Mensaje: "Name debe tener un valor."
+  - `TestField(Status, DocumentStatus.Open)` falla si el campo tiene cualquier otro valor (el texto se compara exacto y un
+    texto null equivale a `""`). Mensaje: "Status debe ser igual a 'Open'. El valor actual es 'Released'."
+
+  Las dos lanzan `FieldValidationException` para ese campo, así que la ficha muestra el error a su lado. El nombre del
+  campo se toma de la expresión y el mensaje muestra su caption en el idioma del usuario. No pases el nombre tú:
+  `TestField(Code, nameof(Code))` es el error de analizador `DF0135`, porque en un campo de texto el segundo argumento es el
+  valor que debe tener.
+
+```csharp
+public override void OnInsert()
+{
+    TestField(CustomerNo);
+    TestField(Status, DocumentStatus.Open);
+}
+```
+
 - **Valor anterior** (19/10/2026): `await data.OriginalAsync(this)` en `OnModifyAsync`/`OnDeleteAsync`
   (o `data.OriginalAsync(fila)` en un suscriptor de antes o después de escribir) da una copia sin rastrear de la fila tal
   como estaba guardada al empezar el guardado; null en una fila nueva. Sirve para el historial de cambios o para comparar

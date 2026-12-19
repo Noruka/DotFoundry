@@ -47,7 +47,7 @@ public class PackageFeed : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Name, nameof(Name));
-        TestField(Url, nameof(Url));
+        TestField(Name);
+        TestField(Url);
     }
 }

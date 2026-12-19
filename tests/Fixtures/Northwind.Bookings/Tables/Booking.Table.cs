@@ -96,9 +96,9 @@ public class Booking : TableEntity
 
     public override async Task OnInsertAsync(IDataContext data, CancellationToken cancellationToken)
     {
-        TestField(ResourceCode, nameof(ResourceCode));
-        TestField(ServiceCode, nameof(ServiceCode));
-        TestField(CustomerName, nameof(CustomerName));
+        TestField(ResourceCode);
+        TestField(ServiceCode);
+        TestField(CustomerName);
         var service = await ApplyServiceAsync(data, overwritePrice: Price == 0);
         if (Status == BookingStatus.Requested && service is { RequiresConfirmation: false })
             SetStatus(BookingStatus.Confirmed);

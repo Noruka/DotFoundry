@@ -31,7 +31,7 @@ public class TicketMessage : TableEntity
 
     public override void OnInsert()
     {
-        TestField(TicketNo, nameof(TicketNo));
-        TestField(Body, nameof(Body));
+        TestField(TicketNo);
+        TestField(Body);
     }
 }

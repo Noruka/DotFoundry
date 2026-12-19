@@ -21,5 +21,5 @@ public class ItemCategory : TableEntity
     [FlowFilter(nameof(Item.CategoryCode), Field = nameof(Code))]
     public int ItemCount { get; set; }
 
-    public override void OnInsert() => TestField(Code, nameof(Code));
+    public override void OnInsert() => TestField(Code);
 }

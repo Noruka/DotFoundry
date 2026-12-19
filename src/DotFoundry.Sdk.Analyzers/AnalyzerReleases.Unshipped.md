@@ -18,6 +18,7 @@ DF0130 | DotFoundry | Error | [MaxLength] on an invalid field
 DF0131 | DotFoundry | Error | [MinValue]/[MaxValue] on an invalid field
 DF0132 | DotFoundry | Error | [DecimalPlaces] on an invalid field
 DF0133 | DotFoundry | Error | [NotBlank] or [BlankZero] on an invalid field
+DF0135 | DotFoundry | Error | TestField with the field name as an argument
 DF0170 | DotFoundry | Error | Invalid extensible enum
 DF0173 | DotFoundry | Error | Invalid enum extension
 DF0250 | DotFoundry | Error | Report without a valid [Report]

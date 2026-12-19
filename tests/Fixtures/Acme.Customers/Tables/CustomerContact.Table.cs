@@ -31,7 +31,7 @@ public class CustomerContact : TableEntity
 
     public override void OnInsert()
     {
-        TestField(CustomerNo, nameof(CustomerNo));
-        TestField(Name, nameof(Name));
+        TestField(CustomerNo);
+        TestField(Name);
     }
 }

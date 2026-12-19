@@ -76,6 +76,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0132` | `InvalidDecimalPlaces` | `[DecimalPlaces]` fuera de `decimal`/`double`, con el mínimo mayor que el máximo o con más de 18 decimales | ✓ |
 | `DF0133` | `InvalidFieldRule` | `[NotBlank]` en un campo que no es texto o que es calculado o FlowFilter, `[BlankZero]` en uno que no es numérico, o `[Secret]` en uno que no es texto guardado (calculado, FlowFilter, clave, relación o en una tabla virtual) o publicado en una página API; ver [Campos secretos](data.md#campos-secretos) | ✓ |
 | `DF0134` | `PageRangeOutsideTable` | El `Range(min, max)` de un campo en una página se sale del `[MinValue]`/`[MaxValue]` de la tabla | — |
+| `DF0135` | `TestFieldWithName` | Solo analizador: `TestField` llamado con el nombre del campo como argumento (`TestField(Code, nameof(Code))`); el nombre sale de la expresión, ver [Acceso a datos](extensions.md#acceso-a-datos-ganchos-y-consultas) | ✓ |
 | `DF0170` | `InvalidEnumValue` | Un `ExtensibleEnum` que no es una clase sellada, no deriva de `ExtensibleEnum` de sí mismo o no tiene constructor sin parámetros, o un valor que no es `public static readonly`, es nulo o reutiliza otro; ver [Enumerados extensibles](extensions.md#enumerados-extensibles) | ✓ |
 | `DF0171` | `DuplicateEnumOrdinal` | Dos valores del mismo enumerado con el mismo ordinal en un entorno (de la misma extensión o de dos) | — |
 | `DF0172` | `DuplicateEnumName` | Dos valores del mismo enumerado con el mismo nombre en un entorno | — |
@@ -123,7 +124,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0100`–`DF0109` | Pantallas de sistema como páginas (15/10/2026): tablas virtuales y acciones con archivo |
 | `DF0110`–`DF0119` | Datos y acciones para extensiones de producto (19/10/2026): claves secundarias, campos `jsonb`, acciones con diálogo, API |
 | `DF0120`–`DF0129` | Seguridad de las extensiones (03/12/2026): quién las instala, API prohibidas, referencias rotas y servicios internos; errores en tiempo de ejecución, abajo |
-| `DF0130`–`DF0139` | Propiedades de campo de la tabla (12/11/2026): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` |
+| `DF0130`–`DF0139` | Propiedades de campo de la tabla (12/11/2026): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `TestField` |
 | `DF0140`–`DF0149` | Búsqueda, drill-down y lookup (03/12/2026, puntos 4.1–4.3 del repaso): `DF0140`–`DF0142`; ver abajo |
 | `DF0150`–`DF0159` | Campos computed (03/12/2026, punto 2.1 del repaso): `DF0150`–`DF0156`; ver abajo |
 | `DF0160`–`DF0169` | Reservados por tramos a los hilos del repaso del sistema base (12/11/2026) |

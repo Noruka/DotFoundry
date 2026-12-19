@@ -104,10 +104,10 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
 
         var missingLinkTable = DynamicAssembly.Compile("d.four", """
             [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("name")] public string Name { get; set; } = ""; }
-            public class Edge : TableEntity { public string Source { get; set; } = ""; public string Target { get; set; } = ""; }
+            public abstract class Edge : TableEntity { public string Source { get; set; } = ""; public string Target { get; set; } = ""; }
             public class ItemDiagram : DiagramPage<Item> { protected override void Build(DiagramBuilder<Item> d) { d.Title(i => i.Name); d.Links<Edge>(e => e.Source, e => e.Target); } }
             """);
-        // Edge without [Table] is also DF0001; the diagram error is what matters here.
+        // Edge is abstract, so it is not a table.
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(missingLinkTable)).Errors;
         Assert.Contains(errors, e => e.Code == MetadataErrorCodes.InvalidDiagramLink && e.Message.Contains("not an installed table"));
 
@@ -127,8 +127,8 @@ public class DiagramTests(PostgresFixture pg) : IClassFixture<PostgresFixture>, 
     public void Node_and_link_appearance_options_are_validated_and_kept()
     {
         var badBadge = DynamicAssembly.Compile("Acme.BadBadge", """
-            [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("name")] public string Name { get; set; } = ""; public string Loose { get; set; } = ""; }
-            [Table("edge")] public class Edge : TableEntity { [Field("source")] public string Source { get; set; } = ""; [Field("target")] public string Target { get; set; } = ""; public int Loose { get; set; } }
+            [Table("item")] public class Item : TableEntity { [Key, Field("no")] public string No { get; set; } = ""; [Field("name")] public string Name { get; set; } = ""; [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string Loose { get; set; } = ""; }
+            [Table("edge")] public class Edge : TableEntity { [Field("source")] public string Source { get; set; } = ""; [Field("target")] public string Target { get; set; } = ""; [System.ComponentModel.DataAnnotations.Schema.NotMapped] public int Loose { get; set; } }
             public class ItemDiagram : DiagramPage<Item> { protected override void Build(DiagramBuilder<Item> d) { d.Title(i => i.Name); d.Badge(i => i.Loose); d.Subtitle(i => i.Loose); d.Accent(i => i.Loose); d.Links<Edge>(e => e.Source, e => e.Target).Style<Edge, int>(e => e.Loose); } }
             """);
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(badBadge)).Errors;

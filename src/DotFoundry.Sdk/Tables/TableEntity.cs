@@ -220,7 +220,7 @@ public abstract class TableEntity
     {
         var key = FieldKey(expression);
         var property = GetType().GetProperty(key);
-        var caption = property?.GetCustomAttribute<CaptionAttribute>()?.Key ?? key;
+        var caption = property?.GetCustomAttribute<CaptionAttribute>()?.Key ?? ExtensibleEnums.Words(key);
         return Translations.Of(property?.DeclaringType?.Assembly ?? GetType().Assembly, caption);
     }
 

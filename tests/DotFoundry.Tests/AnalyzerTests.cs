@@ -27,24 +27,37 @@ public class AnalyzerTests
         """;
 
     [Fact]
-    public async Task Reports_missing_Table_and_Field_and_bad_names()
+    public async Task Names_come_from_the_class_and_properties_and_only_bad_names_are_reported()
     {
         var diagnostics = await AnalyzeAsync(Source);
-        Assert.Equal(["DF0001", "DF0002", "DF0002", "DF0003"], diagnostics.Select(d => d.Id).Order());
-        Assert.Contains(diagnostics, d => d.GetMessage().Contains("[Table(\"customer\")]"));
-        Assert.Contains(diagnostics, d => d.GetMessage().Contains("[Field(\"credit_limit\")]"));
-        Assert.Contains(diagnostics, d => d.Id == "DF0003" && d.GetMessage().Contains("BadName"));
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("DF0003", diagnostic.Id);
+        Assert.Contains("BadName", diagnostic.GetMessage());
     }
 
     [Fact]
-    public async Task Code_fix_adds_the_attributes_in_snake_case()
+    public async Task Reports_a_table_extension_field_named_like_a_field_of_the_table()
     {
-        var fixedSource = await ApplyAllFixesAsync(Source);
-        Assert.Contains("[Table(\"customer\")]", fixedSource);
-        Assert.Contains("[Field(\"no\")]", fixedSource);
-        Assert.Contains("[Field(\"credit_limit\")]", fixedSource);
-        var remaining = await AnalyzeAsync(fixedSource);
-        Assert.Equal(["DF0003"], remaining.Select(d => d.Id));
+        const string source = """
+            using DotFoundry.Tables;
+            namespace Acme;
+
+            public class Customer : TableEntity
+            {
+                [System.ComponentModel.DataAnnotations.Key] public string No { get; set; } = "";
+                public decimal CreditLimit { get; set; }
+            }
+
+            [ExtendsTable(typeof(Customer))]
+            public class FleetCustomer : TableExtension<Customer>
+            {
+                public decimal CreditLimit { get; set; }
+                public decimal FleetDiscount { get; set; }
+            }
+            """;
+        var diagnostic = Assert.Single(await AnalyzeAsync(source));
+        Assert.Equal("DF0050", diagnostic.Id);
+        Assert.Contains("'CreditLimit'", diagnostic.GetMessage());
     }
 
     [Fact]
@@ -476,29 +489,5 @@ public class AnalyzerTests
     {
         var compilation = Compile(source).WithAnalyzers([new TableObjectsAnalyzer()]);
         return await compilation.GetAnalyzerDiagnosticsAsync();
-    }
-
-    private static async Task<string> ApplyAllFixesAsync(string source)
-    {
-        var workspace = new AdhocWorkspace();
-        var project = workspace.AddProject("Test", LanguageNames.CSharp)
-            .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
-            .WithMetadataReferences(Compile(source).References);
-        var document = project.AddDocument("Customer.cs", SourceText.From(source));
-        var fix = new AddNameAttributeCodeFix();
-
-        // One fix at a time (as the editor would do), until no DF0001/DF0002 remains.
-        for (var i = 0; i < 10; i++)
-        {
-            var text = (await document.GetTextAsync()).ToString();
-            var diagnostic = (await AnalyzeAsync(text)).FirstOrDefault(d => fix.FixableDiagnosticIds.Contains(d.Id));
-            if (diagnostic is null) return text;
-            var actions = new List<CodeAction>();
-            await fix.RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None));
-            var operations = await actions.Single().GetOperationsAsync(CancellationToken.None);
-            var solution = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution;
-            document = solution.GetDocument(document.Id)!;
-        }
-        throw new InvalidOperationException("Too many fixes.");
     }
 }

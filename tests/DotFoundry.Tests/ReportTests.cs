@@ -86,7 +86,7 @@ public class ReportCompilerTests
     public void A_dataset_with_a_missing_table_a_repeated_table_or_a_wrong_link_is_DF0251()
     {
         var errors = Errors("""
-            public class NotATable : TableEntity { public int No { get; set; } }
+            public abstract class NotATable : TableEntity { public int No { get; set; } }
             [Report("empty")] public class Empty : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) { } }
             [Report("missing")] public class Missing : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) => d.Item<NotATable>(); }
             [Report("twice")] public class Twice : ReportDefinition { protected override void Dataset(DatasetBuilder<NoReportOptions> d) { d.Item<Customer>(); d.Item<Customer>(); } }
@@ -382,7 +382,7 @@ public class ReportRunnerTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
         using (var document = PdfDocument.Open(pdf.Content))
         {
             var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
-            Assert.Contains("PlainReport", text);
+            Assert.Contains("Plain Report", text);
             Assert.Contains("C07", text);   // without RequiredByParent, the customer without orders is shown
             Assert.Matches("Page 1 of \\d", text);   // the default layout numbers the pages
         }

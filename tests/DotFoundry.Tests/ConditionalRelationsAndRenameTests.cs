@@ -219,7 +219,7 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         Assert.Equal("PartyNo: 'C2' does not exist in Vendor.", await SaveEntryAsync("Vendor", "C2"));
         // The filter uses another field of the row; the foreign key still checks existence.
         Assert.Equal("ok", await SaveEntryAsync("None", null, "G1", "C1"));
-        Assert.Equal("CustomerNo: Customer 'C2' does not meet the filter GroupCode=G1.", await SaveEntryAsync("None", null, "G1", "C2"));
+        Assert.Equal("CustomerNo: Customer 'C2' does not meet the filter Group Code=G1.", await SaveEntryAsync("None", null, "G1", "C2"));
 
         // On modify, only if the field or something its relation depends on changes.
         await using var db = pg.CreateContext(Model);
@@ -262,7 +262,7 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         {
             var v1 = await db.Query(Vendors).AsNoTracking().FirstAsync(c => ((string)EF.Property<string>(c, "No")) == "C1");
             var error = await Assert.ThrowsAsync<PlatformException>(() => tables.DeleteAsync(Vendors, [v1.SystemId]));
-            Assert.Equal("The row cannot be deleted because Entry rows still refer to it (PartyNo).", error.Message);
+            Assert.Equal("The row cannot be deleted because Entry rows still refer to it (Party No).", error.Message);
         }
     }
 

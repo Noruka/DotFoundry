@@ -3,7 +3,7 @@
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
     <RootNamespace>DotFoundry.Tests</RootNamespace>
-    <NoWarn>$(NoWarn);DF0001;DF0002;DF0003;xUnit1051</NoWarn>
+    <NoWarn>$(NoWarn);DF0003;DF0050;xUnit1051</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

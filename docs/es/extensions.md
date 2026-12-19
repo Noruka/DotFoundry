@@ -2064,6 +2064,10 @@ public class CustomerFleet : TableExtension<Customer>
   `IsPersisted` dice si existe en la base de datos) y lo que se cambie se guarda con la fila base en el mismo
   `SaveChanges`, también si solo se tocaron campos de la extensión. Una fila leída con `IDataContext.Query<T>()` trae sus
   compañeras con `data.LoadExtensionsAsync(fila)`; las que carga `TableService` (lista, ficha, acciones) ya vienen con ellas.
+- Un campo de extensión no puede llamarse como un campo de la tabla o de otra extensión suya (`DF0050`, que el analizador
+  también marca frente a la tabla): pon a los campos de una extensión su propio prefijo (`FleetDiscount`), así la tabla
+  puede añadir campos en una versión posterior sin romperla. Los nombres de clase de las extensiones, como los de todo
+  objeto, también son únicos en el entorno (`DF0006`; ver [Nombres físicos](data.md#nombres-físicos)).
 - Un campo de extensión se identifica en filtros y orden por su **clave** `Extensión.Propiedad`
   (`FieldMetadata.Key`: `CustomerFleet.FleetDiscount`); los campos propios siguen siendo `Propiedad`.
   `TableMetadata.AllFields` recorre los propios y los de todas las extensiones; `FindField(clave)` y `Field(PropertyInfo)`

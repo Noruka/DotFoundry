@@ -109,12 +109,11 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     {
         var assembly = DynamicAssembly.Compile("rc.bad", """
             [Table("thing")] public class Thing : TableEntity { [Field("name")] public string Name { get; set; } = ""; }
-            public class Ghost : TableEntity { }
+            public abstract class Ghost : TableEntity { }
             [Caption("Ghosts")] public class GhostCue : CueWidget<Ghost> { protected override void Build(CueBuilder<Ghost> cue) { } }
             public class Home : RoleCenter { protected override void Build(RoleCenterBuilder rc) { rc.Widget<GhostCue>(); } }
             """);
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly));
-        Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.TableWithoutId);
         Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.WidgetWithoutTable);
         Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.RoleCenterWithoutWidget);
     }

@@ -5,9 +5,8 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-DF0001 | DotFoundry | Error | Table without [Table]
-DF0002 | DotFoundry | Error | Field without [Field]
 DF0003 | DotFoundry | Error | Name is not snake_case
+DF0050 | DotFoundry | Error | Table extension field with a name of the extended table
 DF0070 | DotFoundry | Error | [AutoIncrement] outside an int primary key
 DF0071 | DotFoundry | Error | DelayedInsert outside a list or card page
 DF0080 | DotFoundry | Error | [Key] in a setup table

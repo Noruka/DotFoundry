@@ -7,7 +7,7 @@ namespace DotFoundry.Metadata;
 /// <summary>Search groups declared by extensions (<see cref="UsageCategoryDefinition"/>). Code <c>DF0460</c>.</summary>
 public static partial class MetadataCompiler
 {
-    private static Dictionary<Type, UsageCategoryMetadata> CompileUsageCategories(IEnumerable<ExtensionMetadata> extensions, Dictionary<string, Assembly> typeNames, List<MetadataError> errors)
+    private static Dictionary<Type, UsageCategoryMetadata> CompileUsageCategories(IEnumerable<ExtensionMetadata> extensions, Dictionary<string, Type> typeNames, List<MetadataError> errors)
     {
         var categories = new Dictionary<Type, UsageCategoryMetadata>();
         foreach (var extension in extensions)

@@ -108,7 +108,8 @@ This does not replace server backups ([deployment](deployment.md#backups)).
 - The company picker follows the changes without a reload: `CompanyService` (create, delete, change the display name)
   and `CompanyCopier` (a copy that finishes) raise `EnvironmentRuntime.CompaniesChanged` after committing, and every open
   `MainLayout` of that environment (each tab or circuit served by the host) reloads its list. If the session's company
-  was deleted, that tab moves to the environment's first company and opens its home page. The notice is in-process: it
+  was deleted, that tab moves to the environment's first company and stays on the same page (a record's card goes to its
+list, because the row belonged to the deleted company). The notice is in-process: it
   does not cross to another host instance.
 - Hangfire jobs receive the environment as a parameter (`ExtensionValidationJob.ValidateAsync(environment, …)`) and open their
   own scope with `EnvironmentRuntime.CreateScope`.
@@ -138,15 +139,16 @@ Since 2026-10-15 they are normal pages (`src/DotFoundry.Runtime/Platform`), in C
 their card and their actions. Organizations, environments and operations live in the [Admin center](admin-center.md)
 (`/admin`, 2026-11-26); companies and the job queue, in each environment:
 
-- **Companies** (`CompanyList`/`CompanyCard` over `dotfoundry.company`): "New" creates the company when its name is entered (the
-  `CompanySource` source calls `CompanyService.CreateAsync`, which runs the per-company installations), "Delete"
+- **Companies** (`CompanyList`/`CompanyCard` over `dotfoundry.company`): "New" creates the company when its card is left or an
+  action runs (`DelayedInsert`; the `CompanySource` source calls `CompanyService.CreateAsync`, which runs the per-company
+  installations), "Delete"
   deletes it with all its rows and "Open" works in it (`?company=`).
 - **Organizations** (`/admin/organizations`, `PlatformCustomerList`/`PlatformCustomerCard`, virtual table
   `platform_customer`; formerly "Platform customers"): code, name and email; the card shows its environments and its members.
   An organization is a control plane customer (`dotfoundry_control.customer`); the code `admin` is reserved.
 - **Environments** (`/admin/environments`, `PlatformEnvironmentList`/`PlatformEnvironmentCard`, virtual table `platform_environment`): the new
-  card asks for organization, type and first company and creates the environment when the name is entered (a job in the
-  `environments` queue); "Copy" opens the new card with the source, the organization and the *Sandbox* type filled in; "Delete" deletes it;
+  card asks for organization, type and first company and creates the environment when the card is left (`DelayedInsert`;
+  a job in the `environments` queue); "Copy" opens the new card with the source, the organization and the *Sandbox* type filled in; "Delete" deletes it;
   "Open" goes to its address `/{customer}/{environment}/`. The *Time zone* field (`dotfoundry_control.environment.time_zone`,
   2026-11-13) is the environment's time zone for what runs without a browser (jobs, API, emails); it is the only thing that can be
   changed on an environment already created (`ControlPlaneService.SetTimeZoneAsync`). The list and the card reread themselves while an environment is being created,
@@ -203,6 +205,7 @@ the [Admin center](admin-center.md).
   environment, creating, copying and deleting environments with their files, companies with their rows, the company change notice). `PostgresFixture` drops at the end all the
   databases with its prefix; `PlatformServices` builds the service container like the host.
 - xunit: `BackgroundJobsTests` (who owns each job) and `JobQueueTests` (the environment's job queue).
-- Playwright: `tests/e2e/company-picker.mjs` (the picker of two tabs follows a company created, renamed and deleted),
+- Playwright: `tests/e2e/company-picker.mjs` (the picker of two tabs follows a company created, renamed and deleted, and a tab whose company is deleted stays on
+  its page),
   `tests/e2e/environments.mjs` and, afterwards, `tests/e2e/jobs.mjs` (see its README). The other walkthroughs work in the `Main` company of the
   `production` environment: seed data goes in the `dotfoundry_env_default_production` database with `company_name = 'Main'`.

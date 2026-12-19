@@ -239,8 +239,10 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   reload (`ReloadAsync`) and when a part requests it (`RecordHost.EnsureSavedAsync`, cascaded to its `ListView` components).
   A new row is inserted when its key is complete (`AutosaveAsync`, one save at a time) except with `DelayedInsert`, and the
   address changes to its own with `PageNavigation.Replace` (it does not count as a history step, so "Back" knows whether there is
-  somewhere to go back to) without unmounting the card; the `SystemId` of a new row is set when it is created so that the parts are not
-  rebuilt on insert. Indicator `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
+  somewhere to go back to) without unmounting the card; the parts are mounted with the address the card was opened with
+  (`PageElementsView.RecordKey`), so they are not rebuilt on insert even when a virtual table's source gives the row another
+  `SystemId`. With `DelayedInsert` and a complete key, the row actions are enabled and `SaveBeforeActionAsync` inserts the
+  row before running one. Indicator `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
   (`ConfirmExternalNavigation`) warns before reloading or closing with unwritten changes.
 - Relations with `FieldControl.Lookup` (`BbCombobox` with search and loading in batches of 50); a `[UserCode]` field uses the
   same lookup over the users (`IUserDirectory`, "CODE · Name") and, with no directory registered, a text box; calculated

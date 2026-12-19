@@ -100,8 +100,11 @@ On a `CardPage` (2026-10-17), `DelayedInsert` postpones the insert: the new row 
 one). It is meant for documents whose header should not exist until it is used, especially with a key numbered by a number series:
 the number is taken on insert, not when the card is opened. Parts are shown as soon as the key is complete (with a
 number series, from the start) and, when *New* is clicked in one, the header is inserted, the address changes to its own and the new line
-inherits the number through the link. The row's actions stay disabled until the row exists. Sample: the CRM
-account card (`Northwind.Crm.AccountCard`).
+inherits the number through the link. The row's actions are enabled once the key is complete, and running one inserts the
+row first (before that, they stay disabled). Sample: the CRM account card (`Northwind.Crm.AccountCard`). The base
+system's cards (companies, users, roles, permission sets, profiles, number series, email accounts, job queue entries and
+the Admin center cards) use it too, so nothing is created while the card is being filled in; the API client card is the
+exception, because the secret is only shown when the client is created.
 
 ```csharp
 [Page(DelayedInsert = true), Caption("Account Card")]

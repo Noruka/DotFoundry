@@ -100,8 +100,12 @@ En una `CardPage` (17/10/2026), `DelayedInsert` aplaza la inserción: la fila nu
 una). Sirve para documentos cuya cabecera no debe existir hasta que se use, sobre todo con la clave numerada por una serie:
 el número se toma al insertar, no al abrir la ficha. Las subpáginas se muestran en cuanto la clave está completa (con una
 serie, desde el principio) y, al pulsar *New* en una, la cabecera se inserta, la dirección pasa a la suya y la línea nueva
-hereda el número por el enlace. Las acciones de la fila siguen apagadas hasta que la fila existe. Muestra: la ficha de
-cuenta del CRM (`Northwind.Crm.AccountCard`).
+hereda el número por el enlace. Las acciones de la fila se habilitan en cuanto la clave está completa, y ejecutar una
+inserta antes la fila (hasta entonces siguen apagadas). Muestra: la ficha de cuenta del CRM (`Northwind.Crm.AccountCard`).
+Las fichas del sistema base (empresas, usuarios, roles, conjuntos de permisos, perfiles, series numéricas, cuentas de
+correo, movimientos de la cola de trabajos y las fichas del centro de administración) también lo usan, así que no se crea
+nada mientras se rellena la ficha; la excepción es la ficha de cliente de API, porque el secreto solo se enseña al crear
+el cliente.
 
 ```csharp
 [Page(DelayedInsert = true), Caption("Account Card")]

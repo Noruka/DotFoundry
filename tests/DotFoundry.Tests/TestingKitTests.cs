@@ -61,6 +61,9 @@ public sealed class ThingsTestEnvironment : DotFoundryTestEnvironment
         [Page(DelayedInsert = true)] public class ThingDelayedCard : CardPage<Thing>
         {
             protected override void Build(CardBuilder<Thing> card) => card.Group("General", g => { g.Field(t => t.No); g.Field(t => t.Name); });
+
+            [PageAction("Stamp")]
+            public void Stamp(Thing thing) => thing.Reason = "Stamped " + thing.Name;
         }
 
         [Page] public class ThingList : ListPage<Thing>
@@ -309,6 +312,23 @@ public class TestingKitDynamicsTests(ThingsTestEnvironment env) : IClassFixture<
         await (Task)card.CloseAsync();
         Assert.False((bool)card.IsNew);
         Assert.Single(await Rows(session, "No=T-DELAY"));
+    }
+
+    [Fact]
+    public async Task An_action_on_a_new_delayed_card_waits_for_the_key_and_inserts_the_row_first()
+    {
+        await using var session = env.Admin;
+        dynamic card = await OpenNew(session, "ThingDelayedCard");
+        Assert.False(((TestAction)await card.ActionAsync("Stamp", CancellationToken.None)).IsEnabled);
+        await (Task)card.SetAsync("No", "T-ACT");
+        await (Task)card.SetAsync("Name", "Early");
+        Assert.True((bool)card.IsNew);
+        Assert.True(((TestAction)await card.ActionAsync("Stamp", CancellationToken.None)).IsEnabled);
+
+        await (Task)card.InvokeAsync("Stamp", null, null, CancellationToken.None);
+        Assert.False((bool)card.IsNew);
+        var row = Assert.Single(await Rows(session, "No=T-ACT"));
+        Assert.Equal("Stamped Early", row.GetType().GetProperty("Reason")!.GetValue(row));
     }
 
     [Fact]

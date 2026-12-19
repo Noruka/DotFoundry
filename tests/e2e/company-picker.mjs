@@ -1,6 +1,6 @@
 // The app bar's company picker follows company changes without a reload: a company created, renamed or deleted on the
 // Companies page shows in the picker of that tab and of another tab of the same environment at once, and a tab whose
-// company is deleted moves to another company. Creates and deletes its own company.
+// company is deleted moves to another company and stays on the same page. Creates and deletes its own companies.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
@@ -56,18 +56,19 @@ await step('a new company appears in both pickers without a reload', async () =>
   await admin.waitForURL(/companies\/new$/);
   await admin.waitForTimeout(400);
   await fillField('Name', name);
-  await admin.getByText('Row created.').waitFor();
-  await waitEntries(admin, e => e.includes(name), 'this tab');
-  await waitEntries(other, e => e.includes(name), 'other tab');
-  await other.screenshot({ path: `${out}/company-picker-created.png` });
-});
-await step('a new display name reaches both pickers', async () => {
   await fillField('DisplayName', display);
-  await admin.locator('[data-save-state="pending"]').waitFor();   // written on leave
+  // Nothing is created until the card is left.
+  await admin.waitForTimeout(800);
+  if (await admin.getByText('Row created.').count()) throw new Error('company created before leaving the card');
+  if ((await entries(other)).includes(display)) throw new Error('company in the picker before leaving the card');
   await admin.getByRole('button', { name: 'Back', exact: true }).click();
+  await admin.getByText('Row created.').waitFor();
   await row(name).waitFor();
   await waitEntries(admin, e => e.includes(display), 'this tab');
   await waitEntries(other, e => e.includes(display), 'other tab');
+  await other.screenshot({ path: `${out}/company-picker-created.png` });
+});
+await step('a new display name reaches both pickers', async () => {
   // A change from the card of an existing company.
   await row(name).click();
   await admin.locator('#field-DisplayName').waitFor();
@@ -82,7 +83,9 @@ await step('the other tab opens the new company', async () => {
   await other.getByRole('menuitemcheckbox', { name: renamed, exact: true }).click();
   await switcher(other).filter({ hasText: name }).waitFor();
 });
-await step('deleting the company moves the other tab to another company', async () => {
+await step('deleting the company moves the other tab to another company on the same page', async () => {
+  await other.goto(base + '/companies');
+  await switcher(other).filter({ hasText: name }).waitFor();
   const box = row(renamed).getByRole('checkbox');
   await box.click();
   await admin.getByRole('button', { name: /^Delete/ }).first().click();
@@ -95,7 +98,26 @@ await step('deleting the company moves the other tab to another company', async 
   if (text.includes(name) || text.includes('No company')) throw new Error('other tab switcher: ' + text);
   const left = await entries(other);
   if (left.includes(renamed)) throw new Error('deleted company still listed: ' + left.join(', '));
+  if (!/\/companies$/.test(other.url())) throw new Error('other tab left the Companies page: ' + other.url());
   await other.screenshot({ path: `${out}/company-picker-deleted.png` });
+});
+await step('deleting the company you work in from its card stays on the Companies page', async () => {
+  const own = 'Own ' + stamp;
+  await admin.goto(base + '/companies/new');
+  await admin.locator('[data-card]').waitFor();
+  await admin.waitForTimeout(400);
+  await fillField('Name', own);
+  await admin.getByRole('button', { name: 'Back', exact: true }).click();
+  await row(own).waitFor();
+  await admin.goto(base + '/companies?company=' + encodeURIComponent(own));
+  await switcher(admin).filter({ hasText: own }).waitFor();
+  await row(own).click();
+  await admin.waitForURL(/companies\/Own/);
+  await admin.getByRole('button', { name: 'Delete', exact: true }).click();
+  await admin.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await admin.waitForFunction((n) => !document.querySelector('[data-session-switcher]')?.textContent?.includes(n), own, { timeout: 15000 });
+  await admin.getByRole('heading', { level: 1, name: 'Companies' }).waitFor();
+  if (!/\/companies$/.test(admin.url())) throw new Error('left the Companies page: ' + admin.url());
 });
 
 await browser.close();

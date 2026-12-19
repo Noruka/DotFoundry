@@ -32,7 +32,7 @@ public class EmailAccountList : ListPage<EmailAccount>
     public void Outbox(ActionContext<EmailAccount> context) => context.Open<EmailOutboxList>();
 }
 
-[Page, Caption("Email Account")]
+[Page(DelayedInsert = true), Caption("Email Account")]
 public class EmailAccountCard : CardPage<EmailAccount>
 {
     protected override void Build(CardBuilder<EmailAccount> card)

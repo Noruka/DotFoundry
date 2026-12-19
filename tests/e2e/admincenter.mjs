@@ -60,7 +60,7 @@ await step('an organization card lists its members', async () => {
 await step('add an owner to organization default', async () => {
   await page.goto(base + '/admin/members/new');
   await page.waitForTimeout(500);
-  // Role and password before the key: the person is created once organization and email are complete.
+  // The person is created when the card is left.
   await page.getByRole('combobox', { name: 'Role', exact: true }).click();
   await page.getByRole('option', { name: 'Owner' }).click();
   await fillField('Password', owner.password);
@@ -68,8 +68,8 @@ await step('add an owner to organization default', async () => {
   await page.getByPlaceholder('Search…').fill('default');
   await page.getByRole('option', { name: /default/ }).first().click();
   await fillField('Email', owner.email);
-  await page.getByText('Row created.').waitFor();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByText('Row created.').waitFor();
   await page.locator('tbody tr').filter({ hasText: owner.email }).filter({ hasText: 'Owner' }).waitFor();
   await shot('admincenter-members');
 });

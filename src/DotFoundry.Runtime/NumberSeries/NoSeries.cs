@@ -146,7 +146,7 @@ public class NoSeriesList : ListPage<NoSeries>
     }
 }
 
-[Page, Caption("No. Series Card")]
+[Page(DelayedInsert = true), Caption("No. Series Card")]
 public class NoSeriesCard : CardPage<NoSeries>
 {
     protected override void Build(CardBuilder<NoSeries> card)

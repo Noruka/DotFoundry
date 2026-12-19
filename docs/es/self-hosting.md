@@ -43,6 +43,21 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml logs -f 
 Para escribir tus propias extensiones: `dotnet tool install --global DotFoundry.Tool` y `dotnet dotfoundry new` (ver
 [extensions.md](extensions.md#crear-una-extensión)).
 
+## Con la imagen publicada
+
+Cada versión publica también la imagen del host web en `ghcr.io/noruka/dotfoundry` (`:<versión>` y `:latest`), así que el
+servidor no tiene que compilarla. Añade `deploy/docker-compose.image.yml` después de los otros compose y elige la versión en
+`.env` con `DOTFOUNDRY_VERSION=0.2.1` (sin ella, `latest`, la última versión estable):
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml -f deploy/docker-compose.image.yml up -d
+```
+
+Los ficheros compose siguen haciendo falta, así que clona el repositorio (o descárgalos de la etiqueta de esa versión). En
+producción fija una versión: la instancia solo cambia de versión cuando cambias `DOTFOUNDRY_VERSION`. `DOTFOUNDRY_IMAGE`
+apunta a otro registro con la misma imagen, como una copia en Docker Hub. La imagen la compila el workflow de publicación y
+su procedencia va firmada: `gh attestation verify oci://ghcr.io/noruka/dotfoundry:0.2.1 --repo Noruka/DotFoundry`.
+
 ## Con otro proxy (nginx, Traefik, el de tu proveedor)
 
 Si el servidor ya tiene un proxy con TLS, no uses el compose de Caddy: publica el puerto del host web solo en la máquina y
@@ -116,6 +131,9 @@ arrancar PostgreSQL vacío, cargar el volcado con `psql` y devolver los dos vol�
 git pull                     # o cambia a la etiqueta de la versión nueva
 docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
 ```
+
+Con la imagen publicada, cambia `DOTFOUNDRY_VERSION` en `.env` (y actualiza los ficheros compose a esa etiqueta) y ejecuta
+`docker compose ... -f deploy/docker-compose.image.yml pull web` seguido del mismo `up -d` sin `--build`.
 
 Haz antes la copia de seguridad. Al arrancar, el host aplica los cambios de esquema que solo añaden o amplían
 (`SchemaSynchronizer`) y las migraciones de la seguridad; no hay migraciones que lanzar a mano. Las extensiones

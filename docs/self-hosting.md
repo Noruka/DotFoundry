@@ -43,6 +43,21 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml logs -f 
 To write your own extensions: `dotnet tool install --global DotFoundry.Tool` and `dotnet dotfoundry new` (see
 [extensions.md](extensions.md#create-an-extension)).
 
+## Using the published image
+
+Every release also publishes the web host image to `ghcr.io/noruka/dotfoundry` (`:<version>` and `:latest`), so the
+server does not need to build it. Add `deploy/docker-compose.image.yml` after the other compose files and choose the
+version in `.env` with `DOTFOUNDRY_VERSION=0.2.1` (without it, `latest`, the newest stable release):
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml -f deploy/docker-compose.image.yml up -d
+```
+
+The compose files are still needed, so clone the repository (or download them from the tag of that version). Pin a version in
+production: the instance then only changes version when you change `DOTFOUNDRY_VERSION`. `DOTFOUNDRY_IMAGE` points to
+another registry with the same image, such as a Docker Hub mirror. The image is built by the release workflow and its
+provenance is signed: `gh attestation verify oci://ghcr.io/noruka/dotfoundry:0.2.1 --repo Noruka/DotFoundry`.
+
 ## With another proxy (nginx, Traefik, your provider's)
 
 If the server already has a proxy with TLS, do not use the Caddy compose file: publish the web host port only on the machine and
@@ -116,6 +131,9 @@ starting an empty PostgreSQL, loading the dump with `psql` and putting back the 
 git pull                     # or switch to the tag of the new version
 docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
 ```
+
+With the published image, change `DOTFOUNDRY_VERSION` in `.env` (and update the compose files to that tag) and run
+`docker compose ... -f deploy/docker-compose.image.yml pull web` followed by the same `up -d` without `--build`.
 
 Make the backup first. At startup, the host applies the schema changes that only add or widen
 (`SchemaSynchronizer`) and the security migrations; there are no migrations to run by hand. Installed extensions

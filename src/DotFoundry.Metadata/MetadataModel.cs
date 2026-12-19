@@ -13,6 +13,9 @@ namespace DotFoundry.Metadata;
 /// </summary>
 public sealed class MetadataModel
 {
+    /// <summary>What the compiler found worth fixing but not blocking (<c>DF0187</c>), shown when validating a package.</summary>
+    public IReadOnlyList<MetadataError> Warnings { get; internal set; } = [];
+
     internal MetadataModel(IReadOnlyList<ExtensionMetadata> extensions, IReadOnlyList<TableMetadata> tables, IReadOnlyList<PageMetadata> pages, string fingerprint,
         IReadOnlyList<WidgetMetadata>? widgets = null, IReadOnlyList<RoleCenterMetadata>? roleCenters = null, ExtensibilityMetadata? extensibility = null,
         IReadOnlyList<ReportMetadata>? reports = null)
@@ -345,17 +348,20 @@ public sealed class TableMetadata
     public string QualifiedName => $"{Schema}.{Name}";
 
     /// <summary>
-    /// Fields with a simple relation (<see cref="TableRelationAttribute"/> without <c>When</c>): each one is a PostgreSQL foreign
-    /// key. Conditional relations are in <see cref="FieldMetadata.Relations"/>.
+    /// Fields with a simple relation (a single one, without <c>When</c>), with or without a foreign key. Conditional
+    /// relations are in <see cref="FieldMetadata.Relations"/>.
     /// </summary>
     public IEnumerable<FieldMetadata> Relations => Fields.Where(f => f.Relation is not null);
 
-    /// <summary>Fields whose relations the framework checks on save: conditional ones and those with <c>Filter</c>.</summary>
+    /// <summary>
+    /// Fields whose relations the framework checks on save: conditional ones, those without a foreign key and those whose
+    /// <c>Where</c> the foreign key does not cover.
+    /// </summary>
     public IReadOnlyList<FieldMetadata> CheckedRelations { get; internal set; } = [];
 
     /// <summary>
-    /// Conditional relations from other tables that point to this one: with no foreign key, the framework blocks deleting a
-    /// referenced row and propagates the new key on rename.
+    /// Relations from other tables that point to this one without a foreign key (conditional, or to a field that is not
+    /// unique): the framework blocks deleting a referenced row and propagates the new key on rename.
     /// </summary>
     public IReadOnlyList<RelationReference> ConditionalReferences { get; internal set; } = [];
 
@@ -501,6 +507,9 @@ public sealed record FieldMetadata(
     /// All the field's relations in evaluation order (the fallback one last); one if simple, none if the field has no relation.
     /// </summary>
     public IReadOnlyList<TableRelationMetadata> Relations { get; internal set; } = [];
+
+    /// <summary>Whether table extensions may add relation branches to this field (<c>Extensible()</c>).</summary>
+    public bool RelationsExtensible { get; internal set; }
 
     /// <summary>
     /// Whether the field has conditional relations (<c>When</c>): with no foreign key, the relation depends on the row
@@ -679,7 +688,10 @@ public sealed record IndexMetadata(string Name, IReadOnlyList<FieldMetadata> Fie
 /// <summary>Where a numbered field's series comes from: the text field of the setup table that stores its code.</summary>
 public sealed record NumberSeriesMetadata(TableMetadata Setup, FieldMetadata SetupField);
 
-/// <summary>A field's relation to a table (<see cref="TableRelationAttribute"/>), resolved against the model.</summary>
+/// <summary>
+/// A field's relation to a table (<see cref="TableRelationAttribute"/> or a branch of <see cref="ITableRelations{TEntity}"/>),
+/// resolved against the model.
+/// </summary>
 public sealed record TableRelationMetadata(
     TableMetadata Table,
     FieldMetadata Field,
@@ -687,35 +699,86 @@ public sealed record TableRelationMetadata(
     RelationDelete OnDelete,
     string ConstraintName)
 {
-    /// <summary>When it applies (<see cref="TableRelationAttribute.When"/>): conditions on the row's fields; empty means always.</summary>
-    public IReadOnlyList<RelationCondition> When { get; init; } = [];
+    /// <summary>When it applies: a <c>Func&lt;TRow, bool&gt;</c> over the row holding the field; null means always.</summary>
+    public LambdaExpression? When { get; init; }
 
-    /// <summary>Which rows of <see cref="Table"/> can be selected (<see cref="TableRelationAttribute.Filter"/>); empty means all.</summary>
-    public IReadOnlyList<RelationCondition> Filters { get; init; } = [];
+    /// <summary><see cref="When"/> compiled, for the row being edited.</summary>
+    public Func<TableEntity, bool>? WhenTest { get; init; }
+
+    /// <summary>The row's fields <see cref="When"/> reads.</summary>
+    public IReadOnlyList<FieldMetadata> WhenFields { get; init; } = [];
 
     /// <summary>
-    /// Whether the key is shown next to the display field (<see cref="TableRelationAttribute.ShowKey"/>); false only when
-    /// there is a display field.
+    /// Which rows of <see cref="Table"/> can be selected: a <c>Func&lt;TRow, TTarget, bool&gt;</c>; null means all. It is
+    /// split into <see cref="Filters"/> (simple comparisons) and <see cref="Residual"/> (the rest).
+    /// </summary>
+    public LambdaExpression? Where { get; init; }
+
+    /// <summary>The parts of <see cref="Where"/> that compare one field of the related table with a constant or a row field.</summary>
+    public IReadOnlyList<RelationCondition> Filters { get; init; } = [];
+
+    /// <summary>The parts of <see cref="Where"/> that are not simple comparisons (<c>||</c>, <c>Contains</c>…), or null.</summary>
+    public LambdaExpression? Residual { get; init; }
+
+    /// <summary>The row's fields <see cref="Where"/> reads.</summary>
+    public IReadOnlyList<FieldMetadata> WhereFields { get; init; } = [];
+
+    /// <summary>
+    /// The row fields that, with <see cref="Field"/>, form the related table's key (<c>(x, v) =&gt; v.ItemNo == x.No</c>
+    /// for a key <c>(ItemNo, Code)</c>): the foreign key includes them, in the order of the key.
+    /// </summary>
+    public IReadOnlyList<(FieldMetadata Row, FieldMetadata Target)> KeyFields { get; init; } = [];
+
+    /// <summary>
+    /// Whether the key is shown next to the display field; false only when there is a display field.
     /// </summary>
     public bool ShowKey { get; init; } = true;
 
     /// <summary>Whether the relation is one of several or has <c>When</c>: it has no foreign key and the framework checks it.</summary>
     public bool IsConditional { get; init; }
 
-    /// <summary>Whether it is a PostgreSQL foreign key: a simple relation to a non-virtual table.</summary>
-    public bool HasForeignKey => !IsConditional && Table.IsStored;
+    /// <summary>The value is offered in the dropdown but not checked (<c>LookupOnly()</c>).</summary>
+    public bool LookupOnly { get; init; }
+
+    /// <summary>
+    /// Whether one row at most has the value: the target is the primary key, <c>SystemId</c>, or the rest of the key comes
+    /// from <see cref="KeyFields"/>.
+    /// </summary>
+    public bool IsUnique { get; init; }
+
+    /// <summary>Whether it is a PostgreSQL foreign key: a simple, checked relation to a unique target of a stored table.</summary>
+    public bool HasForeignKey => !IsConditional && !LookupOnly && IsUnique && Table.IsStored;
+
+    /// <summary>Whether the framework checks the value on save: no foreign key, or a <c>Where</c> beyond the key.</summary>
+    public bool IsChecked => !LookupOnly && !Table.IsVirtual
+        && (!HasForeignKey || Residual is not null || Filters.Count > KeyFields.Count);
+
+    /// <summary>
+    /// Whether the framework blocks deleting a referenced row: there is no foreign key doing it and <see cref="OnDelete"/>
+    /// is not <see cref="RelationDelete.None"/>.
+    /// </summary>
+    public bool ChecksDelete => !LookupOnly && !Table.IsVirtual && !HasForeignKey && OnDelete != RelationDelete.None;
 }
 
 /// <summary>
-/// A relation condition: the field <see cref="Field"/> matches the filter <see cref="Filter"/> (filter syntax) or, in a
-/// <c>Filter</c>, equals the field <see cref="From"/> of the row being edited (<c>FIELD(Prop)</c>).
+/// A simple part of a relation's <c>Where</c>: the related table's <see cref="Field"/> compared (<see cref="Operator"/>:
+/// <c>Equal</c>, <c>NotEqual</c>, <c>LessThan</c>…) with the constant <see cref="Value"/> or with the row's field
+/// <see cref="From"/>.
 /// </summary>
-public sealed record RelationCondition(FieldMetadata Field, string? Filter, FieldMetadata? From)
+public sealed record RelationCondition(FieldMetadata Field, ExpressionType Operator, object? Value, FieldMetadata? From)
 {
-    public override string ToString() => From is null ? $"{Field.Property.Name}={Filter}" : $"{Field.Property.Name}=FIELD({From.Property.Name})";
+    public override string ToString()
+    {
+        var symbol = Operator switch
+        {
+            ExpressionType.Equal => "=", ExpressionType.NotEqual => "<>", ExpressionType.LessThan => "<",
+            ExpressionType.LessThanOrEqual => "<=", ExpressionType.GreaterThan => ">", _ => ">=",
+        };
+        return From is null ? $"{Field.Property.Name}{symbol}{Value ?? "''"}" : $"{Field.Property.Name}{symbol}FIELD({From.Property.Name})";
+    }
 }
 
-/// <summary>A field of <see cref="Source"/> with a conditional relation to the table that holds this reference.</summary>
+/// <summary>A field of <see cref="Source"/> with a relation without foreign key to the table that holds this reference.</summary>
 public sealed record RelationReference(TableMetadata Source, FieldMetadata Field, TableRelationMetadata Relation);
 
 /// <summary>

@@ -21,7 +21,7 @@ Compilation order (it matters, because an extension can point to objects of anot
    `acme_customers`).
 2. The tables and their fields (`TableMetadata`, `FieldMetadata`), with their physical names validated (`Identifiers`).
 3. The table extensions, once all the tables exist.
-4. The relations (`[TableRelation]`) and calculated fields (`[FlowField]`), in a second pass.
+4. The relations (`[TableRelation]` and `ITableRelations<T>`, with the branches added by table extensions) and calculated fields (`[FlowField]`), in a second pass.
 5. The pages (`PageMetadata`), widgets and Role Centers.
 6. The actions (`[PageAction]`) and page extensions (`[ExtendsPage]`, `PageExtension<T>`), at the end.
 7. Event subscribers, lifecycle steps, jobs, permission sets and services (`IExtensionStartup`).
@@ -130,7 +130,7 @@ Underneath, in `DotFoundry.Data/Querying`:
   calls `IDataContext.RenameAsync`, which runs `EntityHooksInterceptor.RenameAsync`: it saves what is pending, detaches the row from
   tracking, sets the new key, publishes `OnBeforeRename`, calls `OnRenameAsync` (with the before snapshot in
   `PlatformDbContext.Originals` for `OriginalAsync`), runs the `UPDATE … WHERE system_id AND xmin RETURNING xmin`, updates
-  the conditional relations that point to the row (`ExecuteUpdate` in its company), tracks it again with the new
+  the relations without a foreign key and with a unique target that point to the row (`ExecuteUpdate` in its company), tracks it again with the new
   version, publishes `OnAfterRename` and records the change log. Foreign keys change through `ON UPDATE CASCADE`.
 - `EntityHooksInterceptor` (an EF Core `SaveChangesInterceptor`) runs on every `SaveChanges`: it calls `OnInsertAsync`,
   `OnModifyAsync` or `OnDeleteAsync` with the context's `IDataContext` (`PlatformDbContext.Data`), fills in `SystemCreatedAt/By`, `SystemModifiedAt/By` and `SystemId`, assigns the current company to
@@ -307,8 +307,8 @@ In `DotFoundry.Runtime/Extensibility`:
   order and inside the transaction of whoever raises the event. With a `HandledEvent`,
   `PublishAsync` stops at the first one that marks it. `ValidateAsync` runs `OnBeforeValidate`, `OnValidateAsync` and
   `OnAfterValidate` (`RunValidationAsync`, which restores the value if anything throws); `CodeFieldValidation` is the same path
-  for `IDataContext.ValidateAsync`, in the caller's transaction. Before assigning, a field with a conditional relation
-  or with `Filter` is checked with `RelationChecks.ProblemAsync` (2026-12-03). `RenameAsync` publishes `OnBeforeRename` and
+  for `IDataContext.ValidateAsync`, in the caller's transaction. Before assigning, a field whose relation the framework checks
+  (conditional, with `Where` or to a non-unique field) is checked with `RelationChecks.ProblemAsync` (2026-12-03). `RenameAsync` publishes `OnBeforeRename` and
   `OnAfterRename` for `EntityHooksInterceptor.RenameAsync`.
 - **`ExtensionExecution`** (AsyncLocal): all extension code runs inside one, which resolves services from the model's
   `ExtensionServiceProvider` (what is registered in `IExtensionStartup.ConfigureServices`) and forwards the platform's

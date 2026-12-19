@@ -240,14 +240,19 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
         foreach (var table in Metadata.Tables.Where(t => t.IsStored))
         {
             // No foreign key to a virtual table: the value is only picked from its list (lookup).
-            foreach (var field in table.Relations.Where(f => !f.Relation!.Table.IsVirtual))
+            foreach (var field in table.Relations.Where(f => f.Relation!.HasForeignKey))
             {
                 var relation = field.Relation!;
                 // Between two per-company tables the foreign key is prefixed with the company (so is the target's primary
-                // key), so the same key can repeat across companies; towards SystemId the field alone is enough.
+                // key), so the same key can repeat across companies; towards SystemId the field alone is enough. The rest
+                // of a composite target key comes from row fields (KeyFields), in the order of the key.
                 var withCompany = table.DataPerCompany && relation.Table.DataPerCompany && relation.Field.Property.Name != nameof(TableEntity.SystemId);
-                string[] dependent = withCompany ? [nameof(TableEntity.CompanyName), field.Property.Name] : [field.Property.Name];
-                string[] principal = withCompany ? [nameof(TableEntity.CompanyName), relation.Field.Property.Name] : [relation.Field.Property.Name];
+                var pairs = relation.Table.BusinessKey
+                    .Select(k => k == relation.Field ? (Row: field, Target: k) : relation.KeyFields.FirstOrDefault(p => p.Target == k))
+                    .Where(p => p.Row is not null).ToList();
+                if (pairs.Count == 0) pairs = [(field, relation.Field)];
+                string[] dependent = [.. (withCompany ? [nameof(TableEntity.CompanyName)] : Array.Empty<string>()), .. pairs.Select(p => p.Row.Property.Name)];
+                string[] principal = [.. (withCompany ? [nameof(TableEntity.CompanyName)] : Array.Empty<string>()), .. pairs.Select(p => p.Target.Property.Name)];
                 modelBuilder.Entity(table.ClrType)
                     .HasOne(relation.Table.ClrType)
                     .WithMany()

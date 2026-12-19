@@ -316,17 +316,33 @@ public static class MetadataErrorCodes
     /// <summary><c>IComputedFields&lt;T&gt;</c> whose <c>T</c> is not the table itself.</summary>
     public const string InvalidComputedFieldsType = "DF0156";
 
-    // Conditional relations and record rename: DF0180–DF0189.
-    /// <summary>A malformed <c>When</c> on <c>[TableRelation]</c>: not <c>Field=filter</c>, the field does not exist or is not stored, is the field itself, or the filter cannot be parsed.</summary>
+    // Relations with conditions and filters, and record rename: DF0180–DF0189.
+    /// <summary>A relation's <c>When</c> uses something other than stored fields of the row, constants and the allowed operators, or the field itself.</summary>
     public const string InvalidRelationCondition = "DF0180";
-    /// <summary>A malformed <c>Filter</c> on <c>[TableRelation]</c>: the field does not exist in the related table, the filter cannot be parsed, or <c>FIELD(...)</c> does not name a row field of the same type.</summary>
+    /// <summary>A relation's <c>Where</c> uses something other than stored fields of the row and of the related table, constants and the allowed operators.</summary>
     public const string InvalidRelationFilter = "DF0181";
-    /// <summary>Several <c>[TableRelation]</c> on one field and more than one without <c>When</c>: it is ambiguous which applies.</summary>
+    /// <summary>Several relations on one field and more than one without <c>When</c>: it is ambiguous which applies.</summary>
     public const string AmbiguousRelations = "DF0182";
-    /// <summary>A conditional relation with <c>OnDelete</c> other than <c>Restrict</c>, or on a key field.</summary>
+    /// <summary>
+    /// A relation without a foreign key (conditional, lookup only, or to a field that is not unique) with <c>OnDelete</c>
+    /// <c>Cascade</c> or <c>SetNull</c>; <c>OnDelete = None</c> on a foreign key; or a conditional relation on a key field.
+    /// </summary>
     public const string InvalidConditionalRelation = "DF0183";
     /// <summary><c>[Table(AllowRename = true)]</c> on a table that cannot be renamed: virtual, setup, with an auto-increment key or without <c>[Key]</c>.</summary>
     public const string InvalidAllowRename = "DF0184";
+    /// <summary>
+    /// <c>ITableRelations&lt;T&gt;</c> whose <c>T</c> is not the table, a relation for a property that is not a field, without
+    /// <c>To&lt;T&gt;()</c>, a field with both <c>[TableRelation]</c> and a declared relation, <c>Base&lt;T&gt;()</c> outside a
+    /// table extension of <c>T</c>, or the <c>Relations</c> method fails.
+    /// </summary>
+    public const string InvalidRelationDeclaration = "DF0185";
+    /// <summary>
+    /// A branch a table extension adds to a field whose relation is not <c>Extensible()</c>, or without <c>When</c>; or an
+    /// <c>Extensible()</c> field with a branch without <c>When</c> (an added one would never apply).
+    /// </summary>
+    public const string InvalidAddedRelation = "DF0186";
+    /// <summary>Warning: the framework checks a relation against a field of the related table that no index starts with.</summary>
+    public const string UnindexedRelationTarget = "DF0187";
 
     // Declarative queries: DF0270–DF0279, no analyzer rule.
     /// <summary>A query row: without <c>[Query]</c> or badly named, non-writable properties, of an unsupported type, or used by two queries.</summary>

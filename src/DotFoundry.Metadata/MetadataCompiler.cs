@@ -50,6 +50,7 @@ public static partial class MetadataCompiler
     public static MetadataModel Compile(params IEnumerable<Assembly> assemblies)
     {
         var errors = new List<MetadataError>();
+        var warnings = new List<MetadataError>();
         var extensions = new List<ExtensionMetadata>();
         var tables = new List<TableMetadata>();
         var pages = new List<PageMetadata>();
@@ -107,9 +108,7 @@ public static partial class MetadataCompiler
 
         // Relations and calculated fields are resolved once all tables exist, because they can point to
         // a table of another extension (one this one depends on).
-        foreach (var table in tables)
-            ResolveRelations(table, tablesByType, errors);
-        ResolveConditionalReferences(tables);
+        ResolveAllRelations(tables, tablesByType, errors, warnings);
         foreach (var table in tables)
             ResolveNumberSeries(table, tablesByType, errors);
         // Computed fields, once the FlowFields a Sql expression can use are known.
@@ -275,6 +274,7 @@ public static partial class MetadataCompiler
         model.SetEnums(enums);
         model.UsageCategories = [.. usageCategories.Values];
         model.FileStores = fileStores;
+        model.Warnings = warnings;
         return model;
     }
 
@@ -824,174 +824,6 @@ public static partial class MetadataCompiler
         }
     }
 
-    /// <summary>Fills <see cref="FieldMetadata.Relation"/> and <see cref="FieldMetadata.Flow"/> for fields with those attributes.</summary>
-    private const string NoSeriesSchema = "dotfoundry";
-    private const string NoSeriesTable = "no_series";
-    private const string EmailAccountTable = "email_account";
-
-    private static void ResolveRelations(TableMetadata table, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors)
-    {
-        foreach (var field in table.Fields.Where(f => !f.IsSystem))
-        {
-            var name = $"{table.ClrType.FullName}.{field.Property.Name}";
-            var attributes = field.Property.GetCustomAttributes<TableRelationAttribute>().ToList();
-            // [NoSeriesCode]: relation to the platform's number series table (dotfoundry.no_series), if it is in the model.
-            if (attributes.Count == 0 && field.Property.GetCustomAttribute<NoSeriesCodeAttribute>() is not null
-                && tables.Values.FirstOrDefault(t => t.Schema == NoSeriesSchema && t.Name == NoSeriesTable) is { } series)
-                attributes.Add(new TableRelationAttribute(series.ClrType) { DisplayField = "Description" });
-            // [EmailAccountCode]: relation to the environment's email accounts (dotfoundry.email_account).
-            if (field.Property.GetCustomAttribute<Email.EmailAccountCodeAttribute>() is not null)
-            {
-                if (field.ClrType != typeof(string))
-                {
-                    errors.Add(new(MetadataErrorCodes.InvalidEmailAccountField, $"Field '{table.ClrType.Name}.{field.Property.Name}' has [EmailAccountCode] but is not text.", name));
-                    continue;
-                }
-                if (attributes.Count == 0 && tables.Values.FirstOrDefault(t => t.Schema == NoSeriesSchema && t.Name == EmailAccountTable) is { } accounts)
-                    attributes.Add(new TableRelationAttribute(accounts.ClrType) { DisplayField = "Name" });
-            }
-            var flow = field.Property.GetCustomAttribute<FlowFieldAttribute>();
-            if (attributes.Count > 0 && flow is not null)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"Field '{table.ClrType.Name}.{field.Property.Name}' cannot be both a relation and a calculated field.", name));
-                continue;
-            }
-            if (attributes.Count > 0)
-                ResolveFieldRelations(table, field, attributes, tables, errors, name);
-            if (flow is not null)
-                field.Flow = CompileFlow(table, field, flow, tables, errors, name);
-        }
-        table.CheckedRelations = [.. table.Fields.Where(f => f.Relations.Any(r => r.IsConditional || r.Filters.Count > 0))];
-    }
-
-    /// <summary>
-    /// A field's relations: a single one without <c>When</c> is simple (foreign key); several, or with <c>When</c>,
-    /// are conditional: they are evaluated in order and the "otherwise" one (without <c>When</c>, at most one) goes last.
-    /// </summary>
-    private static void ResolveFieldRelations(TableMetadata table, FieldMetadata field, List<TableRelationAttribute> attributes, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, string name)
-    {
-        var conditional = attributes.Count > 1 || attributes[0].When is not null;
-        var fallbacks = attributes.Count(a => a.When is null);
-        if (conditional && fallbacks > 1)
-        {
-            errors.Add(new(MetadataErrorCodes.AmbiguousRelations, $"Field '{table.ClrType.Name}.{field.Property.Name}' has {fallbacks} [TableRelation] without When; with several relations, each one needs When except, at most, the last one (the \"else\").", name));
-            return;
-        }
-        if (conditional && field.IsKey)
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidConditionalRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' is part of the key and has a conditional relation; a key field can only have a simple relation.", name));
-            return;
-        }
-        var relations = new List<TableRelationMetadata>();
-        var i = 0;
-        foreach (var attribute in attributes.OrderBy(a => a.When is null))
-        {
-            var constraint = conditional ? $"rel_{table.Name}_{field.Name}_{++i}" : $"fk_{table.Name}_{field.Name}";
-            var relation = CompileRelation(table, field, attribute, tables, errors, name, constraint);
-            if (relation is null) return;
-            if (conditional && attribute.OnDelete != RelationDelete.Restrict)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidConditionalRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' has a conditional relation with OnDelete = {attribute.OnDelete}; a conditional relation has no foreign key and only allows Restrict.", name));
-                return;
-            }
-            var when = Conditions(table, field, attribute.When, table, allowField: false, MetadataErrorCodes.InvalidRelationCondition, "When", errors, name);
-            var filters = Conditions(table, field, attribute.Filter, relation.Table, allowField: true, MetadataErrorCodes.InvalidRelationFilter, "Filter", errors, name);
-            if (when is null || filters is null) return;
-            relations.Add(relation with { When = when, Filters = filters, IsConditional = conditional });
-        }
-        field.Relations = relations;
-        field.Relation = conditional ? null : relations[0];
-    }
-
-    /// <summary>
-    /// The conditions of a <c>When</c> (on <paramref name="table"/>) or a <c>Filter</c> (on the related table):
-    /// comma-separated <c>Field=filter</c>; in a <c>Filter</c>, also <c>Field=FIELD(Property)</c> with the row's value.
-    /// Null if any is invalid (the error is already in <paramref name="errors"/>).
-    /// </summary>
-    private static List<RelationCondition>? Conditions(TableMetadata table, FieldMetadata field, string? text, TableMetadata target, bool allowField, string code, string what, List<MetadataError> errors, string name)
-    {
-        var conditions = new List<RelationCondition>();
-        if (string.IsNullOrWhiteSpace(text)) return conditions;
-        string Where() => $"Field '{table.ClrType.Name}.{field.Property.Name}' has a [TableRelation] with {what} = \"{text}\"";
-        foreach (var part in SplitConditions(text))
-        {
-            var equals = part.IndexOf('=');
-            if (equals <= 0)
-            {
-                errors.Add(new(code, $"{Where()}: '{part}' must be Field=filter.", name));
-                return null;
-            }
-            var property = part[..equals].Trim();
-            var value = part[(equals + 1)..].Trim();
-            var condition = target.Fields.FirstOrDefault(f => f.Property.Name == property && !f.IsSystem);
-            if (condition is null || !condition.IsStored)
-            {
-                errors.Add(new(code, $"{Where()}: '{property}' is not a stored field of {target.ClrType.Name}.", name));
-                return null;
-            }
-            if (!allowField && condition == field)
-            {
-                errors.Add(new(code, $"{Where()}: a relation cannot depend on its own field.", name));
-                return null;
-            }
-            var fieldReference = System.Text.RegularExpressions.Regex.Match(value, @"^FIELD\(\s*(\w+)\s*\)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if (fieldReference.Success)
-            {
-                var source = table.Fields.FirstOrDefault(f => f.Property.Name == fieldReference.Groups[1].Value && !f.IsSystem);
-                if (!allowField || source is null || !source.IsStored || source == field
-                    || (Nullable.GetUnderlyingType(source.ClrType) ?? source.ClrType) != (Nullable.GetUnderlyingType(condition.ClrType) ?? condition.ClrType))
-                {
-                    errors.Add(new(code, allowField
-                        ? $"{Where()}: FIELD({fieldReference.Groups[1].Value}) must name another stored field of {table.ClrType.Name} with the type of {target.ClrType.Name}.{condition.Property.Name}."
-                        : $"{Where()}: FIELD(...) is only allowed in Filter.", name));
-                    return null;
-                }
-                conditions.Add(new RelationCondition(condition, null, source));
-                continue;
-            }
-            if (FilterExpression.Validate(value, condition.ClrType, condition.Enum) is { } problem)
-            {
-                errors.Add(new(code, $"{Where()}: '{value}' is not a valid filter for {target.ClrType.Name}.{condition.Property.Name}: {problem}", name));
-                return null;
-            }
-            conditions.Add(new RelationCondition(condition, value, null));
-        }
-        return conditions;
-    }
-
-    /// <summary>Splits a conditions text on commas that are not inside quotes or parentheses.</summary>
-    private static IEnumerable<string> SplitConditions(string text)
-    {
-        var depth = 0;
-        var quoted = false;
-        var start = 0;
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (c == '\'') quoted = !quoted;
-            else if (!quoted && c == '(') depth++;
-            else if (!quoted && c == ')') depth--;
-            else if (!quoted && depth == 0 && c == ',')
-            {
-                if (text[start..i].Trim() is { Length: > 0 } part) yield return part;
-                start = i + 1;
-            }
-        }
-        if (text[start..].Trim() is { Length: > 0 } last) yield return last;
-    }
-
-    /// <summary>
-    /// The conditional relations pointing to each table, to prevent deleting a referenced row and to carry its key on
-    /// rename (with no foreign key, the framework does it).
-    /// </summary>
-    private static void ResolveConditionalReferences(List<TableMetadata> tables)
-    {
-        var references = tables.SelectMany(t => t.Fields.SelectMany(f => f.Relations.Where(r => r.IsConditional && !r.Table.IsVirtual).Select(r => new RelationReference(t, f, r))))
-            .ToLookup(r => r.Relation.Table);
-        foreach (var table in tables)
-            table.ConditionalReferences = [.. references[table]];
-    }
-
     /// <summary>
     /// The table's computed fields: runs its <c>IComputedFields&lt;T&gt;.Computed</c>, matches each definition
     /// with its <c>[Computed]</c> field and checks the <c>Sql</c> expressions (which fields they use and that they form no cycle).
@@ -1135,80 +967,6 @@ public static partial class MetadataCompiler
             if (node == row) RowUsedAsValue = true;
             return node;
         }
-    }
-
-    private static TableRelationMetadata? CompileRelation(TableMetadata table, FieldMetadata field, TableRelationAttribute attribute, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, string name, string constraint)
-    {
-        if (!tables.TryGetValue(attribute.Table, out var related))
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' relates to {attribute.Table.Name}, which is not an installed table.", name));
-            return null;
-        }
-
-        // The business key: the primary key without the company, which leads it in per-company tables and is set by the platform.
-        var relatedKey = related.BusinessKey.ToList();
-        FieldMetadata target;
-        if (attribute.Field is null)
-        {
-            if (relatedKey.Count != 1)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' relates to {related.ClrType.Name}, whose primary key has {relatedKey.Count} fields; name the target field.", name));
-                return null;
-            }
-            target = relatedKey[0];
-        }
-        else
-        {
-            var found = related.Fields.FirstOrDefault(f => f.Property.Name == attribute.Field);
-            if (found is null)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' relates to {related.ClrType.Name}.{attribute.Field}, which does not exist.", name));
-                return null;
-            }
-            var unique = (found.IsKey && relatedKey.Count == 1) || found.Property.Name == nameof(TableEntity.SystemId);
-            if (!unique)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' relates to {related.ClrType.Name}.{attribute.Field}, which is neither its primary key nor SystemId.", name));
-                return null;
-            }
-            target = found;
-        }
-
-        if (target.IsCalculated || (Nullable.GetUnderlyingType(field.ClrType) ?? field.ClrType) != (Nullable.GetUnderlyingType(target.ClrType) ?? target.ClrType))
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' ({field.ClrType.Name}) must have the type of {related.ClrType.Name}.{target.Property.Name} ({target.ClrType.Name}).", name));
-            return null;
-        }
-
-        FieldMetadata? display = null;
-        if (attribute.DisplayField is not null)
-        {
-            display = related.Fields.FirstOrDefault(f => f.Property.Name == attribute.DisplayField);
-            if (display is null)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' shows {related.ClrType.Name}.{attribute.DisplayField}, which does not exist.", name));
-                return null;
-            }
-        }
-
-        // A per-company table's key includes the company: only another per-company table (of the same company) can
-        // point to it; a shared table can only relate to it through SystemId. A virtual table has no foreign
-        // key: its lookup searches the session's company (an action's options, for example).
-        if (related.DataPerCompany && !table.DataPerCompany && !table.IsVirtual && target.Property.Name != nameof(TableEntity.SystemId))
-        {
-            errors.Add(new(MetadataErrorCodes.RelationAcrossCompanies, $"Field '{table.ClrType.Name}.{field.Property.Name}' relates to {related.ClrType.Name}.{target.Property.Name}, a per-company key, from a table that is not per company; relate to SystemId or make the table DataPerCompany.", name));
-            return null;
-        }
-
-        // The column is nullable exactly when the field is not required (string? vs string, int? vs int).
-        if (attribute.OnDelete == RelationDelete.SetNull && field.IsRequired)
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidRelation, $"Field '{table.ClrType.Name}.{field.Property.Name}' uses OnDelete = SetNull but does not allow null.", name));
-            return null;
-        }
-
-        // The constraint name identifies the relation in PostgreSQL errors (a missing key, a blocked delete).
-        return new TableRelationMetadata(related, target, display, attribute.OnDelete, constraint) { ShowKey = attribute.ShowKey || display is null };
     }
 
     private static FlowFieldMetadata? CompileFlow(TableMetadata table, FieldMetadata field, FlowFieldAttribute attribute, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, string name)

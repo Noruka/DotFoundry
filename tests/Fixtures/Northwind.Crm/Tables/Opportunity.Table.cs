@@ -9,8 +9,13 @@ namespace Northwind.Crm;
 /// <see cref="OnValidate"/>; winning or losing closes it (page actions and the <see cref="OpportunityWon"/> integration event).
 /// </summary>
 [Table("opportunity"), Caption("Opportunity")]
-public class Opportunity : TableEntity
+public class Opportunity : TableEntity, ITableRelations<Opportunity>
 {
+    // Only contacts of the opportunity's account: the dropdown filters them and saving another one fails.
+    public static void Relations(RelationBuilder<Opportunity> r)
+        => r.Field(x => x.ContactNo).To<Contact>().Where((x, c) => c.AccountNo == x.AccountNo)
+            .Display(c => c.Name).OnDelete(RelationDelete.SetNull);
+
     [Key, MaxLength(20)]
     [Field("no"), Caption("No.")]
     [NumberSeries(typeof(CrmSetup), nameof(CrmSetup.OpportunityNos))]
@@ -25,9 +30,7 @@ public class Opportunity : TableEntity
     [TableRelation(typeof(Account), DisplayField = nameof(Account.Name))]
     public string AccountNo { get; set; } = string.Empty;
 
-    // Only contacts of the opportunity's account: the dropdown filters them and saving another one fails.
     [Field("contact_no"), Caption("Contact No.")]
-    [TableRelation(typeof(Contact), DisplayField = nameof(Contact.Name), OnDelete = RelationDelete.SetNull, Filter = "AccountNo=FIELD(AccountNo)")]
     public int? ContactNo { get; set; }
 
     [Field("stage"), Caption("Stage")]

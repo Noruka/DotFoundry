@@ -247,8 +247,8 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
 - Relations with `FieldControl.Lookup` (`BbCombobox` with search and loading in batches of 50); a `[UserCode]` field uses the
   same lookup over the users (`IUserDirectory`, "CODE · Name") and, with no directory registered, a text box; calculated
   fields are always read-only. The dropdown uses the relation that applies to the row (`RelationChecks.RelationFor`:
-  with conditional relations it changes table, and with none active the field is a text box) and filters with its `Filter`; it
-  reloads if the relation or the values of its `FIELD(...)` change (2026-12-03).
+  with conditional relations it changes table, and with none active the field is a text box) and filters with its `Where`; it
+  reloads if the relation or the row values its `Where` reads change.
 - Rename (2026-12-03): in a table with `AllowRename`, the key of a saved row is edited like any other field
   (`CardSession.CanRename`); when it is accepted, `CardView` confirms with `DialogService.ConfirmAsync` ("Do you want to rename the
   record?"), `CardSession.RenameAsync` first writes everything else pending with the saved key and calls

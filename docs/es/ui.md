@@ -248,8 +248,8 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
 - Relaciones con `FieldControl.Lookup` (`BbCombobox` con búsqueda y carga por lotes de 50); un campo `[UserCode]` usa el
   mismo lookup sobre los usuarios (`IUserDirectory`, «CÓDIGO · Nombre») y, sin directorio registrado, un texto; campos
   calculados siempre de solo lectura. El desplegable usa la relación que vale para la fila (`RelationChecks.RelationFor`:
-  con relaciones condicionales cambia de tabla, y sin ninguna activa el campo es un texto) y filtra con su `Filter`; se
-  recarga si cambian la relación o los valores de sus `FIELD(...)` (03/12/2026).
+  con relaciones condicionales cambia de tabla, y sin ninguna activa el campo es un texto) y filtra con su `Where`; se
+  recarga si cambian la relación o los valores de la fila que lee su `Where`.
 - Renombrar (03/12/2026): en una tabla con `AllowRename`, la clave de una fila guardada se edita como un campo más
   (`CardSession.CanRename`); al aceptarla, `CardView` confirma con `DialogService.ConfirmAsync` («Do you want to rename the
   record?»), `CardSession.RenameAsync` escribe antes lo demás pendiente con la clave guardada y llama a

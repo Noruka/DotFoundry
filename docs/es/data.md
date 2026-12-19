@@ -40,8 +40,9 @@ El prefijo de las bases de entorno es `PlatformOptions.EnvironmentDatabasePrefix
 - Una extensión de tabla es una tabla compañera con el **mismo nombre** que la tabla base, en el esquema de quien extiende.
 - Claves foráneas de relación: `fk_<tabla>_<campo>`; las de extensión de tabla, por `system_id` con borrado en cascada.
   Todas llevan `ON UPDATE CASCADE`: renombrar una fila (cambiar su clave) arrastra a las que la referencian. Una relación
-  condicional (`[TableRelation(When = …)]`) no es clave foránea: la comprueba `RelationChecks` al guardar y al borrar, y el
-  renombrado la actualiza (03/12/2026).
+  sin destino único (una condicional, de `ITableRelations<T>`, o una a un campo no único) no es clave foránea: la comprueba
+  `RelationChecks` al guardar y al borrar, y el renombrado la actualiza cuando su destino es único. Una relación a una clave
+  compuesta completada por la fila lleva una clave foránea compuesta cuyo `SET NULL` solo vacía la columna de la relación.
 
 ## Columnas de sistema
 

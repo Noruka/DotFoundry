@@ -13,29 +13,32 @@ public enum RelationDelete
     Cascade,
     /// <summary>The relation field of the referencing rows is set to null (the field must be nullable).</summary>
     SetNull,
+    /// <summary>
+    /// Nothing is checked on delete: the referencing rows keep their value. Only for relations without a foreign key
+    /// (conditional, or to a field that is not unique).
+    /// </summary>
+    None,
 }
 
 /// <summary>
-/// Relation between tables: the field stores the key of a row of <paramref name="table"/> (from this extension or one it
-/// depends on). The synchronizer creates the foreign key in PostgreSQL, the card offers a dropdown with paged search
-/// and the value is checked on save. The field must have the same .NET type as the key it points to (nullable if the
-/// relation is optional).
+/// Relation between tables: the field stores a value of a field of <paramref name="table"/> (from this extension or one it
+/// depends on), by default its primary key. The card offers a dropdown with paged search and the value is checked on
+/// save. The field must have the same .NET type as the field it points to (nullable if the relation is optional).
 /// <para>
-/// A field can carry several relations with <see cref="When"/>: the relation depends on other fields of the row (a
-/// participant that is a customer or a vendor depending on its type). The first one whose condition holds applies, in
-/// declaration order; one without <see cref="When"/> is the "otherwise" case. With none active, the field accepts any
-/// value. A conditional relation has no foreign key: the framework checks it on validate and on save.
+/// When the target is the primary key (or <c>SystemId</c>), the synchronizer creates a foreign key in PostgreSQL. Any
+/// other field can be the target too, unique or not: then the framework checks on save that some row has that value.
+/// Relations with conditions or filters are declared with <see cref="ITableRelations{TEntity}"/>.
 /// </para>
 /// </summary>
-[AttributeUsage(AttributeTargets.Property, Inherited = false, AllowMultiple = true)]
+[AttributeUsage(AttributeTargets.Property, Inherited = false, AllowMultiple = false)]
 public sealed class TableRelationAttribute(Type table, string? field = null) : Attribute
 {
     /// <summary>Related table (a class that inherits from <see cref="TableEntity"/>).</summary>
     public Type Table { get; } = table;
 
     /// <summary>
-    /// Property of the related table the field points to. Defaults to its primary key; it can also be
-    /// <c>SystemId</c>. Must be unique in the related table.
+    /// Property of the related table the field points to. Defaults to its primary key; it can be any stored field
+    /// (<c>nameof(Item.SearchName)</c>), unique or not.
     /// </summary>
     public string? Field { get; } = field;
 
@@ -55,19 +58,4 @@ public sealed class TableRelationAttribute(Type table, string? field = null) : A
     /// What happens to these rows when the related row is deleted; by default it cannot be deleted while referenced.
     /// </summary>
     public RelationDelete OnDelete { get; init; } = RelationDelete.Restrict;
-
-    /// <summary>
-    /// When this relation applies: comma-separated conditions on fields of this row, in filter syntax
-    /// (<c>"Type=Customer"</c>, <c>"Type=Customer|Prospect,Blocked=No"</c>). With several relations on a field, the
-    /// first that holds applies. A relation with <c>When</c> has no foreign key and only supports
-    /// <see cref="RelationDelete.Restrict"/>.
-    /// </summary>
-    public string? When { get; init; }
-
-    /// <summary>
-    /// Which rows of the related table can be chosen: comma-separated conditions on its fields, in filter syntax
-    /// (<c>"Blocked=No"</c>) or with the value of a field of this row (<c>"AccountNo=FIELD(AccountNo)"</c>). The
-    /// dropdown offers only those rows and saving another one fails.
-    /// </summary>
-    public string? Filter { get; init; }
 }

@@ -124,8 +124,9 @@ public decimal Revenue { get; set; }
 public decimal AvailableCredit { get; private set; }     // with IComputedFields<T>: c.Field(x => x.AvailableCredit).Sql(x => x.CreditLimit - x.Balance)
 ```
 
-- `[TableRelation]` creates a foreign key, a searchable dropdown and drill-down; relations can be filtered or
-  conditional, and renaming a key updates the rows that point to it
+- `[TableRelation]` creates a foreign key, a searchable dropdown and drill-down; it can point to any field, and
+  `ITableRelations<T>` declares filtered or conditional relations with typed expressions; renaming a key updates the rows
+  that point to it
   ([Relations between tables](extensions.md#relations-between-tables)).
 - `[FlowField]` (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup`) is calculated in SQL in the same query that
   reads the rows ([Calculated fields](extensions.md#calculated-fields)).

@@ -29,7 +29,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0010` | `UnsupportedFieldType` | A field of a .NET type the platform does not know how to store | — |
 | `DF0011` | `InvalidAction` | A page action with an invalid signature or name (not public, static, generic, duplicated...); an unknown icon is `DF0480` | — |
 | `DF0012` | `ExtendsUnknownPage` | `[ExtendsPage]` on a page that is not installed | — |
-| `DF0013` | `InvalidRelation` | `[TableRelation]` to a table that is not installed, to a field that is not its key, or with different types | — |
+| `DF0013` | `InvalidRelation` | A relation to a table that is not installed, to a field that does not exist or is not stored, with different types, or without a target field when the key has several fields | — |
 | `DF0014` | `InvalidFlowField` | Inconsistent `[FlowField]`/`[FlowFilter]` (missing source field, type, relation and calculated at the same time...) | — |
 | `DF0015` | `WidgetWithoutTable` | A Role Center widget that cannot be constructed or has no table | — |
 | `DF0016` | `RoleCenterWithoutWidget` | A Role Center that cannot be constructed or places a widget that does not exist | — |
@@ -130,7 +130,7 @@ Each development takes the next free range of ten:
 | `DF0150`–`DF0159` | Computed fields (2026-12-03, item 2.1 of the review): `DF0150`–`DF0156`; see below |
 | `DF0160`–`DF0169` | Reserved by range for the threads of the base system review (2026-11-12) |
 | `DF0170`–`DF0179` | Extensible enums (item 2.2 of the review, 2026-11-20): `DF0170`–`DF0175` |
-| `DF0180`–`DF0189` | Conditional relations and renaming records (2026-12-03, items 2.3 and 2.5 of the review): `DF0180`–`DF0184`; see below |
+| `DF0180`–`DF0189` | Relations with conditions and renaming records (2026-12-03, items 2.3 and 2.5 of the review; relations in code 2026-12-19): `DF0180`–`DF0187`; see below |
 | `DF0190`–`DF0199` | Transactions and events (2026-12-03, items 2.6 and 3.1 of the review): action subscribers, `CommitAsync` and `ForUpdate`; see below |
 | `DF0200`–`DF0209` | Dialogs and page triggers (2026-12-03, items 3.2 and 4.4 of the review): `DF0200`–`DF0203` from the compiler, `DF0204`–`DF0206` when asking; see below |
 | `DF0210`–`DF0219` | Reserved by range for the threads of the base system review (2026-11-12) |
@@ -315,19 +315,22 @@ and a `CommitAsync` where it does not belong are `PlatformException` without a c
 `DF0157`–`DF0159` remain free. An in-memory computed field that fails while reading a list is not an error: it keeps its
 default value and the list warns once ("'...' could not be calculated..."); from `CalcFieldsAsync` the exception propagates.
 
-## Conditional relations and renaming (`DF0180`–`DF0189`)
+## Relations with conditions and renaming (`DF0180`–`DF0189`)
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0180` | `InvalidRelationCondition` | A `When` of `[TableRelation]` that is not `Field=filter` (comma-separated), names a field that does not exist or is not stored, the field itself, or carries a filter that cannot be parsed; `FIELD(...)` in a `When`; see [Filtered and conditional relations](extensions.md#filtered-and-conditional-relations) | — |
-| `DF0181` | `InvalidRelationFilter` | A `Filter` of `[TableRelation]` that names a field that does not exist in the related table, carries a filter that cannot be parsed, or a `FIELD(...)` that is not another stored field of the row of the same type | — |
-| `DF0182` | `AmbiguousRelations` | Several `[TableRelation]` on a field and more than one without `When` | — |
-| `DF0183` | `InvalidConditionalRelation` | A conditional relation with `OnDelete` other than `Restrict`, or on a key field | — |
+| `DF0180` | `InvalidRelationCondition` | A relation's `When` uses something other than stored fields of the row, constants and the allowed operators, or the relation's own field; see [Relations with conditions and filters](extensions.md#relations-with-conditions-and-filters) | — |
+| `DF0181` | `InvalidRelationFilter` | A relation's `Where` uses something other than stored fields of the row and of the related table, constants and the allowed operators | — |
+| `DF0182` | `AmbiguousRelations` | Several relations on a field and more than one without `When` | — |
+| `DF0183` | `InvalidConditionalRelation` | A relation without a foreign key (conditional, `LookupOnly()`, or to a field that is not unique) with `OnDelete` `Cascade` or `SetNull`; `OnDelete = None` on a foreign key; or a conditional relation on a key field | — |
 | `DF0184` | `InvalidAllowRename` | `[Table(AllowRename = true)]` on a table that cannot be renamed: virtual, setup, with an auto-increment key or without `[Key]`; see [Renaming records](extensions.md#renaming-records) | — |
+| `DF0185` | `InvalidRelationDeclaration` | `ITableRelations<T>` whose `T` is not the table; a line for a property that is not a field or without `To<T>()`; a field with both `[TableRelation]` and a line in `Relations`; `Base<T>()` outside a table extension of `T`; or `Relations` throws | — |
+| `DF0186` | `InvalidAddedRelation` | A table extension adds a branch to a field that is not `Extensible()`, or a branch without `When`; or an `Extensible()` field has a branch without `When` | — |
+| `DF0187` | `UnindexedRelationTarget` | Warning in the package validation: the framework checks a relation against a field of the related table that no index starts with | — |
 
-`DF0185`–`DF0189` remain free. A value that does not meet the active relation or its filter is a `FieldValidationException`
-next to the field; deleting a row referenced by a conditional relation, renaming in a table that does not allow it, or to a
-key that already exists are `PlatformException` without a code.
+`DF0188`–`DF0189` remain free. A value that does not meet the active relation or its `Where` is a `FieldValidationException`
+next to the field; deleting (or changing the value of) a row that a relation without a foreign key references, renaming
+in a table that does not allow it, or to a key that already exists are `PlatformException` without a code.
 
 ## Declarative queries (`DF0270`–`DF0279`)
 

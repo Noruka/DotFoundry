@@ -131,8 +131,9 @@ public decimal Revenue { get; set; }
 public decimal AvailableCredit { get; private set; }     // con IComputedFields<T>: c.Field(x => x.AvailableCredit).Sql(x => x.CreditLimit - x.Balance)
 ```
 
-- `[TableRelation]` crea una clave foránea, un desplegable con búsqueda y el drill-down; las relaciones pueden ser filtradas
-  o condicionales, y renombrar una clave actualiza las filas que apuntan a ella
+- `[TableRelation]` crea una clave foránea, un desplegable con búsqueda y el drill-down; puede apuntar a cualquier campo, y
+  `ITableRelations<T>` declara relaciones filtradas o condicionales con expresiones tipadas; renombrar una clave actualiza
+  las filas que apuntan a ella
   ([Relaciones entre tablas](extensions.md#relaciones-entre-tablas)).
 - `[FlowField]` (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup`) se calcula en SQL en la misma consulta que lee
   las filas ([Campos calculados](extensions.md#campos-calculados)).

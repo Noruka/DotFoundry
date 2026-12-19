@@ -190,7 +190,7 @@ table keeps old → new and every `uuid` column that pointed to a copied row (re
 extension, attachment, `[Media]` field) points to the copy. The files (`stored_file`) are copied in storage with their new
 id. The new company inherits the extensions' installation state (`installed_extension`, `upgrade_tag`), so the
 per-company installations are not run again, and at the end `CompanyCopied` is published (see
-[extensions](extensions.md#copy-company)).
+[Excel and copy company](sdk/excel-copy-company.md#copy-company)).
 
 ## Blocked organizations
 

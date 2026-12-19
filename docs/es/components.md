@@ -31,7 +31,7 @@ Sin `Control(...)`, el tipo .NET del campo decide (`FieldControls.Default`):
 | campo con `.Style(...)` | `Badge` | `BbBadge` de solo lectura |
 
 Un enumerado cuyos miembros llevan `[Style(FieldStyle.X)]` se muestra como insignia en listas y FactBoxes sin pedirlo
-(en la ficha sigue siendo editable con el control que toque). Lo mismo un [enumerado extensible](extensions.md#enumerados-extensibles):
+(en la ficha sigue siendo editable con el control que toque). Lo mismo un [enumerado extensible](sdk/enums.md):
 las opciones de `Select`, `Radio` y `ToggleGroup` son los valores del entorno (también los que añaden otras extensiones),
 sin los obsoletos, y un valor guardado que ya no se puede elegir se enseña como una opción más.
 
@@ -108,7 +108,7 @@ control no impide lo rechaza el servidor y el error sale bajo el campo.
   `Importance.Additional`: el campo va bajo *Show more* (`BbCollapsible`).
 - `.Visible((T r) => …)` y `.Editable((T r) => …)`: el campo depende de la fila; y
   `Variable(() => X)` pinta una variable de página de solo lectura. Ver
-  [extensions.md, «Páginas dinámicas»](extensions.md#páginas-dinámicas-visible-editable-y-variables-por-fila).
+  [Páginas dinámicas](sdk/dynamic-pages.md).
 - `.FullWidth()`: el campo ocupa las dos columnas del grupo.
 - `[PageAction(..., Tooltip = "…")]`: el botón de la acción lleva un `BbTooltip`.
 
@@ -184,7 +184,7 @@ estado del asistente es una fila de tabla virtual editada con `FieldEditor`, no 
 | `BbCheckboxGroup` | Lo cubre `MultiSelect` sobre un `[Flags]`; con muchas opciones el selector múltiple es más compacto. |
 | `BbQuantityStepper` | Es un contador con mínimo 1 para carritos; `Stepper` con `Range` lo cubre. |
 | `BbAutocomplete` | El `Lookup` sobre `[TableRelation]` ya busca en el servidor; el autocompletado libre sobre texto queda para cuando haya un origen de sugerencias declarable. |
-| `BbCalendar`, `BbTimeline`, `BbKanban`, `BbGantt`, `BbScheduler`, `BbMap` | Son vistas de página, no controles de campo; irían como nuevos tipos de página (como `ListPage`). El primero de esos tipos es `DiagramPage<T>` (10/10/2026): Blueprint no trae diagrama, así que el lienzo es Z.Blazor.Diagrams y los nodos son `BbItem`; ver `extensions.md`, «Diagramas». |
+| `BbCalendar`, `BbTimeline`, `BbKanban`, `BbGantt`, `BbScheduler`, `BbMap` | Son vistas de página, no controles de campo; irían como nuevos tipos de página (como `ListPage`). El primero de esos tipos es `DiagramPage<T>` (10/10/2026): Blueprint no trae diagrama, así que el lienzo es Z.Blazor.Diagrams y los nodos son `BbItem`; ver [Diagramas](sdk/diagrams-planning.md#diagramas-diagrampaget). |
 | `BbChart` en campos, `BbSparkline` | Un gráfico por celda necesita series, no un valor. Los gráficos viven en los widgets del Role Center. |
 | `BbCarousel`, `BbGallery`, `BbVideo`, `BbAudio` | Varios archivos por registro: pide una tabla de adjuntos (relación 1-N), fuera de este alcance. |
 | `BbEditor` de código, `BbJsonViewer` | Sin caso en un ERP de momento; `RichText`/`Markdown` cubren el texto largo. |

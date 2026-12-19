@@ -10,6 +10,44 @@ y enlaza con la página que la trata a fondo. Para construir algo paso a paso, s
 para cada miembro de cada tipo, ver la [referencia de la API](https://noruka.github.io/DotFoundry/api/index.html) (en
 inglés).
 
+## Páginas del SDK
+
+Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejemplo mínimo, sus opciones y los códigos de error que la acompañan:
+
+| Área | Página | Qué cubre |
+| --- | --- | --- |
+| Proyecto de extensión | [Crear una extensión](sdk/create-extension.md) | Proyecto, asistente, estructura, dependencias y versiones |
+|  | [Instalar y actualizar](sdk/install-upgrade.md) | Subida, validación, instalación, desinstalación; código de instalación y actualización |
+| Datos | [Tablas](sdk/tables.md) | `TableEntity`, opciones de `[Table]`, claves, tablas de configuración, series numéricas, autoincremento |
+|  | [Campos y validación](sdk/fields.md) | Tipos de campo, nombres, reglas (`[MaxLength]`, `[NotBlank]`…), `TestField`, campos de usuario |
+|  | [Enumerados extensibles](sdk/enums.md) | `ExtensibleEnum<T>`, valores que añaden otras extensiones, comportamiento por valor |
+|  | [Relaciones entre tablas](sdk/relations.md) | `[TableRelation<T>]`, relaciones condicionales con LINQ, renombrar registros |
+|  | [Campos calculados (FlowFields)](sdk/flowfields.md) | Sumas, recuentos y búsquedas sobre otra tabla, FlowFilters |
+|  | [Campos computed](sdk/computed-fields.md) | Valores calculados a partir de la fila, en SQL o en memoria |
+|  | [Acceso a datos](sdk/data-access.md) | `IDataContext`, LINQ, ganchos de tabla, valores anteriores, bloqueos, confirmaciones |
+|  | [Adjuntos y campos multimedia](sdk/files.md) | Adjuntos, campos `[Media]`, vista previa, `IFileStorage` |
+|  | [Registro de cambios](sdk/change-log.md) | Qué se registra, excluir tablas y campos, leer el historial |
+|  | [Tablas virtuales y de metadatos](sdk/virtual-tables.md) | `TableSource<T>`, tablas de metadatos, inspección de página |
+| Páginas | [Páginas: direcciones, navegación y guardado](sdk/pages.md) | Tipos de página, opciones de `[Page]`, direcciones, guardado, inserción en línea |
+|  | [Listas: filtros, vistas, totales y búsqueda](sdk/lists.md) | Sintaxis de filtros, vistas, totales, búsqueda, drill-down y lookup |
+|  | [Subpáginas, FactBoxes y páginas compuestas](sdk/parts.md) | `ListPartPage`, `FactBoxPage`, panel de filtros, zonas y elementos con nombre |
+|  | [Páginas dinámicas: Visible, Editable y variables](sdk/dynamic-pages.md) | `Visible`, `Editable`, variables de página, triggers de página |
+|  | [Acciones](sdk/actions.md) | `[PageAction]`, alcance, transacción, permisos, acciones que piden datos |
+|  | [Role Centers y widgets](sdk/role-centers.md) | Widgets de indicador, gráfico, lista, enlaces y valor; perfiles; periodos |
+|  | [Asistentes y diarios](sdk/wizards-journals.md) | `WizardPage<T>`, `WorksheetPage<T>` |
+|  | [Diagramas, calendario, kanban y Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |
+|  | [Páginas públicas e incrustadas](sdk/public-embedded-pages.md) | Páginas sin sesión; páginas dentro de otra aplicación |
+|  | [Iconos, categorías de uso y personalización](sdk/icons-personalization.md) | `Icon.X`, iconos propios, categorías de uso, personalización, favoritos |
+| Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent` |
+|  | [Extender otras extensiones](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anclas |
+|  | [Páginas API](sdk/api-pages.md) | `ApiPage<T>`: publicar una tabla por OData v4 |
+|  | [Servicios y trabajos en segundo plano](sdk/services-jobs.md) | `IExtensionStartup`, servicios inyectados, `[Job]` e `IJob` |
+|  | [Llamadas externas y API de .NET permitidas](sdk/http-and-apis.md) | `IOutboundHttp`, clientes tipados, la lista permitida de .NET |
+|  | [Conjuntos de permisos en código](sdk/permissions.md) | `[PermissionSet]`, permisos indirectos |
+|  | [Excel y copiar empresa](sdk/excel-copy-company.md) | Exportar e importar listas, `IExcelExport`, copiar empresa |
+
+Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Llamar a las páginas API](api.md) y [Códigos de error](errors.md).
+
 ## Cómo funciona una extensión
 
 - **Modelo declarativo.** Al arrancar y en cada instalación, el compilador de metadatos de la plataforma lee el ensamblado
@@ -78,13 +116,13 @@ public sealed class RentalsStartup : IExtensionStartup
 - El id de `[assembly: Extension]` es el id del paquete NuGet; la versión es la del ensamblado.
 - `ExtensionLifecycle` ejecuta los pasos de instalación y actualización una vez por entorno y una vez por empresa; las
   etiquetas de actualización hacen que una migración de datos solo se ejecute una vez
-  ([Instalación y actualización](extensions.md#instalación-y-actualización-installupgrade)).
+  ([Instalación y actualización](sdk/install-upgrade.md#código-de-instalación-y-actualización)).
 - `IExtensionStartup` registra los servicios de la extensión. Las acciones, los suscriptores de eventos, los jobs y los
   pasos del ciclo de vida los reciben por inyección, junto con los de la plataforma (`IDataContext`, `ICurrentUser`,
   `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `ILogger<T>`, `TimeProvider`…)
-  ([Servicios y jobs](extensions.md#servicios-y-jobs)).
+  ([Servicios y jobs](sdk/services-jobs.md)).
 - Las dependencias y sus versiones mínimas se comprueban al instalar
-  ([Dependencias y versiones](extensions.md#dependencias-y-versiones)).
+  ([Dependencias y versiones](sdk/create-extension.md#dependencias-y-versiones)).
 
 ## Tablas y campos
 
@@ -108,21 +146,21 @@ public class Equipment : TableEntity
   caption salvo que `[Caption]` diga otro ("Daily Rate"). El tipo de .NET elige el tipo de columna y
   el control por defecto. Las tablas son por empresa salvo `DataPerCompany = false`.
 - **Reglas de campo**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`,
-  `[Secret]` (cifrado), `[Index]`/`[Unique]` ([Propiedades de campo](extensions.md#propiedades-de-campo)).
+  `[Secret]` (cifrado), `[Index]`/`[Unique]` ([Propiedades de campo](sdk/fields.md#propiedades-de-campo)).
 - **Ganchos**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename`, `OnValidate` y sus versiones `…Async(IDataContext, …)`;
   `TestField` y `FieldValidationException` para los errores
-  ([Acceso a datos](extensions.md#acceso-a-datos-ganchos-y-consultas)).
+  ([Acceso a datos](sdk/data-access.md)).
 - **Claves autoincrementales** con `[AutoIncrement]`
-  ([Campos autoincrementales](extensions.md#campos-autoincrementales-autoincrement)).
+  ([Campos autoincrementales](sdk/tables.md#campos-autoincrementales-autoincrement)).
 - **Tablas de configuración** (`SetupTable`, una fila por empresa) y **series numéricas** (`[NumberSeries]`,
-  `INumberSeries`) ([Configuración y series numéricas](extensions.md#configuración-y-series-numéricas)).
+  `INumberSeries`) ([Configuración y series numéricas](sdk/tables.md#configuración-y-series-numéricas)).
 - **Archivos**: campos `[Media]` y adjuntos en cualquier fila, guardados en la base de datos del entorno, en una carpeta,
-  en S3 o en un almacén que añade una extensión con `FileStoreHandler<TSettings>` ([Archivos](extensions.md#archivos-adjuntos-y-campos-media),
+  en S3 o en un almacén que añade una extensión con `FileStoreHandler<TSettings>` ([Archivos](sdk/files.md),
   [Almacenamiento de ficheros](file-storage.md)).
 - **Registro de cambios**: cada cambio se registra salvo que la tabla o el campo tenga `[NoChangeLog]`
-  ([Registro de cambios](extensions.md#registro-de-cambios)).
+  ([Registro de cambios](sdk/change-log.md)).
 - **Tablas virtuales** (`TableType.Virtual`) con un `TableSource<T>` que lee de donde sea
-  ([Tablas virtuales y orígenes](extensions.md#tablas-virtuales-y-orígenes)).
+  ([Tablas virtuales y orígenes](sdk/virtual-tables.md#tablas-virtuales-y-orígenes)).
 - **Quitar cosas**: `[Obsoleted]` marca un campo o una tabla que va a desaparecer ([Datos y esquema](data.md)).
 
 ## Relaciones, campos calculados y computed
@@ -141,19 +179,19 @@ public decimal AvailableCredit { get; private set; }     // con IComputedFields<
 - `[TableRelation]` crea una clave foránea, un desplegable con búsqueda y el drill-down; puede apuntar a cualquier campo, y
   `ITableRelations<T>` declara relaciones filtradas o condicionales con expresiones tipadas; renombrar una clave actualiza
   las filas que apuntan a ella
-  ([Relaciones entre tablas](extensions.md#relaciones-entre-tablas)).
+  ([Relaciones entre tablas](sdk/relations.md)).
 - Los FlowFields (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup` en `IComputedFields<T>`) se calculan en SQL en la misma consulta que lee
-  las filas ([Campos calculados](extensions.md#campos-calculados)).
+  las filas ([Campos calculados](sdk/flowfields.md)).
 - Los campos `[Computed]` son expresiones de C# traducidas a SQL o valores calculados en memoria, síncronos o asíncronos
-  ([Campos computed](extensions.md#campos-computed)).
+  ([Campos computed](sdk/computed-fields.md)).
 - La búsqueda, el drill-down y el lookup funcionan en todas las listas y relaciones
-  ([Búsqueda, drill-down y lookup](extensions.md#búsqueda-drill-down-y-lookup)).
+  ([Búsqueda, drill-down y lookup](sdk/lists.md#búsqueda-drill-down-y-lookup)).
 
 ## Enumerados
 
 Un `enum` de C# sirve como tipo de campo; `[Style]` colorea sus valores y los enum `[Flags]` se convierten en selección
 múltiple. Cuando otras extensiones tienen que poder añadir valores, usa `ExtensibleEnum<T>`, opcionalmente con una interfaz
-que implementa cada valor ([Enumerados extensibles](extensions.md#enumerados-extensibles)).
+que implementa cada valor ([Enumerados extensibles](sdk/enums.md)).
 
 ## Acceso a datos
 
@@ -170,11 +208,11 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
   `Query<TRow>()` para las consultas declarativas. No hay una API de registros aparte; `ToListAsync` y los demás
   operadores asíncronos vienen de `DotFoundry.Linq`.
 - Las consultas ven los cambios aún sin guardar. Los bloqueos (`LockTable`, `QueryLocking`) y confirmar a mitad están en
-  [Bloqueos y confirmar a mitad](extensions.md#bloqueos-y-confirmar-a-mitad).
+  [Bloqueos y confirmar a mitad](sdk/data-access.md#bloqueos-y-confirmar-a-mitad).
 - Las lecturas y escrituras se comprueban contra los permisos del usuario que actúa.
 - El modelo del entorno (sus tablas, campos, páginas, acciones, enumerados, informes, consultas, conjuntos de permisos y
   extensiones) se lee igual, desde las tablas de metadatos de `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`.
-  Ver [Tablas de metadatos](extensions.md#tablas-de-metadatos).
+  Ver [Tablas de metadatos](sdk/virtual-tables.md#tablas-de-metadatos).
 
 ## Páginas
 
@@ -185,11 +223,11 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
 | Subpágina de lista | `ListPartPage<T>` | Líneas dentro de una ficha o una lista (líneas de documento, filas relacionadas) |
 | FactBox | `FactBoxPage<T>` | Un resumen junto a una lista o una ficha |
 | Configuración | `SetupPage<T>` | La única fila de una tabla de configuración |
-| API | `ApiPage<T>` | Un endpoint OData v4 ([Páginas API](extensions.md#páginas-api-odata-v4)) |
-| Asistente | `WizardPage<T>` | Una secuencia guiada de pasos ([Asistentes](extensions.md#asistentes-wizardpaget)) |
-| Diario | `WorksheetPage<T>` | Líneas que se introducen, comprueban y registran juntas ([Diarios](extensions.md#diarios-worksheetpaget)) |
-| Calendario, kanban, Gantt | `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` | Vistas de planificación sobre fechas y estados ([Calendario, kanban y Gantt](extensions.md#calendario-kanban-y-gantt)) |
-| Diagrama | `DiagramPage<T>` | Nodos y enlaces ([Diagramas](extensions.md#diagramas-diagrampaget)) |
+| API | `ApiPage<T>` | Un endpoint OData v4 ([Páginas API](sdk/api-pages.md)) |
+| Asistente | `WizardPage<T>` | Una secuencia guiada de pasos ([Asistentes](sdk/wizards-journals.md#asistentes-wizardpaget)) |
+| Diario | `WorksheetPage<T>` | Líneas que se introducen, comprueban y registran juntas ([Diarios](sdk/wizards-journals.md#diarios-worksheetpaget)) |
+| Calendario, kanban, Gantt | `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` | Vistas de planificación sobre fechas y estados ([Calendario, kanban y Gantt](sdk/diagrams-planning.md#calendario-kanban-y-gantt)) |
+| Diagrama | `DiagramPage<T>` | Nodos y enlaces ([Diagramas](sdk/diagrams-planning.md#diagramas-diagrampaget)) |
 
 ```csharp
 [Page(UsageCategory.Lists), Caption("Equipment")]
@@ -207,18 +245,18 @@ public class EquipmentList : ListPage<Equipment>
 
 - `[Page(UsageCategory.…)]` pone la página en la búsqueda de `Ctrl+K`; las páginas sin categoría se abren desde otras. Una
   extensión también puede declarar sus propios grupos del buscador y usar `[Page<FleetCategory>]`
-  ([Categorías de uso propias](extensions.md#categorías-de-uso-propias)).
+  ([Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso)).
 - Las fichas tienen grupos, pestañas, filas de subpáginas y FactBoxes; las listas tienen columnas, filtros, vistas, totales
-  y paginación ([Subpáginas, FactBoxes y panel de filtros](extensions.md#subpáginas-factboxes-y-panel-de-filtros),
-  [Filtros](extensions.md#filtros)).
+  y paginación ([Subpáginas, FactBoxes y panel de filtros](sdk/parts.md),
+  [Filtros](sdk/lists.md#filtros)).
 - `.Control(FieldControl.…)` elige otro control de Blazor Blueprint para un campo: moneda, slider, valoración, color, texto
   enriquecido, Markdown, imagen y más ([Controles y layouts](components.md)).
 - Los campos y las acciones pueden ser visibles o editables por fila, y las páginas pueden guardar variables por fila
-  ([Páginas dinámicas](extensions.md#páginas-dinámicas-visible-editable-y-variables-por-fila)).
+  ([Páginas dinámicas](sdk/dynamic-pages.md)).
 - Los triggers de página (`IOnOpenPage`, `IOnNewRecord`, `IOnQueryClosePage`) reaccionan al abrir una página, crear una
   fila o cerrar la página ([Diálogos y triggers de página](dialogs-triggers.md)).
-- Las páginas pueden ser públicas o incrustarse en otro sitio ([Páginas públicas](extensions.md#páginas-públicas),
-  [Páginas incrustadas](extensions.md#páginas-incrustadas)).
+- Las páginas pueden ser públicas o incrustarse en otro sitio ([Páginas públicas](sdk/public-embedded-pages.md#páginas-públicas),
+  [Páginas incrustadas](sdk/public-embedded-pages.md#páginas-incrustadas)).
 
 ## Acciones
 
@@ -235,8 +273,8 @@ public void Retire(IQueryable<Equipment> selected)
   `ActionContext<T>`, `IDataContext` o cualquier servicio.
 - `ActionContext` muestra mensajes, hace preguntas (`ConfirmAsync`, `StrMenuAsync`), abre páginas (filtradas o nuevas),
   descarga archivos y abre enlaces. Las acciones pueden pedir datos en un diálogo
-  ([Acciones en las páginas](extensions.md#acciones-en-las-páginas),
-  [Acciones que piden datos](extensions.md#acciones-que-piden-datos)).
+  ([Acciones en las páginas](sdk/actions.md),
+  [Acciones que piden datos](sdk/actions.md#acciones-que-piden-datos)).
 - `Area` coloca la acción (proceso, navegación, informes o relacionado); `Enabled` y `Visible` pueden depender de la página
   o de la fila; `Permission` exige un permiso de tabla.
 - Con `[ServiceEnabled]`, una acción también es una acción enlazada de la API OData.
@@ -259,7 +297,7 @@ public class RentalsRoleCenter : RoleCenter
 
 Un Role Center es la página de inicio de un perfil. Se compone de widgets: cues (`CueWidget<T>`), gráficos
 (`ChartWidget<T>`), listas resumen (`ListWidget<T>`), valores (`ValueWidget<T>`) y enlaces (`LinksWidget`), con periodos y
-comparaciones ([Role Centers y widgets](extensions.md#role-centers-y-widgets-página-de-inicio)).
+comparaciones ([Role Centers y widgets](sdk/role-centers.md)).
 
 ## Extender otras extensiones
 
@@ -280,9 +318,9 @@ public class CustomerCardLoyalty : PageExtension<Customer>
 ```
 
 - Las **extensiones de tabla** añaden campos en una tabla acompañante de la extensión que extiende; la tabla original no
-  cambia ([Extensiones de tabla](extensions.md#extensiones-de-tabla)).
+  cambia ([Extensiones de tabla](sdk/table-page-extensions.md#extensiones-de-tabla)).
 - Las **extensiones de página** añaden campos, columnas, grupos, subpáginas y acciones a las páginas de otra extensión
-  ([Extensiones de página con disposición](extensions.md#extensiones-de-página-con-disposición)).
+  ([Extensiones de página con disposición](sdk/table-page-extensions.md#extensiones-de-página-con-disposición)).
 - Las **extensiones de enum** (`[ExtendsEnum]`) añaden valores a un `ExtensibleEnum<T>`.
 
 ## Eventos
@@ -306,7 +344,7 @@ public sealed record EquipmentRetired(string No) : IIntegrationEvent;   // se pu
 - Los **eventos de acción** se ejecutan antes y después de la acción de otra página; los **eventos manejables** dejan que un
   suscriptor sustituya el comportamiento por defecto.
 - Los **eventos de integración** son records que una extensión publica para que otras se suscriban
-  ([Eventos entre extensiones](extensions.md#eventos-entre-extensiones)).
+  ([Eventos entre extensiones](sdk/events.md)).
 
 ## Trabajo en segundo plano
 
@@ -333,16 +371,16 @@ public sealed class CloseOverdueRentalsJob : IJob
   filtros y opciones, un diseño PDF y un diseño Excel escritos en C#, ejecutados en segundo plano con los resultados en una
   bandeja ([Informes](reports.md)).
 - **Excel**: toda lista se exporta a Excel, e `IExcelExport` exporta las filas de una tabla a un libro desde el código
-  ([Excel desde las listas](extensions.md#excel-desde-las-listas)).
+  ([Excel desde las listas](sdk/excel-copy-company.md#excel-desde-las-listas)).
 
 ## Integración
 
 - **API OData v4**: `ApiPage<T>` publica un conjunto de entidades con campos, subpáginas anidadas y acciones enlazadas;
   incluye `$batch` y suscripciones a cambios (webhooks). Los clientes de la API se autentican con OAuth client credentials
-  ([Páginas API](extensions.md#páginas-api-odata-v4)).
+  ([Páginas API](sdk/api-pages.md)).
 - **HTTP saliente**: `IOutboundHttp` o `IHttpClientFactory` dan a una extensión clientes que llaman a cualquier host
   público por HTTPS, sin declararlo
-  ([Llamadas a servicios externos](extensions.md#llamadas-a-servicios-externos)).
+  ([Llamadas a servicios externos](sdk/http-and-apis.md#llamadas-a-servicios-externos)).
 - **Correo**: `IEmail` envía por un buzón (SMTP o Microsoft Graph) elegido en un campo de configuración con
   `[EmailAccountCode]`; los mensajes pasan por una bandeja de salida con reintentos ([Correo saliente](email.md)).
 
@@ -357,7 +395,7 @@ public sealed class RentalsPermissions : PermissionSetDefinition
 ```
 
 - Los conjuntos de permisos declarados en código se convierten en conjuntos de sistema que los administradores asignan a
-  roles ([Conjuntos de permisos en código](extensions.md#conjuntos-de-permisos-en-código)).
+  roles ([Conjuntos de permisos en código](sdk/permissions.md)).
 - `[IndirectPermission]` deja que una acción, un suscriptor o un job concreto haga más de lo que el usuario podría hacer
   directamente, como registrar movimientos que el usuario no puede editar a mano.
 - `IPermissions` comprueba permisos desde el código; `ICurrentUser` dice quién actúa; los campos `[UserCode]` y `%me`

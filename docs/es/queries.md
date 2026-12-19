@@ -66,7 +66,7 @@ Role Center (`Widgets/SalesByYearChart.Widget.cs`) y la página API (`Pages/Cust
   - `Left`: todas las del anterior; las columnas de este quedan vacías si no hay pareja (tienen que ser anulables, salvo
     los totales `Sum` y `Count`, que dan 0).
   - `Cross`: cada fila con cada fila, sin `On`.
-- `elemento.Where(x => x.Campo, "filtro")`: un filtro fijo con la [sintaxis de filtros](extensions.md) (`"No"`,
+- `elemento.Where(x => x.Campo, "filtro")`: un filtro fijo con la [sintaxis de filtros](sdk/lists.md#filtros) (`"No"`,
   `"Open|Pending"`, `"-CM..CM"`, `"<>''"`), aplicado a esa tabla antes de unirla.
 - Hasta 8 tablas por consulta. Solo tablas guardadas en PostgreSQL de la propia extensión o de las que depende: ni virtuales,
   ni extensiones de tabla, ni otras consultas.

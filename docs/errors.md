@@ -66,19 +66,19 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0090` | `InvalidKanban` | Kanban whose columns come from a field that is neither an enum nor has `[TableRelation]`, or is calculated; columns or limits that are not enum values, or a sort field that is not `int` | — |
 | `DF0091` | `InvalidGantt` | Gantt whose start and end are not dates of the same type, with a non-numeric progress, without a key to link tasks when there is a parent or dependencies, or with a parent or a dependency table whose fields do not have the key type | — |
 | `DF0092` | `UntranslatedMessage` | Analyzer only, warning: an exception for the user (`PlatformException` and derived types) with the message written as is (literal, interpolated or concatenated) instead of `T("…", arguments)`; see [Languages](languages.md) | ✓ |
-| `DF0100` | `InvalidVirtualTable` | Virtual table (`[Table(…, Type = TableType.Virtual)]`) with something only a PostgreSQL table has: calculated or FlowFilter fields, `[Media]`, auto-increments, number series, table extensions or attachments, or used by an API page, a diagram, a calendar, a kanban, a Gantt or a widget; see [Virtual tables](extensions.md#virtual-tables-and-sources) | — |
+| `DF0100` | `InvalidVirtualTable` | Virtual table (`[Table(…, Type = TableType.Virtual)]`) with something only a PostgreSQL table has: calculated or FlowFilter fields, `[Media]`, auto-increments, number series, table extensions or attachments, or used by an API page, a diagram, a calendar, a kanban, a Gantt or a widget; see [Virtual tables](sdk/virtual-tables.md#virtual-tables-and-sources) | — |
 | `DF0101` | `InvalidActionFile` | Action with more than one `ActionFile` parameter, with a `MaxFileSize` that is not positive, or with `Accept`/`MaxFileSize` without receiving a file | — |
 | `DF0110` | `InvalidIndex` | Secondary key (`[Index]`, `[Unique]`) without fields, with a field that is not a table column or is duplicated, the same index twice, or on a virtual table; see [Secondary keys](data.md#secondary-keys) | — |
-| `DF0111` | `InvalidOpensCard` | `list.OpensCard<T>(field)` outside a list, together with `CardPage<T>()`, toward something that is not an installed card, or with a field that does not have the type of the card key; see [Addresses](extensions.md#addresses-navigation-and-saving) | — |
-| `DF0112` | `InvalidActionOptions` | An action receives a row from a table that is not virtual (nor its own table), from a table extension, or more than one set of options; see [Actions that ask for data](extensions.md#actions-that-ask-for-data) | — |
+| `DF0111` | `InvalidOpensCard` | `list.OpensCard<T>(field)` outside a list, together with `CardPage<T>()`, toward something that is not an installed card, or with a field that does not have the type of the card key; see [Addresses](sdk/pages.md#addresses-navigation-and-saving) | — |
+| `DF0112` | `InvalidActionOptions` | An action receives a row from a table that is not virtual (nor its own table), from a table extension, or more than one set of options; see [Actions that ask for data](sdk/actions.md#actions-that-ask-for-data) | — |
 | `DF0113` | `InvalidJsonField` | A JSON field (`JsonDocument`, `jsonb`) as a key, relation, calculated, FlowFilter, `[Unique]` or in an `[Index]`; it is filtered by its keys; see [JSON fields](data.md#json-fields-jsonb) | — |
 | `DF0130` | `InvalidMaxLength` | `[MaxLength]` on a field that is not text or with a length that is not positive; see [Field properties](data.md#field-properties) | ✓ |
 | `DF0131` | `InvalidValueLimit` | `[MinValue]`/`[MaxValue]` on a field that is neither numeric nor a date, with a value that does not fit its type (a `double` with decimals on an integer, a text that cannot be parsed) or with the minimum greater than the maximum | ✓ |
 | `DF0132` | `InvalidDecimalPlaces` | `[DecimalPlaces]` outside `decimal`/`double`, with the minimum greater than the maximum or with more than 18 decimals | ✓ |
 | `DF0133` | `InvalidFieldRule` | `[NotBlank]` on a field that is not text or that is calculated or FlowFilter, `[BlankZero]` on one that is not numeric, or `[Secret]` on one that is not stored text (calculated, FlowFilter, key, relation or in a virtual table) or published on an API page; see [Secret fields](data.md#secret-fields) | ✓ |
 | `DF0134` | `PageRangeOutsideTable` | The `Range(min, max)` of a field on a page goes beyond the table's `[MinValue]`/`[MaxValue]` | — |
-| `DF0135` | `TestFieldWithName` | Analyzer only: `TestField` called with the field name as an argument (`TestField(Code, nameof(Code))`); the name comes from the expression, see [Data access](extensions.md#data-access-hooks-and-queries) | ✓ |
-| `DF0170` | `InvalidEnumValue` | An `ExtensibleEnum` that is not a sealed class, does not derive from `ExtensibleEnum` of itself or has no parameterless constructor, or a value that is not `public static readonly`, is null or reuses another; see [Extensible enums](extensions.md#extensible-enums) | ✓ |
+| `DF0135` | `TestFieldWithName` | Analyzer only: `TestField` called with the field name as an argument (`TestField(Code, nameof(Code))`); the name comes from the expression, see [Data access](sdk/data-access.md) | ✓ |
+| `DF0170` | `InvalidEnumValue` | An `ExtensibleEnum` that is not a sealed class, does not derive from `ExtensibleEnum` of itself or has no parameterless constructor, or a value that is not `public static readonly`, is null or reuses another; see [Extensible enums](sdk/enums.md) | ✓ |
 | `DF0171` | `DuplicateEnumOrdinal` | Two values of the same enum with the same ordinal in an environment (from the same extension or from two) | — |
 | `DF0172` | `DuplicateEnumName` | Two values of the same enum with the same name in an environment | — |
 | `DF0173` | `InvalidEnumExtension` | `[ExtendsEnum]` on a class that is not static, on a type that is not an `ExtensibleEnum` (a C# `enum` is closed) or on an enum that does not belong to an installed extension | ✓ |
@@ -91,21 +91,21 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0254` | `InvalidReportField` | `RequestFilters`, `OrderBy` or `Columns` with something that is not a field of the level's table that can be filtered, sorted or shown | — |
 | `DF0255` | `InvalidReportOptions` | A report's options are neither a virtual table (that is not a table extension) nor `NoReportOptions` | — |
 | `DF0256` | `InvalidPageReport` | `[PageReport]` with something that is not an installed report, on a page that is neither a list nor a card, or with a dataset whose first level is not the page's table | — |
-| `DF0257` | `InvalidExcelPage` | `[Page(ExcelExport = true)]` or `ExcelImport = true` on a page that is not an internal list (`ListPage`/`ListPartPage`); see [Excel from lists](extensions.md#excel-from-lists) | ✓ |
-| `DF0258` | `InvalidCopyWithCompany` | `[Table(CopyWithCompany = false)]` on a table that is not per company (`DataPerCompany = false`) or is virtual; see [Copy company](extensions.md#copy-company) | ✓ |
-| `DF0280` | `InvalidChangeLogPart` | `ChangeLog()` on a page whose table has no change log (virtual, table extension or with `[NoChangeLog]`) or that is neither a list nor a card; see [Change log](extensions.md#change-log) | — |
+| `DF0257` | `InvalidExcelPage` | `[Page(ExcelExport = true)]` or `ExcelImport = true` on a page that is not an internal list (`ListPage`/`ListPartPage`); see [Excel from lists](sdk/excel-copy-company.md#excel-from-lists) | ✓ |
+| `DF0258` | `InvalidCopyWithCompany` | `[Table(CopyWithCompany = false)]` on a table that is not per company (`DataPerCompany = false`) or is virtual; see [Copy company](sdk/excel-copy-company.md#copy-company) | ✓ |
+| `DF0280` | `InvalidChangeLogPart` | `ChangeLog()` on a page whose table has no change log (virtual, table extension or with `[NoChangeLog]`) or that is neither a list nor a card; see [Change log](sdk/change-log.md) | — |
 | `DF0281` | `InvalidNoChangeLog` | `[NoChangeLog]` where it does nothing: a virtual table or a field without a column (calculated or FlowFilter) | ✓ |
-| `DF0290` | `InvalidDependency` | A dependency in `[assembly: Extension(Dependencies = …)]` that is neither `id` nor `id>=X.Y` (2 to 4 numbers), is duplicated or names the extension itself; see [Dependencies and versions](extensions.md#dependencies-and-versions) | ✓ |
+| `DF0290` | `InvalidDependency` | A dependency in `[assembly: Extension(Dependencies = …)]` that is neither `id` nor `id>=X.Y` (2 to 4 numbers), is duplicated or names the extension itself; see [Dependencies and versions](sdk/create-extension.md#dependencies-and-versions) | ✓ |
 | `DF0291` | `MissingDependency` | A dependency that is not installed or whose version is older than the declared minimum | — |
 | `DF0292` | `DependencyCycle` | Extensions that depend on each other in a circle (reported once per cycle, with its path) | — |
-| `DF0320` | `InvalidTotal` | `Total()` on a column that is not numeric, on a page variable, on a group field or a filter panel field, or on a page that is not a list; `ShowCount()` outside a list; see [List totals](extensions.md#list-totals) | — |
-| `DF0321` | `InvalidPersonalization` | `Hidden()` together with `Locked()` on a column or a field, or `Hidden()` on a key field or a `[Required]` one (they are always shown); see [Personalizing a page](extensions.md#personalize-a-page) | — |
-| `DF0322` | `InvalidPreview` | `Control(FieldControl.Preview)` or `list.Preview(field)` on a field that is not `[Media]`, or `Preview()` on a public page; see [PDF and image preview](extensions.md#pdf-and-image-preview) | — |
-| `DF0323` | `InvalidDatePeriod` | `GroupBy(field, DatePeriod.X)` of a chart or `Period(field, …)` of an indicator on a field that is not a date (`DateOnly`, `DateTime`, `DateTimeOffset`) or is not from the table; see [Charts and indicators by period](extensions.md#charts-and-cues-by-period-and-value-widgets) | — |
+| `DF0320` | `InvalidTotal` | `Total()` on a column that is not numeric, on a page variable, on a group field or a filter panel field, or on a page that is not a list; `ShowCount()` outside a list; see [List totals](sdk/lists.md#list-totals) | — |
+| `DF0321` | `InvalidPersonalization` | `Hidden()` together with `Locked()` on a column or a field, or `Hidden()` on a key field or a `[Required]` one (they are always shown); see [Personalizing a page](sdk/icons-personalization.md#personalize-a-page) | — |
+| `DF0322` | `InvalidPreview` | `Control(FieldControl.Preview)` or `list.Preview(field)` on a field that is not `[Media]`, or `Preview()` on a public page; see [PDF and image preview](sdk/files.md#pdf-and-image-preview) | — |
+| `DF0323` | `InvalidDatePeriod` | `GroupBy(field, DatePeriod.X)` of a chart or `Period(field, …)` of an indicator on a field that is not a date (`DateOnly`, `DateTime`, `DateTimeOffset`) or is not from the table; see [Charts and indicators by period](sdk/role-centers.md#charts-and-cues-by-period-and-value-widgets) | — |
 | `DF0324` | `InvalidComparison` | `Compare` without `Period`, or `Series` on a pie or donut chart (or on a field that is not from the table) | — |
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` with a `T` that is not `int`, `long`, `decimal`, `double` or `TimeSpan` | — |
-| `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](extensions.md#embedded-pages) | — |
-| `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](extensions.md#extension-usage-categories) | — |
+| `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](sdk/public-embedded-pages.md#embedded-pages) | — |
+| `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](sdk/icons-personalization.md#usage-categories) | — |
 
 ## Ranges
 
@@ -230,7 +230,7 @@ The constants are in `src/DotFoundry.Security/Services/ExternalUsers.cs` (`Ident
 
 ## Extension wizard (`DF0340`–`DF0349`)
 
-They are produced not by the compiler but by the `dotnet dotfoundry new` tool ([Creating an extension](extensions.md#create-an-extension)):
+They are produced not by the compiler but by the `dotnet dotfoundry new` tool ([Creating an extension](sdk/create-extension.md)):
 they appear in the console as `error DF0340: …` and the command ends with exit code 1 (2 with `DF0347`). The constants are in
 `tools/DotFoundry.Cli/CliErrors.cs` (`CliErrors`). An invalid answer to a question is not an error: the question is asked again.
 
@@ -282,7 +282,7 @@ and a `CommitAsync` where it does not belong are `PlatformException` without a c
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0140` | `InvalidSearchField` | `list.SearchIn(…)` with a field that is not from the page's table or that the search box cannot search (calculated, page variable, FlowFilter, `[Media]`, JSON); see [Search, drill-down and lookup](extensions.md#search-drill-down-and-lookup) | — |
+| `DF0140` | `InvalidSearchField` | `list.SearchIn(…)` with a field that is not from the page's table or that the search box cannot search (calculated, page variable, FlowFilter, `[Media]`, JSON); see [Search, drill-down and lookup](sdk/lists.md#search-drill-down-and-lookup) | — |
 | `DF0141` | `InvalidDrillDownPage` | `[Table(DrillDownPage = typeof(X))]` where `X` is not a `ListPage` of that same table | — |
 | `DF0142` | `InvalidLookupPage` | `[Table(LookupPage = typeof(X))]` where `X` is not a `ListPage` of that same table | — |
 
@@ -292,10 +292,10 @@ and a `CommitAsync` where it does not belong are `PlatformException` without a c
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0220` | `InvalidWizardState` | The state of a `WizardPage<T>` is not a virtual table (`[Table("…", Type = TableType.Virtual)]`) or has a `TableSource`: a wizard's state lives only in memory; see [Wizards](extensions.md#wizards-wizardpaget) | — |
+| `DF0220` | `InvalidWizardState` | The state of a `WizardPage<T>` is not a virtual table (`[Table("…", Type = TableType.Virtual)]`) or has a `TableSource`: a wizard's state lives only in memory; see [Wizards](sdk/wizards-journals.md#wizards-wizardpaget) | — |
 | `DF0221` | `InvalidWizard` | A wizard without steps, with two steps with the same caption, public or embedded, with page actions (`[PageAction]`) or with parts and FactBoxes | — |
 | `DF0222` | `InvalidWizardStep` | A step without fields or text, a field in two steps, or a system or obsolete field in a step | — |
-| `DF0223` | `InvalidWorksheetBatch` | `Batch<TBatch>(…)` of a journal on a field that is not part of the line key, without `[TableRelation<TBatch>]`, or with a batch table whose key has more than one field; see [Journals](extensions.md#journals-worksheetpaget) | — |
+| `DF0223` | `InvalidWorksheetBatch` | `Batch<TBatch>(…)` of a journal on a field that is not part of the line key, without `[TableRelation<TBatch>]`, or with a batch table whose key has more than one field; see [Journals](sdk/wizards-journals.md#journals-worksheetpaget) | — |
 | `DF0224` | `InvalidWorksheet` | A journal on a virtual table or a query, that opens a card (`CardPage`/`OpensCard`), with `PerUser` on a field that is not `[UserCode]`, or with a key field that nobody fills in (not the batch, not the user, not `[AutoIncrement]`, not an editable column) | — |
 
 `DF0225`–`DF0229` remain free. They come from the compiler and have no analyzer rule.
@@ -304,7 +304,7 @@ and a `CommitAsync` where it does not belong are `PlatformException` without a c
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0150` | `MissingComputedDefinition` | A `[Computed]` without a definition in `IComputedFields<T>.Computed` (or the table does not implement the interface), a definition without `Sql`/`Value`/`ValueAsync`/`Batch`, a definition for a property without `[Computed]`, or the `Computed` method throws; see [Computed fields](extensions.md#computed-fields) | — |
+| `DF0150` | `MissingComputedDefinition` | A `[Computed]` without a definition in `IComputedFields<T>.Computed` (or the table does not implement the interface), a definition without `Sql`/`Value`/`ValueAsync`/`Batch`, a definition for a property without `[Computed]`, or the `Computed` method throws; see [Computed fields](sdk/computed-fields.md) | — |
 | `DF0151` | `InvalidComputedField` | A computed field defined twice, or `[Computed]` together with `[Key]`, `[FlowFilterField]` or `[TableRelation]` | — |
 | `DF0152` | `UntranslatableComputed` / `ComputedChecks.Untranslatable` | The `Sql` expression uses something that is not a table field or passes the whole row to a method (compiler), or EF Core does not translate it to SQL (package validation) | — |
 | `DF0153` | `ComputedNotAllowedHere` | `Sql` on a virtual table, computed fields in a table extension, or a `Sql` expression that uses an in-memory computed field | — |
@@ -319,11 +319,11 @@ default value and the list warns once ("'...' could not be calculated..."); from
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0180` | `InvalidRelationCondition` | A relation's `When` uses something other than stored fields of the row, constants and the allowed operators, or the relation's own field; see [Relations with conditions and filters](extensions.md#relations-with-conditions-and-filters) | — |
+| `DF0180` | `InvalidRelationCondition` | A relation's `When` uses something other than stored fields of the row, constants and the allowed operators, or the relation's own field; see [Relations with conditions and filters](sdk/relations.md#relations-with-conditions-and-filters) | — |
 | `DF0181` | `InvalidRelationFilter` | A relation's `Where` uses something other than stored fields of the row and of the related table, constants and the allowed operators | — |
 | `DF0182` | `AmbiguousRelations` | Several relations on a field and more than one without `When` | — |
 | `DF0183` | `InvalidConditionalRelation` | A relation without a foreign key (conditional, `LookupOnly()`, or to a field that is not unique) with `OnDelete` `Cascade` or `SetNull`; `OnDelete = None` on a foreign key; or a conditional relation on a key field | — |
-| `DF0184` | `InvalidAllowRename` | `[Table(AllowRename = true)]` on a table that cannot be renamed: virtual, setup, with an auto-increment key or without `[Key]`; see [Renaming records](extensions.md#renaming-records) | — |
+| `DF0184` | `InvalidAllowRename` | `[Table(AllowRename = true)]` on a table that cannot be renamed: virtual, setup, with an auto-increment key or without `[Key]`; see [Renaming records](sdk/relations.md#renaming-records) | — |
 | `DF0185` | `InvalidRelationDeclaration` | `ITableRelations<T>` whose `T` is not the table; a line for a property that is not a field or without `To<T>()`; a field with both `[TableRelation]` and a line in `Relations`; `Base<T>()` outside a table extension of `T`; or `Relations` throws | — |
 | `DF0186` | `InvalidAddedRelation` | A table extension adds a branch to a field that is not `Extensible()`, or a branch without `When`; or an `Extensible()` field has a branch without `When` | — |
 | `DF0187` | `UnindexedRelationTarget` | Warning in the package validation: the framework checks a relation against a field of the related table that no index starts with | — |
@@ -512,7 +512,7 @@ same allow-list, while writing the extension.
 
 ## Icons (`DF0480`–`DF0489`)
 
-`MetadataErrorCodes` and the SDK analyzer (`IconAnalyzer`, `ExtensionIconsGenerator`); see [Icons](extensions.md#icons).
+`MetadataErrorCodes` and the SDK analyzer (`IconAnalyzer`, `ExtensionIconsGenerator`); see [Icons](sdk/icons-personalization.md#icons).
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
@@ -522,7 +522,7 @@ same allow-list, while writing the extension.
 
 ## Metadata tables (`DF0490`–`DF0499`)
 
-`MetadataErrorCodes` (`src/DotFoundry.Metadata/MetadataErrors.cs`); see [Metadata tables](extensions.md#metadata-tables).
+`MetadataErrorCodes` (`src/DotFoundry.Metadata/MetadataErrors.cs`); see [Metadata tables](sdk/virtual-tables.md#metadata-tables).
 
 | Code | Constant | When it fires |
 | --- | --- | --- |

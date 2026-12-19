@@ -18,7 +18,7 @@ The same pages, plus an API reference generated from the code, are published as 
 | Build your first extension step by step | [Getting started](getting-started.md) |
 | See everything the SDK offers on one page | [SDK overview](sdk-overview.md) and the [API reference](https://noruka.github.io/DotFoundry/api/index.html) |
 | Understand how the pieces fit together | [Architecture](architecture.md) |
-| Write an extension (tables, pages, actions, events…) | [Extension SDK](extensions.md) and [Controls and layouts](components.md) |
+| Write an extension (tables, pages, actions, events…) | The SDK pages in [`sdk/`](sdk-overview.md), one per feature, and [Controls and layouts](components.md) |
 | Know what happens inside the server in each operation | [Runtime](runtime.md) |
 | Know how everything is stored in PostgreSQL | [Data and schema](data.md) |
 | Work on the UI | [UI](ui.md) |
@@ -49,7 +49,7 @@ The same pages, plus an API reference generated from the code, are published as 
 - **[getting-started.md](getting-started.md)**: tutorial that builds a small extension (tables, list and card, relation,
   FlowFields, validation, actions, permissions, translations, tests) and installs it in an instance.
 - **[sdk-overview.md](sdk-overview.md)**: map of the SDK by building block, with a minimal example of each and links to
-  the reference pages.
+  the SDK pages.
 - **[architecture.md](architecture.md)**: overview, solution projects and their dependencies, host startup,
   path of a request and design principles.
 - **[runtime.md](runtime.md)**: metadata compiler and `MetadataModel`, `UnitOfWorkScope`, `TableService` and queries,
@@ -58,8 +58,12 @@ The same pages, plus an API reference generated from the code, are published as 
   what it rejects), relations and foreign keys, companies, auto-increment fields, system tables and databases.
 - **[ui.md](ui.md)**: shell, addresses and navigation, `PageHost`, list, card, action bar, panels,
   Role Center, diagrams, theme and Tailwind build, Blueprint usage rules.
-- **[extensions.md](extensions.md)**: SDK guide for extension developers (create, install, actions,
-  parts, Role Centers, relations, calculated fields, phase 3, diagrams, calendar, kanban and Gantt, inline insertion).
+- **[sdk/](sdk-overview.md)**: one page per SDK feature for extension developers: creating and installing an
+  extension; tables, fields, enums, relations, FlowFields, computed fields, data access, attachments, change log, virtual
+  and metadata tables; pages, lists, parts, dynamic pages, actions, Role Centers, wizards and journals, diagrams and
+  planning views, public and embedded pages, icons and personalization; events, extending other extensions, API pages,
+  services and jobs, external calls, permission sets, Excel and copy company. The [SDK overview](sdk-overview.md) lists
+  them all.
 - **[api.md](api.md)**: consumer guide for API pages: API clients and tokens, addresses, `$metadata`, reading with
   `$filter`/`$select`/`$expand`/paging, writing with ETags, deep insert, bound actions, `$batch`, webhooks and errors.
 - **[queries.md](queries.md)**: declarative queries (`QueryDefinition<TRow>`): joins, grouped columns and totals,

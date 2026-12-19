@@ -147,13 +147,13 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// A public page (<c>[Page(Access = PageAccess.Public)]</c>) that is neither a card nor a list, or has actions, parts,
-    /// FactBoxes or attachments; a public list that is editable or has a card page. See docs/extensions.md, "Public pages".
+    /// FactBoxes or attachments; a public list that is editable or has a card page. See docs/sdk/public-embedded-pages.md.
     /// </summary>
     public const string InvalidPublicPage = "DF0088";
 
     /// <summary>
     /// A calendar page (<c>CalendarPage&lt;T&gt;</c>) whose start, end, duration, title, color or resource is not a field of
-    /// the table or has the wrong type. See docs/extensions.md, "Calendar, kanban and Gantt".
+    /// the table or has the wrong type. See docs/sdk/diagrams-planning.md.
     /// </summary>
     public const string InvalidCalendar = "DF0089";
 
@@ -172,7 +172,7 @@ public static class MetadataErrorCodes
     /// <summary>
     /// A virtual table (<c>[Table(…, Type = TableType.Virtual)]</c>) using something that needs a PostgreSQL table: calculated
     /// or FlowFilter fields, <c>[Media]</c>, auto-increment, number series, table extensions, attachments, or used by an API
-    /// page, a diagram, a calendar, a kanban, a Gantt or a widget. See docs/extensions.md, "Virtual tables and sources".
+    /// page, a diagram, a calendar, a kanban, a Gantt or a widget. See docs/sdk/virtual-tables.md.
     /// </summary>
     public const string InvalidVirtualTable = "DF0100";
 
@@ -188,14 +188,14 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// An invalid <c>OpensCard</c>: on a page that is not a list, combined with <c>CardPage</c>, pointing to something that is
-    /// not an installed card, or with a field outside the table or not of the card key's type. See docs/extensions.md.
+    /// not an installed card, or with a field outside the table or not of the card key's type. See docs/sdk/pages.md.
     /// </summary>
     public const string InvalidOpensCard = "DF0111";
 
     /// <summary>
     /// Invalid action options: the parameter is a row of a non-virtual table (or of a table extension), or the action takes
     /// more than one options parameter. Options are a virtual table without a source (never stored).
-    /// See docs/extensions.md, "Actions that ask for data".
+    /// See docs/sdk/actions.md, "Actions that ask for data".
     /// </summary>
     public const string InvalidActionOptions = "DF0112";
 
@@ -263,7 +263,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// <c>[Page(ExcelExport = true)]</c> or <c>[Page(ExcelImport = true)]</c> on a page that is neither <c>ListPage</c> nor
-    /// <c>ListPartPage</c>, or on a public one: Excel export and import are list actions. See docs/extensions.md.
+    /// <c>ListPartPage</c>, or on a public one: Excel export and import are list actions. See docs/sdk/excel-copy-company.md.
     /// </summary>
     public const string InvalidExcelPage = "DF0257";
 
@@ -272,7 +272,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// A malformed dependency in <c>[assembly: Extension(Dependencies = …)]</c> (neither <c>id</c> nor <c>id&gt;=X.Y</c>),
-    /// repeated, or on the extension itself. See docs/extensions.md, "Dependencies and versions".
+    /// repeated, or on the extension itself. See docs/sdk/create-extension.md, "Dependencies and versions".
     /// </summary>
     public const string InvalidDependency = "DF0290";
 
@@ -284,7 +284,7 @@ public static class MetadataErrorCodes
 
     /// <summary>
     /// An invalid list total: <c>Total()</c> on a non-numeric field, a page variable, a field in a group or the filter pane,
-    /// or on a page that is not a list; <c>ShowCount()</c> outside a list. See docs/extensions.md, "List totals".
+    /// or on a page that is not a list; <c>ShowCount()</c> outside a list. See docs/sdk/lists.md, "List totals".
     /// </summary>
     public const string InvalidTotal = "DF0320";
     /// <summary><c>Hidden()</c> and <c>Locked()</c> on the same field, or <c>Hidden()</c> on the key or a mandatory field.</summary>
@@ -393,7 +393,7 @@ public static class MetadataErrorCodes
     public const string UnknownEnumValue = "DF0175";
     /// <summary>
     /// <c>ChangeLog()</c> on a page whose table has no change log: virtual, a table extension or with
-    /// <c>[NoChangeLog]</c>. See docs/extensions.md, "Change log".
+    /// <c>[NoChangeLog]</c>. See docs/sdk/change-log.md.
     /// </summary>
     public const string InvalidChangeLogPart = "DF0280";
     /// <summary><c>[NoChangeLog]</c> where it has no effect: a virtual table or a field that is not stored (calculated or FlowFilter).</summary>

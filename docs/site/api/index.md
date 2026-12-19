@@ -9,5 +9,5 @@ Generated from the XML comments of the two packages an extension developer uses:
 - **`DotFoundry.Testing`**: the kit to test an extension against a real platform
   ([`DotFoundry.Testing`](DotFoundry.Testing.yml)).
 
-The guides explain how the pieces fit together: [SDK overview](../../sdk-overview.md) and the
-[extension SDK reference](../../extensions.md). The reference is in English only.
+The guides explain how the pieces fit together: [SDK overview](../../sdk-overview.md), which links to one
+page per feature. The reference is in English only.

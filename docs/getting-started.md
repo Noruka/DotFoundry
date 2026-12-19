@@ -52,7 +52,7 @@ cd Contoso.Rentals
 ```
 
 Without `--yes` the wizard asks for every value; without `--no-sample` the project starts with two sample tables and their
-pages. All the options are in [Create an extension](extensions.md#create-an-extension). The project looks like this:
+pages. All the options are in [Create an extension](sdk/create-extension.md). The project looks like this:
 
 ```text
 Contoso.Rentals/
@@ -68,7 +68,7 @@ call is in that package (see the [API reference](https://noruka.github.io/DotFou
 
 As the extension grows, keep **one object per file in a folder per object type**, with the type in the file name
 (`Tables/Equipment.Table.cs`, `Pages/EquipmentCard.Page.cs`). The convention is described in
-[Project structure](extensions.md#project-structure); this tutorial follows it.
+[Project structure](sdk/create-extension.md#project-structure); this tutorial follows it.
 
 ## 3. Declare a table
 
@@ -130,7 +130,7 @@ A few things to notice:
 - **Names are unique**: no two objects (tables, pages, reports…) of the installed extensions may share a class name,
   whatever their namespace, so give yours a prefix of your own when a name is generic.
 - **Field rules** such as `[MaxLength]`, `[NotBlank]`, `[MinValue]` and `[DecimalPlaces]` are checked on the card, in
-  editable lists, in the API and when code saves a row ([Field properties](extensions.md#field-properties)).
+  editable lists, in the API and when code saves a row ([Field properties](sdk/fields.md#field-properties)).
 - **Hooks** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` and their `…Async` versions) run when a row is inserted,
   changed, deleted or a field is validated. `TestField(No)` fails with a clear message if the field is empty, and `TestField(Status, EquipmentStatus.Available)` if it holds another value.
 - Every table is **per company** unless you write `[Table(DataPerCompany = false)]`. The platform adds the system
@@ -193,7 +193,7 @@ is complete and saves each field when you leave it; there is no Save button. Lis
 **Edit list**.
 
 What else a page can do (parts and FactBoxes, tabs, filters, totals, views, other page types such as wizards, journals,
-calendars or kanban boards) is in the [extension SDK reference](extensions.md) and in
+calendars or kanban boards) is in the [SDK overview](sdk-overview.md) and in
 [Controls and layouts](components.md).
 
 ## 5. Relate two tables and calculate fields
@@ -251,8 +251,8 @@ public static void Computed(ComputedBuilder<Equipment> c)
 
 Add `list.Column(e => e.RentalCount);` to the list and both fields to the card's "Pricing" group. Calculated values in
 C# (`[Computed]`), conditional relations, drill-down and lookup are covered in
-[Relations between tables](extensions.md#relations-between-tables), [Calculated fields](extensions.md#calculated-fields)
-and [Computed fields](extensions.md#computed-fields).
+[Relations between tables](sdk/relations.md), [Calculated fields](sdk/flowfields.md)
+and [Computed fields](sdk/computed-fields.md).
 
 ## 6. Validate and react to changes
 
@@ -278,9 +278,9 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 - `T("…")` marks a message for translation (step 9). The analyzer warns (`DF0092`) about user messages that are not.
 - Data access is plain EF Core and LINQ through `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
   `Remove`. Every operation runs in one transaction that commits when it ends without an exception; queries see the
-  changes not saved yet. See [Data access: hooks and queries](extensions.md#data-access-hooks-and-queries).
+  changes not saved yet. See [Data access: hooks and queries](sdk/data-access.md).
 - To react to changes in **another** extension's tables, subscribe to its events instead of changing its code
-  ([Events between extensions](extensions.md#events-between-extensions)).
+  ([Events between extensions](sdk/events.md)).
 
 Add a `RentalList` and a `RentalCard` like the equipment ones (the list ordered by `EntryNo` descending).
 
@@ -329,8 +329,8 @@ public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
 ```
 
 Icons are constants of `Icon`, one per [Lucide](https://lucide.dev/icons/) icon, and an extension can add its own (see
-[Icons](extensions.md#icons)). Actions can also ask the user for data, be hidden or disabled per
-row, ask questions in the middle of the code and download files: see [Actions on pages](extensions.md#actions-on-pages)
+[Icons](sdk/icons-personalization.md#icons)). Actions can also ask the user for data, be hidden or disabled per
+row, ask questions in the middle of the code and download files: see [Actions on pages](sdk/actions.md)
 and [Dialogs and page triggers](dialogs-triggers.md).
 
 ## 8. Permissions
@@ -354,7 +354,7 @@ public sealed class RentalsPermissions : PermissionSetDefinition
 `AllTables` and `AllPages` cover this extension's own objects; `Table<T>` and `Page<T>` add those of other extensions.
 The `Administrator` role carries `SUPER`, which can do everything, so you can try the extension before assigning anything. Read-only sets,
 indirect permissions for code and how they are enforced are in [Security](security.md) and
-[Permission sets in code](extensions.md#permission-sets-in-code).
+[Permission sets in code](sdk/permissions.md).
 
 ## 9. Translate the UI
 
@@ -468,7 +468,7 @@ While developing, `dotnet dotfoundry publish` does all of this in one step again
 Only platform administrators can upload, install or uninstall extensions. An instance can also install extensions from
 nuget.org or a private NuGet feed through the [extension galleries](galleries.md); the template already tags the package
 with `dotfoundry-extension` so the gallery can find it. The whole cycle is described in
-[Installing a package](extensions.md#installing-a-package).
+[Installing a package](sdk/install-upgrade.md#installing-a-package).
 
 ## 12. Ship a new version
 
@@ -479,16 +479,16 @@ version replaces the installed one and keeps its data:
   (dropping a field, narrowing one, changing its type) is rejected; mark the field `[Obsoleted]` and move the data in an
   upgrade step instead ([Data and schema](data.md)).
 - Code that must run once when the extension is installed or upgraded (seed data, data migrations) goes in an
-  `ExtensionLifecycle` class ([Installation and upgrade](extensions.md#installation-and-upgrade-installupgrade)).
+  `ExtensionLifecycle` class ([Installation and upgrade](sdk/install-upgrade.md#install-and-upgrade-code)).
 - A version lower than the installed one is refused. Other extensions can depend on yours with a minimum version
-  ([Dependencies and versions](extensions.md#dependencies-and-versions)).
+  ([Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)).
 
 ## Where to go next
 
 - [SDK overview](sdk-overview.md): every building block of the SDK on one page, with links to the details.
 - [Sample extensions](samples.md): five complete apps (CRM, helpdesk, projects, bookings, subscriptions) built with the
   SDK, in the [DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples) repository.
-- [Extending other extensions](extensions.md#phase-3-extensibility-between-extensions): add fields, groups and actions
+- [Extending other extensions](sdk/table-page-extensions.md): add fields, groups and actions
   to someone else's tables and pages.
 - [Debugging extensions](debugging.md): symbols, the symbol feed and debug sessions replayed in VS Code.
 - [API reference](https://noruka.github.io/DotFoundry/api/index.html): every type in `DotFoundry.Sdk` and

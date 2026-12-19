@@ -20,7 +20,7 @@ Decisions (2026-10-10), also in `CLAUDE.md`:
   structural stylesheet of Z.Blazor.Diagrams (see [Diagrams](#diagrams)). The PDF preview of a report goes in an
   `iframe` (2026-10-19; see [Reports](#reports)). An extension icon (an SVG from its `Icons/` folder, sanitized when the
   model is compiled) is written by `Shared/AppIcon` as inline SVG, because Blueprint has no component for an arbitrary
-  icon (2026-12-16; see [Icons](extensions.md#icons)).
+  icon (2026-12-16; see [Icons](sdk/icons-personalization.md#icons)).
 - `bb:` classes are internal to the library and are not used in the app markup. To change the look, change the theme
   variables, not the components.
 - **Full screen width**: neither the shell nor the pages use `max-w-*`.
@@ -106,7 +106,7 @@ the sign-in and public layouts do not show it, so anonymous visitors do not lear
 | `Shell/MainLayout` | Shell of the environments: App Bar, company switcher (`data-session-switcher`, companies only, with "Manage companies" if it can be opened, refreshed on `EnvironmentRuntime.CompaniesChanged`), user menu on the avatar (platform and environment roles, the environments the user belongs to in `data-environment-switcher` with "Manage environments" if the user can enter the Admin center, "My settings", "Admin center", "Switch account", sign out), light/dark theme |
 | `Shell/AdminCenterLayout` | Shell of the [Admin center](admin-center.md) (`/admin`, 2026-11-26): `BbSidebar` with the sections that can be opened (`data-admin-section`), "Open environment" with the environments of the signed-in user and their user menu with the level; at the top, `BbSidebarTrigger`, the search box and dark mode |
 | `Shell/CommandPalette` | `Ctrl+K`: the pages with a usage category (`[Page(UsageCategory.Lists)]`…, or an extension's own one, `[Page<FleetCategory>]`) grouped by category (the built-in groups first, then the extension groups by caption), shown only once the user types (with an empty search: Home, "Favorites", "Recent" and a hint), only those the user can open (`TableService.CanOpen`: execute the page and, if its table has a source, the source grants access); pages without a category (cards) do not appear. At the top, the user's "Favorites" and "Recent" groups (`PageBookmarkService`, read when it opens; the `Shared/PageBookmark` star in `PageHeader` marks a favorite and records the recent one) There is no separate group for the system: extensions, companies, environments, users… appear under "Administration" like any other page |
-| `Shell/PageInspector` | Page inspection (`Ctrl+Alt+F1` or "Inspect page" in the user menu, only with permission to read *Page Information*): a `BbSheet` on the right with the page, its table and extension, who extends it, the filters and the fields of the current record. It reads the state of `Services/PageInspection` (scoped): `PageHost` sets the page, `CardView` and the route's `ListView` provide their record and filters as functions and release them when unmounted; the home page clears it. See [extensions.md](extensions.md#metadata-and-page-inspection) |
+| `Shell/PageInspector` | Page inspection (`Ctrl+Alt+F1` or "Inspect page" in the user menu, only with permission to read *Page Information*): a `BbSheet` on the right with the page, its table and extension, who extends it, the filters and the fields of the current record. It reads the state of `Services/PageInspection` (scoped): `PageHost` sets the page, `CardView` and the route's `ListView` provide their record and filters as functions and release them when unmounted; the home page clears it. See [Virtual and metadata tables](sdk/virtual-tables.md#metadata-and-page-inspection) |
 | New model notice | When an extension is installed or removed in the environment (`EnvironmentRuntime.ModelReplaced`), `MainLayout` renders a `BbAlert` with "Reload" (`data-model-replaced`): the open page keeps the previous model until it is reloaded (2026-12-03) |
 | `Shell/AccountLayout` | Layout of the account pages (`/account/login`), with `[AllowAnonymous]` |
 | `Routes.razor` | Sets the session (environment and company) from the address or the cookies and uses `AuthorizeRouteView`: every page requires a session; in the control plane the layout is `AdminCenterLayout` |
@@ -144,7 +144,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   `Shell/PublicLayout` layout (no app header, the company name and the environment). A card is a sign-up form
   built with the same `FieldEditor` components (no calculated, system, auto-increment or read-only fields) and
   a "Send" button that inserts the row and shows its key as a reference; a list is a paginated read-only `BbDataGrid`
-  with the page's `SourceTableView`. See `docs/extensions.md`, "Public pages".
+  with the page's `SourceTableView`. See [Public pages](sdk/public-embedded-pages.md#public-pages).
 
 ## List (`ListView`)
 
@@ -172,7 +172,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   range and `CommitCellAsync` recomputes them for the changed row. A column with `Visible` leaves the cell empty in the
   rows that do not meet it.
 - **Inline insertion** with `[Page(DelayedInsert = true)]`: "New" adds a line at the top of the grid that is inserted when
-  leaving it. See [extensions.md](extensions.md#inline-insertion-delayedinsert).
+  leaving it. See [Pages: addresses, navigation and saving](sdk/pages.md#inline-insertion-delayedinsert).
 - **Drill-down** (2026-12-03): with `list.DrillDown<TLista, T>().Link(…)`, the first column is the link and clicking the row
   navigates to that list with the row's filters in the address (`PageNavigation.OpenList`); an empty value filters by `''`.
   This is what lists over a [query](queries.md) use, which have no card and no "New", "Edit list" or "Delete"
@@ -217,7 +217,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   with `Total()` (and the count with `ShowCount()`), aligned to the right. `BbDataGrid` has no table footer (its
   `Aggregate` only works when grouping in memory), so the totals do not go under each column. `ListView` requests them from
   `TableService.TotalsAsync` in the background when it recounts (new filters, reload, row written) and, with marked
-  rows, also those of the selection. See [extensions.md](extensions.md#list-totals).
+  rows, also those of the selection. See [Lists: filters, views, totals and search](sdk/lists.md#list-totals).
 
 ## Card (`CardView`)
 
@@ -334,7 +334,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
 `Pages/RoleCenters/RoleCenterView`: Blueprint Dashboard Grid with 12 columns and 40 px rows, with an edit mode (move,
 resize, remove and add widgets). Widgets: `CueWidgetView`, `ListWidgetView`, `ChartWidgetView`,
 `LinksWidgetView`, inside `WidgetHost`. The data is computed by `WidgetDataService` in SQL; `Services/WidgetNavigation`
-opens the filtered list when an indicator is clicked. See [extensions.md](extensions.md#role-centers-and-widgets-home-page).
+opens the filtered list when an indicator is clicked. See [Role Centers and widgets](sdk/role-centers.md).
 Since 2026-11-13 `ChartWidgetView` also renders lines (`BbLineChart`), areas (`BbAreaChart`) and stacked bars, with
 one series per value and a legend; each point is a `ChartPoint` with fixed properties `S0`…`S7`, because Blueprint reads the
 data through reflection. `CueWidgetView` also renders value widgets and, if the indicator is compared with another period,
@@ -359,7 +359,7 @@ address); with no pages to open, it goes back.
 labels are Blueprint components (`Pages/Diagrams/EntityNodeWidget` with `BbItem`, `LinkLabelWidget` with `BbBadge`);
 `DiagramStyles` translates each `FieldStyle` into theme variables and Tailwind utilities. It is the accepted exception to "only
 Blueprint": `App.razor` loads `_content/Z.Blazor.Diagrams/style.min.css` (the structural one; not `default.styles.css`),
-`script.min.js` and the patch `wwwroot/js/diagrams.js`. See [extensions.md](extensions.md#diagrams-diagrampaget).
+`script.min.js` and the patch `wwwroot/js/diagrams.js`. See [Diagrams, calendar, kanban and Gantt](sdk/diagrams-planning.md#diagrams-diagrampaget).
 
 ## Calendar, kanban and Gantt
 
@@ -380,7 +380,7 @@ actions, reload, FactBoxes) and error alert as the diagram, on top of `DotFoundr
 
 Cards and appointments are `Pages/Planning/PlanningItem` (`BbItem`, or the minimal version inside an appointment) with the
 color stripe from `PlanningStyles` over the theme variables. See
-[extensions.md](extensions.md#calendar-kanban-and-gantt).
+[Diagrams, calendar, kanban and Gantt](sdk/diagrams-planning.md#calendar-kanban-and-gantt).
 
 ## Excel in lists
 
@@ -391,7 +391,7 @@ to Excel* exports the view (`_view`, the grid's last query without range) or the
 if it exceeds the limit, it confirms and queues it to the inbox. *Import from Excel* reuses `ActionFileDialog` (the `.xlsx`) and
 `ActionOptionsDialog` (virtual table `excel_import_options`: mode and *Validate only*); with errors, a confirmation
 dialog offers the workbook with the *Error* column, and when finished the list is reloaded. Each entry only appears if the
-page allows it, there is an engine and the user has permission. See [extensions](extensions.md#excel-from-lists).
+page allows it, there is an engine and the user has permission. See [Excel and copy company](sdk/excel-copy-company.md#excel-from-lists).
 
 ## Reports
 
@@ -408,7 +408,7 @@ token (`Services/ReportLaunches`, `?records=`, up to 1,000 rows). The inbox is t
 Since 2026-10-15 (decision: "normalize the system things… as screens in the search, not as something special")
 there are no hand-made screens: extensions, companies, environments, users, roles, permissions, API clients, background
 jobs and "My settings" are pages declared like those of an extension, with their list, their card, their actions and
-`UsageCategory.Administration`. Their tables are virtual or have a source ([extensions.md](extensions.md#virtual-tables-and-sources)):
+`UsageCategory.Administration`. Their tables are virtual or have a source ([Virtual and metadata tables](sdk/virtual-tables.md#virtual-tables-and-sources)):
 
 | Page | Address | Table and source | Who opens it |
 | --- | --- | --- | --- |
@@ -421,7 +421,7 @@ jobs and "My settings" are pages declared like those of an extension, with their
 | `PlatformUserList`, `PlatformRoleList`, `PlatformPermissionSetList` (Security) | `users`, `roles`, `permission-sets` | virtual over Identity and OpenIddict | platform staff and owners of the environment's organization |
 | `PlatformApiClientList`, `OrganizationMemberList`, `CenterUserList` (Security) | `/admin/api-clients`, `/admin/members`, `/admin/platform-users` | virtual over OpenIddict, `customer_member` and Identity | `IAdminCenterAccess` (*Platform users*, staff only) |
 | `UserSettingsCard` (Security) | `my-settings` | virtual, the user's row | anyone with a session (LOGIN set) |
-| `TableInformationList`, `FieldInformationList`, `PageInformationList` (Runtime) | `table-information`, `fields`, `page-information` | virtual over the environment's model ([metadata](extensions.md#metadata-and-page-inspection)) | `PAGE INSPECTION` or `SUPER` set |
+| `TableInformationList`, `FieldInformationList`, `PageInformationList` (Runtime) | `table-information`, `fields`, `page-information` | virtual over the environment's model ([metadata](sdk/virtual-tables.md#metadata-and-page-inspection)) | `PAGE INSPECTION` or `SUPER` set |
 | Hangfire dashboard | `/jobs` | — | `Administrator` and `Technician` |
 | `Pages/Account/LoginPage` | `/account/login` | — | Anonymous |
 
@@ -459,7 +459,7 @@ and `FieldValue`), the *Preview* FactBox of a list (`FactBoxArea`, which follows
 user on top): the `BbDataGrid` columns carry `Visible`, `Order` and `Width`, with `Reorderable` and `Resizable`
 (`OnColumnReorder`/`OnColumnResize` save for the user); the card uses `VisibleGroups` (order, collapsed state and visible
 fields) and `Parts`. Column visibility goes in this panel and not in `BbDataGridColumnVisibility`, so that
-cards, parts and FactBoxes are personalized the same way. Guide in [extensions](extensions.md#personalize-a-page).
+cards, parts and FactBoxes are personalized the same way. Guide in [Icons, usage categories and personalization](sdk/icons-personalization.md#personalize-a-page).
 
 ## Embedded pages
 

@@ -8,26 +8,92 @@
       href: sdk-overview.md
     - name: Extensiones de ejemplo
       href: samples.md
-- name: Crear extensiones
+- name: Proyecto de extensión
   items:
-    - name: Referencia del SDK de extensiones
-      href: extensions.md
-    - name: Controles y disposiciones
-      href: components.md
+    - name: Crear una extensión
+      href: sdk/create-extension.md
+    - name: Instalar y actualizar
+      href: sdk/install-upgrade.md
+- name: Datos
+  items:
+    - name: Tablas
+      href: sdk/tables.md
+    - name: Campos y validación
+      href: sdk/fields.md
+    - name: Enumerados extensibles
+      href: sdk/enums.md
+    - name: Relaciones entre tablas
+      href: sdk/relations.md
+    - name: Campos calculados (FlowFields)
+      href: sdk/flowfields.md
+    - name: Campos computed
+      href: sdk/computed-fields.md
+    - name: Acceso a datos
+      href: sdk/data-access.md
+    - name: Adjuntos y campos multimedia
+      href: sdk/files.md
+    - name: Registro de cambios
+      href: sdk/change-log.md
+    - name: Tablas virtuales y de metadatos
+      href: sdk/virtual-tables.md
+- name: Páginas
+  items:
+    - name: 'Páginas: direcciones, navegación y guardado'
+      href: sdk/pages.md
+    - name: 'Listas: filtros, vistas, totales y búsqueda'
+      href: sdk/lists.md
+    - name: Subpáginas, FactBoxes y páginas compuestas
+      href: sdk/parts.md
+    - name: 'Páginas dinámicas: Visible, Editable y variables'
+      href: sdk/dynamic-pages.md
+    - name: Acciones
+      href: sdk/actions.md
     - name: Diálogos y triggers de página
       href: dialogs-triggers.md
+    - name: Controles y disposiciones
+      href: components.md
+    - name: Role Centers y widgets
+      href: sdk/role-centers.md
+    - name: Asistentes y diarios
+      href: sdk/wizards-journals.md
+    - name: Diagramas, calendario, kanban y Gantt
+      href: sdk/diagrams-planning.md
+    - name: Páginas públicas e incrustadas
+      href: sdk/public-embedded-pages.md
+    - name: Iconos, categorías de uso y personalización
+      href: sdk/icons-personalization.md
+- name: Lógica e integración
+  items:
+    - name: Eventos
+      href: sdk/events.md
+    - name: Extender otras extensiones
+      href: sdk/table-page-extensions.md
+    - name: Páginas API
+      href: sdk/api-pages.md
+    - name: Servicios y trabajos en segundo plano
+      href: sdk/services-jobs.md
+    - name: Cola de trabajos
+      href: job-queue.md
+    - name: Llamadas externas y API de .NET permitidas
+      href: sdk/http-and-apis.md
+    - name: Conjuntos de permisos en código
+      href: sdk/permissions.md
+- name: Consultas, informes y salidas
+  items:
     - name: Consultas
       href: queries.md
     - name: Informes
       href: reports.md
+    - name: Excel y copiar empresa
+      href: sdk/excel-copy-company.md
     - name: Correo saliente
       href: email.md
     - name: Almacenamiento de ficheros
       href: file-storage.md
-    - name: Cola de trabajos
-      href: job-queue.md
     - name: Idiomas y formatos regionales
       href: languages.md
+- name: Probar, publicar y depurar
+  items:
     - name: Pruebas de extensiones
       href: extension-testing.md
     - name: Publicar en un sandbox

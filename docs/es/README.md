@@ -19,7 +19,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 | Construir tu primera extensión paso a paso | [Primeros pasos](getting-started.md) |
 | Ver en una página todo lo que ofrece el SDK | [Visión general del SDK](sdk-overview.md) y la [referencia de la API](https://noruka.github.io/DotFoundry/api/index.html) |
 | Entender cómo encajan las piezas | [Arquitectura](architecture.md) |
-| Escribir una extensión (tablas, páginas, acciones, eventos…) | [SDK de extensiones](extensions.md) y [Controles y layouts](components.md) |
+| Escribir una extensión (tablas, páginas, acciones, eventos…) | Las páginas del SDK en [`sdk/`](sdk-overview.md), una por funcionalidad, y [Controles y layouts](components.md) |
 | Saber qué pasa dentro del servidor en cada operación | [Runtime](runtime.md) |
 | Saber cómo se guarda todo en PostgreSQL | [Datos y esquema](data.md) |
 | Tocar la interfaz | [Interfaz](ui.md) |
@@ -50,7 +50,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 - **[getting-started.md](getting-started.md)**: tutorial que construye una extensión pequeña (tablas, lista y ficha,
   relación, FlowFields, validación, acciones, permisos, traducciones, pruebas) y la instala en una instancia.
 - **[sdk-overview.md](sdk-overview.md)**: mapa del SDK por piezas, con un ejemplo mínimo de cada una y enlaces a las
-  páginas de referencia.
+  páginas del SDK.
 - **[architecture.md](architecture.md)**: visión general, proyectos de la solución y sus dependencias, arranque del host,
   recorrido de una petición y principios de diseño.
 - **[runtime.md](runtime.md)**: compilador de metadatos y `MetadataModel`, `UnitOfWorkScope`, `TableService` y consultas,
@@ -59,8 +59,12 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
   qué rechaza), relaciones y claves foráneas, empresas, autoincrementales, tablas de sistema y bases de datos.
 - **[ui.md](ui.md)**: shell, direcciones y navegación, `PageHost`, lista, ficha, barra de acciones, paneles,
   Role Center, diagramas, tema y compilación de Tailwind, reglas de uso de Blueprint.
-- **[extensions.md](extensions.md)**: guía del SDK para quien escribe extensiones (crear, instalar, acciones,
-  subpáginas, Role Centers, relaciones, campos calculados, fase 3, diagramas, calendario, kanban y Gantt, inserción en línea).
+- **[sdk/](sdk-overview.md)**: una página por funcionalidad del SDK para quien escribe extensiones: crear e instalar una
+  extensión; tablas, campos, enumerados, relaciones, FlowFields, campos computed, acceso a datos, adjuntos, registro de
+  cambios, tablas virtuales y de metadatos; páginas, listas, subpáginas, páginas dinámicas, acciones, Role Centers,
+  asistentes y diarios, diagramas y vistas de planificación, páginas públicas e incrustadas, iconos y personalización;
+  eventos, extender otras extensiones, páginas API, servicios y jobs, llamadas externas, conjuntos de permisos, Excel y
+  copiar empresa. La [Visión general del SDK](sdk-overview.md) las enumera todas.
 - **[api.md](api.md)**: guía para consumir páginas API: clientes de la API y tokens, direcciones, `$metadata`, lectura con
   `$filter`/`$select`/`$expand`/paginación, escritura con ETag, inserción profunda, acciones enlazadas, `$batch`, webhooks y errores.
 - **[queries.md](queries.md)**: consultas declarativas (`QueryDefinition<TRow>`): uniones, columnas agrupadas y totales,

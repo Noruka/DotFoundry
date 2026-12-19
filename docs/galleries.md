@@ -85,7 +85,7 @@ validation still checks the whole package.
 
 `ExtensionGalleryService.InstallAsync` downloads the `.nupkg` (up to 32 MB) and hands it to
 `ExtensionPackageService.UploadAsync` with its origin (`extension_package.source`) and the `auto_install` flag. From
-there it is [the usual cycle](extensions.md#installing-a-package): it stays *Uploaded*, the job of the `validation` queue
+there it is [the usual cycle](sdk/install-upgrade.md#installing-a-package): it stays *Uploaded*, the job of the `validation` queue
 validates it (format, id, dependencies, metadata, schema plan) and, **if it is valid, installs it with no further steps**
 (`ExtensionValidationJob`); otherwise, it stays *Invalid*, *Needs consent* (installed once staff consent to its
 libraries) or *Failed* with its report in *Extensions*, like any other. A

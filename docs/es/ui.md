@@ -20,7 +20,7 @@ Decisiones (10/10/2026), también en `CLAUDE.md`:
   hoja estructural de Z.Blazor.Diagrams (ver [Diagramas](#diagramas)). La vista previa del PDF de un informe va en un
   `iframe` (19/10/2026; ver [Informes](#informes)). Un icono de extensión (un SVG de su carpeta `Icons/`, saneado al
   compilar el modelo) lo escribe `Shared/AppIcon` como SVG en línea, porque Blueprint no tiene un componente para un
-  icono cualquiera (16/12/2026; ver [Iconos](extensions.md#iconos)).
+  icono cualquiera (16/12/2026; ver [Iconos](sdk/icons-personalization.md#iconos)).
 - Las clases `bb:` son internas de la librería y no se usan en el marcado de la app. Para cambiar el aspecto se cambian
   las variables del tema, no los componentes.
 - **Toda la anchura de la pantalla**: ni el shell ni las páginas llevan `max-w-*`.
@@ -107,7 +107,7 @@ no conozca la versión exacta.
 | `Shell/MainLayout` | Shell de los entornos: App Bar, selector de empresa (`data-session-switcher`, solo empresas, con «Manage companies» si se puede abrir, que se refresca con `EnvironmentRuntime.CompaniesChanged`), menú de usuario en el avatar (roles de la plataforma y del entorno, los entornos a los que se pertenece en `data-environment-switcher` con «Manage environments» si se entra en el centro de administración, «My settings», «Admin center», «Switch account», cerrar sesión), tema claro/oscuro |
 | `Shell/AdminCenterLayout` | Shell del [centro de administración](admin-center.md) (`/admin`, 26/11/2026): `BbSidebar` con las secciones que se pueden abrir (`data-admin-section`), «Open environment» con los entornos de quien entra y su menú de usuario con el nivel; arriba, `BbSidebarTrigger`, el buscador y el modo oscuro |
 | `Shell/CommandPalette` | `Ctrl+K`: las páginas con categoría de uso (`[Page(UsageCategory.Lists)]`…, o una propia de la extensión, `[Page<FleetCategory>]`) agrupadas por categoría (primero los grupos incorporados y después los de las extensiones, por caption), que solo se muestran cuando el usuario escribe (con la búsqueda vacía: Inicio, «Favorites», «Recent» y una pista), solo las que el usuario puede abrir (`TableService.CanOpen`: ejecutar la página y, si su tabla tiene origen, que el origen le dé acceso); las páginas sin categoría (las fichas) no aparecen. Arriba, los grupos «Favorites» y «Recent» del usuario (`PageBookmarkService`, leídos al abrirlo; la estrella `Shared/PageBookmark` de `PageHeader` marca una favorita y apunta la reciente) No hay grupo aparte para el sistema: extensiones, empresas, entornos, usuarios… salen en «Administration» como cualquier página |
-| `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un `BbSheet` a la derecha con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped): `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. Ver [extensions.md](extensions.md#metadatos-e-inspección-de-página) |
+| `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un `BbSheet` a la derecha con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped): `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. Ver [Tablas virtuales y de metadatos](sdk/virtual-tables.md#metadatos-e-inspección-de-página) |
 | Aviso de modelo nuevo | Al instalar o quitar una extensión en el entorno (`EnvironmentRuntime.ModelReplaced`), `MainLayout` pinta un `BbAlert` con «Reload» (`data-model-replaced`): la página abierta sigue con el modelo anterior hasta recargar (03/12/2026) |
 | `Shell/AccountLayout` | Layout de las páginas de cuenta (`/account/login`), con `[AllowAnonymous]` |
 | `Routes.razor` | Fija la sesión (entorno y empresa) desde la dirección o las cookies y usa `AuthorizeRouteView`: toda página exige sesión; en el plano de control el layout es `AdminCenterLayout` |
@@ -145,7 +145,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   layout `Shell/PublicLayout` (sin cabecera de la app, el nombre de la empresa y el entorno). Una ficha es un formulario
   de alta hecho con los mismos `FieldEditor` (sin campos calculados, de sistema, autoincrementales ni de solo lectura) y
   un botón «Send» que inserta la fila y enseña su clave como referencia; una lista, un `BbDataGrid` paginado de solo
-  lectura con el `SourceTableView` de la página. Ver `docs/es/extensions.md`, «Páginas públicas».
+  lectura con el `SourceTableView` de la página. Ver [Páginas públicas](sdk/public-embedded-pages.md#páginas-públicas).
 
 ## Lista (`ListView`)
 
@@ -173,7 +173,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   pedido y `CommitCellAsync` las recalcula para la fila cambiada. Una columna con `Visible` deja la celda vacía en las
   filas que no lo cumplen.
 - **Inserción en línea** con `[Page(DelayedInsert = true)]`: «New» añade una línea arriba del grid que se inserta al
-  salir de ella. Ver [extensions.md](extensions.md#inserción-en-línea-delayedinsert).
+  salir de ella. Ver [Páginas: direcciones, navegación y guardado](sdk/pages.md#inserción-en-línea-delayedinsert).
 - **Drill-down** (03/12/2026): con `list.DrillDown<TLista, T>().Link(…)`, la primera columna es el enlace y pulsar la fila
   navega a esa lista con los filtros de la fila en la dirección (`PageNavigation.OpenList`); un valor vacío filtra por `''`.
   Es lo que usan las listas sobre una [consulta](queries.md), que no tienen ficha ni «New», «Edit list» o «Delete»
@@ -218,7 +218,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   con `Total()` (y el recuento con `ShowCount()`), alineados a la derecha. `BbDataGrid` no tiene pie de tabla (su
   `Aggregate` solo funciona al agrupar en memoria), así que los totales no van bajo cada columna. `ListView` los pide a
   `TableService.TotalsAsync` en segundo plano cuando se recuenta (filtros nuevos, recarga, fila escrita) y, con filas
-  marcadas, también los de la selección. Ver [extensions.md](extensions.md#totales-de-una-lista).
+  marcadas, también los de la selección. Ver [Listas: filtros, vistas, totales y búsqueda](sdk/lists.md#totales-de-una-lista).
 
 ## Ficha (`CardView`)
 
@@ -335,7 +335,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
 `Pages/RoleCenters/RoleCenterView`: Dashboard Grid de Blueprint de 12 columnas y filas de 40 px con modo edición (mover,
 redimensionar, quitar y añadir widgets). Widgets: `CueWidgetView`, `ListWidgetView`, `ChartWidgetView`,
 `LinksWidgetView`, dentro de `WidgetHost`. Los datos los calcula `WidgetDataService` en SQL; `Services/WidgetNavigation`
-abre la lista filtrada al pulsar un indicador. Ver [extensions.md](extensions.md#role-centers-y-widgets-página-de-inicio).
+abre la lista filtrada al pulsar un indicador. Ver [Role Centers y widgets](sdk/role-centers.md).
 Desde el 13/11/2026 `ChartWidgetView` pinta también líneas (`BbLineChart`), áreas (`BbAreaChart`) y barras apiladas, con
 una serie por valor y leyenda; cada punto es un `ChartPoint` con propiedades fijas `S0`…`S7`, porque Blueprint lee los
 datos por reflexión. `CueWidgetView` pinta también los widgets de valor y, si el indicador se compara con otro periodo,
@@ -360,7 +360,7 @@ dirección); sin páginas que abrir, vuelve atrás.
 etiquetas son componentes de Blueprint (`Pages/Diagrams/EntityNodeWidget` con `BbItem`, `LinkLabelWidget` con `BbBadge`);
 `DiagramStyles` traduce cada `FieldStyle` a variables del tema y utilidades de Tailwind. Es la excepción aceptada a «solo
 Blueprint»: `App.razor` carga `_content/Z.Blazor.Diagrams/style.min.css` (la estructural; no `default.styles.css`),
-`script.min.js` y el remiendo `wwwroot/js/diagrams.js`. Ver [extensions.md](extensions.md#diagramas-diagrampaget).
+`script.min.js` y el remiendo `wwwroot/js/diagrams.js`. Ver [Diagramas, calendario, kanban y Gantt](sdk/diagrams-planning.md#diagramas-diagrampaget).
 
 ## Calendario, kanban y Gantt
 
@@ -381,7 +381,7 @@ de página, recargar, FactBoxes) y alerta de error que el diagrama, sobre `DotFo
 
 Las tarjetas y las citas son `Pages/Planning/PlanningItem` (`BbItem`, o la versión mínima dentro de una cita) con la
 franja de color de `PlanningStyles` sobre las variables del tema. Ver
-[extensions.md](extensions.md#calendario-kanban-y-gantt).
+[Diagramas, calendario, kanban y Gantt](sdk/diagrams-planning.md#calendario-kanban-y-gantt).
 
 ## Excel en las listas
 
@@ -392,7 +392,7 @@ to Excel* exporta la vista (`_view`, la última consulta del grid sin tramo) o l
 si pasa del límite, confirma y la encola a la bandeja. *Import from Excel* reutiliza `ActionFileDialog` (el `.xlsx`) y
 `ActionOptionsDialog` (tabla virtual `excel_import_options`: modo y *Validate only*); con errores, un diálogo de
 confirmación ofrece el libro con la columna *Error*, y al terminar se recarga la lista. Cada entrada solo aparece si la
-página lo permite, hay motor y el usuario tiene permiso. Ver [extensiones](extensions.md#excel-desde-las-listas).
+página lo permite, hay motor y el usuario tiene permiso. Ver [Excel y copiar empresa](sdk/excel-copy-company.md#excel-desde-las-listas).
 
 ## Informes
 
@@ -409,7 +409,7 @@ circuito (`Services/ReportLaunches`, `?records=`, hasta 1.000 filas). La bandeja
 Desde el 15/10/2026 (decisión: «normaliza las cosas de sistema… como pantallas en el buscador, no como algo especial»)
 no hay pantallas hechas a mano: extensiones, empresas, entornos, usuarios, roles, permisos, clientes de la API, trabajos
 en segundo plano y «My settings» son páginas declaradas como las de una extensión, con su lista, su ficha, sus acciones y
-`UsageCategory.Administration`. Sus tablas son virtuales o tienen origen ([extensions.md](extensions.md#tablas-virtuales-y-orígenes)):
+`UsageCategory.Administration`. Sus tablas son virtuales o tienen origen ([Tablas virtuales y de metadatos](sdk/virtual-tables.md#tablas-virtuales-y-orígenes)):
 
 | Página | Dirección | Tabla y origen | Quién la abre |
 | --- | --- | --- | --- |
@@ -422,7 +422,7 @@ en segundo plano y «My settings» son páginas declaradas como las de una exten
 | `PlatformUserList`, `PlatformRoleList`, `PlatformPermissionSetList` (Security) | `users`, `roles`, `permission-sets` | virtuales sobre Identity y OpenIddict | personal de la plataforma y propietarios de la organización del entorno |
 | `PlatformApiClientList`, `OrganizationMemberList`, `CenterUserList` (Security) | `/admin/api-clients`, `/admin/members`, `/admin/platform-users` | virtuales sobre OpenIddict, `customer_member` e Identity | `IAdminCenterAccess` (*Platform users*, solo el personal) |
 | `UserSettingsCard` (Security) | `my-settings` | virtual, la fila del usuario | cualquiera con sesión (conjunto LOGIN) |
-| `TableInformationList`, `FieldInformationList`, `PageInformationList` (Runtime) | `table-information`, `fields`, `page-information` | virtuales sobre el modelo del entorno ([metadatos](extensions.md#metadatos-e-inspección-de-página)) | conjunto `PAGE INSPECTION` o `SUPER` |
+| `TableInformationList`, `FieldInformationList`, `PageInformationList` (Runtime) | `table-information`, `fields`, `page-information` | virtuales sobre el modelo del entorno ([metadatos](sdk/virtual-tables.md#metadatos-e-inspección-de-página)) | conjunto `PAGE INSPECTION` o `SUPER` |
 | Panel de Hangfire | `/jobs` | — | `Administrator` y `Technician` |
 | `Pages/Account/LoginPage` | `/account/login` | — | Anónimo |
 
@@ -460,7 +460,7 @@ un `BbSelect` «Personalize for» (yo o un perfil). `ListView`, `CardView` y `Fa
 usuario encima): las columnas del `BbDataGrid` llevan `Visible`, `Order` y `Width`, con `Reorderable` y `Resizable`
 (`OnColumnReorder`/`OnColumnResize` guardan para el usuario); la ficha usa `VisibleGroups` (orden, plegado y campos
 visibles) y `Parts`. La visibilidad de columnas va en este panel y no en `BbDataGridColumnVisibility`, para que las
-fichas, las subpáginas y los FactBoxes se personalicen igual. Guía en [extensiones](extensions.md#personalizar-una-página).
+fichas, las subpáginas y los FactBoxes se personalicen igual. Guía en [Iconos, categorías de uso y personalización](sdk/icons-personalization.md#personalizar-una-página).
 
 ## Páginas incrustadas
 

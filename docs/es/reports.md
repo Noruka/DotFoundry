@@ -64,7 +64,7 @@ defecto) y `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoiceRe
   (`reports/sales-pipeline`); minúsculas, cifras, `-` y `_`, hasta 50 caracteres, único entre extensiones (`DF0250`, también
   en el analizador). Con categoría de uso sale en Ctrl+K como una página, en su grupo y con el icono de impresora; la
   categoría también puede ser una propia de la extensión (`[Report<FleetCategory>("nombre")]`, ver
-  [Categorías de uso propias](extensions.md#categorías-de-uso-propias)).
+  [Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso)).
   `Background = true` lo ejecuta siempre en segundo plano.
 - **`ReportDefinition<TOptions>`** o **`ReportDefinition`** (sin opciones). Las opciones son una tabla virtual sin origen,
   como las de una acción (`DF0255`): la petición pinta un editor por campo con `FieldEditor`.
@@ -175,6 +175,6 @@ navegador: `tests/e2e/reports.mjs`.
 ## Excel desde las listas
 
 Exportar una lista a Excel no necesita informe: toda lista tiene *Export to Excel* e *Import from Excel* (20/11/2026, ver
-[extensiones](extensions.md#excel-desde-las-listas)). Una exportación de más de 50.000 filas va a la misma bandeja: la
+[Excel y copiar empresa](sdk/excel-copy-company.md#excel-desde-las-listas)). Una exportación de más de 50.000 filas va a la misma bandeja: la
 fila de `report_inbox_entry` lleva `Report = "@excel"` y en `Request` la página, las columnas, los filtros, el orden y la
 búsqueda; `ReportRunner.RunEntryAsync` la genera con `ExcelListService.RenderStoredAsync`, como el usuario que la pidió.

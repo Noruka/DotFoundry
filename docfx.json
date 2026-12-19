@@ -19,7 +19,7 @@
       { "src": "docs/site", "files": ["index.md", "toc.yml", "api/**.{md,yml}"] },
       {
         "files": [
-          "docs/*.md", "docs/toc.yml", "docs/es/*.md", "docs/es/toc.yml", "docs/agents/*.md", "docs/es/agents/*.md",
+          "docs/*.md", "docs/toc.yml", "docs/sdk/*.md", "docs/es/*.md", "docs/es/toc.yml", "docs/es/sdk/*.md", "docs/agents/*.md", "docs/es/agents/*.md",
           "README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "THIRD-PARTY-NOTICES.md", "CLAUDE.md",
           "tests/e2e/README.md", "templates/DotFoundry.Extension/README.md"
         ]

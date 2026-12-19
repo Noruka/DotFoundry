@@ -64,7 +64,7 @@ layouts) and `tests/Fixtures/Northwind.Subscriptions/Reports/SubscriptionInvoice
   (`reports/sales-pipeline`); lowercase letters, digits, `-` and `_`, up to 50 characters, unique across extensions
   (`DF0250`, also in the analyzer). With a usage category it appears in Ctrl+K like a page, in its group and with the
   printer icon; the category can also be one of the extension's own (`[Report<FleetCategory>("name")]`, see
-  [Extension usage categories](extensions.md#extension-usage-categories)). `Background = true` always runs it in the background.
+  [Extension usage categories](sdk/icons-personalization.md#usage-categories)). `Background = true` always runs it in the background.
 - **`ReportDefinition<TOptions>`** or **`ReportDefinition`** (no options). The options are a virtual table without a
   source, like those of an action (`DF0255`): the request page renders an editor per field with `FieldEditor`.
 - **Dataset**: a tree of levels. `dataset.Item<T>()` opens a root level and
@@ -174,6 +174,6 @@ limit, permissions, PDF read with PdfPig, Excel with ClosedXML, JSON round trip 
 ## Excel from lists
 
 Exporting a list to Excel does not need a report: every list has *Export to Excel* and *Import from Excel* (2026-11-20, see
-[extensions](extensions.md#excel-from-lists)). An export of more than 50,000 rows goes to the same inbox: the
+[Excel and copy company](sdk/excel-copy-company.md#excel-from-lists)). An export of more than 50,000 rows goes to the same inbox: the
 `report_inbox_entry` row has `Report = "@excel"` and in `Request` the page, the columns, the filters, the sort order and the
 search; `ReportRunner.RunEntryAsync` generates it with `ExcelListService.RenderStoredAsync`, as the user who requested it.

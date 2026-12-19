@@ -8,26 +8,92 @@
       href: sdk-overview.md
     - name: Sample extensions
       href: samples.md
-- name: Build extensions
+- name: Extension project
   items:
-    - name: Extension SDK reference
-      href: extensions.md
-    - name: Controls and layouts
-      href: components.md
+    - name: Create an extension
+      href: sdk/create-extension.md
+    - name: Install and upgrade
+      href: sdk/install-upgrade.md
+- name: Data
+  items:
+    - name: Tables
+      href: sdk/tables.md
+    - name: Fields and validation
+      href: sdk/fields.md
+    - name: Extensible enums
+      href: sdk/enums.md
+    - name: Relations between tables
+      href: sdk/relations.md
+    - name: Calculated fields (FlowFields)
+      href: sdk/flowfields.md
+    - name: Computed fields
+      href: sdk/computed-fields.md
+    - name: Data access
+      href: sdk/data-access.md
+    - name: Attachments and media fields
+      href: sdk/files.md
+    - name: Change log
+      href: sdk/change-log.md
+    - name: Virtual and metadata tables
+      href: sdk/virtual-tables.md
+- name: Pages
+  items:
+    - name: 'Pages: addresses, navigation and saving'
+      href: sdk/pages.md
+    - name: 'Lists: filters, views, totals and search'
+      href: sdk/lists.md
+    - name: Parts, FactBoxes and composite pages
+      href: sdk/parts.md
+    - name: 'Dynamic pages: Visible, Editable and variables'
+      href: sdk/dynamic-pages.md
+    - name: Actions
+      href: sdk/actions.md
     - name: Dialogs and page triggers
       href: dialogs-triggers.md
+    - name: Controls and layouts
+      href: components.md
+    - name: Role Centers and widgets
+      href: sdk/role-centers.md
+    - name: Wizards and journals
+      href: sdk/wizards-journals.md
+    - name: Diagrams, calendar, kanban and Gantt
+      href: sdk/diagrams-planning.md
+    - name: Public and embedded pages
+      href: sdk/public-embedded-pages.md
+    - name: Icons, usage categories and personalization
+      href: sdk/icons-personalization.md
+- name: Logic and integration
+  items:
+    - name: Events
+      href: sdk/events.md
+    - name: Extending other extensions
+      href: sdk/table-page-extensions.md
+    - name: API pages
+      href: sdk/api-pages.md
+    - name: Services and background jobs
+      href: sdk/services-jobs.md
+    - name: Job queue
+      href: job-queue.md
+    - name: External calls and allowed .NET APIs
+      href: sdk/http-and-apis.md
+    - name: Permission sets in code
+      href: sdk/permissions.md
+- name: Queries, reports and output
+  items:
     - name: Queries
       href: queries.md
     - name: Reports
       href: reports.md
+    - name: Excel and copy company
+      href: sdk/excel-copy-company.md
     - name: Outgoing email
       href: email.md
     - name: File storage
       href: file-storage.md
-    - name: Job queue
-      href: job-queue.md
     - name: Languages and regional formats
       href: languages.md
+- name: Test, publish and debug
+  items:
     - name: Extension testing
       href: extension-testing.md
     - name: Publishing to a sandbox

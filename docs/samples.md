@@ -25,7 +25,7 @@ copy can have more than the published one shows if a test needs it, never less.
 
 ## Project structure
 
-Every sample follows the [extension project structure](extensions.md#project-structure): one object per file, a
+Every sample follows the [extension project structure](sdk/create-extension.md#project-structure): one object per file, a
 folder per object type and the type in the file name (`Tables/Account.Table.cs`, `Pages/AccountCard.Page.cs`,
 `PageExtensions/AccountCardSupport.PageExt.cs`, `Widgets/OpenTicketsCue.Widget.cs`…), all in the project's root
 namespace. Each one has its Spanish translation in `Translations/{assembly}.es.json`.
@@ -140,7 +140,7 @@ impact based on what was seen; choosing which ones to tackle is the maintainer's
    preview, PDF and Excel, background with inbox and `[PageReport]`. The CRM has *Sales Pipeline* (options,
    grouped, totals, opened from the accounts) and *Account List* (default layouts); Subscriptions prints the invoice
    from its card and its list. Still to be done with reports: the helpdesk SLA report and the projects timesheet.
-   Every sample list exports and imports Excel without declaring anything (2026-11-20, [extensions](extensions.md#excel-from-lists)).
+   Every sample list exports and imports Excel without declaring anything (2026-11-20, [Excel and copy company](sdk/excel-copy-company.md#excel-from-lists)).
 4. **Outgoing integrations and webhooks.** Outgoing calls are covered (2026-12-03): `IOutboundHttp` (any
    public host, no declaration) and the service key in a `[Secret]` field. Incoming webhooks are missing (a notification from
    Stripe or an external calendar). Inbound access for third parties (BI, another system) is already there: API pages over

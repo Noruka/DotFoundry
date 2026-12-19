@@ -25,7 +25,7 @@ prueba puede llevar más de lo que enseña la publicada si una prueba lo necesit
 
 ## Estructura del proyecto
 
-Todos los ejemplos siguen la [estructura del proyecto de extensión](extensions.md#estructura-del-proyecto): un objeto
+Todos los ejemplos siguen la [estructura del proyecto de extensión](sdk/create-extension.md#estructura-del-proyecto): un objeto
 por archivo, una carpeta por tipo de objeto y el tipo en el nombre del archivo (`Tables/Account.Table.cs`,
 `Pages/AccountCard.Page.cs`, `PageExtensions/AccountCardSupport.PageExt.cs`, `Widgets/OpenTicketsCue.Widget.cs`…), todos
 en el espacio de nombres raíz del proyecto. Cada uno trae su traducción al español en `Translations/{ensamblado}.es.json`.
@@ -140,7 +140,7 @@ impacto según lo visto; elegir cuáles se abordan es decisión del mantenedor.
    vista previa, PDF y Excel, segundo plano con bandeja y `[PageReport]`. El CRM tiene *Sales Pipeline* (opciones,
    agrupado, totales, abierto desde las cuentas) y *Account List* (diseños por defecto); Subscriptions imprime la factura
    desde su ficha y su lista. Quedan por hacer con informes el de SLA del helpdesk y el parte de horas de proyectos.
-   Toda lista de las muestras exporta e importa Excel sin declarar nada (20/11/2026, [extensiones](extensions.md#excel-desde-las-listas)).
+   Toda lista de las muestras exporta e importa Excel sin declarar nada (20/11/2026, [Excel y copiar empresa](sdk/excel-copy-company.md#excel-desde-las-listas)).
 4. **Integraciones salientes y webhooks.** Las llamadas salientes están cubiertas (03/12/2026): `IOutboundHttp` (cualquier
    host público, sin declararlo) y la clave del servicio en un campo `[Secret]`. Faltan los webhooks de entrada (un aviso de
    Stripe o de un calendario externo). La entrada para terceros (BI, otro sistema) ya está: páginas API por

@@ -124,27 +124,22 @@ public class FilterQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
     private const string Source = """
         public enum TicketState { Open, Pending, [Caption("In progress")] InProgress, Closed }
 
-        [Table("account")] public class Account : TableEntity
+        [Table("account")] public class Account : TableEntity, IComputedFields<Account>
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
             [MaxLength(50), Field("name")] public string Name { get; set; } = "";
             [Field("date_filter"), FlowFilterField] public DateOnly? DateFilter { get; set; }
 
-            [Field("open_tickets"), FlowField(FlowMethod.Count, typeof(Ticket))]
-            [FlowFilter(nameof(Ticket.AccountNo), Field = nameof(No))]
-            [FlowFilter(nameof(Ticket.State), Filter = "Open|Pending|In progress")]
-            public int OpenTickets { get; set; }
+            [Field("open_tickets"), Computed] public int OpenTickets { get; private set; }
+            [Field("overdue"), Computed] public int Overdue { get; private set; }
+            [Field("amount_in_period"), Computed] public decimal AmountInPeriod { get; private set; }
 
-            [Field("overdue"), FlowField(FlowMethod.Count, typeof(Ticket))]
-            [FlowFilter(nameof(Ticket.AccountNo), Field = nameof(No))]
-            [FlowFilter(nameof(Ticket.State), Filter = "<>Closed")]
-            [FlowFilter(nameof(Ticket.DueDate), Filter = "..t-1D")]
-            public int Overdue { get; set; }
-
-            [Field("amount_in_period"), FlowField(FlowMethod.Sum, typeof(Ticket), nameof(Ticket.Amount))]
-            [FlowFilter(nameof(Ticket.AccountNo), Field = nameof(No))]
-            [FlowFilter(nameof(Ticket.DueDate), Field = nameof(DateFilter))]
-            public decimal AmountInPeriod { get; set; }
+            public static void Computed(ComputedBuilder<Account> c)
+            {
+                c.Field(x => x.OpenTickets).Count<Ticket>((x, t) => t.AccountNo == x.No && t.State.MatchesFilter("Open|Pending|In progress"));
+                c.Field(x => x.Overdue).Count<Ticket>((x, t) => t.AccountNo == x.No && t.State != TicketState.Closed && t.DueDate.MatchesFilter("..t-1D"));
+                c.Field(x => x.AmountInPeriod).Sum<Ticket>(t => t.Amount, (x, t) => t.AccountNo == x.No && x.DateFilter.Matches(t.DueDate));
+            }
         }
 
         [Table("ticket")] public class Ticket : TableEntity
@@ -169,15 +164,15 @@ public class FilterQueryTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.Equal([dateFilter], account.FlowFilterFields);
         Assert.Equal("Open|Pending|In progress", account.Field("OpenTickets").Flow!.Filters[1].Filter);
 
-        var bad = Source.Replace("Filter = \"<>Closed\"", "Filter = \"<Closed\"");
+        var bad = Source.Replace("MatchesFilter(\"Open|Pending|In progress\")", "MatchesFilter(\"<Closed\")");
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.flt.bad", bad)));
         Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.InvalidFilter && e.Message.Contains("<Closed"));
 
-        var required = Source.Replace("public DateOnly? DateFilter", "public DateOnly DateFilter");
+        var required = Source.Replace("public DateOnly? DateFilter", "public DateOnly DateFilter").Replace("x.DateFilter.Matches(t.DueDate)", "t.AccountNo == x.No");
         error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.flt.req", required)));
         Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.InvalidFilter && e.Message.Contains("nullable"));
 
-        var both = Source.Replace("Filter = \"<>Closed\"", "Filter = \"<>Closed\", Const = 1");
+        var both = Source.Replace("MatchesFilter(\"Open|Pending|In progress\")", "MatchesFilter(x.Name)");
         error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.flt.both", both)));
         Assert.Contains(error.Errors, e => e.Code == MetadataErrorCodes.InvalidFlowField);
     }

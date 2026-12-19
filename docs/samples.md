@@ -105,7 +105,7 @@ Flows between extensions that validate phase 3:
 | Per-environment and per-company installation, upgrade with tags | the five `*Lifecycle` classes |
 | Own services (`IExtensionStartup`) and host clock (`TimeProvider`) | `IPipelineForecast`, `IWorkloadService`, `IAvailability`, `IBillingEngine` |
 | Recurring and on-demand jobs | `sla-monitor`, `mark-no-shows`, `billing-run`; in Fabrikam, `add-daily-mileage` with retries (`MaxAttempts = 3`, 5 minutes) and the declared `km` parameter ([job queue](job-queue.md), 2026-12-03) |
-| Filters: views, `[FlowFilter(Filter = …)]`, `[FlowFilterField]`, relative dates in widgets | *Open*/*Overdue* views of tasks, opportunities and tickets; `Agent.OpenTickets`; `Project.DateFilter`; "overdue" indicators with `<t` |
+| Filters: views, FlowField conditions, `[FlowFilterField]`, relative dates in widgets | *Open*/*Overdue* views of tasks, opportunities and tickets; `Agent.OpenTickets`; `Project.DateFilter`; "overdue" indicators with `<t` |
 | Permission sets in code | ten, two per app (full and read-only or front desk) |
 | Role Centers with indicators, lists, charts and links | one per profile |
 
@@ -150,7 +150,7 @@ impact based on what was seen; choosing which ones to tackle is the maintainer's
    resource ("Booking Calendar"), CRM the pipeline by stage ("Sales Pipeline") and Projects the task board ("Task
    Board", with the new `BoardOrder`) and the plan with dependencies ("Project Plan", with the new `StartDate`; version
    1.1 of the sample fills them in on upgrade). No swimlanes in the kanban yet.
-6. ~~**Richer calculated field filters.**~~ Covered (2026-10-15): `[FlowFilter(Filter = "<>Resolved&<>Closed")]`
+6. ~~**Richer calculated field filters.**~~ Covered (2026-10-15): FlowField conditions such as `t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed`
    with the full filter syntax, filters by another calculated field and `[FlowFilterField]` fields. The boolean copies
    (`is_open`, `completed`, `upcoming`, `from_completed`, `overdue`) are marked `[Obsoleted(Removed)]` and are calculated in
    memory.

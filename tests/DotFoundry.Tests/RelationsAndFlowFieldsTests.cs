@@ -18,41 +18,30 @@ namespace DotFoundry.Tests;
 public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string Customers = """
-        [Table("customer")] public class Customer : TableEntity
+        [Table("customer")] public class Customer : TableEntity, IComputedFields<Customer>
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
             [MaxLength(50), Field("name")] public string Name { get; set; } = "";
             [Field("blocked")] public bool Blocked { get; set; }
 
-            [Field("balance"), FlowField(FlowMethod.Sum, typeof(Invoice), nameof(Invoice.Amount))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            public decimal Balance { get; set; }
+            [Field("balance"), Computed] public decimal Balance { get; private set; }
+            [Field("open_balance"), Computed] public decimal OpenBalance { get; private set; }
+            [Field("invoice_count"), Computed] public int InvoiceCount { get; private set; }
+            [Field("has_open"), Computed] public bool HasOpen { get; private set; }
+            [Field("last_invoice"), Computed] public DateOnly? LastInvoice { get; private set; }
+            [Field("average_amount"), Computed] public decimal? AverageAmount { get; private set; }
+            [Field("first_invoice_no"), Computed] public string? FirstInvoiceNo { get; private set; }
 
-            [Field("open_balance"), FlowField(FlowMethod.Sum, typeof(Invoice), nameof(Invoice.Amount))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            [FlowFilter(nameof(Invoice.Open), Const = true)]
-            public decimal OpenBalance { get; set; }
-
-            [Field("invoice_count"), FlowField(FlowMethod.Count, typeof(Invoice))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            public int InvoiceCount { get; set; }
-
-            [Field("has_open"), FlowField(FlowMethod.Exist, typeof(Invoice))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            [FlowFilter(nameof(Invoice.Open), Const = true)]
-            public bool HasOpen { get; set; }
-
-            [Field("last_invoice"), FlowField(FlowMethod.Max, typeof(Invoice), nameof(Invoice.PostingDate))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            public DateOnly? LastInvoice { get; set; }
-
-            [Field("average_amount"), FlowField(FlowMethod.Average, typeof(Invoice), nameof(Invoice.Amount))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            public decimal? AverageAmount { get; set; }
-
-            [Field("first_invoice_no"), FlowField(FlowMethod.Lookup, typeof(Invoice), nameof(Invoice.No))]
-            [FlowFilter(nameof(Invoice.CustomerNo), Field = nameof(No))]
-            public string? FirstInvoiceNo { get; set; }
+            public static void Computed(ComputedBuilder<Customer> c)
+            {
+                c.Field(x => x.Balance).Sum<Invoice>(i => i.Amount, (x, i) => i.CustomerNo == x.No);
+                c.Field(x => x.OpenBalance).Sum<Invoice>(i => i.Amount, (x, i) => i.CustomerNo == x.No && i.Open);
+                c.Field(x => x.InvoiceCount).Count<Invoice>((x, i) => i.CustomerNo == x.No);
+                c.Field(x => x.HasOpen).Exist<Invoice>((x, i) => i.CustomerNo == x.No && i.Open);
+                c.Field(x => x.LastInvoice).Max<Invoice>(i => i.PostingDate, (x, i) => i.CustomerNo == x.No);
+                c.Field(x => x.AverageAmount).Average<Invoice>(i => i.Amount, (x, i) => i.CustomerNo == x.No);
+                c.Field(x => x.FirstInvoiceNo).Lookup<Invoice>(i => i.No, (x, i) => i.CustomerNo == x.No);
+            }
         }
 
         [Table("invoice")] public class Invoice : TableEntity
@@ -89,15 +78,16 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
     }
 
     [Theory]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other))] public int X { get; set; }""", "DF0013")]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other), "Missing")] public string X { get; set; } = "";""", "DF0013")]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other), OnDelete = RelationDelete.SetNull)] public string X { get; set; } = "";""", "DF0013")]
-    [InlineData("""[Field("x"), FlowField(FlowMethod.Sum, typeof(Other), "Name")] public decimal X { get; set; }""", "DF0014")]
-    [InlineData("""[Field("x"), FlowField(FlowMethod.Count, typeof(Other))] public long X { get; set; }""", "DF0014")]
-    [InlineData("""[Field("x"), FlowField(FlowMethod.Max, typeof(Other), "Amount")] public decimal X { get; set; }""", "DF0014")]
-    [InlineData("""[Field("x"), FlowField(FlowMethod.Count, typeof(Other)), FlowFilter("Missing", Const = 1)] public int X { get; set; }""", "DF0014")]
-    [InlineData("""[Field("x"), FlowField(FlowMethod.Count, typeof(Other)), FlowFilter("Amount", Field = "No")] public int X { get; set; }""", "DF0014")]
-    public void Rejects_wrong_declarations(string field, string code)
+    [InlineData("""[Field("x"), TableRelation(typeof(Other))] public int X { get; set; }""", "", "DF0013")]
+    [InlineData("""[Field("x"), TableRelation(typeof(Other), "Missing")] public string X { get; set; } = "";""", "", "DF0013")]
+    [InlineData("""[Field("x"), TableRelation(typeof(Other), OnDelete = RelationDelete.SetNull)] public string X { get; set; } = "";""", "", "DF0013")]
+    [InlineData("""[Field("x"), Computed] public int X { get; private set; }""", "c.Field(x => x.X).Sum<Other>(o => o.No.Length);", "DF0014")]
+    [InlineData("""[Field("x"), Computed] public long X { get; private set; }""", "c.Field(x => x.X).Count<Other>();", "DF0014")]
+    [InlineData("""[Field("x"), Computed] public decimal X { get; private set; }""", "c.Field(x => x.X).Max<Other>(o => o.Amount);", "DF0014")]
+    [InlineData("""[Field("x"), Computed] public int X { get; private set; }""", "c.Field(x => x.X).Count<Other>((x, o) => o.Name.ToUpper() == \"A\");", "DF0014")]
+    [InlineData("""[Field("x"), Computed] public int X { get; private set; }""", "c.Field(x => x.X).Count<Other>((x, o) => o.No != x.No);", "DF0014")]
+    [InlineData("""[Field("x"), Computed] public int X { get; private set; }""", "c.Field(x => x.X).Count<Other>((x, o) => o.Amount > 0 || o.Name == \"A\");", "DF0014")]
+    public void Rejects_wrong_declarations(string field, string computed, string code)
     {
         var source = $$"""
             [Table("other")] public class Other : TableEntity
@@ -106,10 +96,11 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
                 [MaxLength(50), Field("name")] public string Name { get; set; } = "";
                 [Field("amount")] public decimal Amount { get; set; }
             }
-            [Table("main")] public class Main : TableEntity
+            [Table("main")] public class Main : TableEntity, IComputedFields<Main>
             {
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
                 {{field}}
+                public static void Computed(ComputedBuilder<Main> c) { {{computed}} }
             }
             """;
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("acme.bad", source)));

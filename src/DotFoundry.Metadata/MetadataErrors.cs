@@ -116,7 +116,7 @@ public static class MetadataErrorCodes
     /// <summary>A <c>[NumberSeries]</c> outside a text key field, or pointing to something that is not a text field of a setup table.</summary>
     public const string InvalidNumberSeries = "DF0081";
     /// <summary>
-    /// A filter whose syntax cannot be parsed for its field (<c>[FlowFilter(Filter = …)]</c>, a widget, a diagram or a list
+    /// A filter whose syntax cannot be parsed for its field (<c>MatchesFilter(…)</c> in a FlowField, a widget, a diagram or a list
     /// view), or a FlowFilter field that is declared incorrectly or placed as a list column or card field.
     /// </summary>
     public const string InvalidFilter = "DF0082";
@@ -303,7 +303,7 @@ public static class MetadataErrorCodes
     // Computed fields: DF0150–DF0159.
     /// <summary>A <c>[Computed]</c> without a definition in <c>IComputedFields&lt;T&gt;.Computed</c>, a definition for a property without <c>[Computed]</c>, or the method fails.</summary>
     public const string MissingComputedDefinition = "DF0150";
-    /// <summary>A computed field defined twice, or <c>[Computed]</c> combined with <c>[FlowField]</c>, <c>[FlowFilterField]</c>, <c>[Key]</c> or <c>[TableRelation]</c>.</summary>
+    /// <summary>A computed field defined twice, or <c>[Computed]</c> combined with <c>[FlowFilterField]</c>, <c>[Key]</c> or <c>[TableRelation]</c>.</summary>
     public const string InvalidComputedField = "DF0151";
     /// <summary>A computed field's <c>Sql</c> expression cannot be translated to SQL (checked by package validation).</summary>
     public const string UntranslatableComputed = "DF0152";

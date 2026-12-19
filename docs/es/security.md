@@ -186,7 +186,7 @@ existe o no puede iniciar sesión, la ejecución falla y hay que volver a ponerl
 
 ### Campos calculados, relaciones, subpáginas y widgets
 
-- Un campo calculado (`[FlowField]`) exige **leer la tabla origen**: sin ese permiso `TableService` lo deja sin calcular (su valor por defecto) y rechaza ordenar o filtrar por él con `PermissionDeniedException` (`TableService.CanCalculate`).
+- Un FlowField exige **leer la tabla origen**: sin ese permiso `TableService` lo deja sin calcular (su valor por defecto) y rechaza ordenar o filtrar por él con `PermissionDeniedException` (`TableService.CanCalculate`).
 - Una relación (`[TableRelation]`) exige leer la tabla relacionada para ofrecer el desplegable: sin ese permiso la ficha edita el campo como texto y la clave foránea comprueba el valor al guardar (`TableService.CanLookup`).
 - Una subpágina (`Part<T>()`, `FactBox<T>()`) se pinta solo si quien actúa puede ejecutar su página y leer su tabla (`PageParts.Allowed`); «New» en una subpágina pide insertar y «Delete» borrar, como en cualquier lista.
 - Un widget del Role Center se pinta y se ofrece en «Add widget» solo si se puede leer su tabla (`WidgetDataService.CanShow`); sus datos pasan por las mismas comprobaciones que `TableService`; pulsar un widget solo abre páginas que se pueden ejecutar y un enlace a una página sin permiso de ejecución no aparece (`WidgetNavigation`, `LinksWidgetView`).

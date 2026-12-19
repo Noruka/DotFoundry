@@ -21,7 +21,7 @@ Orden de compilación (importa, porque una extensión puede apuntar a objetos de
    `acme_customers`).
 2. Las tablas y sus campos (`TableMetadata`, `FieldMetadata`), con sus nombres físicos validados (`Identifiers`).
 3. Las extensiones de tabla, cuando ya existen todas las tablas.
-4. Las relaciones (`[TableRelation]` e `ITableRelations<T>`, con las ramas que añaden las extensiones de tabla) y los campos calculados (`[FlowField]`), en una segunda pasada.
+4. Las relaciones (`[TableRelation]` e `ITableRelations<T>`, con las ramas que añaden las extensiones de tabla) y los FlowFields de `IComputedFields<T>`, en una segunda pasada.
 5. Las páginas (`PageMetadata`), widgets y Role Centers.
 6. Las acciones (`[PageAction]`) y las extensiones de página (`[ExtendsPage]`, `PageExtension<T>`), al final.
 7. Suscriptores de eventos, pasos de ciclo de vida, jobs, conjuntos de permisos y servicios (`IExtensionStartup`).

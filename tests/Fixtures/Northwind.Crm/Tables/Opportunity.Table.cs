@@ -9,7 +9,7 @@ namespace Northwind.Crm;
 /// <see cref="OnValidate"/>; winning or losing closes it (page actions and the <see cref="OpportunityWon"/> integration event).
 /// </summary>
 [Table("opportunity"), Caption("Opportunity")]
-public class Opportunity : TableEntity, ITableRelations<Opportunity>
+public class Opportunity : TableEntity, ITableRelations<Opportunity>, IComputedFields<Opportunity>
 {
     // Only contacts of the opportunity's account: the dropdown filters them and saving another one fails.
     public static void Relations(RelationBuilder<Opportunity> r)
@@ -67,13 +67,11 @@ public class Opportunity : TableEntity, ITableRelations<Opportunity>
 
     [MaxLength(100)]
     [Field("account_name"), Caption("Account Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Account.Name))]
-    [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
+    [Computed]
     public string? AccountName { get; set; }
 
     [Field("activity_count"), Caption("Activities")]
-    [FlowField(FlowMethod.Count, typeof(Activity))]
-    [FlowFilter(nameof(Activity.OpportunityNo), Field = nameof(No))]
+    [Computed]
     public int ActivityCount { get; set; }
 
     /// <summary>Default probability for each stage.</summary>
@@ -121,5 +119,11 @@ public class Opportunity : TableEntity, ITableRelations<Opportunity>
                 break;
         }
         Recalculate();
+    }
+
+    public static void Computed(ComputedBuilder<Opportunity> c)
+    {
+        c.Field(x => x.AccountName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.AccountNo);
+        c.Field(x => x.ActivityCount).Count<Activity>((x, a) => a.OpportunityNo == x.No);
     }
 }

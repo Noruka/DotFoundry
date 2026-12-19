@@ -123,9 +123,8 @@ public class Equipment : TableEntity
 [TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
 public string EquipmentNo { get; set; } = string.Empty;
 
-[FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
-[FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
-public decimal Revenue { get; set; }
+[Computed]
+public decimal Revenue { get; private set; }             // con IComputedFields<T>: c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No)
 
 [Computed, Caption("Available Credit")]
 public decimal AvailableCredit { get; private set; }     // con IComputedFields<T>: c.Field(x => x.AvailableCredit).Sql(x => x.CreditLimit - x.Balance)
@@ -135,7 +134,7 @@ public decimal AvailableCredit { get; private set; }     // con IComputedFields<
   `ITableRelations<T>` declara relaciones filtradas o condicionales con expresiones tipadas; renombrar una clave actualiza
   las filas que apuntan a ella
   ([Relaciones entre tablas](extensions.md#relaciones-entre-tablas)).
-- `[FlowField]` (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup`) se calcula en SQL en la misma consulta que lee
+- Los FlowFields (`Sum`, `Count`, `Average`, `Min`, `Max`, `Exist`, `Lookup` en `IComputedFields<T>`) se calculan en SQL en la misma consulta que lee
   las filas ([Campos calculados](extensions.md#campos-calculados)).
 - Los campos `[Computed]` son expresiones de C# traducidas a SQL o valores calculados en memoria, síncronos o asíncronos
   ([Campos computed](extensions.md#campos-computed)).

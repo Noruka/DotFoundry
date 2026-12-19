@@ -37,7 +37,6 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     public const string DecimalPlacesAttributeName = "DotFoundry.Tables.DecimalPlacesAttribute";
     public const string ReportBaseName = "DotFoundry.Reports.ReportBase";
     public const string ReportAttributeName = "DotFoundry.Reports.ReportAttribute";
-    private const string FlowFieldAttributeName = "DotFoundry.Tables.FlowFieldAttribute";
     private const string FlowFilterFieldAttributeName = "DotFoundry.Tables.FlowFilterFieldAttribute";
     private const string ComputedAttributeName = "DotFoundry.Tables.ComputedAttribute";
     public const string NoChangeLogAttributeName = "DotFoundry.Tables.NoChangeLogAttribute";
@@ -96,7 +95,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
 
     public static readonly DiagnosticDescriptor InvalidNoChangeLog = new(
         "DF0281", "[NoChangeLog] where it does nothing", "'{0}' has [NoChangeLog] but {1}; only stored tables and fields are in the change log", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
-        description: "The change log is always on for every stored table and field. [NoChangeLog] leaves one out; on a virtual table, a calculated field (FlowField) or a FlowFilter there is nothing to leave out.");
+        description: "The change log is always on for every stored table and field. [NoChangeLog] leaves one out; on a virtual table, a computed field or a FlowFilter there is nothing to leave out.");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(InvalidName, ExtensionFieldClash, InvalidAutoIncrement, InvalidDelayedInsert, InvalidSetupTable, InvalidNumberSeries,
         InvalidMaxLength, InvalidValueLimit, InvalidDecimalPlaces, InvalidFieldRule, InvalidReport, InvalidExcelPage, InvalidCopyWithCompany, InvalidNoChangeLog);
@@ -256,7 +255,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     {
         var attribute = Find(context, attributes, NoChangeLogAttributeName);
         if (attribute is null) return;
-        if (Find(context, attributes, FlowFieldAttributeName) is not null || Find(context, attributes, FlowFilterFieldAttributeName) is not null
+        if (Find(context, attributes, FlowFilterFieldAttributeName) is not null
             || Find(context, attributes, ComputedAttributeName) is not null)
             Report(context, InvalidNoChangeLog, attribute, member, member.Name, "the field is not stored");
     }
@@ -270,7 +269,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         var isFraction = type.SpecialType is SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single;
         var typeName = type.ToDisplayString();
         var isDate = type.SpecialType == SpecialType.System_DateTime || typeName is "System.DateTimeOffset" or "System.DateOnly" or "System.TimeOnly";
-        var calculated = Find(context, attributes, FlowFieldAttributeName) is not null || Find(context, attributes, FlowFilterFieldAttributeName) is not null
+        var calculated = Find(context, attributes, FlowFilterFieldAttributeName) is not null
             || Find(context, attributes, ComputedAttributeName) is not null;
 
         if (Find(context, attributes, MaxLengthAttributeName) is { } maxLength

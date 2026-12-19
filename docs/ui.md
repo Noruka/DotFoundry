@@ -185,9 +185,9 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   (`ListFilter.Search`), so the count, "Filtered", "select all", delete, actions, Excel and totals
   respect it. It does not go in the address (accepted answer of the plan): `ListStates.KeepSearch` remembers it when coming back
   from a card in the same circuit. `list.Searchable(false)` removes the magnifying glass.
-- **Drill-down links** (item 4.2): the value of a calculated field (`[FlowField]`) is a `Link` button
+- **Drill-down links** (item 4.2): the value of a FlowField is a `Link` button
   (`Pages/DrillDownValue`, `data-drill-down`) in cells, the FastTab header, FactBoxes and the read-only
-  card; clicking it opens the list of the source table filtered by the `[FlowFilter]` values of that row
+  card; clicking it opens the list of the source table filtered by the parts of its condition for that row
   (`FlowFields.DrillDownFilters`, `Services/DrillDowns`, `PageNavigation.OpenList`), with the filters in the address. The
   list is `[Table(DrillDownPage = …)]` or the first list of the table; without permission to open it or read the table, the value
   is rendered without a link.

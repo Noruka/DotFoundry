@@ -6,7 +6,7 @@ namespace Northwind.Subscriptions;
 
 /// <summary>A subscription invoice for one period, created by the billing job.</summary>
 [Table("subscription_invoice"), Caption("Subscription Invoice")]
-public class SubscriptionInvoice : TableEntity
+public class SubscriptionInvoice : TableEntity, IComputedFields<SubscriptionInvoice>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -50,12 +50,16 @@ public class SubscriptionInvoice : TableEntity
 
     [MaxLength(100)]
     [Field("account_name"), Caption("Account Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Account.Name))]
-    [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
+    [Computed]
     public string? AccountName { get; set; }
 
     public override void OnModify()
     {
         if (Status == InvoiceStatus.Paid) PaidOn ??= DateOnly.FromDateTime(DateTime.UtcNow);
+    }
+
+    public static void Computed(ComputedBuilder<SubscriptionInvoice> c)
+    {
+        c.Field(x => x.AccountName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.AccountNo);
     }
 }

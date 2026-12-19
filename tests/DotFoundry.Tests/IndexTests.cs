@@ -45,13 +45,14 @@ public class IndexTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     public void Wrong_indexes_are_DF0110(string attribute, string message)
     {
         var assembly = DynamicAssembly.Compile("t.ix2", $$"""
-            [Table("line")] public class Line : TableEntity { [Key, Field("no")] public int No { get; set; } [FlowField(FlowMethod.Count, typeof(Order))] public int Total { get; set; } }
+            [Table("line")] public class Line : TableEntity, IComputedFields<Line> { [Key, Field("no")] public int No { get; set; } [Computed] public int Total { get; private set; } public static void Computed(ComputedBuilder<Line> c) => c.Field(x => x.Total).Count<Order>(); }
             {{attribute}}
-            [Table("order")] public class Order : TableEntity
+            [Table("order")] public class Order : TableEntity, IComputedFields<Order>
             {
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
                 [MaxLength(20), Field("kind")] public string Kind { get; set; } = "";
-                [FlowField(FlowMethod.Count, typeof(Line))] public int Total { get; set; }
+                [Computed] public int Total { get; private set; }
+                public static void Computed(ComputedBuilder<Order> c) => c.Field(x => x.Total).Count<Line>();
             }
             """);
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.First(e => e.Code == MetadataErrorCodes.InvalidIndex);

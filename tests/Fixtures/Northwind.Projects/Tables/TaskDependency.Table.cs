@@ -6,7 +6,7 @@ namespace Northwind.Projects;
 
 /// <summary>A dependency between two tasks: the diagram's link table.</summary>
 [Table("task_dependency"), Caption("Task Dependency")]
-public class TaskDependency : TableEntity
+public class TaskDependency : TableEntity, IComputedFields<TaskDependency>
 {
     [Key, AutoIncrement]
     [Field("entry_no"), Caption("Entry No.")]
@@ -25,8 +25,7 @@ public class TaskDependency : TableEntity
 
     /// <summary>State of the source task: the target's "Blocked By" counts dependencies whose source is not done.</summary>
     [Field("from_state"), Caption("From State")]
-    [FlowField(FlowMethod.Lookup, typeof(ProjectTask), nameof(ProjectTask.State))]
-    [FlowFilter(nameof(ProjectTask.No), Field = nameof(FromTaskNo))]
+    [Computed]
     public TaskState? FromState { get; set; }
 
     [Field("from_completed"), Obsoleted(ObsoleteState.Removed, "Replaced by the calculated FromState.")]
@@ -36,5 +35,10 @@ public class TaskDependency : TableEntity
     {
         if (FromTaskNo == ToTaskNo)
             throw new PlatformException(T("A task cannot depend on itself."));
+    }
+
+    public static void Computed(ComputedBuilder<TaskDependency> c)
+    {
+        c.Field(x => x.FromState).Lookup<ProjectTask>(p => p.State, (x, p) => p.No == x.FromTaskNo);
     }
 }

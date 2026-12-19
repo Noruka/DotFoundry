@@ -10,7 +10,7 @@ namespace Northwind.Helpdesk;
 /// subscriber that reads other tables); the SLA job flags overdue tickets.
 /// </summary>
 [Table("ticket"), Caption("Ticket")]
-public class Ticket : TableEntity
+public class Ticket : TableEntity, IComputedFields<Ticket>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -86,26 +86,22 @@ public class Ticket : TableEntity
 
     [MaxLength(100)]
     [Field("account_name"), Caption("Account Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Account.Name))]
-    [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
+    [Computed]
     public string? AccountName { get; set; }
 
     [MaxLength(80)]
     [Field("agent_name"), Caption("Agent Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.Name))]
-    [FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
+    [Computed]
     public string? AgentName { get; set; }
 
     /// <summary>The assigned agent's user; the "%me" filter (my tickets) uses it.</summary>
     [UserCode, MaxLength(50)]
     [Field("agent_user"), Caption("Agent User")]
-    [FlowField(FlowMethod.Lookup, typeof(Agent), nameof(Agent.UserCode))]
-    [FlowFilter(nameof(Agent.Code), Field = nameof(AgentCode))]
+    [Computed]
     public string? AgentUser { get; set; }
 
     [Field("message_count"), Caption("Messages")]
-    [FlowField(FlowMethod.Count, typeof(TicketMessage))]
-    [FlowFilter(nameof(TicketMessage.TicketNo), Field = nameof(No))]
+    [Computed]
     public int MessageCount { get; set; }
 
     /// <summary>Changes the status and keeps the resolution date consistent.</summary>
@@ -134,5 +130,13 @@ public class Ticket : TableEntity
             case nameof(Satisfaction) when Satisfaction > 0 && IsOpen:
                 throw new FieldValidationException(nameof(Satisfaction), T("Only resolved tickets are rated."));
         }
+    }
+
+    public static void Computed(ComputedBuilder<Ticket> c)
+    {
+        c.Field(x => x.AccountName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.AccountNo);
+        c.Field(x => x.AgentName).Lookup<Agent>(a => a.Name, (x, a) => a.Code == x.AgentCode);
+        c.Field(x => x.AgentUser).Lookup<Agent>(a => a.UserCode, (x, a) => a.Code == x.AgentCode);
+        c.Field(x => x.MessageCount).Count<TicketMessage>((x, t) => t.TicketNo == x.No);
     }
 }

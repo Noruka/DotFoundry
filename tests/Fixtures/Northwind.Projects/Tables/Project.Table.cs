@@ -6,7 +6,7 @@ namespace Northwind.Projects;
 
 /// <summary>A project. Progress and hours are FlowFields over its tasks and timesheets.</summary>
 [Table("project"), Caption("Project")]
-public class Project : TableEntity
+public class Project : TableEntity, IComputedFields<Project>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -47,19 +47,15 @@ public class Project : TableEntity
     public string? Description { get; set; }
 
     [Field("task_count"), Caption("Tasks")]
-    [FlowField(FlowMethod.Count, typeof(ProjectTask))]
-    [FlowFilter(nameof(ProjectTask.ProjectCode), Field = nameof(Code))]
+    [Computed]
     public int TaskCount { get; set; }
 
     [Field("open_tasks"), Caption("Open Tasks")]
-    [FlowField(FlowMethod.Count, typeof(ProjectTask))]
-    [FlowFilter(nameof(ProjectTask.ProjectCode), Field = nameof(Code))]
-    [FlowFilter(nameof(ProjectTask.State), Filter = "<>Done")]
+    [Computed]
     public int OpenTasks { get; set; }
 
     [Field("progress"), Caption("Progress %")]
-    [FlowField(FlowMethod.Average, typeof(ProjectTask), nameof(ProjectTask.PercentComplete))]
-    [FlowFilter(nameof(ProjectTask.ProjectCode), Field = nameof(Code))]
+    [Computed]
     public double? Progress { get; set; }
 
     /// <summary>"Filter totals by" on the project list: hours are summed only within that period (<c>-CM..CM</c>, <c>t-1W..t</c>).</summary>
@@ -67,22 +63,15 @@ public class Project : TableEntity
     public DateOnly? DateFilter { get; set; }
 
     [Field("hours_logged"), Caption("Hours Logged")]
-    [FlowField(FlowMethod.Sum, typeof(TimeEntry), nameof(TimeEntry.Hours))]
-    [FlowFilter(nameof(TimeEntry.ProjectCode), Field = nameof(Code))]
-    [FlowFilter(nameof(TimeEntry.Date), Field = nameof(DateFilter))]
+    [Computed]
     public decimal HoursLogged { get; set; }
 
     [Field("billable_hours"), Caption("Billable Hours")]
-    [FlowField(FlowMethod.Sum, typeof(TimeEntry), nameof(TimeEntry.Hours))]
-    [FlowFilter(nameof(TimeEntry.ProjectCode), Field = nameof(Code))]
-    [FlowFilter(nameof(TimeEntry.Billable), Const = true)]
-    [FlowFilter(nameof(TimeEntry.Date), Field = nameof(DateFilter))]
+    [Computed]
     public decimal BillableHours { get; set; }
 
     [Field("next_due"), Caption("Next Due")]
-    [FlowField(FlowMethod.Min, typeof(ProjectTask), nameof(ProjectTask.DueDate))]
-    [FlowFilter(nameof(ProjectTask.ProjectCode), Field = nameof(Code))]
-    [FlowFilter(nameof(ProjectTask.State), Filter = "<>Done")]
+    [Computed]
     public DateOnly? NextDue { get; set; }
 
     public override void OnInsert()
@@ -97,5 +86,15 @@ public class Project : TableEntity
             throw new FieldValidationException(fieldName, T("The project cannot end before it starts."));
         if (fieldName == nameof(BudgetHours) && BudgetHours < 0)
             throw new FieldValidationException(nameof(BudgetHours), T("The budget cannot be negative."));
+    }
+
+    public static void Computed(ComputedBuilder<Project> c)
+    {
+        c.Field(x => x.TaskCount).Count<ProjectTask>((x, p) => p.ProjectCode == x.Code);
+        c.Field(x => x.OpenTasks).Count<ProjectTask>((x, p) => p.ProjectCode == x.Code && p.State != TaskState.Done);
+        c.Field(x => x.Progress).Average<ProjectTask>(p => p.PercentComplete, (x, p) => p.ProjectCode == x.Code);
+        c.Field(x => x.HoursLogged).Sum<TimeEntry>(t => t.Hours, (x, t) => t.ProjectCode == x.Code && x.DateFilter.Matches(t.Date));
+        c.Field(x => x.BillableHours).Sum<TimeEntry>(t => t.Hours, (x, t) => t.ProjectCode == x.Code && t.Billable && x.DateFilter.Matches(t.Date));
+        c.Field(x => x.NextDue).Min<ProjectTask>(p => p.DueDate, (x, p) => p.ProjectCode == x.Code && p.State != TaskState.Done);
     }
 }

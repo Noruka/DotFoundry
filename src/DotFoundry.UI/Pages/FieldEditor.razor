@@ -16,7 +16,7 @@
     option name as text and Parse converts it to the field type (e.g. an enum); assigning the raw text breaks the circuit.
     A field with [TableRelation] is edited with a Blueprint Combobox that searches the related table on the server
     (batches of 50, infinite scroll), or as text if the current user cannot read that table; a calculated field
-    ([FlowField]) is always read-only.
+    (a FlowField or a computed field) is always read-only.
 *@
 <BbField IsInvalid="@(Error is not null)" Class="@Class">
     @* Compact (a cell of a list in edit mode): the label is for screen readers only. *@

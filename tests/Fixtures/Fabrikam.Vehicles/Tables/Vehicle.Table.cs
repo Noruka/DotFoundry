@@ -7,7 +7,7 @@ namespace Fabrikam.Vehicles;
 
 /// <summary>A fleet vehicle: the test extension's table.</summary>
 [Table("vehicle"), Caption("Vehicle")]
-public class Vehicle : TableEntity
+public class Vehicle : TableEntity, IComputedFields<Vehicle>
 {
     [Key, MaxLength(10)]
     [Field("plate"), Caption("Plate")]
@@ -38,8 +38,7 @@ public class Vehicle : TableEntity
 
     [MaxLength(100)]
     [Field("customer_name"), Caption("Customer")]
-    [FlowField(FlowMethod.Lookup, typeof(Customer), nameof(Customer.Name))]
-    [FlowFilter(nameof(Customer.No), Field = nameof(CustomerNo))]
+    [Computed]
     public string? CustomerName { get; set; }
 
     public override void OnInsert() => TestField(Plate);
@@ -48,5 +47,10 @@ public class Vehicle : TableEntity
     {
         if (fieldName == nameof(Seats) && Seats is < 1 or > 9)
             throw new FieldValidationException(nameof(Seats), T("A vehicle has between 1 and 9 seats."));
+    }
+
+    public static void Computed(ComputedBuilder<Vehicle> c)
+    {
+        c.Field(x => x.CustomerName).Lookup<Customer>(cu => cu.Name, (x, cu) => cu.No == x.CustomerNo);
     }
 }

@@ -97,24 +97,19 @@ public class Customer : TableEntity, IComputedFields<Customer>
     // FlowFields: there is no column; each one is a subquery over the customer's invoices that travels in the same
     // query that loads the rows of the list or the card.
     [Field("balance"), Caption("Balance")]
-    [FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]
-    [FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
+    [Computed]
     public decimal Balance { get; set; }
 
     [Field("open_amount"), Caption("Open Amount")]
-    [FlowField(FlowMethod.Sum, typeof(SalesInvoice), nameof(SalesInvoice.Amount))]
-    [FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
-    [FlowFilter(nameof(SalesInvoice.Open), Const = true)]
+    [Computed]
     public decimal OpenAmount { get; set; }
 
     [Field("invoice_count"), Caption("Invoices")]
-    [FlowField(FlowMethod.Count, typeof(SalesInvoice))]
-    [FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
+    [Computed]
     public int InvoiceCount { get; set; }
 
     [Field("last_invoice_date"), Caption("Last Invoice")]
-    [FlowField(FlowMethod.Max, typeof(SalesInvoice), nameof(SalesInvoice.PostingDate))]
-    [FlowFilter(nameof(SalesInvoice.CustomerNo), Field = nameof(No))]
+    [Computed]
     public DateOnly? LastInvoiceDate { get; set; }
 
     // Computed fields: no column, with their calculation in Computed. The Sql one goes in the same query and can be
@@ -128,6 +123,10 @@ public class Customer : TableEntity, IComputedFields<Customer>
 
     public static void Computed(ComputedBuilder<Customer> c)
     {
+        c.Field(x => x.Balance).Sum<SalesInvoice>(s => s.Amount, (x, s) => s.CustomerNo == x.No);
+        c.Field(x => x.OpenAmount).Sum<SalesInvoice>(s => s.Amount, (x, s) => s.CustomerNo == x.No && s.Open);
+        c.Field(x => x.InvoiceCount).Count<SalesInvoice>((x, s) => s.CustomerNo == x.No);
+        c.Field(x => x.LastInvoiceDate).Max<SalesInvoice>(s => s.PostingDate, (x, s) => s.CustomerNo == x.No);
         c.Field(x => x.AvailableCredit).Sql(x => x.CreditLimit - x.Balance);
         c.Field(x => x.CreditUsedPct).Value(x => x.CreditLimit == 0 ? 0 : Math.Round(x.Balance / x.CreditLimit * 100, 1));
     }

@@ -108,12 +108,16 @@ public static partial class MetadataCompiler
 
         // Relations and calculated fields are resolved once all tables exist, because they can point to
         // a table of another extension (one this one depends on).
+        var computedDefinitions = tables.ToDictionary(t => t, t => ComputedDefinitions(t, errors));
         ResolveAllRelations(tables, tablesByType, errors, warnings);
+        foreach (var table in tables)
+            ResolveFlows(table, computedDefinitions[table], tablesByType, errors);
+        CheckFlowSources(tables, errors);
         foreach (var table in tables)
             ResolveNumberSeries(table, tablesByType, errors);
         // Computed fields, once the FlowFields a Sql expression can use are known.
         foreach (var table in tables)
-            ResolveComputed(table, errors);
+            ResolveComputed(table, computedDefinitions[table], errors);
         // A FlowField sums or filters in SQL: it cannot rely on a computed field that only exists in memory.
         foreach (var field in tables.SelectMany(t => t.Fields).Where(f => f.Flow is not null))
         {
@@ -533,7 +537,7 @@ public static partial class MetadataCompiler
             var flowFilter = property.GetCustomAttribute<FlowFilterFieldAttribute>() is not null;
             if (flowFilter)
             {
-                if (isKey || property.GetCustomAttribute<FlowFieldAttribute>() is not null || property.IsDefined(typeof(TableRelationAttribute)))
+                if (isKey || property.IsDefined(typeof(TableRelationAttribute)))
                     errors.Add(new(MetadataErrorCodes.InvalidFilter, $"FlowFilter field '{type.Name}.{property.Name}' cannot be a key, a calculated field or a relation.", $"{type.FullName}.{property.Name}"));
                 else if (clrType.IsValueType && Nullable.GetUnderlyingType(clrType) is null)
                     errors.Add(new(MetadataErrorCodes.InvalidFilter, $"FlowFilter field '{type.Name}.{property.Name}' must be nullable ({TypeName(clrType)}?): it has no value of its own.", $"{type.FullName}.{property.Name}"));
@@ -541,14 +545,14 @@ public static partial class MetadataCompiler
             }
             if (computed)
             {
-                if (isKey || flowFilter || property.GetCustomAttribute<FlowFieldAttribute>() is not null || property.IsDefined(typeof(TableRelationAttribute)))
+                if (isKey || flowFilter || property.IsDefined(typeof(TableRelationAttribute)))
                     errors.Add(new(MetadataErrorCodes.InvalidComputedField,
-                        $"Field '{type.Name}.{property.Name}' has [Computed]; a computed field cannot be a key, a FlowField, a FlowFilter or a relation.",
+                        $"Field '{type.Name}.{property.Name}' has [Computed]; a computed field cannot be a key, a FlowFilter or a relation.",
                         $"{type.FullName}.{property.Name}"));
                 isRequired = false;
             }
             var media = property.GetCustomAttribute<MediaAttribute>() is not null;
-            if (media && (clrType != typeof(Guid?) || isKey || flowFilter || property.GetCustomAttribute<FlowFieldAttribute>() is not null || property.IsDefined(typeof(TableRelationAttribute))))
+            if (media && (clrType != typeof(Guid?) || isKey || flowFilter || property.IsDefined(typeof(TableRelationAttribute))))
                 errors.Add(new(MetadataErrorCodes.InvalidMedia,
                     $"Field '{type.Name}.{property.Name}' has [Media], which is only allowed on a Guid? field that is not a key, a calculated field, a FlowFilter or a relation.",
                     $"{type.FullName}.{property.Name}"));
@@ -563,14 +567,14 @@ public static partial class MetadataCompiler
                     $"{type.FullName}.{property.Name}"));
             // A JSON document is not a value compared as a whole: not a key, relation or calculated field (DF0113).
             if (underlying == typeof(System.Text.Json.JsonDocument)
-                && (isKey || flowFilter || property.GetCustomAttribute<FlowFieldAttribute>() is not null || property.IsDefined(typeof(TableRelationAttribute))
+                && (isKey || flowFilter || property.IsDefined(typeof(TableRelationAttribute))
                     || property.GetCustomAttribute<UniqueAttribute>() is not null))
                 errors.Add(new(MetadataErrorCodes.InvalidJsonField,
                     $"Field '{type.Name}.{property.Name}' is a JSON document (jsonb); it cannot be a key, a relation, a calculated field, a FlowFilter or unique. Filter by its keys instead ({property.Name}/key).",
                     $"{type.FullName}.{property.Name}"));
-            var rules = CompileRules(type, property, underlying, flowFilter || computed || property.GetCustomAttribute<FlowFieldAttribute>() is not null, errors);
+            var rules = CompileRules(type, property, underlying, flowFilter || computed, errors);
             var noChangeLog = property.GetCustomAttribute<NoChangeLogAttribute>() is not null;
-            if (noChangeLog && (flowFilter || computed || property.GetCustomAttribute<FlowFieldAttribute>() is not null))
+            if (noChangeLog && (flowFilter || computed))
                 errors.Add(new(MetadataErrorCodes.InvalidNoChangeLog,
                     $"Field '{type.Name}.{property.Name}' has [NoChangeLog] but is not stored (a calculated field or a FlowFilter); only columns are in the change log.",
                     $"{type.FullName}.{property.Name}"));
@@ -760,8 +764,7 @@ public static partial class MetadataCompiler
             foreach (var name in names)
             {
                 var field = fields.FirstOrDefault(f => f.Property.Name == name);
-                // FlowFields are compiled after the indexes, so they are recognised by their attribute here.
-                if (field is null || !field.IsStored || field.Property.IsDefined(typeof(FlowFieldAttribute)) || field.IsSystem && name != nameof(TableEntity.SystemId))
+                if (field is null || !field.IsStored || field.IsSystem && name != nameof(TableEntity.SystemId))
                     errors.Add(new(MetadataErrorCodes.InvalidIndex, $"Index on '{type.Name}' names '{name}', which is not a stored field of the table.", where));
                 else if (field.IsJson)
                     errors.Add(new(MetadataErrorCodes.InvalidJsonField, $"Index on '{type.Name}' names the JSON field '{name}'; a secondary key cannot include a JSON document.", where));
@@ -828,43 +831,19 @@ public static partial class MetadataCompiler
     /// The table's computed fields: runs its <c>IComputedFields&lt;T&gt;.Computed</c>, matches each definition
     /// with its <c>[Computed]</c> field and checks the <c>Sql</c> expressions (which fields they use and that they form no cycle).
     /// </summary>
-    private static void ResolveComputed(TableMetadata table, List<MetadataError> errors)
+    private static void ResolveComputed(TableMetadata table, List<ComputedDefinition>? definitions, List<MetadataError> errors)
     {
         var type = table.ClrType;
         var computed = table.Fields.Where(f => f.IsComputed).ToList();
-        var contract = type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IComputedFields<>));
-        if (contract is null)
+        if (definitions is null)
         {
-            foreach (var field in computed)
-                errors.Add(new(MetadataErrorCodes.MissingComputedDefinition,
-                    $"Field '{type.Name}.{field.Property.Name}' has [Computed] but {type.Name} does not implement IComputedFields<{type.Name}> to define how it is calculated.",
-                    $"{type.FullName}.{field.Property.Name}"));
+            if (!type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IComputedFields<>)))
+                foreach (var field in computed)
+                    errors.Add(new(MetadataErrorCodes.MissingComputedDefinition,
+                        $"Field '{type.Name}.{field.Property.Name}' has [Computed] but {type.Name} does not implement IComputedFields<{type.Name}> to define how it is calculated.",
+                        $"{type.FullName}.{field.Property.Name}"));
             return;
         }
-        if (contract.GetGenericArguments()[0] != type)
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidComputedFieldsType,
-                $"Table '{type.Name}' implements IComputedFields<{contract.GetGenericArguments()[0].Name}>; it must be IComputedFields<{type.Name}>.", type.FullName));
-            return;
-        }
-        if (table.IsExtension)
-        {
-            errors.Add(new(MetadataErrorCodes.ComputedNotAllowedHere,
-                $"Table extension '{type.Name}' has computed fields; computed fields are declared in tables, not in table extensions.", type.FullName));
-            return;
-        }
-
-        var builder = Activator.CreateInstance(typeof(ComputedBuilder<>).MakeGenericType(type))!;
-        try
-        {
-            type.GetInterfaceMap(contract).TargetMethods.Single().Invoke(null, [builder]);
-        }
-        catch (TargetInvocationException e) when (e.InnerException is not null)
-        {
-            errors.Add(new(MetadataErrorCodes.MissingComputedDefinition, $"{type.Name}.Computed failed: {e.InnerException.Message}", type.FullName));
-            return;
-        }
-        var definitions = (List<ComputedDefinition>)builder.GetType().GetProperty("Definitions", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(builder)!;
 
         for (var i = 0; i < definitions.Count; i++)
         {
@@ -877,7 +856,7 @@ public static partial class MetadataCompiler
                     $"{type.Name}.Computed defines '{definition.Property.Name}', which is not a field with [Computed].", where));
                 continue;
             }
-            if (definition.Definitions > 1 || field.Computed is not null)
+            if (definition.Definitions > 1 || field.Computed is not null || definition.Kind != ComputedKind.Flow && field.Flow is not null)
             {
                 errors.Add(new(MetadataErrorCodes.InvalidComputedField, $"Computed field '{type.Name}.{field.Property.Name}' is defined more than once.", where));
                 continue;
@@ -885,9 +864,12 @@ public static partial class MetadataCompiler
             if (definition.Kind == ComputedKind.None)
             {
                 errors.Add(new(MetadataErrorCodes.MissingComputedDefinition,
-                    $"Computed field '{type.Name}.{field.Property.Name}' has no definition: add .Sql(…), .Value(…), .ValueAsync(…) or .Batch(…).", where));
+                    $"Computed field '{type.Name}.{field.Property.Name}' has no definition: add .Sql(…), a FlowField (.Sum(…), .Count(…)…), .Value(…), .ValueAsync(…) or .Batch(…).", where));
                 continue;
             }
+            // FlowFields were compiled with the relations (ResolveFlows).
+            if (definition.Kind == ComputedKind.Flow)
+                continue;
             if (definition.Kind == ComputedKind.Sql && table.IsVirtual)
             {
                 errors.Add(new(MetadataErrorCodes.ComputedNotAllowedHere,
@@ -899,7 +881,7 @@ public static partial class MetadataCompiler
                 Kind = definition.Kind, Sql = definition.Sql, Value = definition.Value, ValueAsync = definition.ValueAsync, Batch = definition.Batch, Order = i,
             };
         }
-        foreach (var field in computed.Where(f => f.Computed is null && definitions.All(d => d.Property.Name != f.Property.Name)))
+        foreach (var field in computed.Where(f => f.Computed is null && f.Flow is null && definitions.All(d => d.Property.Name != f.Property.Name)))
             errors.Add(new(MetadataErrorCodes.MissingComputedDefinition,
                 $"Field '{type.Name}.{field.Property.Name}' has [Computed] but {type.Name}.Computed does not define it.", $"{type.FullName}.{field.Property.Name}"));
 
@@ -968,115 +950,6 @@ public static partial class MetadataCompiler
             return node;
         }
     }
-
-    private static FlowFieldMetadata? CompileFlow(TableMetadata table, FieldMetadata field, FlowFieldAttribute attribute, Dictionary<Type, TableMetadata> tables, List<MetadataError> errors, string name)
-    {
-        var prefix = $"Calculated field '{table.ClrType.Name}.{field.Property.Name}'";
-        if (field.IsKey)
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} cannot be part of the primary key.", name));
-            return null;
-        }
-        if (!tables.TryGetValue(attribute.Table, out var source))
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} reads {attribute.Table.Name}, which is not an installed table.", name));
-            return null;
-        }
-
-        var needsField = attribute.Method is not (FlowMethod.Count or FlowMethod.Exist);
-        FieldMetadata? sourceField = null;
-        if (needsField)
-        {
-            if (attribute.Field is null)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} needs the field of {source.ClrType.Name} to {attribute.Method.ToString().ToLowerInvariant()}.", name));
-                return null;
-            }
-            sourceField = source.Fields.FirstOrDefault(f => f.Property.Name == attribute.Field);
-            if (sourceField is null || !sourceField.IsStored)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} reads {source.ClrType.Name}.{attribute.Field}, which is not a stored field.", name));
-                return null;
-            }
-        }
-
-        var expected = ExpectedFlowType(attribute.Method, sourceField?.ClrType);
-        if (expected is null)
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} cannot {attribute.Method.ToString().ToLowerInvariant()} a {sourceField!.ClrType.Name}.", name));
-            return null;
-        }
-        if (field.ClrType != expected)
-        {
-            errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} must be of type {TypeName(expected)} for {attribute.Method}, not {TypeName(field.ClrType)}.", name));
-            return null;
-        }
-
-        var filters = new List<FlowFilterMetadata>();
-        foreach (var filter in field.Property.GetCustomAttributes<FlowFilterAttribute>())
-        {
-            var on = source.Fields.FirstOrDefault(f => f.Property.Name == filter.SourceField);
-            // It can also filter by a calculated field of the source table (the status of the task it depends on), but only
-            // one level deep: that calculated field cannot itself filter by another calculated field.
-            if (on is null || on.IsFlowFilter || (on.Property.GetCustomAttribute<FlowFieldAttribute>() is { } nested && FiltersByCalculated(on.Property, nested)))
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix} filters {source.ClrType.Name}.{filter.SourceField}, which is not a stored field or a calculated field over stored fields.", name));
-                return null;
-            }
-            if (new[] { filter.Field is not null, filter.Const is not null, filter.Filter is not null }.Count(x => x) != 1)
-            {
-                errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix}: the filter on {filter.SourceField} needs one of Field, Const or Filter.", name));
-                return null;
-            }
-            if (filter.Filter is not null)
-            {
-                if (FilterExpression.Validate(filter.Filter, on.ClrType, on.Enum) is { } problem)
-                {
-                    errors.Add(new(MetadataErrorCodes.InvalidFilter, $"{prefix}: the filter '{filter.Filter}' on {source.ClrType.Name}.{filter.SourceField} is not valid: {problem}", name));
-                    return null;
-                }
-                filters.Add(new FlowFilterMetadata(on, null, null, filter.Filter));
-            }
-            else if (filter.Field is not null)
-            {
-                // In a table extension, the field belongs to the extension itself or to the table it extends.
-                var with = table.Fields.FirstOrDefault(f => f.Property.Name == filter.Field && !(table.IsExtension && f.IsSystem))
-                    ?? table.Extends?.Fields.FirstOrDefault(f => f.Property.Name == filter.Field);
-                if (with is null || with.IsCalculated)
-                {
-                    var owners = table.IsExtension ? $"{table.ClrType.Name} or {table.Extends!.ClrType.Name}" : table.ClrType.Name;
-                    errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix}: the filter compares {filter.SourceField} with {filter.Field}, which is not a stored field of {owners}.", name));
-                    return null;
-                }
-                if ((Nullable.GetUnderlyingType(on.ClrType) ?? on.ClrType) != (Nullable.GetUnderlyingType(with.ClrType) ?? with.ClrType))
-                {
-                    errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix}: {source.ClrType.Name}.{filter.SourceField} ({TypeName(on.ClrType)}) and {table.ClrType.Name}.{filter.Field} ({TypeName(with.ClrType)}) have different types.", name));
-                    return null;
-                }
-                filters.Add(new FlowFilterMetadata(on, with, null));
-            }
-            else
-            {
-                object? constant;
-                try
-                {
-                    constant = ConvertConstant(filter.Const, on.ClrType);
-                }
-                catch (Exception e) when (e is FormatException or InvalidCastException or ArgumentException or OverflowException)
-                {
-                    errors.Add(new(MetadataErrorCodes.InvalidFlowField, $"{prefix}: '{filter.Const}' is not a valid value for {source.ClrType.Name}.{filter.SourceField}.", name));
-                    return null;
-                }
-                filters.Add(new FlowFilterMetadata(on, null, constant));
-            }
-        }
-
-        return new FlowFieldMetadata(attribute.Method, source, sourceField, filters);
-    }
-
-    /// <summary>Whether the calculated field filters its source table by another calculated field (not allowed at a second level).</summary>
-    private static bool FiltersByCalculated(PropertyInfo property, FlowFieldAttribute flow)
-        => property.GetCustomAttributes<FlowFilterAttribute>().Any(f => flow.Table.GetProperty(f.SourceField)?.GetCustomAttribute<FlowFieldAttribute>() is not null);
 
     /// <summary>Type the property of a calculated field must have, based on the method and the source field.</summary>
     internal static Type? ExpectedFlowType(FlowMethod method, Type? sourceType)

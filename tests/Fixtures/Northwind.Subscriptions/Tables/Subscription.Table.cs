@@ -7,7 +7,7 @@ namespace Northwind.Subscriptions;
 
 /// <summary>A CRM account's subscription to a plan. The billing engine calculates price and MRR.</summary>
 [Table("subscription"), Caption("Subscription")]
-public class Subscription : TableEntity
+public class Subscription : TableEntity, IComputedFields<Subscription>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -57,31 +57,24 @@ public class Subscription : TableEntity
 
     [MaxLength(100)]
     [Field("account_name"), Caption("Account Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Account), nameof(Account.Name))]
-    [FlowFilter(nameof(Account.No), Field = nameof(AccountNo))]
+    [Computed]
     public string? AccountName { get; set; }
 
     [MaxLength(80)]
     [Field("plan_name"), Caption("Plan Name")]
-    [FlowField(FlowMethod.Lookup, typeof(Plan), nameof(Plan.Name))]
-    [FlowFilter(nameof(Plan.Code), Field = nameof(PlanCode))]
+    [Computed]
     public string? PlanName { get; set; }
 
     [Field("invoiced"), Caption("Invoiced")]
-    [FlowField(FlowMethod.Sum, typeof(SubscriptionInvoice), nameof(SubscriptionInvoice.Amount))]
-    [FlowFilter(nameof(SubscriptionInvoice.SubscriptionNo), Field = nameof(No))]
+    [Computed]
     public decimal Invoiced { get; set; }
 
     [Field("outstanding"), Caption("Outstanding")]
-    [FlowField(FlowMethod.Sum, typeof(SubscriptionInvoice), nameof(SubscriptionInvoice.Amount))]
-    [FlowFilter(nameof(SubscriptionInvoice.SubscriptionNo), Field = nameof(No))]
-    [FlowFilter(nameof(SubscriptionInvoice.Status), Const = nameof(InvoiceStatus.Issued))]
+    [Computed]
     public decimal Outstanding { get; set; }
 
     [Field("unbilled_usage"), Caption("Unbilled Usage")]
-    [FlowField(FlowMethod.Sum, typeof(UsageRecord), nameof(UsageRecord.Quantity))]
-    [FlowFilter(nameof(UsageRecord.SubscriptionNo), Field = nameof(No))]
-    [FlowFilter(nameof(UsageRecord.Billed), Const = false)]
+    [Computed]
     public decimal UnbilledUsage { get; set; }
 
     public override void OnInsert()
@@ -103,5 +96,14 @@ public class Subscription : TableEntity
                 AutoRenew = false;
                 break;
         }
+    }
+
+    public static void Computed(ComputedBuilder<Subscription> c)
+    {
+        c.Field(x => x.AccountName).Lookup<Account>(a => a.Name, (x, a) => a.No == x.AccountNo);
+        c.Field(x => x.PlanName).Lookup<Plan>(p => p.Name, (x, p) => p.Code == x.PlanCode);
+        c.Field(x => x.Invoiced).Sum<SubscriptionInvoice>(s => s.Amount, (x, s) => s.SubscriptionNo == x.No);
+        c.Field(x => x.Outstanding).Sum<SubscriptionInvoice>(s => s.Amount, (x, s) => s.SubscriptionNo == x.No && s.Status == InvoiceStatus.Issued);
+        c.Field(x => x.UnbilledUsage).Sum<UsageRecord>(u => u.Quantity, (x, u) => u.SubscriptionNo == x.No && !u.Billed);
     }
 }

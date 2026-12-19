@@ -206,7 +206,7 @@ public class AnalyzerTests
             {
                 [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
                 [NoChangeLog, Field("last_used")] public int LastUsed { get; set; }
-                [NoChangeLog, FlowField(FlowMethod.Count, typeof(Item), nameof(No)), Field("count")] public int Count { get; set; }
+                [NoChangeLog, Computed, Field("count")] public int Count { get; private set; }
             }
 
             [Table("log", DataPerCompany = false), NoChangeLog]

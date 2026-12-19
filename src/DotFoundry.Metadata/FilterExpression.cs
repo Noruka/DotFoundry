@@ -46,7 +46,7 @@ public sealed class FilterSyntaxException(string message) : Exception(message);
 
 /// <summary>
 /// The filter syntax, the same in the filter pane, in a list URL, in a
-/// <c>[FlowFilter(Filter = …)]</c> and in widgets: <c>a|b</c> (or), <c>a&amp;b</c> (and), parentheses, <c>a..b</c>, <c>a..</c>,
+/// <c>MatchesFilter(…)</c> in a FlowField and in widgets: <c>a|b</c> (or), <c>a&amp;b</c> (and), parentheses, <c>a..b</c>, <c>a..</c>,
 /// <c>..b</c>, <c>&lt;&gt;a</c>, <c>&lt;a</c>, <c>&lt;=a</c>, <c>&gt;a</c>, <c>&gt;=a</c>, <c>''</c> (empty), <c>&lt;&gt;''</c>,
 /// wildcards <c>*</c> and <c>?</c> in text, <c>@a</c> (case-insensitive, as always here) and single quotes for
 /// a value with syntax characters (<c>'A|B'</c>; <c>''</c> inside is one quote). For dates, besides a written

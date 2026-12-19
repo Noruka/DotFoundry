@@ -7,7 +7,7 @@ using DotFoundry.Tables;
 namespace DotFoundry.Data.Querying;
 
 /// <summary>
-/// Calculated fields (<see cref="FlowFieldAttribute"/>) as LINQ expressions: a subquery on the source table,
+/// FlowFields (<see cref="ComputedKind.Flow"/>) as LINQ expressions: a subquery on the source table,
 /// correlated with the row, that EF Core translates to a subselect. The list and the card project them in the same query
 /// that loads the rows (one query, not one per row) and <see cref="TableQuery"/> uses them to sort and filter.
 /// The source table comes from <c>sources</c>: the root <c>IQueryable</c> of that table in the same context.
@@ -16,8 +16,8 @@ public static class FlowFields
 {
     /// <summary>
     /// The drill-down filters of a calculated field: those of its calculation, on the source table, to open the
-    /// list with what was summed or counted. <c>Field</c> takes that field's value in the row; <c>Const</c>, the constant;
-    /// <c>Filter</c>, its filter-syntax text; a FlowFilter field, whatever it has in <paramref name="scope"/>
+    /// list with what was summed or counted. A row field takes its value in the row; a constant comparison, its operator;
+    /// <c>MatchesFilter</c>, its filter-syntax text; a FlowFilter field, whatever it has in <paramref name="scope"/>
     /// ("Filter totals by"), or nothing if empty (same as the total). Null if the field does not sum, count or read
     /// another table (a computed field has no drill-down).
     /// </summary>
@@ -36,12 +36,26 @@ public static class FlowFields
                 if (scope?.FilterOf(flowFilter) is { } value)
                     filters.Add(ListFilter.Of(key, value));
             }
-            else
+            else if (filter.Field is { } with)
             {
                 // No value means "empty": an equality filter with null would not filter and the list would show too much.
-                var value = filter.Field is { } with ? with.GetValue(row) : filter.Constant;
+                var value = with.GetValue(row);
                 filters.Add(value is null ? new ListFilter(key, ListOperator.IsEmpty) : new ListFilter(key, ListOperator.Equals, value));
             }
+            else if (filter.In)
+                filters.Add(new ListFilter(key, ListOperator.In, filter.Constant));
+            else if (filter.Constant is null)
+                filters.Add(new ListFilter(key, filter.Operator == ExpressionType.NotEqual ? ListOperator.IsNotEmpty : ListOperator.IsEmpty));
+            else
+                filters.Add(new ListFilter(key, filter.Operator switch
+                {
+                    ExpressionType.NotEqual => ListOperator.NotEquals,
+                    ExpressionType.LessThan => ListOperator.LessThan,
+                    ExpressionType.LessThanOrEqual => ListOperator.LessOrEqual,
+                    ExpressionType.GreaterThan => ListOperator.GreaterThan,
+                    ExpressionType.GreaterThanOrEqual => ListOperator.GreaterOrEqual,
+                    _ => ListOperator.Equals,
+                }, filter.Constant));
         }
         return filters;
     }
@@ -76,13 +90,20 @@ public static class FlowFields
                     continue;
                 condition = TableQuery.Condition(left, filter.SourceField.ClrType, ListFilter.Of(flowFilter.Key, value), now, values: filter.SourceField.Enum);
             }
+            else if (filter.In)
+            {
+                var itemType = left.Type;
+                var list = Array.CreateInstance(itemType, ((Array)filter.Constant!).Length);
+                Array.Copy((Array)filter.Constant!, list, list.Length);
+                condition = Expression.Call(Contains.MakeGenericMethod(itemType), Expression.Constant(list), left);
+            }
             else
             {
                 Expression right = filter.Field is { } with
                     ? Value(with, entity, sources, scope)
                     : TableQuery.Parameter(filter.Constant, filter.SourceField.ClrType);
                 (left, right) = Align(left, right);
-                condition = Expression.Equal(left, right);
+                condition = Expression.MakeBinary(filter.Field is null ? filter.Operator : ExpressionType.Equal, left, right);
             }
             predicate = predicate is null ? condition : Expression.AndAlso(predicate, condition);
         }
@@ -265,6 +286,7 @@ public static class FlowFields
         .Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
     private static readonly MethodInfo OrderBy = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.OrderBy) && m.GetParameters().Length == 2);
     private static readonly MethodInfo ThenBy = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.ThenBy) && m.GetParameters().Length == 2);
+    private static readonly MethodInfo Contains = typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
     private static readonly MethodInfo Count = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Count) && m.GetParameters().Length == 1);
     private static readonly MethodInfo Any = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Any) && m.GetParameters().Length == 1);
     private static readonly MethodInfo FirstOrDefault = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.FirstOrDefault) && m.GetParameters().Length == 1);

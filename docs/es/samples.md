@@ -105,7 +105,7 @@ Flujos entre extensiones que validan la fase 3:
 | Instalación por entorno y por empresa, upgrade con etiquetas | los cinco `*Lifecycle` |
 | Servicios propios (`IExtensionStartup`) y reloj del host (`TimeProvider`) | `IPipelineForecast`, `IWorkloadService`, `IAvailability`, `IBillingEngine` |
 | Jobs recurrentes y bajo demanda | `sla-monitor`, `mark-no-shows`, `billing-run`; en Fabrikam, `add-daily-mileage` con reintentos (`MaxAttempts = 3`, 5 minutos) y el parámetro declarado `km` ([cola de trabajos](job-queue.md), 03/12/2026) |
-| Filtros: vistas, `[FlowFilter(Filter = …)]`, `[FlowFilterField]`, fechas relativas en widgets | vistas *Open*/*Overdue* de tareas, oportunidades y tickets; `Agent.OpenTickets`; `Project.DateFilter`; indicadores «vencidas» con `<t` |
+| Filtros: vistas, condiciones de FlowField, `[FlowFilterField]`, fechas relativas en widgets | vistas *Open*/*Overdue* de tareas, oportunidades y tickets; `Agent.OpenTickets`; `Project.DateFilter`; indicadores «vencidas» con `<t` |
 | Conjuntos de permisos en código | diez, dos por app (completo y de lectura o de mostrador) |
 | Role Centers con indicadores, listas, gráficos y enlaces | uno por perfil |
 
@@ -150,7 +150,7 @@ impacto según lo visto; elegir cuáles se abordan es decisión del mantenedor.
    recurso («Booking Calendar»), CRM el embudo por etapa («Sales Pipeline») y Projects el tablero de tareas («Task
    Board», con el nuevo `BoardOrder`) y el plan con dependencias («Project Plan», con el nuevo `StartDate`; la versión
    1.1 de la muestra los rellena al actualizar). Sin calles (swimlanes) en el kanban todavía.
-6. ~~**Filtros de campo calculado más ricos.**~~ Cubierto (15/10/2026): `[FlowFilter(Filter = "<>Resolved&<>Closed")]`
+6. ~~**Filtros de campo calculado más ricos.**~~ Cubierto (15/10/2026): condiciones de FlowField como `t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed`
    con toda la sintaxis de filtros, filtros por otro campo calculado y campos `[FlowFilterField]`. Las copias booleanas
    (`is_open`, `completed`, `upcoming`, `from_completed`, `overdue`) están marcadas `[Obsoleted(Removed)]` y se calculan en
    memoria.

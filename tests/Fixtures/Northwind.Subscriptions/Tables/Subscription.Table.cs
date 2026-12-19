@@ -86,8 +86,8 @@ public class Subscription : TableEntity
 
     public override void OnInsert()
     {
-        TestField(AccountNo, nameof(AccountNo));
-        TestField(PlanCode, nameof(PlanCode));
+        TestField(AccountNo);
+        TestField(PlanCode);
     }
 
     public override void OnValidate(string fieldName)

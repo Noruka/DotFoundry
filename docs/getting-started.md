@@ -72,9 +72,11 @@ As the extension grows, keep **one object per file in a folder per object type**
 
 ## 3. Declare a table
 
-A table is a C# class that inherits from `TableEntity`. `[Table]` and `[Field]` give the physical PostgreSQL names
-(snake_case), `[Caption]` the text users see, and `[Key]` the primary key. The platform creates and updates the schema
-when the extension is installed; there are no migrations to write.
+A table is a C# class that inherits from `TableEntity`, and each public property is a field; `[Key]` marks the primary
+key. Names come from the C#: the class `Equipment` is the PostgreSQL table `equipment` and the property `DailyRate` the
+column `daily_rate` (snake_case), and the text users see is the name split into words ("Daily Rate"). `[Caption]` is
+only needed for another text (`"No."`), and `[Table("…")]` or `[Field("…")]` for another physical name. The platform
+creates and updates the schema when the extension is installed; there are no migrations to write.
 
 Start with the equipment's status, an ordinary C# enum. `[Style]` colors the value in lists and cards:
 
@@ -102,36 +104,36 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-[Table("equipment"), Caption("Equipment")]
 public class Equipment : TableEntity
 {
-    [Key, MaxLength(20)]
-    [Field("no"), Caption("No.")]
+    [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
 
     [MaxLength(100), NotBlank]
-    [Field("description"), Caption("Description")]
     public string Description { get; set; } = string.Empty;
 
     [MinValue(0), DecimalPlaces(0, 2)]
-    [Field("daily_rate"), Caption("Daily Rate")]
     public decimal DailyRate { get; set; }
 
-    [Field("status"), Caption("Status")]
     public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
 
-    public override void OnInsert() => TestField(No, nameof(No));
+    public override void OnInsert() => TestField(No);
 }
 ```
 
 A few things to notice:
 
 - **Default values come from C#**: a new row starts with `Status = Available` because the property says so.
+- **The physical name is the identity** of a table or field. Renaming a class or property renames the table or column,
+  which the platform refuses on install because the data would stay behind; to rename one that already has data, keep
+  the old name with `[Table("equipment")]` or `[Field("daily_rate")]` ([Physical names](data.md#physical-names)).
+- **Names are unique**: no two objects (tables, pages, reports…) of the installed extensions may share a class name,
+  whatever their namespace, so give yours a prefix of your own when a name is generic.
 - **Field rules** such as `[MaxLength]`, `[NotBlank]`, `[MinValue]` and `[DecimalPlaces]` are checked on the card, in
   editable lists, in the API and when code saves a row ([Field properties](extensions.md#field-properties)).
 - **Hooks** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` and their `…Async` versions) run when a row is inserted,
-  changed, deleted or a field is validated. `TestField` fails with a clear message if the value is empty.
-- Every table is **per company** unless you write `[Table("…", DataPerCompany = false)]`. The platform adds the system
+  changed, deleted or a field is validated. `TestField(No)` fails with a clear message if the field is empty, and `TestField(Status, EquipmentStatus.Available)` if it holds another value.
+- Every table is **per company** unless you write `[Table(DataPerCompany = false)]`. The platform adds the system
   columns (`SystemId`, created and modified by and at, company) itself; see [Data and schema](data.md).
 
 ## 4. Add a list and a card
@@ -168,7 +170,7 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-[Page, Caption("Equipment Card")]
+[Page]
 public class EquipmentCard : CardPage<Equipment>
 {
     protected override void Build(CardBuilder<Equipment> card)
@@ -206,33 +208,25 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-[Table("rental"), Caption("Rental")]
 public class Rental : TableEntity
 {
-    [Key, AutoIncrement]
-    [Field("entry_no"), Caption("Entry No.")]
+    [Key, AutoIncrement, Caption("Entry No.")]
     public int EntryNo { get; set; }
 
-    [MaxLength(20)]
-    [Field("equipment_no"), Caption("Equipment No.")]
+    [MaxLength(20), Caption("Equipment No.")]
     [TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
     public string EquipmentNo { get; set; } = string.Empty;
 
     [MaxLength(100)]
-    [Field("customer_name"), Caption("Customer Name")]
     public string CustomerName { get; set; } = string.Empty;
 
-    [Field("start_date"), Caption("Start Date")]
     public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
 
     [MinValue(1)]
-    [Field("days"), Caption("Days")]
     public int Days { get; set; } = 1;
 
-    [Field("amount"), Caption("Amount")]
     public decimal Amount { get; set; }
 
-    [Field("returned"), Caption("Returned")]
     public bool Returned { get; set; }
 }
 ```
@@ -242,12 +236,11 @@ platform calculates it in the same SQL query that reads the rows, so lists can s
 
 ```csharp
 // Tables/Equipment.Table.cs (inside the class)
-[Field("rental_count"), Caption("Rentals")]
+[Caption("Rentals")]
 [FlowField(FlowMethod.Count, typeof(Rental))]
 [FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
 public int RentalCount { get; set; }
 
-[Field("revenue"), Caption("Revenue")]
 [FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
 [FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
 public decimal Revenue { get; set; }
@@ -449,13 +442,13 @@ specific user and permission sets, a fixed clock, jobs and events are in [Extens
 Check the extension the way the platform will, then build the package:
 
 ```bash
-dotnet build
-dotnet dotfoundry check bin/Debug/net10.0/Contoso.Rentals.dll
+dotnet dotfoundry check                      # builds the project in this folder and checks it
 dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0.nupkg
 ```
 
-`dotnet dotfoundry check` compiles the model and checks that the code only uses the APIs an extension may use, without a
-database or a host; it exits with code 1 if there is any `DF` error (see [Error codes](errors.md)).
+`dotnet dotfoundry check` builds the extension, compiles its model and checks that the code only uses the APIs an
+extension may use, without a database or a host; it exits with code 1 if there is any `DF` error (see
+[Error codes](errors.md)).
 
 In the instance:
 

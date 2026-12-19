@@ -134,7 +134,7 @@ public class Customer : TableEntity, IComputedFields<Customer>
 
     public override void OnInsert()
     {
-        TestField(No, nameof(No));
+        TestField(No);
     }
 
     public override void OnValidate(string fieldName)

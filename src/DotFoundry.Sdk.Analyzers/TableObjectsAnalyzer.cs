@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -6,8 +7,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// Does in the editor what the metadata compiler does on install: every class deriving from <c>TableEntity</c> has
-/// <c>[Table("...")]</c>, every public property of that class has <c>[Field("...")]</c>, and names are snake_case.
+/// Does in the editor what the metadata compiler does on install: physical names of tables and fields (declared or taken
+/// from the C# name) are valid snake_case, field rules fit their fields, and a table extension does not repeat a field
+/// name of the table it extends.
 /// The codes match <c>DotFoundry.Metadata.MetadataErrorCodes</c>.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -40,16 +42,13 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
     private const string ComputedAttributeName = "DotFoundry.Tables.ComputedAttribute";
     public const string NoChangeLogAttributeName = "DotFoundry.Tables.NoChangeLogAttribute";
 
-    public static readonly DiagnosticDescriptor TableWithoutName = new(
-        "DF0001", "Table without [Table]", "Table '{0}' needs [Table(\"{1}\")]", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
-        description: "Every class that derives from TableEntity declares its physical name in PostgreSQL with [Table].");
-
-    public static readonly DiagnosticDescriptor FieldWithoutName = new(
-        "DF0002", "Field without [Field]", "Field '{0}' needs [Field(\"{1}\")]", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
-        description: "Every public property of a table declares its column name with [Field], or is excluded with [NotMapped].");
-
     public static readonly DiagnosticDescriptor InvalidName = new(
-        "DF0003", "Name is not snake_case", "'{0}' must be snake_case: lowercase letters, digits and underscores, starting with a letter, at most 63 characters", Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+        "DF0003", "Name is not snake_case", "'{0}' must be snake_case: lowercase letters, digits and underscores, starting with a letter, at most 63 characters", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
+        description: "A table or field name, given with [Table]/[Field] or taken from the C# name in snake_case, is a valid PostgreSQL name.");
+
+    public static readonly DiagnosticDescriptor ExtensionFieldClash = new(
+        "DF0050", "Table extension field with a name of the extended table", "Field '{0}' has the same name as a field of '{1}'; field names are unique in a table and its extensions, prefix it with the extension's name", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
+        description: "Field names are unique in a table and all its extensions, so that a field the table adds later does not collide with an extension's.");
 
     public static readonly DiagnosticDescriptor InvalidAutoIncrement = new(
         "DF0070", "[AutoIncrement] outside an int primary key", "Field '{0}' has [AutoIncrement], which is only allowed on a primary key field ([Key]) of type int", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
@@ -99,7 +98,7 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         "DF0281", "[NoChangeLog] where it does nothing", "'{0}' has [NoChangeLog] but {1}; only stored tables and fields are in the change log", Category, DiagnosticSeverity.Error, isEnabledByDefault: true,
         description: "The change log is always on for every stored table and field. [NoChangeLog] leaves one out; on a virtual table, a calculated field (FlowField) or a FlowFilter there is nothing to leave out.");
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(TableWithoutName, FieldWithoutName, InvalidName, InvalidAutoIncrement, InvalidDelayedInsert, InvalidSetupTable, InvalidNumberSeries,
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(InvalidName, ExtensionFieldClash, InvalidAutoIncrement, InvalidDelayedInsert, InvalidSetupTable, InvalidNumberSeries,
         InvalidMaxLength, InvalidValueLimit, InvalidDecimalPlaces, InvalidFieldRule, InvalidReport, InvalidExcelPage, InvalidCopyWithCompany, InvalidNoChangeLog);
 
     public override void Initialize(AnalysisContext context)
@@ -130,17 +129,31 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
         var tableExtension = context.Compilation.GetTypeByMetadataName(TableExtensionName);
         var isExtension = tableExtension is not null && Inherits(type, tableExtension);
         var table = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, tableAttribute));
-        if (table is null && !isExtension)
-            context.ReportDiagnostic(Diagnostic.Create(TableWithoutName, type.Locations[0], type.Name, SnakeCase.From(type.Name)));
-        else if (table is not null)
+        if (table is null || table.ConstructorArguments.Length == 0)
         {
+            if (!isExtension && !SnakeCase.IsValid(SnakeCase.From(type.Name)))
+                context.ReportDiagnostic(Diagnostic.Create(InvalidName, type.Locations[0], SnakeCase.From(type.Name)));
+        }
+        else
             CheckName(context, table);
+        if (table is not null)
+        {
             // CopyWithCompany = false only on a per-company table (neither DataPerCompany = false nor virtual).
             if (table.NamedArguments.Any(a => a.Key == "CopyWithCompany" && a.Value.Value is false)
                 && table.NamedArguments.Any(a => a.Key == "DataPerCompany" && a.Value.Value is false || a.Key == "Type" && a.Value.Value is int kind && kind != 0))
                 context.ReportDiagnostic(Diagnostic.Create(InvalidCopyWithCompany, table.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken).GetLocation() ?? type.Locations[0], type.Name));
             CheckNoChangeLogTable(context, type, table);
         }
+
+        // The table a TableExtension<T> extends, and the names of its fields.
+        INamedTypeSymbol? extended = null;
+        for (var current = type.BaseType; isExtension && current is not null; current = current.BaseType)
+            if (current is { IsGenericType: true, TypeArguments.Length: 1 } && current.ConstructedFrom.ToDisplayString() == "DotFoundry.Tables.TableExtension<TTable>")
+                extended = current.TypeArguments[0] as INamedTypeSymbol;
+        var extendedFields = new HashSet<string>();
+        for (var current = extended; current is not null && !SymbolEqualityComparer.Default.Equals(current, tableEntity); current = current.BaseType)
+            foreach (var property in current.GetMembers().OfType<IPropertySymbol>().Where(p => p.DeclaredAccessibility == Accessibility.Public && !p.IsStatic))
+                extendedFields.Add(property.Name);
 
         foreach (var member in type.GetMembers().OfType<IPropertySymbol>())
         {
@@ -150,11 +163,15 @@ public sealed class TableObjectsAnalyzer : DiagnosticAnalyzer
             var attributes = member.GetAttributes();
             if (attributes.Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, notMapped))) continue;
             var field = attributes.FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, fieldAttribute));
-            // A computed field has no column: without [Field] its name is the property's.
-            if (field is null && Find(context, attributes, ComputedAttributeName) is null)
-                context.ReportDiagnostic(Diagnostic.Create(FieldWithoutName, member.Locations[0], member.Name, SnakeCase.From(member.Name)));
-            else if (field is not null)
+            if (field is null || field.ConstructorArguments.Length == 0)
+            {
+                if (!SnakeCase.IsValid(SnakeCase.From(member.Name)))
+                    context.ReportDiagnostic(Diagnostic.Create(InvalidName, member.Locations[0], SnakeCase.From(member.Name)));
+            }
+            else
                 CheckName(context, field);
+            if (extended is not null && extendedFields.Contains(member.Name))
+                context.ReportDiagnostic(Diagnostic.Create(ExtensionFieldClash, member.Locations[0], member.Name, extended.Name));
             CheckAutoIncrement(context, member, attributes);
             CheckSetupKey(context, type, member, attributes);
             CheckNumberSeries(context, member, attributes);

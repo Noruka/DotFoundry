@@ -8,7 +8,7 @@ namespace DotFoundry.Metadata;
 /// <summary>File storage providers declared by extensions (<see cref="FileStoreHandler"/>). Code <c>DF0515</c>.</summary>
 public static partial class MetadataCompiler
 {
-    private static List<FileStoreMetadata> CompileFileStores(IEnumerable<ExtensionMetadata> extensions, Dictionary<string, Assembly> typeNames, List<MetadataError> errors)
+    private static List<FileStoreMetadata> CompileFileStores(IEnumerable<ExtensionMetadata> extensions, Dictionary<string, Type> typeNames, List<MetadataError> errors)
     {
         var stores = new List<FileStoreMetadata>();
         foreach (var extension in extensions)

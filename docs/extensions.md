@@ -540,10 +540,15 @@ While the packages are not in a feed, the `./nupkgs` folder acts as the source i
 `<Name>.Tests` project uses the [test kit](extension-testing.md): it checks the model and the package without a database and, with the
 sample, installs the extension in a test PostgreSQL to use its cards and lists.
 
-**Checking without installing.** `dotnet dotfoundry check bin/Debug/net10.0/Contoso.Sales.dll` compiles the extension's model
-as the platform will (the dependencies, the DLLs with `[Extension]` in the same folder) and lists the `DF` errors with their
-type, without a database or host; it ends with exit code 1 if there is any (`DF0348` if the DLL is not an extension). It is useful in the
-extension's build process before uploading the package.
+**Checking without installing.** `dotnet dotfoundry check`, run in the extension's folder, builds the project and compiles
+the extension's model as the platform will (the dependencies, the DLLs with `[Extension]` in the output folder) and lists
+the `DF` errors with their type, without a database or host; it ends with exit code 1 if there is any. With no argument it
+looks for the extension project in the current folder: the only `.csproj` there or, in a folder with several projects
+(a solution), the only one in it or its subfolders that references `DotFoundry.Sdk` and not `DotFoundry.Testing`. It also
+takes a folder, a `.csproj` or an already built `.dll` (`dotnet dotfoundry check Contoso.Sales`), `-c Release` to build
+and check another configuration (default `Debug`) and `--no-build` to check the last build. `DF0348` means that it found
+no project, the build failed, or the DLL is not an extension. It is useful in the extension's build process before
+uploading the package.
 
 The wizard is tested in `CliTests`: the arguments, the rules, the questions with typed answers and the extension created
 end to end with the repository's template (`--template`, an internal option for that).
@@ -753,6 +758,25 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
         EndTime = StartTime.AddMinutes(service.DurationMinutes);
         Price = service.Price * Attendees;
     }
+}
+```
+
+- **Check a field** with `TestField`, from a hook or on any row (`invoice.TestField(invoice.Status, …)`). It has two forms:
+  - `TestField(Name)` fails if the field holds its type's default value: null, an empty or blank text, `0`, `false`, the
+    default date or time, `Guid.Empty` or an enum value with ordinal 0. Message: "Name must have a value."
+  - `TestField(Status, DocumentStatus.Open)` fails if the field holds any other value (text is compared exactly, and a
+    null text equals `""`). Message: "Status must be equal to 'Open'. Current value is 'Released'."
+
+  Both throw `FieldValidationException` for that field, so the card shows the error next to it. The field name is taken
+  from the expression and the message shows its caption in the user's language. Do not pass the name yourself:
+  `TestField(Code, nameof(Code))` is analyzer error `DF0135`, because on a text field the second argument is the value it
+  must have.
+
+```csharp
+public override void OnInsert()
+{
+    TestField(CustomerNo);
+    TestField(Status, DocumentStatus.Open);
 }
 ```
 
@@ -2042,6 +2066,10 @@ public class CustomerFleet : TableExtension<Customer>
   row; `IsPersisted` says whether it exists in the database) and whatever is changed is saved with the base row in the same
   `SaveChanges`, also if only extension fields were touched. A row read with `IDataContext.Query<T>()` brings its
   companions with `data.LoadExtensionsAsync(row)`; those loaded by `TableService` (list, card, actions) already come with them.
+- An extension field cannot have the name of a field of the table or of another extension of it (`DF0050`, also flagged
+  by the analyzer against the table): prefix the fields of an extension with its own name (`FleetDiscount`), so that the
+  table can add fields in a later version without breaking it. The class names of extensions, like those of every
+  object, are unique in the environment too (`DF0006`; see [Physical names](data.md#physical-names)).
 - An extension field is identified in filters and sorting by its **key** `Extension.Property`
   (`FieldMetadata.Key`: `CustomerFleet.FleetDiscount`); the table's own fields are still `Property`.
   `TableMetadata.AllFields` iterates over its own and those of all extensions; `FindField(key)` and `Field(PropertyInfo)`
@@ -2354,7 +2382,7 @@ LINQ, text, JSON and XML over streams, dates, cryptography, `Task`/`Parallel`, `
 streams and `Path` text functions, among others. Files, processes, environment variables, threads, sockets, reflection
 that invokes, unsafe or native code are not available; the SDK gives the alternative (`IFileStorage`,
 `ActionContext.Download`, `IOutboundHttp`, the job queue). The analyzer warns about it in the editor (`DF0121`) and
-`dotnet dotfoundry check bin/Debug/net10.0/MyExtension.dll` checks the built extension and the libraries it brings.
+`dotnet dotfoundry check` builds and checks the extension and the libraries it brings.
 
 ### Permission sets in code
 

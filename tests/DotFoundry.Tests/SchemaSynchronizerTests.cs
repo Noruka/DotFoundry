@@ -131,11 +131,54 @@ public class SchemaSynchronizerTests(PostgresFixture pg) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task Renaming_a_class_or_property_without_a_declared_name_is_rejected_with_the_name_to_keep()
+    {
+        pg.SkipIfUnavailable();
+        const string v1Code = """
+            public class Customer : TableEntity
+            {
+                [Key, MaxLength(20)] public string No { get; set; } = "";
+                public decimal CreditLimit { get; set; }
+            }
+            """;
+        await using (var v1 = pg.CreateContext(MetadataCompiler.Compile(DynamicAssembly.Compile("acme.renames", v1Code))))
+            await pg.Synchronizer(v1).SynchronizeAsync();
+
+        const string v2Code = """
+            public class Client : TableEntity
+            {
+                [Key, MaxLength(20)] public string No { get; set; } = "";
+                public decimal CreditLimit { get; set; }
+            }
+            """;
+        await using (var v2 = pg.CreateContext(MetadataCompiler.Compile(DynamicAssembly.Compile("acme.renames", v2Code))))
+        {
+            var error = await Assert.ThrowsAsync<DestructiveSchemaChangeException>(() => pg.Synchronizer(v2).SynchronizeAsync());
+            var change = Assert.Single(error.Changes);
+            Assert.Equal("acme_renames.customer", change.Object);
+            Assert.Contains("[Table(\"customer\")]", change.Description);
+        }
+
+        const string v3Code = """
+            public class Customer : TableEntity
+            {
+                [Key, MaxLength(20)] public string No { get; set; } = "";
+                public decimal CreditLine { get; set; }
+            }
+            """;
+        await using var v3 = pg.CreateContext(MetadataCompiler.Compile(DynamicAssembly.Compile("acme.renames", v3Code)));
+        var columnError = await Assert.ThrowsAsync<DestructiveSchemaChangeException>(() => pg.Synchronizer(v3).SynchronizeAsync());
+        var column = Assert.Single(columnError.Changes);
+        Assert.Equal("acme_renames.customer.credit_limit", column.Object);
+        Assert.Contains("[Field(\"credit_limit\")]", column.Description);
+    }
+
+    [Fact]
     public async Task Two_extensions_can_have_a_table_with_the_same_name()
     {
         pg.SkipIfUnavailable();
         var a = DynamicAssembly.Compile("ext.a", "[Table(\"customer\")] public class Customer : TableEntity { [Field(\"name\")] public string Name { get; set; } = \"\"; }", "ExtA");
-        var b = DynamicAssembly.Compile("ext.b", "namespace Other { [Table(\"customer\")] public class Customer : TableEntity { [Field(\"email\")] public string Email { get; set; } = \"\"; } }", "ExtB");
+        var b = DynamicAssembly.Compile("ext.b", "namespace Other { [Table(\"customer\")] public class OtherCustomer : TableEntity { [Field(\"email\")] public string Email { get; set; } = \"\"; } }", "ExtB");
         await using var context = pg.CreateContext(MetadataCompiler.Compile(a, b));
         var report = await pg.Synchronizer(context).SynchronizeAsync();
         Assert.Contains(report.Statements, s => s.Contains("CREATE TABLE ext_a.customer"));

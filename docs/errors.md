@@ -17,12 +17,12 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
-| `DF0001` | `TableWithoutId` | A table without `[Table("name")]` | Yes, with a fix |
-| `DF0002` | `FieldWithoutId` | A field without `[Field("name")]` | Yes, with a fix |
-| `DF0003` | `InvalidId` | A physical table, field or schema name that is not snake_case (`^[a-z][a-z0-9_]*$`) | Yes |
+| `DF0001` | — | Retired: a table without `[Table]` takes its name from the class; not reused | — |
+| `DF0002` | — | Retired: a field without `[Field]` takes its name from the property; not reused | — |
+| `DF0003` | `InvalidId` | A physical table, field or schema name that is not snake_case (`^[a-z][a-z0-9_]*$`), declared or taken from the C# name; see [Physical names](data.md#physical-names) | Yes |
 | `DF0004` | `DuplicateTableId` | Two tables with the same `schema.name` | — |
 | `DF0005` | `DuplicateFieldId` | Two fields with the same physical name in a table | — |
-| `DF0006` | `DuplicateTypeName` | The same full type name in two assemblies | — |
+| `DF0006` | `DuplicateTypeName` | Two objects (tables, table or page extensions, pages, widgets, Role Centers, reports, queries…) with the same class name in the environment, whatever the namespace: prefix them with the extension's name; see [Physical names](data.md#physical-names) | — |
 | `DF0007` | `PageWithoutTable` | A page that cannot be constructed or has no valid table | — |
 | `DF0008` | `AssemblyWithoutExtension` | An assembly with tables or pages but without `[assembly: Extension(...)]` | — |
 | `DF0009` | `TableWithoutKey` | A table without `[Key]` | — |
@@ -43,7 +43,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0030` | `RelationAcrossCompanies` | A shared table (`DataPerCompany = false`) relates to the business key of a per-company table; it must go through `SystemId` (does not apply to virtual tables) | — |
 | `DF0040` | `InvalidControl` | The control requested with `Control(...)` does not suit the field type | — |
 | `DF0041` | `InvalidControlOptions` | Inconsistent control options (`Range`, `Mask`, `Style`) | — |
-| `DF0050` | `InvalidTableExtension` | Badly declared table extension: table does not exist, has `[Key]`, duplicated field or a clash with another extension | — |
+| `DF0050` | `InvalidTableExtension` | Badly declared table extension: table does not exist, has `[Key]`, duplicated field, a clash with another extension, or a field with the name of a field of the table or of another of its extensions (the analyzer flags the latter against the table) | Yes |
 | `DF0051` | `InvalidPageExtension` | Page extension that places a field from outside the table or next to one the page does not show | — |
 | `DF0052` | `InvalidEventSubscriber` | Event subscriber with an invalid signature or target | — |
 | `DF0053` | `InvalidLifecycle` | More than one install step per extension, or one that cannot be constructed | — |
@@ -77,6 +77,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0132` | `InvalidDecimalPlaces` | `[DecimalPlaces]` outside `decimal`/`double`, with the minimum greater than the maximum or with more than 18 decimals | ✓ |
 | `DF0133` | `InvalidFieldRule` | `[NotBlank]` on a field that is not text or that is calculated or FlowFilter, `[BlankZero]` on one that is not numeric, or `[Secret]` on one that is not stored text (calculated, FlowFilter, key, relation or in a virtual table) or published on an API page; see [Secret fields](data.md#secret-fields) | ✓ |
 | `DF0134` | `PageRangeOutsideTable` | The `Range(min, max)` of a field on a page goes beyond the table's `[MinValue]`/`[MaxValue]` | — |
+| `DF0135` | `TestFieldWithName` | Analyzer only: `TestField` called with the field name as an argument (`TestField(Code, nameof(Code))`); the name comes from the expression, see [Data access](extensions.md#data-access-hooks-and-queries) | ✓ |
 | `DF0170` | `InvalidEnumValue` | An `ExtensibleEnum` that is not a sealed class, does not derive from `ExtensibleEnum` of itself or has no parameterless constructor, or a value that is not `public static readonly`, is null or reuses another; see [Extensible enums](extensions.md#extensible-enums) | ✓ |
 | `DF0171` | `DuplicateEnumOrdinal` | Two values of the same enum with the same ordinal in an environment (from the same extension or from two) | — |
 | `DF0172` | `DuplicateEnumName` | Two values of the same enum with the same name in an environment | — |
@@ -124,7 +125,7 @@ Each development takes the next free range of ten:
 | `DF0100`–`DF0109` | System screens as pages (2026-10-15): virtual tables and actions with a file |
 | `DF0110`–`DF0119` | Data and actions for product extensions (2026-10-19): secondary keys, `jsonb` fields, actions with a dialog, API |
 | `DF0120`–`DF0129` | Extension security (2026-12-03): who installs them, forbidden APIs, broken references and internal services; runtime errors, below |
-| `DF0130`–`DF0139` | Table field properties (2026-11-12): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` |
+| `DF0130`–`DF0139` | Table field properties (2026-11-12): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `TestField` |
 | `DF0140`–`DF0149` | Search, drill-down and lookup (2026-12-03, items 4.1–4.3 of the review): `DF0140`–`DF0142`; see below |
 | `DF0150`–`DF0159` | Computed fields (2026-12-03, item 2.1 of the review): `DF0150`–`DF0156`; see below |
 | `DF0160`–`DF0169` | Reserved by range for the threads of the base system review (2026-11-12) |
@@ -242,7 +243,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0345` | `InvalidSource` | The package source is neither an http(s) address nor an existing folder |
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
-| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
+| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no extension project found (none or several), the build failed, or the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
 | `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no API client (`--client-id`/`DOTFOUNDRY_CLIENT_ID` and `DOTFOUNDRY_CLIENT_SECRET`), the instance cannot be reached or rejects the client, or the project folder does not exist |
 
 ## Extension security (`DF0120`–`DF0129`)

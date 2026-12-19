@@ -118,8 +118,8 @@ public class Ticket : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Subject, nameof(Subject));
-        TestField(AccountNo, nameof(AccountNo));
+        TestField(Subject);
+        TestField(AccountNo);
     }
 
     public override void OnValidate(string fieldName)

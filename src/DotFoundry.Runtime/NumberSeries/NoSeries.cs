@@ -35,7 +35,7 @@ public class NoSeries : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Code, nameof(Code));
+        TestField(Code);
         Code = Code.Trim().ToUpperInvariant();
     }
 }
@@ -106,7 +106,7 @@ public class NoSeriesLine : TableEntity
 
     private void Check()
     {
-        TestField(StartingNo, nameof(StartingNo));
+        TestField(StartingNo);
         if (!NumberText.HasNumber(StartingNo))
             throw new FieldValidationException(nameof(StartingNo), T("{0} must contain a number.", StartingNo));
         if (IncrementBy < 1)

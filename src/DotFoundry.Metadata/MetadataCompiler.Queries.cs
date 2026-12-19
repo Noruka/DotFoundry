@@ -26,7 +26,7 @@ public static partial class MetadataCompiler
 
     /// <summary>The queries of all extensions, once all tables exist: added to <paramref name="tables"/> as rows.</summary>
     private static void CompileQueries(List<ExtensionMetadata> extensions, List<TableMetadata> tables, Dictionary<Type, TableMetadata> tablesByType,
-        Dictionary<string, Assembly> typeNames, List<MetadataError> errors)
+        Dictionary<string, Type> typeNames, List<MetadataError> errors)
     {
         var rows = new Dictionary<Type, Type>();
         foreach (var extension in extensions)
@@ -104,13 +104,13 @@ public static partial class MetadataCompiler
             }
             var name = property.GetCustomAttribute<FieldAttribute>()?.Name ?? Identifiers.ToSnakeCase(property.Name);
             var flowFilter = filterFields.Contains(property.Name);
-            fields.Add(new FieldMetadata(property, name, property.GetCustomAttribute<CaptionAttribute>()?.Key ?? property.Name, property.PropertyType, IsKey: false,
+            fields.Add(new FieldMetadata(property, name, Caption(property), property.PropertyType, IsKey: false,
                 IsRequired: !flowFilter && property.PropertyType.IsValueType && Nullable.GetUnderlyingType(property.PropertyType) is null,
                 MaxLength: null, IsSystem: false, Obsolete: null) { IsFlowFilter = flowFilter, BlankZero = property.GetCustomAttribute<BlankZeroAttribute>() is not null,
                 DecimalPlaces = property.GetCustomAttribute<DecimalPlacesAttribute>() is { } places && places.Min >= 0 && places.Max <= 18 && places.Min <= places.Max ? new FieldDecimals(places.Min, places.Max) : null });
         }
 
-        var table = new TableMetadata(rowType, attribute.Name, extension, rowType.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.GetCustomAttribute<CaptionAttribute>()?.Key ?? rowType.Name,
+        var table = new TableMetadata(rowType, attribute.Name, extension, rowType.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.GetCustomAttribute<CaptionAttribute>()?.Key ?? ExtensibleEnums.Words(rowType.Name),
             fields, null, dataPerCompany: false);
         table.Query = CompileQueryLayout(type, table, layout, tablesByType, errors);
         return table;

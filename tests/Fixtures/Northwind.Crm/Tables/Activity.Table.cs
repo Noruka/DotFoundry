@@ -57,7 +57,7 @@ public class Activity : TableEntity
 
     public override void OnInsert()
     {
-        TestField(AccountNo, nameof(AccountNo));
-        TestField(Subject, nameof(Subject));
+        TestField(AccountNo);
+        TestField(Subject);
     }
 }

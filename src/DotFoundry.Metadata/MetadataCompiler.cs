@@ -54,7 +54,7 @@ public static partial class MetadataCompiler
         var tables = new List<TableMetadata>();
         var pages = new List<PageMetadata>();
         var tablesByType = new Dictionary<Type, TableMetadata>();
-        var typeNames = new Dictionary<string, Assembly>(StringComparer.Ordinal);
+        var typeNames = new Dictionary<string, Type>(StringComparer.Ordinal);
         var removedTables = new List<(string Schema, string Name)>();
 
         // Extensions in dependency order (and by name among independent ones), so services are registered,
@@ -74,8 +74,7 @@ public static partial class MetadataCompiler
                 if (!RegisterTypeName(type, assembly, typeNames, errors)) continue;
                 if (type.GetCustomAttribute<ObsoletedAttribute>()?.State == ObsoleteState.Removed)
                 {
-                    var name = type.GetCustomAttribute<TableAttribute>()?.Name;
-                    if (name is not null) removedTables.Add((extension.Schema, name));
+                    removedTables.Add((extension.Schema, TableName(type)));
                     continue;
                 }
                 var table = CompileTable(type, extension, errors);
@@ -393,34 +392,46 @@ public static partial class MetadataCompiler
     private static IEnumerable<Type> RoleCenterTypes(Assembly assembly) =>
         SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(RoleCenter).IsAssignableFrom(t));
 
+    /// <summary>Physical name of a table: its <c>[Table]</c> name, or the class name in snake_case.</summary>
+    internal static string TableName(Type type) => type.GetCustomAttribute<TableAttribute>()?.Name ?? Identifiers.ToSnakeCase(type.Name);
+
+    /// <summary>Physical name of a field: its <c>[Field]</c> name, or the property name in snake_case.</summary>
+    internal static string FieldName(PropertyInfo property) => property.GetCustomAttribute<FieldAttribute>()?.Name ?? Identifiers.ToSnakeCase(property.Name);
+
+    /// <summary>Caption key of an object: its <c>[Caption]</c>, or its C# name split into words.</summary>
+    internal static string Caption(MemberInfo member) => member.GetCustomAttribute<CaptionAttribute>()?.Key ?? ExtensibleEnums.Words(member.Name);
+
     private static IEnumerable<Type> SafeTypes(Assembly assembly)
     {
         try { return assembly.GetTypes(); }
         catch (ReflectionTypeLoadException e) { return e.Types.Where(t => t is not null)!; }
     }
 
-    private static bool RegisterTypeName(Type type, Assembly assembly, Dictionary<string, Assembly> typeNames, List<MetadataError> errors)
+    /// <summary>
+    /// Object names (tables, table extensions, pages, widgets, Role Centers, reports, queries…) are unique in an
+    /// environment by their C# class name, whatever the namespace: an extension prefixes its objects instead of relying
+    /// on namespaces, so a name always points to one object in pages, filters, the API and the UI.
+    /// </summary>
+    private static bool RegisterTypeName(Type type, Assembly assembly, Dictionary<string, Type> typeNames, List<MetadataError> errors)
     {
-        var name = type.FullName!;
+        var name = type.Name;
         if (typeNames.TryGetValue(name, out var other))
         {
-            errors.Add(new(MetadataErrorCodes.DuplicateTypeName, $"Type '{name}' exists in both '{other.GetName().Name}' and '{assembly.GetName().Name}'.", name));
+            errors.Add(new(MetadataErrorCodes.DuplicateTypeName, other.Assembly == assembly
+                ? $"Object name '{name}' is used by both '{other.FullName}' and '{type.FullName}' in '{assembly.GetName().Name}'; object names are unique whatever the namespace, rename one."
+                : $"Object name '{name}' is used by '{other.FullName}' ('{other.Assembly.GetName().Name}') and '{type.FullName}' ('{assembly.GetName().Name}'); object names are unique in an environment, prefix them with the extension's name.", type.FullName));
             return false;
         }
-        typeNames[name] = assembly;
+        typeNames[name] = type;
         return true;
     }
 
     private static TableMetadata? CompileTable(Type type, ExtensionMetadata extension, List<MetadataError> errors)
     {
-        var tableAttribute = type.GetCustomAttribute<TableAttribute>();
-        if (tableAttribute is null)
-        {
-            errors.Add(new(MetadataErrorCodes.TableWithoutId, $"Table '{type.Name}' needs [Table(\"{Identifiers.ToSnakeCase(type.Name)}\")].", type.FullName));
-            return null;
-        }
-        if (!Identifiers.IsValid(tableAttribute.Name))
-            errors.Add(new(MetadataErrorCodes.InvalidId, $"Table name '{tableAttribute.Name}' must be snake_case (^[a-z][a-z0-9_]*$) and at most {Identifiers.MaxLength} characters.", type.FullName));
+        var tableAttribute = type.GetCustomAttribute<TableAttribute>() ?? new TableAttribute();
+        var tableName = TableName(type);
+        if (!Identifiers.IsValid(tableName))
+            errors.Add(new(MetadataErrorCodes.InvalidId, $"Table name '{tableName}' must be snake_case (^[a-z][a-z0-9_]*$) and at most {Identifiers.MaxLength} characters.", type.FullName));
 
         var fields = new List<FieldMetadata>();
         // A virtual table has no columns: a company makes no sense and its rows are the same in all companies.
@@ -480,8 +491,8 @@ public static partial class MetadataCompiler
         if (renameBlocker is not null && tableAttribute.AllowRenameDeclared && tableAttribute.AllowRename)
             errors.Add(new(MetadataErrorCodes.InvalidAllowRename, $"Table '{type.Name}' has AllowRename = true but {renameBlocker}; its records cannot be renamed.", type.FullName));
 
-        return new TableMetadata(type, tableAttribute.Name, extension, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, fields, type.GetCustomAttribute<ObsoletedAttribute>()?.State, dataPerCompany,
-            removedFields: removed) { IsVirtual = isVirtual, NoChangeLog = noChangeLog, CopyWithCompany = tableAttribute.CopyWithCompany, AllowRename = renameBlocker is null && tableAttribute.AllowRename, Indexes = CompileIndexes(type, tableAttribute.Name, fields, isVirtual, errors) };
+        return new TableMetadata(type, tableName, extension, Caption(type), fields, type.GetCustomAttribute<ObsoletedAttribute>()?.State, dataPerCompany,
+            removedFields: removed) { IsVirtual = isVirtual, NoChangeLog = noChangeLog, CopyWithCompany = tableAttribute.CopyWithCompany, AllowRename = renameBlocker is null && tableAttribute.AllowRename, Indexes = CompileIndexes(type, tableName, fields, isVirtual, errors) };
     }
 
     /// <summary>The fields declared by the class (public properties with [Field]); <c>[Obsoleted(Removed)]</c> ones go to <paramref name="removed"/> instead of the model.</summary>
@@ -493,24 +504,16 @@ public static partial class MetadataCompiler
         foreach (var property in declared)
         {
             if (property.GetCustomAttribute<NotMappedAttribute>() is not null) continue;
-            var fieldAttribute = property.GetCustomAttribute<FieldAttribute>();
-            // A computed field has no column: without [Field], its name is the property name.
+            var fieldName = FieldName(property);
             var computed = property.GetCustomAttribute<ComputedAttribute>() is not null;
-            if (fieldAttribute is null && computed)
-                fieldAttribute = new FieldAttribute(Identifiers.ToSnakeCase(property.Name));
-            if (fieldAttribute is null)
-            {
-                errors.Add(new(MetadataErrorCodes.FieldWithoutId, $"Field '{type.Name}.{property.Name}' needs [Field(\"{Identifiers.ToSnakeCase(property.Name)}\")].", $"{type.FullName}.{property.Name}"));
-                continue;
-            }
-            if (!Identifiers.IsValid(fieldAttribute.Name))
-                errors.Add(new(MetadataErrorCodes.InvalidId, $"Field name '{fieldAttribute.Name}' must be snake_case (^[a-z][a-z0-9_]*$) and at most {Identifiers.MaxLength} characters.", $"{type.FullName}.{property.Name}"));
+            if (!Identifiers.IsValid(fieldName))
+                errors.Add(new(MetadataErrorCodes.InvalidId, $"Field name '{fieldName}' must be snake_case (^[a-z][a-z0-9_]*$) and at most {Identifiers.MaxLength} characters.", $"{type.FullName}.{property.Name}"));
 
             var obsolete = property.GetCustomAttribute<ObsoletedAttribute>()?.State;
             if (obsolete == ObsoleteState.Removed)
             {
                 // The declaration is kept for one version so the synchronizer drops the column; the field no longer exists for anything else.
-                removed.Add(fieldAttribute.Name);
+                removed.Add(fieldName);
                 continue;
             }
 
@@ -573,8 +576,8 @@ public static partial class MetadataCompiler
                     $"{type.FullName}.{property.Name}"));
             fields.Add(new FieldMetadata(
                 property,
-                fieldAttribute.Name,
-                property.GetCustomAttribute<CaptionAttribute>()?.Key ?? property.Name,
+                fieldName,
+                Caption(property),
                 clrType,
                 isKey,
                 isRequired,
@@ -715,8 +718,18 @@ public static partial class MetadataCompiler
         // A field's UI key is "Extension.Property": two extensions with the same class name would be confused otherwise.
         foreach (var other in extended.Extensions.Where(e => e.ClrType.Name == type.Name))
             errors.Add(new(MetadataErrorCodes.InvalidTableExtension, $"'{type.FullName}' and '{other.ClrType.FullName}' extend {extended.ClrType.Name} with the same class name; rename one.", type.FullName));
+        // Field names are unique in a table and all its extensions, so that a field added later by the table's own
+        // extension does not collide with an extension's: extensions prefix their fields.
+        var taken = extended.Fields.Select(f => (f.Property.Name, Owner: extended.ClrType.Name))
+            .Concat(extended.Extensions.SelectMany(e => e.Fields.Where(f => !f.IsSystem).Select(f => (f.Property.Name, Owner: e.ClrType.Name))))
+            .GroupBy(f => f.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Owner, StringComparer.Ordinal);
+        foreach (var field in fields.Where(f => !f.IsSystem))
+            if (taken.TryGetValue(field.Property.Name, out var owner))
+                errors.Add(new(MetadataErrorCodes.InvalidTableExtension,
+                    $"Field '{type.Name}.{field.Property.Name}' has the same name as a field of '{owner}' on table {extended.ClrType.Name}; field names are unique in a table and its extensions, prefix it with the extension's name.",
+                    $"{type.FullName}.{field.Property.Name}"));
 
-        return new TableMetadata(type, name, extension, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, fields, type.GetCustomAttribute<ObsoletedAttribute>()?.State, extended.DataPerCompany,
+        return new TableMetadata(type, name, extension, Caption(type), fields, type.GetCustomAttribute<ObsoletedAttribute>()?.State, extended.DataPerCompany,
             extends: extended, removedFields: removed) { Indexes = CompileIndexes(type, name, fields, isVirtual: false, errors) };
     }
 
@@ -747,7 +760,8 @@ public static partial class MetadataCompiler
             foreach (var name in names)
             {
                 var field = fields.FirstOrDefault(f => f.Property.Name == name);
-                if (field is null || !field.IsStored || field.IsSystem && name != nameof(TableEntity.SystemId))
+                // FlowFields are compiled after the indexes, so they are recognised by their attribute here.
+                if (field is null || !field.IsStored || field.Property.IsDefined(typeof(FlowFieldAttribute)) || field.IsSystem && name != nameof(TableEntity.SystemId))
                     errors.Add(new(MetadataErrorCodes.InvalidIndex, $"Index on '{type.Name}' names '{name}', which is not a stored field of the table.", where));
                 else if (field.IsJson)
                     errors.Add(new(MetadataErrorCodes.InvalidJsonField, $"Index on '{type.Name}' names the JSON field '{name}'; a secondary key cannot include a JSON document.", where));
@@ -1401,7 +1415,7 @@ public static partial class MetadataCompiler
             if (named.MemberName is nameof(PageAttribute.ExcelExport) or nameof(PageAttribute.ExcelImport) && named.TypedValue.Value is true && !listLike)
                 errors.Add(new(MetadataErrorCodes.InvalidExcelPage, $"Page '{type.Name}' has {named.MemberName} = true, which is only allowed on an internal ListPage or ListPartPage (it is a {definition.Kind} page{(pageAttribute?.Access is PageAccess.Public or PageAccess.Embedded ? $", {pageAttribute.Access}" : "")}).", type.FullName));
 
-        return new PageMetadata(type, type.FullName!, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, definition.Kind, table, extension, layout,
+        return new PageMetadata(type, type.FullName!, Caption(type), definition.Kind, table, extension, layout,
             pageAttribute?.Category ?? UsageCategory.None) { CustomCategory = ResolveUsageCategory(pageAttribute?.CategoryType, $"Page '{type.Name}'", type.FullName!, usageCategories, errors), DelayedInsert = delayedInsert, Personalizable = definition.Kind != PageKind.Wizard && (pageAttribute?.Personalizable ?? true), ExcelExport = listLike && (pageAttribute?.ExcelExport ?? true), ExcelImport = listLike && (pageAttribute?.ExcelImport ?? true), IsPublic = pageAttribute?.Access == PageAccess.Public, IsEmbeddable = pageAttribute?.Access == PageAccess.Embedded, Variables = variables, HandlesRecords = HandlesRecords(type, table.ClrType), State = CompileState(type, errors),
             OnOpenPage = typeof(IOnOpenPage).IsAssignableFrom(type), OnNewRecord = Implements(type, typeof(IOnNewRecord<>)), OnQueryClosePage = Implements(type, typeof(IOnQueryClosePage<>)),
             Api = definition.Kind == PageKind.Api ? CompileApi(type, table, layout, errors) : null };
@@ -1428,7 +1442,7 @@ public static partial class MetadataCompiler
             else if (table.FindField(property.Name) is not null)
                 errors.Add(new(MetadataErrorCodes.InvalidPageVariable, $"Page variable '{type.Name}.{property.Name}' has the name of a field of {table.ClrType.Name}; rename it.", where));
             else
-                variables.Add(new FieldMetadata(property, Identifiers.ToSnakeCase(property.Name), property.GetCustomAttribute<CaptionAttribute>()?.Key ?? property.Name,
+                variables.Add(new FieldMetadata(property, Identifiers.ToSnakeCase(property.Name), Caption(property),
                     property.PropertyType, IsKey: false, IsRequired: false, MaxLength: null, IsSystem: false, Obsolete: null) { Owner = table, IsVariable = true });
         }
 
@@ -1629,7 +1643,7 @@ public static partial class MetadataCompiler
                 ValidateFilters($"Widget '{type.Name}'", table, rate, errors, type.FullName!);
         }
         ValidateWidgetPeriods(type, layout, table, errors);
-        return new WidgetMetadata(type, type.FullName!, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, widget.Kind, table, extension, layout);
+        return new WidgetMetadata(type, type.FullName!, Caption(type), widget.Kind, table, extension, layout);
     }
 
     /// <summary>Periods, series, comparisons and value widgets (DF0323–DF0325).</summary>
@@ -1747,7 +1761,7 @@ public static partial class MetadataCompiler
             }
         }
 
-        return new RoleCenterMetadata(type, type.FullName!, type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name, extension, placed, type.GetCustomAttribute<ProfileAttribute>());
+        return new RoleCenterMetadata(type, type.FullName!, Caption(type), extension, placed, type.GetCustomAttribute<ProfileAttribute>());
     }
 
     /// <summary>

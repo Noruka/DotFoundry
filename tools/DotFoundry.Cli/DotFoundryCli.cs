@@ -31,19 +31,19 @@ public static class DotFoundryCli
         }
         if (args[0] == "check")
         {
-            if (args.Length != 2 || args[1] is "-h" or "--help")
+            if (args.Skip(1).Any(a => a is "-h" or "--help"))
             {
-                (args.Length == 2 ? output : error).WriteLine("Usage: dotnet dotfoundry check <path to the extension .dll>");
-                return args.Length == 2 ? 0 : 2;
+                CheckCommand.Usage(output);
+                return 0;
             }
             try
             {
-                return ExtensionCheck.Run(args[1], output, error);
+                return await CheckCommand.RunAsync(args[1..], output, error, cancellationToken);
             }
             catch (CliException ex)
             {
                 error.WriteLine($"error {ex.Code}: {ex.Message}");
-                return 1;
+                return ex.Code == CliErrors.InvalidArguments ? 2 : 1;
             }
         }
         if (args[0] == "symbols")
@@ -139,7 +139,7 @@ public static class DotFoundryCli
         output.WriteLine($"dotnet dotfoundry {Version}");
         output.WriteLine();
         output.WriteLine("Usage: dotnet dotfoundry new [name] [options]");
-        output.WriteLine("       dotnet dotfoundry check <path to the extension .dll>   (compiles its model: every DF error)");
+        output.WriteLine("       dotnet dotfoundry check [folder|.csproj|.dll]          (builds and compiles its model: every DF error)");
         output.WriteLine("       dotnet dotfoundry symbols <environment address>        (restores what an environment runs: see symbols --help)");
         output.WriteLine("       dotnet dotfoundry debug <file.dfsnap>                  (prints a debug snapshot; VS Code replays it: see debug --help)");
         output.WriteLine();

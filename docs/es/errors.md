@@ -16,12 +16,12 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 
 | Código | Constante | Cuándo salta | Analizador |
 | --- | --- | --- | --- |
-| `DF0001` | `TableWithoutId` | Una tabla sin `[Table("nombre")]` | Sí, con corrección |
-| `DF0002` | `FieldWithoutId` | Un campo sin `[Field("nombre")]` | Sí, con corrección |
-| `DF0003` | `InvalidId` | Un nombre físico de tabla, campo o esquema que no es snake_case (`^[a-z][a-z0-9_]*$`) | Sí |
+| `DF0001` | — | Retirado: una tabla sin `[Table]` toma el nombre de la clase; no se reutiliza | — |
+| `DF0002` | — | Retirado: un campo sin `[Field]` toma el nombre de la propiedad; no se reutiliza | — |
+| `DF0003` | `InvalidId` | Un nombre físico de tabla, campo o esquema que no es snake_case (`^[a-z][a-z0-9_]*$`), declarado o sacado del nombre de C#; ver [Nombres físicos](data.md#nombres-físicos) | Sí |
 | `DF0004` | `DuplicateTableId` | Dos tablas con el mismo `esquema.nombre` | — |
 | `DF0005` | `DuplicateFieldId` | Dos campos con el mismo nombre físico en una tabla | — |
-| `DF0006` | `DuplicateTypeName` | El mismo nombre de tipo completo en dos ensamblados | — |
+| `DF0006` | `DuplicateTypeName` | Dos objetos (tablas, extensiones de tabla o de página, páginas, widgets, Role Centers, informes, consultas…) con el mismo nombre de clase en el entorno, sea cual sea el namespace: ponles el prefijo de la extensión; ver [Nombres físicos](data.md#nombres-físicos) | — |
 | `DF0007` | `PageWithoutTable` | Una página que no se puede construir o sin tabla válida | — |
 | `DF0008` | `AssemblyWithoutExtension` | Un ensamblado con tablas o páginas sin `[assembly: Extension(...)]` | — |
 | `DF0009` | `TableWithoutKey` | Una tabla sin `[Key]` | — |
@@ -42,7 +42,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0030` | `RelationAcrossCompanies` | Una tabla compartida (`DataPerCompany = false`) se relaciona con la clave de negocio de una tabla por empresa; debe ir por `SystemId` (no aplica a las tablas virtuales) | — |
 | `DF0040` | `InvalidControl` | El control pedido con `Control(...)` no sirve para el tipo del campo | — |
 | `DF0041` | `InvalidControlOptions` | Opciones del control (`Range`, `Mask`, `Style`) incoherentes | — |
-| `DF0050` | `InvalidTableExtension` | Extensión de tabla mal declarada: tabla inexistente, con `[Key]`, campo repetido o en choque con otra extensión | — |
+| `DF0050` | `InvalidTableExtension` | Extensión de tabla mal declarada: tabla inexistente, con `[Key]`, campo repetido, en choque con otra extensión, o un campo con el nombre de un campo de la tabla o de otra extensión suya (el analizador marca esto último frente a la tabla) | Sí |
 | `DF0051` | `InvalidPageExtension` | Extensión de página que coloca un campo ajeno a la tabla o junto a uno que la página no muestra | — |
 | `DF0052` | `InvalidEventSubscriber` | Suscriptor de eventos con firma o destino inválidos | — |
 | `DF0053` | `InvalidLifecycle` | Más de un paso de instalación por extensión, o uno que no se puede construir | — |
@@ -76,6 +76,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0132` | `InvalidDecimalPlaces` | `[DecimalPlaces]` fuera de `decimal`/`double`, con el mínimo mayor que el máximo o con más de 18 decimales | ✓ |
 | `DF0133` | `InvalidFieldRule` | `[NotBlank]` en un campo que no es texto o que es calculado o FlowFilter, `[BlankZero]` en uno que no es numérico, o `[Secret]` en uno que no es texto guardado (calculado, FlowFilter, clave, relación o en una tabla virtual) o publicado en una página API; ver [Campos secretos](data.md#campos-secretos) | ✓ |
 | `DF0134` | `PageRangeOutsideTable` | El `Range(min, max)` de un campo en una página se sale del `[MinValue]`/`[MaxValue]` de la tabla | — |
+| `DF0135` | `TestFieldWithName` | Solo analizador: `TestField` llamado con el nombre del campo como argumento (`TestField(Code, nameof(Code))`); el nombre sale de la expresión, ver [Acceso a datos](extensions.md#acceso-a-datos-ganchos-y-consultas) | ✓ |
 | `DF0170` | `InvalidEnumValue` | Un `ExtensibleEnum` que no es una clase sellada, no deriva de `ExtensibleEnum` de sí mismo o no tiene constructor sin parámetros, o un valor que no es `public static readonly`, es nulo o reutiliza otro; ver [Enumerados extensibles](extensions.md#enumerados-extensibles) | ✓ |
 | `DF0171` | `DuplicateEnumOrdinal` | Dos valores del mismo enumerado con el mismo ordinal en un entorno (de la misma extensión o de dos) | — |
 | `DF0172` | `DuplicateEnumName` | Dos valores del mismo enumerado con el mismo nombre en un entorno | — |
@@ -123,7 +124,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0100`–`DF0109` | Pantallas de sistema como páginas (15/10/2026): tablas virtuales y acciones con archivo |
 | `DF0110`–`DF0119` | Datos y acciones para extensiones de producto (19/10/2026): claves secundarias, campos `jsonb`, acciones con diálogo, API |
 | `DF0120`–`DF0129` | Seguridad de las extensiones (03/12/2026): quién las instala, API prohibidas, referencias rotas y servicios internos; errores en tiempo de ejecución, abajo |
-| `DF0130`–`DF0139` | Propiedades de campo de la tabla (12/11/2026): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` |
+| `DF0130`–`DF0139` | Propiedades de campo de la tabla (12/11/2026): `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `TestField` |
 | `DF0140`–`DF0149` | Búsqueda, drill-down y lookup (03/12/2026, puntos 4.1–4.3 del repaso): `DF0140`–`DF0142`; ver abajo |
 | `DF0150`–`DF0159` | Campos computed (03/12/2026, punto 2.1 del repaso): `DF0150`–`DF0156`; ver abajo |
 | `DF0160`–`DF0169` | Reservados por tramos a los hilos del repaso del sistema base (12/11/2026) |
@@ -241,7 +242,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0345` | `InvalidSource` | El origen de paquetes no es una dirección http(s) ni una carpeta que exista |
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
-| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
+| `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no encuentra el proyecto de la extensión (ninguno o varios), la compilación falla, o el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
 | `DF0349` | `SymbolsFailed` | `dotnet dotfoundry symbols`: no hay cliente de API (`--client-id`/`DOTFOUNDRY_CLIENT_ID` y `DOTFOUNDRY_CLIENT_SECRET`), no se llega a la instancia o rechaza al cliente, o la carpeta del proyecto no existe |
 
 ## Seguridad de las extensiones (`DF0120`–`DF0129`)

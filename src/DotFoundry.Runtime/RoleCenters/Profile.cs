@@ -33,15 +33,15 @@ public class Profile : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Code, nameof(Code));
-        TestField(RoleCenter, nameof(RoleCenter));
+        TestField(Code);
+        TestField(RoleCenter);
         Code = Code.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(Caption)) Caption = Code;
     }
 
     public override void OnModify()
     {
-        TestField(RoleCenter, nameof(RoleCenter));
+        TestField(RoleCenter);
         if (string.IsNullOrWhiteSpace(Caption)) Caption = Code;
     }
 }

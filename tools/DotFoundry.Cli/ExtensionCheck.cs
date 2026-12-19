@@ -6,7 +6,7 @@ using DotFoundry.Runtime.Extensions;
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// <c>dotnet dotfoundry check &lt;assembly&gt;</c>: compiles the model of a built extension with the same metadata
+/// The check behind <c>dotnet dotfoundry check</c> (<see cref="CheckCommand"/>): compiles the model of a built extension with the same metadata
 /// compiler as the platform, so it reports every model <c>DF</c> error, not only those the analyzer sees while compiling
 /// C#. The other extensions in the assembly's folder (its dependencies) join the model; the platform does not. It also runs
 /// package validation's API inspection: what the extension itself uses outside the allow-list is an error (<c>DF0121</c>),

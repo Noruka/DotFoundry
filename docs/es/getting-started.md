@@ -74,9 +74,11 @@ archivo (`Tables/Equipment.Table.cs`, `Pages/EquipmentCard.Page.cs`). La convenc
 
 ## 3. Declarar una tabla
 
-Una tabla es una clase de C# que hereda de `TableEntity`. `[Table]` y `[Field]` dan los nombres físicos de PostgreSQL
-(snake_case), `[Caption]` el texto que ven los usuarios y `[Key]` la clave primaria. La plataforma crea y actualiza el
-esquema al instalar la extensión; no hay migraciones que escribir.
+Una tabla es una clase de C# que hereda de `TableEntity`, y cada propiedad pública es un campo; `[Key]` marca la clave
+primaria. Los nombres salen del C#: la clase `Equipment` es la tabla de PostgreSQL `equipment` y la propiedad `DailyRate`
+la columna `daily_rate` (snake_case), y el texto que ven los usuarios es el nombre separado en palabras ("Daily Rate").
+`[Caption]` solo hace falta para otro texto (`"No."`), y `[Table("…")]` o `[Field("…")]` para otro nombre físico. La
+plataforma crea y actualiza el esquema al instalar la extensión; no hay migraciones que escribir.
 
 Empieza por el estado del equipo, un enum normal de C#. `[Style]` colorea el valor en listas y fichas:
 
@@ -104,36 +106,36 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-[Table("equipment"), Caption("Equipment")]
 public class Equipment : TableEntity
 {
-    [Key, MaxLength(20)]
-    [Field("no"), Caption("No.")]
+    [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
 
     [MaxLength(100), NotBlank]
-    [Field("description"), Caption("Description")]
     public string Description { get; set; } = string.Empty;
 
     [MinValue(0), DecimalPlaces(0, 2)]
-    [Field("daily_rate"), Caption("Daily Rate")]
     public decimal DailyRate { get; set; }
 
-    [Field("status"), Caption("Status")]
     public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
 
-    public override void OnInsert() => TestField(No, nameof(No));
+    public override void OnInsert() => TestField(No);
 }
 ```
 
 Algunas cosas en las que fijarse:
 
 - **Los valores por defecto salen de C#**: una fila nueva empieza con `Status = Available` porque lo dice la propiedad.
+- **El nombre físico es la identidad** de una tabla o campo. Renombrar una clase o propiedad renombra la tabla o la
+  columna, y la plataforma lo rechaza al instalar porque los datos se quedarían atrás; para renombrar una que ya tiene
+  datos, conserva el nombre antiguo con `[Table("equipment")]` o `[Field("daily_rate")]` ([Nombres físicos](data.md#nombres-físicos)).
+- **Los nombres son únicos**: dos objetos (tablas, páginas, informes…) de las extensiones instaladas no pueden tener el
+  mismo nombre de clase, sea cual sea su namespace, así que pon a los tuyos un prefijo propio cuando el nombre sea genérico.
 - **Las reglas de campo** como `[MaxLength]`, `[NotBlank]`, `[MinValue]` y `[DecimalPlaces]` se comprueban en la ficha,
   en las listas editables, en la API y cuando el código guarda una fila ([Propiedades de campo](extensions.md#propiedades-de-campo)).
 - **Los ganchos** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` y sus versiones `…Async`) se ejecutan al insertar,
-  modificar o borrar una fila o al validar un campo. `TestField` falla con un mensaje claro si el valor está vacío.
-- Toda tabla es **por empresa** salvo que escribas `[Table("…", DataPerCompany = false)]`. La plataforma añade ella sola las
+  modificar o borrar una fila o al validar un campo. `TestField(No)` falla con un mensaje claro si el campo está vacío, y `TestField(Status, EquipmentStatus.Available)` si tiene otro valor.
+- Toda tabla es **por empresa** salvo que escribas `[Table(DataPerCompany = false)]`. La plataforma añade ella sola las
   columnas de sistema (`SystemId`, creado y modificado por y cuándo, empresa); ver [Datos y esquema](data.md).
 
 ## 4. Añadir una lista y una ficha
@@ -171,7 +173,7 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-[Page, Caption("Equipment Card")]
+[Page]
 public class EquipmentCard : CardPage<Equipment>
 {
     protected override void Build(CardBuilder<Equipment> card)
@@ -209,33 +211,25 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-[Table("rental"), Caption("Rental")]
 public class Rental : TableEntity
 {
-    [Key, AutoIncrement]
-    [Field("entry_no"), Caption("Entry No.")]
+    [Key, AutoIncrement, Caption("Entry No.")]
     public int EntryNo { get; set; }
 
-    [MaxLength(20)]
-    [Field("equipment_no"), Caption("Equipment No.")]
+    [MaxLength(20), Caption("Equipment No.")]
     [TableRelation(typeof(Equipment), DisplayField = nameof(Equipment.Description))]
     public string EquipmentNo { get; set; } = string.Empty;
 
     [MaxLength(100)]
-    [Field("customer_name"), Caption("Customer Name")]
     public string CustomerName { get; set; } = string.Empty;
 
-    [Field("start_date"), Caption("Start Date")]
     public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
 
     [MinValue(1)]
-    [Field("days"), Caption("Days")]
     public int Days { get; set; } = 1;
 
-    [Field("amount"), Caption("Amount")]
     public decimal Amount { get; set; }
 
-    [Field("returned"), Caption("Returned")]
     public bool Returned { get; set; }
 }
 ```
@@ -245,12 +239,11 @@ la plataforma lo calcula en la misma consulta SQL que lee las filas, así que la
 
 ```csharp
 // Tables/Equipment.Table.cs (dentro de la clase)
-[Field("rental_count"), Caption("Rentals")]
+[Caption("Rentals")]
 [FlowField(FlowMethod.Count, typeof(Rental))]
 [FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
 public int RentalCount { get; set; }
 
-[Field("revenue"), Caption("Revenue")]
 [FlowField(FlowMethod.Sum, typeof(Rental), nameof(Rental.Amount))]
 [FlowFilter(nameof(Rental.EquipmentNo), Field = nameof(No))]
 public decimal Revenue { get; set; }
@@ -455,13 +448,13 @@ sesiones con un usuario y conjuntos de permisos concretos, el reloj fijo, los jo
 Comprueba la extensión como lo hará la plataforma y genera el paquete:
 
 ```bash
-dotnet build
-dotnet dotfoundry check bin/Debug/net10.0/Contoso.Rentals.dll
+dotnet dotfoundry check                      # compila el proyecto de esta carpeta y lo comprueba
 dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0.nupkg
 ```
 
-`dotnet dotfoundry check` compila el modelo y comprueba que el código solo usa las API que puede usar una extensión, sin
-base de datos ni host; termina con código 1 si hay algún error `DF` (ver [Códigos de error](errors.md)).
+`dotnet dotfoundry check` compila la extensión, compila su modelo y comprueba que el código solo usa las API que puede
+usar una extensión, sin base de datos ni host; termina con código 1 si hay algún error `DF` (ver
+[Códigos de error](errors.md)).
 
 En la instancia:
 

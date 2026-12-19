@@ -60,6 +60,8 @@ cp .env.example .env      # passwords, first administrator and domain
 docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
 ```
 
+To skip the build, add `-f deploy/docker-compose.image.yml` (without `--build`): it runs the image that every release publishes to [`ghcr.io/noruka/dotfoundry`](https://github.com/Noruka/DotFoundry/pkgs/container/dotfoundry).
+
 The full guide (other reverse proxies, running without Docker, backups, upgrading) is in [`docs/self-hosting.md`](docs/self-hosting.md); for Coolify, see [`docs/deployment.md`](docs/deployment.md).
 
 ## NuGet packages

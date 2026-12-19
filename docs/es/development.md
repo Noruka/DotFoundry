@@ -200,6 +200,21 @@ Los ids `DotFoundry.*` se reservan en nuget.org como prefijo de la cuenta que pu
 correo a account@nuget.org con el nombre de la cuenta y el prefijo `DotFoundry.`. Así ningún tercero publica paquetes con
 ese prefijo, y los nuestros salen con la marca de verificado.
 
+### Imagen de contenedor
+
+El job `image` de `publish.yml` compila el `Dockerfile` y lo sube a `ghcr.io/noruka/dotfoundry` con la etiqueta de la versión y,
+en las versiones estables, `latest` (autoalojamiento con `deploy/docker-compose.image.yml`, ver [self-hosting.md](self-hosting.md#con-la-imagen-publicada)).
+El paquete de GitHub tiene que ser público (*Packages → dotfoundry → Package settings → Change visibility*) para descargarlo sin iniciar sesión.
+
+También puede subir las mismas etiquetas a Docker Hub. Una vez, fuera del repositorio:
+
+1. En Docker Hub, crea el repositorio (por ejemplo `noruka/dotfoundry`, público) y un token de acceso con permiso
+   *Read & Write* (*Account settings → Personal access tokens*).
+2. En GitHub, *Settings → Secrets and variables → Actions*: los secretos `DOCKERHUB_USERNAME` (el usuario de Docker Hub) y
+   `DOCKERHUB_TOKEN` (el token), y la variable `DOCKERHUB_IMAGE` con el repositorio (`noruka/dotfoundry`).
+
+Sin la variable `DOCKERHUB_IMAGE` el job solo sube a GitHub. La atestación de procedencia va en la imagen de GitHub.
+
 ## Calidad y seguridad del repositorio
 
 Prácticas de repositorio de código abierto (04/12/2026, revisadas contra los estándares de comunidad de GitHub y OpenSSF

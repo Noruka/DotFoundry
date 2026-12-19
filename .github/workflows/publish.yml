@@ -99,8 +99,10 @@ jobs:
 
   image:
     # The web host image on GitHub Container Registry (ghcr.io/<owner>/dotfoundry:<version> and :latest), for instances
-    # that run environments in their own container from a registry image (DotFoundry:Hosting:Docker:Image) or deploy
-    # without building. See docs/hosting.md.
+    # that deploy without building (deploy/docker-compose.image.yml, docs/self-hosting.md) or run environments in their
+    # own container from a registry image (DotFoundry:Hosting:Docker:Image, docs/hosting.md).
+    # Optionally also on Docker Hub: set the repository variable DOCKERHUB_IMAGE (namespace/name) and the secrets
+    # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (an access token with read/write scope).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: publish
@@ -114,9 +116,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Image name
-        # Registry names are lowercase.
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dotfoundry" >> "$GITHUB_ENV"
+      - name: Image names
+        # Registry names are lowercase. IMAGES is the newline-separated list of repositories the tags are pushed to.
+        env:
+          DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dotfoundry"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          {
+            echo "IMAGES<<EOF"
+            echo "$image"
+            if [ -n "$DOCKERHUB_IMAGE" ]; then echo "docker.io/${DOCKERHUB_IMAGE,,}"; fi
+            echo "EOF"
+          } >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -126,11 +138,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - name: Log in to Docker Hub
+        if: vars.DOCKERHUB_IMAGE != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Image tags
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ env.IMAGE }}
+          images: ${{ env.IMAGES }}
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}

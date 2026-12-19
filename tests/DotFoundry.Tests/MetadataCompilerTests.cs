@@ -63,27 +63,68 @@ public class MetadataCompilerTests
     }
 
     [Fact]
-    public void Table_without_attribute_is_DF0001()
+    public void Names_and_captions_default_to_the_CSharp_names()
     {
-        var assembly = DynamicAssembly.Compile("t.one", "public class Customer : TableEntity { [Field(\"no\")] public string No { get; set; } = \"\"; }");
-        var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.Single();
-        Assert.Equal(MetadataErrorCodes.TableWithoutId, error.Code);
-        Assert.Contains("[Table(\"customer\")]", error.Message);
+        var assembly = DynamicAssembly.Compile("t.one", """
+            public class SalesLine : TableEntity
+            {
+                [System.ComponentModel.DataAnnotations.Key] public string DocumentNo { get; set; } = "";
+                public decimal UnitPrice { get; set; }
+                [Field] public int Quantity { get; set; }
+                [Field("amount_lcy"), Caption("Amount")] public decimal AmountLCY { get; set; }
+                [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string Scratch { get; set; } = "";
+            }
+
+            [Table(DataPerCompany = false)]
+            public class ShippingAgent : TableEntity
+            {
+                [System.ComponentModel.DataAnnotations.Key] public string Code { get; set; } = "";
+            }
+            """);
+        var model = MetadataCompiler.Compile(assembly);
+
+        var table = model.Tables.Single(t => t.ClrType.Name == "SalesLine");
+        Assert.Equal("sales_line", table.Name);
+        Assert.Equal("Sales Line", table.Caption);
+        Assert.Equal(["document_no", "unit_price", "quantity", "amount_lcy"], table.Fields.Where(f => !f.IsSystem).Select(f => f.Name));
+        Assert.Equal(["Document No", "Unit Price", "Quantity", "Amount"], table.Fields.Where(f => !f.IsSystem).Select(f => f.Caption));
+
+        var shared = model.Tables.Single(t => t.ClrType.Name == "ShippingAgent");
+        Assert.Equal("shipping_agent", shared.Name);
+        Assert.False(shared.DataPerCompany);
     }
 
     [Fact]
-    public void Field_without_attribute_is_DF0002_and_NotMapped_is_ignored()
+    public void Object_names_are_unique_whatever_the_namespace()
     {
         var assembly = DynamicAssembly.Compile("t.two", """
-            [Table("customer")] public class Customer : TableEntity
-            {
-                public string CreditLimit { get; set; } = "";
-                [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string Scratch { get; set; } = "";
-            }
+            namespace First { public class Customer : TableEntity { [System.ComponentModel.DataAnnotations.Key] public string No { get; set; } = ""; } }
+            namespace Second { [Table("customer_two")] public class Customer : TableEntity { [System.ComponentModel.DataAnnotations.Key] public string No { get; set; } = ""; } }
             """);
         var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors.Single();
-        Assert.Equal(MetadataErrorCodes.FieldWithoutId, error.Code);
-        Assert.Contains("[Field(\"credit_limit\")]", error.Message);
+        Assert.Equal(MetadataErrorCodes.DuplicateTypeName, error.Code);
+        Assert.Contains("'Customer'", error.Message);
+    }
+
+    [Fact]
+    public void Table_extension_fields_cannot_repeat_a_field_name_of_the_table()
+    {
+        var assembly = DynamicAssembly.Compile("t.ext", """
+            public class Customer : TableEntity
+            {
+                [System.ComponentModel.DataAnnotations.Key] public string No { get; set; } = "";
+                public decimal CreditLimit { get; set; }
+            }
+
+            [ExtendsTable(typeof(Customer))]
+            public class FleetCustomer : TableExtension<Customer>
+            {
+                [Field("fleet_credit_limit")] public decimal CreditLimit { get; set; }
+            }
+            """);
+        var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(assembly)).Errors;
+        var error = Assert.Single(errors, e => e.Code == MetadataErrorCodes.InvalidTableExtension);
+        Assert.Contains("FleetCustomer.CreditLimit", error.Message);
     }
 
     [Fact]

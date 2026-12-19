@@ -96,7 +96,7 @@ letters, digits, spaces and `# % . , ( ) / + * - ' "`, without `url(` (`DF0401`)
 declarations are rejected and `@theme` blocks are skipped, so the stylesheet can only change theme variables.
 
 The footer of the three layouts says "Made with DotFoundry". In the application shell (`MainLayout`, signed-in users) it is
-followed by the platform version (the `DotFoundry.Sdk` version, `DotFoundryVersion`, e.g. "Made with DotFoundry 0.3.0");
+followed by the platform version (the `DotFoundry.Sdk` version, `DotFoundryVersion`, e.g. "Made with DotFoundry 0.4.0");
 the sign-in and public layouts do not show it, so anonymous visitors do not learn the exact version.
 
 ## Shell

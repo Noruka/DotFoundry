@@ -3,7 +3,7 @@
 #
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml -f deploy/docker-compose.image.yml up -d
 #
-# DOTFOUNDRY_VERSION picks the release (0.3.0, ...); latest is the newest stable one. Pin a version in production so that
+# DOTFOUNDRY_VERSION picks the release (0.4.0, ...); latest is the newest stable one. Pin a version in production so that
 # an upgrade only happens when you change it. Without --build, Compose pulls the image and only builds from the
 # repository if the registry does not have that tag.
 services:

@@ -83,6 +83,29 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         }
     }
 
+    /// <summary>
+    /// Makes <paramref name="scope"/> the current transaction until disposed, so field validation and this service work in
+    /// it (an action's own transaction while its options are validated). Does nothing inside another transaction or without
+    /// a scope.
+    /// </summary>
+    internal static IDisposable Enlist(UnitOfWorkScope? scope)
+    {
+        if (scope is null || Transaction.Value is not null) return NoEnlistment.Instance;
+        Transaction.Value = scope;
+        return new Enlistment();
+    }
+
+    private sealed class Enlistment : IDisposable
+    {
+        public void Dispose() => Transaction.Value = null;
+    }
+
+    private sealed class NoEnlistment : IDisposable
+    {
+        public static readonly NoEnlistment Instance = new();
+        public void Dispose() { }
+    }
+
     /// <summary>A context for reading: the current transaction's (without closing it) or a new one.</summary>
     private async Task<ContextLease> ReadContextAsync(bool tracking, CancellationToken cancellationToken)
     {
@@ -508,7 +531,34 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     public const int MaxBulkRows = 10_000;
 
     /// <summary>Deletes the rows matching the filters (the whole selection, including rows not on screen), going through <c>OnDelete</c>.</summary>
-    public async Task<int> DeleteAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, CancellationToken cancellationToken = default)
+    public Task<int> DeleteAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, CancellationToken cancellationToken = default)
+        => DeleteAsync(table, filters, isCurrent: null, cancellationToken);
+
+    /// <summary>
+    /// Deletes the row read as <paramref name="version"/> (its <c>xmin</c>, as the card or the API read it): if someone
+    /// changed it since, nothing is deleted and <see cref="ConcurrentChangeException"/> (<c>DF0382</c>) is thrown.
+    /// </summary>
+    public Task<int> DeleteAsync(TableMetadata table, Guid systemId, uint version, CancellationToken cancellationToken = default)
+        => DeleteAsync(table, [BySystemId(table, [systemId])], (context, row) => (uint?)context.Entry(row).Property(Version).CurrentValue == version, cancellationToken);
+
+    /// <summary>
+    /// Deletes the rows as they were read (a list's selection): each one must still have the <c>SystemModifiedAt</c> of
+    /// <paramref name="rows"/>; if someone changed any of them since, nothing is deleted and
+    /// <see cref="ConcurrentChangeException"/> (<c>DF0382</c>) is thrown. Rows deleted meanwhile are skipped.
+    /// </summary>
+    public Task<int> DeleteAsync(TableMetadata table, IReadOnlyCollection<TableEntity> rows, CancellationToken cancellationToken = default)
+    {
+        if (rows.Count == 0) return Task.FromResult(0);
+        var read = rows.GroupBy(r => r.SystemId).ToDictionary(g => g.Key, g => g.First().SystemModifiedAt);
+        return DeleteAsync(table, [BySystemId(table, read.Keys)], (_, row) => read.TryGetValue(row.SystemId, out var modified) && modified == row.SystemModifiedAt, cancellationToken);
+    }
+
+    /// <summary>The error for a row someone changed after it was read.</summary>
+    public static ConcurrentChangeException ChangedSinceRead(Exception? cause = null)
+        => new(T("Someone else changed this record while you were working with it. Reload it and try again.") + $" ({HardeningErrors.ConcurrentChange})",
+            cause ?? new DbUpdateConcurrencyException("The row changed after it was read."));
+
+    private async Task<int> DeleteAsync(TableMetadata table, IReadOnlyList<ListFilter> filters, Func<PlatformDbContext, TableEntity, bool>? isCurrent, CancellationToken cancellationToken)
     {
         using var me = Me();
         RejectQuery(table);
@@ -540,6 +590,9 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
         // A debug session that follows this tab or client records the table hooks of the save.
         using var debugged = debug?.Begin();
         var rows = await TableQuery.ToListAsync(TableQuery.Where(scope.Context.Query(table), table, filters, time.GetUtcNow(), scope.Context.Query), MaxBulkRows, cancellationToken);
+        // The rows are loaded with their xmin: a change after this point makes the DELETE fail on its concurrency token.
+        if (isCurrent is not null && rows.Any(row => !isCurrent(scope.Context, row)))
+            throw ChangedSinceRead();
         scope.Context.RemoveRange(rows);
         // Table hooks run with the caller's permissions plus the indirect permissions the table declares.
         using var frame = DotFoundry.Data.CodeFrame.Enter(scope.Context, _permissions is AllowAllPermissions ? null : _permissions);
@@ -558,6 +611,10 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
             throw new PlatformException(rows.Count == 1
                 ? T("The row cannot be deleted because {0} rows still refer to it ({1}).", (referencing.Table.Extends ?? referencing.Table).Caption, referencing.Field.Caption)
                 : T("A row cannot be deleted because {0} rows still refer to it ({1}).", (referencing.Table.Extends ?? referencing.Table).Caption, referencing.Field.Caption));
+        }
+        catch (DbUpdateConcurrencyException ex) when (isCurrent is not null)
+        {
+            throw ChangedSinceRead(ex);
         }
         catch (Exception ex) when (UserErrors.Locked(ex, table) is { } locked)
         {

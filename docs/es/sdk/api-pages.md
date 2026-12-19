@@ -40,7 +40,9 @@ public class AccountApi : ApiPage<Account>
 - **Escritura**: `POST` en el conjunto (o en la navegación de una fila, `accounts({id})/contacts`, que rellena los enlaces),
   `PATCH` y `DELETE` sobre `conjunto({id})` con `If-Match` (el `@odata.etag` que devolvió la lectura, o `*`): sin él, 428;
   si la fila cambió, 412. Cada propiedad se valida como en la ficha (`OnValidate`, los suscriptores `OnAfterValidate`), en
-  el orden de la página; después corren los ganchos y la serie numérica igual que al guardar desde la UI. Una propiedad
+  el orden de la página y en la misma transacción que el guardado, así que lo que una validación escribe en otras tablas
+  solo se queda si la fila se guarda; después corren los ganchos y la serie numérica igual que al guardar desde la UI. Un
+  `DELETE` solo borra la fila si al borrarla aún tiene la versión de `If-Match`. Una propiedad
   desconocida o de solo lectura es un error 400 con la propiedad en `target`. `InsertAllowed`, `ModifyAllowed` y
   `DeleteAllowed = false` responden 405. Un `PATCH` que cambia un campo de la clave [renombra](relations.md#renombrar-registros) la
   fila después de guardar lo demás, en la misma transacción; en una tabla que no se renombra es un error 400.
@@ -52,8 +54,8 @@ public class AccountApi : ApiPage<Account>
 - **Acciones**: un método `[PageAction]` con `[ServiceEnabled]` que actúa sobre una fila se publica como acción enlazada:
   `POST .../opportunities({id})/DotFoundry.markWon` (204). Corre como en la página: permiso, `Enabled`, transacción.
   Sus opciones ([Acciones que piden datos](actions.md#acciones-que-piden-datos)) son sus parámetros, en camelCase y opcionales:
-  `POST .../DotFoundry.markLost` con `{"closedOn": "2026-10-01"}`; cada uno se valida como en el diálogo y los que no
-  llegan quedan con su valor por defecto. Un parámetro que la acción no tiene es un 400. Una acción que llama a
+  `POST .../DotFoundry.markLost` con `{"closedOn": "2026-10-01"}`; cada uno se valida como en el diálogo, dentro de la
+  transacción de la acción, y los que no llegan quedan con su valor por defecto. Un parámetro que la acción no tiene es un 400. Una acción que llama a
   `context.Hyperlink(url)` responde 200 con `{"value": "url"}` en vez de 204 (así devuelve el enlace de una
   [página incrustada](public-embedded-pages.md#páginas-incrustadas)).
 - **Permisos**: el token es de un cliente M2M (`client_credentials`, [seguridad](../security.md)); sus roles deciden. Hace
@@ -72,6 +74,26 @@ TOKEN=$(curl -s https://host/connect/token -d grant_type=client_credentials -d c
 curl -s -H "Authorization: Bearer $TOKEN" "https://host/default/production/api/northwind/crm/v1.0/companies"
 curl -s -H "Authorization: Bearer $TOKEN" "https://host/default/production/api/northwind/crm/v1.0/companies(<id>)/accounts?\$filter=type eq 'Customer'&\$expand=contacts"
 ```
+
+## Base de datos ocupada y peticiones repetidas
+
+- **Fallos transitorios** (`DF0530`): si la petición encuentra una fila que otra sesión tiene bloqueada más tiempo que el
+  límite de espera (`DotFoundry:Data:LockTimeout`, 10 s), un interbloqueo o un fallo de serialización, no se guarda nada y
+  la respuesta es 503 `ServiceUnavailable` con `Retry-After: 2`. La misma petición se puede enviar otra vez tal cual.
+  Dentro de un `$batch`, la respuesta de la operación lleva `retry-after`.
+- **`Idempotency-Key`**: un `POST` (inserción, acción o un `$batch` entero) con la cabecera `Idempotency-Key` (de 1 a 255
+  caracteres ASCII imprimibles, única por cliente) se ejecuta una sola vez. Si el cliente no recibió la respuesta (un
+  tiempo de espera agotado, una conexión cortada), envía la misma petición con la misma clave y recibe la respuesta
+  guardada con `Idempotent-Replayed: true`, sin insertar ni ejecutar nada otra vez. La clave se reserva antes de ejecutar
+  la petición:
+  - mientras la primera petición se ejecuta, o si se detuvo antes de saber su resultado, otra con la misma clave recibe 409;
+  - la misma clave con otro método, dirección o cuerpo recibe 422 (`DF0532`);
+  - una clave vacía, demasiado larga o que no es ASCII imprimible recibe 400 (`DF0534`);
+  - una petición que falla (cualquier estado desde 400) libera su clave, porque no se guardó nada, y se puede reintentar con ella;
+  - una respuesta de más de 1 MB no se guarda: una repetición recibe 409 (`DF0533`) y el resultado se lee con `GET`.
+
+  Las claves y respuestas se guardan `DotFoundry:Api:IdempotencyHours` (24) en `dotfoundry.api_idempotency_key`
+  ([datos](../data.md)). Las operaciones de dentro de un `$batch` no usan claves propias: las cubre la clave del lote.
 
 ## Lotes y webhooks
 

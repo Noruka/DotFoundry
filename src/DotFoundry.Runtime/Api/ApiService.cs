@@ -43,6 +43,9 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
 
     /// <summary>Token claim with the M2M client's <c>client_id</c> (same as <c>SecurityDefaults.ClientIdClaim</c>).</summary>
     public const string ClientIdClaim = "dotfoundry:client_id";
+    /// <summary>The <c>Retry-After</c> of a 503 for a transient database failure, in seconds.</summary>
+    public const int RetryAfterSeconds = 2;
+
     private const string ActionPrefix = ApiModel.Namespace + ".";
 
     [GeneratedRegex(@"^(?<name>[A-Za-z][A-Za-z0-9.]*)(\((?:id=)?(?<id>[^)]*)\))?$")]
@@ -57,6 +60,28 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
             var runtime = UseEnvironment(http, tenant, environment);
             var model = ApiModel.For(runtime.Models.Current, publisher, group, version)
                 ?? throw new ApiStatusException(StatusCodes.Status404NotFound, "NotFound", $"No API is published at {publisher}/{group}/{version}.");
+            if (HttpMethods.IsPost(http.Request.Method) && !http.Items.ContainsKey(ApiIdempotency.NestedItem)
+                && http.Request.Headers.TryGetValue(ApiIdempotency.Header, out var key))
+            {
+                var lifetime = TimeSpan.FromHours(services.GetService<PlatformOptions>()?.IdempotencyHours ?? 24);
+                await new ApiIdempotency(services.GetRequiredService<IDbContextFactory<Data.PlatformDbContext>>(), time, lifetime)
+                    .RunAsync(http, key.ToString(), () => ServeAsync(http, model, tenant, environment, publisher, group, version, path));
+                return;
+            }
+            await ServeAsync(http, model, tenant, environment, publisher, group, version, path);
+        }
+        catch (Exception ex) when (Error(ex) is not null)
+        {
+            if (http.Response.HasStarted) throw;
+            await WriteErrorAsync(http, Error(ex)!);
+        }
+    }
+
+    /// <summary>Runs the request and writes its response, or its OData error for an expected exception.</summary>
+    private async Task ServeAsync(HttpContext http, ApiModel model, string tenant, string environment, string publisher, string group, string version, string? path)
+    {
+        try
+        {
             if ((path ?? string.Empty).Trim('/') == ApiBatch.Path)
             {
                 await ApiBatch.Create(services).RunAsync(http, tenant, environment, $"{publisher}/{group}/{version}");
@@ -116,6 +141,8 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         http.Response.Clear();
         http.Response.Headers["OData-Version"] = "4.0";
         http.Response.StatusCode = error.Status;
+        // A transient failure: nothing was saved and the same request may succeed in a moment.
+        if (error.Status == StatusCodes.Status503ServiceUnavailable) http.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
         http.Response.ContentType = ContentType;
         await using var writer = new Utf8JsonWriter(http.Response.Body);
         writer.WriteStartObject();
@@ -148,12 +175,16 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         ApiStatusException status => new(status.Status, status.Code, status.Message),
         ApiRequestException request => new(StatusCodes.Status400BadRequest, request.Code, request.Message),
         PermissionDeniedException or ActionNotAllowedException => new(StatusCodes.Status403Forbidden, "Forbidden", ex.Message),
+        TransientDataException transient => new(StatusCodes.Status503ServiceUnavailable, "ServiceUnavailable", transient.Message),
         ConcurrentChangeException concurrent => new(StatusCodes.Status412PreconditionFailed, "PreconditionFailed", concurrent.Message),
         UnexpectedErrorException unexpected => new(StatusCodes.Status500InternalServerError, "InternalError", unexpected.Message),
         FieldValidationException field => new(StatusCodes.Status400BadRequest, "ValidationFailed", field.Message, field.FieldName),
         PlatformException platform => new(StatusCodes.Status400BadRequest, "BadRequest", platform.Message),
         DbUpdateConcurrencyException => new(StatusCodes.Status412PreconditionFailed, "PreconditionFailed", "The record was changed by someone else; read it again and retry with its new @odata.etag."),
         JsonException json => new(StatusCodes.Status400BadRequest, "BadRequest", "The body is not valid JSON: " + json.Message),
+        // A lock, deadlock or serialization failure that reached here untranslated (a read, or the commit itself).
+        _ when TransientErrors.IsTransient(ex) => new(StatusCodes.Status503ServiceUnavailable, "ServiceUnavailable",
+            $"The database is busy with the same records; nothing was saved. Retry the request. ({ResilienceErrors.Transient})"),
         _ => null,
     };
 
@@ -219,8 +250,8 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
             var action = entity.Api.Actions.GetValueOrDefault(name) ?? throw NotFound(path);
             var runner = services.GetRequiredService<PageActionRunner>();
             if (await FindAsync(entity, hostId) is null) throw RecordNotFound(entity, hostId);
-            var options = await ActionOptionsAsync(request, action);
-            var outcome = await runner.RunAsync(entity.Page, action, ActionTarget.Record(entity.Page.Table, hostId), http.RequestAborted, options: options);
+            var (options, fill) = await ActionOptionsAsync(request, action);
+            var outcome = await runner.RunAsync(entity.Page, action, ActionTarget.Record(entity.Page.Table, hostId), fill, http.RequestAborted, options: options);
             if (outcome.Link is null)
             {
                 http.Response.StatusCode = StatusCodes.Status204NoContent;
@@ -429,24 +460,26 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
                 var table = entity.Page.Table;
                 var keys = table.BusinessKey.ToList();
                 var newKey = keys.Select(k => k.GetValue(record.Entity)).ToArray();
-                foreach (var (field, element) in WritableProperties(entity, body.RootElement))
-                {
-                    var index = keys.IndexOf(field.Field);
-                    if (index >= 0 || table.PrimaryKey.Contains(field.Field))
-                    {
-                        // A changed key field renames the row, after saving the rest.
-                        var value = ApiJson.Read(element, field);
-                        if (Equals(value, field.Field.GetValue(record.Entity))) continue;
-                        if (index < 0 || !table.AllowRename)
-                            throw new FieldValidationException(field.Name, $"{field.Name} is part of the key and {table.Caption} cannot be renamed.");
-                        newKey[index] = value;
-                        continue;
-                    }
-                    await Validate(record.Entity, field, element);
-                }
-                var renames = newKey.Where((value, i) => !Equals(value, keys[i].GetValue(record.Entity))).Any();
+                // Field validation runs in the same transaction as the save: what OnValidate writes to other tables is kept
+                // only if the record is saved.
                 var saved = await Tables.InTransactionAsync(async () =>
                 {
+                    foreach (var (field, element) in WritableProperties(entity, body.RootElement))
+                    {
+                        var index = keys.IndexOf(field.Field);
+                        if (index >= 0 || table.PrimaryKey.Contains(field.Field))
+                        {
+                            // A changed key field renames the row, after saving the rest.
+                            var value = ApiJson.Read(element, field);
+                            if (Equals(value, field.Field.GetValue(record.Entity))) continue;
+                            if (index < 0 || !table.AllowRename)
+                                throw new FieldValidationException(field.Name, $"{field.Name} is part of the key and {table.Caption} cannot be renamed.");
+                            newKey[index] = value;
+                            continue;
+                        }
+                        await Validate(record.Entity, field, element);
+                    }
+                    var renames = newKey.Where((value, i) => !Equals(value, keys[i].GetValue(record.Entity))).Any();
                     var written = await Tables.SaveAsync(entity.Page, record.Entity, version, http.RequestAborted);
                     return renames ? await Tables.RenameAsync(table, written.Entity.SystemId, written.Version, newKey, http.RequestAborted) : written;
                 }, http.RequestAborted);
@@ -457,8 +490,8 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
             case "DELETE":
             {
                 if (!entity.Api.DeleteAllowed) throw NotAllowed(entity, "deleted");
-                RequireIfMatch(request, record.Version);
-                await Tables.DeleteAsync(entity.Page.Table, [id], http.RequestAborted);
+                var version = RequireIfMatch(request, record.Version);
+                await Tables.DeleteAsync(entity.Page.Table, id, version, http.RequestAborted);
                 http.Response.StatusCode = StatusCodes.Status204NoContent;
                 return;
             }
@@ -515,25 +548,30 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     /// <summary>
     /// The options of an action with parameters (<see cref="PageActionMetadata.Options"/>), from the request body: each
     /// property is an options field in camelCase and is validated as in the UI dialog; missing ones keep their default value.
-    /// Without options, the body cannot contain properties.
+    /// Without options, the body cannot contain properties. The body is checked here; the fields are validated by the returned
+    /// callback, which the runner calls inside the action's transaction.
     /// </summary>
-    private async Task<TableEntity?> ActionOptionsAsync(ApiRequest request, PageActionMetadata action)
+    private async Task<(TableEntity? Options, Func<TableEntity, Task>? Fill)> ActionOptionsAsync(ApiRequest request, PageActionMetadata action)
     {
         using var reader = new StreamReader(request.Http.Request.Body, Encoding.UTF8);
         var text = await reader.ReadToEndAsync(request.Http.RequestAborted);
         var parameters = ApiMetadata.Parameters(action);
         var options = action.Options is { } table ? PageActionRunner.NewOptions(table) : null;
-        if (string.IsNullOrWhiteSpace(text)) return options;
-        using var body = JsonDocument.Parse(text);
+        if (string.IsNullOrWhiteSpace(text)) return (options, null);
+        var body = JsonDocument.Parse(text);
         if (body.RootElement.ValueKind != JsonValueKind.Object)
             throw new ApiRequestException("The body of an action must be a JSON object with its parameters.");
-        var given = body.RootElement.EnumerateObject().Where(p => !p.Name.Contains('@')).ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+        var given = body.RootElement.EnumerateObject().Where(p => !p.Name.Contains('@')).ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
+        body.Dispose();
         foreach (var name in given.Keys.Where(n => parameters.All(p => p.Name != n)))
             throw new ApiRequestException($"'{name}' is not a parameter of {ActionPrefix}{MetadataCompiler.CamelCase(action.Name)}.");
-        foreach (var parameter in parameters)
-            if (given.TryGetValue(parameter.Name, out var value))
-                await Validate(options!, parameter, value);
-        return options;
+        if (given.Count == 0) return (options, null);
+        return (options, async row =>
+        {
+            foreach (var parameter in parameters)
+                if (given.TryGetValue(parameter.Name, out var value))
+                    await Validate(row, parameter, value);
+        });
     }
 
     /// <summary>

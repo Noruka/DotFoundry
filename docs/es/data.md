@@ -311,6 +311,7 @@ Esquema `dotfoundry` de cada entorno (extensión de sistema `dotfoundry.system`)
 | `report_inbox_entry` | Sí | Bandeja de informes: uno por petición en segundo plano, con el usuario, la petición en JSON, el estado y el archivo (`[Media]`); no se copia con la empresa (`CopyWithCompany = false`); ver [informes](reports.md#segundo-plano-y-bandeja) |
 | `api_subscription` | No | Suscripciones de la API a cambios (webhooks): cliente, receptor, conjunto y empresa, caducidad, último cambio avisado (`last_entry_no`) y estado de entrega (intentos, desde cuándo falla, último error) ([extensiones](api.md#9-recibir-avisos-de-cambios-webhooks)) |
 | `api_change` | No | Registro de cambios pendientes de avisar (`entry_no` autoincremental, tabla, `SystemId` de la fila, empresa, tipo); solo se escribe para las tablas con alguna suscripción activa y se vacía en cuanto lo han avisado todas |
+| `api_idempotency_key` | No | Valores de `Idempotency-Key` de la API: cliente, clave, un hash de la petición y, cuando terminó bien, su respuesta (estado, `Location`, `ETag`, cuerpo) para repetirla; se borran pasadas `DotFoundry:Api:IdempotencyHours` (24) ([Páginas API](sdk/api-pages.md#base-de-datos-ocupada-y-peticiones-repetidas)) |
 | `change_log_entry` | No | Registro de cambios (siempre activo): una entrada por fila insertada o borrada (con la foto en `snapshot`) y por campo modificado, con quién, cuándo, el origen y la empresa en una columna. La escribe el runtime con `COPY` después del commit, en otra transacción ([Registro de cambios](sdk/change-log.md), [runtime](runtime.md#registro-de-cambios)) |
 | `change_log_setup` | No | Configuración del registro de cambios: días de retención (365 por defecto) |
 | `email_account` | No | Buzones de correo: conector (SMTP o Microsoft Graph), remitente, por defecto, habilitado, máximo por minuto y credenciales `[Secret]` ([correo](email.md)) |
@@ -325,7 +326,7 @@ Esquema `dotfoundry` de cada entorno (extensión de sistema `dotfoundry.system`)
 
 Las tablas que cambian a cada momento llevan `[NoChangeLog]` y no pasan por el registro de cambios: `extension_package`,
 `installed_extension`, `upgrade_tag`, `role_center_layout`, `environment_user`, `page_personalization`, `user_page_bookmark`, `diagram_layout`,
-`report_inbox_entry`, `api_change`, `stored_file`, `email_outbox`, `job_queue_entry`, `job_queue_parameter`, `job_queue_log_entry` y el propio registro; de `no_series_line`, «Last No. Used» y «Last Date
+`report_inbox_entry`, `api_change`, `api_idempotency_key`, `stored_file`, `email_outbox`, `job_queue_entry`, `job_queue_parameter`, `job_queue_log_entry` y el propio registro; de `no_series_line`, «Last No. Used» y «Last Date
 Used».
 
 Las tablas de configuración de las extensiones (`SetupTable`) tienen la columna `primary_key` como clave (siempre `''`,

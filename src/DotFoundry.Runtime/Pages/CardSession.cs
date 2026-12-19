@@ -353,7 +353,9 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         Busy = true;
         try
         {
-            await tables.DeleteAsync(Page.Table, [Entity.SystemId], cancellationToken);
+            // The row as the card read it: if someone changed it since, it is not deleted.
+            if (Version is { } version) await tables.DeleteAsync(Page.Table, Entity.SystemId, version, cancellationToken);
+            else await tables.DeleteAsync(Page.Table, [Entity.SystemId], cancellationToken);
             Dirty = false;
             return true;
         }

@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace DotFoundry.Cli;
 
-/// <summary>The <c>dotnet dotfoundry</c> commands: <c>new</c> (the wizard), <c>check</c>, <c>symbols</c>, <c>debug</c>, <c>--help</c> and <c>--version</c>.</summary>
+/// <summary>The <c>dotnet dotfoundry</c> commands: <c>new</c> (the wizard), <c>check</c>, <c>publish</c>, <c>symbols</c>, <c>debug</c>, <c>--help</c> and <c>--version</c>.</summary>
 public static class DotFoundryCli
 {
     /// <summary>The tool version, which matches the DotFoundry packages it ships with (<c>DotFoundryVersion</c>).</summary>
@@ -80,6 +80,23 @@ public static class DotFoundryCli
                 return ex.Code == CliErrors.InvalidArguments ? 2 : 1;
             }
         }
+        if (args[0] == "publish")
+        {
+            if (args.Skip(1).Any(a => a is "-h" or "--help"))
+            {
+                PublishCommand.Usage(output);
+                return 0;
+            }
+            try
+            {
+                return await PublishCommand.RunAsync(args[1..], output, error, cancellationToken: cancellationToken);
+            }
+            catch (CliException ex)
+            {
+                error.WriteLine($"error {ex.Code}: {ex.Message}");
+                return ex.Code == CliErrors.InvalidArguments ? 2 : 1;
+            }
+        }
         if (args[0] != "new")
         {
             error.WriteLine($"error {CliErrors.InvalidArguments}: {Texts.T("Unknown command '{0}'.", args[0])}");
@@ -128,6 +145,7 @@ public static class DotFoundryCli
         };
         if (options.Tests == true)
             steps.Add(($"dotnet test --project {options.Name}.Tests", Texts.T("run the tests (with DOTFOUNDRY_TEST_PG, also the database ones)")));
+        steps.Add(("dotnet dotfoundry publish", Texts.T("pack and install it in {0} ({1}); F5 in VS Code also debugs it", options.DevEnvironment!, options.DevUrl!)));
         steps.Add(("dotnet pack -c Release", $"bin/Release/{options.Id}.{options.Version}.nupkg, {Texts.T("the package to upload in Extensions")}"));
         var width = steps.Max(s => s.Command.Length) + 2;
         foreach (var (command, comment) in steps)
@@ -140,6 +158,7 @@ public static class DotFoundryCli
         output.WriteLine();
         output.WriteLine("Usage: dotnet dotfoundry new [name] [options]");
         output.WriteLine("       dotnet dotfoundry check [folder|.csproj|.dll]          (builds and compiles its model: every DF error)");
+        output.WriteLine("       dotnet dotfoundry publish [target]                     (checks, uploads and installs in a sandbox: see publish --help)");
         output.WriteLine("       dotnet dotfoundry symbols <environment address>        (restores what an environment runs: see symbols --help)");
         output.WriteLine("       dotnet dotfoundry debug <file.dfsnap>                  (prints a debug snapshot; VS Code replays it: see debug --help)");
         output.WriteLine();
@@ -157,6 +176,8 @@ public static class DotFoundryCli
         output.WriteLine("  -o, --output <folder>          Destination folder. Default: ./<name>.");
         output.WriteLine("  --source <folder|url>          Where the DotFoundry packages are; writes a nuget.config.");
         output.WriteLine($"  --dotfoundry-version <x.y.z>   DotFoundry.Sdk version to reference. Default: {Version}.");
+        output.WriteLine($"  --dev-url <address>            Instance dotnet dotfoundry publish installs into. Default: {ExtensionNames.DefaultDevUrl}.");
+        output.WriteLine($"  --dev-environment <org/env>    Sandbox dotnet dotfoundry publish installs into. Default: {ExtensionNames.DefaultDevEnvironment}.");
         output.WriteLine("  -y, --yes                      Do not ask: use the defaults.");
     }
 }

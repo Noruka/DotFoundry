@@ -29,6 +29,7 @@ The same pages, plus an API reference generated from the code, are published as 
 | Deploy on Coolify and see all environment variables | [Deployment](deployment.md) |
 | Run environments in their own container (Docker) and limit organizations with plans | [Container per environment](hosting.md) and [Organization quotas](quotas.md) |
 | Install extensions from nuget.org or a private feed (Azure DevOps) | [Extension galleries](galleries.md) |
+| Publish an extension to a sandbox in one step from the command line or with F5 in VS Code | [Publishing to a sandbox from the editor](developer-publish.md) |
 | Restore what an environment runs and debug an extension (symbols, symbol feed, debug sessions, VS Code replay) | [Debugging extensions](debugging.md) |
 | Understand a `DFxxxx` error | [Error codes](errors.md) |
 | Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
@@ -82,6 +83,8 @@ The same pages, plus an API reference generated from the code, are published as 
 - **[debugging.md](debugging.md)**: symbols (PDB) in extension packages, the symbol feed of each environment,
   `dotnet dotfoundry symbols`, debug sessions with their snapshots and the replay in VS Code (`dotnet dotfoundry debug`), and live
   debugging in sandboxes.
+- **[developer-publish.md](developer-publish.md)**: `dotnet dotfoundry publish` (check, pack, upload and install in a
+  sandbox), the browser sign-in and developer tokens, `dotfoundry.json` and F5 in VS Code.
 - **[hosting.md](hosting.md)**: optional container per environment: main instance and environment containers, YARP
   routing, the Docker provider, tiers, sleeping and waking, and moving environments.
 - **[quotas.md](quotas.md)**: optional organization quotas: plans, environment counts, storage with grace period and

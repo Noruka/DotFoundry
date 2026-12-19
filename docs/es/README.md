@@ -30,6 +30,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 | Desplegar en Coolify y ver todas las variables de entorno | [Despliegue](deployment.md) |
 | Ejecutar entornos en su propio contenedor (Docker) y limitar las organizaciones con planes | [Contenedor por entorno](hosting.md) y [Cuotas por organización](quotas.md) |
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
+| Publicar una extensión en un sandbox en un paso desde la línea de comandos o con F5 en VS Code | [Publicar en un sandbox desde el editor](developer-publish.md) |
 | Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos, sesiones de depuración, reproducción en VS Code) | [Depurar extensiones](debugging.md) |
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
@@ -83,6 +84,8 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 - **[debugging.md](debugging.md)**: símbolos (PDB) en los paquetes de extensión, el feed de símbolos de cada entorno,
   `dotnet dotfoundry symbols`, las sesiones de depuración con sus instantáneas y la reproducción en VS Code
   (`dotnet dotfoundry debug`), y la depuración en vivo en sandboxes.
+- **[developer-publish.md](developer-publish.md)**: `dotnet dotfoundry publish` (comprobar, empaquetar, subir e instalar
+  en un sandbox), el inicio de sesión en el navegador y los tokens de desarrollo, `dotfoundry.json` y F5 en VS Code.
 - **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado
   con YARP, el proveedor Docker, niveles, dormir y despertar, y mover entornos.
 - **[quotas.md](quotas.md)**: cuotas por organización opcionales: planes, número de entornos, almacenamiento con periodo de

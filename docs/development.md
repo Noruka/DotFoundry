@@ -259,6 +259,7 @@ Which document each change touches:
 | Authentication, permissions, API clients | [security.md](security.md) |
 | NuGet extension galleries, SDK compatibility, updates | [galleries.md](galleries.md) |
 | Symbols in packages, the symbol feed, `dotnet dotfoundry symbols`, debug sessions, instrumentation, snapshots, `dotnet dotfoundry debug`, `tools/vscode-dotfoundry` | [debugging.md](debugging.md) |
+| `dotnet dotfoundry publish`, the `_dev` endpoints, developer tokens and their approval screen, `dotfoundry.json` and the template's `.vscode` files | [developer-publish.md](developer-publish.md) |
 | Environment variables, Dockerfile, compose, production startup | [deployment.md](deployment.md) |
 | New UI texts or user messages (with their translation in `Translations/*.es.json`), languages or regions | [languages.md](languages.md) |
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |

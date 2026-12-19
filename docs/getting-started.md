@@ -458,6 +458,10 @@ In the instance:
 3. Click **Install**. The tables are created and the pages appear in `Ctrl+K` without restarting the instance.
 4. Search for **Equipment** with `Ctrl+K`, create a few items, then open **Rentals** and rent one.
 
+While developing, `dotnet dotfoundry publish` does all of this in one step against a sandbox (the project's
+`dotfoundry.json` says which one), and F5 in VS Code does it and attaches the debugger: see
+[Publishing to a sandbox from the editor](developer-publish.md).
+
 Only platform administrators can upload, install or uninstall extensions. An instance can also install extensions from
 nuget.org or a private NuGet feed through the [extension galleries](galleries.md); the template already tags the package
 with `dotfoundry-extension` so the gallery can find it. The whole cycle is described in

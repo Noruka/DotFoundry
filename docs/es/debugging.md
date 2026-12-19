@@ -10,7 +10,8 @@ reproducen en VS Code o, en un sandbox, lo detienen en vivo en los puntos de int
 La plataforma nunca engancha un depurador de .NET a un entorno en marcha: un punto de interrupción pararía todos los
 hilos del proceso, que atiende a todas las organizaciones. La depuración la lleva la plataforma y se limita a una sesión:
 solo se graban las ejecuciones a las que apunta una sesión de depuración, y nada se detiene salvo, en un sandbox, las
-ejecuciones de una sesión en vivo, cada una en su propio hilo.
+ejecuciones de una sesión en vivo, cada una en su propio hilo. En una instancia que se ejecuta en la máquina del propio
+desarrollador también se puede usar cualquier depurador de .NET (ver [Depurar en tu propia instancia](#depurar-en-tu-propia-instancia)).
 
 ## Símbolos en los paquetes
 
@@ -283,7 +284,10 @@ se ven afectados.
 `dotnet dotfoundry debug --dap` también acepta una petición `attach` (`ReplayAdapter.Live.cs`): se conecta a la sesión,
 envía los puntos de interrupción y el filtro de excepciones (*Exceptions in extension code*), muestra cada ejecución en
 marcha como un hilo y cada parada con su pila y sus variables. Retroceder y continuar hacia atrás solo existen al
-reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_DEBUG_TOKEN`.
+reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_DEBUG_TOKEN`. Con `sessionFile`, la dirección, el
+entorno, la sesión y el token salen del archivo que escribe `dotnet dotfoundry publish --debug`
+(`obj/dotfoundry/debug-session.json`), que es lo que usa F5 en un proyecto creado con `dotnet dotfoundry new` (ver
+[Publicar en un sandbox desde el editor](developer-publish.md#f5-en-vs-code)); las demás propiedades lo sustituyen.
 
 ```json
 {
@@ -296,6 +300,64 @@ reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_D
   "sourceRoot": "${workspaceFolder}"
 }
 ```
+
+### Visual Studio y Rider (previsto)
+
+Aún no está implementado. Ambos IDE pueden reutilizar el mismo adaptador, `dotnet dotfoundry debug --dap`, para
+reproducir instantáneas y para sesiones en vivo en cualquier sandbox, también remotos:
+
+- **Visual Studio**: un VSIX que registra el adaptador en el Debug Adapter Host de Visual Studio (una entrada de motor
+  en un `.pkgdef`) y un perfil de arranque para F5. Visual Studio detiene y reanuda todos los hilos a la vez, así que el
+  adaptador necesita un modo en el que continuar reanude todas las ejecuciones detenidas; Visual Studio no tiene
+  retroceder ni continuar hacia atrás.
+- **Rider**: un plugin con un cliente del Debug Adapter Protocol que replica en el adaptador los puntos de interrupción
+  de línea de C# del propio Rider y lanza `publish --debug` antes de adjuntarse.
+
+Mientras tanto, Visual Studio y Rider depuran extensiones en una instancia propia (sección siguiente).
+
+## Depurar en tu propia instancia
+
+Cuando la instancia se ejecuta en la máquina del desarrollador (el host arrancado desde este repositorio, ver
+[Desarrollo](development.md)), nadie más usa el proceso, así que Visual Studio, Rider o VS Code con C# Dev Kit pueden
+depurarlo como cualquier aplicación ASP.NET Core: puntos de interrupción en el propio proyecto de la extensión,
+condiciones, evaluación de expresiones, edición de valores y toda la pila. Un punto de interrupción detiene todo el
+host, por eso es solo para una instancia propia y nunca para una compartida.
+
+- `ExtensionLoadContext` carga cada ensamblado de un paquete instalado desde memoria junto con su PDB
+  (`LoadFromStream(assembly, symbols)`), así que el depurador obtiene los símbolos sin ningún archivo en disco. El PDB
+  de un ensamblado instrumentado se reescribe con él, así que las líneas son las mismas.
+- Los puntos de interrupción se enlazan cuando se carga el paquete: al arrancar, y de nuevo cada vez que se instala una
+  versión nueva o se recarga el paquete mientras el depurador sigue adjunto.
+- El PDB guarda las rutas de los archivos fuente donde se compiló el paquete. Compilado en la misma máquina, el
+  depurador abre directamente los archivos del proyecto; un paquete compilado en CI (`ContinuousIntegrationBuild`)
+  tiene rutas `/_/` y necesita Source Link o una correspondencia de fuentes en el IDE.
+- Un paquete compilado en `Release` está optimizado: con **Just My Code** activado, Visual Studio y Rider lo tratan como
+  código externo y sus puntos de interrupción no se enlazan nunca. Compila el paquete en `Debug` para depurar, o
+  desactiva Just My Code.
+
+### Visual Studio
+
+1. Abre `DotFoundry.slnx` y añade el proyecto de la extensión a la solución (o ábrelo en una segunda ventana).
+2. Arranca `DotFoundry.Host.Web` con **F5** (perfil `https`). Para usar un host que ya está en marcha, usa
+   **Debug > Attach to Process** (Ctrl+Alt+P) sobre el proceso `dotnet` que ejecuta `DotFoundry.Host.Web.dll` con el
+   tipo de código *Managed (.NET Core, .NET 5+)*; **Reattach to Process** (Shift+Alt+P) lo repite tras un reinicio.
+3. Instala el paquete en un sandbox (página *Extensions*, o `dotnet dotfoundry publish`) y pon puntos de interrupción
+   en los archivos de la extensión.
+
+### Rider
+
+1. Abre `DotFoundry.slnx` y añade el proyecto de la extensión a la solución (*Add > Existing Project*).
+2. Depura la configuración de ejecución `DotFoundry.Host.Web: https`, o usa **Run > Attach to Process** sobre el host en
+   marcha.
+3. Instala el paquete en un sandbox y pon puntos de interrupción en los archivos de la extensión.
+
+El ciclo de desarrollo es publicar y reasociar: deja el depurador adjunto, ejecuta `dotnet dotfoundry publish` (o
+instala el paquete nuevo) tras cada cambio, y los puntos de interrupción se enlazan en la versión nueva al cargarse; tras
+reiniciar el host, **Reattach to Process** en Visual Studio o **Run > Reattach to Process** en Rider vuelve a adjuntarse
+en un paso.
+
+Puede que algunos depuradores no enlacen los paquetes cargados antes de adjuntarse; arrancar el host desde el depurador,
+o reinstalar el paquete después de adjuntarse, funciona siempre.
 
 ## Decisiones (08/12/2026)
 
@@ -314,3 +376,5 @@ reproducir. El token se lee de `token` o de la variable de entorno `DOTFOUNDRY_D
 - Las instantáneas se guardan cifradas en la base de datos del entorno (`debug_snapshot`), no en el almacén de archivos;
   los permisos para depurar son los de abrir las páginas *Debug sessions* y *Active sessions* en lugar de tipos de
   permiso nuevos.
+- En una instancia propia, cualquier depurador de .NET puede depurar el host (19/12/2026): no se comparte nada, así que
+  detener el proceso no perjudica a nadie.

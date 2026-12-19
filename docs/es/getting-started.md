@@ -59,12 +59,12 @@ páginas. Todas las opciones están en [Crear una extensión](extensions.md#crea
 ```text
 Contoso.Rentals/
   Contoso.Rentals.csproj          referencia DotFoundry.Sdk; PackageId = el id de la extensión
-  Extension.cs                    [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
+  App.cs                          [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
   Contoso.Rentals.Tests/          pruebas xUnit con el kit DotFoundry.Testing
   README.md
 ```
 
-`Extension.cs` es la identidad de la extensión: su id es el id del paquete y además da nombre al esquema de PostgreSQL donde
+`App.cs` es la identidad de la extensión: su id es el id del paquete y además da nombre al esquema de PostgreSQL donde
 viven sus tablas. No hay ningún otro manifiesto. La extensión solo referencia `DotFoundry.Sdk`: todo lo que puede declarar
 o llamar está en ese paquete (ver la [referencia de la API](https://noruka.github.io/DotFoundry/api/index.html)).
 

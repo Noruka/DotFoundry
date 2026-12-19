@@ -194,7 +194,7 @@ public class CliTests
             Assert.Contains("<Description>Sales for Contoso.</Description>", csproj);
             Assert.Contains($"""Version="{DotFoundryCli.Version}" """.TrimEnd(), csproj);
             Assert.DoesNotContain("Tests", csproj);
-            Assert.Contains("""[assembly: Extension("contoso.sales", Name = "Contoso Sales")]""", File.ReadAllText(Path.Combine(output, "Extension.cs")));
+            Assert.Contains("""[assembly: Extension("contoso.sales", Name = "Contoso Sales")]""", File.ReadAllText(Path.Combine(output, "App.cs")));
             Assert.True(File.Exists(Path.Combine(output, "Tables", "Item.Table.cs")));
             Assert.True(File.Exists(Path.Combine(output, "Pages", "ItemCard.Page.cs")));
             Assert.True(File.Exists(Path.Combine(output, "Translations", "Contoso.Sales.es.json")));
@@ -218,7 +218,7 @@ public class CliTests
                 TextReader.Null, TextWriter.Null, stderr, interactive: false);
 
             Assert.True(code == 0, stderr.ToString());
-            Assert.Equal(["Extension.cs", "Fabrikam.Fleet.csproj", "README.md", "global.json"],
+            Assert.Equal(["App.cs", "Fabrikam.Fleet.csproj", "README.md", "global.json"],
                 Directory.GetFiles(output).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
             var tests = File.ReadAllText(Path.Combine(output, "Fabrikam.Fleet.Tests", "ModelTests.cs"));
             Assert.Contains("""Assembly.Load("Fabrikam.Fleet")""", tests);

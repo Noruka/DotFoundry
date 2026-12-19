@@ -46,6 +46,11 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         var model = context.GetService<IDesignTimeModel>().Model;
         var relational = model.GetRelationalModel();
         var removedTables = context.Metadata.RemovedTables;
+        // The column a SetNull foreign key empties: only the relation's own field, never the company or the row fields
+        // that complete a composite key.
+        var setNull = context.Metadata.Tables.SelectMany(t => t.Relations).Where(f => f.Relation!.HasForeignKey)
+            .ToDictionary(f => f.Relation!.ConstraintName, f => f.Name);
+        MigrationOperation AddForeignKey(ITable table, IForeignKeyConstraint fk, bool notValid = false) => ForeignKey(table, fk, setNull.GetValueOrDefault(fk.Name), notValid);
         var schemas = relational.Tables.Select(t => t.Schema ?? "public").Concat(removedTables.Select(t => t.Schema)).Distinct().ToArray();
         var current = await ReadCurrentAsync(schemas, cancellationToken);
         // Columns declared [Obsoleted(Removed)]: the only column drop applied without force.
@@ -119,7 +124,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
             // A SetNull relation between per-company tables created before it was limited to its field, or a foreign key
             // without ON UPDATE CASCADE (predates record renaming): it is recreated.
             foreach (var fk in table.ForeignKeyConstraints.Where(fk => current.Constraints.Contains((schema, fk.Name))
-                && ((SetsNullWithCompany(fk) && current.WholeSetNull.Contains((schema, fk.Name))) || current.WithoutUpdateCascade.Contains((schema, fk.Name)))))
+                && ((SetsNullPartially(fk) && current.WholeSetNull.Contains((schema, fk.Name))) || current.WithoutUpdateCascade.Contains((schema, fk.Name)))))
             {
                 operations.Add(new DropForeignKeyOperation { Schema = schema, Table = table.Name, Name = fk.Name });
                 foreignKeys.Add(AddForeignKey(table, fk, notValid: true));
@@ -208,8 +213,8 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     /// delete only the relation field is cleared (<c>ON DELETE SET NULL (field)</c>, PostgreSQL 15+); clearing the
     /// company too would violate its <c>NOT NULL</c>.
     /// </summary>
-    private static bool SetsNullWithCompany(IForeignKeyConstraint fk)
-        => fk.OnDeleteAction == ReferentialAction.SetNull && fk.Columns.Count > 1 && fk.Columns.Any(c => c.Name == DotFoundry.Metadata.MetadataCompiler.CompanyFieldName);
+    private static bool SetsNullPartially(IForeignKeyConstraint fk)
+        => fk.OnDeleteAction == ReferentialAction.SetNull && fk.Columns.Count > 1;
 
     /// <summary>How long a schema change waits for a lock before failing.</summary>
     public const string LockTimeout = "15s";
@@ -222,15 +227,17 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     /// A foreign key. On an existing table it is added <c>NOT VALID</c> (it does not scan rows with the table locked) and
     /// <see cref="ValidateForeignKey"/> checks it afterwards without blocking writes.
     /// </summary>
-    private static MigrationOperation AddForeignKey(ITable table, IForeignKeyConstraint fk, bool notValid = false)
+    private static MigrationOperation ForeignKey(ITable table, IForeignKeyConstraint fk, string? setNullColumn, bool notValid)
     {
-        if (!SetsNullWithCompany(fk) && !notValid) return AddForeignKeyOperation(table, fk);
+        if (!SetsNullPartially(fk) && !notValid) return AddForeignKeyOperation(table, fk);
         var onDelete = fk.OnDeleteAction switch
         {
             ReferentialAction.Cascade => "CASCADE",
             ReferentialAction.Restrict => "RESTRICT",
             ReferentialAction.SetDefault => "SET DEFAULT",
-            ReferentialAction.SetNull when SetsNullWithCompany(fk) => $"SET NULL ({Columns(fk.Columns.Where(c => c.Name != DotFoundry.Metadata.MetadataCompiler.CompanyFieldName))})",
+            ReferentialAction.SetNull when SetsNullPartially(fk) => setNullColumn is not null
+                ? $"SET NULL ({Quote(setNullColumn)})"
+                : $"SET NULL ({Columns(fk.Columns.Where(c => c.Name != DotFoundry.Metadata.MetadataCompiler.CompanyFieldName))})",
             ReferentialAction.SetNull => "SET NULL",
             _ => "NO ACTION",
         };

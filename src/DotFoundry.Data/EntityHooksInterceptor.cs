@@ -438,12 +438,13 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     /// </summary>
     private static async Task UpdateConditionalReferencesAsync(PlatformDbContext context, TableMetadata table, TableEntity entity, List<FieldMetadata> keys, object?[] oldKey, CancellationToken cancellationToken)
     {
-        foreach (var reference in table.ConditionalReferences)
+        // Only references to a unique target follow the row: with a value several rows share, it is unknown which one they meant.
+        foreach (var reference in table.ConditionalReferences.Where(r => r.Relation.IsUnique))
         {
             var index = keys.IndexOf(reference.Relation.Field);
             if (index < 0 || Equals(oldKey[index], keys[index].GetValue(entity)) || oldKey[index] is null) continue;
-            // Look up with the previous key: the row already has the new one, so use a copy that keeps the company.
-            if (RelationChecks.Referencing(context, reference, oldKey[index]!, entity) is not { } referencing) continue;
+            // Look up with the previous key: the row already has the new one.
+            if (RelationChecks.Referencing(context, reference, oldKey[index]!, entity, f => keys.IndexOf(f) is var i and >= 0 ? oldKey[i] : f.GetValue(entity)) is not { } referencing) continue;
             await (Task<int>)SetMethod.MakeGenericMethod(reference.Source.ClrType, reference.Field.ClrType)
                 .Invoke(null, [referencing, reference.Field.Property.Name, keys[index].GetValue(entity), cancellationToken])!;
         }

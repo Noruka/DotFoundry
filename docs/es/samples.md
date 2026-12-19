@@ -85,7 +85,7 @@ Flujos entre extensiones que validan la fase 3:
 | --- | --- |
 | Claves compuestas, de enumerado y autoincrementales | `SlaPolicy` (nivel + prioridad), `ResourceService`, `TaskDependency`; `Ticket`, `Booking`, `Subscription`… con `[AutoIncrement]` |
 | Relaciones (con `OnDelete` SetNull y Cascade, autorrelación, entre extensiones, hacia tabla compartida) | `Account.ParentNo`, `UsageRecord.SubscriptionNo`, `Ticket.AccountNo`, `Subscription.PlanCode` |
-| Relaciones con filtro y condicionales, renombrar registros (03/12/2026) | `Opportunity.ContactNo` (solo contactos de la cuenta, `FIELD(AccountNo)`), `Activity.RelatedNo` (cuenta u oportunidad abierta según *Related To*); la clave de una cuenta o una oportunidad se cambia en su ficha |
+| Relaciones con filtro y condicionales, renombrar registros (03/12/2026) | `Opportunity.ContactNo` (solo contactos de la cuenta, `Where((x, c) => c.AccountNo == x.AccountNo)` en `ITableRelations<Opportunity>`), `Activity.RelatedNo` (cuenta u oportunidad abierta según *Related To*); la clave de una cuenta o una oportunidad se cambia en su ficha |
 | Campos calculados Sum, Count, Exist, Average, Min, Max, Lookup con filtros de campo y constantes | `Account` (pipeline, ganado, media, última actividad), `Project` (progreso, horas), `Subscription` (facturado, pendiente, consumo sin facturar) |
 | Tabla compartida entre empresas | `Plan` (`DataPerCompany = false`), sembrada por la instalación por entorno |
 | `[Flags]`, insignias por `[Style]`, hora, estrellas, color, imagen, texto enriquecido, deslizador, contador, grupo de botones | `Resource.WorkingDays`, estados de todas las tablas, `Booking.StartTime`, `Account.Rating`, `Service` |

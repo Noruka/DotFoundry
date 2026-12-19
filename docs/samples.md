@@ -85,7 +85,7 @@ Flows between extensions that validate phase 3:
 | --- | --- |
 | Composite, enum and auto-increment keys | `SlaPolicy` (tier + priority), `ResourceService`, `TaskDependency`; `Ticket`, `Booking`, `Subscription`… with `[AutoIncrement]` |
 | Relations (with `OnDelete` SetNull and Cascade, self-relation, across extensions, to a shared table) | `Account.ParentNo`, `UsageRecord.SubscriptionNo`, `Ticket.AccountNo`, `Subscription.PlanCode` |
-| Filtered and conditional relations, renaming records (2026-12-03) | `Opportunity.ContactNo` (only the account's contacts, `FIELD(AccountNo)`), `Activity.RelatedNo` (account or open opportunity depending on *Related To*); the key of an account or an opportunity is changed on its card |
+| Filtered and conditional relations, renaming records (2026-12-03) | `Opportunity.ContactNo` (only the account's contacts, `Where((x, c) => c.AccountNo == x.AccountNo)` in `ITableRelations<Opportunity>`), `Activity.RelatedNo` (account or open opportunity depending on *Related To*); the key of an account or an opportunity is changed on its card |
 | Calculated fields Sum, Count, Exist, Average, Min, Max, Lookup with field filters and constants | `Account` (pipeline, won, average, last activity), `Project` (progress, hours), `Subscription` (billed, outstanding, unbilled usage) |
 | Table shared between companies | `Plan` (`DataPerCompany = false`), seeded by the per-environment installation |
 | `[Flags]`, badges by `[Style]`, time, stars, color, image, rich text, slider, counter, button group | `Resource.WorkingDays`, statuses of all tables, `Booking.StartTime`, `Account.Rating`, `Service` |

@@ -352,7 +352,7 @@
         _relation = Field.IsUserCode ? null : RelationChecks.RelationFor(Field, owner);
         if (_control == FieldControl.Lookup && !Field.IsUserCode && (_relation is null || !Tables.CanLookup(Field, Entity)))
             _control = FieldControl.Text;
-        var scope = _relation is null ? null : $"{_relation.ConstraintName}|{string.Join("|", RelationChecks.TargetFilters(_relation, owner).Select(f => $"{f.Property}{f.Operator}{f.Value}"))}";
+        var scope = _relation is null ? null : $"{_relation.ConstraintName}|{RelationChecks.Describe(_relation, owner)}";
         if (scope != _lookupScope)
         {
             _lookupScope = scope;
@@ -424,8 +424,13 @@
             var relation = _relation!;
             var searchIn = new List<string> { relation.Field.Key };
             if (relation.DisplayField is { } display) searchIn.Add(display.Key);
-            // Only the rows the relation's Filter accepts, with this row's FIELD(...) values.
-            var query = new ListQuery { Search = _lookupQuery, SearchIn = searchIn, Filters = RelationChecks.TargetFilters(relation, EntityTools.Owner(Entity, Field)), Skip = _lookup.Count, Take = ListBuilderDefaults.InfiniteScrollBatch };
+            // Only the rows the relation's Where accepts, with this row's values.
+            var owner = EntityTools.Owner(Entity, Field);
+            var query = new ListQuery
+            {
+                Search = _lookupQuery, SearchIn = searchIn, Filters = RelationChecks.TargetFilters(relation, owner), Condition = RelationChecks.TargetCondition(relation, owner),
+                Skip = _lookup.Count, Take = ListBuilderDefaults.InfiniteScrollBatch,
+            };
             var page = await Tables.ListAsync(relation.Table, query, count: false);
             if (!ReferenceEquals(into, _lookup))
                 return; // another search started meanwhile; its result wins
@@ -471,6 +476,7 @@
             {
                 [nameof(LookupDialog.Page)] = page,
                 [nameof(LookupDialog.FixedFilters)] = RelationChecks.TargetFilters(relation, EntityTools.Owner(Entity, Field)),
+                [nameof(LookupDialog.FixedCondition)] = RelationChecks.TargetCondition(relation, EntityTools.Owner(Entity, Field)),
             };
             var result = await Dialogs.OpenAsync<LookupDialog>(parameters, new DialogOpenOptions { Title = T("Select {0}", relation.Table.Caption.ToLowerInvariant()), Size = DialogSize.ExtraLarge });
             if (result.Cancelled || result.GetData<TableEntity>() is not { } row) return;

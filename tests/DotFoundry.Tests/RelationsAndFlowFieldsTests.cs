@@ -90,7 +90,7 @@ public class RelationsAndFlowFieldsTests(PostgresFixture pg) : IClassFixture<Pos
 
     [Theory]
     [InlineData("""[Field("x"), TableRelation(typeof(Other))] public int X { get; set; }""", "DF0013")]
-    [InlineData("""[Field("x"), TableRelation(typeof(Other), "Name")] public string X { get; set; } = "";""", "DF0013")]
+    [InlineData("""[Field("x"), TableRelation(typeof(Other), "Missing")] public string X { get; set; } = "";""", "DF0013")]
     [InlineData("""[Field("x"), TableRelation(typeof(Other), OnDelete = RelationDelete.SetNull)] public string X { get; set; } = "";""", "DF0013")]
     [InlineData("""[Field("x"), FlowField(FlowMethod.Sum, typeof(Other), "Name")] public decimal X { get; set; }""", "DF0014")]
     [InlineData("""[Field("x"), FlowField(FlowMethod.Count, typeof(Other))] public long X { get; set; }""", "DF0014")]

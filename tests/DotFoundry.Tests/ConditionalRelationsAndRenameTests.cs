@@ -53,20 +53,24 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         }
 
         [Table("entry"), Caption("Entry")]
-        public class Entry : TableEntity
+        public class Entry : TableEntity, ITableRelations<Entry>
         {
+            public static void Relations(RelationBuilder<Entry> r)
+            {
+                r.Field(x => x.PartyNo).When(x => x.PartyType == PartyType.Customer).To<Customer>().Where(c => !c.Blocked);
+                r.Field(x => x.PartyNo).When(x => x.PartyType == PartyType.Vendor).To<Vendor>();
+                r.Field(x => x.CustomerNo).To<Customer>().Where((x, c) => c.GroupCode == x.GroupCode);
+            }
+
             [Key, AutoIncrement, Field("entry_no")] public int EntryNo { get; set; }
             [Field("party_type")] public PartyType PartyType { get; set; }
 
             [MaxLength(10), Field("party_no")]
-            [TableRelation(typeof(Customer), When = "PartyType=Customer", Filter = "Blocked=No")]
-            [TableRelation(typeof(Vendor), When = "PartyType=Vendor")]
             public string? PartyNo { get; set; }
 
             [MaxLength(10), Field("group_code")] public string GroupCode { get; set; } = "";
 
             [MaxLength(10), Field("customer_no")]
-            [TableRelation(typeof(Customer), Filter = "GroupCode=FIELD(GroupCode)")]
             public string? CustomerNo { get; set; }
         }
         """;
@@ -138,8 +142,8 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
         Assert.True(party.HasConditionalRelations);
         Assert.Equal([Customers, Vendors], party.Relations.Select(r => r.Table));
         Assert.All(party.Relations, r => Assert.False(r.HasForeignKey));
-        Assert.Equal("PartyType=Customer", party.Relations[0].When.Single().ToString());
-        Assert.Equal("Blocked=No", party.Relations[0].Filters.Single().ToString());
+        Assert.Equal([Entries.Field("PartyType")], party.Relations[0].WhenFields);
+        Assert.Equal("Blocked=False", party.Relations[0].Filters.Single().ToString());
 
         var customer = Entries.Field("CustomerNo");
         Assert.NotNull(customer.Relation);
@@ -161,29 +165,37 @@ public class ConditionalRelationsAndRenameTests(PostgresFixture pg) : IClassFixt
     }
 
     [Theory]
-    [InlineData("[TableRelation(typeof(C), When = \"Nope=1\")]", MetadataErrorCodes.InvalidRelationCondition)]
-    [InlineData("[TableRelation(typeof(C), When = \"Kind\")]", MetadataErrorCodes.InvalidRelationCondition)]
-    [InlineData("[TableRelation(typeof(C), When = \"Kind=1..\")]", MetadataErrorCodes.InvalidRelationCondition)]
-    [InlineData("[TableRelation(typeof(C), When = \"Ref=X\")]", MetadataErrorCodes.InvalidRelationCondition)]
-    [InlineData("[TableRelation(typeof(C), Filter = \"Nope=1\")]", MetadataErrorCodes.InvalidRelationFilter)]
-    [InlineData("[TableRelation(typeof(C), Filter = \"Name=FIELD(Missing)\")]", MetadataErrorCodes.InvalidRelationFilter)]
-    [InlineData("[TableRelation(typeof(C), Filter = \"Name=FIELD(Amount)\")]", MetadataErrorCodes.InvalidRelationFilter)]
-    [InlineData("[TableRelation(typeof(C), When = \"Kind=A\", Filter = \"Name=FIELD(Kind)\")]", MetadataErrorCodes.InvalidRelationFilter)]
-    [InlineData("[TableRelation(typeof(C))] [TableRelation(typeof(D))]", MetadataErrorCodes.AmbiguousRelations)]
-    [InlineData("[TableRelation(typeof(C), When = \"Kind=A\", OnDelete = RelationDelete.Cascade)]", MetadataErrorCodes.InvalidConditionalRelation)]
+    [InlineData("r.Field(x => x.Ref).When(x => x.Name.Length > 1).To<C>();", MetadataErrorCodes.InvalidRelationCondition)]
+    [InlineData("r.Field(x => x.Ref).When(x => x.Ref == \"X\").To<C>();", MetadataErrorCodes.InvalidRelationCondition)]
+    [InlineData("r.Field(x => x.Ref).When(x => x.Kind.ToString() == \"A\").To<C>();", MetadataErrorCodes.InvalidRelationCondition)]
+    [InlineData("r.Field(x => x.Ref).When(x => x.Calc != \"\").To<C>();", MetadataErrorCodes.InvalidRelationCondition)]
+    [InlineData("r.Field(x => x.Ref).To<C>().Where((x, c) => c.Name.ToUpper() == x.Name);", MetadataErrorCodes.InvalidRelationFilter)]
+    [InlineData("r.Field(x => x.Ref).To<C>().Where((x, c) => Check(c));", MetadataErrorCodes.InvalidRelationFilter)]
+    [InlineData("r.Field(x => x.Ref).To<C>(); r.Field(x => x.Ref).To<D>();", MetadataErrorCodes.AmbiguousRelations)]
+    [InlineData("r.Field(x => x.Ref).When(x => x.Kind == K.A).To<C>().OnDelete(RelationDelete.Cascade);", MetadataErrorCodes.InvalidConditionalRelation)]
+    [InlineData("r.Field(x => x.Ref).To<C>(c => c.Name).OnDelete(RelationDelete.SetNull);", MetadataErrorCodes.InvalidConditionalRelation)]
+    [InlineData("r.Field(x => x.Ref).To<C>().OnDelete(RelationDelete.None);", MetadataErrorCodes.InvalidConditionalRelation)]
+    [InlineData("r.Field(x => x.Ref);", MetadataErrorCodes.InvalidRelationDeclaration)]
+    [InlineData("r.Field(x => x.Calc).To<C>();", MetadataErrorCodes.InvalidRelationDeclaration)]
+    [InlineData("r.Field(x => x.Name).To<C>();", MetadataErrorCodes.InvalidRelationDeclaration)]
+    [InlineData("r.Field(x => x.Ref).To<C>().Extensible();", MetadataErrorCodes.InvalidAddedRelation)]
+    [InlineData("r.Base<C>().Field(x => x.Name).When(x => x.No == \"A\").To<D>();", MetadataErrorCodes.InvalidRelationDeclaration)]
     public void Wrong_relations_are_reported(string relations, string code)
     {
         var source = $$"""
             public enum K { A, B }
             [Table("c")] public class C : TableEntity { [Key, MaxLength(10), Field("no")] public string No { get; set; } = ""; [Field("name")] public string Name { get; set; } = ""; }
             [Table("d")] public class D : TableEntity { [Key, MaxLength(10), Field("no")] public string No { get; set; } = ""; }
-            [Table("t")] public class T : TableEntity
+            [Table("t")] public class T : TableEntity, ITableRelations<T>
             {
                 [Key, Field("no")] public string No { get; set; } = "";
                 [Field("kind")] public K Kind { get; set; }
                 [Field("amount")] public decimal Amount { get; set; }
-                {{relations}}
+                [MaxLength(10), Field("name"), TableRelation(typeof(D))] public string Name { get; set; } = "";
                 [MaxLength(10), Field("ref")] public string? Ref { get; set; }
+                public string Calc => Name + "!";
+                private static bool Check(C c) => c.No != "";
+                public static void Relations(RelationBuilder<T> r) { {{relations}} }
             }
             """;
         var errors = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.relbad", source))).Errors;

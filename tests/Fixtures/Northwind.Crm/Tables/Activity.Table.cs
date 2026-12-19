@@ -5,8 +5,18 @@ namespace Northwind.Crm;
 
 /// <summary>An activity (call, meeting, task...) on an account and, optionally, an opportunity. Created inline.</summary>
 [Table("activity"), Caption("Activity")]
-public class Activity : TableEntity
+public class Activity : TableEntity, ITableRelations<Activity>
 {
+    // Conditional relation: depending on RelatedType, an account or an open opportunity; with None, nothing (no dropdown
+    // and no check). Not a foreign key: the platform checks it on validate and on save.
+    public static void Relations(RelationBuilder<Activity> r)
+    {
+        r.Field(x => x.RelatedNo).When(x => x.RelatedType == ActivityRelatedType.Account)
+            .To<Account>().Display(a => a.Name);
+        r.Field(x => x.RelatedNo).When(x => x.RelatedType == ActivityRelatedType.Opportunity)
+            .To<Opportunity>().Where(o => !o.Closed).Display(o => o.Title);
+    }
+
     [Key, AutoIncrement]
     [Field("entry_no"), Caption("Entry No.")]
     public int EntryNo { get; set; }
@@ -27,12 +37,8 @@ public class Activity : TableEntity
     [Field("related_type"), Caption("Related To")]
     public ActivityRelatedType RelatedType { get; set; }
 
-    // Conditional relation: depending on RelatedType, an account or an open opportunity; with None, nothing (no dropdown
-    // and no check). Not a foreign key: the platform checks it on validate and on save.
     [MaxLength(20)]
     [Field("related_no"), Caption("Related No.")]
-    [TableRelation(typeof(Account), DisplayField = nameof(Account.Name), When = "RelatedType=Account")]
-    [TableRelation(typeof(Opportunity), DisplayField = nameof(Opportunity.Title), When = "RelatedType=Opportunity", Filter = "Closed=No")]
     public string? RelatedNo { get; set; }
 
     [MaxLength(120)]

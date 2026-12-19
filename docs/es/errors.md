@@ -28,7 +28,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0010` | `UnsupportedFieldType` | Un campo de un tipo .NET que la plataforma no sabe guardar | — |
 | `DF0011` | `InvalidAction` | Una acción de página con firma o nombre inválidos (no pública, estática, genérica, repetida…); un icono desconocido es `DF0480` | — |
 | `DF0012` | `ExtendsUnknownPage` | `[ExtendsPage]` sobre una página que no está instalada | — |
-| `DF0013` | `InvalidRelation` | `[TableRelation]` a una tabla no instalada, a un campo que no es su clave o con tipos distintos | — |
+| `DF0013` | `InvalidRelation` | Una relación a una tabla no instalada, a un campo que no existe o no se guarda, con tipos distintos, o sin campo destino cuando la clave tiene varios campos | — |
 | `DF0014` | `InvalidFlowField` | `[FlowField]`/`[FlowFilter]` incoherentes (campo origen inexistente, tipo, relación y calculado a la vez…) | — |
 | `DF0015` | `WidgetWithoutTable` | Un widget del Role Center que no se puede construir o sin tabla | — |
 | `DF0016` | `RoleCenterWithoutWidget` | Un Role Center que no se puede construir o coloca un widget inexistente | — |
@@ -129,7 +129,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0150`–`DF0159` | Campos computed (03/12/2026, punto 2.1 del repaso): `DF0150`–`DF0156`; ver abajo |
 | `DF0160`–`DF0169` | Reservados por tramos a los hilos del repaso del sistema base (12/11/2026) |
 | `DF0170`–`DF0179` | Enumerados extensibles (punto 2.2 del repaso, 20/11/2026): `DF0170`–`DF0175` |
-| `DF0180`–`DF0189` | Relaciones condicionales y renombrar registros (03/12/2026, puntos 2.3 y 2.5 del repaso): `DF0180`–`DF0184`; ver abajo |
+| `DF0180`–`DF0189` | Relaciones con condiciones y renombrar registros (03/12/2026, puntos 2.3 y 2.5 del repaso; relaciones en código 19/12/2026): `DF0180`–`DF0187`; ver abajo |
 | `DF0190`–`DF0199` | Transacciones y eventos (03/12/2026, puntos 2.6 y 3.1 del repaso): suscriptores de acción, `CommitAsync` y `ForUpdate`; ver abajo |
 | `DF0200`–`DF0209` | Diálogos y triggers de página (03/12/2026, puntos 3.2 y 4.4 del repaso): `DF0200`–`DF0203` del compilador, `DF0204`–`DF0206` al preguntar; ver abajo |
 | `DF0210`–`DF0219` | Reservados por tramos a los hilos del repaso del sistema base (12/11/2026) |
@@ -313,19 +313,22 @@ un `CommitAsync` donde no toca son `PlatformException` sin código ([Otros error
 `DF0157`–`DF0159` quedan libres. Un computed de memoria que falla al leer una lista no es un error: se queda con su valor
 por defecto y la lista avisa una vez («No se ha podido calcular…»); desde `CalcFieldsAsync` la excepción sigue.
 
-## Relaciones condicionales y renombrar (`DF0180`–`DF0189`)
+## Relaciones con condiciones y renombrar (`DF0180`–`DF0189`)
 
 | Código | Constante | Cuándo salta | Analizador |
 | --- | --- | --- | --- |
-| `DF0180` | `InvalidRelationCondition` | Un `When` de `[TableRelation]` que no es `Campo=filtro` (separadas por comas), nombra un campo que no existe o no se guarda, el propio campo, o lleva un filtro que no se entiende; `FIELD(...)` en un `When`; ver [Relaciones con filtro y condicionales](extensions.md#relaciones-con-filtro-y-condicionales) | — |
-| `DF0181` | `InvalidRelationFilter` | Un `Filter` de `[TableRelation]` que nombra un campo que no existe en la tabla relacionada, lleva un filtro que no se entiende o un `FIELD(...)` que no es otro campo guardado de la fila del mismo tipo | — |
-| `DF0182` | `AmbiguousRelations` | Varias `[TableRelation]` en un campo y más de una sin `When` | — |
-| `DF0183` | `InvalidConditionalRelation` | Una relación condicional con `OnDelete` distinto de `Restrict`, o en un campo de la clave | — |
+| `DF0180` | `InvalidRelationCondition` | El `When` de una relación usa algo que no son campos guardados de la fila, constantes y los operadores admitidos, o el propio campo de la relación; ver [Relaciones con condiciones y filtros](extensions.md#relaciones-con-condiciones-y-filtros) | — |
+| `DF0181` | `InvalidRelationFilter` | El `Where` de una relación usa algo que no son campos guardados de la fila y de la tabla relacionada, constantes y los operadores admitidos | — |
+| `DF0182` | `AmbiguousRelations` | Varias relaciones en un campo y más de una sin `When` | — |
+| `DF0183` | `InvalidConditionalRelation` | Una relación sin clave foránea (condicional, `LookupOnly()` o a un campo que no es único) con `OnDelete` `Cascade` o `SetNull`; `OnDelete = None` en una clave foránea; o una relación condicional en un campo de la clave | — |
 | `DF0184` | `InvalidAllowRename` | `[Table(AllowRename = true)]` en una tabla que no se puede renombrar: virtual, de configuración, con clave autoincremental o sin `[Key]`; ver [Renombrar registros](extensions.md#renombrar-registros) | — |
+| `DF0185` | `InvalidRelationDeclaration` | `ITableRelations<T>` cuyo `T` no es la tabla; una línea para una propiedad que no es campo o sin `To<T>()`; un campo con `[TableRelation]` y además línea en `Relations`; `Base<T>()` fuera de una extensión de tabla de `T`; o `Relations` lanza una excepción | — |
+| `DF0186` | `InvalidAddedRelation` | Una extensión de tabla añade una rama a un campo que no es `Extensible()`, o una rama sin `When`; o un campo `Extensible()` tiene una rama sin `When` | — |
+| `DF0187` | `UnindexedRelationTarget` | Aviso en la validación del paquete: el framework comprueba una relación contra un campo de la tabla relacionada por el que no empieza ningún índice | — |
 
-`DF0185`–`DF0189` quedan libres. Un valor que no cumple la relación activa o su filtro es una `FieldValidationException`
-junto al campo; borrar una fila que una relación condicional referencia, renombrar una tabla que no lo permite o a una
-clave que ya existe son `PlatformException` sin código.
+`DF0188`–`DF0189` quedan libres. Un valor que no cumple la relación activa o su `Where` es una `FieldValidationException`
+junto al campo; borrar (o cambiar el valor de) una fila que referencia una relación sin clave foránea, renombrar en una
+tabla que no lo permite o a una clave que ya existe son `PlatformException` sin código.
 
 ## Consultas declarativas (`DF0270`–`DF0279`)
 

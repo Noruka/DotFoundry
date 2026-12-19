@@ -37,9 +37,10 @@ The prefix of the environment databases is `PlatformOptions.EnvironmentDatabaseP
   (`CreditLimit` → "Credit Limit"), for tables, fields, pages, widgets, Role Centers and reports, as for enum values.
 - A table extension is a companion table with the **same name** as the base table, in the extending extension's schema.
 - Relation foreign keys: `fk_<table>_<field>`; those of table extensions, through `system_id` with cascade delete.
-  All of them have `ON UPDATE CASCADE`: renaming a row (changing its key) carries along the rows that reference it. A conditional
-  relation (`[TableRelation(When = …)]`) is not a foreign key: `RelationChecks` checks it on save and on delete, and
-  renaming updates it (2026-12-03).
+  All of them have `ON UPDATE CASCADE`: renaming a row (changing its key) carries along the rows that reference it. A relation
+  without a unique target (a conditional one, from `ITableRelations<T>`, or one to a non-unique field) is not a foreign key:
+  `RelationChecks` checks it on save and on delete, and renaming updates it when its target is unique. A relation to a
+  composite key completed by the row gets a composite foreign key whose `SET NULL` only clears the relation's own column.
 
 ## System columns
 

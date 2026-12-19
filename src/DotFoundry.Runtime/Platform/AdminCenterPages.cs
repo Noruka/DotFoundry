@@ -72,8 +72,11 @@ public class PlatformCustomer : TableEntity
 /// background; deleting it drops its database.
 /// </summary>
 [Table("platform_environment", Type = TableType.Virtual), Caption("Environment")]
-public class PlatformEnvironment : TableEntity
+public class PlatformEnvironment : TableEntity, ITableRelations<PlatformEnvironment>
 {
+    public static void Relations(RelationBuilder<PlatformEnvironment> r)
+        => r.Field(x => x.FileStore).To<PlatformFileStoreOption>().Where((x, o) => o.Environment == x.Name).Display(o => o.Caption);
+
     /// <summary>Unique name on the platform, lower case (<c>production</c>, <c>acme-sandbox</c>).</summary>
     [Key, MaxLength(40), Field("name"), Caption("Name")]
     public string Name { get; set; } = string.Empty;
@@ -139,7 +142,6 @@ public class PlatformEnvironment : TableEntity
 
     /// <summary>The store its files go to; empty follows the platform's (File storage page).</summary>
     [MaxLength(250), Field("file_store"), Caption("File store")]
-    [TableRelation(typeof(PlatformFileStoreOption), Filter = "Environment=FIELD(Name)", DisplayField = nameof(PlatformFileStoreOption.Caption))]
     public string? FileStore { get; set; }
 
     /// <summary>Its latest file migration: state and how many files it moved.</summary>

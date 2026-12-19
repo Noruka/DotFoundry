@@ -229,6 +229,9 @@ public sealed class ExtensionValidator(ExtensionApiPolicy? policy = null)
             var own = model.Tables.Count(t => t.Extension.Id == attribute.Id);
             var pages = model.Pages.Count(p => p.Extension.Id == attribute.Id);
             messages.Add($"OK  Metadata compiled: {own} table(s), {pages} page(s).");
+            var types = model.Tables.Where(t => t.Extension.Id == attribute.Id).Select(t => t.ClrType.FullName + ".").ToList();
+            foreach (var warning in model.Warnings.Where(w => w.Object is { } where && types.Any(where.StartsWith)))
+                messages.Add($"WARN {warning.Code} {warning.Message}");
         }
         catch (MetadataException ex)
         {

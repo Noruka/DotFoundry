@@ -519,6 +519,8 @@ else
     /// column filters on every request and inherited by a new card opened from here.
     /// </summary>
     [Parameter] public IReadOnlyList<ListFilter>? FixedFilters { get; set; }
+    /// <summary>A fixed condition the filters cannot express (a relation's <c>||</c> or <c>Contains</c>), applied like <see cref="FixedFilters"/>.</summary>
+    [Parameter] public ListCondition? FixedCondition { get; set; }
     /// <summary>The card containing this subpage: saved (or inserted) before a line is touched.</summary>
     [CascadingParameter] public RecordHost? Host { get; set; }
     private bool _filtersOpen;
@@ -1365,6 +1367,13 @@ else
         }
         if (FixedFilters is { Count: > 0 })
             query = query with { Filters = [.. FixedFilters, .. query.Filters] };
+        if (FixedCondition is { } fixedCondition)
+            query = query with
+            {
+                Condition = query.Condition is { } other
+                    ? (entity, sources) => System.Linq.Expressions.Expression.AndAlso(fixedCondition(entity, sources), other(entity, sources))
+                    : fixedCondition,
+            };
         if (_openFilters.Count > 0)
             query = query with { Filters = [.. _openFilters, .. query.Filters] };
         if (WorksheetFilters is { Count: > 0 } sheet)

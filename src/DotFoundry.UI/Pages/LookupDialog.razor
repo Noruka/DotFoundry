@@ -4,7 +4,7 @@
     relation's filters are fixed (neither visible nor removable).
 *@
 <div class="flex min-w-0 flex-col gap-4" data-lookup-dialog="@Page.Name">
-    <ListView Page="Page" FixedFilters="FixedFilters" Picking="true" Marked="Mark" Picked="PickAsync" />
+    <ListView Page="Page" FixedFilters="FixedFilters" FixedCondition="FixedCondition" Picking="true" Marked="Mark" Picked="PickAsync" />
     <div class="flex justify-end gap-2">
         <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CancelAsync()" data-lookup-cancel="">@T("Cancel")</BbButton>
         <BbButton OnClick="() => PickAsync(_marked)" Disabled="@(_marked is null)" data-lookup-ok="">@T("OK")</BbButton>
@@ -19,6 +19,9 @@
 
     /// <summary>The relation's filters (its <c>Filter</c>, with the values of the row being edited).</summary>
     [Parameter] public IReadOnlyList<DotFoundry.Data.Querying.ListFilter>? FixedFilters { get; set; }
+
+    /// <summary>A condition the filters cannot express (a relation's <c>||</c> or <c>Contains</c>), always applied.</summary>
+    [Parameter] public DotFoundry.Data.Querying.ListCondition? FixedCondition { get; set; }
 
     private TableEntity? _marked;
 

@@ -206,10 +206,10 @@ The package on GitHub must be public (*Packages → dotfoundry → Package setti
 
 It can also push the same tags to Docker Hub. Once, outside the repository:
 
-1. On Docker Hub, create the repository (for example `noruka/dotfoundry`, public) and an access token with
+1. On Docker Hub, create the repository (public, for example `<user>/dotfoundry`) and an access token with
    *Read & Write* scope (*Account settings → Personal access tokens*).
 2. On GitHub, *Settings → Secrets and variables → Actions*: secrets `DOCKERHUB_USERNAME` (the Docker Hub user) and
-   `DOCKERHUB_TOKEN` (the token), and the variable `DOCKERHUB_IMAGE` with the repository (`noruka/dotfoundry`).
+   `DOCKERHUB_TOKEN` (the token), and the variable `DOCKERHUB_IMAGE` with the repository (`<user>/dotfoundry`).
 
 Without the `DOCKERHUB_IMAGE` variable the job only pushes to GitHub. The provenance attestation is attached to the GitHub image.
 

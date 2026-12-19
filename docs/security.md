@@ -432,6 +432,7 @@ An extension is .NET code that runs in-process with the platform's permissions; 
 (2026-12-03: extensions are written and uploaded by the team's own staff):
 
 - Only platform staff (`Administrator`) upload, validate, install, update, uninstall or delete packages, also from galleries (`DF0120`). Whoever runs a self-hosted instance is its staff.
+- `dotnet dotfoundry publish` (2026-12-19) only reaches sandboxes and acts as a staff member who approved it in the browser: a hashed, expiring developer token per computer and sandbox, revocable on *Developer tokens* (`DF0520`, `DF0521`). See [Publishing to a sandbox from the editor](developer-publish.md).
 - Validation reads the package assemblies **without loading them** (`AssemblyInspector`) and only accepts the .NET APIs of an allow-list: no internal assemblies (`DotFoundry.*` except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), files, processes, environment variables, sockets, assembly loading, code emission, reflection that invokes or native code (`DF0121`), and no calls to types or members that do not exist in what is installed (`DF0122`). See [Extension API allow-list](#extension-api-allow-list). It is a safety net for the team's own mistakes, not a boundary against malicious code.
 - Extension code cannot ask the container for internal platform services (`DF0123`).
 - Each environment reaches PostgreSQL with its own role, and packages never run in the control plane: see [Environment isolation](#environment-isolation).

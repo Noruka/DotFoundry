@@ -489,7 +489,7 @@ built locally (before publishing a version):
 for p in Sdk Metadata Data ControlPlane Runtime Security Testing; do
   dotnet pack src/DotFoundry.$p -c Release -o ./nupkgs              # the SDK and the test kit (and what it brings)
 done
-dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # the wizard (DotFoundry.Tool.0.2.1.nupkg)
+dotnet pack tools/DotFoundry.Cli -c Release -o ./nupkgs           # the wizard (DotFoundry.Tool.0.3.0.nupkg)
 dotnet tool install -g DotFoundry.Tool --add-source ./nupkgs      # or without -g, in a dotnet-tools.json in the repository
 dotnet dotfoundry new                                             # asks for everything
 ```
@@ -506,6 +506,8 @@ dotnet dotfoundry new                                             # asks for eve
 | Test project | `--tests [true\|false]`, `--no-tests` | Yes | `<Name>.Tests` with the [test kit](extension-testing.md) |
 | Folder | `-o`, `--output` | `./<Name>` | It cannot exist with content (`DF0343`) |
 | Source of the DotFoundry packages | `--source` | Empty (nuget.org) | An existing folder or an http(s) address (`DF0345`): writes a `nuget.config` that adds it |
+| Instance to publish to while developing | `--dev-url` | `https://localhost:7501` | An http(s) address (`DF0524`); the `local` target of `dotfoundry.json` |
+| Sandbox to publish to | `--dev-environment` | `default/sandbox` | `organization/environment` (`DF0524`); see [Publishing to a sandbox](developer-publish.md) |
 | — | `--dotfoundry-version` | The tool's version | Version of `DotFoundry.Sdk` and `DotFoundry.Testing` that are referenced |
 
 What comes on the command line is not asked and, if it is wrong, is an error (`error DF0342: …`, exit code 1; 2 if
@@ -530,8 +532,8 @@ To create from the `dotnet new` template without the wizard (the same details ar
 `--publisher`, `--extensionVersion`, `--description`, `--sample`, `--tests`, `--dotfoundryVersion`):
 
 ```bash
-dotnet pack templates -c Release -o ./nupkgs                    # the template (DotFoundry.Templates.0.2.1.nupkg)
-dotnet new install ./nupkgs/DotFoundry.Templates.0.2.1.nupkg
+dotnet pack templates -c Release -o ./nupkgs                    # the template (DotFoundry.Templates.0.3.0.nupkg)
+dotnet new install ./nupkgs/DotFoundry.Templates.0.3.0.nupkg
 dotnet new dotfoundry-extension -n Acme.Sales                       # tables, lists, cards and their test project
 cd Acme.Sales && dotnet new nugetconfig && dotnet nuget add source ../nupkgs -n local
 ```
@@ -549,6 +551,11 @@ takes a folder, a `.csproj` or an already built `.dll` (`dotnet dotfoundry check
 and check another configuration (default `Debug`) and `--no-build` to check the last build. `DF0348` means that it found
 no project, the build failed, or the DLL is not an extension. It is useful in the extension's build process before
 uploading the package.
+
+**Publishing to a sandbox in one step.** The project also has a `dotfoundry.json` with the sandbox it is published to
+and the VS Code tasks for it: `dotnet dotfoundry publish` checks, packs, uploads and installs it (signing in through the
+browser the first time), and F5 does the same and attaches the debugger. See
+[Publishing to a sandbox from the editor](developer-publish.md).
 
 The wizard is tested in `CliTests`: the arguments, the rules, the questions with typed answers and the extension created
 end to end with the repository's template (`--template`, an internal option for that).

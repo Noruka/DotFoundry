@@ -4,6 +4,7 @@ using DotFoundry.Runtime.Api;
 using DotFoundry.Runtime.Debugging;
 using DotFoundry.Reporting;
 using DotFoundry.Runtime.Extensions;
+using DotFoundry.Runtime.Extensions.Development;
 using DotFoundry.Runtime.Extensions.Symbols;
 using DotFoundry.Security;
 using DotFoundry.Security.Endpoints;
@@ -60,6 +61,8 @@ app.MapDotFoundryApi().RequireAuthorization(SecurityDefaults.ApiPolicy);
 app.MapDotFoundrySymbolFeed().RequireAuthorization(SecurityDefaults.SymbolFeedPolicy);
 // Live debugging in sandboxes: a WebSocket authenticated by the debug session's own token.
 app.MapDotFoundryLiveDebugging();
+// Publishing from the developer's machine to a sandbox (dotnet dotfoundry publish): a super administrator's developer token.
+app.MapDotFoundryDeveloperPublish().RequireAuthorization(SecurityDefaults.DeveloperPolicy);
 // Jobs dashboard: administrators only (the cookie redirects to sign-in), read-only outside development.
 app.MapHangfireDashboard("/jobs", JobsDashboard.Options(readOnly: !app.Environment.IsDevelopment(), SecurityDefaults.StaffRoles))
     .RequireAuthorization(SecurityDefaults.AdministratorPolicy);

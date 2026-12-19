@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "DotFoundry: publish": {
+      "commandName": "Executable",
+      "executablePath": "dotnet",
+      "commandLineArgs": "dotfoundry publish --open",
+      "workingDirectory": "$(ProjectDir)"
+    }
+  }
+}

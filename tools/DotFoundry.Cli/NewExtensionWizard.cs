@@ -32,6 +32,9 @@ public sealed class NewExtensionWizard(TextReader input, TextWriter output, bool
             ExtensionNames.SourceError(source, out var normalized);
             options.Source = normalized;
         }
+        options.DevUrl = Field(options.DevUrl, Texts.T("Development instance for dotnet dotfoundry publish"), ExtensionNames.DefaultDevUrl, ExtensionNames.DevUrlError, CliErrors.InvalidTarget)!.TrimEnd('/');
+        options.DevEnvironment = Field(options.DevEnvironment, Texts.T("Development sandbox (organization/environment)"), ExtensionNames.DefaultDevEnvironment,
+            ExtensionNames.DevEnvironmentError, CliErrors.InvalidTarget)!.Trim('/');
         options.DotFoundryVersion ??= dotfoundryVersion;
         if (ExtensionNames.VersionError(options.DotFoundryVersion) is { } versionError)
             throw new CliException(CliErrors.InvalidVersion, versionError);
@@ -54,6 +57,7 @@ public sealed class NewExtensionWizard(TextReader input, TextWriter output, bool
         Line(Texts.T("Test project"), options.Tests!.Value ? Texts.T("yes") : Texts.T("no"));
         Line(Texts.T("Folder"), Path.GetFullPath(options.Output!));
         Line(Texts.T("Package source"), options.Source is { Length: > 0 } s ? s : "nuget.org");
+        Line(Texts.T("Publish to"), $"{options.DevUrl} {options.DevEnvironment}");
         Line("DotFoundry.Sdk", options.DotFoundryVersion!);
         output.WriteLine();
         return YesNo(null, Texts.T("Create the extension?"), true);

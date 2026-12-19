@@ -122,6 +122,10 @@ public static class PlatformServiceCollectionExtensions
         services.AddSingleton(symbolFeed);
         services.AddScoped<Extensions.Symbols.SymbolFeed>();
         services.AddTableSource<Platform.SymbolPackage, Platform.SymbolPackageSource>();
+        // Publishing from the developer's machine to a sandbox with a developer token (dotnet dotfoundry publish).
+        services.AddSingleton<Extensions.Development.DeveloperTokens>();
+        services.AddSingleton<IEnvironmentLifecycleEvents, Extensions.Development.DeveloperTokenLifecycle>();
+        services.AddTableSource<Platform.PlatformDeveloperToken, Platform.PlatformDeveloperTokenSource>();
         // Session debugging: which session each execution comes from, the open debug sessions and their pages.
         var debugging = new Debugging.DebuggingOptions();
         builder.Configuration.GetSection(Debugging.DebuggingOptions.Section).Bind(debugging);

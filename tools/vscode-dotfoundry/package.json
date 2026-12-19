@@ -1,8 +1,8 @@
 {
   "name": "dotfoundry-debug",
   "displayName": "DotFoundry debugger",
-  "description": "Debugs DotFoundry extensions: replays debug snapshots (.dfsnap) and attaches to live sandbox debug sessions, with the stack and variables of the extension's code.",
-  "version": "0.1.0",
+  "description": "Debugs DotFoundry extensions: replays debug snapshots (.dfsnap) and attaches to live sandbox debug sessions, also right after dotnet dotfoundry publish --debug, with the stack and variables of the extension's code.",
+  "version": "0.2.0",
   "publisher": "dotfoundry",
   "license": "MPL-2.0",
   "repository": { "type": "git", "url": "https://github.com/Noruka/DotFoundry" },
@@ -48,8 +48,12 @@
             }
           },
           "attach": {
-            "required": ["address", "environment", "session"],
             "properties": {
+              "sessionFile": {
+                "type": "string",
+                "description": "The file dotnet dotfoundry publish --debug writes with the live session it opened (address, environment, session and token). The other attributes override it.",
+                "default": "${workspaceFolder}/obj/dotfoundry/debug-session.json"
+              },
               "address": {
                 "type": "string",
                 "description": "The instance address, for example https://erp.example.com."
@@ -95,6 +99,18 @@
               "snapshot": "^\"\\${command:dotfoundry.pickSnapshot}\"",
               "sourceRoot": "^\"\\${workspaceFolder}\"",
               "stopOnEntry": true
+            }
+          },
+          {
+            "label": "DotFoundry: publish and debug in the sandbox",
+            "description": "Publishes the extension with dotnet dotfoundry publish --debug and attaches to the live session it opens.",
+            "body": {
+              "type": "dotfoundry",
+              "request": "attach",
+              "name": "Publish and debug in the sandbox",
+              "preLaunchTask": "dotfoundry: publish and debug",
+              "sessionFile": "^\"\\${workspaceFolder}/obj/dotfoundry/debug-session.json\"",
+              "sourceRoot": "^\"\\${workspaceFolder}\""
             }
           },
           {

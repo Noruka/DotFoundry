@@ -1,0 +1,113 @@
+@page "/account/developer-authorize"
+@attribute [PlatformPage]
+@layout AccountLayout
+@using DotFoundry.Runtime.Environments
+@using DotFoundry.Runtime.Extensions.Development
+@inject DotFoundry.Extensions.ICurrentUser Me
+@inject IAdminCenterAccess Access
+@inject EnvironmentRegistry Registry
+@inject DeveloperTokens Tokens
+@inject NavigationManager Navigation
+
+@*
+    Where dotnet dotfoundry publish sends the developer's browser: after the usual sign-in, a super administrator lets
+    the command line on their computer publish to one sandbox. Approving sends a one-time code to the loopback address
+    the command line listens on; the command line exchanges it with its PKCE verifier for a developer token.
+*@
+<PageTitle>@T("Publish from the command line")</PageTitle>
+
+<BbCard>
+    <BbCardHeader>
+        <BbCardTitle>@T("Publish from the command line")</BbCardTitle>
+        <BbCardDescription>@T("dotnet dotfoundry publish on your computer asks to upload and install extensions in {0} as {1}.", Environment ?? "", Me.DisplayName)</BbCardDescription>
+    </BbCardHeader>
+    <BbCardContent>
+        <div class="flex flex-col gap-4">
+            @if (_error is not null)
+            {
+                <BbAlert Variant="AlertVariant.Danger" data-developer-authorize-error>
+                    <BbAlertTitle>@T("Cannot allow it")</BbAlertTitle>
+                    <BbAlertDescription>@_error</BbAlertDescription>
+                </BbAlert>
+            }
+            else if (_done)
+            {
+                <BbAlert Variant="AlertVariant.Info">
+                    <BbAlertTitle>@(_allowed ? T("Allowed") : T("Cancelled"))</BbAlertTitle>
+                    <BbAlertDescription>@T("You can close this window and go back to the command line.")</BbAlertDescription>
+                </BbAlert>
+            }
+            else
+            {
+                <BbTypographyMuted>@T("Allow it only if you just ran the command yourself. The access lasts {0} days; a super administrator revokes it on the Developer tokens page of the Admin center.", DeveloperTokens.DefaultDays)</BbTypographyMuted>
+            }
+        </div>
+    </BbCardContent>
+    @if (_error is null && !_done)
+    {
+        <BbCardFooter>
+            <BbButtonGroup Class="w-full">
+                <BbButton Variant="ButtonVariant.Outline" OnClick="Cancel" Class="flex-1" data-developer-authorize="cancel">@T("Cancel")</BbButton>
+                <BbButton OnClick="Allow" Class="flex-1" data-developer-authorize="allow">
+                    <LucideIcon Name="check" Size="16" />
+                    @T("Allow")
+                </BbButton>
+            </BbButtonGroup>
+        </BbCardFooter>
+    }
+</BbCard>
+
+@code {
+    [SupplyParameterFromQuery(Name = "environment")] public string? Environment { get; set; }
+    [SupplyParameterFromQuery(Name = "redirect_uri")] public string? RedirectUri { get; set; }
+    [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
+    [SupplyParameterFromQuery(Name = "code_challenge")] public string? CodeChallenge { get; set; }
+
+    private string? _error;
+    private bool _done;
+    private bool _allowed;
+    private EnvironmentRuntime? _runtime;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _error = null;
+        if (!DeveloperTokens.IsLoopback(RedirectUri) || string.IsNullOrEmpty(State) || string.IsNullOrEmpty(CodeChallenge))
+        {
+            _error = T("This address is only opened by dotnet dotfoundry publish.");
+            return;
+        }
+        if ((await Access.ScopeAsync(Me)).Level != AdminCenterLevel.Super)
+        {
+            _error = T("Only platform administrators publish extensions: an extension is code that runs with the rights of the platform.")
+                + $" ({DotFoundry.Runtime.Extensions.ExtensionSecurityErrors.AdministratorsOnly})";
+            return;
+        }
+        _runtime = (Environment ?? "").Trim('/').Split('/') is [{ Length: > 0 } tenant, { Length: > 0 } name]
+                   && Registry.Find(name) is { IsControlPlane: false } found && string.Equals(found.CustomerCode, tenant, StringComparison.OrdinalIgnoreCase)
+            ? found : null;
+        if (_runtime is null)
+            _error = T("The environment '{0}' does not exist.", Environment ?? "");
+        else if (_runtime.Type != DotFoundry.ControlPlane.EnvironmentType.Sandbox)
+            _error = T("Extensions are only published from the command line to sandbox environments; {0} is not one. ({1})", _runtime.Name, DeveloperPublishErrors.NotSandbox);
+    }
+
+    private void Allow()
+    {
+        try
+        {
+            var code = Tokens.Authorize(Me.UserId, Me.DisplayName, _runtime!.Name, RedirectUri!, CodeChallenge!);
+            _done = _allowed = true;
+            Navigation.NavigateTo($"{RedirectUri}?code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(State!)}", forceLoad: true);
+        }
+        catch (DotFoundry.Tables.PlatformException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void Cancel()
+    {
+        _done = true;
+        Navigation.NavigateTo($"{RedirectUri}?error=access_denied&state={Uri.EscapeDataString(State!)}", forceLoad: true);
+    }
+}

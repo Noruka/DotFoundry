@@ -10,7 +10,8 @@ the breakpoints of an attached VS Code.
 The platform never attaches a .NET debugger to a running environment: a breakpoint there would stop every thread of the
 process, which serves every organization. Debugging is owned by the platform instead and scoped to one session: only
 the executions a debug session targets are recorded, and nothing pauses except, in a sandbox, the executions of a live
-session, each on its own thread.
+session, each on its own thread. On an instance that runs on the developer's own machine, any .NET debugger can be used
+as well (see [Debugging on your own instance](#debugging-on-your-own-instance)).
 
 ## Symbols in packages
 
@@ -274,7 +275,10 @@ session targets waits; other users of the sandbox are not affected.
 `dotnet dotfoundry debug --dap` also accepts an `attach` request (`ReplayAdapter.Live.cs`): it connects to the session,
 sends the breakpoints and the exception filter (*Exceptions in extension code*), shows each running execution as a
 thread and each stop with its stack and variables. Step back and reverse continue are only available in a replay. The
-token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment variable.
+token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment variable. With `sessionFile`, the address,
+environment, session and token come from the file that `dotnet dotfoundry publish --debug` writes
+(`obj/dotfoundry/debug-session.json`), which is what F5 of a project made by `dotnet dotfoundry new` uses (see
+[Publishing to a sandbox from the editor](developer-publish.md#f5-in-vs-code)); the other properties override it.
 
 ```json
 {
@@ -287,6 +291,60 @@ token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment vari
   "sourceRoot": "${workspaceFolder}"
 }
 ```
+
+### Visual Studio and Rider (planned)
+
+Not implemented yet. Both IDEs can reuse the same adapter, `dotnet dotfoundry debug --dap`, for snapshot replay and
+live sessions in any sandbox, remote ones included:
+
+- **Visual Studio**: a VSIX that registers the adapter with Visual Studio's Debug Adapter Host (a `.pkgdef` engine
+  entry) and a launch profile for F5. Visual Studio stops and resumes all threads together, so the adapter needs a mode
+  where continuing resumes every stopped execution; Visual Studio has no step back or reverse continue.
+- **Rider**: a plugin with a Debug Adapter Protocol client that mirrors Rider's own C# line breakpoints to the adapter
+  and starts `publish --debug` before attaching.
+
+Until then, Visual Studio and Rider debug extensions on an instance of one's own (next section).
+
+## Debugging on your own instance
+
+When the instance runs on the developer's machine (the host started from this repository, see
+[Development](development.md)), nobody else uses the process, so Visual Studio, Rider or VS Code with the C# Dev Kit can
+debug it like any ASP.NET Core application: breakpoints in the extension's own project, conditions, expression
+evaluation, editing values and the whole stack. A breakpoint stops the whole host, which is why this is only for an
+instance of one's own and never for a shared one.
+
+- `ExtensionLoadContext` loads each assembly of an installed package from memory together with its PDB
+  (`LoadFromStream(assembly, symbols)`), so the debugger gets the symbols without any file on disk. The PDB of an
+  instrumented assembly is rewritten with it, so the lines stay the same.
+- Breakpoints bind when the package loads: at startup, and again each time a new version is installed or the package
+  is reloaded while the debugger stays attached.
+- The PDB records the paths of the source files where the package was built. Built on the same machine, the debugger
+  opens the project's files directly; a package built in CI (`ContinuousIntegrationBuild`) has `/_/` paths and needs
+  Source Link or a source mapping in the IDE.
+- A package built in `Release` is optimized: with **Just My Code** on, Visual Studio and Rider treat it as external code
+  and its breakpoints never bind. Build the package in `Debug` for debugging, or turn Just My Code off.
+
+### Visual Studio
+
+1. Open `DotFoundry.slnx` and add the extension's project to the solution (or open it in a second window).
+2. Start `DotFoundry.Host.Web` with **F5** (profile `https`). To use a host that is already running instead, use
+   **Debug > Attach to Process** (Ctrl+Alt+P) on the `dotnet` process running `DotFoundry.Host.Web.dll` with code type
+   *Managed (.NET Core, .NET 5+)*; **Reattach to Process** (Shift+Alt+P) repeats it after a restart.
+3. Install the package in a sandbox (*Extensions* page, or `dotnet dotfoundry publish`) and set breakpoints in the
+   extension's files.
+
+### Rider
+
+1. Open `DotFoundry.slnx` and attach the extension's project to the solution (*Add > Existing Project*).
+2. Debug the `DotFoundry.Host.Web: https` run configuration, or use **Run > Attach to Process** on the running host.
+3. Install the package in a sandbox and set breakpoints in the extension's files.
+
+The development loop is publish and reattach: keep the debugger attached, run `dotnet dotfoundry publish` (or install
+the new package) after each change, and the breakpoints bind on the new version as it loads; after restarting the host,
+**Reattach to Process** in Visual Studio or **Run > Reattach to Process** in Rider attaches again in one step.
+
+Packages loaded before the debugger attaches may not bind with every debugger; starting the host from the debugger, or
+reinstalling the package after attaching, always works.
 
 ## Decisions (2026-12-08)
 
@@ -305,3 +363,5 @@ token is read from `token` or from the `DOTFOUNDRY_DEBUG_TOKEN` environment vari
 - Snapshots are stored encrypted in the environment's database (`debug_snapshot`), not in the file store; permissions
   to debug are the permissions to open the *Debug sessions* and *Active sessions* pages rather than new permission
   types.
+- On an instance of one's own, any .NET debugger can debug the host (2026-12-19): nothing is shared, so stopping the
+  process harms no one.

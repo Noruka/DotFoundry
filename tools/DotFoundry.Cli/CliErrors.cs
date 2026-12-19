@@ -1,7 +1,7 @@
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// Tool error codes (<c>DF0340</c>–<c>DF0349</c>, and <c>DF0439</c> for <c>debug</c>). The metadata compiler does not produce them: they are written to the
+/// Tool error codes (<c>DF0340</c>–<c>DF0349</c>, <c>DF0439</c> for <c>debug</c>, <c>DF0522</c>–<c>DF0524</c> for <c>publish</c>). The metadata compiler does not produce them: they are written to the
 /// console as <c>error DF0340: …</c> and the command exits with code 1 (2 for malformed arguments).
 /// </summary>
 public static class CliErrors
@@ -38,10 +38,19 @@ public static class CliErrors
 
     /// <summary><c>debug</c>: the snapshot does not exist, cannot be read or is a format this version does not know.</summary>
     public const string DebugFailed = "DF0439";
+
+    /// <summary><c>publish</c>: no target or token, the project cannot be packed, or the sandbox cannot be reached or refuses the token or the package.</summary>
+    public const string PublishFailed = "DF0522";
+
+    /// <summary><c>publish</c>: the sandbox validated the package and did not install it (invalid, failed, or waiting for consent to its libraries).</summary>
+    public const string PackageRejected = "DF0523";
+
+    /// <summary><c>new</c>: the development instance is not an http(s) address, or the sandbox is not <c>organization/environment</c>.</summary>
+    public const string InvalidTarget = "DF0524";
 }
 
 /// <summary>A wizard error with its <c>DF</c> code.</summary>
-public sealed class CliException(string code, string message) : Exception(message)
+public class CliException(string code, string message) : Exception(message)
 {
     public string Code { get; } = code;
 }

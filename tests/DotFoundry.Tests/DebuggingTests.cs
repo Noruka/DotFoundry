@@ -404,7 +404,7 @@ public class DebuggingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     }
 
     /// <summary>VS Code's side of the Debug Adapter Protocol: framed requests, and responses and events read as they come.</summary>
-    private sealed class DapClient(Stream input, Stream output)
+    internal sealed class DapClient(Stream input, Stream output)
     {
         private readonly List<JsonElement> _pending = [];
         private int _sequence;

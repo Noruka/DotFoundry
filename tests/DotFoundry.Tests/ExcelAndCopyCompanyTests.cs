@@ -176,7 +176,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         using (var book = new XLWorkbook(new MemoryStream(file.Content)))
         {
             var sheet = book.Worksheet(1);
-            Assert.Equal(["No", "Description", "Price", "Kind", "AvailableFrom", "Blocked"], Enumerable.Range(1, 6).Select(c => sheet.Cell(1, c).GetString()));
+            Assert.Equal(["No", "Description", "Price", "Kind", "Available From", "Blocked"], Enumerable.Range(1, 6).Select(c => sheet.Cell(1, c).GetString()));
             Assert.Equal("I2", sheet.Cell(2, 1).GetString());
             Assert.Equal(40d, sheet.Cell(2, 3).Value.GetNumber());
             Assert.Equal("Professional service", sheet.Cell(2, 4).GetString());

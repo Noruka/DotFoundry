@@ -30,7 +30,7 @@ public class UsageRecord : TableEntity
 
     public override void OnInsert()
     {
-        TestField(SubscriptionNo, nameof(SubscriptionNo));
+        TestField(SubscriptionNo);
         if (Quantity <= 0) throw new FieldValidationException(nameof(Quantity), T("The quantity must be positive."));
     }
 }

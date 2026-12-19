@@ -758,6 +758,25 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 }
 ```
 
+- **Check a field** with `TestField`, from a hook or on any row (`invoice.TestField(invoice.Status, …)`). It has two forms:
+  - `TestField(Name)` fails if the field holds its type's default value: null, an empty or blank text, `0`, `false`, the
+    default date or time, `Guid.Empty` or an enum value with ordinal 0. Message: "Name must have a value."
+  - `TestField(Status, DocumentStatus.Open)` fails if the field holds any other value (text is compared exactly, and a
+    null text equals `""`). Message: "Status must be equal to 'Open'. Current value is 'Released'."
+
+  Both throw `FieldValidationException` for that field, so the card shows the error next to it. The field name is taken
+  from the expression and the message shows its caption in the user's language. Do not pass the name yourself:
+  `TestField(Code, nameof(Code))` is analyzer error `DF0135`, because on a text field the second argument is the value it
+  must have.
+
+```csharp
+public override void OnInsert()
+{
+    TestField(CustomerNo);
+    TestField(Status, DocumentStatus.Open);
+}
+```
+
 - **Previous value** (2026-10-19): `await data.OriginalAsync(this)` in `OnModifyAsync`/`OnDeleteAsync`
   (or `data.OriginalAsync(row)` in a before-write or after-write subscriber) gives an untracked copy of the row as
   it was stored when the save started; null on a new row. It is useful for change history or to compare
@@ -2044,6 +2063,10 @@ public class CustomerFleet : TableExtension<Customer>
   row; `IsPersisted` says whether it exists in the database) and whatever is changed is saved with the base row in the same
   `SaveChanges`, also if only extension fields were touched. A row read with `IDataContext.Query<T>()` brings its
   companions with `data.LoadExtensionsAsync(row)`; those loaded by `TableService` (list, card, actions) already come with them.
+- An extension field cannot have the name of a field of the table or of another extension of it (`DF0050`, also flagged
+  by the analyzer against the table): prefix the fields of an extension with its own name (`FleetDiscount`), so that the
+  table can add fields in a later version without breaking it. The class names of extensions, like those of every
+  object, are unique in the environment too (`DF0006`; see [Physical names](data.md#physical-names)).
 - An extension field is identified in filters and sorting by its **key** `Extension.Property`
   (`FieldMetadata.Key`: `CustomerFleet.FleetDiscount`); the table's own fields are still `Property`.
   `TableMetadata.AllFields` iterates over its own and those of all extensions; `FindField(key)` and `Field(PropertyInfo)`

@@ -122,8 +122,8 @@ public class Account : TableEntity
 
     public override void OnInsert()
     {
-        TestField(No, nameof(No));
-        TestField(Name, nameof(Name));
+        TestField(No);
+        TestField(Name);
     }
 
     public override void OnValidate(string fieldName)

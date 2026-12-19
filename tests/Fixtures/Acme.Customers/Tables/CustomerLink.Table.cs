@@ -31,8 +31,8 @@ public class CustomerLink : TableEntity
 
     public override void OnInsert()
     {
-        TestField(FromNo, nameof(FromNo));
-        TestField(ToNo, nameof(ToNo));
+        TestField(FromNo);
+        TestField(ToNo);
         if (FromNo == ToNo)
             throw new PlatformException(T("A customer cannot be linked to itself."));
     }

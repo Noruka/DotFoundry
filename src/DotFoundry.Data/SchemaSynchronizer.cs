@@ -94,7 +94,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
 
             foreach (var orphan in columns.Keys.Where(name => table.Columns.All(c => c.Name != name)))
             {
-                var change = new SchemaChange($"{schema}.{table.Name}.{orphan}", "Column exists in the database but not in the model.", true,
+                var change = new SchemaChange($"{schema}.{table.Name}.{orphan}", $"Column exists in the database but not in the model (if its property was renamed, keep the column with [Field(\"{orphan}\")]).", true,
                     new DropColumnOperation { Schema = schema, Table = table.Name, Name = orphan });
                 var declaredRemoved = removedColumns.TryGetValue((schema, table.Name), out var removed) && removed.Contains(orphan);
                 if (force || declaredRemoved) operations.Add(change.Operation!);
@@ -132,6 +132,15 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         // Tables declared [Obsoleted(Removed)] that still exist are dropped (the declaration is kept for one version for this).
         foreach (var (schema, name) in removedTables.Where(t => current.Tables.ContainsKey((t.Schema, t.Name))))
             operations.Add(new DropTableOperation { Schema = schema, Name = name });
+
+        // A table that exists in an installed extension's schema but is no longer in the model is reported, never left
+        // behind silently: a renamed class without [Table] would otherwise start empty while its data stays in the old table.
+        // The platform's own schema also holds tables outside the model (file storage), so only extension schemas count.
+        var declared = relational.Tables.Select(t => (t.Schema ?? "public", t.Name)).Concat(removedTables).ToHashSet();
+        var platformSchemas = context.Metadata.Tables.Where(t => t.Extension.Id.StartsWith("dotfoundry", StringComparison.Ordinal)).Select(t => t.Schema).ToHashSet();
+        foreach (var orphan in current.Tables.Keys.Where(t => !force && !platformSchemas.Contains(t.Schema) && !declared.Contains(t)).Order())
+            destructive.Add(new SchemaChange($"{orphan.Item1}.{orphan.Item2}",
+                $"Table exists in the database but not in the model (if its class was renamed, keep the table with [Table(\"{orphan.Item2}\")]).", true, null));
 
         operations.AddRange(foreignKeys);
         // A change waiting more than 15 seconds for a lock (a long query on the table) fails instead of queueing

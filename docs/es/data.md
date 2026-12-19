@@ -17,10 +17,26 @@ El prefijo de las bases de entorno es `PlatformOptions.EnvironmentDatabasePrefix
 
 ## Nombres físicos
 
-- Una tabla es `<esquema de la extensión>.<nombre de [Table]>`; una columna, el nombre de `[Field]`. Todo en snake_case
-  (`^[a-z][a-z0-9_]*$`, validado por `Identifiers` y por el analizador: `DF0001`–`DF0003`).
-- El nombre físico **es** la identidad (10/10/2026): renombrar la clase o la propiedad no cambia nada en la base
-  de datos; cambiar el nombre físico es otra tabla o columna, y los datos se migran con el paso de actualización.
+- Una tabla es `<esquema de la extensión>.<nombre>`; una columna, el nombre del campo. El nombre es el de C# en snake_case
+  (`SalesLine` → `sales_line`, `CreditLimit` → `credit_limit`) salvo que `[Table("…")]` o `[Field("…")]` den otro
+  (19/12/2026; antes ambos atributos eran obligatorios). Todo en snake_case (`^[a-z][a-z0-9_]*$`, validado por
+  `Identifiers` y por el analizador: `DF0003`, también para un nombre sacado del de C#). Toda propiedad pública de lectura
+  y escritura de una tabla es un campo; `[NotMapped]` deja una fuera.
+- El nombre físico **es** la identidad (10/10/2026): cambiarlo es otra tabla o columna, y los datos se migran con el paso
+  de actualización. Una clase o propiedad con nombre declarado se puede renombrar libremente; una sin él se lleva su
+  nombre físico consigo. La sincronización no deja datos atrás en silencio: una columna que ya no está en el modelo, y una
+  tabla que ya no está en el esquema de una extensión, son cambios destructivos (abajo), y el mensaje dice qué
+  `[Field("…")]` o `[Table("…")]` conserva el nombre antiguo. Las tablas del esquema propio de la plataforma
+  (`dotfoundry`) no se comprueban: también guarda tablas fuera del modelo (almacenamiento de archivos).
+- **Los nombres de objeto son únicos** en un entorno por nombre de clase, sea cual sea el namespace (19/12/2026): dos
+  tablas, páginas, informes, consultas, widgets, Role Centers, extensiones de tabla o de página… con el mismo nombre de
+  clase en las extensiones instaladas dan `DF0006`. Una extensión pone su prefijo a los nombres genéricos
+  (`FabrikamVehicle`), así un nombre siempre apunta a un objeto. Los campos también: una extensión de tabla no puede añadir
+  un campo con el nombre de un campo de la tabla o de otra extensión suya (`DF0050`), así la tabla puede añadir campos en
+  una versión posterior sin chocar con una extensión.
+- El **caption** (el texto que ve el usuario, y su clave de traducción) es `[Caption]` o, si no, el nombre de C# separado
+  en palabras (`CreditLimit` → "Credit Limit"), en tablas, campos, páginas, widgets, Role Centers e informes, como en los
+  valores de enumerado.
 - Una extensión de tabla es una tabla compañera con el **mismo nombre** que la tabla base, en el esquema de quien extiende.
 - Claves foráneas de relación: `fk_<tabla>_<campo>`; las de extensión de tabla, por `system_id` con borrado en cascada.
   Todas llevan `ON UPDATE CASCADE`: renombrar una fila (cambiar su clave) arrastra a las que la referencian. Una relación
@@ -88,8 +104,9 @@ sincronizador. Ver [security.md](security.md#esquema-y-migraciones).
   identidad conservando sus valores.
 - Borrar las tablas y columnas marcadas `[Obsoleted(ObsoleteState.Removed)]`.
 
-**Se rechaza** con `DestructiveSchemaChangeException` (y el arranque se detiene con el detalle): borrar una columna,
-cambiar un tipo, acortar una longitud o hacer obligatoria una columna que no lo era. El camino es marcar el
+**Se rechaza** con `DestructiveSchemaChangeException` (y el arranque se detiene con el detalle): una columna o una tabla
+de una extensión que está en la base de datos pero ya no en el modelo (se borraría, o se quedaría atrás con sus datos; ver
+[Nombres físicos](#nombres-físicos): una tabla quitada del código pasa por `[Obsoleted]` como una columna), cambiar un tipo, acortar una longitud o hacer obligatoria una columna que no lo era. El camino es marcar el
 campo `[Obsoleted(ObsoleteState.Pending)]`, migrar los datos en un paso de actualización y después `Removed`. El parámetro
 `force` existe para pruebas y herramientas, no para el host.
 

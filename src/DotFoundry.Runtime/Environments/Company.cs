@@ -32,7 +32,7 @@ public class Company : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Name, nameof(Name));
+        TestField(Name);
         if (string.IsNullOrWhiteSpace(DisplayName)) DisplayName = Name;
     }
 }

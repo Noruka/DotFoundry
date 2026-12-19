@@ -15,8 +15,6 @@ public sealed class MetadataException(IReadOnlyList<MetadataError> errors)
 /// <summary>Codes shared by the metadata compiler and the analyzer.</summary>
 public static class MetadataErrorCodes
 {
-    public const string TableWithoutId = "DF0001";
-    public const string FieldWithoutId = "DF0002";
     public const string InvalidId = "DF0003";
     public const string DuplicateTableId = "DF0004";
     public const string DuplicateFieldId = "DF0005";

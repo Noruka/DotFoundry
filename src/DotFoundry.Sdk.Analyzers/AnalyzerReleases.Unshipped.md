@@ -5,9 +5,8 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-DF0001 | DotFoundry | Error | Table without [Table]
-DF0002 | DotFoundry | Error | Field without [Field]
 DF0003 | DotFoundry | Error | Name is not snake_case
+DF0050 | DotFoundry | Error | Table extension field with a name of the extended table
 DF0070 | DotFoundry | Error | [AutoIncrement] outside an int primary key
 DF0071 | DotFoundry | Error | DelayedInsert outside a list or card page
 DF0080 | DotFoundry | Error | [Key] in a setup table
@@ -18,6 +17,7 @@ DF0130 | DotFoundry | Error | [MaxLength] on an invalid field
 DF0131 | DotFoundry | Error | [MinValue]/[MaxValue] on an invalid field
 DF0132 | DotFoundry | Error | [DecimalPlaces] on an invalid field
 DF0133 | DotFoundry | Error | [NotBlank] or [BlankZero] on an invalid field
+DF0135 | DotFoundry | Error | TestField with the field name as an argument
 DF0170 | DotFoundry | Error | Invalid extensible enum
 DF0173 | DotFoundry | Error | Invalid enum extension
 DF0250 | DotFoundry | Error | Report without a valid [Report]

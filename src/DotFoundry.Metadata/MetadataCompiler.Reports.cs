@@ -19,7 +19,7 @@ public static partial class MetadataCompiler
     private static IEnumerable<Type> ReportTypes(Assembly assembly) =>
         SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ReportBase).IsAssignableFrom(t));
 
-    private static List<ReportMetadata> CompileReports(IEnumerable<ExtensionMetadata> extensions, Dictionary<Type, TableMetadata> tables, Dictionary<string, Assembly> typeNames, Dictionary<Type, UsageCategoryMetadata> usageCategories, List<MetadataError> errors)
+    private static List<ReportMetadata> CompileReports(IEnumerable<ExtensionMetadata> extensions, Dictionary<Type, TableMetadata> tables, Dictionary<string, Type> typeNames, Dictionary<Type, UsageCategoryMetadata> usageCategories, List<MetadataError> errors)
     {
         var reports = new List<ReportMetadata>();
         foreach (var extension in extensions)
@@ -84,7 +84,7 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidReportDataItem, $"Report {type.Name} declares no dataset: add dataset.Item<T>().", where));
         var seen = new HashSet<Type>();
         var items = layout.Items.Select(i => CompileReportItem(type, i, null, tables, seen, errors)).OfType<ReportItemMetadata>().ToList();
-        var caption = type.GetCustomAttribute<CaptionAttribute>()?.Key ?? type.Name;
+        var caption = Caption(type);
         var report = new ReportMetadata(type, attribute.Name, caption, attribute.Category, extension, options, items, layout.Pdf, layout.Excel, attribute.Background)
         {
             CustomCategory = ResolveUsageCategory(attribute.CategoryType, $"Report {type.Name}", where, usageCategories, errors),

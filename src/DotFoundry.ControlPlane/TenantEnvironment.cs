@@ -120,8 +120,8 @@ public class TenantEnvironment : TableEntity
 
     public override void OnInsert()
     {
-        TestField(Name, nameof(Name));
-        TestField(CustomerCode, nameof(CustomerCode));
-        TestField(DatabaseName, nameof(DatabaseName));
+        TestField(Name);
+        TestField(CustomerCode);
+        TestField(DatabaseName);
     }
 }

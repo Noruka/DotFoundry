@@ -16,8 +16,10 @@ inglés).
   de la extensión y construye un modelo de sus tablas, páginas, acciones y lo demás. Los errores se informan con códigos
   `DFxxxx`, también desde el analizador de Roslyn que va dentro de `DotFoundry.Sdk` mientras escribes
   ([Códigos de error](errors.md)).
-- **Nombres físicos.** Las tablas y los campos se identifican por sus nombres de PostgreSQL (`[Table("customer")]`,
-  `[Field("credit_limit")]`), nunca por números. Cada extensión tiene su propio esquema, derivado de su id.
+- **Nombres físicos.** Las tablas y los campos se identifican por sus nombres de PostgreSQL, nunca por números: los
+  nombres de C# en snake_case (`CreditLimit` → `credit_limit`), u otro dado con `[Table("…")]`/`[Field("…")]`. Cada
+  extensión tiene su propio esquema, derivado de su id, y los nombres de clase de los objetos son únicos en un entorno,
+  así que cada extensión pone su prefijo ([Nombres físicos](data.md#nombres-físicos)).
 - **Esquema sin migraciones.** La plataforma crea y ensancha tablas, columnas, índices y claves foráneas al instalar la
   extensión. Los cambios destructivos se rechazan y pasan por `[Obsoleted]` y un paso de actualización
   ([Datos y esquema](data.md)).
@@ -79,23 +81,23 @@ public sealed class RentalsStartup : IExtensionStartup
 ## Tablas y campos
 
 ```csharp
-[Table("equipment"), Caption("Equipment")]
 public class Equipment : TableEntity
 {
-    [Key, MaxLength(20), Field("no"), Caption("No.")]
+    [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
 
-    [MaxLength(100), NotBlank, Field("description"), Caption("Description")]
+    [MaxLength(100), NotBlank]
     public string Description { get; set; } = string.Empty;
 
-    [MinValue(0), DecimalPlaces(0, 2), Field("daily_rate"), Caption("Daily Rate")]
+    [MinValue(0), DecimalPlaces(0, 2)]
     public decimal DailyRate { get; set; }
 
     public override void OnValidate(string fieldName) { /* reglas cuando cambia un campo */ }
 }
 ```
 
-- Una tabla hereda de `TableEntity`; los campos son propiedades con `[Field]`. El tipo de .NET elige el tipo de columna y
+- Una tabla hereda de `TableEntity`; sus propiedades públicas son sus campos, con el nombre separado en palabras como
+  caption salvo que `[Caption]` diga otro ("Daily Rate"). El tipo de .NET elige el tipo de columna y
   el control por defecto. Las tablas son por empresa salvo `DataPerCompany = false`.
 - **Reglas de campo**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`,
   `[Secret]` (cifrado), `[Index]`/`[Unique]` ([Propiedades de campo](extensions.md#propiedades-de-campo)).

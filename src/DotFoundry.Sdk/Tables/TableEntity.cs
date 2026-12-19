@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using DotFoundry.Globalization;
 
 namespace DotFoundry.Tables;
@@ -161,13 +163,73 @@ public abstract class TableEntity
         return Task.CompletedTask;
     }
 
-    /// <summary>Fails if the field is empty.</summary>
-    protected static void TestField<T>(T value, string fieldName)
+    /// <summary>
+    /// Fails with the standard error ("Name must have a value.") if the field holds its type's default value: a null, empty
+    /// or blank text, <c>0</c>, <c>false</c>, the default date or <see cref="Guid.Empty"/>, an enum value with ordinal 0, or
+    /// null. Pass the field itself: <c>TestField(Name)</c>; its name is taken from the expression and the message shows its
+    /// caption.
+    /// </summary>
+    public void TestField<T>(T value, [CallerArgumentExpression(nameof(value))] string field = "")
     {
-        var empty = value is null
-            || (value is string s && string.IsNullOrWhiteSpace(s))
-            || value.Equals(default(T));
-        if (empty)
-            throw new FieldValidationException(fieldName, Translations.T("'{0}' must have a value.", fieldName));
+        if (IsDefaultValue(value))
+            throw new FieldValidationException(FieldKey(field), Translations.T("{0} must have a value.", FieldCaption(field)));
     }
+
+    /// <summary>
+    /// Fails with the standard error ("Status must be equal to 'Open'. Current value is 'Released'.") if the field does not
+    /// hold <paramref name="expected"/>: <c>TestField(Status, DocumentStatus.Open)</c>. Text is compared exactly.
+    /// </summary>
+    [OverloadResolutionPriority(1)]
+    public void TestField<T>(T value, T expected, [CallerArgumentExpression(nameof(value))] string field = "")
+    {
+        if (!EqualityComparer<T>.Default.Equals(value, expected))
+            throw NotEqual(field, value, expected);
+    }
+
+    /// <summary>
+    /// <see cref="TestField{T}(T, T, string)"/> for a text field: <c>TestField(CountryCode, "ES")</c>.
+    /// </summary>
+    [OverloadResolutionPriority(1)]
+    public void TestField(string? value, string? expected, [CallerArgumentExpression(nameof(value))] string field = "")
+    {
+        if (!string.Equals(value ?? string.Empty, expected ?? string.Empty, StringComparison.Ordinal))
+            throw NotEqual(field, value, expected);
+    }
+
+    private FieldValidationException NotEqual(string field, object? value, object? expected)
+        => new(FieldKey(field), Translations.T("{0} must be equal to '{1}'. Current value is '{2}'.",
+            FieldCaption(field), Display(expected), Display(value)));
+
+    private static bool IsDefaultValue(object? value) => value switch
+    {
+        null => true,
+        string text => string.IsNullOrWhiteSpace(text),
+        IExtensibleEnum option => option.Ordinal == 0,
+        _ => value.GetType().IsValueType && value.Equals(Activator.CreateInstance(value.GetType())),
+    };
+
+    // "this.Name", "Name" and "Extension<Loyalty>().Points" all name the last member of the expression.
+    private static string FieldKey(string expression)
+    {
+        var name = expression.Trim();
+        var dot = name.LastIndexOf('.');
+        return dot >= 0 ? name[(dot + 1)..].Trim() : name;
+    }
+
+    private string FieldCaption(string expression)
+    {
+        var key = FieldKey(expression);
+        var property = GetType().GetProperty(key);
+        var caption = property?.GetCustomAttribute<CaptionAttribute>()?.Key ?? ExtensibleEnums.Words(key);
+        return Translations.Of(property?.DeclaringType?.Assembly ?? GetType().Assembly, caption);
+    }
+
+    private static string Display(object? value) => value switch
+    {
+        null => string.Empty,
+        bool flag => flag ? Translations.T("Yes") : Translations.T("No"),
+        IExtensibleEnum option => option.Caption,
+        IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.CurrentCulture),
+        _ => value.ToString() ?? string.Empty,
+    };
 }

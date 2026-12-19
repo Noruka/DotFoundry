@@ -1,16 +1,23 @@
 namespace DotFoundry.Tables;
 
 /// <summary>
-/// Marks a class as a platform table. <paramref name="name"/> is the physical table name in PostgreSQL (snake_case) and
-/// its stable identifier (there is no separate id): the class is the human name and can be renamed freely; changing the
-/// physical name is a destructive change that goes through <see cref="ObsoletedAttribute"/> and an upgrade step. The
-/// analyzer fills it in from the class name; write it by hand only for a different name.
+/// Table options, and a physical name other than the default. A class deriving from <see cref="TableEntity"/> is a table
+/// without any attribute: its name in PostgreSQL is the class name in snake_case (<c>SalesLine</c> → <c>sales_line</c>),
+/// inside the extension's own schema. The physical name is the table's stable identifier, so renaming a class without
+/// a name here renames the table, which the platform rejects as a destructive change on install; to rename a class that
+/// already has data, keep the old name with <c>[Table("old_name")]</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class TableAttribute(string name) : Attribute
+public sealed class TableAttribute : Attribute
 {
-    /// <summary>Physical table name in PostgreSQL.</summary>
-    public string Name { get; } = name;
+    /// <summary>Table options with the default physical name (the class name in snake_case).</summary>
+    public TableAttribute() { }
+
+    /// <summary>Gives the table the physical name <paramref name="name"/> (snake_case).</summary>
+    public TableAttribute(string name) => Name = name;
+
+    /// <summary>Physical table name in PostgreSQL; <c>null</c> for the default one.</summary>
+    public string? Name { get; }
 
     /// <summary>
     /// Per-company data. With <c>true</c> (the default) each company in the environment sees only its own rows: the

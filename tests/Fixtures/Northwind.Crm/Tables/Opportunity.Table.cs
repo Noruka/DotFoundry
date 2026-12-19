@@ -98,8 +98,8 @@ public class Opportunity : TableEntity
 
     public override void OnInsert()
     {
-        TestField(No, nameof(No));
-        TestField(AccountNo, nameof(AccountNo));
+        TestField(No);
+        TestField(AccountNo);
         Recalculate();
     }
 

@@ -182,8 +182,8 @@ done
 ```
 
 y compila DotFoundry-samples y una extensión nueva de la plantilla contra ellos con
-`dotnet build -p:RestoreAdditionalProjectSources=<ruta>/artifacts` (con sus pruebas: el analizador marca una tabla sin
-`[Table]` con `DF0001`). Ojo: un paquete restaurado así se queda en la caché de NuGet (`~/.nuget/packages/dotfoundry.*`)
+`dotnet build -p:RestoreAdditionalProjectSources=<ruta>/artifacts` (con sus pruebas: el analizador marca un nombre físico que no
+es snake_case con `DF0003`). Ojo: un paquete restaurado así se queda en la caché de NuGet (`~/.nuget/packages/dotfoundry.*`)
 con esa versión; bórralo antes de probar el publicado.
 
 ### Trusted Publishing en nuget.org

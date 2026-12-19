@@ -37,14 +37,14 @@ public class PlatformUserList : ListPage<PlatformUser>
     public void Roles(ActionContext<PlatformUser> context) => context.Open<PlatformRoleList>();
 }
 
-[Page, Caption("User")]
+[Page(DelayedInsert = true), Caption("User")]
 public class PlatformUserCard : CardPage<PlatformUser>
 {
     protected override void Build(CardBuilder<PlatformUser> card)
     {
         card.Group("General", g =>
         {
-            g.Description("The user is created as soon as you enter the e-mail; until a password is set, they cannot sign in.");
+            g.Description("The user is created when you leave the card or add a role; until a password is set, they cannot sign in.");
             g.Field(u => u.Email).Control(FieldControl.Email).Editable<PlatformUser>(_ => false);
             g.Field(u => u.DisplayName);
             g.Field(u => u.UserCode).Help("How the user appears in records and in %me filters. Empty: one is proposed from the e-mail.");
@@ -95,7 +95,7 @@ public class PlatformRoleList : ListPage<PlatformRole>
     public void PermissionSets(ActionContext<PlatformRole> context) => context.Open<PlatformPermissionSetList>();
 }
 
-[Page, Caption("Role")]
+[Page(DelayedInsert = true), Caption("Role")]
 public class PlatformRoleCard : CardPage<PlatformRole>
 {
     protected override void Build(CardBuilder<PlatformRole> card)
@@ -146,7 +146,7 @@ public class PlatformPermissionSetList : ListPage<PlatformPermissionSet>
     public void Objects(ActionContext<PlatformPermissionSet> context) => context.Open<PlatformObjectList>();
 }
 
-[Page, Caption("Permission Set")]
+[Page(DelayedInsert = true), Caption("Permission Set")]
 public class PlatformPermissionSetCard : CardPage<PlatformPermissionSet>
 {
     protected override void Build(CardBuilder<PlatformPermissionSet> card)
@@ -285,14 +285,14 @@ public class OrganizationMemberList : ListPage<OrganizationMember>
     }
 }
 
-[Page, Caption("Member"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Member"), AdminCenterPage]
 public class OrganizationMemberCard : CardPage<OrganizationMember>
 {
     protected override void Build(CardBuilder<OrganizationMember> card)
     {
         card.Group("General", g =>
         {
-            g.Description("The person is added as soon as you enter the organization and the e-mail; if they have no user yet, it is created.");
+            g.Description("The person is added when you leave the card; if they have no user yet, it is created.");
             g.Field(m => m.CustomerCode).Editable<OrganizationMember>(_ => false);
             g.Field(m => m.Email).Control(FieldControl.Email).Editable<OrganizationMember>(_ => false);
             g.Field(m => m.DisplayName);
@@ -364,14 +364,14 @@ internal static class CenterUserActions
     }
 }
 
-[Page, Caption("Platform User"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Platform User"), AdminCenterPage]
 public class CenterUserCard : CardPage<CenterUser>
 {
     protected override void Build(CardBuilder<CenterUser> card)
     {
         card.Group("General", g =>
         {
-            g.Description("The user is created as soon as you enter the e-mail. With an external sign-in, the person is linked by this e-mail the first time they sign in; with the licensing service, people are created then.");
+            g.Description("The user is created when you leave the card or add a role. With an external sign-in, the person is linked by this e-mail the first time they sign in; with the licensing service, people are created then.");
             g.Field(u => u.Email).Control(FieldControl.Email).Editable<CenterUser>(_ => false);
             g.Field(u => u.DisplayName);
             g.Field(u => u.UserCode);

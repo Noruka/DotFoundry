@@ -89,7 +89,7 @@ public class PlatformEnvironmentTierList : ListPage<PlatformEnvironmentTier>
     }
 }
 
-[Page, Caption("Environment tier"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Environment tier"), AdminCenterPage]
 public class PlatformEnvironmentTierCard : CardPage<PlatformEnvironmentTier>
 {
     protected override void Build(CardBuilder<PlatformEnvironmentTier> card)
@@ -135,7 +135,7 @@ public class PlatformQuotaPlanList : ListPage<PlatformQuotaPlan>
         => QuotaActions.MeasureAsync(context, quotas, access, cancellationToken);
 }
 
-[Page, Caption("Plan"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Plan"), AdminCenterPage]
 public class PlatformQuotaPlanCard : CardPage<PlatformQuotaPlan>
 {
     protected override void Build(CardBuilder<PlatformQuotaPlan> card)

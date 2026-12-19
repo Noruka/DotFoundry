@@ -1,6 +1,6 @@
-// Shared helpers for the security pages, which are regular pages: cards that save (insert once the key is complete
-// and write the rest on leave or when moving to the lines) and line parts (DelayedInsert). Used by auth.mjs,
-// actionbar.mjs, addresses.mjs and api.mjs.
+// Shared helpers for the security pages, which are regular pages: cards with DelayedInsert (the row is inserted when
+// the card is left or when moving to the lines; the API client card inserts once its key is complete, to show the
+// secret) and line parts (DelayedInsert). Used by auth.mjs, actionbar.mjs, addresses.mjs and api.mjs.
 
 const field = async (page, id, value) => { const f = page.locator('#field-' + id); await f.fill(value); await f.press('Tab'); };
 const part = (page, type) => page.locator(`[data-list="DotFoundry.Security.Platform.${type}"]`);
@@ -13,7 +13,14 @@ async function openNew(page, base, slug) {
   await page.waitForTimeout(500);
 }
 
-// Fills in the new card's key, which creates the row.
+// Leaves a new card with DelayedInsert without lines: Back inserts it.
+async function leaveNew(page) {
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByText('Row created.').waitFor();
+  await page.locator('[data-card]').waitFor({ state: 'detached' });
+}
+
+// Fills in the API client card's key, which creates the row.
 async function createWithKey(page, id, value) {
   await field(page, id, value);
   await page.getByText('Row created.').waitFor();
@@ -62,9 +69,10 @@ async function addLine(page, grid, title, text) {
 // A permission set with its lines: [{ type: 'Table' | 'Page', object: 'acme_customers.customer', permissions: ['Read'] }].
 export async function createPermissionSet(page, base, code, name, lines) {
   await openNew(page, base, 'permission-sets');
-  await createWithKey(page, 'Code', code);
+  await field(page, 'Code', code);
   await field(page, 'Name', name);
-  await page.locator('[data-save-state="pending"]').waitFor();   // written when moving to the lines
+  if (!lines.length) return leaveNew(page);
+  // The first line inserts the set.
   const grid = part(page, 'PlatformPermissionEntryPart');
   for (const line of lines) {
     // Another new line inserts the previous one.
@@ -85,7 +93,8 @@ export async function createPermissionSet(page, base, code, name, lines) {
 // A role with its permission sets.
 export async function createRole(page, base, name, sets) {
   await openNew(page, base, 'roles');
-  await createWithKey(page, 'Name', name);
+  await field(page, 'Name', name);
+  if (!sets.length) return leaveNew(page);
   const grid = part(page, 'PlatformRolePermissionSetPart');
   for (const set of sets) await addLine(page, grid, 'Permission set', set);
 }
@@ -112,10 +121,11 @@ export async function setRoleSets(page, base, role, sets, on) {
 // A user with a password and roles; the platform suggests the user code.
 export async function createUser(page, base, user, roles) {
   await openNew(page, base, 'users');
-  await createWithKey(page, 'Email', user.email);
+  await field(page, 'Email', user.email);
   await field(page, 'DisplayName', user.name);
   await field(page, 'Password', user.password);
-  await page.locator('[data-save-state="pending"]').waitFor();   // name and password are written when moving to the lines
+  // The first role inserts the user with name and password.
+  if (!roles.length) return leaveNew(page);
   const grid = part(page, 'PlatformUserRolePart');
   for (const role of roles) await addLine(page, grid, 'Role', role);
 }

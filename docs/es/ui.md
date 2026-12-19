@@ -240,8 +240,10 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   recargar (`ReloadAsync`) y cuando una subpágina lo pide (`RecordHost.EnsureSavedAsync`, en cascada a sus `ListView`).
   Una fila nueva se inserta al completar su clave (`AutosaveAsync`, un guardado a la vez) salvo con `DelayedInsert`, y la
   dirección pasa a la suya con `PageNavigation.Replace` (no cuenta como paso en el historial, así «Back» sabe si hay a
-  dónde volver) sin desmontar la ficha; la `SystemId` de una fila nueva se fija al crearla para que las subpáginas no se
-  rehagan al insertar. Indicador `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
+  dónde volver) sin desmontar la ficha; las subpáginas se montan con la dirección con la que se abrió la ficha
+  (`PageElementsView.RecordKey`), así no se rehacen al insertar aunque el origen de una tabla virtual dé a la fila otra
+  `SystemId`. Con `DelayedInsert` y la clave completa, las acciones de la fila se habilitan y `SaveBeforeActionAsync`
+  inserta la fila antes de ejecutar una. Indicador `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
   (`ConfirmExternalNavigation`) avisa antes de recargar o cerrar con cambios sin escribir.
 - Relaciones con `FieldControl.Lookup` (`BbCombobox` con búsqueda y carga por lotes de 50); un campo `[UserCode]` usa el
   mismo lookup sobre los usuarios (`IUserDirectory`, «CÓDIGO · Nombre») y, sin directorio registrado, un texto; campos

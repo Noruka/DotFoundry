@@ -163,7 +163,7 @@ await list.Select((Customer c) => c.No == "C001").InvokeAsync("Block");
 
 `InvokeAsync(nombre, opciones, archivo)` ejecuta una acción como el botón: tiene que existir y estar visible y habilitada
 para la fila o la selección (`DF0306`) y la sesión tiene que poder ejecutarla (`DF0307`). En la ficha se escribe antes
-lo pendiente y después se relee la fila; en la lista se relee. Si la acción pide opciones (su diálogo), se rellenan con
+lo pendiente (una fila nueva con `DelayedInsert` y la clave completa se inserta) y después se relee la fila; en la lista se relee. Si la acción pide opciones (su diálogo), se rellenan con
 `options: o => ((RejectOptions)o).Reason = "…"`; sin ellas falla con `DF0308`. `ActionAsync(nombre)` devuelve sin
 ejecutarla cómo la pintaría la barra (`TestAction`: `IsAllowed`, `IsVisible`, `IsEnabled`).
 

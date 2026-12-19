@@ -207,7 +207,7 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
     /// </summary>
     private async Task ApplyAsync(PlatformUser row, PlatformUser? previous, CancellationToken cancellationToken)
     {
-        if (previous is not null && row.Locked != previous.Locked)
+        if (row.Locked != (previous?.Locked ?? false))
             await users.SetLockedAsync(row.SystemId, row.Locked);
         if (Blank(row.Language) != Blank(previous?.Language) || Blank(row.Region) != Blank(previous?.Region))
             await users.SetCultureAsync(row.SystemId, Blank(row.Language), Blank(row.Region));
@@ -704,6 +704,8 @@ public sealed class CenterUserSource(UserService users, OrganizationMembers memb
         here.RequireLocal();
         here.RequireNoPassword(row.Password);
         var created = await users.CreateAsync(row.Email, row.DisplayName, string.IsNullOrEmpty(row.Password) ? null : row.Password, [], row.UserCode);
+        if (row.Locked)
+            await users.SetLockedAsync(created.Id, true);
         return await ReloadAsync(created.Id, cancellationToken);
     }
 

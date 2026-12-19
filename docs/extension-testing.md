@@ -163,7 +163,7 @@ await list.Select((Customer c) => c.No == "C001").InvokeAsync("Block");
 
 `InvokeAsync(name, options, file)` runs an action like the button: it has to exist and be visible and enabled
 for the row or the selection (`DF0306`) and the session has to be allowed to run it (`DF0307`). On the card, what is pending is
-written first and the row is reread afterwards; on the list, it is reread. If the action asks for options (its dialog), they are filled in with
+written first (a new row with `DelayedInsert` and a complete key is inserted) and the row is reread afterwards; on the list, it is reread. If the action asks for options (its dialog), they are filled in with
 `options: o => ((RejectOptions)o).Reason = "…"`; without them it fails with `DF0308`. `ActionAsync(name)` returns, without
 running it, how the action bar would render it (`TestAction`: `IsAllowed`, `IsVisible`, `IsEnabled`).
 

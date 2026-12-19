@@ -94,10 +94,10 @@ await step('create company Second from the Companies page', async () => {
   await page.waitForURL(/companies\/new$/);
   await page.waitForTimeout(400);
   await fillField('Name', companyName);
-  await page.getByText('Row created.').waitFor();
   await fillField('DisplayName', 'Second Company Ltd.');
-  await page.locator('[data-save-state="pending"]').waitFor();   // written on leave
+  // The company is created when the card is left.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByText('Row created.').waitFor();
   await row(companyName).waitFor();
   await shot('companies-light');
 });
@@ -170,13 +170,11 @@ await step('new organization acme with a GUID code', async () => {
   await page.getByRole('heading', { name: 'New organization' }).waitFor();
   await page.waitForTimeout(400);
   await fillField('Code', tenantId.toUpperCase());
-  await page.getByText('Row created.').waitFor();
-  await page.waitForTimeout(500);
   await fillField('Name', acmeName);
   await fillField('ContactEmail', 'it@acme.example');
-  await page.locator('[data-save-state="pending"]').waitFor();
-  // Back writes pending changes (a page.goto would reload the page and lose them).
+  // Back creates the organization (a page.goto would reload the page and lose it).
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByText('Row created.').waitFor();
   await row(acmeName).waitFor();
   if (!(await row(acmeName).innerText()).includes(tenantId)) throw new Error('row: ' + await row(acmeName).innerText());
   await shot('admin-customers-light');
@@ -189,10 +187,10 @@ await step('new sandbox environment for acme becomes active', async () => {
   await page.getByRole('combobox', { name: 'Type', exact: true }).click();
   await page.getByRole('option', { name: 'Sandbox' }).click();
   await fillField('FirstCompany', 'CRONUS');
-  // The name goes last: completing it creates the environment.
   await fillField('Name', 'acme-' + stamp + '-sandbox');
+  // Leaving the card creates the environment.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByText('Row created.').waitFor();
-  await page.goto(base + '/admin/environments');
   await waitState('acme-' + stamp + '-sandbox', 'Active');
   await shot('admin-environment-created');
 });
@@ -203,8 +201,8 @@ await step('copy production to a sandbox', async () => {
   await page.waitForTimeout(400);
   if ((await page.locator('#field-CopiedFrom').inputValue().catch(() => '')) !== 'production' && !(await page.getByText('production').count())) throw new Error('copy source not filled');
   await fillField('Name', 'production-copy-' + stamp);
-  await page.getByText('Row created.').waitFor();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByText('Row created.').waitFor();
   await waitState('production-copy-' + stamp, 'Active');
   if (!(await row('production-copy-' + stamp).innerText()).includes('production')) throw new Error('row: ' + await row('production-copy-' + stamp).innerText());
 });

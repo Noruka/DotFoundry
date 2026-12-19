@@ -121,7 +121,7 @@ public class ProfileList : ListPage<Profile>
     }
 }
 
-[Page, Caption("Profile Card")]
+[Page(DelayedInsert = true), Caption("Profile Card")]
 public class ProfileCard : CardPage<Profile>
 {
     protected override void Build(CardBuilder<Profile> card)

@@ -53,7 +53,7 @@ public class JobQueueEntryList : ListPage<JobQueueEntry>
     public void Log(JobQueueEntry entry, ActionContext<JobQueueEntry> context) => JobQueueActions.Log(entry, context);
 }
 
-[Page, Caption("Job Queue Entry")]
+[Page(DelayedInsert = true), Caption("Job Queue Entry")]
 public class JobQueueEntryCard : CardPage<JobQueueEntry>
 {
     protected override void Build(CardBuilder<JobQueueEntry> card)

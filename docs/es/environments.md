@@ -109,7 +109,8 @@ Esto no sustituye a las copias de seguridad del servidor ([despliegue](deploymen
 - El selector de empresa sigue los cambios sin recargar: `CompanyService` (crear, borrar, cambiar el nombre visible) y
   `CompanyCopier` (una copia que termina) lanzan `EnvironmentRuntime.CompaniesChanged` después de confirmar, y cada
   `MainLayout` abierto de ese entorno (cada pestaña o circuito que sirve el host) recarga su lista. Si se ha borrado la
-  empresa de la sesión, esa pestaña pasa a la primera empresa del entorno y abre su página de inicio. El aviso es en
+  empresa de la sesión, esa pestaña pasa a la primera empresa del entorno y se queda en la misma página (la ficha de un
+  registro va a su lista, porque la fila era de la empresa borrada). El aviso es en
   memoria: no llega a otra instancia del host.
 - Los jobs de Hangfire reciben el entorno por parámetro (`ExtensionValidationJob.ValidateAsync(environment, …)`) y abren su
   propio ámbito con `EnvironmentRuntime.CreateScope`.
@@ -139,15 +140,16 @@ Desde el 15/10/2026 son páginas normales (`src/DotFoundry.Runtime/Platform`), e
 su ficha y sus acciones. Las organizaciones, los entornos y las operaciones viven en el [centro de administración](admin-center.md)
 (`/admin`, 26/11/2026); las empresas y la cola de trabajos, en cada entorno:
 
-- **Companies** (`CompanyList`/`CompanyCard` sobre `dotfoundry.company`): «New» crea la empresa al escribir su nombre (el
-  origen `CompanySource` llama a `CompanyService.CreateAsync`, que ejecuta las instalaciones por empresa), «Delete» la
+- **Companies** (`CompanyList`/`CompanyCard` sobre `dotfoundry.company`): «New» crea la empresa al salir de su ficha o al ejecutar
+  una acción (`DelayedInsert`; el origen `CompanySource` llama a `CompanyService.CreateAsync`, que ejecuta las
+  instalaciones por empresa), «Delete» la
   borra con todas sus filas y «Open» trabaja en ella (`?company=`).
 - **Organizations** (`/admin/organizations`, `PlatformCustomerList`/`PlatformCustomerCard`, tabla virtual
   `platform_customer`; antes «Platform customers»): código, nombre y correo; la ficha enseña sus entornos y sus miembros.
   Una organización es un cliente del plano de control (`dotfoundry_control.customer`); el código `admin` está reservado.
 - **Environments** (`/admin/environments`, `PlatformEnvironmentList`/`PlatformEnvironmentCard`, tabla virtual `platform_environment`): la ficha
-  nueva pide organización, tipo y primera empresa y crea el entorno al escribir el nombre (un trabajo de la cola
-  `environments`); «Copy» abre la ficha nueva con el origen, la organización y el tipo *Sandbox* puestos; «Delete» lo borra;
+  nueva pide organización, tipo y primera empresa y crea el entorno al salir de la ficha (`DelayedInsert`; un trabajo de
+  la cola `environments`); «Copy» abre la ficha nueva con el origen, la organización y el tipo *Sandbox* puestos; «Delete» lo borra;
   «Open» va a su dirección `/{cliente}/{entorno}/`. El campo *Time zone* (`dotfoundry_control.environment.time_zone`,
   13/11/2026) es la zona del entorno para lo que corre sin navegador (jobs, API, correos); es lo único que se puede
   cambiar en un entorno ya creado (`ControlPlaneService.SetTimeZoneAsync`). La lista y la ficha se releen solas mientras un entorno se crea, se
@@ -204,6 +206,7 @@ personal de la plataforma en el [centro de administración](admin-center.md).
   defecto, crear, copiar y borrar entornos con sus archivos, empresas con sus filas, el aviso de cambios de empresas). `PostgresFixture` borra al final todas las bases de
   datos con su prefijo; `PlatformServices` monta el contenedor de servicios como el host.
 - xunit: `BackgroundJobsTests` (de quién es cada trabajo) y `JobQueueTests` (la cola de trabajos del entorno).
-- Playwright: `tests/e2e/company-picker.mjs` (el selector de dos pestañas sigue una empresa creada, renombrada y borrada),
+- Playwright: `tests/e2e/company-picker.mjs` (el selector de dos pestañas sigue una empresa creada, renombrada y borrada, y una pestaña cuya empresa se borra se
+  queda en su página),
   `tests/e2e/environments.mjs` y, después, `tests/e2e/jobs.mjs` (ver su README). Los demás recorridos trabajan en la empresa `Main` del entorno
   `production`: los datos de partida van en la base `dotfoundry_env_default_production` con `company_name = 'Main'`.

@@ -78,7 +78,7 @@ public class PlatformPackageFeedList : ListPage<PlatformPackageFeed>
         => PackageFeedActions.TestAsync(feed, context, feeds, cancellationToken);
 }
 
-[Page, Caption("Package feed"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Package feed"), AdminCenterPage]
 public class PlatformPackageFeedCard : CardPage<PlatformPackageFeed>
 {
     protected override void Build(CardBuilder<PlatformPackageFeed> card)

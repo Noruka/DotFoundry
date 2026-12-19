@@ -190,7 +190,7 @@ public class PlatformCustomerList : ListPage<PlatformCustomer>
     public void Environments(ActionContext<PlatformCustomer> context) => context.Open<PlatformEnvironmentList>();
 }
 
-[Page, Caption("Organization"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Organization"), AdminCenterPage]
 public class PlatformCustomerCard : CardPage<PlatformCustomer>
 {
     protected override void Build(CardBuilder<PlatformCustomer> card)
@@ -268,14 +268,14 @@ public class PlatformEnvironmentPart : ListPartPage<PlatformEnvironment>
     }
 }
 
-[Page, Caption("Environment"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Environment"), AdminCenterPage]
 public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
 {
     protected override void Build(CardBuilder<PlatformEnvironment> card)
     {
         card.Group("General", g =>
         {
-            g.Description("The environment is created as soon as you enter its name: fill in the other fields first.");
+            g.Description("The environment is created when you leave the card.");
             g.Field(e => e.CustomerCode).Editable<PlatformEnvironment>(PlatformEnvironment.IsNew);
             g.Field(e => e.Type).Editable<PlatformEnvironment>(PlatformEnvironment.IsNew);
             g.Field(e => e.CopiedFrom).ReadOnly();

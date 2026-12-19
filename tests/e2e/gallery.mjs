@@ -43,7 +43,6 @@ await step('add a private feed with a token', async () => {
   await fillField('UserName', 'pat');
   await fillField('Password', 'wrong-token');
   await fillField('Name', 'e2e-feed');
-  await page.getByText('Row created.').waitFor();
   await shot('gallery-feed-card');
 });
 

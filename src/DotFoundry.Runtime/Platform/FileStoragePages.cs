@@ -437,7 +437,7 @@ public class PlatformPrivateNetworkList : ListPage<PlatformPrivateNetworkEntry>
     }
 }
 
-[Page, Caption("Allowed private address"), AdminCenterPage]
+[Page(DelayedInsert = true), Caption("Allowed private address"), AdminCenterPage]
 public class PlatformPrivateNetworkCard : CardPage<PlatformPrivateNetworkEntry>
 {
     protected override void Build(CardBuilder<PlatformPrivateNetworkEntry> card)

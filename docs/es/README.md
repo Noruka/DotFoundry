@@ -35,6 +35,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 | Escribir un informe (dataset, PDF, Excel, bandeja) | [Informes](reports.md) |
+| Llamar a una página API desde una integración (token, leer, escribir, acciones, `$batch`, webhooks, errores) | [Llamar a las páginas API](api.md) |
 | Declarar una consulta (uniones, totales, agrupación) y usarla en listas, widgets, API y código | [Consultas](queries.md) |
 | Enviar correo desde una extensión y configurar los buzones (SMTP, Microsoft Graph) | [Correo saliente](email.md) |
 | Elegir dónde se guardan los ficheros, añadir un almacén desde una extensión y mover ficheros entre almacenes | [Almacenamiento de ficheros](file-storage.md) |
@@ -60,6 +61,8 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
   Role Center, diagramas, tema y compilación de Tailwind, reglas de uso de Blueprint.
 - **[extensions.md](extensions.md)**: guía del SDK para quien escribe extensiones (crear, instalar, acciones,
   subpáginas, Role Centers, relaciones, campos calculados, fase 3, diagramas, calendario, kanban y Gantt, inserción en línea).
+- **[api.md](api.md)**: guía para consumir páginas API: clientes de la API y tokens, direcciones, `$metadata`, lectura con
+  `$filter`/`$select`/`$expand`/paginación, escritura con ETag, inserción profunda, acciones enlazadas, `$batch`, webhooks y errores.
 - **[queries.md](queries.md)**: consultas declarativas (`QueryDefinition<TRow>`): uniones, columnas agrupadas y totales,
   campos de filtro, orden y `Top` en una sola sentencia SQL; lista de solo lectura con drill-down, widgets, API y código.
 - **[email.md](email.md)**: correo saliente: buzones SMTP y Microsoft Graph, bandeja de salida con reintentos, `IEmail`

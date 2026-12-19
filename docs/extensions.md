@@ -1025,7 +1025,9 @@ shared sequence is needed and ordering by key is capture order.
 
 2026-10-15 (item 4 of the SaaS plan). An
 `ApiPage<T>` class with `[ApiPage]` publishes a table over OData v4 for integrations (BI, Power Automate, another ERP). Only
-what `Build` declares is exposed, with the name it is given; a whole table is never exposed by default.
+what `Build` declares is exposed, with the name it is given; a whole table is never exposed by default. This section is
+about publishing one; to call it from an integration (token, reading, writing, actions, `$batch`, webhooks, errors), see
+[Calling API pages](api.md).
 
 ```csharp
 [Page, ApiPage(Publisher = "northwind", Group = "crm", EntityName = "account", EntitySetName = "accounts")]

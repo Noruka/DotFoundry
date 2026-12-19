@@ -238,6 +238,9 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
             Assert.EndsWith("obj/dotfoundry/debug-session.json", launch["sessionFile"]!.GetValue<string>());
             var tasks = JsonNode.Parse(File.ReadAllText(Path.Combine(output, ".vscode", "tasks.json")))!["tasks"]!.AsArray();
             Assert.Equal(["dotfoundry: publish", "dotfoundry: publish and debug"], tasks.Select(t => t!["label"]!.GetValue<string>()));
+            var profile = JsonNode.Parse(File.ReadAllText(Path.Combine(output, "Properties", "launchSettings.json")))!["profiles"]!["DotFoundry: publish"]!;
+            Assert.Equal(("Executable", "dotnet", "dotfoundry publish --open"),
+                (profile["commandName"]!.GetValue<string>(), profile["executablePath"]!.GetValue<string>(), profile["commandLineArgs"]!.GetValue<string>()));
 
             Assert.Equal(CliErrors.InvalidTarget, (await RunNewAsync(root, "--dev-url", "localhost")).Code);
             Assert.Equal(CliErrors.InvalidTarget, (await RunNewAsync(root, "--dev-environment", "sandbox")).Code);

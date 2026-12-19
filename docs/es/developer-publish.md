@@ -94,13 +94,21 @@ preguntar.
 
 El proyecto también recibe `.vscode/tasks.json` y `.vscode/launch.json`:
 
-- **`dotfoundry: publish`**, la tarea de compilación por defecto (Ctrl+Mayús+B): `dotnet dotfoundry publish --open`.
+- **`dotfoundry: publish`**, la tarea de compilación por defecto (Ctrl+Mayús+B): `dotnet dotfoundry publish`.
 - **`dotfoundry: publish and debug`**: `publish --debug`, que tras instalar abre una sesión de depuración en vivo sobre
   la siguiente sesión del navegador del desarrollador en el sandbox y escribe lo que necesita el depurador en
   `obj/dotfoundry/debug-session.json` (instancia, entorno, sesión y su token).
 - **F5** ejecuta esa tarea y conecta el depurador de DotFoundry de la extensión de VS Code (`tools/vscode-dotfoundry`)
   con `"sessionFile"`: la pestaña del navegador que se abre se detiene en los puntos de interrupción. Ver
   [Depuración en vivo en un sandbox](debugging.md#depuración-en-vivo-en-un-sandbox).
+
+## Rider y Visual Studio
+
+El proyecto también recibe `Properties/launchSettings.json` con un perfil `Executable`, **DotFoundry: publish**, que
+ejecuta `dotnet dotfoundry publish --open` en la carpeta del proyecto. Rider y Visual Studio lo muestran como
+configuración de ejecución: *Run* publica en el sandbox y lo abre. La depuración en vivo con puntos de interrupción
+necesita un depurador que hable el Debug Adapter Protocol, que de momento solo es la extensión de VS Code: desde Rider o
+Visual Studio, publica con el perfil y conecta desde VS Code, o reproduce allí una instantánea.
 
 ## Endpoints
 

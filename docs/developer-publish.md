@@ -92,13 +92,21 @@ user), keyed by instance and sandbox. The next publishes use it without asking.
 
 The project also gets `.vscode/tasks.json` and `.vscode/launch.json`:
 
-- **`dotfoundry: publish`**, the default build task (Ctrl+Shift+B): `dotnet dotfoundry publish --open`.
+- **`dotfoundry: publish`**, the default build task (Ctrl+Shift+B): `dotnet dotfoundry publish`.
 - **`dotfoundry: publish and debug`**: `publish --debug`, which after installing opens a live debug session on the
   developer's next browser session in the sandbox and writes what the debugger needs to
   `obj/dotfoundry/debug-session.json` (instance, environment, session and its token).
 - **F5** runs that task and attaches the DotFoundry debugger of the VS Code extension (`tools/vscode-dotfoundry`) with
   `"sessionFile"`: the browser tab that opens stops at the breakpoints. See
   [Live debugging in a sandbox](debugging.md#live-debugging-in-a-sandbox).
+
+## Rider and Visual Studio
+
+The project also gets `Properties/launchSettings.json` with an `Executable` profile, **DotFoundry: publish**, which runs
+`dotnet dotfoundry publish --open` in the project's folder. Rider and Visual Studio list it as a run configuration: *Run*
+publishes to the sandbox and opens it. Live debugging with breakpoints needs a debugger that speaks the Debug Adapter
+Protocol, which for now is only the VS Code extension: from Rider or Visual Studio, publish with the profile and attach
+from VS Code, or replay a snapshot there.
 
 ## Endpoints
 

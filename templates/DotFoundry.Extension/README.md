@@ -53,7 +53,7 @@ dotnet pack -c Release          # produces bin/Release/acme.template.EXTENSION_V
 
 While developing, publish to the sandbox of `dotfoundry.json` in one step: it checks, packs, uploads and installs the
 extension (the first time, the browser opens to sign in and allow it). In VS Code, F5 does the same and attaches the
-debugger.
+debugger; in Rider or Visual Studio, run the **DotFoundry: publish** profile.
 
 ```bash
 dotnet dotfoundry publish        # or Ctrl+Shift+B / F5 in VS Code

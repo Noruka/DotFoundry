@@ -16,6 +16,8 @@
     <PackageReference Include="System.Security.Cryptography.Xml" />
     <!-- Blazor Blueprint pulls a version with a security advisory; pin the fixed one. -->
     <PackageReference Include="Microsoft.Extensions.Validation" />
+    <!-- Property-based tests of the parsers that read user text. -->
+    <PackageReference Include="FsCheck" />
     <!-- Reads the text of report PDFs. -->
     <PackageReference Include="PdfPig" />
   </ItemGroup>

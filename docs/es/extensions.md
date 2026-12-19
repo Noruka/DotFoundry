@@ -1031,7 +1031,9 @@ hace falta una secuencia compartida y el orden por clave es el de captura.
 
 15/10/2026 (punto 4 del plan SaaS). Una clase
 `ApiPage<T>` con `[ApiPage]` publica una tabla por OData v4 para integraciones (BI, Power Automate, otro ERP). Solo sale
-lo que declara `Build`, con el nombre que se le da; nada de exponer una tabla entera por defecto.
+lo que declara `Build`, con el nombre que se le da; nada de exponer una tabla entera por defecto. Este apartado trata de
+publicarla; para llamarla desde una integración (token, leer, escribir, acciones, `$batch`, webhooks, errores), ver
+[Llamar a las páginas API](api.md).
 
 ```csharp
 [Page, ApiPage(Publisher = "northwind", Group = "crm", EntityName = "account", EntitySetName = "accounts")]

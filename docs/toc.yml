@@ -36,6 +36,10 @@
       href: debugging.md
     - name: Error codes
       href: errors.md
+- name: Integrate
+  items:
+    - name: Calling API pages
+      href: api.md
 - name: How the platform works
   items:
     - name: Architecture

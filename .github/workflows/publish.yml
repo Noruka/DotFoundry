@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write       # create the GitHub release with the packages
+      contents: write       # create the GitHub release with the packages and their provenance
       id-token: write       # OIDC token for NuGet/login and for the provenance attestation
       attestations: write   # build provenance of the packages
     services:
@@ -63,9 +63,18 @@ jobs:
       # Signed provenance (who built each package, from which commit and workflow), verifiable with
       # gh attestation verify <file> --repo Noruka/DotFoundry.
       - name: Attest build provenance
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: artifacts/*.nupkg
+
+      # The same signed provenance as a release file (one Sigstore bundle per line), so the packages can be verified
+      # without the attestations API (gh attestation verify <file> --bundle <this file> --repo Noruka/DotFoundry) and
+      # OpenSSF Scorecard counts the release as signed.
+      - name: Save the provenance bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: jq -c . "$BUNDLE" > "artifacts/DotFoundry.$VERSION.intoto.jsonl"
 
       - name: Sign in to NuGet (Trusted Publishing)
         id: login
@@ -92,9 +101,9 @@ jobs:
           case "$VERSION" in *-*) prerelease="--prerelease";; esac
           # If the release already exists (created by hand on GitHub), only upload the packages.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" artifacts/*.nupkg --clobber
+            gh release upload "$GITHUB_REF_NAME" artifacts/*.nupkg artifacts/*.intoto.jsonl --clobber
           else
-            gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --generate-notes $prerelease
+            gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg artifacts/*.intoto.jsonl --generate-notes $prerelease
           fi
 
   image:

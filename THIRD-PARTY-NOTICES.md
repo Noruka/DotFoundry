@@ -41,6 +41,7 @@ PDFsharp-MigraDoc stays on 6.2.x: from 6.5 it is AGPL-3.0).
 | Aspire.Hosting.PostgreSQL | Local development startup (AppHost) | MIT |
 | Microsoft.CodeAnalysis.* | SDK analyzer | MIT |
 | xunit.v3.*, Microsoft.NET.Test.Sdk, PdfPig | Test kit and repository tests | Apache-2.0 / MIT |
+| FsCheck (and FSharp.Core) | Property-based repository tests | BSD-3-Clause / MIT |
 
 Hangfire is LGPL-3.0: DotFoundry uses it as an unmodified library, which that license allows from code under another
 license. Anyone who modifies Hangfire must comply with the LGPL for those changes.

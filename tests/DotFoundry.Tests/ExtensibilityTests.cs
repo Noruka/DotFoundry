@@ -123,12 +123,7 @@ public class ExtensibilityCompilerTests
             [ExtendsTable<Other>] public class ItemExtra : TableExtension<Item> { [Field("color")] public string? Color { get; set; } }
             """);
         Assert.Equal(MetadataErrorCodes.InvalidTableExtension, Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(wrongBase)).Errors.Single().Code);
-
-        var notATable = DynamicAssembly.Compile("x.three", """
-            public class Plain { }
-            [ExtendsTable<Plain>] public class PlainExtra : TableExtension { [Field("color")] public string? Color { get; set; } }
-            """);
-        Assert.Equal(MetadataErrorCodes.InvalidTableExtension, Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(notATable)).Errors.Single().Code);
+        // Extending a class that is not a table is a C# compile error through the generic constraint.
     }
 
     [Fact]

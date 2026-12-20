@@ -7,7 +7,7 @@ namespace DotFoundry.Tests;
 
 /// <summary>
 /// A page layout as a tree of named elements: zones, rows, tabs, subpages anywhere, page extension anchors and errors
-/// DF0022–DF0026.
+/// DF0022–DF0028.
 /// </summary>
 public class PageElementsTests
 {
@@ -312,6 +312,135 @@ public class PageElementsTests
         Assert.Equal([MetadataErrorCodes.InvalidFromPart, MetadataErrorCodes.InvalidFromPart], errors.Select(e => e.Code));
         Assert.Contains(errors, e => e.Message.Contains("which is not another ListPart"));
         Assert.Contains(errors, e => e.Message.Contains("which is not a field of OrderLine"));
+    }
+
+    [Fact]
+    public void A_page_extension_moves_elements_and_fields()
+    {
+        var model = Compile("t.el11", """
+            public class OrderCard : CardPage<Order>
+            {
+                protected override void Build(CardBuilder<Order> card)
+                {
+                    card.Group("General", g => { g.Field(o => o.No); g.Field(o => o.CustomerNo); });
+                    card.Part<OrderLines>().Link<OrderLine>(l => l.OrderNo, o => o.No);
+                    card.Group("Notes", g => g.Field(o => o.Note));
+                    card.Content(c => c.Tabs("More", t => { t.Tab("Amounts", a => a.Group("Money", g => g.Field(o => o.Amount))); t.Tab("Other", _ => { }); }));
+                    card.FactBox<OrderTotals>();
+                }
+            }
+            [ExtendsPage<OrderCard>]
+            public class OrderCardMoves : PageExtension<Order>
+            {
+                protected override void Build(PageExtensionBuilder<Order> page)
+                {
+                    page.Move("Notes").Before("General");
+                    page.MoveFirst("More", "Other");
+                    page.Move<Order>(o => o.CustomerNo).After<Order>(o => o.Note);
+                    page.MoveLast("Notes", "No");
+                    page.Move("OrderTotals").First(PageZones.Start);
+                }
+            }
+            """);
+        var layout = Page(model, "OrderCard").Layout;
+        Assert.Equal(["Notes", "General", "OrderLines", "More"], layout.Content.Select(e => e.Name));
+        Assert.Equal(["Other", "Amounts"], Assert.IsType<TabsElement>(layout.Content[3]).Tabs.Select(t => t.Name));
+        Assert.Equal(["Note", "CustomerNo", "No"], layout.Groups[0].Fields.Select(f => f.Property.Name));
+        Assert.Empty(layout.Groups[1].Fields);
+        Assert.Equal(("OrderTotals", PartArea.Start), (layout.Start.Single().Name, layout.Parts.Single(p => p.ElementName == "OrderTotals").Area));
+    }
+
+    [Fact]
+    public void A_page_extension_places_moves_and_modifies_list_columns()
+    {
+        var model = Compile("t.el12", """
+            public class OrderList : ListPage<Order>
+            {
+                protected override void Build(ListBuilder<Order> list)
+                {
+                    list.Column(o => o.No);
+                    list.Column(o => o.CustomerNo);
+                    list.Column(o => o.Amount);
+                }
+            }
+            [ExtendsPage<OrderList>]
+            public class OrderListMore : PageExtension<Order>
+            {
+                protected override void Build(PageExtensionBuilder<Order> page)
+                {
+                    page.AddColumn<Order>(o => o.Note).First();
+                    page.MoveFirst(PageZones.Repeater, "Amount");
+                    page.Move<Order>(o => o.No).After<Order>(o => o.CustomerNo);
+                    page.Modify<Order>(o => o.Amount, m => m.ReadOnly().Width(140).Importance(Importance.Promoted).Help("Total"));
+                    page.Modify("Note", m => m.Caption("Remark"));
+                }
+            }
+            """);
+        var columns = Page(model, "OrderList").Layout.Columns;
+        Assert.Equal(["Amount", "Note", "CustomerNo", "No"], columns.Select(c => c.Property.Name));
+        Assert.Equal((true, 140, Importance.Promoted, "Total"), (columns[0].ReadOnly, columns[0].Width, columns[0].Importance, columns[0].Help));
+        Assert.Equal("Remark", columns[1].Caption);
+    }
+
+    [Fact]
+    public void A_column_hidden_by_an_extension_leaves_the_page_but_is_still_an_anchor_for_the_next_one()
+    {
+        _ = Expressions;
+        var baseImage = DynamicAssembly.CompileBytes("t.el13", Tables + """
+            public class OrderList : ListPage<Order>
+            {
+                protected override void Build(ListBuilder<Order> list) { list.Column(o => o.No); list.Column(o => o.CustomerNo); }
+            }
+            [ExtendsPage<OrderList>]
+            public class HideCustomer : PageExtension<Order>
+            {
+                protected override void Build(PageExtensionBuilder<Order> page) => page.Modify("CustomerNo", m => m.Visible(false));
+            }
+            """, assemblyName: "T.El13.Base");
+        var baseAssembly = DynamicAssembly.Load(baseImage, "T.El13.Base");
+        var other = new ResolvingLoadContext(baseAssembly).LoadFromStream(new MemoryStream(DynamicAssembly.CompileBytes("t.el13.add", """
+            [ExtendsPage<OrderList>]
+            public class AddAfterCustomer : PageExtension<Order>
+            {
+                protected override void Build(PageExtensionBuilder<Order> page) => page.AddAfter("CustomerNo", c => c.Field(o => o.Amount));
+            }
+            """, assemblyName: "T.El13.Add", references: [baseImage])));
+        var columns = Page(MetadataCompiler.Compile(baseAssembly, other), "OrderList").Layout.Columns;
+        Assert.Equal(["No", "Amount"], columns.Select(c => c.Property.Name));
+    }
+
+    [Fact]
+    public void An_invalid_move_is_DF0027_and_a_field_option_on_another_element_is_DF0028()
+    {
+        var errors = Errors("t.el14", """
+            public class OrderList : ListPage<Order>
+            {
+                protected override void Build(ListBuilder<Order> list)
+                {
+                    list.Column(o => o.No);
+                    list.Content(c => c.Row("Below", r => r.Group("Summary", g => g.Field(o => o.Note))));
+                }
+            }
+            [ExtendsPage<OrderList>]
+            public class OrderListMoves : PageExtension<Order>
+            {
+                protected override void Build(PageExtensionBuilder<Order> page)
+                {
+                    page.Move("Summary");
+                    page.Move("Below").First("Below");
+                    page.Move("Summary").Last("Below");
+                    page.Move("Summary").First("Below");
+                    page.Move<Order>(o => o.No).After<Order>(o => o.Note);
+                    page.Modify("Summary", m => m.ReadOnly());
+                }
+            }
+            """);
+        Assert.Equal([MetadataErrorCodes.InvalidElementMove, MetadataErrorCodes.InvalidElementMove, MetadataErrorCodes.InvalidElementMove,
+            MetadataErrorCodes.InvalidElementMove, MetadataErrorCodes.InvalidElementModification], errors.Select(e => e.Code));
+        Assert.Contains(errors, e => e.Message.Contains("without saying where"));
+        Assert.Contains(errors, e => e.Message.Contains("which is itself"));
+        Assert.Contains(errors, e => e.Message.Contains("twice"));
+        Assert.Contains(errors, e => e.Message.Contains("a column only moves among the list's columns"));
     }
 
     private sealed class ResolvingLoadContext(Assembly dependency) : System.Runtime.Loader.AssemblyLoadContext("elements", isCollectible: false)

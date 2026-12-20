@@ -35,10 +35,12 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0020` | `InvalidPagePart` | Una subpágina o FactBox que no es una página instalada del tipo adecuado | — |
 | `DF0021` | `InvalidPartLink` | Un `.Link(...)` de subpágina entre campos que no existen o no son compatibles | — |
 | `DF0022` | `DuplicateElementName` | Dos elementos de la disposición de una página con el mismo nombre (pon otro con `.Name("…")`) | — |
-| `DF0023` | `UnknownElementAnchor` | Una extensión de página que coloca o modifica junto a un elemento que la página no tiene | — |
+| `DF0023` | `UnknownElementAnchor` | Una extensión de página que coloca, mueve o modifica junto a un elemento que la página no tiene | — |
 | `DF0024` | `ElementNotAllowed` | Un elemento donde no cabe: grupos, filas o pestañas en un panel lateral, la tabla fuera del contenido de una lista o repetida, otra cosa que la tabla en un `ListPart`, algo que no es un campo dentro de un grupo | — |
 | `DF0025` | `InvalidElementSpan` | Un `Span` fuera de 1 a 12, o en un elemento que no está dentro de una fila | — |
 | `DF0026` | `InvalidFromPart` | `FromPart` a una subpágina que no existe, que no es un `ListPart` o que es la propia, o con un `Link` contra campos que no son de su tabla | — |
+| `DF0027` | `InvalidElementMove` | Un `Move` de una extensión de página que no dice dónde, que mueve dos veces el mismo elemento, junto a sí mismo o dentro de sí mismo, o un campo entre un grupo y las columnas de la lista | — |
+| `DF0028` | `InvalidElementModification` | Un `Modify` de una extensión de página que pone `ReadOnly`, `Importance`, `Width` o `Help` a algo que no es un campo ni una columna | — |
 | `DF0030` | `RelationAcrossCompanies` | Una tabla compartida (`DataPerCompany = false`) se relaciona con la clave de negocio de una tabla por empresa; debe ir por `SystemId` (no aplica a las tablas virtuales) | — |
 | `DF0040` | `InvalidControl` | El control pedido con `Control(...)` no sirve para el tipo del campo | — |
 | `DF0041` | `InvalidControlOptions` | Opciones del control (`Range`, `Mask`, `Style`) incoherentes | — |
@@ -114,7 +116,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | --- | --- |
 | `DF0001`–`DF0010` | Núcleo de metadatos (MVP) |
 | `DF0011`–`DF0016` | Fase 2: acciones, relaciones y calculados, widgets y Role Centers |
-| `DF0020`–`DF0029` | Subpáginas y FactBoxes; `DF0022`–`DF0028`, disposición de páginas como árbol de elementos (25/11/2026; `DF0027`–`DF0028` reservados) |
+| `DF0020`–`DF0029` | Subpáginas y FactBoxes; `DF0022`–`DF0028`, disposición de páginas como árbol de elementos (25/11/2026) |
 | `DF0030`–`DF0039` | Multiempresa |
 | `DF0040`–`DF0049` | Controles de Blueprint |
 | `DF0050`–`DF0059` | Fase 3, extensibilidad |

@@ -16,31 +16,90 @@ Si prefieres leer antes los conceptos, empieza por la [visión general del SDK](
 ## Qué necesitas
 
 - El [SDK de .NET 10](https://dotnet.microsoft.com/download).
-- Una instancia de DotFoundry en la que puedas entrar como administrador (el paso 1 explica dos formas de tenerla).
+- Una instancia de DotFoundry en la que puedas entrar como administrador de la plataforma, con un entorno sandbox. El
+  paso 1 la monta en tu máquina, con Git y Docker (o un PostgreSQL 18 local).
 - Un servidor PostgreSQL para las pruebas con base de datos (opcional: sin él, esas pruebas se saltan). Sirve el
   PostgreSQL de la propia instancia o `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
 - Un editor con soporte de C# (Visual Studio, Rider o VS Code con C# Dev Kit).
 
-## 1. Arrancar una instancia de DotFoundry
+## 1. Montar una instancia local de desarrollo
 
-Una extensión es un paquete NuGet que se sube a una instancia, así que necesitas una para probarla. Elige lo que te resulte
-más fácil:
+Una extensión es un paquete NuGet que se instala en una instancia, así que necesitas una para probarla. Mientras
+desarrollas, lo más sencillo es tener tu propia instancia en tu máquina, compilada desde el código fuente:
+`dotnet dotfoundry publish` (paso 11) instala la extensión en uno de sus entornos **sandbox** cada vez que la cambias.
+Se prepara una sola vez.
 
-- **Desde el código fuente**, para desarrollar: clona el repositorio y arranca el host con Aspire, que también levanta
-  PostgreSQL en Docker. Entra con `admin@dotfoundry.local` / `Admin12345678`.
+### Arrancar el host
 
-  ```bash
-  git clone https://github.com/Noruka/DotFoundry.git
-  cd DotFoundry
-  dotnet run --project src/DotFoundry.Host.AppHost
-  ```
+Necesitas el SDK de .NET 10, Git y, para la base de datos PostgreSQL, Docker (o un servidor PostgreSQL 18 propio).
 
-  [Desarrollo y pruebas](development.md#ejecutar) explica cómo arrancarlo sin Aspire contra un PostgreSQL local.
-- **Una instancia propia** con Docker Compose, como la ejecutarías en producción: sigue
-  [Montar tu propia instancia](self-hosting.md). El administrador es el que pongas en `.env`.
+1. Clona el repositorio y confía en el certificado de desarrollo de .NET. La instancia escucha en `https://localhost:7501`
+   con ese certificado, y tanto el navegador como `dotnet dotfoundry publish` lo rechazan mientras no sea de confianza:
 
-Una instancia nueva tiene un entorno (`production`) con una empresa (`Main`) y ninguna extensión: la página de inicio es la
-del administrador, con información técnica del entorno. Pulsa `Ctrl+K` en cualquier sitio para buscar páginas.
+   ```bash
+   git clone https://github.com/Noruka/DotFoundry.git
+   cd DotFoundry
+   dotnet dev-certs https --trust
+   ```
+
+   En Linux, `--trust` está soportado en Ubuntu y Fedora, y las herramientas de línea de comandos (entre ellas
+   `dotnet dotfoundry publish`) solo confían en el certificado cuando `SSL_CERT_DIR` incluye la carpeta que muestra con
+   `--verbose`; consulta
+   [Linux-specific considerations](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#linux-specific-considerations).
+2. Arranca la instancia. Elige una de las dos formas:
+   - **Con Docker**: Aspire levanta PostgreSQL 18 en un contenedor y después el host web. Su panel (el enlace que sale
+     en la consola) muestra los dos; la base de datos guarda sus datos en el volumen `dotfoundry-postgres-data` entre
+     arranques.
+
+     ```bash
+     dotnet run --project src/DotFoundry.Host.AppHost
+     ```
+
+   - **Sin Docker**, contra un PostgreSQL 18 en `localhost:5432` con usuario y contraseña `postgres` (la cadena de
+     conexión de `src/DotFoundry.Host.Web/appsettings.Development.json`; con otras credenciales, define
+     `ConnectionStrings__dotfoundry` en vez de editar el archivo). La base de datos `dotfoundry` tiene que existir antes
+     del primer arranque, y el host se ejecuta desde su propia carpeta:
+
+     ```bash
+     createdb -h localhost -U postgres dotfoundry
+     cd src/DotFoundry.Host.Web
+     dotnet run --launch-profile https
+     ```
+
+3. Cuando la consola diga `Application started`, abre `https://localhost:7501` y entra con
+   `admin@dotfoundry.local` / `Admin12345678`, el administrador de desarrollo (solo existe con
+   `ASPNETCORE_ENVIRONMENT=Development`). El primer arranque crea la organización `default` con un entorno
+   (`production`) y una empresa (`Main`), sin extensiones: la página de inicio es la del administrador, con información
+   técnica del entorno. Pulsa `Ctrl+K` en cualquier sitio para buscar páginas.
+
+### Crear un sandbox
+
+`dotnet dotfoundry publish` solo instala en entornos **sandbox**, y el proyecto que crea el paso 2 apunta a
+`default/sandbox` en `https://localhost:7501`. Crea ese sandbox una vez:
+
+1. Abre el Centro de administración (`https://localhost:7501/admin`) y ve a **Environments** y después **New**.
+2. Elige la organización `default` y el tipo **Sandbox**, y escribe `sandbox` como nombre (la primera empresa es
+   `Main`).
+3. Sal de la ficha con **Back**: el entorno se crea en segundo plano y su estado pasa a **Active** en unos segundos.
+   Está en `https://localhost:7501/default/sandbox/`.
+
+Con otro nombre u organización, pasa `--dev-environment <organización>/<nombre>` a `dotnet dotfoundry new` en el paso 2,
+o edita después `dotfoundry.json` (consulta [Publicar en un sandbox desde el editor](developer-publish.md)).
+
+### Parar, actualizar y empezar de cero
+
+- **Para** con `Ctrl+C` y vuelve a arrancar con el mismo comando: los datos se conservan. Con Aspire, el contenedor de
+  PostgreSQL sigue en marcha cuando el host se para, así que el siguiente arranque es más rápido.
+- **Actualiza** la instancia con `git pull` y vuelve a arrancarla: los cambios de la base de datos propia de la
+  plataforma se aplican al arrancar.
+- **Empieza de cero** con una instancia vacía: con Aspire, borra el contenedor de PostgreSQL que dejó en marcha
+  (`docker ps` lo muestra) y el volumen `dotfoundry-postgres-data`; sin Docker, borra la base de datos `dotfoundry` y
+  todas las `dotfoundry_env_*` (una por entorno, consulta [Entornos](environments.md)) y vuelve a crear `dotfoundry`.
+
+Hay más sobre cómo ejecutar el repositorio (pruebas, recorridos en el navegador) en
+[Desarrollo y pruebas](development.md#ejecutar). Los mismos pasos sirven contra una instancia compartida, por ejemplo una
+montada con Docker Compose como en [Montar tu propia instancia](self-hosting.md): necesitas allí un administrador de la
+plataforma y un sandbox en el que publicar.
 
 ## 2. Crear el proyecto de la extensión
 
@@ -59,6 +118,7 @@ páginas. Todas las opciones están en [Crear una extensión](sdk/create-extensi
 ```text
 Contoso.Rentals/
   Contoso.Rentals.csproj          referencia DotFoundry.Sdk; PackageId = el id de la extensión
+  dotfoundry.json                 dónde lo instala dotnet dotfoundry publish: default/sandbox (paso 1)
   App.cs                          [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
   Contoso.Rentals.Tests/          pruebas xUnit con el kit DotFoundry.Testing
   README.md
@@ -468,7 +528,7 @@ En la instancia:
 4. Busca **Equipment** con `Ctrl+K`, crea algunos equipos, abre después **Rentals** y alquila uno.
 
 Mientras desarrollas, `dotnet dotfoundry publish` hace todo esto en un paso contra un sandbox (el `dotfoundry.json` del
-proyecto dice cuál), y F5 en VS Code lo hace y conecta el depurador: ver
+proyecto dice cuál: el del paso 1), y F5 en VS Code lo hace y conecta el depurador: ver
 [Publicar en un sandbox desde el editor](developer-publish.md).
 
 Solo los administradores de la plataforma pueden subir, instalar o desinstalar extensiones. Una instancia también puede

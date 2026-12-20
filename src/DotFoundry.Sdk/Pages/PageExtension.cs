@@ -277,6 +277,7 @@ public sealed class PlacedFieldBuilder
     public PlacedFieldBuilder Width(int pixels) { _field.Width(pixels); return this; }
     public PlacedFieldBuilder ReadOnly(bool readOnly = true) { _field.ReadOnly(readOnly); return this; }
     public PlacedFieldBuilder Help(string text) { _field.Help(text); return this; }
+    public PlacedFieldBuilder ToolTip(string text) { _field.ToolTip(text); return this; }
     public PlacedFieldBuilder Placeholder(string text) { _field.Placeholder(text); return this; }
     public PlacedFieldBuilder Range(double min, double max, double step = 1) { _field.Range(min, max, step); return this; }
     public PlacedFieldBuilder Mask(string mask) { _field.Mask(mask); return this; }

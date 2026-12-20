@@ -16,6 +16,7 @@ public sealed class FieldBuilder
     internal int? WidthPx { get; private set; }
     internal bool IsReadOnly { get; private set; }
     internal string? HelpText { get; private set; }
+    internal string? ToolTipText { get; private set; }
     internal string? PlaceholderText { get; private set; }
     internal FieldRange? RangeValue { get; private set; }
     internal string? MaskPattern { get; private set; }
@@ -55,6 +56,12 @@ public sealed class FieldBuilder
 
     /// <summary>Help text shown under the control on the card.</summary>
     public FieldBuilder Help(string text) { HelpText = text; return this; }
+
+    /// <summary>
+    /// The tooltip of the field's caption (card) or column header (list) on this page, instead of the table field's
+    /// <c>[ToolTip]</c>. A translation key, like any text.
+    /// </summary>
+    public FieldBuilder ToolTip(string text) { ToolTipText = text; return this; }
 
     /// <summary>Text shown in the control while the field is empty.</summary>
     public FieldBuilder Placeholder(string text) { PlaceholderText = text; return this; }
@@ -158,7 +165,7 @@ public sealed class FieldBuilder
 
     internal PageFieldLayout ToLayout() => new(Property, CaptionKey, ControlKind, FormatString, WidthPx, IsReadOnly || IsVariable,
         HelpText, PlaceholderText, RangeValue, MaskPattern, ImportanceValue, IsFullWidth, FixedStyle, StyleSelector)
-        { VisibleWhen = VisibleWhen, EditableWhen = EditableWhen, VisibleMethod = VisibleMethod, EditableMethod = EditableMethod, AssistEdit = AssistEditMethod, Total = TotalValue, Hidden = HiddenValue, Locked = LockedValue, Name = NameValue };
+        { VisibleWhen = VisibleWhen, EditableWhen = EditableWhen, VisibleMethod = VisibleMethod, EditableMethod = EditableMethod, AssistEdit = AssistEditMethod, Total = TotalValue, Hidden = HiddenValue, Locked = LockedValue, Name = NameValue, ToolTip = ToolTipText };
 
     private bool IsVariable => Property.DeclaringType?.IsAssignableTo(typeof(PageDefinition)) == true;
 }

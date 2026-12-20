@@ -167,7 +167,7 @@ and recreate it on the fixed `master`) or another version published.
 3. When the packages are on nuget.org (a few minutes after pushing them), in DotFoundry-samples bump `DotFoundryVersion`
    and copy the changes from `tests/Fixtures/`; in DotFoundry-extension-template, if the template changed, regenerate it with
    `dotnet new dotfoundry-extension -n MyCompany.MyExtension -p MyCompany` and keep `README.md` (its header), `rename.sh`,
-   `LICENSE` and `.github/`.
+   `LICENSE` and the repository's own files in `.github/` (the generated `.github/workflows/check.yml` goes next to them).
 
 To check the packages locally before tagging, pack like the workflow:
 
@@ -260,6 +260,7 @@ Which document each change touches:
 | NuGet extension galleries, SDK compatibility, updates | [galleries.md](galleries.md) |
 | Symbols in packages, the symbol feed, `dotnet dotfoundry symbols`, debug sessions, instrumentation, snapshots, `dotnet dotfoundry debug`, `tools/vscode-dotfoundry` | [debugging.md](debugging.md) |
 | `dotnet dotfoundry publish`, the `_dev` endpoints, developer tokens and their approval screen, `dotfoundry.json` and the template's `.vscode` files | [developer-publish.md](developer-publish.md) |
+| `dotnet dotfoundry check` against a previous version (`ModelCompatibility`, `BaselineCheck`), the compatibility lines of package validation and the template's `.github/workflows/check.yml` | [sdk/breaking-changes.md](sdk/breaking-changes.md) |
 | Environment variables, Dockerfile, compose, production startup | [deployment.md](deployment.md) |
 | New UI texts or user messages (with their translation in `Translations/*.es.json`), languages or regions | [languages.md](languages.md) |
 | Reports: SDK, PDF and Excel engines, request page, inbox | [reports.md](reports.md) |

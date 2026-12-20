@@ -494,5 +494,13 @@
   "Allow it only if you just ran the command yourself. The access lasts {0} days; a super administrator revokes it on the Developer tokens page of the Admin center.": "Permítelo solo si acabas de ejecutar el comando tú. El acceso dura {0} días; un superadministrador lo revoca en la página Tokens de desarrollo del Centro de administración.",
   "Allow": "Permitir",
   "This address is only opened by dotnet dotfoundry publish.": "Esta dirección solo la abre dotnet dotfoundry publish.",
-  "Close page inspection": "Cerrar la inspección de página"
+  "Close page inspection": "Cerrar la inspección de página",
+  "Notifications": "Notificaciones",
+  "No unread notifications.": "No hay notificaciones sin leer.",
+  "1 unread notification.": "1 notificación sin leer.",
+  "{0} unread notifications.": "{0} notificaciones sin leer.",
+  "Mark all as read": "Marcar todas como leídas",
+  "No notifications": "No hay notificaciones",
+  "Messages sent to you appear here.": "Aquí aparecen los mensajes que te envíen.",
+  "Mark as read": "Marcar como leída"
 }

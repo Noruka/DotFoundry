@@ -46,8 +46,43 @@ public abstract class ActionContext : DotFoundry.Dialogs.IUserDialogs
     /// <summary>Picks an enum value in the middle of the action, or null if cancelled.</summary>
     public Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum => DotFoundry.Dialogs.Dialog.StrMenuAsync(instruction, defaultValue);
 
+    /// <summary>
+    /// Opens a list in a dialog to pick one row in the middle of the action: the row, read in the action's unit of work,
+    /// or null if cancelled. Ask before saving anything (<c>DF0205</c>). See <see cref="DotFoundry.Dialogs.IUserDialogs.LookupAsync{TPage, TEntity}"/>.
+    /// </summary>
+    public Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => DotFoundry.Dialogs.Dialog.LookupAsync<TPage, TEntity>(filters);
+
+    /// <summary>Picks one row from the table's lookup list, or null if cancelled.</summary>
+    public Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => DotFoundry.Dialogs.Dialog.LookupAsync<TEntity>(filters);
+
+    /// <summary>Picks several rows from a list; empty if cancelled.</summary>
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => DotFoundry.Dialogs.Dialog.LookupManyAsync<TPage, TEntity>(filters);
+
+    /// <summary>Picks several rows from the table's lookup list; empty if cancelled.</summary>
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => DotFoundry.Dialogs.Dialog.LookupManyAsync<TEntity>(filters);
+
+    /// <summary>
+    /// Opens a saved record on a card in a dialog and waits: true if the user pressed OK (their changes are saved and the
+    /// record reloaded), false if they cancelled. See <see cref="DotFoundry.Dialogs.IUserDialogs.RunModalAsync{TPage, TEntity}"/>.
+    /// </summary>
+    public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
+        => DotFoundry.Dialogs.Dialog.RunModalAsync<TPage, TEntity>(record);
+
     /// <summary>Text the UI shows the user when the action succeeds (a notification).</summary>
     public void Message(string text) => _messages.Add(text);
+
+    /// <summary>
+    /// Shows a notice at the top of the user's page at once, with buttons if it has any, and goes on: unlike
+    /// <see cref="Message"/>, it appears even if the action then fails. See <see cref="DotFoundry.Dialogs.IUserDialogs.Notify"/>.
+    /// </summary>
+    public void Notify(DotFoundry.Notifications.PageNotification notification) => DotFoundry.Dialogs.Dialog.Notify(notification);
+
+    /// <summary>Removes the notice with that id from the user's page. See <see cref="DotFoundry.Dialogs.IUserDialogs.Recall"/>.</summary>
+    public void Recall(string id) => DotFoundry.Dialogs.Dialog.Recall(id);
 
     /// <summary>Opens a page on top of the current one when done: a list, or a card for the given row (a new one if null).</summary>
     public void Open<TPage>(TableEntity? record = null) where TPage : PageDefinition => Open(typeof(TPage), record?.SystemId);

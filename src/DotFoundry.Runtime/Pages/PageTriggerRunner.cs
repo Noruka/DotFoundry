@@ -93,16 +93,7 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
         => new(execution.Data, user, time.GetUtcNow(), Dialogs(execution, cancellationToken), cancellationToken);
 
     private static IUserDialogs Dialogs(Extensibility.ExtensionExecution execution, CancellationToken cancellationToken)
-        => execution.GetService(typeof(IUserDialogs)) as IUserDialogs ?? new NoDialogs();
-
-    /// <summary>No dialog service (should not happen): nobody answers.</summary>
-    private sealed class NoDialogs : IUserDialogs
-    {
-        public bool GuiAllowed => false;
-        public Task<bool> ConfirmAsync(string question, bool defaultAnswer = true) => throw NoUserDialogs.Fail(question);
-        public Task<int?> StrMenuAsync(IReadOnlyList<string> options, int defaultOption = 0, string? instruction = null) => throw NoUserDialogs.Fail(instruction ?? string.Join(", ", options));
-        public Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum => throw NoUserDialogs.Fail(instruction ?? typeof(TEnum).Name);
-    }
+        => execution.GetService(typeof(IUserDialogs)) as IUserDialogs ?? NoUserDialogs.Instance;
 
     private async Task RunAsync(PageMetadata page, Type owner, bool commit, MethodInfo entry, Func<object, Extensibility.ExtensionExecution, Task> body, CancellationToken cancellationToken)
     {

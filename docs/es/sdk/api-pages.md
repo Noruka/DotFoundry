@@ -36,7 +36,7 @@ public class AccountApi : ApiPage<Account>
   seguir. Sin `$orderby` ni `$skip`, la lectura va en el orden de `id` y el enlace sigue con `$skiptoken=<último id>`
  : leer la página 500 cuesta lo mismo que la primera y no se saltan ni repiten filas si otras se insertan
   mientras tanto. Con `$orderby` o `$skip`, el enlace usa `$skip`. Cada cliente tiene un límite de peticiones por minuto
-  (`DotFoundry:Api:RequestsPerMinute`, 600): al pasarlo, 429 con `Retry-After` (`DF0387`). `$metadata` da el CSDL (espacio de nombres `DotFoundry`) y la raíz de la ruta, el documento de servicio.
+  (`DotFoundry:Api:RequestsPerMinute`, 600): al pasarlo, 429 con `Retry-After` (`DF0387`). `$metadata` da el CSDL (espacio de nombres `DotFoundry`), con el `[ToolTip]` de los campos y el `AboutText` de la página como descripciones, y la raíz de la ruta, el documento de servicio.
 - **Escritura**: `POST` en el conjunto (o en la navegación de una fila, `accounts({id})/contacts`, que rellena los enlaces),
   `PATCH` y `DELETE` sobre `conjunto({id})` con `If-Match` (el `@odata.etag` que devolvió la lectura, o `*`): sin él, 428;
   si la fila cambió, 412. Cada propiedad se valida como en la ficha (`OnValidate`, los suscriptores `OnAfterValidate`), en

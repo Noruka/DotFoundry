@@ -43,7 +43,8 @@ In the extension's folder, the command:
 
 1. Packs the project in `Debug` (`dotnet pack`, into `obj/dotfoundry/publish`); a build error stops it.
 2. Checks the built assembly like [`dotnet dotfoundry check`](sdk/create-extension.md): model errors and APIs an
-   extension may not use stop it before anything reaches the instance (`DF0523`).
+   extension may not use stop it before anything reaches the instance (`DF0523`). It does not compare with the previous
+   published version: a sandbox is for trying changes, breaking ones included.
 3. Signs in if it has no token for that sandbox (below).
 4. Uploads the package to `/{organization}/{environment}/_dev/packages`. Earlier publishes of the same extension that are
    not installed are deleted, and the same version can be published again: it replaces the installed one.

@@ -104,7 +104,7 @@ public class CustomerListFleet : PageExtension<Customer>
   field the page already shows; without an anchor, at the end of the last group), `AddGroup` (cards), `AddFilterField`,
   `AddPart` and `AddFactBox`. The field can be from the page's table or from any of its table extensions.
 - The added field or column accepts the same options as on the page itself (`Control`, `Format`, `ReadOnly`,
-  `Help`, `Placeholder`, `Range`, `Mask`, `Importance`, `FullWidth`, `Style`, `Style<T>(row => ...)`), validated the same
+  `Help`, `ToolTip`, `Placeholder`, `Range`, `Mask`, `Importance`, `FullWidth`, `Style`, `Style<T>(row => ...)`), validated the same
   way (`DF0040`, `DF0041`); for example `page.AddColumn<AccountSupport>(s => s.Tier).After<Account>(a => a.Type).Control(FieldControl.Badge)`.
 - Extensions are merged when compiling the model, in dependency order; the resulting page is what the UI, permissions
   and actions see. `DF0051` errors: a field that is not from the table or its extensions, an anchor or group the page
@@ -155,9 +155,9 @@ page.Modify("Balance", m => m.Visible(false));                                 /
   field or into a group; a column, next to another column or to the start or end of the table.
 - `Modify` selects the element by name or, for a field or a column, by property (`Modify<T>(x => x.Field, …)`). Besides
   `Caption`, `Visible`, `Collapsed` and `Span`, a field or column takes `ReadOnly` (or `ReadOnly(false)` to make it
-  editable again; the table's rules and permissions still apply), `Importance`, `Width` and `Help`.
+  editable again; the table's rules and permissions still apply), `Importance`, `Width`, `Help` and `ToolTip`.
 - A list column hidden with `Visible(false)` disappears from the page (list, Excel export, *Customize*), but extensions
   merged after it can still use it as an anchor.
 - `DF0027`: a `Move` that does not say where, that moves the same element twice, next to or into itself, or a field
-  between a group and the list's columns. `DF0028`: `ReadOnly`, `Importance`, `Width` or `Help` on something that is not
+  between a group and the list's columns. `DF0028`: `ReadOnly`, `Importance`, `Width`, `Help` or `ToolTip` on something that is not
   a field. A place that does not fit is `DF0024`, as when adding.

@@ -18,6 +18,7 @@ public static class DotFoundryUiServiceCollectionExtensions
         services.AddBlazorBlueprintComponents();
         // URL navigation between pages and each list's state: one per circuit (scoped in Blazor Server).
         services.AddScoped<PageNavigation>();
+        services.AddScoped<PageRefresh>();
         services.AddScoped<ActionOutcomes>();
         services.AddScoped<ListStates>();
         services.AddScoped<DrillDowns>();

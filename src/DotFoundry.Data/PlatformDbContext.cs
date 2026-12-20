@@ -80,6 +80,16 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
     /// <summary>The tables every read locks until the next commit (<see cref="IDataContext.LockTable{TEntity}"/>).</summary>
     internal HashSet<Type> LockedTables { get; } = [];
 
+    /// <summary>How many protected blocks (<see cref="IDataContext.TryRunAsync"/>) are running; no commits are allowed then.</summary>
+    public int ProtectedDepth { get; internal set; }
+
+    /// <summary>
+    /// Turns an unexpected exception from protected work into the error <see cref="IDataContext.TryRunAsync"/> returns
+    /// (logging it with an id), and says which failures are transient and must propagate; set by the environment factory.
+    /// Without it, only business errors are returned and the rest get a generic text.
+    /// </summary>
+    public IProtectedErrors? ProtectedErrors { get; set; }
+
     private DataContext? _data;
 
     /// <summary>The data access extension code receives on this context (one per context).</summary>
@@ -122,6 +132,15 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
 
     private bool TracksTransactions() =>
         this.GetService<IDbContextOptions>().FindExtension<Microsoft.EntityFrameworkCore.Infrastructure.CoreOptionsExtension>()?.Interceptors?.Contains(ChangeLogTransactionInterceptor.Instance) == true;
+
+    /// <summary>How many <see cref="OnCommitted"/> callbacks are waiting.</summary>
+    internal int AfterCommitCount => _afterCommit?.Count ?? 0;
+
+    /// <summary>Drops the <see cref="OnCommitted"/> callbacks added after the first <paramref name="count"/> (undone protected work).</summary>
+    internal void TruncateAfterCommit(int count)
+    {
+        if (_afterCommit is { } actions && actions.Count > count) actions.RemoveRange(count, actions.Count - count);
+    }
 
     /// <summary>Takes the pending <see cref="OnCommitted"/> callbacks to run them (committed) or drop them (rolled back).</summary>
     internal List<Action>? TakeAfterCommit()

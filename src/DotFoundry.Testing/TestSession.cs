@@ -25,6 +25,8 @@ public sealed class TestSession : IAsyncDisposable
 {
     private readonly AsyncServiceScope _scope;
 
+    private readonly List<DotFoundry.Notifications.PageNotification> _notifications = [];
+
     internal TestSession(DotFoundryTestEnvironment environment, AsyncServiceScope scope, TestIdentity identity, string company)
     {
         Environment = environment;
@@ -32,6 +34,14 @@ public sealed class TestSession : IAsyncDisposable
         User = identity.User;
         Permissions = identity.Permissions;
         Company = company;
+        // Page notices need no user in front: the session keeps them as the page would show them.
+        var presenter = Services.GetRequiredService<DotFoundry.Runtime.Dialogs.DialogPresenter>();
+        presenter.Notified += notification =>
+        {
+            if (notification.Id is { } id) _notifications.RemoveAll(n => n.Id == id);
+            _notifications.Add(notification);
+        };
+        presenter.Recalled += id => _notifications.RemoveAll(n => n.Id == id);
     }
 
     public DotFoundryTestEnvironment Environment { get; }
@@ -140,8 +150,11 @@ public sealed class TestSession : IAsyncDisposable
 
     /// <summary>
     /// Answers to the code's questions, in order: <c>true</c>/<c>false</c> for <c>ConfirmAsync</c>; for a menu, the
-    /// position, the option text, an enum value or null (cancel). With answers, the session has a user in front of it
-    /// (<c>GuiAllowed</c>); without them, asking throws <c>DF0204</c> as in the API.
+    /// position, the option text, an enum value or null (cancel); for <c>LookupAsync</c>/<c>LookupManyAsync</c>, the
+    /// row the user picks, a <c>List</c> of rows (an array would count as one answer per row) or null (cancel); for
+    /// <c>RunModalAsync</c>, <c>true</c> (OK) or <c>false</c>
+    /// (cancel). With answers, the session has a user in front of it (<c>GuiAllowed</c>); without them, asking throws
+    /// <c>DF0204</c> as in the API.
     /// </summary>
     public TestDialogs Answer(params object?[] answers)
     {
@@ -156,6 +169,42 @@ public sealed class TestSession : IAsyncDisposable
 
     /// <summary>The questions the code asked (empty if the test gave no answers).</summary>
     public IReadOnlyList<string> Asked => _dialogs?.Asked ?? [];
+
+    // ---- Notifications ----
+
+    /// <summary>
+    /// The page notices the code sent (<c>context.Notify</c>, <c>Dialog.Notify</c>) as the page would show them: a notice
+    /// with the same id replaces the earlier one and <c>Recall</c> removes it. Unlike questions, they need no answers.
+    /// </summary>
+    public IReadOnlyList<DotFoundry.Notifications.PageNotification> Notifications => _notifications;
+
+    /// <summary>Forgets the page notices sent so far, as when the user closes them.</summary>
+    public void ClearNotifications() => _notifications.Clear();
+
+    /// <summary>
+    /// Presses the button <paramref name="caption"/> of a page notice that runs a handler
+    /// (<c>NotificationAction.Run</c>): in its own transaction, with the session's permissions. Buttons that only open a
+    /// record or a page throw <c>DF0306</c>: check their target on <see cref="Notifications"/> instead.
+    /// </summary>
+    public async Task RunNotificationActionAsync(DotFoundry.Notifications.PageNotification notification, string caption, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var action = notification.Actions.FirstOrDefault(a => a.Caption == caption)
+            ?? throw new DotFoundryTestException(DotFoundryTestErrors.ActionUnavailable, $"The notice '{notification.Message}' has no button '{caption}': it has {string.Join(", ", notification.Actions.Select(a => $"'{a.Caption}'"))}.");
+        if (action is not DotFoundry.Notifications.RunNotificationAction run)
+            throw new DotFoundryTestException(DotFoundryTestErrors.ActionUnavailable, $"'{caption}' opens a record or a page; only buttons that run a handler can be pressed in a test.");
+        await Services.GetRequiredService<DotFoundry.Runtime.Notifications.NotificationActionRunner>().RunAsync(notification, run, cancellationToken);
+    }
+
+    /// <summary>
+    /// The inbox of the user with code <paramref name="userCode"/> (<c>INotifications.SendAsync</c>), newest first: what
+    /// was committed for them, read or not.
+    /// </summary>
+    public async Task<IReadOnlyList<TestInboxMessage>> InboxAsync(string userCode, CancellationToken cancellationToken = default)
+    {
+        var rows = await Services.GetRequiredService<DotFoundry.Runtime.Notifications.NotificationInbox>().LatestAsync(userCode, int.MaxValue, cancellationToken);
+        return [.. rows.Select(r => new TestInboxMessage(r.EntryNo, r.Message, r.Detail, r.Company, r.SourceRecord, r.Page, r.SentBy, r.ReadAt is not null))];
+    }
 
     // ---- Pages ----
 
@@ -238,3 +287,9 @@ public sealed class TestSession : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _scope.DisposeAsync();
 }
+
+/// <summary>
+/// A message in a user's inbox, as <see cref="TestSession.InboxAsync"/> reads it: its text, the company it was sent from,
+/// the record and page it opens, who sent it and whether it was read.
+/// </summary>
+public sealed record TestInboxMessage(int EntryNo, string Message, string? Detail, string? Company, Guid? Record, string? Page, string? SentBy, bool Read);

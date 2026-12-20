@@ -1,7 +1,7 @@
 namespace DotFoundry.Testing;
 
 /// <summary>
-/// The test kit's error codes (<c>DF0300</c>–<c>DF0309</c>). They are not model errors: they say the test asks for
+/// The test kit's error codes (<c>DF0300</c>–<c>DF0309</c>, and <c>DF0562</c>). They are not model errors: they say the test asks for
 /// something the page or the environment does not allow, and what to fix. Catalog in <c>docs/errors.md</c>.
 /// </summary>
 public static class DotFoundryTestErrors
@@ -41,10 +41,13 @@ public static class DotFoundryTestErrors
 
     /// <summary>The row does not exist or the page's filters hide it.</summary>
     public const string RecordNotFound = "DF0309";
+
+    /// <summary>An action run with <c>InvokeFailingAsync</c> succeeded (the range of collected errors, <c>DF0560</c>–<c>DF0569</c>).</summary>
+    public const string ActionDidNotFail = "DF0562";
 }
 
 /// <summary>
-/// A test error with its <c>DF03xx</c> code (<see cref="DotFoundryTestErrors"/>); the message says what to fix.
+/// A test error with its <c>DF</c> code (<see cref="DotFoundryTestErrors"/>); the message says what to fix.
 /// </summary>
 public sealed class DotFoundryTestException(string code, string message) : Exception($"{code}: {message}")
 {

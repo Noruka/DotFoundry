@@ -174,3 +174,28 @@ Cada campo se pinta con el componente de Blazor Blueprint que toca por su tipo, 
 barras…), con opciones como `.Range(...)`, `.Mask(...)`, `.Help(...)`, `.Importance(...)` o `.Style(...)`; la ficha coloca
 sus grupos como tarjetas, FastTabs plegables o pestañas (`card.Layout(CardLayout.FastTabs)`). El inventario completo, con lo
 que se deja fuera y por qué, está en [`docs/es/components.md`](../components.md).
+
+## Ayuda emergente de los campos y texto de la página
+
+```csharp
+[Page(AboutText = "A project with its plan, tasks and time. Hours logged on its tasks count against the budget.")]
+public class ProjectCard : CardPage<Project>
+{
+    protected override void Build(CardBuilder<Project> card) => card.Group("General", g =>
+    {
+        g.Field(p => p.Code);
+        g.Field(p => p.Manager).ToolTip("Who answers for this project's dates and budget.");
+    });
+}
+```
+
+- La ayuda emergente de un campo viene de su tabla (`[ToolTip("…")]`, [Campos](fields.md#declarar-un-campo));
+  `.ToolTip("…")` en un campo de ficha o una columna de lista da a esta página su propio texto. Una extensión de página la
+  cambia con `Modify(nombre, m => m.ToolTip("…"))` o en los campos que añade
+  ([Extender otras extensiones](table-page-extensions.md)).
+- En una ficha, el caption de un campo con ayuda emergente sale subrayado con puntos y el texto aparece al dejar el
+  puntero encima; en una lista es la cabecera de la columna. Una columna sin ayuda emergente enseña ahí su `.Help(…)`,
+  porque una lista no tiene sitio para la ayuda bajo cada celda.
+- `[Page(AboutText = "…")]` es una explicación corta de la página: la enseña un botón de información junto al título.
+- Las dos son claves de traducción, como los captions. En una página API, la ayuda emergente de los campos y el texto de
+  la página son las descripciones (`Core.Description`) de sus propiedades y de su tipo de entidad en `$metadata`.

@@ -61,6 +61,8 @@ On the card, the *Recurrence* group:
 - **Maximum Attempts** (1 by default: no retries) and **Rerun Delay (sec.)**: a failed attempt goes back to the queue
   after that many seconds while attempts remain; the last one leaves the entry in *Error* with the message in *Last Error*.
   A recurring entry that finishes successfully resets its attempts and is scheduled for the next time.
+  A job that processes many records should not fail as a whole because of one: it runs each record with `TryRunAsync`
+  and notes the ones that fail ([Batch jobs](sdk/protected-work-errors.md#batch-jobs)).
 - **Transient failures**: a run that fails on a lock held by another session, a deadlock or a serialization failure, and
   had not committed anything, runs again from the start after 1 second and then after 5 (`TransientRetries`, 2). These
   repeats happen inside the same attempt: they do not use one of the entry's attempts, and the log shows a single line.

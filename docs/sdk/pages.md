@@ -173,3 +173,27 @@ Each field is rendered with the Blazor Blueprint component that matches its type
 barcode…), with options such as `.Range(...)`, `.Mask(...)`, `.Help(...)`, `.Importance(...)` or `.Style(...)`; the card lays out
 its groups as cards, collapsible FastTabs or tabs (`card.Layout(CardLayout.FastTabs)`). The full inventory, with what
 is left out and why, is in [`docs/components.md`](../components.md).
+
+## Field tooltips and page about text
+
+```csharp
+[Page(AboutText = "A project with its plan, tasks and time. Hours logged on its tasks count against the budget.")]
+public class ProjectCard : CardPage<Project>
+{
+    protected override void Build(CardBuilder<Project> card) => card.Group("General", g =>
+    {
+        g.Field(p => p.Code);
+        g.Field(p => p.Manager).ToolTip("Who answers for this project's dates and budget.");
+    });
+}
+```
+
+- A field's tooltip comes from its table (`[ToolTip("…")]`, [Fields](fields.md#declare-a-field)); `.ToolTip("…")` on a
+  card field or a list column gives this page its own text. A page extension changes it with
+  `Modify(name, m => m.ToolTip("…"))` or on the fields it adds ([Extending other extensions](table-page-extensions.md)).
+- On a card the caption of a field with a tooltip is underlined with dots and the text appears when the pointer rests on
+  it; in a list it is the column header. A list column without a tooltip shows its `.Help(…)` there, since a list has no
+  room for help under each cell.
+- `[Page(AboutText = "…")]` is a short explanation of the page: an information button next to the title shows it.
+- Both are translation keys, like captions. On an API page the field tooltips and the page's about text are the
+  descriptions (`Core.Description`) of its properties and entity type in `$metadata`.

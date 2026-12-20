@@ -1,7 +1,8 @@
 // Worksheets on the Projects 1.2 time journal (run install-samples.mjs first): with no batch in the URL it opens the
 // user's last batch or the first one (DEFAULT, created by the journal if none exists); always in edit mode, "New" adds a
 // line at the end with today's date and the batch, inserted when leaving it; the total hours sum the batch; "Post"
-// first writes the current line, creates one timesheet entry per line and empties the batch; picking another batch
+// first writes the current line, creates one timesheet entry per line and empties the batch; with wrong lines it posts
+// nothing and lists every error in a side sheet, whose "Delete line" fix deletes that line and reloads the journal; picking another batch
 // changes the URL and is remembered. Screenshots worksheet-*.png. Creates batch WALK and "Journal walk…" entries and
 // deletes them. Fails on console or network errors.
 import { chromium } from 'playwright';
@@ -91,6 +92,37 @@ await step('Post writes the pending line, posts the batch and empties it', async
   expect(psql(`select count(*) from northwind_projects.time_entry where description like 'Journal walk%'`) === '2', 'no time entries');
   expect(lines() === 0, 'the batch was not emptied');
   await shot('worksheet-posted');
+});
+
+await step('Post with wrong lines posts nothing and lists every error with its fix', async () => {
+  const sys = `gen_random_uuid(), now(), '00000000-0000-0000-0000-00000000dead', now(), '00000000-0000-0000-0000-00000000dead'`;
+  psql(`insert into northwind_projects.time_journal_line (company_name, batch_name, line_no, date, project_code, hours, description, billable, system_id, system_created_at, system_created_by, system_modified_at, system_modified_by) values
+    ('Main', 'DEFAULT', 9001, current_date, 'WEB-2026', 1, 'Journal walk good', true, ${sys}),
+    ('Main', 'DEFAULT', 9002, current_date, 'WEB-2026', 0, 'Journal walk bad one', true, ${sys}),
+    ('Main', 'DEFAULT', 9003, current_date, 'WEB-2026', 0, 'Journal walk bad two', true, ${sys})`);
+  await page.reload();
+  await until(async () => (await rows().count()) === 3);
+  await page.locator('[data-page-action="Post"]').first().click();
+  const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+  await confirm.getByRole('button', { name: 'Post' }).click();
+  const sheet = page.locator('[data-errors-sheet]');
+  await sheet.waitFor();
+  expect(await sheet.locator('[data-error]').count() === 2, 'the sheet does not list the two wrong lines');
+  expect((await sheet.innerText()).includes('Line 9002 has no hours.'), 'the first error is missing');
+  expect((await sheet.innerText()).includes('Hours'), 'the error does not name its field');
+  expect(lines() === 3, 'something was posted or deleted');
+  expect(psql(`select count(*) from northwind_projects.time_entry where description like 'Journal walk%'`) === '2', 'a time entry was created');
+  await shot('worksheet-errors');
+  const fix = sheet.locator('[data-error="0"] [data-error-action="Delete line"]');
+  await fix.click();
+  await until(() => lines() === 2);
+  await until(() => fix.isDisabled());
+  expect(psql(`select count(*) from northwind_projects.time_journal_line where line_no = 9002`) === '0', 'the fix deleted another line');
+  await until(async () => (await rows().count()) === 2);
+  await shot('worksheet-error-fixed');
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'detached' });
+  psql(`delete from northwind_projects.time_journal_line where line_no = 9003`);
 });
 
 await step('choosing another batch changes the address and is remembered', async () => {

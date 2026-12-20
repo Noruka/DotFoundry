@@ -150,11 +150,28 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         writer.WriteString("code", error.Code);
         writer.WriteString("message", error.Message);
         if (error.Target is not null) writer.WriteString("target", error.Target);
+        // Collected errors: one entry each, with the field it is about as the target.
+        if (error.Details is { Count: > 1 } details)
+        {
+            writer.WriteStartArray("details");
+            foreach (var detail in details)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("code", detail.Field is null ? "BadRequest" : "ValidationFailed");
+                writer.WriteString("message", detail.Message);
+                if (detail.Field is not null) writer.WriteString("target", detail.Field);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+        }
         writer.WriteEndObject();
         writer.WriteEndObject();
     }
 
-    private sealed record ApiError(int Status, string Code, string Message, string? Target = null);
+    private sealed record ApiError(int Status, string Code, string Message, string? Target = null)
+    {
+        public IReadOnlyList<UserError>? Details { get; init; }
+    }
 
     internal sealed class ApiStatusException(int status, string code, string message) : Exception(message)
     {
@@ -179,6 +196,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         ConcurrentChangeException concurrent => new(StatusCodes.Status412PreconditionFailed, "PreconditionFailed", concurrent.Message),
         UnexpectedErrorException unexpected => new(StatusCodes.Status500InternalServerError, "InternalError", unexpected.Message),
         FieldValidationException field => new(StatusCodes.Status400BadRequest, "ValidationFailed", field.Message, field.FieldName),
+        CollectedErrorsException collected => new(StatusCodes.Status400BadRequest, "ValidationFailed", collected.Message) { Details = collected.Errors },
         PlatformException platform => new(StatusCodes.Status400BadRequest, "BadRequest", platform.Message),
         DbUpdateConcurrencyException => new(StatusCodes.Status412PreconditionFailed, "PreconditionFailed", "The record was changed by someone else; read it again and retry with its new @odata.etag."),
         JsonException json => new(StatusCodes.Status400BadRequest, "BadRequest", "The body is not valid JSON: " + json.Message),

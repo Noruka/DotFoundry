@@ -28,7 +28,7 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
 
     /// <summary>
     /// The LOGIN lines (<see cref="SecurityDefaults.LoginPermissionSet"/>): the "My settings" page and the tables it
-    /// uses (profiles included), "My passkeys", and the report inbox. They are rewritten on every startup, so they follow the platform version.
+    /// uses (profiles and hidden notifications included), "My passkeys", and the report inbox. They are rewritten on every startup, so they follow the platform version.
     /// </summary>
     public static IReadOnlyList<PermissionEntryInput> LoginEntries { get; } =
     [
@@ -45,6 +45,9 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         // status.
         new(PermissionObjectType.Page, typeof(DotFoundry.Runtime.Reports.ReportInboxList).FullName!, false, false, false, false, true),
         new(PermissionObjectType.Table, "dotfoundry.report_inbox_entry", true, false, false, true, false),
+        // The notices each user chose not to see again, listed (and shown again) in "My settings"; the shell writes them.
+        new(PermissionObjectType.Page, typeof(DotFoundry.Runtime.Notifications.HiddenNotificationPart).FullName!, false, false, false, false, true),
+        new(PermissionObjectType.Table, "dotfoundry.hidden_notification", true, false, false, true, false),
     ];
 
     private static async Task EnsureLoginSetAsync(SecurityDbContext db, CancellationToken cancellationToken)

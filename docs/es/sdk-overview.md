@@ -18,6 +18,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 | --- | --- | --- |
 | Proyecto de extensión | [Crear una extensión](sdk/create-extension.md) | Proyecto, asistente, estructura, dependencias y versiones |
 |  | [Instalar y actualizar](sdk/install-upgrade.md) | Subida, validación, instalación, desinstalación; código de instalación y actualización |
+|  | [Cambios incompatibles entre versiones](sdk/breaking-changes.md) | `check` contra la última versión publicada, qué rompe, versiones, quitar una tabla o un campo |
 | Datos | [Tablas](sdk/tables.md) | `TableEntity`, opciones de `[Table]`, claves, tablas de configuración, series numéricas, autoincremento |
 |  | [Campos y validación](sdk/fields.md) | Tipos de campo, nombres, reglas (`[MaxLength]`, `[NotBlank]`…), `TestField`, campos de usuario |
 |  | [Enumerados extensibles](sdk/enums.md) | `ExtensibleEnum<T>`, valores que añaden otras extensiones, comportamiento por valor |
@@ -38,7 +39,9 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Diagramas, calendario, kanban y Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |
 |  | [Páginas públicas e incrustadas](sdk/public-embedded-pages.md) | Páginas sin sesión; páginas dentro de otra aplicación |
 |  | [Iconos, categorías de uso y personalización](sdk/icons-personalization.md) | `Icon.X`, iconos propios, categorías de uso, personalización, favoritos |
-| Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent` |
+| Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent`, suscriptores aislados |
+|  | [Errores y trabajo protegido](sdk/protected-work-errors.md) | `UserError` con registro, campo y arreglos, recoger errores, `TryRunAsync`, `NoCommit` |
+|  | [Notificaciones](sdk/notifications.md) | Avisos de página con botones (`Notify`, `INotificationHandler`), mensajes a la bandeja de un usuario (`INotifications`) |
 |  | [Extender otras extensiones](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anclas |
 |  | [Páginas API](sdk/api-pages.md) | `ApiPage<T>`: publicar una tabla por OData v4 |
 |  | [Servicios y trabajos en segundo plano](sdk/services-jobs.md) | `IExtensionStartup`, servicios inyectados, `[Job]` e `IJob` |
@@ -88,7 +91,8 @@ Otras guías para quien escribe extensiones: [Controles y disposiciones](compone
 | `DotFoundry.Reports` | Informes con un dataset y diseños PDF y Excel |
 | `DotFoundry.Jobs` | Jobs en segundo plano y la cola de trabajos |
 | `DotFoundry.Security` | Conjuntos de permisos, permisos indirectos, comprobación de permisos y el directorio de usuarios |
-| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código |
+| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código, búsquedas y fichas modales, avisos de página |
+| `DotFoundry.Notifications` | Avisos de página con botones y mensajes a la bandeja de un usuario |
 | `DotFoundry.Email` | Correo saliente por los buzones del entorno |
 | `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
 | `DotFoundry.Http` | HTTP saliente a cualquier host público |
@@ -209,6 +213,8 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
   operadores asíncronos vienen de `DotFoundry.Linq`.
 - Las consultas ven los cambios aún sin guardar. Los bloqueos (`LockTable`, `QueryLocking`) y confirmar a mitad están en
   [Bloqueos y confirmar a mitad](sdk/data-access.md#bloqueos-y-confirmar-a-mitad).
+- El trabajo que puede fallar sin hacer fallar a quien lo llama se ejecuta con `TryRunAsync`, y una acción puede informar
+  de todos los errores a la vez con botones para arreglarlos ([Errores y trabajo protegido](sdk/protected-work-errors.md)).
 - Las lecturas y escrituras se comprueban contra los permisos del usuario que actúa.
 - El modelo del entorno (sus tablas, campos, páginas, acciones, enumerados, informes, consultas, conjuntos de permisos y
   extensiones) se lee igual, desde las tablas de metadatos de `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`.
@@ -271,7 +277,8 @@ public void Retire(IQueryable<Equipment> selected)
 
 - Un método `[PageAction]` se ejecuta en su propia transacción y recibe lo que declara: la fila, la selección, un
   `ActionContext<T>`, `IDataContext` o cualquier servicio.
-- `ActionContext` muestra mensajes, hace preguntas (`ConfirmAsync`, `StrMenuAsync`), abre páginas (filtradas o nuevas),
+- `ActionContext` muestra mensajes, hace preguntas (`ConfirmAsync`, `StrMenuAsync`), deja elegir filas o revisar un
+  registro (`LookupAsync`, `RunModalAsync`), abre páginas (filtradas o nuevas),
   descarga archivos y abre enlaces. Las acciones pueden pedir datos en un diálogo
   ([Acciones en las páginas](sdk/actions.md),
   [Acciones que piden datos](sdk/actions.md#acciones-que-piden-datos)).

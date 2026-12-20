@@ -202,7 +202,11 @@ public sealed record SubscriberMetadata(
     IReadOnlyList<SubscriberParameter> Parameters,
     Type? PageType = null,
     string? ActionName = null,
-    Events.ActionEvent? ActionEvent = null);
+    Events.ActionEvent? ActionEvent = null)
+{
+    /// <summary>Whether it runs protected (<see cref="Events.EventSubscriberAttribute.Isolated"/>).</summary>
+    public bool Isolated { get; init; }
+}
 
 /// <summary>What each subscriber parameter receives.</summary>
 public enum SubscriberParameter
@@ -496,6 +500,12 @@ public sealed record FieldMetadata(
 
     /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
+
+    /// <summary>The field's tooltip (<c>[ToolTip]</c>) in the user's language, or null; <see cref="SourceToolTip"/> is the one in code.</summary>
+    public string? ToolTip => SourceToolTip is { } text ? Translations.Of(Property.DeclaringType?.Assembly, text) : null;
+
+    /// <summary>The <c>[ToolTip]</c> text in code, in English (the translation key), or null.</summary>
+    public string? SourceToolTip { get; init; }
 
     /// <summary>
     /// The simple relation to another table (a single one, without <c>When</c>), or null. Set by the compiler once all tables
@@ -882,6 +892,12 @@ public sealed record PageMetadata(
 
     /// <summary>The caption in code, in English: the key for translations and addresses.</summary>
     public string SourceCaption => _caption;
+
+    /// <summary>What the page is for (<see cref="PageAttribute.AboutText"/>) in the user's language, or null.</summary>
+    public string? AboutText => SourceAboutText is { } text ? Translations.Of(ClrType.Assembly, text) : null;
+
+    /// <summary>The <see cref="PageAttribute.AboutText"/> in code, in English (the translation key), or null.</summary>
+    public string? SourceAboutText { get; init; }
 
     /// <summary>The extension's own search group (<see cref="PageAttribute.CategoryType"/>), or null.</summary>
     public UsageCategoryMetadata? CustomCategory { get; init; }

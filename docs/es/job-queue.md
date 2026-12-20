@@ -61,6 +61,8 @@ En la ficha, el grupo *Recurrence*:
 - **Maximum Attempts** (1 por defecto: sin reintentos) y **Rerun Delay (sec.)**: un intento fallido vuelve a la cola
   pasados esos segundos mientras queden intentos; el último deja la entrada en *Error* con el mensaje en *Last Error*. Una
   recurrente que acaba bien pone a cero los intentos y se programa para la siguiente vez.
+  Un job que procesa muchos registros no debería fallar entero por uno: ejecuta cada registro con `TryRunAsync` y apunta
+  los que fallan ([Trabajos por lotes](sdk/protected-work-errors.md#trabajos-por-lotes)).
 - **Fallos transitorios**: una ejecución que falla por un bloqueo de otra sesión, un interbloqueo o un fallo de
   serialización, y que no había confirmado nada, se repite desde el principio pasado 1 segundo y después pasados 5
   (`TransientRetries`, 2). Estas repeticiones ocurren dentro del mismo intento: no gastan intentos de la entrada y el

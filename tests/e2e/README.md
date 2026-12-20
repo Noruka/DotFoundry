@@ -264,7 +264,19 @@ console error or 4xx/5xx response.
 - `worksheet.mjs` (with Projects 1.2): journals. Without a batch in the URL it opens the user's last batch or the first
   one (DEFAULT, created if none exists); "New" adds a line at the end with today's date, inserted on leave; the total
   sums the batch; "Post" first writes the current line, creates one timesheet entry per line and empties the batch;
-  picking another batch changes the URL and is remembered (creates the WALK batch and its entries and deletes them).
+  with lines without hours it posts nothing and lists every error in a side sheet, whose "Delete line" fix deletes that
+  line and reloads the journal; picking another batch changes the URL and is remembered (creates the WALK batch and its entries and deletes them).
+- `lookups.mjs` (with Projects 1.2): field help, lookups and modal cards. The project card's info button next to the
+  title shows its about text and the *Project Manager* caption shows the field tooltip; the project list shows the
+  *Budget (h)* tooltip on its column header; "Copy tasks from…" opens the project list in a dialog without the current
+  project and picking *Website relaunch* copies its tasks; "Project details" on a task card opens its project on a card
+  in a dialog, where Cancel discards a change and OK saves it (creates project LKW-DST and deletes it).
+- `notifications.mjs` (with Projects and Helpdesk): page notices and the inbox. On a task card, an estimate that takes
+  the project over its budget shows a notice that updates as the estimate changes; "Raise the budget" writes the typed
+  estimate and raises the budget; "Don't show again" hides the notice, "My settings" lists it and "Show again" brings it
+  back. The bell counts the unread inbox messages (inserted for ADMIN, one from another company), "Open" opens the
+  record and marks it read and "Mark all as read" empties the count (creates project NTW-BUD and inbox rows and deletes
+  them).
 
 Most scripts save screenshots named after the script (`<script>-*.png`).
 

@@ -40,7 +40,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0025` | `InvalidElementSpan` | Un `Span` fuera de 1 a 12, o en un elemento que no está dentro de una fila | — |
 | `DF0026` | `InvalidFromPart` | `FromPart` a una subpágina que no existe, que no es un `ListPart` o que es la propia, o con un `Link` contra campos que no son de su tabla | — |
 | `DF0027` | `InvalidElementMove` | Un `Move` de una extensión de página que no dice dónde, que mueve dos veces el mismo elemento, junto a sí mismo o dentro de sí mismo, o un campo entre un grupo y las columnas de la lista | — |
-| `DF0028` | `InvalidElementModification` | Un `Modify` de una extensión de página que pone `ReadOnly`, `Importance`, `Width` o `Help` a algo que no es un campo ni una columna | — |
+| `DF0028` | `InvalidElementModification` | Un `Modify` de una extensión de página que pone `ReadOnly`, `Importance`, `Width`, `Help` o `ToolTip` a algo que no es un campo ni una columna | — |
 | `DF0030` | `RelationAcrossCompanies` | Una tabla compartida (`DataPerCompany = false`) se relaciona con la clave de negocio de una tabla por empresa; debe ir por `SystemId` (no aplica a las tablas virtuales) | — |
 | `DF0040` | `InvalidControl` | El control pedido con `Control(...)` no sirve para el tipo del campo | — |
 | `DF0041` | `InvalidControlOptions` | Opciones del control (`Range`, `Mask`, `Style`) incoherentes | — |
@@ -107,6 +107,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` con un `T` que no es `int`, `long`, `decimal`, `double` ni `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](sdk/public-embedded-pages.md#páginas-incrustadas) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` o `[Report<X>(nombre)]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso) | — |
+| `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` en un suscriptor de un evento "antes" (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) o de `OnAfterValidate`, donde lanzar una excepción es la forma de rechazar de un suscriptor; ver [Suscriptores aislados](sdk/events.md#suscriptores-aislados) | — |
 
 ## Tramos
 
@@ -167,9 +168,14 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0510`–`DF0519` | Almacenes de ficheros (2026-12-16): almacenes de extensiones, migraciones y lista blanca de red privada; ver abajo |
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
 | `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
-| `DF0540`–`DF0549` | Libre |
+| `DF0540`–`DF0549` | Libre (reservado para la validación por campo) |
 | `DF0550`–`DF0559` | Correo de la instancia, recuperación de la cuenta y llaves de acceso (2026-12-20): errores de ejecución, abajo; `DF0556`–`DF0559` libres |
-| `DF0560`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
+| `DF0570`–`DF0579` | Notificaciones (2026-12-20): avisos de página y notificaciones de usuario; ver abajo |
+| `DF0580`–`DF0589` | Ayuda de campos y búsquedas (2026-12-20): el analizador de ayuda emergente y las búsquedas y fichas modales desde código; ver abajo |
+| `DF0590`–`DF0599` | Cambios incompatibles (2026-12-20): comparar una extensión con su versión anterior; ver abajo; `DF0598`–`DF0599` libres |
+| `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
+| `DF0610`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -185,7 +191,7 @@ falta. Las constantes están en `src/DotFoundry.Testing/DotFoundryTestException.
 | `DF0303` | `PageUnknown` | La página no está en el modelo, no es del tipo que se pide (una lista abierta como ficha) o la acción no pidió abrir esa página |
 | `DF0304` | `FieldNotOnPage` | El campo no está en la página o está oculto para la fila (su `Visible` o el de su grupo) |
 | `DF0305` | `FieldNotEditable` | El campo no se puede editar en la página: `ReadOnly`, calculado, variable, autoincremental, clave de una fila ya insertada o su regla `Editable` sobre la fila guardada |
-| `DF0306` | `ActionUnavailable` | La página no tiene esa acción, o está oculta o deshabilitada para la fila o la selección |
+| `DF0306` | `ActionUnavailable` | La página no tiene esa acción, o está oculta o deshabilitada para la fila o la selección; o un aviso no tiene un botón con ese texto, o el botón no ejecuta código |
 | `DF0307` | `ActionDenied` | Quien actúa en la sesión no puede ejecutar la página o la acción, o no puede insertar o modificar la fila |
 | `DF0308` | `ActionOptionsMissing` | La acción pide opciones (su diálogo) y la prueba no las rellenó |
 | `DF0309` | `RecordNotFound` | La fila no existe para la sesión (otra empresa, filtrada) o ninguna fila de la lista cumple la condición de `Select` |
@@ -245,7 +251,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0342` | `InvalidVersion` | La versión de la extensión o la de `--dotfoundry-version` no es `mayor.menor.revisión` (con un cuarto número opcional) |
 | `DF0343` | `OutputNotEmpty` | La carpeta de destino ya existe y tiene algo dentro |
 | `DF0344` | `TemplateFailed` | La plantilla no está junto a la herramienta, no se pudo ejecutar `dotnet` o `dotnet new` falló (el mensaje lleva su salida) |
-| `DF0345` | `InvalidSource` | El origen de paquetes no es una dirección http(s) ni una carpeta que exista |
+| `DF0345` | `InvalidSource` | El origen de paquetes (`new --source`, `check --source`) no es una dirección http(s) ni una carpeta que exista |
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no encuentra el proyecto de la extensión (ninguno o varios), la compilación falla, o el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
@@ -589,6 +595,71 @@ y [la cola de trabajos](job-queue.md#intentos-tiempo-máximo-y-categorías).
 | `DF0532` | `IdempotencyMismatch` | Una `Idempotency-Key` enviada otra vez con otro método, dirección o cuerpo (422) |
 | `DF0533` | `IdempotencyTooLarge` | Una `Idempotency-Key` repetida cuya primera respuesta pasaba de 1 MB y no se guardó (409): la petición se hizo; el resultado se lee con `GET` |
 | `DF0534` | `IdempotencyInvalid` | Una `Idempotency-Key` vacía, de más de 255 caracteres o que no es ASCII imprimible (400) |
+
+## Ejecución protegida (`DF0600`–`DF0609`)
+
+`DF0600` sale del compilador (catálogo de arriba). Códigos de ejecución (`ProtectedExecutionErrors`, `src/DotFoundry.Data`).
+Ver [Errores y trabajo protegido](sdk/protected-work-errors.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0601` | `CommitInProtectedWork` | `CommitAsync` dentro de un trabajo protegido (`TryRunAsync` o un suscriptor aislado): el bloque ya no se podría deshacer si fallara |
+| `DF0602` | `CommitNotAllowed` | `CommitAsync` dentro de una acción con `NoCommit = true`, de sus suscriptores o de lo que llamen |
+| `DF0603` | `IsolatedSubscriberFailed` | En el log del servidor, como aviso: un suscriptor aislado falló y lo que hizo se deshizo; el guardado o la acción siguió. La entrada dice el suscriptor, su extensión y el error |
+
+## Errores recogidos (`DF0560`–`DF0569`)
+
+`DF0560` y `DF0561` están en `UserErrorCodes` (`DotFoundry.Sdk`), `DF0562` en `DotFoundryTestErrors`
+(`DotFoundry.Testing`). Ver [Errores y trabajo protegido](sdk/protected-work-errors.md#recoger-los-errores-en-lugar-de-parar).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0560` | `Collected` | Una ejecución que recoge errores terminó con más de uno: no se guardó nada; el mensaje dice cuántos son y cita el primero, y el panel lateral (o los `details` de la API) los lista todos |
+| `DF0561` | `ActionUnavailable` | El botón de un error ya no se puede ejecutar: la extensión del arreglo no está instalada o se actualizó desde el error, o la página que abre no está instalada |
+| `DF0562` | `ActionDidNotFail` | Kit de pruebas: `InvokeFailingAsync` ejecutó una acción que funcionó |
+
+## Notificaciones (`DF0570`–`DF0579`)
+
+Códigos en tiempo de ejecución en `NotificationErrors` (`DotFoundry.Sdk`), lanzados como `PlatformException`. Ver
+[Notificaciones](sdk/notifications.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0570` | `ActionUnavailable` | El botón de un aviso ya no se puede ejecutar: la extensión del manejador o la página que abre no está instalada |
+| `DF0571` | `UnknownUser` | `INotifications.SendAsync` a un código de usuario que no existe |
+| `DF0572` | `TooLong` | Una notificación de usuario con un mensaje de más de 500 caracteres o un detalle de más de 2.000 |
+| `DF0573` | `InvalidPage` | Una notificación de usuario que abre una página que no está instalada, una ficha sin un registro guardado o una lista con un filtro sobre un campo que su tabla no tiene |
+
+## Ayuda de campos y búsquedas (`DF0580`–`DF0589`)
+
+`DF0580` sale solo del analizador (`MetadataErrorCodes.MissingToolTip`); `DF0581`–`DF0584` están en `DialogErrors`
+(`DotFoundry.Sdk`) y los lanza como `PlatformException` una búsqueda o una ficha modal. Ver
+[Elegir filas y abrir una ficha desde código](dialogs-triggers.md#elegir-filas-y-abrir-una-ficha-desde-código).
+
+| Código | Constante | Cuándo salta | Analizador |
+| --- | --- | --- | --- |
+| `DF0580` | `MissingToolTip` | Solo analizador, información: un campo de tabla sin `[ToolTip]`; nunca hace fallar una compilación | ✓ |
+| `DF0581` | `InvalidDialogPage` | `LookupAsync`, `LookupManyAsync` o `RunModalAsync` con una página que no está instalada en el entorno o no es de una tabla almacenada, o una tabla sin lista | — |
+| `DF0582` | `UnknownLookupField` | Un filtro de búsqueda nombra un campo que la tabla de la página no tiene | — |
+| `DF0583` | `UnsavedModalRecord` | `RunModalAsync` con un registro nuevo o con cambios sin guardar | — |
+| `DF0584` | `DialogPageDenied` | El usuario no tiene permiso para abrir la página de una búsqueda o de una ficha modal | — |
+
+## Cambios incompatibles (`DF0590`–`DF0599`)
+
+`CompatibilityErrors` (`src/DotFoundry.Metadata`). `dotnet dotfoundry check` los escribe como errores, o como avisos cuando
+sube la versión mayor; la validación de paquetes los lista como `WARN` al actualizar una versión instalada. Ver
+[Cambios incompatibles entre versiones](sdk/breaking-changes.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0590` | `DataChange` | Una tabla o un campo almacenado de la versión anterior desaparece, cambia de tipo (salvo un entero que crece), se acorta, deja de admitir ningún valor, pasa a obligatorio o a calculado; cambia la clave primaria o `DataPerCompany`; o pasa a `[Obsoleted(Removed)]` sin haber estado `Pending` en la versión anterior. Siempre es un error |
+| `DF0591` | `EnumValueRemoved` | Un valor de un enumerado propio de la extensión desaparece sin haber estado `[Obsoleted]`, o cambia su ordinal (siempre es un error) |
+| `DF0592` | `EventChanged` | Desaparece un evento de integración, o una de sus propiedades desaparece o cambia de tipo |
+| `DF0593` | `PageChanged` | Desaparece una página, o uno de sus elementos con nombre, campos de grupo, columnas o acciones |
+| `DF0594` | `ApiChanged` | Desaparece una página API, o una de sus propiedades o acciones; una propiedad cambia de tipo o pasa a solo lectura; se desactiva insertar, modificar o borrar |
+| `DF0595` | `PublicApiChanged` | Desaparece o cambia de firma un tipo o miembro público (protegido, si del tipo se puede derivar) |
+| `DF0596` | `VersionTooLow` | Hay cambios `DF0591`–`DF0595` y no sube la versión mayor (la menor antes de la 1.0) |
+| `DF0597` | `BaselineUnavailable` | `check` no puede leer el origen, descargar la versión anterior o compilarla con esta plataforma: un aviso, o un error con `--baseline` |
 
 ## Añadir un código
 

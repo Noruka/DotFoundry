@@ -38,6 +38,18 @@
                 {
                     <PageBookmark Page="Bookmark" />
                 }
+                @if (Bookmark?.AboutText is { } about)
+                {
+                    @* What the page is for ([Page(AboutText)]), on hover or focus of the icon. *@
+                    <BbTooltip>
+                        <BbTooltipTrigger AsChild="true">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@T("About this page")" data-action="about-page">
+                                <LucideIcon Name="info" Size="16" />
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent Class="max-w-sm" data-about-page="">@about</BbTooltipContent>
+                    </BbTooltip>
+                }
                 @Badges
             </div>
             @if (Description is not null)
@@ -62,7 +74,8 @@
     [Parameter] public IReadOnlyList<Crumb> Crumbs { get; set; } = [];
     [Parameter] public RenderFragment? Badges { get; set; }
     /// <summary>
-    /// The page that can be bookmarked as a favorite (the star next to the title) and is recorded as recent.
+    /// The page that can be bookmarked as a favorite (the star next to the title) and is recorded as recent; its
+    /// <see cref="PageMetadata.AboutText"/> opens from an icon next to the star.
     /// </summary>
     [Parameter] public PageMetadata? Bookmark { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }

@@ -107,7 +107,8 @@ COMPANY="$API/companies(01a28e5c-027a-7466-940e-0a557b235a4c)"
 **`$metadata`**: el CSDL (XML) con cada entidad, sus propiedades y tipos, los enumerados con sus miembros y las acciones
 enlazadas con sus parámetros. Las herramientas que hablan OData (Power BI, Power Automate, Excel, generadores de
 clientes OData) lo leen directamente; si escribes un cliente a mano, léelo una vez para saber los nombres de las
-propiedades.
+propiedades. Una propiedad cuyo campo tiene ayuda emergente, y una entidad cuya página tiene texto de la página, llevan
+ese texto como descripción (`Org.OData.Core.V1.Description`).
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" "$API/\$metadata"
@@ -583,6 +584,17 @@ Todos los errores salvo 401 y 429 tienen la forma de OData:
 
 `code` es estable y está pensado para tu código; `message` es para personas; `target`, cuando viene, es la propiedad o
 el parámetro culpable.
+
+Cuando la operación encontró varios errores antes de rendirse ([Errores y trabajo protegido](sdk/protected-work-errors.md#recoger-los-errores-en-lugar-de-parar)),
+la respuesta es un 400 `ValidationFailed` cuyo `message` dice cuántos hay y cita el primero, y `details` los lista todos,
+cada uno con su `code`, su `message` y, si es de una propiedad, su `target`. No se guardó nada:
+
+```json
+{ "error": { "code": "ValidationFailed", "message": "2 errors were found and nothing was saved. The first one: Line 10000 has no project. (DF0560)",
+  "details": [
+    { "code": "ValidationFailed", "message": "Line 10000 has no project.", "target": "ProjectCode" },
+    { "code": "ValidationFailed", "message": "Line 20000 has no hours.", "target": "Hours" } ] } }
+```
 
 | Estado | `code` | Cuándo | Qué hacer |
 | --- | --- | --- | --- |

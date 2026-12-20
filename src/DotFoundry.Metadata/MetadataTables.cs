@@ -135,7 +135,7 @@ public static class MetadataTables
     {
         static PermissionInformation Table(string set, TableMetadata table, TablePermission permission, bool indirect) => new()
         {
-            SetCode = set, ObjectKind = PermissionObjectKind.Table, ObjectName = NameOf(table), Indirect = indirect,
+            SetCode = set, ObjectKind = PermissionObjectKind.Table, ObjectName = NameOf(table), ObjectCaption = table.Caption, Indirect = indirect,
             Read = permission.HasFlag(TablePermission.Read), Insert = permission.HasFlag(TablePermission.Insert),
             Modify = permission.HasFlag(TablePermission.Modify), Delete = permission.HasFlag(TablePermission.Delete),
         };
@@ -145,9 +145,9 @@ public static class MetadataTables
             // A set may name the same object twice (two Table<T>() calls): its rights add up.
             rows.AddRange(set.Tables.GroupBy(t => t.Table).Select(g => Table(set.Code, g.Key, g.Aggregate(TablePermission.None, (all, t) => all | t.Permission), false)));
             rows.AddRange(set.Indirect.GroupBy(t => t.Table).Select(g => Table(set.Code, g.Key, g.Aggregate(TablePermission.None, (all, t) => all | t.Permission), true)));
-            rows.AddRange(set.Pages.Distinct().Select(p => new PermissionInformation { SetCode = set.Code, ObjectKind = PermissionObjectKind.Page, ObjectName = p.Name }));
+            rows.AddRange(set.Pages.Distinct().Select(p => new PermissionInformation { SetCode = set.Code, ObjectKind = PermissionObjectKind.Page, ObjectName = p.Name, ObjectCaption = p.Caption }));
             rows.AddRange(set.Reports.Distinct().Select(r => new PermissionInformation
-                { SetCode = set.Code, ObjectKind = PermissionObjectKind.Report, ObjectName = r.ClrType.FullName ?? r.ClrType.Name }));
+                { SetCode = set.Code, ObjectKind = PermissionObjectKind.Report, ObjectName = r.ClrType.FullName ?? r.ClrType.Name, ObjectCaption = r.Caption }));
         }
         return rows;
     }

@@ -38,7 +38,7 @@ await step('the Symbol packages page lists the installed packages and the platfo
 });
 await step('create a developer client and one whose role cannot open the page', async () => {
   developer = await createApiClient(page, base, `Symbols ${stamp}`, ['Administrator']);
-  await createPermissionSet(page, base, `SYM-${stamp}`.toUpperCase(), 'Acme read', [{ type: 'Table', object: 'acme_customers.customer', permissions: ['Read'] }]);
+  await createPermissionSet(page, base, `SYM-${stamp}`.toUpperCase(), 'Acme read', [{ type: 'Table', object: 'acme_customers.customer', caption: 'Customer', permissions: ['Read'] }]);
   await createRole(page, base, `No symbols ${stamp}`, [`SYM-${stamp}`.toUpperCase()]);
   outsider = await createApiClient(page, base, `Outsider ${stamp}`, [`No symbols ${stamp}`]);
 });

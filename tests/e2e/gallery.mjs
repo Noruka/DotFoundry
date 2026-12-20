@@ -10,6 +10,7 @@ import { copyFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const feedUrl = process.env.FEED_URL ?? 'http://localhost:8098/v3/index.json';
@@ -26,7 +27,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 const action = (name) => page.locator(`[data-page-action="${name}"]`).first();
 const row = (text) => page.locator('tbody tr').filter({ hasText: text }).first();
-const select = async (r) => { const box = r.getByRole('checkbox'); if ((await box.getAttribute('aria-checked')) !== 'true') await box.click(); };
+const select = (r) => selectRow(r);
 
 await signIn(page, base);
 

@@ -5,6 +5,7 @@
 // "production" environment.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -38,11 +39,8 @@ const list = base + '/customers';
 const tenantId = crypto.randomUUID();
 const action = (name) => page.locator(`[data-page-action="${name}"]`).first();
 const row = (text) => page.locator('tbody tr').filter({ hasText: text }).first();
-// Checks the row (selection is by checkbox) so the bar's actions run on it.
-const select = async (text) => {
-  const box = row(text).getByRole('checkbox');
-  if ((await box.getAttribute('aria-checked')) !== 'true' && (await box.getAttribute('data-state')) !== 'checked') await box.click();
-};
+// Selects only that row so the bar's actions run on it.
+const select = (text) => selectRow(row(text));
 // Picks a value in a searchable dropdown (a relation).
 const lookup = async (name, text) => {
   await page.getByRole('combobox', { name, exact: true }).click();
@@ -207,10 +205,7 @@ await step('copy production to a sandbox', async () => {
   if (!(await row('production-copy-' + stamp).innerText()).includes('production')) throw new Error('row: ' + await row('production-copy-' + stamp).innerText());
 });
 await step('open the copy: it has the companies and rows of production', async () => {
-  for (const name of ['production', /^production/]) {
-    const box = row(name).getByRole('checkbox');
-    if ((await box.getAttribute('aria-checked')) === 'true' || (await box.getAttribute('data-state')) === 'checked') await box.click();
-  }
+  // A plain click replaces the selection, so no other row stays selected.
   await select('production-copy-' + stamp);
   await action('Open').click();
   await page.waitForURL(new RegExp('/production-copy-' + stamp + '/'));

@@ -191,7 +191,13 @@
                 <BbAlertDescription>@T("What the extensions run in this tab is being recorded, with the values they use, until the debug session closes.")</BbAlertDescription>
             </BbAlert>
         }
-        <PageErrorBoundary>@Body</PageErrorBoundary>
+        @* Page inspection opens as a pane beside the page, in the same plane, so it follows the row selected in it. *@
+        <div class="flex items-start gap-5">
+            <div class="min-w-0 flex-1">
+                <PageErrorBoundary>@Body</PageErrorBoundary>
+            </div>
+            <PageInspector @ref="_inspector" />
+        </div>
     </main>
 
     <footer class="border-t border-border">
@@ -203,8 +209,6 @@
 </div>
 
 <CommandPalette @ref="_palette" />
-<PageInspector @ref="_inspector" />
-
 <BbPortalHost />
 <BbDialogProvider />
 <BbToastProvider Position="ToastPosition.BottomRight" />

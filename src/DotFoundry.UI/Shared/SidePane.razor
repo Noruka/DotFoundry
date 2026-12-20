@@ -29,11 +29,14 @@
     /// <summary>Side the pane sits on; when closed, its margin cancels the flex container's gap (gap-5).</summary>
     [Parameter] public PaneSide Side { get; set; } = PaneSide.Filters;
 
+    /// <summary>More Tailwind classes for the pane (for example to keep it in view while the page scrolls).</summary>
+    [Parameter] public string? Class { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private string Classes => Open
-        ? $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none {Width}"
-        : $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none w-0 {(Side == PaneSide.FactBox ? "-ms-5" : "-me-5")}";
+        ? $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none {Width} {Class}"
+        : $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none w-0 {(Side == PaneSide.FactBox ? "-ms-5" : "-me-5")} {Class}";
 
     protected override void OnParametersSet()
     {

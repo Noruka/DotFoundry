@@ -270,5 +270,7 @@
   "Leave the wizard? What you entered will be lost.": "¿Salir del asistente? Se perderá lo que has escrito.",
   "Leave": "Salir",
   "Stay": "Quedarse",
-  "Not set": "Sin definir"
+  "Not set": "Sin definir",
+  "Filter…": "Filtrar…",
+  "Filter by this value": "Filtrar por este valor"
 }

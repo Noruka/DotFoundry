@@ -7,7 +7,8 @@ namespace DotFoundry.UI.Services;
 /// <summary>
 /// What page inspection (Ctrl+Alt+F1) shows: the open page, its current record and its filters. <c>PageHost</c> sets
 /// the page; the route's card or list supplies the record and filters as functions, so the panel reads the state at
-/// that moment rather than when the page opened.
+/// that moment rather than when the page opened, and raises <see cref="Updated"/> when the current record changes so
+/// an open panel follows it.
 /// </summary>
 public sealed class PageInspection
 {
@@ -21,6 +22,12 @@ public sealed class PageInspection
 
     public IReadOnlyList<ListFilter> Filters => _filters?.Invoke() ?? [];
 
+    /// <summary>The page, its current record or its filters changed.</summary>
+    public event Action? Updated;
+
+    /// <summary>The follower's current record changed (another row selected, the record reloaded).</summary>
+    public void Changed() => Updated?.Invoke();
+
     /// <summary>The address's page (null on home or an address without a page), with no record yet.</summary>
     public void Show(PageMetadata? page)
     {
@@ -28,6 +35,7 @@ public sealed class PageInspection
         _owner = null;
         _record = null;
         _filters = null;
+        Changed();
     }
 
     /// <summary>The route's card or list: its current record and filters.</summary>
@@ -37,6 +45,7 @@ public sealed class PageInspection
         _owner = owner;
         _record = record;
         _filters = filters;
+        Changed();
     }
 
     /// <summary>
@@ -48,5 +57,6 @@ public sealed class PageInspection
         _owner = null;
         _record = null;
         _filters = null;
+        Changed();
     }
 }

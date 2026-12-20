@@ -78,8 +78,43 @@
     /// <summary>Raised when the pane changes a filter; the list requests data again.</summary>
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>
+    /// A field to show and focus (a column header's "Filter"): each new request is handled once, so the list passes a
+    /// new instance every time.
+    /// </summary>
+    [Parameter] public FieldRequest? Reveal { get; set; }
+
+    /// <summary>A request to show a field's box in the pane and focus it.</summary>
+    public sealed record FieldRequest(string Key);
+
+    private readonly Dictionary<string, BbInput?> _inputs = [];
+    private FieldRequest? _revealed;
+    private string? _focus;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is null || !_inputs.TryGetValue(_focus, out var input) || input is null) return;
+        _focus = null;
+        try
+        {
+            // The column menu that asked for it gives the focus back to its button as it closes: focus after that.
+            await Task.Delay(300);
+            await input.FocusAsync();
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            // The box left the page before it could take the focus.
+        }
+    }
+
     protected override void OnParametersSet()
     {
+        if (Reveal is not null && !ReferenceEquals(Reveal, _revealed))
+        {
+            _revealed = Reveal;
+            _added.Add(Reveal.Key);
+            _focus = Reveal.Key;
+        }
         // The columns, then the declared filter fields that are not columns.
         var seen = new HashSet<string>(StringComparer.Ordinal);
         _fields = [];
@@ -128,7 +163,7 @@
             }
             else
             {
-                <BbInput Id="@Id(field)" Value="@Text(field)" ValueChanged="@(text => ApplyAsync(field, text))" UpdateTiming="UpdateTiming.OnChange"
+                <BbInput @ref="_inputs[field.Key]" Id="@Id(field)" Value="@Text(field)" ValueChanged="@(text => ApplyAsync(field, text))" UpdateTiming="UpdateTiming.OnChange"
                          AriaLabel="@T("Filter by {0}", entry.Caption)" AriaInvalid="@(error is not null)" />
             }
             @if (error is not null)

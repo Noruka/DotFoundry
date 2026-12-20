@@ -7,7 +7,12 @@ console error or 4xx/5xx response.
 
 ## Scripts
 
-- `smoke.mjs`: new card, trigger validation, sorted list, filter, selection and delete, page palette (empty until the user types, then searched).
+- `smoke.mjs`: new card, trigger validation, sorted list, filter from a column header menu, selection and delete, page palette (empty until the user types, then searched).
+- `list-selection.mjs`: list rows. A plain click only selects one row (no checkboxes); Ctrl+click adds rows and the
+  checkbox column appears from two; the key column's link opens the card; "Edit list" draws editable cells outlined
+  with no pencil; the column menu's "Filter by this value" and "Filter…" open the filter pane on that column; the page
+  inspector (Ctrl+Alt+F1) is a pane beside the list that follows the selected row. Seeds and removes LS01…LS04.
+  `rows.mjs` holds the helpers the other scripts use to select a row (`selectRow`) and open it from its link (`openRow`).
 - `columns.mjs` (with Northwind CRM installed): list column widths. At 1280 px the accounts list scrolls horizontally
   instead of cutting columns and its last column is reachable; at 2560 px the columns stretch to fill the card; Profiles
   scrolls in a 900 px window; dragging a header edge widens a column, the width survives a reload and "Restore default"
@@ -26,7 +31,7 @@ console error or 4xx/5xx response.
   saved, listed and deleted) and the *Files* group of the environment card. Screenshots `file-storage-*`.
 - `theme.mjs`: light and dark theme on home, the Ctrl+K palette, list, card and extensions; also checks that the
   Command has an opaque background.
-- `stack.mjs`: URL navigation. A row's card has a readable address (`/customers/C001`); browser back and "Back" return
+- `stack.mjs`: URL navigation. A row's card opens from its key link, a plain click on the row only selects it, and the card has a readable address (`/customers/C001`); browser back and "Back" return
   to the list; old addresses redirect; a new row inserts itself once the key is complete and its address switches to
   the row's without losing focus; later changes stay pending; a validation error keeps what was typed; reloading and
   leaving the page write pending changes. "Edit list" edits cell by cell: clicking a cell opens it with focus inside,

@@ -3,6 +3,7 @@
 // company is deleted moves to another company and stays on the same page. Creates and deletes its own companies.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow, openRow } from './rows.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -70,7 +71,7 @@ await step('a new company appears in both pickers without a reload', async () =>
 });
 await step('a new display name reaches both pickers', async () => {
   // A change from the card of an existing company.
-  await row(name).click();
+  await openRow(row(name));
   await admin.locator('#field-DisplayName').waitFor();
   await admin.waitForTimeout(300);
   await fillField('DisplayName', renamed);
@@ -86,8 +87,7 @@ await step('the other tab opens the new company', async () => {
 await step('deleting the company moves the other tab to another company on the same page', async () => {
   await other.goto(base + '/companies');
   await switcher(other).filter({ hasText: name }).waitFor();
-  const box = row(renamed).getByRole('checkbox');
-  await box.click();
+  await selectRow(row(renamed));
   await admin.getByRole('button', { name: /^Delete/ }).first().click();
   await admin.getByRole('alertdialog').getByRole('button', { name: /^Delete/ }).click();
   await admin.locator('tbody tr').filter({ hasText: renamed }).waitFor({ state: 'detached' });
@@ -111,7 +111,7 @@ await step('deleting the company you work in from its card stays on the Companie
   await row(own).waitFor();
   await admin.goto(base + '/companies?company=' + encodeURIComponent(own));
   await switcher(admin).filter({ hasText: own }).waitFor();
-  await row(own).click();
+  await openRow(row(own));
   await admin.waitForURL(/companies\/Own/);
   await admin.getByRole('button', { name: 'Delete', exact: true }).click();
   await admin.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();

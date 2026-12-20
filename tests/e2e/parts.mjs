@@ -4,6 +4,7 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { showFilter } from './filterbox.mjs';
+import { selectRow, openRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -118,7 +119,7 @@ await step('list: factboxes follow the selected row', async () => {
   const area = page.locator('[data-factbox-area]');
   await area.waitFor();
   await area.getByText('Select a row').first().waitFor();
-  await page.locator('tbody tr').filter({ hasText: no }).getByRole('checkbox').click();
+  await selectRow(page.locator('tbody tr').filter({ hasText: no }));
   await area.locator('[data-factbox="Acme.Customers.CustomerContactsPart"]').getByText('Ana Contacto').waitFor();
   await area.locator('[data-factbox="Acme.Customers.CustomerDetailsFactBox"]').getByText('Company').waitFor();
   await page.waitForTimeout(400);
@@ -133,11 +134,11 @@ await step('dark mode', async () => {
   await page.goto(list);
   await page.locator('[data-toggle="filters"]').first().click();
   await page.locator('[data-filter-pane]').waitFor();
-  await page.locator('tbody tr').filter({ hasText: no }).getByRole('checkbox').click();
+  await selectRow(page.locator('tbody tr').filter({ hasText: no }));
   await page.locator('[data-factbox="Acme.Customers.CustomerContactsPart"]').getByText('Ana Contacto').waitFor();
   await page.waitForTimeout(600);
   await shot('parts-list-dark');
-  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).click();
+  await openRow(page.locator('tbody tr').filter({ hasText: no }));
   await layers().first().locator('[data-part="Acme.Customers.CustomerContactsPart"]').getByText('Ana Contacto').waitFor();
   await page.waitForTimeout(600);
   await shot('parts-card-dark');
@@ -145,11 +146,11 @@ await step('dark mode', async () => {
 await step('clean up', async () => {
   await page.evaluate(() => localStorage.removeItem('bb-theme'));
   await page.goto(list);
-  await page.locator('tbody tr').filter({ hasText: no }).locator('td').nth(1).click();
+  await openRow(page.locator('tbody tr').filter({ hasText: no }));
   const layer = layers().first();
   const part = layer.locator('[data-part="Acme.Customers.CustomerContactsPart"]');
   await part.getByText('Ana Contacto').waitFor();
-  await part.locator('tbody tr').first().getByRole('checkbox').click();
+  await selectRow(part.locator('tbody tr').first());
   await part.getByRole('button', { name: /^Delete 1$/ }).click();
   await page.locator('[role="dialog"], [role="alertdialog"]').filter({ hasText: 'Delete' }).filter({ hasText: '?' }).last().getByRole('button', { name: 'Delete', exact: true }).click();
   await part.getByText('No customer contact yet').waitFor();

@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { signIn } from './signin.mjs';
+import { openRow } from './rows.mjs';
 
 const base = process.env.BASE ?? 'https://localhost:7501';
 const environment = base + '/default/production';
@@ -92,7 +93,7 @@ await step('closing the recorded tab closes the session and keeps its snapshot',
 });
 
 await step('the owner downloads the snapshot and the tool reads it', async () => {
-  await row().click();
+  await openRow(row());
   await page.waitForURL(/debug-sessions\/.+/);
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('[data-page-action="Download"]').click()]);
   expect(file.suggestedFilename().endsWith('.dfsnap'), 'file ' + file.suggestedFilename());

@@ -10,16 +10,24 @@
 @inject IKeyboardShortcutService Shortcuts
 
 @*
-    Page inspection (Ctrl+Alt+F1): a side panel with the current page, its table and extension and who extends it, the
-    fields of the current record with their values (including table extension fields) and the applied filters. Only
-    users who can read the metadata (the PAGE INSPECTION or SUPER permission set) can open it.
+    Page inspection (Ctrl+Alt+F1): a pane beside the page, in the same plane (not a dialog over it), with the current
+    page, its table and extension and who extends it, the fields of the current record with their values (including
+    table extension fields) and the applied filters. It follows the page while open: selecting another row of a list
+    shows that row's fields. Only users who can read the metadata (the PAGE INSPECTION or SUPER permission set) can
+    open it.
 *@
-<BbSheet @bind-Open="_open">
-    <BbSheetContent Class="flex flex-col gap-4 overflow-y-auto" data-page-inspector>
-        <BbSheetHeader>
-            <BbSheetTitle>@T("Page inspection")</BbSheetTitle>
-            <BbSheetDescription>@(_page?.Caption ?? T("This page has no metadata to inspect."))</BbSheetDescription>
-        </BbSheetHeader>
+<SidePane Open="_open" Width="w-96" Side="PaneSide.FactBox" Class="sticky top-20 self-start">
+    <BbCard Class="flex max-h-[calc(100vh-7rem)] w-96 flex-col overflow-hidden" data-page-inspector>
+        <BbCardHeader Class="flex flex-row items-start justify-between gap-2">
+            <div class="flex min-w-0 flex-col gap-1.5">
+                <BbCardTitle>@T("Page inspection")</BbCardTitle>
+                <BbCardDescription>@(_page?.Caption ?? T("This page has no metadata to inspect."))</BbCardDescription>
+            </div>
+            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="Close" AriaLabel="@T("Close page inspection")" data-action="close-inspector">
+                <LucideIcon Name="x" Size="16" />
+            </BbButton>
+        </BbCardHeader>
+        <BbCardContent Class="overflow-y-auto">
         @if (_page is { } page)
         {
             <div class="flex flex-col gap-4">
@@ -75,32 +83,43 @@
                 @if (FieldsLink(page) is { } link)
                 {
                     <BbSeparator />
-                    <BbLink Href="@link" Class="text-sm" OnClick="() => _open = false">@T("Open the fields of {0}", page.Table.Caption)</BbLink>
+                    <BbLink Href="@link" Class="text-sm">@T("Open the fields of {0}", page.Table.Caption)</BbLink>
                 }
             </div>
         }
-    </BbSheetContent>
-</BbSheet>
+        </BbCardContent>
+    </BbCard>
+</SidePane>
 
 @code {
     private bool _open;
-    private PageMetadata? _page;
-    private TableEntity? _record;
-    private IReadOnlyList<ListFilter> _filters = [];
     private IDisposable? _shortcut;
+
+    // Read at every render: the pane shows the page's state now, not when it opened.
+    private PageMetadata? _page => Inspection.Page;
+    private TableEntity? _record => Inspection.Record;
+    private IReadOnlyList<ListFilter> _filters => Inspection.Filters;
 
     /// <summary>Only with permission to read page metadata (PAGE INSPECTION or SUPER).</summary>
     public bool Allowed => Models.Current.Tables.FirstOrDefault(t => t.ClrType == typeof(PageInformation)) is { } table && Tables.Can(table, TablePermission.Read);
 
-    /// <summary>Opens the panel with what is shown now: the page, the current record and its filters.</summary>
+    /// <summary>Opens the pane (or closes it if it is open).</summary>
     public void Show()
     {
         if (!Allowed) return;
-        _page = Inspection.Page;
-        _record = Inspection.Record;
-        _filters = Inspection.Filters;
-        _open = true;
+        _open = !_open;
         StateHasChanged();
+    }
+
+    private void Close() => _open = false;
+
+    protected override void OnInitialized() => Inspection.Updated += OnUpdated;
+
+    /// <summary>The page or its current record changed: an open pane renders again.</summary>
+    private void OnUpdated()
+    {
+        if (_open)
+            _ = InvokeAsync(StateHasChanged);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -108,11 +127,7 @@
         if (!firstRender || !Allowed) return;
         try
         {
-            _shortcut = await Shortcuts.RegisterAsync("Ctrl+Alt+F1", () => InvokeAsync(() =>
-            {
-                if (_open) { _open = false; StateHasChanged(); }
-                else Show();
-            }));
+            _shortcut = await Shortcuts.RegisterAsync("Ctrl+Alt+F1", () => InvokeAsync(Show));
         }
         catch (ObjectDisposedException)
         {
@@ -159,6 +174,7 @@
 
     public ValueTask DisposeAsync()
     {
+        Inspection.Updated -= OnUpdated;
         _shortcut?.Dispose();
         return ValueTask.CompletedTask;
     }

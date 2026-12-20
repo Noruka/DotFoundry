@@ -64,7 +64,7 @@ await step('a parameter is filled in the parameters part', async () => {
   const part = page.locator('[data-part="DotFoundry.Runtime.JobQueue.JobQueueParametersPart"]');
   await part.locator('[data-toggle="edit"]').click();
   const row = part.locator('tbody tr').filter({ hasText: 'km' });
-  await row.getByRole('button', { name: 'Edit Value', exact: true }).click();
+  await row.locator('[data-edit-cell="Value"]').click();
   const input = part.locator('#field-Value');
   await input.fill('25');
   await input.press('Enter');

@@ -4,6 +4,7 @@
 // Leaves the platform's store and the allow-list as they were. Screenshots file-storage-*.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -66,7 +67,7 @@ await step('a valid entry is saved and listed', async () => {
 
 await step('the entry is deleted', async () => {
   const row = page.locator('tbody tr').filter({ hasText: entry }).first();
-  await row.getByRole('checkbox').click();
+  await selectRow(row);
   await page.getByRole('button', { name: /Delete 1/ }).click();
   await page.locator('[role="dialog"], [role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
   await row.waitFor({ state: 'detached' });

@@ -510,7 +510,7 @@ else
         // Leaving the page saves pending changes; if that fails, navigation does not continue.
         _leaving = Navigation.RegisterLocationChangingHandler(OnLeavingAsync);
         _host = new RecordHost(EnsureSavedAsync);
-        // Page inspection (Ctrl+Alt+F1) reads the card's record when it opens.
+        // Page inspection (Ctrl+Alt+F1) reads the card's record while it is open.
         Inspection.Track(this, Page, () => _entity);
     }
 
@@ -527,7 +527,14 @@ else
     {
         if (Record == _parameter) return Task.CompletedTask;
         _parameter = Record;
-        return Record == _loaded ? Task.CompletedTask : LoadAsync();
+        return Record == _loaded ? Task.CompletedTask : LoadAndInspectAsync();
+    }
+
+    /// <summary>Reads the address's row; an open page inspection follows it.</summary>
+    private async Task LoadAndInspectAsync()
+    {
+        await LoadAsync();
+        Inspection.Changed();
     }
 
     private string? _parameter;
@@ -739,6 +746,7 @@ else
         var wasNew = IsNew;
         await _card.ValidatedAsync(field, error);
         AfterSave(wasNew, updateAddress: true);
+        Inspection.Changed();
         // Changing a saved row's key renames it: confirmed and written immediately, with its new address.
         if (error is null && field.IsKey && _card.KeyChanged)
             await RenameAsync();

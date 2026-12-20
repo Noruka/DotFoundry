@@ -111,8 +111,8 @@ var fleet = await data.Query<ExtensionInformation>().FirstOrDefaultAsync(e => e.
 - `TableInformation.Records` y `SizeKb` solo se rellenan en la página, que los lee de PostgreSQL; desde código vienen vacíos.
 - Cualquier otra tabla virtual solo se lee a través de su origen, en su página: `IDataContext.Query<T>()` sobre ella lanza `DF0490`.
 
-**Inspección de página**: `Ctrl+Alt+F1` o **Inspect page** en el menú de usuario abre un panel lateral (`BbSheet`,
-`Shell/PageInspector`) con la página que se está viendo (nombre, tipo, tabla, extensión y versión, quién la extiende y las
+**Inspección de página**: `Ctrl+Alt+F1` o **Inspect page** en el menú de usuario abre un panel acoplado junto a la página, en el mismo
+plano (`Shell/PageInspector`, no tapa la página y sigue a la fila seleccionada cuando cambia) con la página que se está viendo (nombre, tipo, tabla, extensión y versión, quién la extiende y las
 extensiones de tabla de su tabla), los filtros aplicados y los campos del registro en curso con su valor (en una lista, la
 fila seleccionada si es una sola; los de las extensiones de tabla, con la extensión que los añade; los de sistema al
 final). Un enlace abre *Fields* filtrada por esa tabla.

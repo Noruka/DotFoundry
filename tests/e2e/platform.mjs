@@ -1,6 +1,7 @@
 // Shared helpers for the security pages, which are regular pages: cards with DelayedInsert (the row is inserted when
 // the card is left or when moving to the lines; the API client card inserts once its key is complete, to show the
 // secret) and line parts (DelayedInsert). Used by auth.mjs, actionbar.mjs, addresses.mjs and api.mjs.
+import { selectRow } from './rows.mjs';
 
 const field = async (page, id, value) => { const f = page.locator('#field-' + id); await f.fill(value); await f.press('Tab'); };
 const part = (page, type) => page.locator(`[data-list="DotFoundry.Security.Platform.${type}"]`);
@@ -32,11 +33,11 @@ async function createWithKey(page, id, value) {
 async function lookupCell(page, grid, title, text, caption) {
   const line = grid.locator('tbody tr').first();
   const box = line.getByRole('combobox', { name: title, exact: true });
-  // A new line's first cell opens by itself; the others open with their pencil.
+  // A new line's first cell opens by itself; the others open with a click.
   await page.waitForTimeout(300);
   if (!await box.count()) {
     await page.keyboard.press('Escape');
-    await line.getByRole('button', { name: 'Edit ' + title, exact: true }).click();
+    await line.locator(`[data-edit-cell="${title}"]`).click();
   }
   await box.click();
   await page.getByPlaceholder('Search…').fill(text);
@@ -47,7 +48,7 @@ async function lookupCell(page, grid, title, text, caption) {
 // A line checkbox: open the cell, turn on the switch and accept.
 async function switchCell(grid, title) {
   const line = grid.locator('tbody tr').first();
-  await line.getByRole('button', { name: 'Edit ' + title, exact: true }).click();
+  await line.locator(`[data-edit-cell="${title}"]`).click();
   await line.getByRole('switch').click();
   await line.getByRole('button', { name: 'Save', exact: true }).click();
 }
@@ -112,7 +113,7 @@ export async function setRoleSets(page, base, role, sets, on) {
     const has = await row.count() > 0;
     if (on && !has) await addLine(page, grid, 'Permission set', set);
     if (!on && has) {
-      await row.getByRole('checkbox').click();
+      await selectRow(row);
       await grid.getByRole('button', { name: /^Delete/ }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
       await row.waitFor({ state: 'detached' });

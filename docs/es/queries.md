@@ -103,7 +103,7 @@ tabla (fuera de esta primera versión). `[Caption]`, `[DecimalPlaces]` y `[Blank
 | Dónde | Cómo |
 | --- | --- |
 | Lista | `class CustomerSalesList : ListPage<CustomerSalesRow>`: columnas, panel de filtros, orden, vistas, totales, paginación, Excel. Sin «New», «Edit list» ni «Delete». |
-| Profundizar | `list.DrillDown<SalesInvoiceList, SalesInvoice>().Link(i => i.CustomerNo, r => r.CustomerNo)`: pulsar una fila abre esa lista filtrada por los valores de la fila (`/sales-invoices?CustomerNo=C0001`). Vale en cualquier lista sin ficha. |
+| Profundizar | `list.DrillDown<SalesInvoiceList, SalesInvoice>().Link(i => i.CustomerNo, r => r.CustomerNo)`: pulsar el enlace de la fila (su primera columna) abre esa lista filtrada por los valores de la fila (`/sales-invoices?CustomerNo=C0001`). Vale en cualquier lista sin ficha. |
 | Inicio | `ChartWidget<CustomerSalesRow>`, `CueWidget<CustomerSalesRow>`, `ListWidget<CustomerSalesRow>` como sobre una tabla. |
 | API | `ApiPage<CustomerSalesRow>` con `[ApiPage(...)]`: solo `GET` con `$filter`, `$orderby`, `$top`, `$skip`, `$count`; escribir responde 405 y no hay suscripciones a cambios. |
 | Código | `data.Query<CustomerSalesRow>().Where(r => r.Year == 2026).ToListAsync()`: un `IQueryable` que se sigue componiendo con LINQ, en la misma sentencia. |

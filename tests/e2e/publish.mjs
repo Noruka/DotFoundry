@@ -10,6 +10,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 
 const base = 'https://localhost:7501';
 const root = resolve(import.meta.dirname, '../..');
@@ -126,7 +127,7 @@ await step('publish --debug opens a live session and writes the session file', a
   await row('dotnet dotfoundry publish --debug').waitFor();
   expect((await row('dotnet dotfoundry publish --debug').innerText()).includes('Active'), await row('dotnet dotfoundry publish --debug').innerText());
   await shot('publish-debug-session');
-  await page.locator('tbody tr').filter({ hasText: 'dotnet dotfoundry publish --debug' }).first().getByRole('checkbox').click();
+  await selectRow(page.locator('tbody tr').filter({ hasText: 'dotnet dotfoundry publish --debug' }).first());
   await page.locator('[data-page-action="Close"]').first().click();
 });
 await step('production is refused, a wrong token too, and a deleted token signs in again', async () => {
@@ -146,7 +147,7 @@ await step('production is refused, a wrong token too, and a deleted token signs 
   await mine.waitFor();
   expect((await mine.innerText()).includes('dotnet dotfoundry on'), await mine.innerText());
   await shot('publish-tokens-list');
-  await mine.getByRole('checkbox').click();
+  await selectRow(mine);
   await page.getByRole('button', { name: /^Delete/ }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: /^Delete/ }).click();
   await waitState(sandbox, 'gone');
@@ -157,7 +158,7 @@ await step('production is refused, a wrong token too, and a deleted token signs 
 });
 await step('delete the sandbox', async () => {
   await page.goto(base + '/admin/environments');
-  await row(sandbox).getByRole('checkbox').click();
+  await selectRow(row(sandbox));
   await page.getByRole('button', { name: /^Delete/ }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: /^Delete/ }).click();
   await waitState(sandbox, 'gone');

@@ -15,7 +15,7 @@ public class VehicleList : ListPage<Vehicle>
         list.Column(v => v.Plate);
         list.Column(v => v.Model);
         list.Column(v => v.DailyRate).Format("N2");
-        list.CardPage<VehicleCard>();                  // un clic en una fila abre su ficha
+        list.CardPage<VehicleCard>();                  // la columna clave enlaza con su ficha
         list.OrderBy(v => v.Plate);
     }
 }
@@ -111,7 +111,7 @@ ficha, la fila nueva **no** se inserta al completar la clave sino al salir de el
 clave a medias avisa de qué falta; salir otra vez la descarta.
 
 Las listas son de **solo lectura** por defecto; el icono de lápiz de la derecha de la barra (solo con permiso de modificar
-y alguna columna editable) pasa a **edición en línea** («Edit list»), celda a celda: pulsar una celda la abre con
+y alguna columna editable) pasa a **edición en línea** («Edit list»), celda a celda: las celdas editables se dibujan recuadradas (sin lápiz por celda) y pulsar una la abre con
 el editor de su campo y el foco dentro, el valor pasa por `OnValidate`, y Enter, el icono de aceptar o pulsar otra celda
 lo aceptan; Escape descarta el cambio. El valor aceptado queda en la fila y **la fila se escribe al salir de
 ella**: abrir una celda de otra fila, volver a solo lectura, recargar, ejecutar una acción, crear una línea

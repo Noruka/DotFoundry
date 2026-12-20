@@ -107,7 +107,7 @@ no conozca la versión exacta.
 | `Shell/MainLayout` | Shell de los entornos: App Bar, selector de empresa (`data-session-switcher`, solo empresas, con «Manage companies» si se puede abrir, que se refresca con `EnvironmentRuntime.CompaniesChanged`), menú de usuario en el avatar (roles de la plataforma y del entorno, los entornos a los que se pertenece en `data-environment-switcher` con «Manage environments» si se entra en el centro de administración, «My settings», «Admin center», «Switch account», cerrar sesión), tema claro/oscuro |
 | `Shell/AdminCenterLayout` | Shell del [centro de administración](admin-center.md) (`/admin`, 26/11/2026): `BbSidebar` con las secciones que se pueden abrir (`data-admin-section`), «Open environment» con los entornos de quien entra y su menú de usuario con el nivel; arriba, `BbSidebarTrigger`, el buscador y el modo oscuro |
 | `Shell/CommandPalette` | `Ctrl+K`: las páginas con categoría de uso (`[Page(UsageCategory.Lists)]`…, o una propia de la extensión, `[Page<FleetCategory>]`) agrupadas por categoría (primero los grupos incorporados y después los de las extensiones, por caption), que solo se muestran cuando el usuario escribe (con la búsqueda vacía: Inicio, «Favorites», «Recent» y una pista), solo las que el usuario puede abrir (`TableService.CanOpen`: ejecutar la página y, si su tabla tiene origen, que el origen le dé acceso); las páginas sin categoría (las fichas) no aparecen. Arriba, los grupos «Favorites» y «Recent» del usuario (`PageBookmarkService`, leídos al abrirlo; la estrella `Shared/PageBookmark` de `PageHeader` marca una favorita y apunta la reciente) No hay grupo aparte para el sistema: extensiones, empresas, entornos, usuarios… salen en «Administration» como cualquier página |
-| `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un `BbSheet` a la derecha con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped): `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. Ver [Tablas virtuales y de metadatos](sdk/virtual-tables.md#metadatos-e-inspección-de-página) |
+| `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un panel a la derecha de la página, en el mismo plano (un `Shared/SidePane` que se mantiene a la vista al desplazar la página, no un diálogo encima), con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped) en cada render: `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. `PageInspection.Updated` hace que el panel abierto siga a la página: al seleccionar otra fila de una lista muestra los campos de esa fila. Ver [Tablas virtuales y de metadatos](sdk/virtual-tables.md#metadatos-e-inspección-de-página) |
 | Aviso de modelo nuevo | Al instalar o quitar una extensión en el entorno (`EnvironmentRuntime.ModelReplaced`), `MainLayout` pinta un `BbAlert` con «Reload» (`data-model-replaced`): la página abierta sigue con el modelo anterior hasta recargar (03/12/2026) |
 | `Shell/AccountLayout` | Layout de las páginas de cuenta (`/account/login`), con `[AllowAnonymous]` |
 | `Routes.razor` | Fija la sesión (entorno y empresa) desde la dirección o las cookies y usa `AuthorizeRouteView`: toda página exige sesión; en el plano de control el layout es `AdminCenterLayout` |
@@ -155,13 +155,20 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   viven en un estado aparte (`_filterState`) y se ponen desde el panel, no desde la cabecera: Blueprint 4.1.0 virtualizado
   pinta «No results» sin pedir datos si su estado lleva algún filtro.
 - Filtros, orden y selección en todo grid; «seleccionar todo» abarca todas las filas que cumplen los filtros.
-- **Clic en una fila** (`ListView.RowClickedAsync`): en una lista con ficha, un clic sin tecla abre la ficha de la fila.
-  Mayús+clic selecciona el rango desde la fila ancla y Ctrl+clic (Cmd en macOS) añade o quita una fila, sin abrir
-  nada (`SelectionBehavior="Replace"` de Blueprint; las teclas llegan por el mousedown del grid, porque `OnRowClick` no las
-  trae). Las casillas solo seleccionan. Una lista sin ficha conserva el clic que alterna la selección. Mientras se edita la
-  lista, el clic es de la celda.
-- **Solo lectura por defecto**; «Edit list» (icono lápiz, con permiso Modify) edita celda a celda
-  (11/10/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
+- **Clic en una fila** (20/12/2026): un clic sin tecla selecciona solo esa fila (pasa a ser la fila en curso que siguen
+  los paneles, los FactBoxes y la inspección de página) y no abre nada; Mayús+clic selecciona el rango desde la fila
+  ancla y Ctrl+clic (Cmd en macOS) añade o quita una fila (`SelectionBehavior="Replace"` de Blueprint). La columna de
+  casillas solo aparece mientras hay dos o más filas seleccionadas: el grid no quita una columna que sale de su
+  marcado, así que `BbDataGridSelectColumn` se queda, plegada a ancho cero y con su contenido oculto. Mientras se edita
+  la lista, el clic en una celda editable es de la celda.
+- **Abrir una fila** (20/12/2026): solo desde el enlace (`data-row-link`) de la columna clave (la primera columna clave
+  visible, o el campo clave de `OpensCard`) o, si esa columna no está visible, de la primera columna visible
+  (`ListView.LinkField`); un drill-down usa siempre la primera columna visible. «Detail» en la barra abre la única fila
+  seleccionada.
+- **Solo lectura por defecto**; «Edit list» (icono lápiz de la barra, con permiso Modify) edita celda a celda
+  (11/10/2026). Las celdas editables se ven recuadradas (`data-edit-cell` con el título de la columna) y un clic las
+  abre; el botón de edición que el grid pone en cada celda se oculta con una clase de celda (`[&>button]:hidden`, por
+  eso el contenido de la celda va siempre envuelto), así que no hay lápiz por celda (20/12/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
   `CommitCellAsync` lo copia a la fila, que queda en `_modified`; la fila se escribe al salir de ella (17/10/2026:
   `LeaveLinesAsync` desde `EditCellAsync` hacia otra fila, dejar de editar, recargar, `BeforeRun` de las acciones, New y
   `RegisterLocationChangingHandler`) comprobando `SystemModifiedAt` (`ModifyRowAsync`): la fila se vuelve a leer con su
@@ -307,6 +314,11 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   página (`PageLayout.Views`: botón *All* y uno por vista, el activo resaltado, navegan a su dirección) y, si la tabla
   tiene campos `[FlowFilterField]`, la sección *Filter totals by*. `PageHost` vuelve a resolver los filtros cuando solo
   cambia la query (`LocationChanged`), porque Blazor no repite los parámetros de ruta iguales.
+- Menú de filtro de columna (20/12/2026): en una lista con panel de filtros, cada cabecera de columna filtrable tiene un
+  icono de filtro (resaltado mientras la columna tiene filtro) con un menú en lugar del popover de filtro propio del
+  grid: *Filter…* abre el panel con la caja de esa columna visible y con el foco (`FilterPane.Reveal`), *Filter by this
+  value* pone como filtro de la columna el valor de la fila seleccionada (`''` si está vacío) y lo muestra en el panel.
+  Una subpágina no tiene panel y conserva los filtros de columna propios del grid.
 - `FactBoxArea`/`FactBoxView`: panel lateral derecho, plegable con el botón FactBoxes, que sigue a la fila seleccionada.
   Con `Attachments()` en la página añade la tarjeta *Attachments* (`Pages/AttachmentsBox`): `BbItem` por archivo con
   descarga y borrado (confirmado con `DialogService`) y un `BbFileUpload` múltiple para adjuntar; los botones de descarga

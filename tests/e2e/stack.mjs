@@ -5,6 +5,7 @@
 import { chromium } from 'playwright';
 import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
+import { selectRow, openRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -30,42 +31,39 @@ await step('old address redirects to the readable one', async () => {
   await page.waitForURL(/\/customers$/);
   await page.locator('tbody tr').first().waitFor();
 });
-await step('a row click opens its card; shift and ctrl clicks select instead; the key and Detail still open', async () => {
+await step('a row click only selects; the key link and Detail open the card', async () => {
   const row = page.locator('tbody tr').first();
   const first = (await row.locator('td').nth(1).innerText()).trim();
-  // A plain click on the row opens its card.
+  // A plain click on the row selects it and stays on the list.
   await row.locator('td').nth(3).click();
+  await page.getByRole('button', { name: 'Delete 1', exact: true }).waitFor();
+  await page.waitForTimeout(300);
+  if (!page.url().endsWith('/customers')) throw new Error('row click navigated to ' + page.url());
+  // Shift+click selects the range from the clicked row; Ctrl+click takes one row out (or adds it).
+  await page.locator('tbody tr').nth(2).locator('td').nth(3).click({ modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Delete 3', exact: true }).waitFor();
+  await page.locator('tbody tr').nth(1).locator('td').nth(3).click({ modifiers: ['Control'] });
+  await page.getByRole('button', { name: 'Delete 2', exact: true }).waitFor();
+  if (!page.url().endsWith('/customers')) throw new Error('shift or ctrl click navigated to ' + page.url());
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  // The key column's link opens the card.
+  await openRow(row);
   await layers().first().getByRole('heading', { level: 1 }).waitFor();
-  if (!page.url().endsWith('/customers/' + encodeURIComponent(first))) throw new Error('row click opened ' + page.url());
+  if (!page.url().endsWith('/customers/' + encodeURIComponent(first))) throw new Error('the key link opened ' + page.url());
   await page.waitForTimeout(600);
   await shot('stack-card-light');
   await page.goBack();
   await layers().first().waitFor({ state: 'detached' });
-  // Shift+click selects (without opening); Ctrl+click adds another row.
-  await page.keyboard.down('Shift');
-  await page.locator('tbody tr').nth(1).locator('td').nth(3).click();
-  await page.keyboard.up('Shift');
-  await page.getByRole('button', { name: 'Delete 1', exact: true }).waitFor();
-  await page.keyboard.down('Control');
-  await page.locator('tbody tr').nth(2).locator('td').nth(3).click();
-  await page.keyboard.up('Control');
-  await page.getByRole('button', { name: 'Delete 2', exact: true }).waitFor();
-  if (!page.url().endsWith('/customers')) throw new Error('shift or ctrl click navigated to ' + page.url());
-  await page.getByRole('button', { name: 'Clear selection' }).click();
-  // Detail opens the selected line (the checked one), from a fresh list load.
+  // Detail opens the selected row.
   await page.goto(base + '/customers');
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
-  // The checkbox does not open the card: it only selects.
-  await page.locator('tbody tr').first().getByRole('checkbox').click();
-  await page.waitForTimeout(300);
-  if (!page.url().endsWith('/customers')) throw new Error('checkbox click navigated to ' + page.url());
+  await selectRow(page.locator('tbody tr').first());
   // The list bar's button (the first on the page; FactBox parts also have Detail).
   await page.locator('[data-action="detail"]').first().click();   // bar icon, with its tooltip
   await layers().first().getByRole('heading', { level: 1 }).waitFor();
   if (!page.url().endsWith('/customers/' + encodeURIComponent(first))) throw new Error('Detail opened ' + page.url());
   await page.goBack();
   await layers().first().waitFor({ state: 'detached' });
-  await page.locator('tbody tr').first().getByRole('checkbox').click();   // deselect
 });
 await step('browser back returns to the list, Back too', async () => {
   await page.locator('tbody tr').first().locator('td').nth(1).getByRole('button').click();

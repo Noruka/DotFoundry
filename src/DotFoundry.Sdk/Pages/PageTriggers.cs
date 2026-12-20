@@ -35,6 +35,18 @@ public class PageContext(IDataContext data, ICurrentUser user, DateTimeOffset no
     public Task<int?> StrMenuAsync(IReadOnlyList<string> options, int defaultOption = 0, string? instruction = null) => Dialogs.StrMenuAsync(options, defaultOption, instruction);
 
     public Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum => Dialogs.StrMenuAsync(instruction, defaultValue);
+
+    public Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => Dialogs.LookupAsync<TPage, TEntity>(filters);
+
+    public Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity => Dialogs.LookupAsync<TEntity>(filters);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => Dialogs.LookupManyAsync<TPage, TEntity>(filters);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity => Dialogs.LookupManyAsync<TEntity>(filters);
+
+    public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity => Dialogs.RunModalAsync<TPage, TEntity>(record);
 }
 
 /// <summary>

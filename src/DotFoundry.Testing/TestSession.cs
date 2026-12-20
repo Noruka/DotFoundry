@@ -140,8 +140,11 @@ public sealed class TestSession : IAsyncDisposable
 
     /// <summary>
     /// Answers to the code's questions, in order: <c>true</c>/<c>false</c> for <c>ConfirmAsync</c>; for a menu, the
-    /// position, the option text, an enum value or null (cancel). With answers, the session has a user in front of it
-    /// (<c>GuiAllowed</c>); without them, asking throws <c>DF0204</c> as in the API.
+    /// position, the option text, an enum value or null (cancel); for <c>LookupAsync</c>/<c>LookupManyAsync</c>, the
+    /// row the user picks, a <c>List</c> of rows (an array would count as one answer per row) or null (cancel); for
+    /// <c>RunModalAsync</c>, <c>true</c> (OK) or <c>false</c>
+    /// (cancel). With answers, the session has a user in front of it (<c>GuiAllowed</c>); without them, asking throws
+    /// <c>DF0204</c> as in the API.
     /// </summary>
     public TestDialogs Answer(params object?[] answers)
     {

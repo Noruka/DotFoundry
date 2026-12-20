@@ -235,6 +235,10 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   during the circuit (`CardFolds`).
 - `FieldEditor` renders the Blueprint control that fits each field (`FieldControl` by type or the one requested with
   `.Control(...)`) and validates on every change; `FieldValue` renders read-only (cells, FactBoxes, FastTab headers).
+  A field with a tooltip (the page's `.ToolTip(…)` or the table's `[ToolTip]`) has its caption underlined with dots and
+  wrapped in `BbTooltip` (`data-tooltip` with the field key); in a list the column header does the same, and a column
+  without a tooltip shows its `.Help(…)` there. `[Page(AboutText = …)]` adds an *info* icon button next to the title
+  (`PageHeader`, `data-action="about-page"`) whose tooltip is the text.
   Catalog in [components.md](components.md). The table's [field properties](data.md#field-properties)
   (`[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`) are checked on validation and their error appears under
   the field with `BbFieldError`, like the one from `OnValidate`; the value is not accepted and the card stays "Not saved".
@@ -283,6 +287,11 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
 - `FieldEditor` receives `Assist` on fields with `AssistEdit`: an *Outline* icon button (`ellipsis`) to the right of the
   control, in a flex `div` that, without it, is `contents`. Whatever the method leaves in the row goes through the field's normal change.
   Details in [dialogs-triggers.md](dialogs-triggers.md).
+- Lookups from code (`LookupAsync`, `LookupManyAsync`) open `Pages/LookupDialog.razor`, the same dialog as "Select from
+  full list", with the code's filters fixed; with several rows the list keeps its selection checkboxes (`ListView.PickMany`)
+  and *OK* returns the marked rows. A modal card (`RunModalAsync`) opens `Pages/ModalCardDialog.razor`: the card's visible
+  groups as `FieldEditor` grids over a `CardSession`, the key read-only, the changes pending until *OK* writes them
+  (`data-modal-ok`, `data-modal-cancel`).
 
 ## Action bar
 

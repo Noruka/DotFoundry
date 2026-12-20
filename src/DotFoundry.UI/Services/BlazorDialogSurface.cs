@@ -1,13 +1,17 @@
 using BlazorBlueprint.Components;
+using DotFoundry.Data.Querying;
+using DotFoundry.Metadata;
 using DotFoundry.Runtime.Dialogs;
+using DotFoundry.Tables;
+using DotFoundry.UI.Pages;
 using DotFoundry.UI.Shared;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Code-initiated questions in the circuit: shown with <see cref="QuestionDialog"/> through
-/// <see cref="DialogService"/>, on the renderer thread. The layout hooks it up when mounted; when the circuit closes
+/// Code-initiated questions in the circuit: shown with <see cref="QuestionDialog"/>, <see cref="LookupDialog"/> and
+/// <see cref="ModalCardDialog"/> through <see cref="DialogService"/>, on the renderer thread. The layout hooks it up when mounted; when the circuit closes
 /// (tab closed) pending questions are cancelled, and the code that asked is rolled back.
 /// </summary>
 public sealed class BlazorDialogSurface(DialogService dialogs, Func<Func<Task>, Task> invoke) : IDialogSurface, IDisposable
@@ -30,7 +34,34 @@ public sealed class BlazorDialogSurface(DialogService dialogs, Func<Func<Task>, 
         return result is { Cancelled: false } ? result.GetData<int>() : null;
     }
 
-    private async Task<DialogResult?> ShowAsync(string title, Dictionary<string, object?> parameters, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Guid>?> PickAsync(PageMetadata page, IReadOnlyList<ListFilter> filters, bool many, CancellationToken cancellationToken)
+    {
+        var result = await ShowAsync<LookupDialog>(T("Select {0}", page.Table.Caption.ToLowerInvariant()), new Dictionary<string, object?>
+        {
+            [nameof(LookupDialog.Page)] = page,
+            [nameof(LookupDialog.FixedFilters)] = filters,
+            [nameof(LookupDialog.Many)] = many,
+        }, DialogSize.ExtraLarge, cancellationToken);
+        return result is not { Cancelled: false } ? null
+            : many ? [.. result.GetData<IReadOnlyList<TableEntity>>()?.Select(row => row.SystemId) ?? []]
+            : result.GetData<TableEntity>() is { } row ? [row.SystemId] : null;
+    }
+
+    public async Task<bool> RunModalAsync(PageMetadata page, Guid systemId, CancellationToken cancellationToken)
+    {
+        var result = await ShowAsync<ModalCardDialog>(page.Caption, new Dictionary<string, object?>
+        {
+            [nameof(ModalCardDialog.Page)] = page,
+            [nameof(ModalCardDialog.SystemId)] = systemId,
+        }, DialogSize.Large, cancellationToken);
+        return result is { Cancelled: false } && result.GetData<bool>();
+    }
+
+    private Task<DialogResult?> ShowAsync(string title, Dictionary<string, object?> parameters, CancellationToken cancellationToken)
+        => ShowAsync<QuestionDialog>(title, parameters, null, cancellationToken);
+
+    private async Task<DialogResult?> ShowAsync<TDialog>(string title, Dictionary<string, object?> parameters, DialogSize? size, CancellationToken cancellationToken)
+        where TDialog : Microsoft.AspNetCore.Components.IComponent
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closed.Token);
         var answered = new TaskCompletionSource<DialogResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -41,7 +72,8 @@ public sealed class BlazorDialogSurface(DialogService dialogs, Func<Func<Task>, 
 
             async Task OpenAsync()
             {
-                try { answered.TrySetResult(await dialogs.OpenAsync<QuestionDialog>(parameters, new DialogOpenOptions { Title = title })); }
+                var options = size is { } wide ? new DialogOpenOptions { Title = title, Size = wide } : new DialogOpenOptions { Title = title };
+                try { answered.TrySetResult(await dialogs.OpenAsync<TDialog>(parameters, options)); }
                 catch (Exception ex) { answered.TrySetException(ex); }
             }
         });

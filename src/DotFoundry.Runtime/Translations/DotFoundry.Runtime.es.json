@@ -1212,5 +1212,11 @@
   "Response Body": "Cuerpo de la respuesta",
   "Too Large": "Demasiado grande",
   "Created At": "Creado el",
-  "{{{0}}} is not a placeholder of this template. It can use: {1}. ({2})": "{{{0}}} no es un marcador de esta plantilla. Puede usar: {1}. ({2})"
+  "{{{0}}} is not a placeholder of this template. It can use: {1}. ({2})": "{{{0}}} no es un marcador de esta plantilla. Puede usar: {1}. ({2})",
+  "Save {0} before opening it on {1}: the card shows what is in the database.": "Guarde {0} antes de abrirlo en {1}: la ficha muestra lo que hay en la base de datos.",
+  "{0} has no list to pick from.": "{0} no tiene ninguna lista de la que elegir.",
+  "{0} has no field {1} to filter on.": "{0} no tiene el campo {1} por el que filtrar.",
+  "{0} cannot be opened from code: it is not an installed page over a stored table.": "{0} no se puede abrir desde código: no es una página instalada sobre una tabla almacenada.",
+  "You do not have permission to open {0}.": "No tiene permiso para abrir {0}.",
+  "Select {0}": "Elegir {0}"
 }

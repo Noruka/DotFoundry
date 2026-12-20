@@ -263,6 +263,11 @@ console error or 4xx/5xx response.
   sums the batch; "Post" first writes the current line, creates one timesheet entry per line and empties the batch;
   with lines without hours it posts nothing and lists every error in a side sheet, whose "Delete line" fix deletes that
   line and reloads the journal; picking another batch changes the URL and is remembered (creates the WALK batch and its entries and deletes them).
+- `lookups.mjs` (with Projects 1.2): field help, lookups and modal cards. The project card's info button next to the
+  title shows its about text and the *Project Manager* caption shows the field tooltip; the project list shows the
+  *Budget (h)* tooltip on its column header; "Copy tasks from…" opens the project list in a dialog without the current
+  project and picking *Website relaunch* copies its tasks; "Project details" on a task card opens its project on a card
+  in a dialog, where Cancel discards a change and OK saves it (creates project LKW-DST and deletes it).
 
 Most scripts save screenshots named after the script (`<script>-*.png`).
 

@@ -197,6 +197,17 @@ await card.InvokeAsync("MarkWon");             // la acción pregunta y, con «N
 Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ```
 
+Una búsqueda (`LookupAsync`, `LookupManyAsync`) toma la fila que elige el usuario, una `List` de filas (un array contaría
+como una respuesta por fila) o `null` (cancelar); la acción las recibe leídas de nuevo en su propia unidad de trabajo. Una
+ficha modal (`RunModalAsync`) toma `true` (*OK*) o `false` (*Cancel*); el kit de pruebas no edita la ficha entre medias.
+`Asked` apunta «Select {tabla}» en una búsqueda y el caption de la página en una ficha modal.
+
+```csharp
+session.Answer(sourceProject);
+var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
+Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
+```
+
 ## Lo que no simula
 
 - Las confirmaciones de las acciones (`Confirm`) se dan por aceptadas.

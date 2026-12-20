@@ -89,7 +89,7 @@ Otras guías para quien escribe extensiones: [Controles y disposiciones](compone
 | `DotFoundry.Reports` | Informes con un dataset y diseños PDF y Excel |
 | `DotFoundry.Jobs` | Jobs en segundo plano y la cola de trabajos |
 | `DotFoundry.Security` | Conjuntos de permisos, permisos indirectos, comprobación de permisos y el directorio de usuarios |
-| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código |
+| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código, búsquedas y fichas modales |
 | `DotFoundry.Email` | Correo saliente por los buzones del entorno |
 | `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
 | `DotFoundry.Http` | HTTP saliente a cualquier host público |
@@ -274,7 +274,8 @@ public void Retire(IQueryable<Equipment> selected)
 
 - Un método `[PageAction]` se ejecuta en su propia transacción y recibe lo que declara: la fila, la selección, un
   `ActionContext<T>`, `IDataContext` o cualquier servicio.
-- `ActionContext` muestra mensajes, hace preguntas (`ConfirmAsync`, `StrMenuAsync`), abre páginas (filtradas o nuevas),
+- `ActionContext` muestra mensajes, hace preguntas (`ConfirmAsync`, `StrMenuAsync`), deja elegir filas o revisar un
+  registro (`LookupAsync`, `RunModalAsync`), abre páginas (filtradas o nuevas),
   descarga archivos y abre enlaces. Las acciones pueden pedir datos en un diálogo
   ([Acciones en las páginas](sdk/actions.md),
   [Acciones que piden datos](sdk/actions.md#acciones-que-piden-datos)).

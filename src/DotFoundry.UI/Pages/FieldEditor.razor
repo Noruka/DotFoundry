@@ -20,7 +20,20 @@
 *@
 <BbField IsInvalid="@(Error is not null)" Class="@Class">
     @* Compact (a cell of a list in edit mode): the label is for screen readers only. *@
-    <BbFieldLabel For="@_id" Class="@(Compact ? "sr-only" : null)">@_caption</BbFieldLabel>
+    @if (ToolTip() is { } tip && !Compact)
+    {
+        @* The field's tooltip shows when the pointer rests on the caption; the dotted underline says there is one. *@
+        <BbTooltip>
+            <BbTooltipTrigger Class="w-fit" data-tooltip="@Field.Key">
+                <BbFieldLabel For="@_id" Class="cursor-help underline decoration-dotted decoration-muted-foreground underline-offset-4">@_caption</BbFieldLabel>
+            </BbTooltipTrigger>
+            <BbTooltipContent Class="max-w-xs">@tip</BbTooltipContent>
+        </BbTooltip>
+    }
+    else
+    {
+        <BbFieldLabel For="@_id" Class="@(Compact ? "sr-only" : null)">@_caption</BbFieldLabel>
+    }
     @* With AssistEdit the "…" button goes to the right of the control; without it, the wrappers do not count. *@
     <div class="@(HasAssist ? "flex items-center gap-1" : "contents")">
     <div class="@(HasAssist ? "flex-1 min-w-0" : "contents")">
@@ -336,6 +349,9 @@
     /// declared it, so it is looked up in the table's assembly and, failing that, in everything loaded.
     /// </summary>
     private string? LayoutText(string? text) => text is null ? null : Of(Field.Owner.ClrType.Assembly, text);
+
+    /// <summary>The page's tooltip for the field, else the table field's <c>[ToolTip]</c>.</summary>
+    private string? ToolTip() => LayoutText(Layout.ToolTip) ?? Field.ToolTip;
 
     protected override void OnParametersSet()
     {

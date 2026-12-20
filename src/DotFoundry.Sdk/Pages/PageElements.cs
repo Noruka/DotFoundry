@@ -252,7 +252,7 @@ public abstract class PageBuilder<TEntity> where TEntity : TableEntity
 /// <summary>
 /// What <c>Modify</c> changes on an element already placed (by the page or by another extension). <c>Caption</c> and
 /// <c>Visible</c> apply to every element, <c>Collapsed</c> to groups and <c>Span</c> to elements in a row; <c>ReadOnly</c>,
-/// <c>Importance</c>, <c>Width</c> and <c>Help</c> only to fields and list columns (elsewhere they are <c>DF0028</c>).
+/// <c>Importance</c>, <c>Width</c>, <c>Help</c> and <c>ToolTip</c> only to fields and list columns (elsewhere they are <c>DF0028</c>).
 /// </summary>
 public sealed class ElementModifier
 {
@@ -264,6 +264,7 @@ public sealed class ElementModifier
     internal Pages.Importance? ImportanceValue { get; private set; }
     internal int? WidthValue { get; private set; }
     internal string? HelpValue { get; private set; }
+    internal string? ToolTipValue { get; private set; }
 
     internal ElementModifier() { }
 
@@ -297,6 +298,9 @@ public sealed class ElementModifier
     /// <summary>The help text of the field (a translation key, like any text).</summary>
     public ElementModifier Help(string text) { HelpValue = text; return this; }
 
+    /// <summary>The tooltip of the field's caption or column header (a translation key, like any text).</summary>
+    public ElementModifier ToolTip(string text) { ToolTipValue = text; return this; }
+
     internal ElementModification ToLayout(string name, PropertyInfo? field = null) =>
         new(name, CaptionValue, VisibleValue, CollapsedValue, SpanValue)
         {
@@ -305,6 +309,7 @@ public sealed class ElementModifier
             Importance = ImportanceValue,
             Width = WidthValue,
             Help = HelpValue,
+            ToolTip = ToolTipValue,
         };
 }
 
@@ -325,6 +330,9 @@ public sealed record ElementModification(string Name, string? Caption, bool? Vis
 
     /// <summary>Another help text; null leaves it as it is.</summary>
     public string? Help { get; init; }
+
+    /// <summary>Another tooltip; null leaves it as it is.</summary>
+    public string? ToolTip { get; init; }
 
     /// <summary>The element it changes, by name or by field.</summary>
     public ElementRef Target => new(Field is null ? Name : null, Field);

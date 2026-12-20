@@ -1,0 +1,99 @@
+@inject TableService Tables
+@inject PageRecordsRunner Records
+@inject PageTriggerRunner Triggers
+@*
+    A saved record on its card in a dialog, opened by code (RunModalAsync) that waits for the answer: the card's visible
+    groups and fields with their validation, the key read-only. Changes stay pending until "OK", which writes them and
+    closes; "Cancel" or Escape closes without writing.
+*@
+<div class="flex min-w-0 flex-col gap-4" data-modal-card="@Page.Name">
+    @if (_card.Entity is not { } entity)
+    {
+        @if (_card.NotFound)
+        {
+            <BbAlert Variant="AlertVariant.Danger">
+                <BbAlertDescription>@T("The record no longer exists.")</BbAlertDescription>
+            </BbAlert>
+        }
+        else
+        {
+            <div class="flex min-h-32 items-center justify-center"><BbSpinner AriaLabel="@T("Loading")" /></div>
+        }
+    }
+    else
+    {
+        <div class="flex max-h-[65vh] flex-col gap-4 overflow-y-auto pr-1">
+        @foreach (var (group, _) in _card.VisibleGroups())
+        {
+            <div class="flex flex-col gap-3" data-group="@group.Caption">
+                <BbTypographySmall Class="text-muted-foreground">@Page.Text(group.Caption)</BbTypographySmall>
+                <div class="@(group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2")">
+                    @foreach (var item in group.Fields.Where(_card.Shown))
+                    {
+                        var field = Page.Field(item.Property);
+                        <FieldEditor @key="field.Key" Entity="entity" Field="field" Layout="item"
+                                     ReadOnly="@(_saving || field.IsKey || !_card.CanEdit(item) || !_card.CanSave)"
+                                     Error="@_card.FieldErrors.GetValueOrDefault(field.Key)"
+                                     Changing="() => _changing++" Validated="@(error => ValidatedAsync(field, error))" />
+                    }
+                </div>
+            </div>
+        }
+        </div>
+    }
+    @if (_card.Error is { } error)
+    {
+        <BbAlert Variant="AlertVariant.Danger">
+            <BbAlertDescription>@error</BbAlertDescription>
+        </BbAlert>
+    }
+    <div class="flex justify-end gap-2">
+        <BbButton Variant="ButtonVariant.Outline" Disabled="_saving" OnClick="() => Dialog.CancelAsync()" data-modal-cancel="">@T("Cancel")</BbButton>
+        <BbButton Disabled="@(_saving || _changing > 0 || _card.Entity is null)" OnClick="OkAsync" data-modal-ok="">@T("OK")</BbButton>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+    /// <summary>The card page.</summary>
+    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
+
+    /// <summary>The saved record to show.</summary>
+    [Parameter, EditorRequired] public Guid SystemId { get; set; }
+
+    private CardSession _card = null!;
+    private int _changing;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _card = new CardSession(Page, Tables, Records, Triggers);
+        await _card.LoadAsync(SystemId);
+    }
+
+    private async Task ValidatedAsync(FieldMetadata field, string? error)
+    {
+        _changing = Math.Max(0, _changing - 1);
+        await _card.ValidatedAsync(field, error);
+    }
+
+    private async Task OkAsync()
+    {
+        if (_card.FieldErrors.Count > 0)
+        {
+            _card.Error = T("Correct the highlighted fields first.");
+            return;
+        }
+        _saving = true;
+        try
+        {
+            if (!await _card.FlushAsync()) return;
+        }
+        finally
+        {
+            _saving = false;
+        }
+        await Dialog.CloseAsync(DialogResult.Ok(true));
+    }
+}

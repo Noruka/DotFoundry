@@ -2,7 +2,8 @@
 
 **English** · [Español](es/dialogs-triggers.md)
 
-An extension's code can ask the user a question in the middle of an action, and a page can react to its lifecycle:
+An extension's code can ask the user a question in the middle of an action, have them pick rows from a list or review a
+record on its card, and a page can react to its lifecycle:
 when it opens, when a row is created, when it closes and when the "..." button of a field is clicked. The page can keep state between
 calls and decide what is shown and what is editable with a method of its own (2026-12-03, items 3.2 and 4.4 of the base system review).
 
@@ -35,6 +36,54 @@ Rules (all three throw `PlatformException` with the code):
 | `DF0205` | The question is asked after writing to the database inside the transaction (a `SaveChangesAsync`, an `INSERT`...): the transaction would stay open, with its locks, while the user decides. Ask before saving; in-memory changes to tracked rows do not count. After a `CommitAsync` you can ask again. |
 | `DF0206` | No answer within `DotFoundry:Dialogs:Timeout` (10 minutes) or the tab was closed: it counts as canceled and the action is rolled back. |
 
+## Picking rows and opening a card from code
+
+```csharp
+[PageAction("Copy tasks from…", Icon = Icon.Copy, Area = ActionArea.Process)]
+public async Task CopyTasks(Project project, ActionContext<Project> context)
+{
+    var source = await context.LookupAsync<ProjectList, Project>(new Dictionary<string, string> { [nameof(Project.Code)] = "<>" + project.Code });
+    if (source is null) return;
+    // ... copy the tasks of source into project
+}
+
+[PageAction("Project details", Icon = Icon.FolderOpen, Area = ActionArea.Related)]
+public async Task ProjectDetails(ProjectTask task, ActionContext<ProjectTask> context)
+{
+    var project = context.Data.Query<Project>().First(p => p.Code == task.ProjectCode);
+    if (await context.RunModalAsync<ProjectCard, Project>(project))
+        context.Message(T("Project {0} saved.", project.Name));
+}
+```
+
+- `LookupAsync<TPage, TEntity>(filters)` opens the list `TPage` in a dialog, with its search, filters, sort and paging,
+  and returns the row the user picks, or null if they cancel. `LookupAsync<TEntity>(filters)` uses the table's lookup
+  list: `[Table(LookupPage = …)]`, its `DrillDownPage` or its first list, the same one as "Select from full list".
+- `LookupManyAsync<TPage, TEntity>(filters)` and `LookupManyAsync<TEntity>(filters)` let the user mark several rows with
+  the checkboxes; *OK* returns them all, and cancelling returns an empty list.
+- `filters` maps a field key (the property name) to a filter in filter syntax (`"<>P1"`, `"Open|Pending"`, `"No"`). They
+  are fixed: the user neither sees nor removes them.
+- The picked rows are read again in the caller's unit of work, so the code can change them and the changes are saved
+  with the action.
+- `RunModalAsync<TPage, TEntity>(record)` opens a saved record on the card `TPage` in a dialog and waits: the card's
+  visible groups and fields, with their validation, and the key read-only. *OK* writes the user's changes and returns
+  true; *Cancel* or Escape discards them and returns false. A record read with tracking is reloaded afterwards, so the
+  code sees what the user changed.
+- The page types are checked by the compiler: `TPage` must be a list of `TEntity` (lookups) or a card of `TEntity`
+  (modal card).
+- They are available where questions are: `IUserDialogs`, `ActionContext`, `PageContext` and the static `Dialog`.
+
+The question rules apply as well (`DF0204`, `DF0205`, `DF0206`): pick and review before writing anything. The card in
+the dialog saves in its own unit of work, so the caller's transaction must not hold a lock on that record
+(`LockTable`, `ForUpdate`). Further checks, all `PlatformException`:
+
+| Code | When |
+| --- | --- |
+| `DF0581` | The page is not installed in the environment or is not over a stored table (virtual tables and queries cannot be picked from code), or the table has no list. |
+| `DF0582` | A filter names a field the page's table does not have. |
+| `DF0583` | `RunModalAsync` with a record that is new or has unsaved changes: the card shows what is in the database. |
+| `DF0584` | The user is not allowed to open the page. |
+
 ## Page triggers
 
 | Interface | When | What it writes |
@@ -49,7 +98,7 @@ see it or remove it, like a part's link) and `SetDefaultFilter<T>(field, filter)
 it is not applied if the address already carries filters or the list comes back as it was left. On a card filters are not used.
 
 `PageContext` gives `Data`, `User`, `Now`, `Today`, `CancellationToken` and the questions (`Dialogs`, `ConfirmAsync`,
-`StrMenuAsync`).
+`StrMenuAsync`, `LookupAsync`, `LookupManyAsync`, `RunModalAsync`).
 
 Triggers apply to lists, list parts and cards. In a FactBox, an API page, a diagram, a calendar, a
 kanban or a Gantt, or with a table other than the page's, they are `DF0200`.
@@ -93,6 +142,11 @@ protected override void Build(CardBuilder<Opportunity> card)
   circuit's thread and cancels anything pending when it closes. Without a surface (an API request, a job) there is no user.
   `RuntimeUserDialogs` applies the rules; `ExtensionExecution.GetService(IUserDialogs)` provides it, and `Dialog` resolves with the
   current execution.
+- A lookup is the surface's `PickAsync`: `BlazorDialogSurface` opens `Pages/LookupDialog.razor` (the list with
+  `Picking`, and `PickMany` for several rows) and returns the `SystemId` of the picked rows; `RuntimeUserDialogs` reads them
+  with `IDataContext.Query<T>()` in the caller's `PlatformDbContext`. A modal card is `RunModalAsync`: it opens
+  `Pages/ModalCardDialog.razor`, a `CardSession` that keeps the changes pending until *OK* (`FlushAsync`); then
+  `RuntimeUserDialogs` reloads the caller's tracked copy (`EntityEntry.ReloadAsync`).
 - `DotFoundry.Data/WriteTrackingInterceptor` sets `PlatformDbContext.WroteInTransaction` when a command inside a
   transaction starts with `INSERT`, `UPDATE`, `DELETE`, `MERGE` or `TRUNCATE`, and resets it to false when the transaction
   begins, commits or rolls back.
@@ -107,5 +161,8 @@ protected override void Build(CardBuilder<Opportunity> card)
 ## Tests
 
 - xunit: `PageTriggersTests` (with the test kit: `TestSession.Answer(...)` gives the answers and `Asked` the questions;
-  `TestPage.AssistEditAsync` and `LeaveAsync`).
+  `TestPage.AssistEditAsync` and `LeaveAsync`); `FieldHelpAndLookupTests` (lookups, modal cards and their errors, on a test
+  extension and on Northwind Projects).
+- Playwright: `tests/e2e/lookups.mjs` on Northwind Projects (*Copy tasks from…* on the project card, *Project details* on
+  the task card).
 - Playwright: `tests/e2e/triggers.mjs` on Northwind CRM (*My Opportunities*, the opportunity card).

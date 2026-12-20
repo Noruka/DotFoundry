@@ -40,7 +40,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0025` | `InvalidElementSpan` | Un `Span` fuera de 1 a 12, o en un elemento que no está dentro de una fila | — |
 | `DF0026` | `InvalidFromPart` | `FromPart` a una subpágina que no existe, que no es un `ListPart` o que es la propia, o con un `Link` contra campos que no son de su tabla | — |
 | `DF0027` | `InvalidElementMove` | Un `Move` de una extensión de página que no dice dónde, que mueve dos veces el mismo elemento, junto a sí mismo o dentro de sí mismo, o un campo entre un grupo y las columnas de la lista | — |
-| `DF0028` | `InvalidElementModification` | Un `Modify` de una extensión de página que pone `ReadOnly`, `Importance`, `Width` o `Help` a algo que no es un campo ni una columna | — |
+| `DF0028` | `InvalidElementModification` | Un `Modify` de una extensión de página que pone `ReadOnly`, `Importance`, `Width`, `Help` o `ToolTip` a algo que no es un campo ni una columna | — |
 | `DF0030` | `RelationAcrossCompanies` | Una tabla compartida (`DataPerCompany = false`) se relaciona con la clave de negocio de una tabla por empresa; debe ir por `SystemId` (no aplica a las tablas virtuales) | — |
 | `DF0040` | `InvalidControl` | El control pedido con `Control(...)` no sirve para el tipo del campo | — |
 | `DF0041` | `InvalidControlOptions` | Opciones del control (`Range`, `Mask`, `Style`) incoherentes | — |
@@ -171,7 +171,9 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0540`–`DF0549` | Libre (reservado para la validación por campo) |
 | `DF0550`–`DF0559` | Correo de la instancia y recuperación de la cuenta (2026-12-20): errores de ejecución, abajo; `DF0554`–`DF0559` libres |
 | `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
-| `DF0570`–`DF0599` | Libre |
+| `DF0570`–`DF0579` | Libre (reservado para las notificaciones dentro de la aplicación) |
+| `DF0580`–`DF0589` | Ayuda de campos y búsquedas (2026-12-20): el analizador de ayuda emergente y las búsquedas y fichas modales desde código; ver abajo |
+| `DF0590`–`DF0599` | Libre |
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
 | `DF0610`– | Libre: el siguiente desarrollo que necesite códigos |
 
@@ -613,6 +615,20 @@ Ver [Errores y trabajo protegido](sdk/protected-work-errors.md).
 | `DF0560` | `Collected` | Una ejecución que recoge errores terminó con más de uno: no se guardó nada; el mensaje dice cuántos son y cita el primero, y el panel lateral (o los `details` de la API) los lista todos |
 | `DF0561` | `ActionUnavailable` | El botón de un error ya no se puede ejecutar: la extensión del arreglo no está instalada o se actualizó desde el error, o la página que abre no está instalada |
 | `DF0562` | `ActionDidNotFail` | Kit de pruebas: `InvokeFailingAsync` ejecutó una acción que funcionó |
+
+## Ayuda de campos y búsquedas (`DF0580`–`DF0589`)
+
+`DF0580` sale solo del analizador (`MetadataErrorCodes.MissingToolTip`); `DF0581`–`DF0584` están en `DialogErrors`
+(`DotFoundry.Sdk`) y los lanza como `PlatformException` una búsqueda o una ficha modal. Ver
+[Elegir filas y abrir una ficha desde código](dialogs-triggers.md#elegir-filas-y-abrir-una-ficha-desde-código).
+
+| Código | Constante | Cuándo salta | Analizador |
+| --- | --- | --- | --- |
+| `DF0580` | `MissingToolTip` | Solo analizador, información: un campo de tabla sin `[ToolTip]`; nunca hace fallar una compilación | ✓ |
+| `DF0581` | `InvalidDialogPage` | `LookupAsync`, `LookupManyAsync` o `RunModalAsync` con una página que no está instalada en el entorno o no es de una tabla almacenada, o una tabla sin lista | — |
+| `DF0582` | `UnknownLookupField` | Un filtro de búsqueda nombra un campo que la tabla de la página no tiene | — |
+| `DF0583` | `UnsavedModalRecord` | `RunModalAsync` con un registro nuevo o con cambios sin guardar | — |
+| `DF0584` | `DialogPageDenied` | El usuario no tiene permiso para abrir la página de una búsqueda o de una ficha modal | — |
 
 ## Añadir un código
 

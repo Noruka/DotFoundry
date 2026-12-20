@@ -1,5 +1,9 @@
+using DotFoundry.Data.Querying;
 using DotFoundry.Dialogs;
+using DotFoundry.Metadata;
+using DotFoundry.Pages;
 using DotFoundry.Tables;
+using Microsoft.EntityFrameworkCore;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Dialogs;
@@ -12,6 +16,18 @@ public interface IDialogSurface
 
     /// <summary>The chosen position, or null if canceled.</summary>
     Task<int?> MenuAsync(IReadOnlyList<string> options, int defaultOption, string? instruction, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The <see cref="TableEntity.SystemId"/> of the rows picked in the list <paramref name="page"/> (one unless
+    /// <paramref name="many"/>), or null if canceled. <paramref name="filters"/> are fixed: the user cannot remove them.
+    /// </summary>
+    Task<IReadOnlyList<Guid>?> PickAsync(PageMetadata page, IReadOnlyList<ListFilter> filters, bool many, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Shows the saved row <paramref name="systemId"/> on the card <paramref name="page"/>: true if the user closed it
+    /// with OK and their changes were saved, false if canceled (their changes are discarded).
+    /// </summary>
+    Task<bool> RunModalAsync(PageMetadata page, Guid systemId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -42,9 +58,12 @@ public sealed class DialogPresenter
 
 /// <summary>
 /// User questions during an execution (<see cref="IUserDialogs"/>): applies the rules (no user, after writing, timeout)
-/// and passes the question to the presenter's surface.
+/// and passes the question to the presenter's surface. Lookups and modal cards also check the page (<c>DF0581</c>–<c>DF0584</c>)
+/// and read the result in <paramref name="db"/>, the caller's unit of work; <paramref name="canOpen"/> is the user's
+/// permission to open a page.
 /// </summary>
-public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresenter? presenter, TimeSpan timeout, CancellationToken cancellationToken = default) : IUserDialogs
+public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresenter? presenter, TimeSpan timeout, CancellationToken cancellationToken = default,
+    Func<PageMetadata, bool>? canOpen = null) : IUserDialogs
 {
     public bool GuiAllowed => presenter?.Surface is not null;
 
@@ -68,6 +87,72 @@ public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresent
         var captions = values.Select(v => Caption(v)).ToList();
         var chosen = await StrMenuAsync(captions, defaultValue is { } d ? Math.Max(0, Array.IndexOf(values, d)) : 0, instruction);
         return chosen is { } index ? values[index] : null;
+    }
+
+    public async Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => (await PickAsync<TEntity>(typeof(TPage), filters, many: false)).FirstOrDefault();
+
+    public async Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => (await PickAsync<TEntity>(null, filters, many: false)).FirstOrDefault();
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => PickAsync<TEntity>(typeof(TPage), filters, many: true);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => PickAsync<TEntity>(null, filters, many: true);
+
+    public async Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var context = Context();
+        var page = DialogPage(context, typeof(TPage), typeof(TEntity));
+        var entry = context.Entry(record);
+        if (record.SystemId == Guid.Empty || entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            throw new PlatformException(T("Save {0} before opening it on {1}: the card shows what is in the database.", page.Table.Caption, page.Caption) + $" ({DialogErrors.UnsavedModalRecord})");
+        var surface = Check(page.Caption);
+        var ok = await AskAsync(page.Caption, token => surface.RunModalAsync(page, record.SystemId, token));
+        // What the user saved was committed in the card's own unit of work: the caller's copy is read again.
+        if (ok && entry.State == EntityState.Unchanged)
+            await entry.ReloadAsync(cancellationToken);
+        return ok;
+    }
+
+    private async Task<IReadOnlyList<TEntity>> PickAsync<TEntity>(Type? pageType, IReadOnlyDictionary<string, string>? filters, bool many) where TEntity : TableEntity
+    {
+        var context = Context();
+        var page = pageType is not null
+            ? DialogPage(context, pageType, typeof(TEntity))
+            : context.Metadata.FindTable(typeof(TEntity)) is { } table && context.Metadata.LookupPageFor(table) is { } lookup
+                ? DialogPage(context, lookup.ClrType, typeof(TEntity))
+                : throw new PlatformException(T("{0} has no list to pick from.", typeof(TEntity).Name) + $" ({DialogErrors.InvalidDialogPage})");
+        var fixedFilters = (filters ?? new Dictionary<string, string>()).Select(filter =>
+                page.Table.Fields.FirstOrDefault(f => f.Key == filter.Key) is { } field
+                    ? ListFilter.Of(field.Key, filter.Value)
+                    : throw new PlatformException(T("{0} has no field {1} to filter on.", page.Table.Caption, filter.Key) + $" ({DialogErrors.UnknownLookupField})"))
+            .ToList();
+        var question = T("Select {0}", page.Table.Caption.ToLowerInvariant());
+        var surface = Check(question);
+        var picked = await AskAsync(question, token => surface.PickAsync(page, fixedFilters, many, token));
+        if (picked is not { Count: > 0 }) return [];
+        var ids = picked.Distinct().ToList();
+        var rows = await context.Data.Query<TEntity>().Where(row => ids.Contains(row.SystemId)).ToListAsync(cancellationToken);
+        return [.. ids.Select(id => rows.FirstOrDefault(row => row.SystemId == id)).OfType<TEntity>()];
+    }
+
+    private Data.PlatformDbContext Context()
+        => db ?? throw new InvalidOperationException("Lookups and modal cards need the caller's unit of work.");
+
+    /// <summary>The installed page of that type, over that stored table, which the user can open.</summary>
+    private PageMetadata DialogPage(Data.PlatformDbContext context, Type pageType, Type entityType)
+    {
+        var page = context.Metadata.Pages.FirstOrDefault(p => p.ClrType == pageType);
+        if (page is null || page.Table.ClrType != entityType || page.Table.IsVirtual || page.Table.IsQuery)
+            throw new PlatformException(T("{0} cannot be opened from code: it is not an installed page over a stored table.", pageType.Name) + $" ({DialogErrors.InvalidDialogPage})");
+        if (canOpen is not null && !canOpen(page))
+            throw new PlatformException(T("You do not have permission to open {0}.", page.Caption) + $" ({DialogErrors.DialogPageDenied})");
+        return page;
     }
 
     /// <summary>An enum value's caption: its translated <c>[Caption]</c>, or its name.</summary>

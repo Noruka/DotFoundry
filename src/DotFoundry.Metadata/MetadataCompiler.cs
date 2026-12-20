@@ -589,7 +589,8 @@ public static partial class MetadataCompiler
                 IsSystem: false,
                 obsolete) { AutoIncrement = autoIncrement && isKey && clrType == typeof(int), IsFlowFilter = flowFilter, IsMedia = media && clrType == typeof(Guid?),
                   IsUserCode = userCode && clrType == typeof(string), NotBlank = rules.NotBlank, MinValue = rules.Min, MaxValue = rules.Max,
-                  DecimalPlaces = rules.Decimals, BlankZero = rules.BlankZero, NoChangeLog = noChangeLog, IsSecret = rules.Secret, IsComputed = computed });
+                  DecimalPlaces = rules.Decimals, BlankZero = rules.BlankZero, NoChangeLog = noChangeLog, IsSecret = rules.Secret, IsComputed = computed,
+                  SourceToolTip = property.GetCustomAttribute<ToolTipAttribute>()?.Text });
         }
     }
 
@@ -1047,7 +1048,7 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.InvalidExcelPage, $"Page '{type.Name}' has {named.MemberName} = true, which is only allowed on an internal ListPage or ListPartPage (it is a {definition.Kind} page{(pageAttribute?.Access is PageAccess.Public or PageAccess.Embedded ? $", {pageAttribute.Access}" : "")}).", type.FullName));
 
         return new PageMetadata(type, type.FullName!, Caption(type), definition.Kind, table, extension, layout,
-            pageAttribute?.Category ?? UsageCategory.None) { CustomCategory = ResolveUsageCategory(pageAttribute?.CategoryType, $"Page '{type.Name}'", type.FullName!, usageCategories, errors), DelayedInsert = delayedInsert, Personalizable = definition.Kind != PageKind.Wizard && (pageAttribute?.Personalizable ?? true), ExcelExport = listLike && (pageAttribute?.ExcelExport ?? true), ExcelImport = listLike && (pageAttribute?.ExcelImport ?? true), IsPublic = pageAttribute?.Access == PageAccess.Public, IsEmbeddable = pageAttribute?.Access == PageAccess.Embedded, Variables = variables, HandlesRecords = HandlesRecords(type, table.ClrType), State = CompileState(type, errors),
+            pageAttribute?.Category ?? UsageCategory.None) { CustomCategory = ResolveUsageCategory(pageAttribute?.CategoryType, $"Page '{type.Name}'", type.FullName!, usageCategories, errors), DelayedInsert = delayedInsert, SourceAboutText = pageAttribute?.AboutText, Personalizable = definition.Kind != PageKind.Wizard && (pageAttribute?.Personalizable ?? true), ExcelExport = listLike && (pageAttribute?.ExcelExport ?? true), ExcelImport = listLike && (pageAttribute?.ExcelImport ?? true), IsPublic = pageAttribute?.Access == PageAccess.Public, IsEmbeddable = pageAttribute?.Access == PageAccess.Embedded, Variables = variables, HandlesRecords = HandlesRecords(type, table.ClrType), State = CompileState(type, errors),
             OnOpenPage = typeof(IOnOpenPage).IsAssignableFrom(type), OnNewRecord = Implements(type, typeof(IOnNewRecord<>)), OnQueryClosePage = Implements(type, typeof(IOnQueryClosePage<>)),
             Api = definition.Kind == PageKind.Api ? CompileApi(type, table, layout, errors) : null };
     }

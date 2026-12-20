@@ -132,6 +132,11 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         var accounts = await context.Set<EmailAccount>().AsNoTracking().Where(a => a.Enabled)
             .Select(a => new { a.Code, a.MaxPerMinute }).ToListAsync(cancellationToken);
         var enabled = accounts.Select(a => a.Code).ToList();
+        var limited = accounts.Where(a => a.MaxPerMinute > 0).Select(a => a.Code).ToList();
+        // Two dispatchers counting the last minute at once would each see the whole quota: the account row lock makes
+        // the second one wait and count after the first has committed its claims.
+        if (limited.Count > 0)
+            await context.Set<EmailAccount>().AsNoTracking().Where(a => limited.Contains(a.Code)).ForUpdate().ToListAsync(cancellationToken);
         var candidates = await context.Set<EmailOutboxEntry>()
             .Where(e => e.Status == EmailStatus.Queued && e.NextAttemptAt <= now && enabled.Contains(e.AccountCode))
             .OrderBy(e => e.EntryNo).Take(options.BatchSize)
@@ -139,7 +144,6 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
             .ToListAsync(cancellationToken);
 
         var minuteAgo = now.AddMinutes(-1);
-        var limited = accounts.Where(a => a.MaxPerMinute > 0).Select(a => a.Code).ToList();
         var recent = limited.Count == 0 ? [] : await context.Set<EmailOutboxEntry>().AsNoTracking()
             .Where(e => limited.Contains(e.AccountCode) && (e.Status == EmailStatus.Sent && e.SentAt > minuteAgo || e.Status == EmailStatus.Sending))
             .GroupBy(e => e.AccountCode).Select(g => new { Account = g.Key, Count = g.Count() })

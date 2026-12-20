@@ -171,7 +171,9 @@ public class ApiClientCredentialTests(PostgresFixture pg) : IClassFixture<Postgr
             InstanceEmailTests.Ok(await users.AddToRoleAsync(admin, SecurityDefaults.AdministratorRole));
         }
         var client = await CreateAsync(setup);
-        await WithAsync(setup, c => c.AddCredentialAsync(client.Id, "Nightly export", TimeSpan.FromDays(10)));
+        // Other tests leave platform credentials that expire soon too: this one is told apart by its name.
+        var name = $"Nightly export {Guid.NewGuid():N}";
+        await WithAsync(setup, c => c.AddCredentialAsync(client.Id, name, TimeSpan.FromDays(10)));
         var notices = setup.Provider.GetRequiredService<ApiCredentialExpiryNotices>();
 
         Assert.True(await notices.SendAsync() >= 1);
@@ -179,8 +181,7 @@ public class ApiClientCredentialTests(PostgresFixture pg) : IClassFixture<Postgr
 
         await using var context = await InstanceEmailTests.ControlAsync(setup);
         var sent = await context.Set<EmailOutboxEntry>().Where(e => e.AccountCode == SystemEmailService.AccountCode && e.To.Contains(email)).ToListAsync();
-        var notice = Assert.Single(sent);
+        var notice = Assert.Single(sent, e => e.Body.Contains(name));
         Assert.Contains("expires on", notice.Subject);
-        Assert.Contains("Nightly export", notice.Body);
     }
 }

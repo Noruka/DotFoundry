@@ -61,4 +61,19 @@ public class PlatformTranslationsTests
         var missing = texts.Where(t => !spanish.ContainsKey(t)).ToList();
         Assert.True(missing.Count == 0, $"{missing.Count} texts without a Spanish translation:\n" + string.Join("\n", missing));
     }
+
+    /// <summary>
+    /// A translated text keeps the placeholders of its English key: a translated <c>{{Name}}</c> would be left unfilled in
+    /// the email, and a missing <c>{0}</c> drops a value.
+    /// </summary>
+    [Fact]
+    public void Translations_keep_the_placeholders_of_the_English_text()
+    {
+        var placeholder = new System.Text.RegularExpressions.Regex(@"\{\{\s*(\w+)\s*\}\}|\{(\d+)(?:[:,][^}]*)?\}");
+        static SortedSet<string> Names(System.Text.RegularExpressions.Regex regex, string text)
+            => new(regex.Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value), StringComparer.Ordinal);
+        // Keys without spaces are component resource ids (Blueprint's), not English texts.
+        var wrong = Spanish().Where(t => t.Key.Contains(' ') && !Names(placeholder, t.Key).SetEquals(Names(placeholder, t.Value))).Select(t => t.Key).ToList();
+        Assert.True(wrong.Count == 0, $"{wrong.Count} translations with other placeholders:\n" + string.Join("\n", wrong));
+    }
 }

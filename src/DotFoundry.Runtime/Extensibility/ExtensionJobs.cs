@@ -197,6 +197,9 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         if (origin is not null && scope.ServiceProvider.GetService<Debugging.SessionRegistry>() is { } sessions)
             origin.BeginJob(sessions, runtime, scope.ServiceProvider.GetRequiredService<ICurrentUser>(),
                 entry is null ? [job.Id] : [job.Id, entry.Id.ToString()], debugSession, entry?.Description ?? job.Id, time);
+        var model = runtime.Models.Current;
+        using var telemetry = Telemetry.TelemetryContext.Enter(scope.ServiceProvider, model, job.Extension, job.Id);
+        var started = time.GetTimestamp();
         try
         {
             var retries = Math.Max(0, services.GetService<PlatformOptions>()?.JobTransientRetries ?? 2);
@@ -204,12 +207,16 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
             {
                 try
                 {
-                    return await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, cancellationToken);
+                    var ran = await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, cancellationToken);
+                    if (ran)
+                        JobSignal(telemetry, job, entry, time.GetElapsedTime(started), null);
+                    return ran;
                 }
                 catch (TransientJobFailure failure) when (retry < retries)
                 {
                     // Another session held the same rows: nothing of this run was saved, so it runs again from the start
                     // without using one of the entry's attempts.
+                    UserErrors.LockSignal(failure.InnerException!);
                     logger.LogWarning(failure.InnerException, "Job {Job} hit a transient database error in {Environment}; running it again ({Retry} of {Retries}). ({Code})",
                         job.Id, runtime.Name, retry + 1, retries, ResilienceErrors.JobRetried);
                     await Task.Delay(TransientDelays[Math.Min(retry, TransientDelays.Length - 1)], time, cancellationToken);
@@ -221,10 +228,51 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
                 }
             }
         }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            JobSignal(telemetry, job, entry, time.GetElapsedTime(started), ex);
+            throw;
+        }
         finally
         {
             origin?.End();
         }
+    }
+
+    /// <summary>Telemetry of a finished (<c>DFT0005</c>) or failed (<c>DFT0006</c>) run; the error message goes to the instance only.</summary>
+    private static void JobSignal(Telemetry.TelemetryContext? telemetry, JobMetadata job, JobQueueEntryInfo? entry, TimeSpan elapsed, Exception? error)
+    {
+        if (telemetry is null) return;
+        var dimensions = new Dictionary<string, string>
+        {
+            ["job"] = job.Id,
+            ["durationMs"] = ((long)elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        if (entry is not null)
+        {
+            dimensions["entryId"] = entry.Id.ToString();
+            dimensions["attempt"] = entry.Attempt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        if (error is null)
+        {
+            telemetry.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.JobFinished, $"Job {job.Id} finished in {elapsed.TotalSeconds:0.0} s.")
+            {
+                Extension = job.Extension,
+                Dimensions = dimensions,
+            });
+            return;
+        }
+        var inner = error is AggregateException { InnerExceptions.Count: 1 } aggregate ? aggregate.InnerExceptions[0] : error;
+        var (_, stack) = Telemetry.ExtensionTelemetry.ExtensionFrames(telemetry.Model, inner);
+        dimensions["exceptionType"] = inner.GetType().FullName ?? inner.GetType().Name;
+        dimensions["codes"] = Telemetry.ExtensionTelemetry.CodesIn(inner.Message);
+        if (stack.Length > 0) dimensions["stack"] = stack;
+        telemetry.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.JobFailed, $"Job {job.Id} failed after {elapsed.TotalSeconds:0.0} s.", DotFoundry.Telemetry.TelemetrySeverity.Error)
+        {
+            Extension = job.Extension,
+            Dimensions = dimensions,
+            InstanceOnly = new Dictionary<string, string> { ["error.message"] = inner.Message },
+        });
     }
 
     /// <summary>The waits before each repeat of a run that hit a transient database failure.</summary>

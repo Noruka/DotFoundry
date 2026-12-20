@@ -49,7 +49,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Conjuntos de permisos en código](sdk/permissions.md) | `[PermissionSet]`, permisos indirectos |
 |  | [Excel y copiar empresa](sdk/excel-copy-company.md) | Exportar e importar listas, `IExcelExport`, copiar empresa |
 
-Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Llamar a las páginas API](api.md) y [Códigos de error](errors.md).
+Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Telemetría](telemetry.md), [Llamar a las páginas API](api.md) y [Códigos de error](errors.md).
 
 ## Cómo funciona una extensión
 
@@ -95,6 +95,7 @@ Otras guías para quien escribe extensiones: [Controles y disposiciones](compone
 | `DotFoundry.Notifications` | Avisos de página con botones y mensajes a la bandeja de un usuario |
 | `DotFoundry.Email` | Correo saliente por los buzones del entorno |
 | `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
+| `DotFoundry.Telemetry` | Los eventos de telemetría propios de la extensión (`ITelemetry<T>`) |
 | `DotFoundry.Http` | HTTP saliente a cualquier host público |
 | `DotFoundry.Globalization` | `T("…")` y catálogos de traducción |
 | `DotFoundry.Linq` | Operadores LINQ asíncronos sobre las consultas de la plataforma |
@@ -123,7 +124,7 @@ public sealed class RentalsStartup : IExtensionStartup
   ([Instalación y actualización](sdk/install-upgrade.md#código-de-instalación-y-actualización)).
 - `IExtensionStartup` registra los servicios de la extensión. Las acciones, los suscriptores de eventos, los jobs y los
   pasos del ciclo de vida los reciben por inyección, junto con los de la plataforma (`IDataContext`, `ICurrentUser`,
-  `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `ILogger<T>`, `TimeProvider`…)
+  `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `ILogger<T>`, `ITelemetry<T>`, `TimeProvider`…)
   ([Servicios y jobs](sdk/services-jobs.md)).
 - Las dependencias y sus versiones mínimas se comprueban al instalar
   ([Dependencias y versiones](sdk/create-extension.md#dependencias-y-versiones)).

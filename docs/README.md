@@ -31,6 +31,7 @@ The same pages, plus an API reference generated from the code, are published as 
 | Install extensions from nuget.org or a private feed (Azure DevOps) | [Extension galleries](galleries.md) |
 | Publish an extension to a sandbox in one step from the command line or with F5 in VS Code | [Publishing to a sandbox from the editor](developer-publish.md) |
 | Restore what an environment runs and debug an extension (symbols, symbol feed, debug sessions, VS Code replay) | [Debugging extensions](debugging.md) |
+| Send telemetry from an extension, see the platform's signals and allow a publisher to receive them | [Telemetry](telemetry.md) |
 | Understand a `DFxxxx` error | [Error codes](errors.md) |
 | Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Write a report (dataset, PDF, Excel, inbox) | [Reports](reports.md) |
@@ -92,6 +93,8 @@ The same pages, plus an API reference generated from the code, are published as 
   debugging in sandboxes.
 - **[developer-publish.md](developer-publish.md)**: `dotnet dotfoundry publish` (check, pack, upload and install in a
   sandbox), the browser sign-in and developer tokens, `dotfoundry.json` and F5 in VS Code.
+- **[telemetry.md](telemetry.md)**: telemetry per extension: `ITelemetry<T>`, the platform's `DFT` signals, the
+  instance's OpenTelemetry pipeline and the publisher endpoint that staff allow in the Admin center.
 - **[hosting.md](hosting.md)**: optional container per environment: main instance and environment containers, YARP
   routing, the Docker provider, tiers, sleeping and waking, and moving environments.
 - **[quotas.md](quotas.md)**: optional organization quotas: plans, environment counts, storage with grace period and

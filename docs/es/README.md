@@ -32,6 +32,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
 | Publicar una extensión en un sandbox en un paso desde la línea de comandos o con F5 en VS Code | [Publicar en un sandbox desde el editor](developer-publish.md) |
 | Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos, sesiones de depuración, reproducción en VS Code) | [Depurar extensiones](debugging.md) |
+| Enviar telemetría desde una extensión, ver las señales de la plataforma y permitir que un publicador las reciba | [Telemetría](telemetry.md) |
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 | Escribir un informe (dataset, PDF, Excel, bandeja) | [Informes](reports.md) |
@@ -93,6 +94,8 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
   (`dotnet dotfoundry debug`), y la depuración en vivo en sandboxes.
 - **[developer-publish.md](developer-publish.md)**: `dotnet dotfoundry publish` (comprobar, empaquetar, subir e instalar
   en un sandbox), el inicio de sesión en el navegador y los tokens de desarrollo, `dotfoundry.json` y F5 en VS Code.
+- **[telemetry.md](telemetry.md)**: telemetría por extensión: `ITelemetry<T>`, las señales `DFT` de la plataforma, la
+  canalización OpenTelemetry de la instancia y el destino del publicador que el personal permite en el Admin center.
 - **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado
   con YARP, el proveedor Docker, niveles, dormir y despertar, y mover entornos.
 - **[quotas.md](quotas.md)**: cuotas por organización opcionales: planes, número de entornos, almacenamiento con periodo de

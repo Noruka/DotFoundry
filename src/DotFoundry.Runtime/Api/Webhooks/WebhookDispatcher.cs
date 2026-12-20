@@ -82,7 +82,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
                 return 0;
             try
             {
-                return await SendAsync(context, now, cancellationToken);
+                return await SendAsync(context, now, environment, scope.ServiceProvider.GetService<Telemetry.ExtensionTelemetry>(), cancellationToken);
             }
             finally
             {
@@ -95,7 +95,8 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
         }
     }
 
-    private async Task<int> SendAsync(PlatformDbContext context, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<int> SendAsync(PlatformDbContext context, DateTimeOffset now, EnvironmentRuntime environment, Telemetry.ExtensionTelemetry? telemetry,
+        CancellationToken cancellationToken)
     {
         // Expired ones are removed; their pending changes go with the cleanup below.
         await context.Set<ApiSubscription>().Where(s => s.ExpirationDateTime <= now).ExecuteDeleteAsync(cancellationToken);
@@ -155,6 +156,19 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
                 subscription.Status = ApiSubscriptionStatus.Disabled;
                 logger.LogWarning("The API subscription {Subscription} of {Client} was disabled: its receiver has been failing since {Since}.", subscription.SubscriptionId, subscription.ClientId, subscription.FailingSince);
             }
+            telemetry?.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.WebhookFailed,
+                $"An API subscription on {subscription.TableName} could not notify its receiver (attempt {subscription.Attempts}).", DotFoundry.Telemetry.TelemetrySeverity.Warning)
+            {
+                Extension = context.Metadata.Tables.FirstOrDefault(t => t.Name == subscription.TableName)?.Extension,
+                Dimensions = new Dictionary<string, string>
+                {
+                    ["table"] = subscription.TableName, ["resource"] = subscription.Resource,
+                    ["attempts"] = subscription.Attempts.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["disabled"] = subscription.Status == ApiSubscriptionStatus.Disabled ? "true" : "false",
+                },
+                InstanceOnly = new Dictionary<string, string> { ["error.message"] = error },
+                Origin = new Telemetry.TelemetryOrigin(environment.Name, environment.Type, null, null),
+            });
         }
         await context.SaveChangesAsync(cancellationToken);
         await CleanAsync(context, cancellationToken);

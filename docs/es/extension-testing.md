@@ -226,6 +226,19 @@ await session.RunNotificationActionAsync(notice, "Raise the budget");
 Assert.Equal(25, (await session.FindAsync<Project>(p => p.Code == "NT-BUD"))!.BudgetHours);
 ```
 
+## Telemetría
+
+`env.Telemetry` guarda todos los eventos de telemetría enviados durante la prueba, del más antiguo al más nuevo: los
+propios de la extensión (`ITelemetry<T>`) y las señales `DFT` de la plataforma (una acción lenta, un error inesperado, un
+trabajo fallido...), cada uno como un `TestTelemetryEvent` con su id, mensaje, gravedad, la extensión a la que se atribuye
+y sus dimensiones. `WithId(id)` los filtra y `Clear()` los olvida. No se envía nada a ningún publicador. Ver
+[Telemetría](telemetry.md).
+
+```csharp
+await card.InvokeAsync(nameof(SalesOrderCard.Post));
+Assert.Equal("12", Assert.Single(env.Telemetry.WithId("SALES-0001")).Dimensions["lines"]);
+```
+
 ## Lo que no simula
 
 - Las confirmaciones de las acciones (`Confirm`) se dan por aceptadas.

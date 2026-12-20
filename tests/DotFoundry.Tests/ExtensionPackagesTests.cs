@@ -129,6 +129,9 @@ public class ExtensionPackagesTests(PostgresFixture pg) : IClassFixture<Postgres
         await tables.SaveAsync(table, vehicle, null);
         Assert.Equal(1, (await tables.ListAsync(table, DotFoundry.Data.Querying.ListQuery.All)).Total);
         Assert.Equal(PostgresFixture.Company, vehicle.CompanyName);
+        var telemetry = provider.GetRequiredService<DotFoundry.Testing.TestTelemetry>();
+        var installedSignal = Assert.Single(telemetry.WithId("DFT0008"), e => e.ExtensionId == "fabrikam.vehicles");
+        Assert.Equal("1.0.0", installedSignal.Dimensions["version"]);
 
         // A new version replaces the previous one and adds its column.
         var v2 = await service.UploadAsync("fabrikam.vehicles.1.1.0.nupkg", new MemoryStream(TestPackages.Vehicles("1.1.0", "[Field(\"doors\")] public int Doors { get; set; } = 4;")));
@@ -140,11 +143,14 @@ public class ExtensionPackagesTests(PostgresFixture pg) : IClassFixture<Postgres
         Assert.Single(catalog.LoadedPackages);
         Assert.NotNull(models.Current.Tables.Single(t => t.Name == "vehicle").Field("Doors"));
         Assert.Equal(1, (await tables.ListAsync(models.Current.Tables.Single(t => t.Name == "vehicle"), DotFoundry.Data.Querying.ListQuery.All)).Total);
+        var updatedSignal = Assert.Single(telemetry.WithId("DFT0009"), e => e.ExtensionId == "fabrikam.vehicles");
+        Assert.Equal(("1.1.0", "1.0.0"), (updatedSignal.Dimensions["version"], updatedSignal.Dimensions["previousVersion"]));
 
         // Uninstalling removes the extension from the model and keeps the data; deleting an installed one is rejected.
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(v2.SystemId));
         await service.UninstallAsync(v2.SystemId);
         Assert.DoesNotContain(models.Current.Extensions, e => e.Id == "fabrikam.vehicles");
+        Assert.Single(telemetry.WithId("DFT0010"), e => e.ExtensionId == "fabrikam.vehicles");
         await service.InstallAsync(v2.SystemId);
 
         // Another process starts: it loads the environments and what is installed in each from its database.

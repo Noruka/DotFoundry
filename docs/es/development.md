@@ -271,6 +271,7 @@ Qué documento toca cada cambio:
 | Correo saliente: buzones, conectores, bandeja, `IEmail` | [email.md](email.md) |
 | Almacenes de ficheros, `FileStoreHandler`, migraciones de ficheros, lista blanca de red privada | [file-storage.md](file-storage.md) |
 | Cola de trabajos: entradas, programación, despachador, registro, `IJobQueue` | [job-queue.md](job-queue.md) |
+| Telemetría: `ITelemetry<T>`, las señales `DFT`, los destinos de los publicadores y su permiso | [telemetry.md](telemetry.md) |
 | Preguntas al usuario, triggers de página, estado de página, AssistEdit | [dialogs-triggers.md](dialogs-triggers.md) |
 | Código `DF` nuevo o tramo nuevo | [errors.md](errors.md) |
 | Forma de compilar, probar o recorrer en el navegador | este documento y [`tests/e2e/README.md`](../../tests/e2e/README.md) |

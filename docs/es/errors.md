@@ -108,6 +108,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](sdk/public-embedded-pages.md#páginas-incrustadas) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` o `[Report<X>(nombre)]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso) | — |
 | `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` en un suscriptor de un evento "antes" (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) o de `OnAfterValidate`, donde lanzar una excepción es la forma de rechazar de un suscriptor; ver [Suscriptores aislados](sdk/events.md#suscriptores-aislados) | — |
+| `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` que no es una dirección `https` absoluta o lleva un usuario, una consulta o un fragmento; `TelemetryHeaders` que no son pares `nombre=valor` separados por comas, repiten un nombre o vienen sin `Telemetry`; ver [Telemetría](telemetry.md#para-desarrolladores-de-extensiones) | — |
 
 ## Tramos
 
@@ -175,7 +176,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0580`–`DF0589` | Ayuda de campos y búsquedas (2026-12-20): el analizador de ayuda emergente y las búsquedas y fichas modales desde código; ver abajo |
 | `DF0590`–`DF0599` | Cambios incompatibles (2026-12-20): comparar una extensión con su versión anterior; ver abajo; `DF0598`–`DF0599` libres |
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
-| `DF0610`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0610`–`DF0619` | Telemetría (2026-12-20): el destino del publicador, los eventos propios de la extensión y el permiso del personal; ver abajo; `DF0614`–`DF0619` libres |
+| `DF0620`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -663,6 +665,17 @@ sube la versión mayor; la validación de paquetes los lista como `WARN` al actu
 | `DF0595` | `PublicApiChanged` | Desaparece o cambia de firma un tipo o miembro público (protegido, si del tipo se puede derivar) |
 | `DF0596` | `VersionTooLow` | Hay cambios `DF0591`–`DF0595` y no sube la versión mayor (la menor antes de la 1.0) |
 | `DF0597` | `BaselineUnavailable` | `check` no puede leer el origen, descargar la versión anterior o compilarla con esta plataforma: un aviso, o un error con `--baseline` |
+
+## Telemetría (`DF0610`–`DF0619`)
+
+`DF0610` sale del compilador (catálogo de arriba). Códigos de ejecución en `TelemetryErrors` (`src/DotFoundry.Runtime`).
+Ver [Telemetría](telemetry.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0611` | `InvalidEventId` | `ITelemetry<T>.LogEvent` con un id vacío, de más de 64 caracteres, con caracteres distintos de letras, dígitos, `-`, `_` y `.`, o que empieza por `DFT` (las señales de la plataforma). Se lanza como `ArgumentException`: es un error de programación |
+| `DF0612` | `InvalidDimension` | `LogEvent` con más de 30 dimensiones, o un nombre de dimensión que no empieza por una letra, tiene caracteres distintos de letras, dígitos, `_` y `.`, pasa de 64 caracteres o empieza por `dotfoundry.` |
+| `DF0613` | `PublisherNotAllowed` | En el log del servidor, una vez por proceso y extensión: la extensión declara un destino del publicador que el personal de la plataforma no ha permitido en el Admin center, así que no se envía nada allí |
 
 ## Añadir un código
 

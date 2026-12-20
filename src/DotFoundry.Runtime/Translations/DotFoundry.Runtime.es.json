@@ -1233,5 +1233,17 @@
   "Notification": "Notificación",
   "Hidden At": "Ocultada el",
   "Show again": "Volver a mostrar",
-  "Show these notices again when they apply.": "Vuelve a mostrar estos avisos cuando correspondan."
+  "Show these notices again when they apply.": "Vuelve a mostrar estos avisos cuando correspondan.",
+  "Extension telemetry": "Telemetría de extensiones",
+  "Publisher endpoint": "Endpoint del publicador",
+  "Headers": "Cabeceras",
+  "Send to publisher": "Enviar al publicador",
+  "Last sent": "Último envío",
+  "Recently sent": "Enviado hace poco",
+  "Sent telemetry event": "Evento de telemetría enviado",
+  "Severity": "Gravedad",
+  "Attributes": "Atributos",
+  "Telemetry": "Telemetría",
+  "Allows sending this extension's telemetry to this endpoint, from every environment. Every process applies a change within half a minute.": "Permite enviar la telemetría de esta extensión a este endpoint, desde todos los entornos. Cada proceso aplica un cambio en menos de medio minuto.",
+  "The publisher receives the extension's own events and the platform's signals about it, with the user, the company and the environment only as hashes and without error messages. The instance's own endpoint always receives everything.": "El publicador recibe los eventos de la propia extensión y las señales de la plataforma sobre ella, con el usuario, la empresa y el entorno solo como hashes y sin mensajes de error. El endpoint de la propia instancia lo recibe todo siempre."
 }

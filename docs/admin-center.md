@@ -82,6 +82,7 @@ reject what is outside their scope (`scope.Require(organization)`, `scope.Requir
 | `PlatformSystemEmailTemplateList` / `PlatformSystemEmailTemplateCard` (staff only) | `/admin/system-email-templates` | Runtime |
 | `PlatformInstanceEmailOutboxList` / `PlatformInstanceEmailOutboxCard` (staff only) | `/admin/instance-email-outbox` | Runtime |
 | `PlatformSignInSettingsCard` (staff only; see [Sign-in settings](security.md#sign-in-settings)) | `/admin/sign-in-settings` | Security |
+| `PlatformExtensionTelemetryList` / `PlatformExtensionTelemetryCard` with its `PlatformSentTelemetryEventPart` (staff only; see [Allowing a publisher](telemetry.md#allowing-a-publisher)) | `/admin/extension-telemetry` | Runtime |
 | `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (only with quotas on) | `/admin/plans` | Runtime |
 | `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (only with containers or quotas on) | `/admin/environment-tiers` | Runtime |
 

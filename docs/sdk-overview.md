@@ -48,7 +48,7 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Permission sets in code](sdk/permissions.md) | `[PermissionSet]`, indirect permissions |
 |  | [Excel and copy company](sdk/excel-copy-company.md) | Export and import lists, `IExcelExport`, copy company |
 
-Other guides for extension developers: [Controls and layouts](components.md), [Dialogs and page triggers](dialogs-triggers.md), [Queries](queries.md), [Reports](reports.md), [Outgoing email](email.md), [File storage](file-storage.md), [Job queue](job-queue.md), [Languages and regional formats](languages.md), [Extension testing](extension-testing.md), [Publishing to a sandbox](developer-publish.md), [Debugging extensions](debugging.md), [Calling API pages](api.md) and [Error codes](errors.md).
+Other guides for extension developers: [Controls and layouts](components.md), [Dialogs and page triggers](dialogs-triggers.md), [Queries](queries.md), [Reports](reports.md), [Outgoing email](email.md), [File storage](file-storage.md), [Job queue](job-queue.md), [Languages and regional formats](languages.md), [Extension testing](extension-testing.md), [Publishing to a sandbox](developer-publish.md), [Debugging extensions](debugging.md), [Telemetry](telemetry.md), [Calling API pages](api.md) and [Error codes](errors.md).
 
 ## How an extension works
 
@@ -91,6 +91,7 @@ Other guides for extension developers: [Controls and layouts](components.md), [D
 | `DotFoundry.Notifications` | Page notices with buttons and messages to a user's inbox |
 | `DotFoundry.Email` | Outgoing email through the environment's mailboxes |
 | `DotFoundry.Files` | File storage and Excel export |
+| `DotFoundry.Telemetry` | The extension's own telemetry events (`ITelemetry<T>`) |
 | `DotFoundry.Http` | Outbound HTTP to any public host |
 | `DotFoundry.Globalization` | `T("…")` and translation catalogs |
 | `DotFoundry.Linq` | Async LINQ operators over the platform's queries |
@@ -118,7 +119,7 @@ public sealed class RentalsStartup : IExtensionStartup
   migrations run only once ([Installation and upgrade](sdk/install-upgrade.md#install-and-upgrade-code)).
 - `IExtensionStartup` registers the extension's services. Actions, event subscribers, jobs and lifecycle steps receive
   them, and the platform's (`IDataContext`, `ICurrentUser`, `ICompanyContext`, `IEventPublisher`, `IJobScheduler`,
-  `ILogger<T>`, `TimeProvider`…), by injection ([Services and jobs](sdk/services-jobs.md)).
+  `ILogger<T>`, `ITelemetry<T>`, `TimeProvider`…), by injection ([Services and jobs](sdk/services-jobs.md)).
 - Dependencies and their minimum versions are checked on install
   ([Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)).
 

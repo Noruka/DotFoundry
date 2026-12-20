@@ -109,6 +109,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](sdk/public-embedded-pages.md#embedded-pages) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](sdk/icons-personalization.md#usage-categories) | — |
 | `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` on a subscriber of a "before" event (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) or of `OnAfterValidate`, where throwing is how a subscriber rejects; see [Isolated subscribers](sdk/events.md#isolated-subscribers) | — |
+| `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` that is not an absolute `https` address or carries a user name, a query or a fragment; `TelemetryHeaders` that are not `name=value` pairs separated by commas, repeat a name, or come without `Telemetry`; see [Telemetry](telemetry.md#for-extension-developers) | — |
 
 ## Ranges
 
@@ -176,7 +177,8 @@ Each development takes the next free range of ten:
 | `DF0580`–`DF0589` | Field help and lookups (2026-12-20): the tooltip analyzer and lookups and modal cards from code; see below |
 | `DF0590`–`DF0599` | Breaking changes (2026-12-20): comparing an extension with its previous version; see below; `DF0598`–`DF0599` free |
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
-| `DF0610`– | Free: the next development that needs codes |
+| `DF0610`–`DF0619` | Telemetry (2026-12-20): the publisher endpoint, the extension's own events and the staff's consent; see below; `DF0614`–`DF0619` free |
+| `DF0620`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -664,6 +666,17 @@ major version goes up; package validation lists them as `WARN` when it updates a
 | `DF0595` | `PublicApiChanged` | A public type or member (protected, if the type can be derived from) disappears or changes its signature |
 | `DF0596` | `VersionTooLow` | There are `DF0591`–`DF0595` changes and the major version does not go up (the minor one before 1.0) |
 | `DF0597` | `BaselineUnavailable` | `check` cannot read the source, download the previous version or compile it with this platform: a warning, or an error with `--baseline` |
+
+## Telemetry (`DF0610`–`DF0619`)
+
+`DF0610` comes from the compiler (catalog above). Runtime codes in `TelemetryErrors` (`src/DotFoundry.Runtime`). See
+[Telemetry](telemetry.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0611` | `InvalidEventId` | `ITelemetry<T>.LogEvent` with an id that is empty, longer than 64 characters, has characters other than letters, digits, `-`, `_` and `.`, or starts with `DFT` (the platform's signals). Thrown as `ArgumentException`: a programming error |
+| `DF0612` | `InvalidDimension` | `LogEvent` with more than 30 dimensions, or a dimension name that does not start with a letter, has characters other than letters, digits, `_` and `.`, is longer than 64 characters or starts with `dotfoundry.` |
+| `DF0613` | `PublisherNotAllowed` | In the server log, once per process and extension: the extension declares a publisher endpoint that platform staff have not allowed in the Admin center, so nothing is sent there |
 
 ## Adding a code
 

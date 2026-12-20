@@ -335,8 +335,9 @@ plus the company if they are per company) and a single row; see [Tables](sdk/tab
 Control plane, schema `dotfoundry_control` of the `dotfoundry` database: `customer` and `environment` (with `file_store`, the environment's
 chosen store), plus, for [file storage](file-storage.md), `file_storage_settings` (the platform's store and its settings),
 `environment_file_store` (the stores each environment's extensions add, with their settings, secrets encrypted),
-`file_migration` (each migration with its state, counts, last error and lease) and `private_network_rule` (the private
-network allow-list).
+`file_migration` (each migration with its state, counts, last error and lease), `private_network_rule` (the private
+network allow-list) and `extension_telemetry` (which publisher endpoints staff allow, with the hashing key of each; see
+[Telemetry](telemetry.md)).
 
 Virtual system tables (without columns in PostgreSQL): `dotfoundry.platform_customer`, `dotfoundry.platform_environment`,
 `dotfoundry.job_definition` (the model's jobs) and `dotfoundry.platform_job_queue_entry` (runtime), and `dotfoundry_security.user`, `user_role`, `role`, `role_permission_set`,

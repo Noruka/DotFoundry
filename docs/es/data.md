@@ -337,8 +337,9 @@ más la empresa si son por empresa) y una sola fila; ver [Tablas](sdk/tables.md#
 Plano de control, esquema `dotfoundry_control` de la base `dotfoundry`: `customer` y `environment` (con `file_store`, el almacén
 elegido para el entorno), más, para el [almacenamiento de ficheros](file-storage.md), `file_storage_settings` (el almacén de
 la plataforma y sus ajustes), `environment_file_store` (los almacenes que añaden las extensiones de cada entorno, con sus
-ajustes, los secretos cifrados), `file_migration` (cada migración con su estado, cuentas, último error y reserva) y
-`private_network_rule` (la lista blanca de red privada).
+ajustes, los secretos cifrados), `file_migration` (cada migración con su estado, cuentas, último error y reserva),
+`private_network_rule` (la lista blanca de red privada) y `extension_telemetry` (qué destinos de publicador permite el
+personal, con la clave del hash de cada uno; ver [Telemetría](telemetry.md)).
 
 Tablas virtuales de sistema (sin columnas en PostgreSQL): `dotfoundry.platform_customer`, `dotfoundry.platform_environment`,
 `dotfoundry.job_definition` (los jobs del modelo) y `dotfoundry.platform_job_queue_entry` (runtime), y `dotfoundry_security.user`, `user_role`, `role`, `role_permission_set`,

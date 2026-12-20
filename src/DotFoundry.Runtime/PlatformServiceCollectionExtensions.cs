@@ -214,6 +214,15 @@ public static class PlatformServiceCollectionExtensions
             services.AddHostedService(provider => provider.GetRequiredService<Storage.FileMigrationRunner>());
         services.AddSingleton<Storage.FileMigrations>();
         services.AddSingleton<Http.PrivateNetworkRules>();
+        // Extension telemetry: events to the instance's OpenTelemetry pipeline and, where staff allow it, to publishers.
+        var telemetry = new Telemetry.TelemetryOptions();
+        builder.Configuration.GetSection(Telemetry.TelemetryOptions.Section).Bind(telemetry);
+        services.AddSingleton(telemetry);
+        services.AddSingleton<Telemetry.ExtensionTelemetrySettings>();
+        services.AddSingleton<Telemetry.ITelemetryPublisherSink, Telemetry.OtlpPublisherSink>();
+        services.AddSingleton<Telemetry.ExtensionTelemetry>();
+        services.AddTableSource<Platform.PlatformExtensionTelemetry, Platform.PlatformExtensionTelemetrySource>();
+        services.AddTableSource<Platform.PlatformSentTelemetryEvent, Platform.PlatformSentTelemetryEventSource>();
         services.AddTableSource<Platform.PlatformFileSettings, Platform.PlatformFileSettingsSource>();
         services.AddTableSource<Platform.PlatformFileStoreEntry, Platform.PlatformFileStoreSource>();
         services.AddTableSource<Platform.PlatformFileStoreSetting, Platform.PlatformFileStoreSettingSource>();

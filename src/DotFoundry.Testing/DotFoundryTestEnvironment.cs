@@ -42,6 +42,9 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
     /// </summary>
     public TestJobScheduler Jobs { get; } = new();
 
+    /// <summary>The telemetry events the code and the platform sent (<c>ITelemetry&lt;T&gt;</c> and the <c>DFT</c> signals).</summary>
+    public TestTelemetry Telemetry { get; } = new();
+
     /// <summary>A database is available for the tests.</summary>
     public bool IsAvailable => _provider is not null;
 
@@ -254,6 +257,7 @@ public class DotFoundryTestEnvironment : IAsyncLifetime
         options.Extensions.AddRange(_options.Extensions);
         if (_options.ExtensionServices.Count > 0)
             options.ExtensionServiceOverrides = collection => { foreach (var configure in _options.ExtensionServices) configure(collection); };
+        services.AddSingleton(Telemetry);
         services.AddDotFoundryTestPlatform(options, control, _options.Clock, Path.Combine(Path.GetTempPath(), "dotfoundry-tests", _database), Jobs);
         foreach (var configure in _options.PlatformServices)
             configure(services);

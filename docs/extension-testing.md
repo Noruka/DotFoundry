@@ -225,6 +225,18 @@ await session.RunNotificationActionAsync(notice, "Raise the budget");
 Assert.Equal(25, (await session.FindAsync<Project>(p => p.Code == "NT-BUD"))!.BudgetHours);
 ```
 
+## Telemetry
+
+`env.Telemetry` keeps every telemetry event sent during the test, oldest first: the extension's own (`ITelemetry<T>`) and
+the platform's `DFT` signals (a slow action, an unexpected error, a failed job...), each as a `TestTelemetryEvent` with its
+id, message, severity, the extension it is attributed to and its dimensions. `WithId(id)` filters them and `Clear()`
+forgets them. Nothing is sent to a publisher. See [Telemetry](telemetry.md).
+
+```csharp
+await card.InvokeAsync(nameof(SalesOrderCard.Post));
+Assert.Equal("12", Assert.Single(env.Telemetry.WithId("SALES-0001")).Dimensions["lines"]);
+```
+
 ## What it does not simulate
 
 - Action confirmations (`Confirm`) are taken as accepted.

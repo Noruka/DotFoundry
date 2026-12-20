@@ -441,6 +441,13 @@ system user, except reports and jobs enqueued by an extension (as whoever enqueu
 [Services and background jobs](sdk/services-jobs.md)), which set their identity with `IUserImpersonation` (`ScopeIdentity`, which `PrincipalCurrentUser`
 checks before the cookie or the token). The dashboard is `/jobs` (only `Administrator`, read-only outside development).
 
+## Telemetry
+
+The action, job, subscriber, page trigger and report runners open a `TelemetryContext` with the extension whose code
+runs; `ExtensionTelemetry` sends the platform's `DFT` signals and the extensions' own events (`ITelemetry<T>`) to the
+instance's log and, where staff allow it, to the extension's publisher. Every database context also gets
+`LongRunningQueryInterceptor`. See [Telemetry](telemetry.md#how-it-works).
+
 ## Replaceable services
 
 `AddDotFoundryPlatform` registers with `TryAdd` some default implementations that security (or another host) replaces:

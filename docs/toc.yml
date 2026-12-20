@@ -106,6 +106,8 @@
       href: developer-publish.md
     - name: Debugging extensions
       href: debugging.md
+    - name: Telemetry
+      href: telemetry.md
     - name: Error codes
       href: errors.md
 - name: Integrate

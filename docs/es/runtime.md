@@ -445,6 +445,13 @@ sistema, salvo los informes y los jobs que encola una extensión (como quien los
 [Servicios y trabajos en segundo plano](sdk/services-jobs.md)), que fijan su identidad con `IUserImpersonation` (`ScopeIdentity`, que `PrincipalCurrentUser`
 consulta antes que la cookie o el token). El panel es `/jobs` (solo `Administrator`, de solo lectura fuera de desarrollo).
 
+## Telemetría
+
+Los ejecutores de acciones, trabajos, suscriptores, triggers de página e informes abren un `TelemetryContext` con la
+extensión cuyo código corre; `ExtensionTelemetry` envía las señales `DFT` de la plataforma y los eventos propios de las
+extensiones (`ITelemetry<T>`) al log de la instancia y, donde el personal lo permite, al publicador de la extensión.
+Cada contexto de base de datos lleva además `LongRunningQueryInterceptor`. Ver [Telemetría](telemetry.md#cómo-funciona).
+
 ## Servicios sustituibles
 
 `AddDotFoundryPlatform` registra con `TryAdd` unas implementaciones por defecto que la seguridad (u otro host) sustituye:

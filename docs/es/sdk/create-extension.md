@@ -176,6 +176,8 @@ Dependencias y versiones de una extensión:
 - `ShowMyCode = false` en el mismo atributo oculta el código de la extensión en el feed de símbolos del entorno: quien
   la descarga para construir sobre ella recibe solo su estructura, sin cuerpos de métodos ni símbolos
   ([Depurar extensiones](../debugging.md)).
+- `Telemetry` y `TelemetryHeaders` declaran el destino OpenTelemetry del publicador, que recibe la telemetría de la
+  extensión cuando el personal de cada instancia lo permite ([Telemetría](../telemetry.md#declarar-tu-destino)).
 - Cada dependencia es el id de otra extensión y, opcionalmente, `>=` y su versión mínima, de 2 a 4 números (`1.2`,
   `1.2.0` y `1.2.0.0` son la misma). Sin versión vale cualquiera. Una mal escrita, repetida o que se nombra a sí misma es
   `DF0290` (también en el analizador); una que falta o es más antigua que la mínima, `DF0291`; un ciclo, `DF0292`.

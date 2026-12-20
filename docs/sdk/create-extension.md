@@ -173,6 +173,8 @@ An extension's dependencies and versions:
 
 - `ShowMyCode = false` in the same attribute hides the extension's code from the environment's symbol feed: whoever
   downloads it to build on it gets only its structure, without method bodies or symbols ([Debugging extensions](../debugging.md)).
+- `Telemetry` and `TelemetryHeaders` declare the OpenTelemetry endpoint of the publisher, which receives the extension's
+  telemetry once each instance's staff allow it ([Telemetry](../telemetry.md#declaring-your-endpoint)).
 - Each dependency is the id of another extension and, optionally, `>=` and its minimum version, from 2 to 4 numbers (`1.2`,
   `1.2.0` and `1.2.0.0` are the same). Without a version any is valid. A malformed, repeated or self-referencing one is
   `DF0290` (also in the analyzer); a missing one or one older than the minimum, `DF0291`; a cycle, `DF0292`.

@@ -2,6 +2,7 @@
 **/obj/
 **/node_modules/
 tests/e2e/out/
+.github/assets/
 .git/
 .vs/
 .idea/

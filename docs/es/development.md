@@ -322,3 +322,13 @@ Los enlaces entre páginas siguen siendo relativos (`sdk/tables.md#declarar-una-
 los resuelve y falla si falta una página o un ancla. Una página nueva en `docs/` va en los dos `toc.yml` además de en los
 dos índices. `.github/workflows/docs.yml` publica el sitio en cada push a `master`; necesita **Settings → Pages → Source:
 GitHub Actions** en el repositorio, una sola vez.
+
+### Capturas del README
+
+La animación y las capturas del principio del README están en `.github/assets/` (fuera de la imagen del contenedor por
+`.dockerignore` y copiadas al sitio como recursos por `docfx.json`). Cada captura tiene un archivo `-light` y otro
+`-dark`; el README muestra con `<picture>` el que corresponde al tema de GitHub de quien lo lee. Se sacan del host de
+desarrollo con el ejemplo Acme instalado y clientes de demostración (direcciones `example.com`) en la empresa `Main`, a
+1440×860 las capturas y a 1280×760 la animación, grabada con Playwright y convertida a GIF con `ffmpeg` (10 fps, 960 px
+de ancho, menos de 4 MB). Se rehacen cuando cambia de forma visible el aspecto de las listas, las fichas o las páginas
+de inicio.

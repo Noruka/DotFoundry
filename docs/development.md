@@ -317,3 +317,12 @@ Links between pages stay relative (`sdk/tables.md#declare-a-table`), as on GitHu
 fails on a missing page or anchor. A new page in `docs/` goes in both `toc.yml` files as well as both indexes.
 `.github/workflows/docs.yml` publishes the site on every push to `master`; it needs **Settings → Pages → Source: GitHub
 Actions** in the repository, set once.
+
+### README screenshots
+
+The animation and the screenshots at the top of the README live in `.github/assets/` (left out of the container image by
+`.dockerignore` and copied to the site as resources by `docfx.json`). Each screenshot has a `-light` and a `-dark` file;
+the README shows the one that matches the reader's GitHub theme with `<picture>`. They are taken from the development
+host with the Acme sample installed and demo customers (`example.com` addresses) in the `Main` company, at 1440×860 for
+the screenshots and 1280×760 for the animation, recorded with Playwright and converted to GIF with `ffmpeg` (10 fps, 960
+px wide, under 4 MB). Retake them when the look of lists, cards or home pages changes noticeably.

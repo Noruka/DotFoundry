@@ -26,7 +26,7 @@
       }
     ],
     "resource": [
-      { "files": ["LICENSE", "templates/LICENSE", ".env.example", "src/DotFoundry.UI/wwwroot/favicon/favicon.svg", "src/DotFoundry.UI/wwwroot/fonts/Inter-*.ttf"] }
+      { "files": ["LICENSE", "templates/LICENSE", ".env.example", "src/DotFoundry.UI/wwwroot/favicon/favicon.svg", "src/DotFoundry.UI/wwwroot/fonts/Inter-*.ttf", ".github/assets/*"] }
     ],
     "output": "docs/site/_site",
     "template": ["default", "modern", "docs/site/template"],

@@ -20,7 +20,7 @@ public class Project : TableEntity, IComputedFields<Project>
     public ProjectStatus Status { get; set; } = ProjectStatus.Planning;
 
     [MaxLength(80)]
-    [Field("manager"), Caption("Project Manager")]
+    [Field("manager"), Caption("Project Manager"), ToolTip("Who answers for the project's dates and budget.")]
     public string? Manager { get; set; }
 
     [MaxLength(100)]
@@ -33,10 +33,10 @@ public class Project : TableEntity, IComputedFields<Project>
     [Field("end_date"), Caption("End Date")]
     public DateOnly? EndDate { get; set; }
 
-    [Field("budget_hours"), Caption("Budget (h)")]
+    [Field("budget_hours"), Caption("Budget (h)"), ToolTip("The hours agreed with the client; progress compares the logged hours with them.")]
     public decimal BudgetHours { get; set; }
 
-    [Field("hourly_rate"), Caption("Hourly Rate")]
+    [Field("hourly_rate"), Caption("Hourly Rate"), ToolTip("The price of one billable hour, used for the invoiceable amount.")]
     public decimal HourlyRate { get; set; } = 60;
 
     [MaxLength(9)]

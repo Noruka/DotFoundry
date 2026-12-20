@@ -173,8 +173,11 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
             Numbering = NumberSeries.NumberSeriesKeys.Instance,
             Attachments = Storage.StoredFileAttachments.Instance,
             ChangeLog = _changeLog,
+            ProtectedErrors = _protectedErrors ??= new ProtectedErrors(_loggers.CreateLogger<ProtectedErrors>()),
         };
     }
+
+    private ProtectedErrors? _protectedErrors;
 
     /// <summary>
     /// What schema synchronization would do with <paramref name="candidate"/> instead of the current model, without changing

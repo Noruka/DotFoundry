@@ -11,11 +11,15 @@ namespace DotFoundry.Cli;
 /// C#. The other extensions in the assembly's folder (its dependencies) join the model; the platform does not. It also runs
 /// package validation's API inspection: what the extension itself uses outside the allow-list is an error (<c>DF0121</c>),
 /// and what a bundled library uses is a warning, because platform staff must consent to it at install (<c>DF0410</c>).
+/// With a <see cref="BaselineOptions"/>, it then compares the model with the previous version (<see cref="BaselineCheck"/>).
 /// Returns 0 with no errors and 1 otherwise.
 /// </summary>
 public static class ExtensionCheck
 {
-    public static int Run(string path, TextWriter output, TextWriter error)
+    /// <summary>The check without comparing with a previous version (what <c>publish</c> runs before sending a package to a sandbox).</summary>
+    public static int Run(string path, TextWriter output, TextWriter error) => RunAsync(path, output, error, null).GetAwaiter().GetResult();
+
+    public static async Task<int> RunAsync(string path, TextWriter output, TextWriter error, BaselineOptions? baseline, CancellationToken cancellationToken = default)
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full))
@@ -42,11 +46,10 @@ public static class ExtensionCheck
             .Cast<Assembly>()
             .ToList();
         var apiErrors = InspectApis(folder, full, dependencies, output, error);
+        MetadataModel model;
         try
         {
-            var model = MetadataCompiler.Compile([.. dependencies, extension]);
-            output.WriteLine(Texts.T("{0}: the model compiles without errors ({1} tables, {2} pages).", Path.GetFileName(full), model.Tables.Count, model.Pages.Count));
-            return apiErrors > 0 ? 1 : 0;
+            model = MetadataCompiler.Compile([.. dependencies, extension]);
         }
         catch (MetadataException ex)
         {
@@ -55,6 +58,11 @@ public static class ExtensionCheck
             error.WriteLine(Texts.T("{0}: {1} model error(s).", Path.GetFileName(full), ex.Errors.Count));
             return 1;
         }
+        output.WriteLine(Texts.T("{0}: the model compiles without errors ({1} tables, {2} pages).", Path.GetFileName(full), model.Tables.Count, model.Pages.Count));
+        var result = apiErrors > 0 ? 1 : 0;
+        if (baseline is { Disabled: false })
+            result = Math.Max(result, await BaselineCheck.RunAsync(model, extension, dependencies, baseline, output, error, cancellationToken));
+        return result;
     }
 
     /// <summary>

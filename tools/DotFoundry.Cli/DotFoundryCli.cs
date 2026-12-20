@@ -157,7 +157,7 @@ public static class DotFoundryCli
         output.WriteLine($"dotnet dotfoundry {Version}");
         output.WriteLine();
         output.WriteLine("Usage: dotnet dotfoundry new [name] [options]");
-        output.WriteLine("       dotnet dotfoundry check [folder|.csproj|.dll]          (builds and compiles its model: every DF error)");
+        output.WriteLine("       dotnet dotfoundry check [folder|.csproj|.dll]          (builds, compiles its model and compares it with the last version: see check --help)");
         output.WriteLine("       dotnet dotfoundry publish [target]                     (checks, uploads and installs in a sandbox: see publish --help)");
         output.WriteLine("       dotnet dotfoundry symbols <environment address>        (restores what an environment runs: see symbols --help)");
         output.WriteLine("       dotnet dotfoundry debug <file.dfsnap>                  (prints a debug snapshot; VS Code replays it: see debug --help)");

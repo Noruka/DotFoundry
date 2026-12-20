@@ -47,6 +47,12 @@ public class PageAttribute : Attribute
     public bool Personalizable { get; set; } = true;
 
     /// <summary>
+    /// A short explanation of what the page is for and how it is used, which the user opens from an icon next to the
+    /// title. A translation key, like any text.
+    /// </summary>
+    public string? AboutText { get; set; }
+
+    /// <summary>
     /// "Export to Excel" in a list's action bar: the current view (filters, sort order and columns) with all rows matching
     /// the filters, or only the selected ones. On by default for every <c>ListPage</c> and <c>ListPartPage</c>;
     /// <c>false</c> removes it. Not allowed on other page kinds (<c>DF0257</c>).

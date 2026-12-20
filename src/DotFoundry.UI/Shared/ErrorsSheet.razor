@@ -1,0 +1,147 @@
+@using DotFoundry.Runtime.Actions
+@using DotFoundry.UI.Services
+@inject IMetadataModelProvider Models
+@inject PageNavigation Pages
+@inject ErrorFixRunner Fixes
+@inject ToastService Toasts
+
+@*
+    The errors of a run that collected them, or a single error that offers actions, in a side sheet: each one with the
+    record and field it is about, its explanation and its buttons, which open its record, open a page or run its fix (in
+    its own transaction). A fix that worked is marked done and the page reloads; one that failed shows why under the error.
+*@
+<BbSheet Open="Open" OpenChanged="OpenChanged">
+    <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-lg" data-errors-sheet>
+        <BbSheetHeader>
+            <BbSheetTitle>@(Errors.Count == 1 ? T("1 error") : T("{0} errors", Errors.Count))</BbSheetTitle>
+            <BbSheetDescription>@T("{0} was not done and nothing was saved. Fix the errors and run it again.", Caption)</BbSheetDescription>
+        </BbSheetHeader>
+        <BbItemGroup Class="gap-2">
+            @for (var i = 0; i < Errors.Count; i++)
+            {
+                var index = i;
+                var error = Errors[index];
+                var actions = Actions(error);
+                <BbItem @key="index" Variant="ItemVariant.Outline" Size="ItemSize.Sm" data-error="@index">
+                    <BbItemMedia Variant="ItemMediaVariant.Icon">
+                        <LucideIcon Name="@(_fixed.Contains(index) ? "circle-check" : "circle-alert")" Size="16" />
+                    </BbItemMedia>
+                    <BbItemContent>
+                        <BbItemTitle>@error.Message</BbItemTitle>
+                        @if (About(error) is { } about)
+                        {
+                            <BbItemDescription>@about</BbItemDescription>
+                        }
+                        @if (error.Detail is { } detail)
+                        {
+                            <BbItemDescription>@detail</BbItemDescription>
+                        }
+                        @if (_failures.TryGetValue(index, out var failure))
+                        {
+                            <BbItemDescription Class="text-destructive" data-error-failure>@failure</BbItemDescription>
+                        }
+                    </BbItemContent>
+                    @if (actions.Count > 0)
+                    {
+                        <BbItemActions>
+                            <BbButtonGroup>
+                                @foreach (var action in actions)
+                                {
+                                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => RunAsync(index, error, action))"
+                                              Disabled="@(_busy || action is FixErrorAction && _fixed.Contains(index))" data-error-action="@action.Caption">
+                                        @action.Caption
+                                    </BbButton>
+                                }
+                            </BbButtonGroup>
+                        </BbItemActions>
+                    }
+                </BbItem>
+            }
+        </BbItemGroup>
+    </BbSheetContent>
+</BbSheet>
+
+@code {
+    private readonly HashSet<int> _fixed = [];
+    private readonly Dictionary<int, string> _failures = [];
+    private IReadOnlyList<UserError>? _shown;
+    private bool _busy;
+
+    [Parameter, EditorRequired] public IReadOnlyList<UserError> Errors { get; set; } = [];
+
+    /// <summary>What failed (the action's caption), for the description.</summary>
+    [Parameter] public string Caption { get; set; } = string.Empty;
+
+    /// <summary>After a fix that worked: the page reloads, since the fix changed data it shows.</summary>
+    [Parameter] public EventCallback Fixed { get; set; }
+
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // Another run's errors: what was fixed or failed belongs to the previous list.
+        if (ReferenceEquals(_shown, Errors)) return;
+        _shown = Errors;
+        _fixed.Clear();
+        _failures.Clear();
+    }
+
+    /// <summary>The record and field the error is about: "Time Journal Line DEFAULT, 10000 · Hours".</summary>
+    private string? About(UserError error)
+    {
+        if (error.Record is not { } record || Models.Current.FindTable(record.GetType()) is not { } table) return null;
+        var key = string.Join(", ", table.BusinessKey.Select(f => FieldDisplay.Text(f, f.GetValue(record))).Where(v => v.Length > 0));
+        var field = error.Field is { } name ? (table.FindField(name) ?? table.AllFields.FirstOrDefault(f => f.Property.Name == name))?.Caption : null;
+        return string.Join(" · ", new[] { $"{table.Caption} {key}".Trim(), field }.Where(part => !string.IsNullOrEmpty(part)));
+    }
+
+    /// <summary>The error's actions that can run here: opening the record needs a record and a card for its table.</summary>
+    private List<ErrorAction> Actions(UserError error)
+        => [.. error.Actions.Where(action => action is not ShowRecordErrorAction || (error.Record is { } record && CardOf(record) is not null))];
+
+    private PageMetadata? CardOf(TableEntity record)
+        => Models.Current.FindTable(record.GetType()) is { } table
+            ? Models.Current.Pages.FirstOrDefault(p => p.Kind == PageKind.Card && p.Table == table && !p.IsPublic)
+            : null;
+
+    private async Task RunAsync(int index, UserError error, ErrorAction action)
+    {
+        _failures.Remove(index);
+        switch (action)
+        {
+            case ShowRecordErrorAction when error.Record is { } record && CardOf(record) is { } card:
+                Pages.OpenRecord(card, record.SystemId);
+                break;
+            case OpenPageErrorAction open:
+                if (Models.Current.Pages.FirstOrDefault(p => p.ClrType == open.PageType) is not { } page)
+                {
+                    _failures[index] = T("'{0}' can no longer run: its page is not installed.", action.Caption) + $" ({UserErrorCodes.ActionUnavailable})";
+                    break;
+                }
+                if (open.Filters is { } filters && page.Kind != PageKind.Card)
+                    Pages.OpenList(page, [.. filters.Where(f => page.Table.FindField(f.Key) is not null).Select(f => DotFoundry.Data.Querying.ListFilter.Of(page.Table.Field(f.Key).Key, f.Value))]);
+                else
+                    Pages.Open(page, page.Kind == PageKind.Card ? error.Record?.SystemId : null);
+                break;
+            case FixErrorAction fix:
+                _busy = true;
+                try
+                {
+                    await Fixes.RunAsync(error, fix);
+                    _fixed.Add(index);
+                    Toasts.Success(T("{0} done.", fix.Caption), error.Message);
+                    await Fixed.InvokeAsync();
+                }
+                catch (PlatformException ex)
+                {
+                    _failures[index] = ex.Message;
+                }
+                finally
+                {
+                    _busy = false;
+                }
+                break;
+        }
+    }
+}

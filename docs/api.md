@@ -108,7 +108,9 @@ COMPANY="$API/companies(01a28e5c-027a-7466-940e-0a557b235a4c)"
 
 **`$metadata`**: the CSDL (XML) with every entity, its properties and types, the enums with their members and the
 bound actions with their parameters. Tools that speak OData (Power BI, Power Automate, Excel, OData client
-generators) read it directly; when writing a client by hand, read it once to know the property names.
+generators) read it directly; when writing a client by hand, read it once to know the property names. A property whose
+field has a tooltip, and an entity whose page has an about text, carry that text as its description
+(`Org.OData.Core.V1.Description`).
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" "$API/\$metadata"
@@ -579,6 +581,17 @@ Every error except 401 and 429 has the OData shape:
 
 `code` is stable and meant for your code; `message` is for people; `target`, when present, is the property or parameter
 at fault.
+
+When the operation found several errors before giving up ([Errors and protected work](sdk/protected-work-errors.md#collecting-errors-instead-of-stopping)),
+the response is a 400 `ValidationFailed` whose `message` says how many there are and quotes the first one, and `details`
+lists all of them, each with its `code`, `message` and, for a property, `target`. Nothing was saved:
+
+```json
+{ "error": { "code": "ValidationFailed", "message": "2 errors were found and nothing was saved. The first one: Line 10000 has no project. (DF0560)",
+  "details": [
+    { "code": "ValidationFailed", "message": "Line 10000 has no project.", "target": "ProjectCode" },
+    { "code": "ValidationFailed", "message": "Line 20000 has no hours.", "target": "Hours" } ] } }
+```
 
 | Status | `code` | When | What to do |
 | --- | --- | --- | --- |

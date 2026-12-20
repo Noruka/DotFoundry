@@ -9,14 +9,15 @@ namespace DotFoundry.Metadata;
 
 /// <summary>
 /// The English texts of an assembly that the UI shows and therefore need a translation: captions of tables, fields, enum
-/// values, pages, actions, widgets, Role Centers, jobs, reports and usage categories; layout captions, help texts and placeholders; and the
+/// values, pages, actions, widgets, Role Centers, jobs, reports and usage categories; field tooltips and page about texts; layout
+/// captions, help texts, tooltips and placeholders; and the
 /// literal messages passed to <c>T</c> in its sources. Used by <c>dotfoundry-translations</c> and by the platform's own translation test.
 /// </summary>
 public static partial class TranslatableTexts
 {
     private static readonly HashSet<string> LayoutTexts = new(StringComparer.Ordinal)
     {
-        "Caption", "CaptionKey", "Description", "Help", "HelpText", "Placeholder", "PlaceholderText", "Tooltip", "Confirm",
+        "Caption", "CaptionKey", "Description", "Help", "HelpText", "Placeholder", "PlaceholderText", "Tooltip", "ToolTip", "ToolTipText", "Confirm",
         "ReadOnlyMessage", "EmptyMessage", "Title", "Subtitle", "Label", "FinishCaption",
     };
 
@@ -38,11 +39,13 @@ public static partial class TranslatableTexts
         {
             if (table.ClrType.Assembly == target && table.Extends is null) texts.Add(table.SourceCaption);
             texts.AddRange(table.Fields.Where(f => f.Property.DeclaringType?.Assembly == target).Select(f => f.SourceCaption));
+            texts.AddRange(table.Fields.Where(f => f.Property.DeclaringType?.Assembly == target).Select(f => f.SourceToolTip).OfType<string>());
         }
         foreach (var page in with.Pages)
         {
             var own = page.ClrType.Assembly == target;
             if (own) texts.Add(page.SourceCaption);
+            if (own && page.SourceAboutText is { } about) texts.Add(about);
             foreach (var action in page.Actions.Where(a => a.Method.DeclaringType?.Assembly == target))
                 texts.AddRange(new[] { action.SourceCaption, action.Confirm, action.Tooltip, action.Group }.OfType<string>());
             if (!own && without is null) continue;

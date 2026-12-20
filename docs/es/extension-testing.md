@@ -171,6 +171,15 @@ El resultado (`TestActionResult`) tiene lo que dejó la acción: `Messages`, `Di
 pidió abrir), `Download` y `Link`. `OpenAsync<TPage>()` abre la página que pidió la acción como lo haría la interfaz (la
 ficha de una fila, una ficha nueva con sus valores o una lista con sus filtros).
 
+`InvokeFailingAsync(nombre, opciones, archivo)` ejecuta una acción que debe fallar y devuelve sus errores (`UserError`:
+mensaje, registro, campo y acciones); si recoge errores, todos. La página se relee, como después de cualquier ejecución, y
+si la acción funciona la prueba falla con `DF0562` ([Errores y trabajo protegido](sdk/protected-work-errors.md)):
+
+```csharp
+var errors = await journal.InvokeFailingAsync("Post");
+Assert.Equal(["ProjectCode", "Hours"], errors.Select(e => e.Field));
+```
+
 ### Triggers de página y preguntas
 
 Abrir una página ejecuta su `IOnOpenPage` (en una lista, sus filtros ocultos se quedan fijos y los de por defecto valen si la
@@ -188,6 +197,35 @@ await card.InvokeAsync("MarkWon");             // la acción pregunta y, con «N
 Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ```
 
+Una búsqueda (`LookupAsync`, `LookupManyAsync`) toma la fila que elige el usuario, una `List` de filas (un array contaría
+como una respuesta por fila) o `null` (cancelar); la acción las recibe leídas de nuevo en su propia unidad de trabajo. Una
+ficha modal (`RunModalAsync`) toma `true` (*OK*) o `false` (*Cancel*); el kit de pruebas no edita la ficha entre medias.
+`Asked` apunta «Select {tabla}» en una búsqueda y el caption de la página en una ficha modal.
+
+```csharp
+session.Answer(sourceProject);
+var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
+Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
+```
+
+### Notificaciones
+
+Los avisos de página que se muestran durante la sesión están en `session.Notifications`, en orden: un aviso con el mismo
+id sustituye al anterior y `Recall` lo quita; `ClearNotifications()` vacía la lista.
+`session.RunNotificationActionAsync(aviso, texto)` pulsa un botón que ejecuta un manejador, en su propia unidad de
+trabajo como en la interfaz; un texto que el aviso no tiene, o un botón que abre un registro o una página, falla con
+`DF0306`. `session.InboxAsync(códigoUsuario)` devuelve la bandeja de un usuario, de la más nueva a la más antigua, como
+`TestInboxMessage` (número, mensaje, detalle, empresa, registro, página, remitente y si está leída). El entorno de pruebas
+no tiene directorio de usuarios salvo que la prueba añada uno con `ConfigurePlatform`, así que acepta cualquier código de
+usuario. Ver [Notificaciones](sdk/notifications.md).
+
+```csharp
+await card.SetAsync<ProjectTask, decimal>(t => t.EstimateHours, 15);
+var notice = Assert.Single(session.Notifications);
+await session.RunNotificationActionAsync(notice, "Raise the budget");
+Assert.Equal(25, (await session.FindAsync<Project>(p => p.Code == "NT-BUD"))!.BudgetHours);
+```
+
 ## Lo que no simula
 
 - Las confirmaciones de las acciones (`Confirm`) se dan por aceptadas.
@@ -201,7 +239,8 @@ Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ## Errores
 
 Los errores del kit llevan los códigos `DF0300`–`DF0309` (`DotFoundryTestException.Code`); la tabla está en
-[errors.md](errors.md#kit-de-pruebas-df0300df0309).
+[errors.md](errors.md#kit-de-pruebas-df0300df0309). `InvokeFailingAsync` sobre una acción que funciona es `DF0562`
+([errors.md](errors.md#errores-recogidos-df0560df0569)).
 
 ## Ejemplos en el repositorio
 

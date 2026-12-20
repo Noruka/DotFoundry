@@ -1,6 +1,8 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using DotFoundry.Data;
 using DotFoundry.Events;
 using DotFoundry.Extensions;
@@ -30,11 +32,21 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
             await recorder.RecordAsync(context, changes, cancellationToken);
     }
 
-    private async Task DispatchAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, bool before, CancellationToken cancellationToken)
+    private Task DispatchAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, bool before, CancellationToken cancellationToken)
+        => RunAsync(context, Work(context, changes, before, isolated: false), cancellationToken);
+
+    public Task AfterSaveIsolatedAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, CancellationToken cancellationToken)
+        => RunAsync(context, Work(context, changes, before: false, isolated: true), cancellationToken);
+
+    public bool HasIsolatedSubscribers(PlatformDbContext context, IReadOnlyList<EntityChange> changes)
+        => Work(context, changes, before: false, isolated: true).Count > 0;
+
+    /// <summary>The subscribers of each change, in order; the isolated ones of the "after" events run apart, once the save is written.</summary>
+    private static List<(SubscriberMetadata Subscriber, TableEntity Entity)> Work(PlatformDbContext context, IReadOnlyList<EntityChange> changes, bool before, bool isolated)
     {
         var model = context.Metadata;
-        if (model.Subscribers.Count == 0) return;
         var work = new List<(SubscriberMetadata Subscriber, TableEntity Entity)>();
+        if (model.Subscribers.Count == 0) return work;
         foreach (var change in changes)
         {
             var tableEvent = (change.State, before) switch
@@ -47,10 +59,15 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
                 _ => TableEvent.OnAfterDelete,
             };
             foreach (var subscriber in model.SubscribersOf(change.Entity.GetType(), tableEvent))
-                work.Add((subscriber, change.Entity));
+                if (subscriber.Isolated == isolated)
+                    work.Add((subscriber, change.Entity));
         }
-        if (work.Count == 0) return;
+        return work;
+    }
 
+    private async Task RunAsync(PlatformDbContext context, List<(SubscriberMetadata Subscriber, TableEntity Entity)> work, CancellationToken cancellationToken)
+    {
+        if (work.Count == 0) return;
         await using var execution = ExecutionFor(context);
         foreach (var (subscriber, entity) in work)
             await InvokeAsync(subscriber, execution.Execution, entity, null, null, cancellationToken);
@@ -202,6 +219,21 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     /// token, a service and, in an action, its selection and its <c>ActionContext</c>.
     /// </summary>
     public static async Task InvokeAsync(SubscriberMetadata subscriber, ExtensionExecution execution, TableEntity? record, object? integrationEvent, string? fieldName, CancellationToken cancellationToken, object? selection = null, object? actionContext = null)
+    {
+        if (subscriber.Isolated)
+        {
+            // Undone and logged if it fails; whoever raised the event goes on.
+            var result = await execution.Db.Data.TryRunAsync(() => InvokeCoreAsync(subscriber, execution, record, integrationEvent, fieldName, cancellationToken, selection, actionContext), cancellationToken);
+            if (result.Error is { } error)
+                (execution.Host.GetService(typeof(ILoggerFactory)) as ILoggerFactory ?? NullLoggerFactory.Instance).CreateLogger<EventDispatcher>()
+                    .LogWarning("Isolated subscriber {Subscriber} of {Extension} failed and was undone ({Code}): {Message}",
+                        $"{subscriber.TargetType.Name}.{subscriber.Method.Name}", subscriber.Extension.Id, ProtectedExecutionErrors.IsolatedSubscriberFailed, error.Message);
+            return;
+        }
+        await InvokeCoreAsync(subscriber, execution, record, integrationEvent, fieldName, cancellationToken, selection, actionContext);
+    }
+
+    private static async Task InvokeCoreAsync(SubscriberMetadata subscriber, ExtensionExecution execution, TableEntity? record, object? integrationEvent, string? fieldName, CancellationToken cancellationToken, object? selection, object? actionContext)
     {
         var parameters = subscriber.Method.GetParameters();
         var arguments = new object?[parameters.Length];

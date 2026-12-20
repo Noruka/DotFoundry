@@ -44,7 +44,7 @@ public static class MetadataErrorCodes
     public const string InvalidFromPart = "DF0026";
     /// <summary>A <c>Move</c> without a place, of the same element twice, next to or into itself, or of a field between a group and the list's columns.</summary>
     public const string InvalidElementMove = "DF0027";
-    /// <summary>A <c>Modify</c> that sets a field option (<c>ReadOnly</c>, <c>Importance</c>, <c>Width</c>, <c>Help</c>) on something that is not a field.</summary>
+    /// <summary>A <c>Modify</c> that sets a field option (<c>ReadOnly</c>, <c>Importance</c>, <c>Width</c>, <c>Help</c>, <c>ToolTip</c>) on something that is not a field.</summary>
     public const string InvalidElementModification = "DF0028";
     /// <summary>A table without DataPerCompany relates to the key of a per-company table (whose key includes the company).</summary>
     public const string RelationAcrossCompanies = "DF0030";
@@ -63,6 +63,12 @@ public static class MetadataErrorCodes
 
     /// <summary>An action subscriber on a page or action that does not exist, or with a parameter that cannot be supplied.</summary>
     public const string InvalidActionSubscriber = "DF0190";
+
+    /// <summary>
+    /// <c>Isolated = true</c> on a subscriber of an event where throwing is how it rejects: a "before" table or action event
+    /// or <c>OnBeforeValidate</c>.
+    /// </summary>
+    public const string InvalidIsolatedSubscriber = "DF0600";
 
     /// <summary>
     /// A page trigger (<c>IOnOpenPage</c>, <c>IOnNewRecord&lt;T&gt;</c>, <c>IOnQueryClosePage&lt;T&gt;</c>) for a table other
@@ -429,4 +435,8 @@ public static class MetadataErrorCodes
     /// read/write property of a type other than <c>string</c>, <c>bool</c>, <c>int</c>, <c>long</c> or <c>decimal</c>.
     /// </summary>
     public const string InvalidFileStore = "DF0515";
+
+    // Field help: DF0580.
+    /// <summary>Analyzer only (info): a table field without <c>[ToolTip]</c>.</summary>
+    public const string MissingToolTip = "DF0580";
 }

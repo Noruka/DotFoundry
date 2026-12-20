@@ -6,7 +6,8 @@ namespace Northwind.Projects;
 
 /// <summary>
 /// The time journal: a batch's lines, editable in the grid, with the total hours; "Post" creates one timesheet entry
-/// per line and empties the batch.
+/// per line and empties the batch. Like every worksheet action it collects errors: a batch with wrong lines reports all of
+/// them at once and posts nothing.
 /// </summary>
 [Page(UsageCategory.Tasks), Caption("Time Journal")]
 public class TimeJournal : WorksheetPage<TimeJournalLine>
@@ -34,10 +35,13 @@ public class TimeJournal : WorksheetPage<TimeJournalLine>
             throw new PlatformException(T("There is nothing to post in batch {0}.", context.BatchKey ?? string.Empty));
         foreach (var line in lines)
         {
+            var reported = ErrorCollector.Count;
             if (string.IsNullOrEmpty(line.ProjectCode))
-                throw new PlatformException(T("Line {0} has no project.", line.LineNo));
+                ErrorCollector.Report(UserError.For(line, l => l.ProjectCode, T("Line {0} has no project.", line.LineNo)));
             if (line.Hours <= 0)
-                throw new PlatformException(T("Line {0} has no hours.", line.LineNo));
+                ErrorCollector.Report(UserError.For(line, l => l.Hours, T("Line {0} has no hours.", line.LineNo))
+                    .WithAction(ErrorAction.Fix<DeleteJournalLine>(T("Delete line"))));
+            if (ErrorCollector.Count > reported) continue;
             context.Data.Add(new TimeEntry
             {
                 ProjectCode = line.ProjectCode, TaskNo = line.TaskNo, Date = line.Date, Hours = line.Hours,

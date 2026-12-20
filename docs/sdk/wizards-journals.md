@@ -133,6 +133,9 @@ public class TimeJournal : WorksheetPage<TimeJournalLine>
 - **Actions**: the lines being edited are written before running. `ActionContext<T>.Batch` is the tracked query of
   all the lines of the open batch (and of the user, with `PerUser`), whether or not there is a selection, and `BatchKey`
   the batch; outside a journal, `Batch` is empty and `BatchKey` is null. `Selected` is still the selection.
+- **Errors**: journal actions collect errors by default: "Post" checks every line and, if any is wrong, nothing is posted
+  and the user sees all of them in a side panel, each with its line and field and the buttons the extension offers
+  (`CollectErrors = CollectMode.Off` stops at the first one). See [Errors and protected work](protected-work-errors.md#collecting-errors-instead-of-stopping).
 - **Runtime**: `DotFoundry.Runtime/Pages/WorksheetService` (`BatchesAsync`, `Filters`, `Prepare`, `LastBatchAsync`,
   `RememberAsync`) and `ActionTarget.Batch`/`BatchKey` of `PageActionRunner`; the UI is `ListView` in journal mode.
 

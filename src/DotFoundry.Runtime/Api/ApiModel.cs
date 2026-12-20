@@ -96,8 +96,11 @@ public sealed class ApiModel
             {
                 var property = type.AddStructuralProperty(field.Name, TypeReference(field.Field, enums, edm));
                 if (field.Name == "id") type.AddKeys(property);
+                // The field's [ToolTip], in code (English): clients and agents read it as the property's description.
+                if (field.Field.SourceToolTip is { } description) edm.SetDescriptionAnnotation(property, description);
             }
             edm.AddElement(type);
+            if (page.SourceAboutText is { } about) edm.SetDescriptionAnnotation(type, about);
             var set = container.AddEntitySet(api.EntitySetName, type);
             result._sets[api.EntitySetName] = new ApiEntity(page, api, type, set);
         }

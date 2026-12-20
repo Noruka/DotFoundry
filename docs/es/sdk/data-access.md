@@ -85,8 +85,11 @@ if (++batch % 500 == 0) await data.CommitAsync(cancellationToken);
 - `CommitAsync` guarda lo pendiente, confirma y abre otra transacción en el mismo contexto: las filas rastreadas siguen
   rastreadas y los bloqueos se sueltan. Vale en acciones, jobs, suscriptores de eventos de integración y pasos de
   instalación. Se niega con `PlatformException` dentro de un guardado (los ganchos `OnInsert`… y los suscriptores de eventos
-  de tabla; el analizador avisa con `DF0192`), de una validación de campo y de la transacción compartida de una inserción
-  profunda o un grupo atómico de `$batch` de la API.
+  de tabla; el analizador avisa con `DF0192`), de una validación de campo, de la transacción compartida de una inserción
+  profunda o un grupo atómico de `$batch` de la API, de un trabajo protegido (`TryRunAsync`, `DF0601`) y de una acción con
+  `NoCommit = true` (`DF0602`).
 - Si una acción falla después de un `CommitAsync`, lo confirmado queda y solo se revierte el resto; la página se recarga
   para no enseñar datos viejos. Un proceso que confirma por lotes tiene que poder reanudarse: un job que falla y se repite
   vuelve a hacer lo que ya confirmó.
+- Para dejar que una parte falle sin que falle el resto, en lugar de confirmar antes de ella, ejecútala con
+  `data.TryRunAsync(…)`: si falla, solo se deshace lo que hizo y se devuelve su error ([Errores y trabajo protegido](protected-work-errors.md#trabajo-protegido-tryrunasync)).

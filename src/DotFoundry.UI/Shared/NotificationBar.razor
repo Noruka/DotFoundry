@@ -1,0 +1,201 @@
+@using DotFoundry.Notifications
+@using DotFoundry.Runtime.Notifications
+@using DotFoundry.UI.Services
+@implements IDisposable
+@inject DotFoundry.Runtime.Dialogs.DialogPresenter Presenter
+@inject NotificationInbox Inbox
+@inject NotificationActionRunner Runner
+@inject DotFoundry.Extensions.ICurrentUser User
+@inject IMetadataModelProvider Models
+@inject PageNavigation Pages
+@inject NavigationManager Navigation
+@inject ToastService Toasts
+@inject PageRefresh Refresh
+
+@*
+    The page notices of this tab (context.Notify, Dialog.Notify): bars above the page that stop nothing, each with its
+    buttons, "Don't show again" when it has an id, and a close button. They belong to the page: opening another page
+    clears them. A notice the user chose not to see again is not shown.
+*@
+@if (_shown.Count > 0)
+{
+    @* Sticky under the app bar: a notice raised while editing a field further down the page stays in view. *@
+    <div class="sticky top-14 z-30 mb-6 flex flex-col gap-2 bg-background pt-2" data-page-notifications>
+        @foreach (var item in _shown)
+        {
+            var notice = item.Notification;
+            var actions = Actions(notice);
+            <BbAlert @key="item" Variant="AlertVariant.Info" Dismissible="true" OnDismiss="() => Close(item)" data-page-notification="@(notice.Id ?? string.Empty)">
+                <ChildContent>
+                    <BbAlertTitle>@notice.Message</BbAlertTitle>
+                    @if (notice.Detail is { } detail)
+                    {
+                        <BbAlertDescription>@detail</BbAlertDescription>
+                    }
+                    @if (item.Failure is { } failure)
+                    {
+                        <BbAlertDescription Class="text-destructive" data-notification-failure>@failure</BbAlertDescription>
+                    }
+                </ChildContent>
+                <Actions>
+                    @if (actions.Count > 0 || CanHide(notice))
+                    {
+                        <BbButtonGroup>
+                            @foreach (var action in actions)
+                            {
+                                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="_busy" OnClick="@(() => RunAsync(item, action))" data-notification-action="@action.Caption">
+                                    @action.Caption
+                                </BbButton>
+                            }
+                            @if (CanHide(notice))
+                            {
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="_busy" OnClick="@(() => HideAsync(item))" data-notification-hide>
+                                    @T("Don't show again")
+                                </BbButton>
+                            }
+                        </BbButtonGroup>
+                    }
+                </Actions>
+            </BbAlert>
+        }
+    </div>
+}
+
+@code {
+    private readonly List<Shown> _shown = [];
+    private IReadOnlySet<string>? _hidden;
+    private string _path = string.Empty;
+    private bool _busy;
+
+    private sealed class Shown(PageNotification notification)
+    {
+        public PageNotification Notification { get; } = notification;
+        public string? Failure { get; set; }
+    }
+
+    protected override void OnInitialized()
+    {
+        _path = PathOf(Navigation.Uri);
+        Presenter.Notified += OnNotified;
+        Presenter.Recalled += OnRecalled;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnNotified(PageNotification notification) => _ = InvokeAsync(() => ShowAsync(notification));
+
+    private void OnRecalled(string id) => _ = InvokeAsync(() =>
+    {
+        if (_shown.RemoveAll(s => s.Notification.Id == id) > 0) StateHasChanged();
+    });
+
+    private async Task ShowAsync(PageNotification notification)
+    {
+        if (notification.Id is { } id)
+        {
+            if (User.UserCode is { } user)
+                _hidden ??= await Inbox.HiddenAsync(user);
+            if (_hidden?.Contains(id) == true) return;
+        }
+        var index = notification.Id is null ? -1 : _shown.FindIndex(s => s.Notification.Id == notification.Id);
+        if (index >= 0) _shown[index] = new Shown(notification);
+        else _shown.Add(new Shown(notification));
+        StateHasChanged();
+    }
+
+    // Another page: its notices go with it. Filters or a row change the query string only, which keeps them.
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(() =>
+    {
+        var path = PathOf(e.Location);
+        if (path == _path) return;
+        _path = path;
+        if (_shown.Count == 0) return;
+        _shown.Clear();
+        StateHasChanged();
+    });
+
+    private static string PathOf(string uri) => uri.Split('?', '#')[0];
+
+    private bool CanHide(PageNotification notice) => notice.Id is not null && User.UserCode is not null;
+
+    private void Close(Shown item) => _shown.Remove(item);
+
+    private async Task HideAsync(Shown item)
+    {
+        if (item.Notification.Id is not { } id || User.UserCode is not { } user) return;
+        _busy = true;
+        try
+        {
+            await Inbox.HideAsync(user, id, item.Notification.Message);
+            _hidden = new HashSet<string>(_hidden ?? new HashSet<string>(), StringComparer.Ordinal) { id };
+            _shown.RemoveAll(s => s.Notification.Id == id);
+            Toasts.Info(T("Notice hidden"), T("You will not see it again. Show it again from My settings."));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>The notice's buttons that can run here: opening the record needs a record and a card for its table.</summary>
+    private List<NotificationAction> Actions(PageNotification notice)
+        => [.. notice.Actions.Where(action => action is not ShowRecordNotificationAction || (notice.Record is { } record && CardOf(record) is not null))];
+
+    private PageMetadata? CardOf(TableEntity record)
+        => Models.Current.FindTable(record.GetType()) is { } table
+            ? Models.Current.Pages.FirstOrDefault(p => p.Kind == PageKind.Card && p.Table == table && !p.IsPublic)
+            : null;
+
+    private async Task RunAsync(Shown item, NotificationAction action)
+    {
+        item.Failure = null;
+        var notice = item.Notification;
+        switch (action)
+        {
+            case ShowRecordNotificationAction when notice.Record is { } record && CardOf(record) is { } card:
+                Pages.OpenRecord(card, record.SystemId);
+                break;
+            case OpenPageNotificationAction open:
+                if (Models.Current.Pages.FirstOrDefault(p => p.ClrType == open.PageType) is not { } page)
+                {
+                    item.Failure = T("'{0}' can no longer run: its page is not installed.", action.Caption) + $" ({NotificationErrors.ActionUnavailable})";
+                    break;
+                }
+                if (open.Filters is { } filters && page.Kind != PageKind.Card)
+                    Pages.OpenList(page, [.. filters.Where(f => page.Table.FindField(f.Key) is not null).Select(f => DotFoundry.Data.Querying.ListFilter.Of(page.Table.Field(f.Key).Key, f.Value))]);
+                else
+                    Pages.Open(page, page.Kind == PageKind.Card ? notice.Record?.SystemId : null);
+                break;
+            case RunNotificationAction run:
+                _busy = true;
+                try
+                {
+                    // The handler reads the data again in its own transaction: what the user typed must be written first.
+                    if (!await Refresh.SaveAsync())
+                    {
+                        item.Failure = T("The page has changes that could not be saved: fix them first.");
+                        break;
+                    }
+                    await Runner.RunAsync(notice, run);
+                    _shown.Remove(item);
+                    Toasts.Success(T("{0} done.", run.Caption), notice.Message);
+                    await Refresh.RequestAsync();
+                }
+                catch (PlatformException ex)
+                {
+                    item.Failure = ex.Message;
+                }
+                finally
+                {
+                    _busy = false;
+                }
+                break;
+        }
+    }
+
+    public void Dispose()
+    {
+        Presenter.Notified -= OnNotified;
+        Presenter.Recalled -= OnRecalled;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

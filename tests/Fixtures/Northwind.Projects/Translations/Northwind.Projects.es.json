@@ -116,5 +116,18 @@
   "{0} line(s) posted, {1:N2} hours.": "{0} línea(s) registrada(s), {1:N2} horas.",
   "{0} still has open tasks.": "{0} todavía tiene tareas abiertas.",
   "{0} task(s) must be finished first.": "Antes hay que terminar {0} tarea(s).",
-  "{0}: {1:N1} h": "{0}: {1:N1} h"
+  "{0}: {1:N1} h": "{0}: {1:N1} h",
+  "Delete line": "Eliminar línea",
+  "Who answers for the project's dates and budget.": "Quién responde de las fechas y el presupuesto del proyecto.",
+  "The hours agreed with the client; progress compares the logged hours with them.": "Las horas acordadas con el cliente; el avance compara con ellas las horas registradas.",
+  "The price of one billable hour, used for the invoiceable amount.": "El precio de una hora facturable, que se usa para el importe facturable.",
+  "A project with its plan, tasks and time. Hours logged on its tasks count against the budget.": "Un proyecto con su planificación, tareas y tiempo. Las horas registradas en sus tareas cuentan contra el presupuesto.",
+  "Copy tasks from…": "Copiar tareas de…",
+  "{0} tasks copied from {1}.": "{0} tareas copiadas de {1}.",
+  "Project details": "Detalles del proyecto",
+  "Task {0} has no project.": "La tarea {0} no tiene proyecto.",
+  "Project {0} saved.": "Proyecto {0} guardado.",
+  "The estimates of {0} add up to {1:N0} h, over its budget of {2:N0} h.": "Las estimaciones de {0} suman {1:N0} h, por encima de su presupuesto de {2:N0} h.",
+  "Open project": "Abrir proyecto",
+  "Raise the budget": "Subir el presupuesto"
 }

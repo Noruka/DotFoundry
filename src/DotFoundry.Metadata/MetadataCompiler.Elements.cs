@@ -289,8 +289,8 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidElementSpan, $"'{type.Name}' gives '{target}' a span of {span}; it must be 1 to 12.", type.FullName));
         if (change.Field is null && tree.Find(change.Name) is { } found)
         {
-            if (change.ReadOnly is not null || change.Importance is not null || change.Width is not null || change.Help is not null)
-                errors.Add(new(MetadataErrorCodes.InvalidElementModification, $"'{type.Name}' sets ReadOnly, Importance, Width or Help on '{change.Name}', which is not a field.", type.FullName));
+            if (change.ReadOnly is not null || change.Importance is not null || change.Width is not null || change.Help is not null || change.ToolTip is not null)
+                errors.Add(new(MetadataErrorCodes.InvalidElementModification, $"'{type.Name}' sets ReadOnly, Importance, Width, Help or ToolTip on '{change.Name}', which is not a field.", type.FullName));
             var node = found.Node;
             var element = node.Element;
             if (change.Caption is { } caption)
@@ -320,6 +320,7 @@ public static partial class MetadataCompiler
             if (change.Importance is { } importance) layout = layout with { Importance = importance };
             if (change.Width is { } width) layout = layout with { Width = width };
             if (change.Help is { } help) layout = layout with { Help = help };
+            if (change.ToolTip is { } toolTip) layout = layout with { ToolTip = toolTip };
             field.Fields[field.Index] = layout;
             return;
         }

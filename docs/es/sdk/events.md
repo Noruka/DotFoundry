@@ -122,3 +122,30 @@ public void VipDiscount(OnBeforeCalcDiscount e)
 ```
 
 Los eventos de tabla y `OnBeforeValidate` no tienen `Handled`: ahí se rechaza lanzando.
+
+## Suscriptores aislados
+
+Un suscriptor cuyo trabajo no debe parar al usuario, como avisar a otro sistema o actualizar una estadística, se ejecuta
+aislado:
+
+```csharp
+[EventSubscriber<Customer>(TableEvent.OnAfterModify, Isolated = true)]
+public async Task UpdateStatistics(Customer customer, IDataContext data)
+{
+    var stats = await data.Query<CustomerStats>().FirstOrDefaultAsync(s => s.CustomerNo == customer.No);
+    if (stats is not null) stats.LastChange = DateTime.UtcNow;
+}
+```
+
+- Se ejecuta protegido ([Errores y trabajo protegido](protected-work-errors.md#trabajo-protegido-tryrunasync)): si lanza
+  una excepción, lo que hizo se deshace, el fallo se escribe en el log como aviso con `DF0603`, el suscriptor y su
+  extensión, y el guardado o la acción que lanzó el evento sigue. Una cancelación y un fallo pasajero de la base de datos
+  se siguen propagando.
+- Se permite en `OnAfterInsert`, `OnAfterModify`, `OnAfterDelete`, `OnAfterRename`, `ActionEvent.OnAfter` y los eventos
+  de integración. En los eventos "antes" y en `OnAfterValidate` lanzar una excepción es la forma de rechazar de un
+  suscriptor, así que `Isolated` ahí no compila (`DF0600`).
+- Al insertar, modificar y borrar, los suscriptores aislados se ejecutan después de los demás, cuando ya están escritos el guardado y
+  lo que cambiaron los otros suscriptores "después". Lo que cambian se guarda en una ronda más, dentro del mismo límite de
+  10 rondas (`DF0380`).
+- Sigue ejecutándose en la transacción de quien lo llama: si quien lo llama falla después, el trabajo del suscriptor se
+  deshace con él.

@@ -106,6 +106,15 @@ public class EventSubscriberAttribute : Attribute
 
     /// <summary>In <see cref="TableEvent.OnBeforeValidate"/> and <see cref="TableEvent.OnAfterValidate"/>, only when this field changes (property name); null means any field.</summary>
     public string? Field { get; init; }
+
+    /// <summary>
+    /// The subscriber runs protected (<see cref="Tables.IDataContext.TryRunAsync"/>): if it fails, what it did is undone,
+    /// the failure is logged (<c>DF0603</c>) and whoever raised the event goes on. Allowed on <c>OnAfterInsert</c>,
+    /// <c>OnAfterModify</c>, <c>OnAfterDelete</c>, <c>OnAfterRename</c>, <see cref="ActionEvent.OnAfter"/> and integration
+    /// events; on the other events throwing is how a subscriber rejects (<c>DF0600</c>). On insert, modify and delete it
+    /// runs after the other subscribers, once the save is written.
+    /// </summary>
+    public bool Isolated { get; init; }
 }
 
 /// <summary>

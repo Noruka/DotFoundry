@@ -4,7 +4,7 @@ using static DotFoundry.Globalization.Translations;
 
 namespace Northwind.Projects;
 
-[Page, Caption("Project Card")]
+[Page(AboutText = "A project with its plan, tasks and time. Hours logged on its tasks count against the budget."), Caption("Project Card")]
 public class ProjectCard : CardPage<Project>
 {
     protected override void Build(CardBuilder<Project> card)
@@ -38,6 +38,18 @@ public class ProjectCard : CardPage<Project>
         card.Part<ProjectTasksPart>().Caption("Tasks").Link<ProjectTask>(t => t.ProjectCode, p => p.Code);
         card.Part<ProjectTimePart>().Caption("Time").Link<TimeEntry>(e => e.ProjectCode, p => p.Code);
         card.FactBox<ProjectFiguresFactBox>();
+    }
+
+    /// <summary>The user picks another project in a dialog and its tasks are copied here, not started.</summary>
+    [PageAction("Copy tasks from…", Icon = Icon.Copy, Area = ActionArea.Process, Permission = "northwind_projects.task:Insert")]
+    public async Task CopyTasks(Project project, ActionContext<Project> context)
+    {
+        var source = await context.LookupAsync<ProjectList, Project>(new Dictionary<string, string> { [nameof(Project.Code)] = "<>" + project.Code });
+        if (source is null) return;
+        var tasks = context.Data.Query<ProjectTask>().Where(t => t.ProjectCode == source.Code).OrderBy(t => t.No).ToList();
+        foreach (var task in tasks)
+            context.Data.Add(new ProjectTask { ProjectCode = project.Code, Title = task.Title, Priority = task.Priority, EstimateHours = task.EstimateHours, Labels = task.Labels });
+        context.Message(T("{0} tasks copied from {1}.", tasks.Count, source.Name));
     }
 
     [PageAction("Invoiceable amount", Icon = Icon.Receipt, Area = ActionArea.Reports)]

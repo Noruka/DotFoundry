@@ -101,6 +101,8 @@
         </BbDropdownMenu>
     }
 </ActionGroup>
+<ErrorsSheet Errors="_errors" Caption="@_errorsCaption" Open="_errorsOpen" OpenChanged="@(open => _errorsOpen = open)"
+             Fixed="@(() => Executed.InvokeAsync(new ActionOutcome([], [])))" />
 
 @code {
     // Built on every render: each area's caption comes in the circuit user's language.
@@ -113,6 +115,9 @@
     ];
 
     private IReadOnlyList<PageActionMetadata> _allowed = [];
+    private IReadOnlyList<UserError> _errors = [];
+    private string _errorsCaption = string.Empty;
+    private bool _errorsOpen;
     private IReadOnlyList<PageReportMetadata> _reports = [];
     private bool _running;
 
@@ -243,6 +248,7 @@
         if (action.Options is { } table)
         {
             ActionOutcome? done = null;
+            PlatformException? failure = null;
             _running = true;
             try
             {
@@ -262,12 +268,15 @@
                         catch (PlatformException ex)
                         {
                             // The executor already translates every error: never PostgreSQL's internal text.
+                            failure = ex;
                             return ex.Message;
                         }
                     }),
                 }, new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText, Size = DialogSize.Default });
                 if (done is not null)
                     await DeliverAsync(action, done);
+                else if (failure is not null)
+                    ShowErrors(action, failure);
             }
             finally
             {
@@ -290,11 +299,21 @@
         catch (PlatformException ex)
         {
             await Failed.InvokeAsync(ex.Message);
+            ShowErrors(action, ex);
         }
         finally
         {
             _running = false;
         }
+    }
+
+    /// <summary>Several collected errors, or one with actions to fix it, open in the errors sheet.</summary>
+    private void ShowErrors(PageActionMetadata action, PlatformException ex)
+    {
+        if (ex.Errors.Count < 2 && ex.Errors.All(e => e.Actions.Count == 0)) return;
+        _errors = ex.Errors;
+        _errorsCaption = action.Caption;
+        _errorsOpen = true;
     }
 
     /// <summary>

@@ -106,7 +106,7 @@ public static partial class MetadataCompiler
             var flowFilter = filterFields.Contains(property.Name);
             fields.Add(new FieldMetadata(property, name, Caption(property), property.PropertyType, IsKey: false,
                 IsRequired: !flowFilter && property.PropertyType.IsValueType && Nullable.GetUnderlyingType(property.PropertyType) is null,
-                MaxLength: null, IsSystem: false, Obsolete: null) { IsFlowFilter = flowFilter, BlankZero = property.GetCustomAttribute<BlankZeroAttribute>() is not null,
+                MaxLength: null, IsSystem: false, Obsolete: null) { IsFlowFilter = flowFilter, SourceToolTip = property.GetCustomAttribute<ToolTipAttribute>()?.Text, BlankZero = property.GetCustomAttribute<BlankZeroAttribute>() is not null,
                 DecimalPlaces = property.GetCustomAttribute<DecimalPlacesAttribute>() is { } places && places.Min >= 0 && places.Max <= 18 && places.Min <= places.Max ? new FieldDecimals(places.Min, places.Max) : null });
         }
 

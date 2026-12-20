@@ -289,27 +289,101 @@ public class Rental : TableEntity
 ```
 
 Back in `Equipment`, two **FlowFields** count its rentals and add up their amounts. A FlowField is not a column: the
-platform calculates it in the same SQL query that reads the rows, so lists can sort and filter by it.
+platform calculates it in the same SQL query that reads the rows, so lists can sort and filter by it. Every code block
+from here on is the **whole file** as it should end up; the lines marked `// new` are the ones that changed.
 
 ```csharp
-// Tables/Equipment.Table.cs: the class also implements IComputedFields<Equipment>
-[Computed, Caption("Rentals")]
-public int RentalCount { get; private set; }
+// Tables/Equipment.Table.cs (whole file)
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
 
-[Computed]
-public decimal Revenue { get; private set; }
+namespace Contoso.Rentals;
 
-public static void Computed(ComputedBuilder<Equipment> c)
+public class Equipment : TableEntity, IComputedFields<Equipment>   // new
 {
-    c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
-    c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+    [Key, MaxLength(20), Caption("No.")]
+    public string No { get; set; } = string.Empty;
+
+    [MaxLength(100), NotBlank]
+    public string Description { get; set; } = string.Empty;
+
+    [MinValue(0), DecimalPlaces(0, 2)]
+    public decimal DailyRate { get; set; }
+
+    public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
+
+    [Computed, Caption("Rentals")]                                    // new
+    public int RentalCount { get; private set; }
+
+    [Computed]                                                        // new
+    public decimal Revenue { get; private set; }
+
+    public static void Computed(ComputedBuilder<Equipment> c)         // new
+    {
+        c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
+        c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+    }
+
+    public override void OnInsert() => TestField(No);
 }
 ```
 
-Add `list.Column(e => e.RentalCount);` to the list and both fields to the card's "Pricing" group. Calculated values in
-C# (`[Computed]`), conditional relations, drill-down and lookup are covered in
-[Relations between tables](sdk/relations.md), [Calculated fields](sdk/flowfields.md)
-and [Computed fields](sdk/computed-fields.md).
+The equipment list gets the rental count as a column, and the card gets both fields in its "Pricing" group:
+
+```csharp
+// Pages/EquipmentList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
+{
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.Column(e => e.RentalCount);                // new
+        list.CardPage<EquipmentCard>();       // a row opens this card
+        list.OrderBy(e => e.No);
+    }
+}
+```
+
+```csharp
+// Pages/EquipmentCard.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(e => e.DailyRate).Control(FieldControl.Currency);
+            g.Field(e => e.RentalCount);   // new
+            g.Field(e => e.Revenue).Control(FieldControl.Currency);   // new
+        });
+    }
+}
+```
+
+Calculated values in C# (`[Computed]`), conditional relations, drill-down and lookup are covered in
+[Relations between tables](sdk/relations.md), [Calculated fields](sdk/flowfields.md) and
+[Computed fields](sdk/computed-fields.md).
 
 ## 6. Validate and react to changes
 
@@ -318,19 +392,44 @@ be refused. `OnValidateAsync` runs when a field's new value is accepted, and rec
 tables:
 
 ```csharp
-// Tables/Rental.Table.cs: this using at the top of the file, for T("…")
-using static DotFoundry.Globalization.Translations;
+// Tables/Rental.Table.cs (whole file)
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
+using static DotFoundry.Globalization.Translations;   // new: T("…")
 
-// and this method inside the class
-public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
+namespace Contoso.Rentals;
+
+public class Rental : TableEntity
 {
-    if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
-        return;
+    [Key, AutoIncrement, Caption("Entry No.")]
+    public int EntryNo { get; set; }
 
-    var equipment = await data.GetAsync<Equipment>(EquipmentNo);
-    if (equipment.Status != EquipmentStatus.Available)
-        throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
-    Amount = equipment.DailyRate * Days;
+    [MaxLength(20), Caption("Equipment No.")]
+    [TableRelation<Equipment>(DisplayField = nameof(Equipment.Description))]
+    public string EquipmentNo { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string CustomerName { get; set; } = string.Empty;
+
+    public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    [MinValue(1)]
+    public int Days { get; set; } = 1;
+
+    public decimal Amount { get; set; }
+
+    public bool Returned { get; set; }
+
+    public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)   // new
+    {
+        if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
+            return;
+
+        var equipment = await data.GetAsync<Equipment>(EquipmentNo);
+        if (equipment.Status != EquipmentStatus.Available)
+            throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
+        Amount = equipment.DailyRate * Days;
+    }
 }
 ```
 
@@ -344,7 +443,61 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 - To react to changes in **another** extension's tables, subscribe to its events instead of changing its code
   ([Events between extensions](sdk/events.md)).
 
-Add a `RentalList` and a `RentalCard` like the equipment ones (the list ordered by `EntryNo` descending).
+Rentals also need their own list (newest first) and card. They follow the equipment ones:
+
+```csharp
+// Pages/RentalList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists)]
+public class RentalList : ListPage<Rental>
+{
+    protected override void Build(ListBuilder<Rental> list)
+    {
+        list.Column(r => r.EntryNo);
+        list.Column(r => r.EquipmentNo);
+        list.Column(r => r.CustomerName);
+        list.Column(r => r.StartDate);
+        list.Column(r => r.Days);
+        list.Column(r => r.Amount).Format("N2");
+        list.Column(r => r.Returned);
+        list.CardPage<RentalCard>();
+        list.OrderBy(r => r.EntryNo, descending: true);   // newest first
+    }
+}
+```
+
+```csharp
+// Pages/RentalCard.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class RentalCard : CardPage<Rental>
+{
+    protected override void Build(CardBuilder<Rental> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(r => r.EntryNo);
+            g.Field(r => r.EquipmentNo);
+            g.Field(r => r.CustomerName);
+            g.Field(r => r.StartDate);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(r => r.Days);
+            g.Field(r => r.Amount).Control(FieldControl.Currency);
+            g.Field(r => r.Returned);
+        });
+    }
+}
+```
 
 ## 7. Add actions
 
@@ -355,42 +508,107 @@ menu of its area, runs in its own transaction and receives what it asks for: the
 On the equipment list, retire the selected equipment after a confirmation:
 
 ```csharp
-// Pages/EquipmentList.Page.cs (inside the class)
-[PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]
-public void Retire(IQueryable<Equipment> selected)
+// Pages/EquipmentList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
 {
-    foreach (var equipment in selected)
-        equipment.Status = EquipmentStatus.Retired;
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.Column(e => e.RentalCount);
+        list.CardPage<EquipmentCard>();       // a row opens this card
+        list.OrderBy(e => e.No);
+    }
+
+    [PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]   // new
+    public void Retire(IQueryable<Equipment> selected)
+    {
+        foreach (var equipment in selected)
+            equipment.Status = EquipmentStatus.Retired;
+    }
 }
 ```
 
 On the rental list, mark the selection as returned and tell the user how many changed:
 
 ```csharp
-// Pages/RentalList.Page.cs: this using at the top of the file, for T("…")
-using static DotFoundry.Globalization.Translations;
+// Pages/RentalList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+using static DotFoundry.Globalization.Translations;   // new: T("…")
 
-// and this method inside the class
-[PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]
-public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists)]
+public class RentalList : ListPage<Rental>
 {
-    var count = 0;
-    foreach (var rental in selected.Where(r => !r.Returned))
+    protected override void Build(ListBuilder<Rental> list)
     {
-        rental.Returned = true;
-        count++;
+        list.Column(r => r.EntryNo);
+        list.Column(r => r.EquipmentNo);
+        list.Column(r => r.CustomerName);
+        list.Column(r => r.StartDate);
+        list.Column(r => r.Days);
+        list.Column(r => r.Amount).Format("N2");
+        list.Column(r => r.Returned);
+        list.CardPage<RentalCard>();
+        list.OrderBy(r => r.EntryNo, descending: true);   // newest first
     }
-    context.Message(T("{0} rental(s) returned.", count));
+
+    [PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]   // new
+    public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+    {
+        var count = 0;
+        foreach (var rental in selected.Where(r => !r.Returned))
+        {
+            rental.Returned = true;
+            count++;
+        }
+        context.Message(T("{0} rental(s) returned.", count));
+    }
 }
 ```
 
 And on the equipment card, a link to its rentals, opened already filtered:
 
 ```csharp
-// Pages/EquipmentCard.Page.cs (inside the class)
-[PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]
-public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
-    => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+// Pages/EquipmentCard.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(e => e.DailyRate).Control(FieldControl.Currency);
+            g.Field(e => e.RentalCount);
+            g.Field(e => e.Revenue).Control(FieldControl.Currency);
+        });
+    }
+
+    [PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]   // new
+    public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
+        => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+}
 ```
 
 Icons are constants of `Icon`, one per [Lucide](https://lucide.dev/icons/) icon, and an extension can add its own (see
@@ -453,7 +671,22 @@ extension's model exactly as the platform does and validates the package. Now th
 first test at one of them:
 
 ```csharp
-DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);
+// Contoso.Rentals.Tests/ModelTests.cs (whole file)
+using DotFoundry.Testing;
+
+namespace Contoso.Rentals.Tests;
+
+/// <summary>No database: the extension compiles as the platform compiles it, and its package passes the Extensions validation.</summary>
+public class ModelTests
+{
+    [Fact]
+    public void The_extension_compiles_without_metadata_errors()
+        => DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);   // new
+
+    [Fact]
+    public void The_built_package_is_valid()
+        => DotFoundryAssert.PackageIsValid(DotFoundryPackages.Built("contoso.rentals"));
+}
 ```
 
 Database tests install the extension in a fresh database and use its pages the way a person would: open a card, fill in
@@ -537,8 +770,14 @@ with `dotfoundry-extension` so the gallery can find it. The whole cycle is descr
 
 ## 12. Ship a new version
 
-Change the code, raise `<Version>` in `Contoso.Rentals.csproj` (for example to `1.1.0`), pack and upload again. The new
-version replaces the installed one and keeps its data:
+Change the code, raise `<Version>` in `Contoso.Rentals.csproj`, pack and upload again:
+
+```xml
+<!-- Contoso.Rentals.csproj -->
+<Version>1.1.0</Version>
+```
+
+The new version replaces the installed one and keeps its data:
 
 - **Additions are applied automatically**: new tables, fields, indexes and wider fields. A **destructive change**
   (dropping a field, narrowing one, changing its type) is rejected; mark the field `[Obsoleted]` and move the data in an

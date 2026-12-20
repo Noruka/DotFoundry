@@ -125,7 +125,7 @@ public sealed class AccountRecovery(UserManager<AppUser> users, AccountSecurity 
             return;
         if (!throttle.TryRequest(email, ip))
         {
-            logger.LogWarning("Password reset request for {Email} from {Address} ignored: too many requests. ({Code})", email, ip, AccountRecoveryErrors.Throttled);
+            logger.LogWarning("Password reset request from {Address} ignored: too many requests. ({Code})", ip, AccountRecoveryErrors.Throttled);
             return;
         }
         var user = await users.FindByEmailAsync(email.Trim());

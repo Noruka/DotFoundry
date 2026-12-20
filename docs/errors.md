@@ -36,10 +36,12 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0020` | `InvalidPagePart` | A part or FactBox that is not an installed page of the right type | — |
 | `DF0021` | `InvalidPartLink` | A part `.Link(...)` between fields that do not exist or are not compatible | — |
 | `DF0022` | `DuplicateElementName` | Two elements of a page layout with the same name (give one another name with `.Name("…")`) | — |
-| `DF0023` | `UnknownElementAnchor` | A page extension that places or modifies something next to an element the page does not have | — |
+| `DF0023` | `UnknownElementAnchor` | A page extension that places, moves or modifies something next to an element the page does not have | — |
 | `DF0024` | `ElementNotAllowed` | An element where it does not fit: groups, rows or tabs in a side panel, the table outside the content of a list or repeated, anything other than the table in a `ListPart`, something that is not a field inside a group | — |
 | `DF0025` | `InvalidElementSpan` | A `Span` outside 1 to 12, or on an element that is not inside a row | — |
 | `DF0026` | `InvalidFromPart` | `FromPart` to a part that does not exist, is not a `ListPart` or is the page itself, or with a `Link` against fields that are not from its table | — |
+| `DF0027` | `InvalidElementMove` | A page extension `Move` that does not say where, moves the same element twice, next to or into itself, or a field between a group and the list's columns | — |
+| `DF0028` | `InvalidElementModification` | A page extension `Modify` that sets `ReadOnly`, `Importance`, `Width` or `Help` on something that is not a field or column | — |
 | `DF0030` | `RelationAcrossCompanies` | A shared table (`DataPerCompany = false`) relates to the business key of a per-company table; it must go through `SystemId` (does not apply to virtual tables) | — |
 | `DF0040` | `InvalidControl` | The control requested with `Control(...)` does not suit the field type | — |
 | `DF0041` | `InvalidControlOptions` | Inconsistent control options (`Range`, `Mask`, `Style`) | — |
@@ -115,7 +117,7 @@ Each development takes the next free range of ten:
 | --- | --- |
 | `DF0001`–`DF0010` | Metadata core (MVP) |
 | `DF0011`–`DF0016` | Phase 2: actions, relations and calculated fields, widgets and Role Centers |
-| `DF0020`–`DF0029` | Parts and FactBoxes; `DF0022`–`DF0028`, page layout as an element tree (2026-11-25; `DF0027`–`DF0028` reserved) |
+| `DF0020`–`DF0029` | Parts and FactBoxes; `DF0022`–`DF0028`, page layout as an element tree (2026-11-25) |
 | `DF0030`–`DF0039` | Multi-company |
 | `DF0040`–`DF0049` | Blueprint controls |
 | `DF0050`–`DF0059` | Phase 3, extensibility |

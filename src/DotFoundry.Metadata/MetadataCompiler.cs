@@ -168,7 +168,7 @@ public static partial class MetadataCompiler
                 extenders[page.ClrType].Add(type);
             }
         }
-        pages = pages.Select(p => p with { Actions = actions[p.ClrType], Layout = layouts[p.ClrType], ExtendedBy = extenders[p.ClrType] }).ToList();
+        pages = pages.Select(p => p with { Actions = actions[p.ClrType], Layout = WithoutHiddenColumns(layouts[p.ClrType]), ExtendedBy = extenders[p.ClrType] }).ToList();
         foreach (var page in pages)
         {
             ValidateFields(page, errors);
@@ -1739,9 +1739,14 @@ public static partial class MetadataCompiler
             return;
         }
         var anchor = placed.After ?? placed.Before;
+        if (anchor is not null && placed.First)
+        {
+            errors.Add(new(MetadataErrorCodes.InvalidPageExtension, $"'{type.Name}' places '{placed.Field.Property.Name}' with First() and next to '{anchor.Name}'; use one of them.", type.FullName));
+            return;
+        }
         if (anchor is null)
         {
-            fields.Add(placed.Field);
+            fields.Insert(placed.First ? 0 : fields.Count, placed.Field);
             return;
         }
         var index = fields.FindIndex(f => SameProperty(f.Property, anchor));

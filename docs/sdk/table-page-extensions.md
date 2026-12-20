@@ -108,7 +108,10 @@ public class CustomerListFleet : PageExtension<Customer>
   way (`DF0040`, `DF0041`); for example `page.AddColumn<AccountSupport>(s => s.Tier).After<Account>(a => a.Type).Control(FieldControl.Badge)`.
 - Extensions are merged when compiling the model, in dependency order; the resulting page is what the UI, permissions
   and actions see. `DF0051` errors: a field that is not from the table or its extensions, an anchor or group the page
-  does not show, a column on a card, a repeated field, a `PageExtension<T>` of a table different from the page's.
+  does not show, a column on a card, a repeated field, a `PageExtension<T>` of a table different from the page's, `First()`
+  together with `After`/`Before`.
+- `First()` puts the added column or field at the start instead of the end: `page.AddColumn<CustomerFleet>(f => f.FleetDiscount).First()`
+  is the first column of the list; on a card, the first field of its group (`InGroup`, or the first group).
 
 **Anchors**: an extension places elements next to any named element of the page (see
 [Composite pages](parts.md#composite-pages-zones-and-named-elements)), including those of another extension already merged,
@@ -128,4 +131,33 @@ page.Modify("Activities", m => m.Visible(false));                               
   element is not rendered and does not appear in *Customize*.
 - The earlier shortcuts still apply: `AddGroup` adds the group after the last group of the content, `AddPart` at the end
   of the content and `AddFactBox` at the end of the right panel.
+- A list's columns are anchors too, by their name (the property name, or `.Name("…")`): `AddAfter("CreditLimit", c => c.Field(x => x.Email))`
+  adds a column after that one, and `AddFirst`/`AddLast` with the table's name (`PageZones.Repeater`, unless the page
+  gave it another) put it at the start or end of the columns.
 - An anchor the page does not have is `DF0023`; the rest is validated as on the page itself (`DF0022`, `DF0024`, `DF0025`).
+
+**Moving and changing what the page already has**:
+
+```csharp
+page.Move("Statistics").After("General");                                      // a group, part, row, tabs or tab
+page.Move<Customer>(c => c.Phone).Before<Customer>(c => c.Email);              // a field, also into another group
+page.MoveFirst(PageZones.Repeater, "Balance", "CreditLimit");                  // columns at the start of the list
+page.MoveLast("Communication", "Phone", "Email");                              // several, in that order
+page.Modify<Customer>(c => c.CreditLimit, m => m.ReadOnly().Importance(Importance.Promoted).Width(140).Help("Approved by finance"));
+page.Modify("Balance", m => m.Visible(false));                                 // also a list column
+```
+
+- `Move(name)` or `Move<T>(x => x.Field)` followed by `After`, `Before`, `First` or `Last` moves one element;
+  `MoveAfter`, `MoveBefore`, `MoveFirst` and `MoveLast` move several by name, keeping their order. The element keeps its
+  name, so it is still an anchor and personalization keeps it. Moves are applied after the elements the extension adds
+  and before its `Modify`.
+- An element goes next to another element or into a container (a zone, a row, tabs or a tab); a field, next to another
+  field or into a group; a column, next to another column or to the start or end of the table.
+- `Modify` selects the element by name or, for a field or a column, by property (`Modify<T>(x => x.Field, …)`). Besides
+  `Caption`, `Visible`, `Collapsed` and `Span`, a field or column takes `ReadOnly` (or `ReadOnly(false)` to make it
+  editable again; the table's rules and permissions still apply), `Importance`, `Width` and `Help`.
+- A list column hidden with `Visible(false)` disappears from the page (list, Excel export, *Customize*), but extensions
+  merged after it can still use it as an anchor.
+- `DF0027`: a `Move` that does not say where, that moves the same element twice, next to or into itself, or a field
+  between a group and the list's columns. `DF0028`: `ReadOnly`, `Importance`, `Width` or `Help` on something that is not
+  a field. A place that does not fit is `DF0024`, as when adding.

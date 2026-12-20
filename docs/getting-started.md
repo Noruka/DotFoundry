@@ -318,7 +318,10 @@ be refused. `OnValidateAsync` runs when a field's new value is accepted, and rec
 tables:
 
 ```csharp
-// Tables/Rental.Table.cs (inside the class; add `using static DotFoundry.Globalization.Translations;`)
+// Tables/Rental.Table.cs: this using at the top of the file, for T("…")
+using static DotFoundry.Globalization.Translations;
+
+// and this method inside the class
 public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
 {
     if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
@@ -332,7 +335,9 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 ```
 
 - An exception rolls back everything the operation did and its message reaches the user next to the field.
-- `T("…")` marks a message for translation (step 9). The analyzer warns (`DF0092`) about user messages that are not.
+- `T("…")` marks a message for translation (step 9). It is a static method of `DotFoundry.Globalization.Translations`,
+  so the file needs `using static DotFoundry.Globalization.Translations;`; without it the compiler (and the editor) says
+  that the name `T` does not exist. The analyzer warns (`DF0092`) about user messages that are not marked.
 - Data access is plain EF Core and LINQ through `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
   `Remove`. Every operation runs in one transaction that commits when it ends without an exception; queries see the
   changes not saved yet. See [Data access: hooks and queries](sdk/data-access.md).
@@ -362,7 +367,10 @@ public void Retire(IQueryable<Equipment> selected)
 On the rental list, mark the selection as returned and tell the user how many changed:
 
 ```csharp
-// Pages/RentalList.Page.cs (inside the class)
+// Pages/RentalList.Page.cs: this using at the top of the file, for T("…")
+using static DotFoundry.Globalization.Translations;
+
+// and this method inside the class
 [PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]
 public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
 {

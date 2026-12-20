@@ -54,6 +54,26 @@ public sealed class DialogPresenter
             if (ReferenceEquals(presenter.Surface, surface)) presenter.Surface = null;
         }
     }
+
+    /// <summary>
+    /// Page notifications sent in this scope (<see cref="IUserDialogs.Notify"/>), for whoever shows them: the UI's
+    /// notification bar or the test kit. They need no surface: with nobody listening they are dropped.
+    /// </summary>
+    public event Action<DotFoundry.Notifications.PageNotification>? Notified;
+
+    /// <summary>A notice recalled by id (<see cref="IUserDialogs.Recall"/>).</summary>
+    public event Action<string>? Recalled;
+
+    public void Notify(DotFoundry.Notifications.PageNotification notification)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        Notified?.Invoke(notification);
+    }
+
+    public void Recall(string id)
+    {
+        if (!string.IsNullOrWhiteSpace(id)) Recalled?.Invoke(id);
+    }
 }
 
 /// <summary>
@@ -66,6 +86,14 @@ public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresent
     Func<PageMetadata, bool>? canOpen = null) : IUserDialogs
 {
     public bool GuiAllowed => presenter?.Surface is not null;
+
+    public void Notify(DotFoundry.Notifications.PageNotification notification)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        presenter?.Notify(notification);
+    }
+
+    public void Recall(string id) => presenter?.Recall(id);
 
     public async Task<bool> ConfirmAsync(string question, bool defaultAnswer = true)
     {

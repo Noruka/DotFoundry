@@ -5,7 +5,8 @@ namespace DotFoundry.Dialogs;
 
 /// <summary>
 /// Questions to the user in the middle of code: yes or no, pick an option, pick rows from a list or review a record on
-/// its card. The code waits for the answer and continues. Get it through injection (in an action, a page trigger, a subscriber) or with the static
+/// its card. The code waits for the answer and continues. Also notices at the top of the page (<see cref="Notify"/>),
+/// which wait for nothing. Get it through injection (in an action, a page trigger, a subscriber) or with the static
 /// <see cref="Dialog"/> class where there is no injection (a table's <c>OnValidateAsync</c>).
 /// </summary>
 /// <remarks>
@@ -71,6 +72,17 @@ public interface IUserDialogs
     /// sees what the user changed.
     /// </summary>
     Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>
+    /// Shows <paramref name="notification"/> at the top of the user's page and goes on at once: it asks nothing and works
+    /// after writing too. It stays even if the work then fails. Without a user in front (the API, a job) it is dropped.
+    /// A notice with the same <see cref="Notifications.PageNotification.Id"/> replaces the one shown; one the user chose not
+    /// to see again is not shown.
+    /// </summary>
+    void Notify(Notifications.PageNotification notification);
+
+    /// <summary>Removes the notice with that <see cref="Notifications.PageNotification.Id"/> from the user's page, if it is shown.</summary>
+    void Recall(string id);
 }
 
 /// <summary>
@@ -119,6 +131,12 @@ public static class Dialog
     /// <inheritdoc cref="IUserDialogs.RunModalAsync{TPage, TEntity}"/>
     public static Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
         => Current.RunModalAsync<TPage, TEntity>(record);
+
+    /// <inheritdoc cref="IUserDialogs.Notify"/>
+    public static void Notify(Notifications.PageNotification notification) => Current.Notify(notification);
+
+    /// <inheritdoc cref="IUserDialogs.Recall"/>
+    public static void Recall(string id) => Current.Recall(id);
 }
 
 /// <summary>Error codes of user dialogs.</summary>
@@ -177,6 +195,10 @@ internal sealed class NoUserDialogs : IUserDialogs
 
     public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
         => throw Fail(typeof(TPage).Name);
+
+    public void Notify(Notifications.PageNotification notification) => ArgumentNullException.ThrowIfNull(notification);
+
+    public void Recall(string id) { }
 
     internal static PlatformException Fail(string question)
         => new(Globalization.Translations.T("This needs an answer from a user and there is none: {0} ({1})", question, DialogErrors.NoUser));

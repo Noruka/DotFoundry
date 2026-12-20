@@ -172,7 +172,7 @@ Each development takes the next free range of ten:
 | `DF0540`–`DF0549` | Free (kept for per-field validation) |
 | `DF0550`–`DF0559` | Instance email and account recovery (2026-12-20): runtime errors, below; `DF0554`–`DF0559` free |
 | `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
-| `DF0570`–`DF0579` | Free (kept for in-app notifications) |
+| `DF0570`–`DF0579` | Notifications (2026-12-20): page notices and user notifications; see below |
 | `DF0580`–`DF0589` | Field help and lookups (2026-12-20): the tooltip analyzer and lookups and modal cards from code; see below |
 | `DF0590`–`DF0599` | Free |
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
@@ -192,7 +192,7 @@ missing. The constants are in `src/DotFoundry.Testing/DotFoundryTestException.cs
 | `DF0303` | `PageUnknown` | The page is not in the model, is not of the requested type (a list opened as a card) or the action did not ask to open that page |
 | `DF0304` | `FieldNotOnPage` | The field is not on the page or is hidden for the row (its `Visible` or its group's) |
 | `DF0305` | `FieldNotEditable` | The field cannot be edited on the page: `ReadOnly`, calculated, variable, auto-increment, key of an already inserted row, or its `Editable` rule on the saved row |
-| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection |
+| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection; or a notice has no button with that caption, or the button does not run code |
 | `DF0307` | `ActionDenied` | Whoever acts in the session cannot run the page or the action, or cannot insert or modify the row |
 | `DF0308` | `ActionOptionsMissing` | The action asks for options (its dialog) and the test did not fill them in |
 | `DF0309` | `RecordNotFound` | The row does not exist for the session (another company, filtered) or no row in the list meets the `Select` condition |
@@ -616,6 +616,18 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0560` | `Collected` | A run that collects errors ended with more than one: nothing was saved; the message says how many and quotes the first one, and the side panel (or the API's `details`) lists them all |
 | `DF0561` | `ActionUnavailable` | An error's button can no longer run: the fix's extension is not installed or was updated since the error, or the page it opens is not installed |
 | `DF0562` | `ActionDidNotFail` | Test kit: `InvokeFailingAsync` ran an action that succeeded |
+
+## Notifications (`DF0570`–`DF0579`)
+
+Runtime codes in `NotificationErrors` (`DotFoundry.Sdk`), thrown as `PlatformException`. See
+[Notifications](sdk/notifications.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0570` | `ActionUnavailable` | A notice's button can no longer run: the handler's extension or the page it opens is not installed |
+| `DF0571` | `UnknownUser` | `INotifications.SendAsync` to a user code that does not exist |
+| `DF0572` | `TooLong` | A user notification whose message is longer than 500 characters or whose detail is longer than 2,000 |
+| `DF0573` | `InvalidPage` | A user notification that opens a page that is not installed, a card without a saved record, or a list with a filter on a field its table does not have |
 
 ## Field help and lookups (`DF0580`–`DF0589`)
 

@@ -39,6 +39,7 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Icons, usage categories and personalization](sdk/icons-personalization.md) | `Icon.X`, extension icons, usage categories, personalization, favorites |
 | Logic and integration | [Events](sdk/events.md) | Table events, `OnBeforeValidate`, action events, integration events, `HandledEvent`, isolated subscribers |
 |  | [Errors and protected work](sdk/protected-work-errors.md) | `UserError` with record, field and fixes, collecting errors, `TryRunAsync`, `NoCommit` |
+|  | [Notifications](sdk/notifications.md) | Page notices with buttons (`Notify`, `INotificationHandler`), messages to a user's inbox (`INotifications`) |
 |  | [Extending other extensions](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anchors |
 |  | [API pages](sdk/api-pages.md) | `ApiPage<T>`: publishing a table over OData v4 |
 |  | [Services and background jobs](sdk/services-jobs.md) | `IExtensionStartup`, injected services, `[Job]` and `IJob` |
@@ -85,7 +86,8 @@ Other guides for extension developers: [Controls and layouts](components.md), [D
 | `DotFoundry.Reports` | Reports with a dataset and PDF and Excel layouts |
 | `DotFoundry.Jobs` | Background jobs and the job queue |
 | `DotFoundry.Security` | Permission sets, indirect permissions, permission checks and the user directory |
-| `DotFoundry.Dialogs` | Questions to the user in the middle of the code, lookups and modal cards |
+| `DotFoundry.Dialogs` | Questions to the user in the middle of the code, lookups and modal cards, page notices |
+| `DotFoundry.Notifications` | Page notices with buttons and messages to a user's inbox |
 | `DotFoundry.Email` | Outgoing email through the environment's mailboxes |
 | `DotFoundry.Files` | File storage and Excel export |
 | `DotFoundry.Http` | Outbound HTTP to any public host |

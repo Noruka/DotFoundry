@@ -86,6 +86,9 @@ public static class DotFoundryTestServices
         services.AddScoped<ExtensionJobRunner>();
         services.AddScoped<DotFoundry.Runtime.Actions.PageActionRunner>();
         services.AddScoped<DotFoundry.Runtime.Actions.ErrorFixRunner>();
+        services.AddSingleton<DotFoundry.Runtime.Notifications.NotificationSignals>();
+        services.AddScoped<DotFoundry.Runtime.Notifications.NotificationInbox>();
+        services.AddScoped<DotFoundry.Runtime.Notifications.NotificationActionRunner>();
         services.AddScoped<DotFoundry.Runtime.Pages.PageRecordsRunner>();
         // User dialogs and page triggers: no UI surface until the test provides answers (TestSession.Answer).
         services.AddScoped<DotFoundry.Runtime.Dialogs.DialogPresenter>();

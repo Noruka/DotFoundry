@@ -1,0 +1,204 @@
+@using System.Globalization
+@using System.Text.Json
+@using DotFoundry.Runtime.Notifications
+@implements IDisposable
+@inject NotificationInbox Inbox
+@inject NotificationSignals Signals
+@inject DotFoundry.Runtime.Environments.EnvironmentAccessor Session
+@inject DotFoundry.Extensions.ICurrentUser User
+@inject IMetadataModelProvider Models
+@inject NavigationManager Navigation
+@inject UserTimeZone TimeZone
+
+@*
+    The user's inbox (INotifications.SendAsync): a bell in the app bar with the unread count, kept up to date as messages
+    are committed for the user or read in another tab, and a side sheet with the latest ones. Opening one marks it read and
+    shows its record or page, in the company it was sent from.
+*@
+@if (_userCode is not null)
+{
+    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenAsync" AriaLabel="@T("Notifications")" Class="gap-1.5" data-notifications>
+        <LucideIcon Name="@(_unread > 0 ? "bell-dot" : "bell")" Size="16" />
+        @if (_unread > 0)
+        {
+            <BbBadge Variant="BadgeVariant.Destructive" Class="px-1.5 text-[10px]" data-unread-count="@_unread">@(_unread > 99 ? "99+" : _unread.ToString(CultureInfo.CurrentCulture))</BbBadge>
+        }
+    </BbButton>
+    <BbSheet Open="_open" OpenChanged="@(open => _open = open)">
+        <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md" data-notification-inbox>
+            <BbSheetHeader>
+                <BbSheetTitle>@T("Notifications")</BbSheetTitle>
+                <BbSheetDescription>@(_unread switch { 0 => T("No unread notifications."), 1 => T("1 unread notification."), _ => T("{0} unread notifications.", _unread) })</BbSheetDescription>
+            </BbSheetHeader>
+            @if (_unread > 0)
+            {
+                <div class="flex justify-end">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="MarkAllAsync" Class="gap-2" data-mark-all-read>
+                        <LucideIcon Name="check-check" Size="16" />
+                        @T("Mark all as read")
+                    </BbButton>
+                </div>
+            }
+            @if (_items.Count == 0)
+            {
+                <BbEmpty Size="EmptySize.Small" Title="@T("No notifications")" Description="@T("Messages sent to you appear here.")" />
+            }
+            else
+            {
+                <BbItemGroup Class="gap-2">
+                    @foreach (var item in _items)
+                    {
+                        var target = Target(item);
+                        <BbItem @key="item.EntryNo" Variant="@(item.ReadAt is null ? ItemVariant.Outline : ItemVariant.Muted)" Size="ItemSize.Sm"
+                                data-notification="@item.EntryNo" data-read="@(item.ReadAt is not null ? "true" : "false")">
+                            <BbItemMedia Variant="ItemMediaVariant.Icon">
+                                <LucideIcon Name="@(item.ReadAt is null ? "bell-dot" : "bell")" Size="16" />
+                            </BbItemMedia>
+                            <BbItemContent>
+                                <BbItemTitle>@item.Message</BbItemTitle>
+                                @if (item.Detail is { } detail)
+                                {
+                                    <BbItemDescription>@detail</BbItemDescription>
+                                }
+                                <BbItemDescription Class="text-xs">@About(item)</BbItemDescription>
+                            </BbItemContent>
+                            <BbItemActions>
+                                <BbButtonGroup>
+                                    @if (target is not null)
+                                    {
+                                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => OpenItemAsync(item, target))" data-notification-open>@T("Open")</BbButton>
+                                    }
+                                    @if (item.ReadAt is null)
+                                    {
+                                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => MarkAsync(item))" AriaLabel="@T("Mark as read")" data-notification-read>
+                                            <LucideIcon Name="check" Size="16" />
+                                        </BbButton>
+                                    }
+                                </BbButtonGroup>
+                            </BbItemActions>
+                        </BbItem>
+                    }
+                </BbItemGroup>
+            }
+        </BbSheetContent>
+    </BbSheet>
+}
+
+@code {
+    /// <summary>How many of the latest messages the sheet lists; older ones stay until the retention period ends.</summary>
+    private const int Latest = 50;
+
+    private string? _userCode;
+    private int _unread;
+    private bool _open;
+    private IReadOnlyList<UserNotificationEntry> _items = [];
+    private IDisposable? _listening;
+    private readonly CancellationTokenSource _stop = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Only a person has an inbox, and only in an environment (the admin center has none).
+        if (User.UserCode is not { } code || Session.Current.IsControlPlane) return;
+        _userCode = code;
+        _listening = Signals.Listen(NotificationSignals.KeyOf(Session.Current), code, () => _ = InvokeAsync(RefreshAsync));
+        Navigation.LocationChanged += OnLocationChanged;
+        _unread = await Inbox.UnreadCountAsync(code);
+        _ = PollAsync(_stop.Token);
+    }
+
+    // A message committed by another process (a separate job server, another replica) sends no signal to this one: the
+    // tab looks again when it navigates and once a minute.
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(RefreshAsync);
+
+    private async Task PollAsync(CancellationToken stop)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                try { await InvokeAsync(RefreshAsync); }
+                catch (Exception) when (!stop.IsCancellationRequested) { }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_userCode is null) return;
+        _unread = await Inbox.UnreadCountAsync(_userCode);
+        if (_open) _items = await Inbox.LatestAsync(_userCode, Latest);
+        StateHasChanged();
+    }
+
+    private async Task OpenAsync()
+    {
+        if (_userCode is null) return;
+        _items = await Inbox.LatestAsync(_userCode, Latest);
+        _unread = await Inbox.UnreadCountAsync(_userCode);
+        _open = true;
+    }
+
+    private async Task MarkAsync(UserNotificationEntry item)
+    {
+        if (_userCode is null) return;
+        await Inbox.MarkReadAsync(_userCode, item.EntryNo);
+        await RefreshAsync();
+    }
+
+    private async Task MarkAllAsync()
+    {
+        if (_userCode is null) return;
+        await Inbox.MarkAllReadAsync(_userCode);
+        await RefreshAsync();
+    }
+
+    private async Task OpenItemAsync(UserNotificationEntry item, string target)
+    {
+        if (_userCode is null) return;
+        if (item.ReadAt is null) await Inbox.MarkReadAsync(_userCode, item.EntryNo);
+        _open = false;
+        // A message from another company opens there: the session switches company and then shows the target.
+        if (item.Company is { Length: > 0 } company && company != Session.CompanyName)
+            Navigation.NavigateTo(SessionEndpoints.SelectUrl(null, company, Navigation.ToAbsoluteUri(target).PathAndQuery), forceLoad: true);
+        else
+            Navigation.NavigateTo(target);
+    }
+
+    /// <summary>When it was sent, by whom and, if it is not the current one, in which company.</summary>
+    private string About(UserNotificationEntry item)
+    {
+        var parts = new List<string> { TimeZoneInfo.ConvertTime(item.SentAt, TimeZone.Current).ToString("g", CultureInfo.CurrentCulture) };
+        if (item.SentBy is { Length: > 0 } sender) parts.Add(sender);
+        if (item.Company is { Length: > 0 } company && company != Session.CompanyName) parts.Add(company);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The address the message opens: its page (with filters, or on its record), else its record's card; null if neither is installed.</summary>
+    private string? Target(UserNotificationEntry item)
+    {
+        var model = Models.Current;
+        if (item.Page is { } name)
+        {
+            if (model.FindPage(name) is not { } page) return null;
+            if (page.Kind == PageKind.Card)
+                return item.SourceRecord is { } id ? PageRoutes.For(model, page, id) : null;
+            var filters = item.Filters is null ? [] : JsonSerializer.Deserialize<Dictionary<string, string>>(item.Filters) ?? [];
+            return PageRoutes.For(model, page, [.. filters.Where(f => page.Table.FindField(f.Key) is not null)
+                .Select(f => DotFoundry.Data.Querying.ListFilter.Of(page.Table.Field(f.Key).Key, f.Value))]);
+        }
+        if (item.SourceTable is not { } tableName || item.SourceRecord is not { } record) return null;
+        var table = model.Tables.FirstOrDefault(t => t.QualifiedName == tableName);
+        var card = table is null ? null : model.Pages.FirstOrDefault(p => p.Kind == PageKind.Card && p.Table == table && !p.IsPublic);
+        return card is null ? null : PageRoutes.For(model, card, record);
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+        _listening?.Dispose();
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

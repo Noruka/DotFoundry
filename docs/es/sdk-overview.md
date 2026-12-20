@@ -40,6 +40,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Iconos, categorías de uso y personalización](sdk/icons-personalization.md) | `Icon.X`, iconos propios, categorías de uso, personalización, favoritos |
 | Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent`, suscriptores aislados |
 |  | [Errores y trabajo protegido](sdk/protected-work-errors.md) | `UserError` con registro, campo y arreglos, recoger errores, `TryRunAsync`, `NoCommit` |
+|  | [Notificaciones](sdk/notifications.md) | Avisos de página con botones (`Notify`, `INotificationHandler`), mensajes a la bandeja de un usuario (`INotifications`) |
 |  | [Extender otras extensiones](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anclas |
 |  | [Páginas API](sdk/api-pages.md) | `ApiPage<T>`: publicar una tabla por OData v4 |
 |  | [Servicios y trabajos en segundo plano](sdk/services-jobs.md) | `IExtensionStartup`, servicios inyectados, `[Job]` e `IJob` |
@@ -89,7 +90,8 @@ Otras guías para quien escribe extensiones: [Controles y disposiciones](compone
 | `DotFoundry.Reports` | Informes con un dataset y diseños PDF y Excel |
 | `DotFoundry.Jobs` | Jobs en segundo plano y la cola de trabajos |
 | `DotFoundry.Security` | Conjuntos de permisos, permisos indirectos, comprobación de permisos y el directorio de usuarios |
-| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código, búsquedas y fichas modales |
+| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código, búsquedas y fichas modales, avisos de página |
+| `DotFoundry.Notifications` | Avisos de página con botones y mensajes a la bandeja de un usuario |
 | `DotFoundry.Email` | Correo saliente por los buzones del entorno |
 | `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
 | `DotFoundry.Http` | HTTP saliente a cualquier host público |

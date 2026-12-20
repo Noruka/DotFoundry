@@ -268,6 +268,12 @@ console error or 4xx/5xx response.
   *Budget (h)* tooltip on its column header; "Copy tasks from…" opens the project list in a dialog without the current
   project and picking *Website relaunch* copies its tasks; "Project details" on a task card opens its project on a card
   in a dialog, where Cancel discards a change and OK saves it (creates project LKW-DST and deletes it).
+- `notifications.mjs` (with Projects and Helpdesk): page notices and the inbox. On a task card, an estimate that takes
+  the project over its budget shows a notice that updates as the estimate changes; "Raise the budget" writes the typed
+  estimate and raises the budget; "Don't show again" hides the notice, "My settings" lists it and "Show again" brings it
+  back. The bell counts the unread inbox messages (inserted for ADMIN, one from another company), "Open" opens the
+  record and marks it read and "Mark all as read" empties the count (creates project NTW-BUD and inbox rows and deletes
+  them).
 
 Most scripts save screenshots named after the script (`<script>-*.png`).
 

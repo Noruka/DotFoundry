@@ -325,6 +325,14 @@ around each action. Questions (`IUserDialogs`) come from `ExtensionExecution.Get
 over the scope's `DialogPresenter`, with `PlatformDbContext.WroteInTransaction` (from `WriteTrackingInterceptor`) so as
 not to ask after writing. Details in [dialogs-triggers.md](dialogs-triggers.md).
 
+Page notices (`IUserDialogs.Notify`/`Recall`) are events of the same `DialogPresenter` (`Notified`, `Recalled`), independent
+of the dialog surface: the UI's `NotificationBar` and the test kit listen to them, and in a scope without a listener (the
+API, a job) they go nowhere. A notice button that runs code goes through `NotificationActionRunner`, which works like
+`ErrorFixRunner`: a new `UnitOfWorkScope` and `ExtensionExecution`, the handler created through dependency injection.
+`INotifications` (`NotificationService`) adds a `user_notification` row to the caller's context and, through
+`PlatformDbContext.OnCommitted`, tells `NotificationSignals` (a singleton keyed by environment and user) once the transaction
+commits; the bell of each open tab listens there. See [Notifications](sdk/notifications.md).
+
 ## Extensibility between extensions
 
 In `DotFoundry.Runtime/Extensibility`:

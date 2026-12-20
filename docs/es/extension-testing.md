@@ -208,6 +208,24 @@ var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
 Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
 ```
 
+### Notificaciones
+
+Los avisos de página que se muestran durante la sesión están en `session.Notifications`, en orden: un aviso con el mismo
+id sustituye al anterior y `Recall` lo quita; `ClearNotifications()` vacía la lista.
+`session.RunNotificationActionAsync(aviso, texto)` pulsa un botón que ejecuta un manejador, en su propia unidad de
+trabajo como en la interfaz; un texto que el aviso no tiene, o un botón que abre un registro o una página, falla con
+`DF0306`. `session.InboxAsync(códigoUsuario)` devuelve la bandeja de un usuario, de la más nueva a la más antigua, como
+`TestInboxMessage` (número, mensaje, detalle, empresa, registro, página, remitente y si está leída). El entorno de pruebas
+no tiene directorio de usuarios salvo que la prueba añada uno con `ConfigurePlatform`, así que acepta cualquier código de
+usuario. Ver [Notificaciones](sdk/notifications.md).
+
+```csharp
+await card.SetAsync<ProjectTask, decimal>(t => t.EstimateHours, 15);
+var notice = Assert.Single(session.Notifications);
+await session.RunNotificationActionAsync(notice, "Raise the budget");
+Assert.Equal(25, (await session.FindAsync<Project>(p => p.Code == "NT-BUD"))!.BudgetHours);
+```
+
 ## Lo que no simula
 
 - Las confirmaciones de las acciones (`Confirm`) se dan por aceptadas.

@@ -27,6 +27,9 @@ public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> co
 - La interfaz enseña un diálogo de Blazor Blueprint: dos botones *Yes* / *No* con el foco en la respuesta por defecto, o
   un grupo de opciones con *OK* y *Cancel*. Escape o cerrar es «No» en una confirmación y cancelar en un menú.
 - `[PageAction(Confirm = "…")]` sigue igual: la pregunta antes de ejecutar, sin código.
+- Para avisar al usuario sin preguntar ni detenerlo, `Notify(aviso)` muestra una barra arriba de la página con botones y
+  `Recall(id)` la quita; sin un usuario delante se descarta en lugar de fallar. Ver
+  [Notificaciones](sdk/notifications.md).
 
 Reglas (las tres lanzan `PlatformException` con el código):
 
@@ -98,8 +101,8 @@ registro (`LockTable`, `ForUpdate`). Más comprobaciones, todas `PlatformExcepti
 lo ve ni lo quita, como el enlace de una subpágina) y `SetDefaultFilter<T>(campo, filtro)` se ve en la columna y se quita;
 no se aplica si la dirección ya trae filtros o la lista vuelve como se dejó. En una ficha los filtros no se usan.
 
-`PageContext` da `Data`, `User`, `Now`, `Today`, `CancellationToken` y las preguntas (`Dialogs`, `ConfirmAsync`,
-`StrMenuAsync`, `LookupAsync`, `LookupManyAsync`, `RunModalAsync`).
+`PageContext` da `Data`, `User`, `Now`, `Today`, `CancellationToken`, las preguntas (`Dialogs`, `ConfirmAsync`,
+`StrMenuAsync`, `LookupAsync`, `LookupManyAsync`, `RunModalAsync`) y los avisos de página (`Notify`, `Recall`).
 
 Los triggers valen en listas, subpáginas de lista y fichas. En un FactBox, una página API, un diagrama, un calendario, un
 kanban o un Gantt, o con otra tabla que la de la página, son `DF0200`.

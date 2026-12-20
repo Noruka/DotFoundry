@@ -1218,5 +1218,20 @@
   "{0} has no field {1} to filter on.": "{0} no tiene el campo {1} por el que filtrar.",
   "{0} cannot be opened from code: it is not an installed page over a stored table.": "{0} no se puede abrir desde código: no es una página instalada sobre una tabla almacenada.",
   "You do not have permission to open {0}.": "No tiene permiso para abrir {0}.",
-  "Select {0}": "Elegir {0}"
+  "Select {0}": "Elegir {0}",
+  "A notification takes at most {0} characters, and its detail {1}. ({2})": "Una notificación admite como mucho {0} caracteres, y su detalle {1}. ({2})",
+  "{0} is not an installed page: the notification cannot open it. ({1})": "{0} no es una página instalada: la notificación no puede abrirla. ({1})",
+  "{0} is a card: the notification needs a saved record to open on it. ({1})": "{0} es una ficha: la notificación necesita un registro guardado para abrirlo en ella. ({1})",
+  "There is no user {0} to notify. ({1})": "No hay ningún usuario {0} al que notificar. ({1})",
+  "User Notification": "Notificación de usuario",
+  "Hidden Notification": "Notificación oculta",
+  "Hidden notifications": "Notificaciones ocultas",
+  "Detail": "Detalle",
+  "Filters": "Filtros",
+  "Sent By": "Enviada por",
+  "Read At": "Leída el",
+  "Notification": "Notificación",
+  "Hidden At": "Ocultada el",
+  "Show again": "Volver a mostrar",
+  "Show these notices again when they apply.": "Vuelve a mostrar estos avisos cuando correspondan."
 }

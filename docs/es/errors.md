@@ -171,7 +171,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0540`–`DF0549` | Libre (reservado para la validación por campo) |
 | `DF0550`–`DF0559` | Correo de la instancia y recuperación de la cuenta (2026-12-20): errores de ejecución, abajo; `DF0554`–`DF0559` libres |
 | `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
-| `DF0570`–`DF0579` | Libre (reservado para las notificaciones dentro de la aplicación) |
+| `DF0570`–`DF0579` | Notificaciones (2026-12-20): avisos de página y notificaciones de usuario; ver abajo |
 | `DF0580`–`DF0589` | Ayuda de campos y búsquedas (2026-12-20): el analizador de ayuda emergente y las búsquedas y fichas modales desde código; ver abajo |
 | `DF0590`–`DF0599` | Libre |
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
@@ -191,7 +191,7 @@ falta. Las constantes están en `src/DotFoundry.Testing/DotFoundryTestException.
 | `DF0303` | `PageUnknown` | La página no está en el modelo, no es del tipo que se pide (una lista abierta como ficha) o la acción no pidió abrir esa página |
 | `DF0304` | `FieldNotOnPage` | El campo no está en la página o está oculto para la fila (su `Visible` o el de su grupo) |
 | `DF0305` | `FieldNotEditable` | El campo no se puede editar en la página: `ReadOnly`, calculado, variable, autoincremental, clave de una fila ya insertada o su regla `Editable` sobre la fila guardada |
-| `DF0306` | `ActionUnavailable` | La página no tiene esa acción, o está oculta o deshabilitada para la fila o la selección |
+| `DF0306` | `ActionUnavailable` | La página no tiene esa acción, o está oculta o deshabilitada para la fila o la selección; o un aviso no tiene un botón con ese texto, o el botón no ejecuta código |
 | `DF0307` | `ActionDenied` | Quien actúa en la sesión no puede ejecutar la página o la acción, o no puede insertar o modificar la fila |
 | `DF0308` | `ActionOptionsMissing` | La acción pide opciones (su diálogo) y la prueba no las rellenó |
 | `DF0309` | `RecordNotFound` | La fila no existe para la sesión (otra empresa, filtrada) o ninguna fila de la lista cumple la condición de `Select` |
@@ -615,6 +615,18 @@ Ver [Errores y trabajo protegido](sdk/protected-work-errors.md).
 | `DF0560` | `Collected` | Una ejecución que recoge errores terminó con más de uno: no se guardó nada; el mensaje dice cuántos son y cita el primero, y el panel lateral (o los `details` de la API) los lista todos |
 | `DF0561` | `ActionUnavailable` | El botón de un error ya no se puede ejecutar: la extensión del arreglo no está instalada o se actualizó desde el error, o la página que abre no está instalada |
 | `DF0562` | `ActionDidNotFail` | Kit de pruebas: `InvokeFailingAsync` ejecutó una acción que funcionó |
+
+## Notificaciones (`DF0570`–`DF0579`)
+
+Códigos en tiempo de ejecución en `NotificationErrors` (`DotFoundry.Sdk`), lanzados como `PlatformException`. Ver
+[Notificaciones](sdk/notifications.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0570` | `ActionUnavailable` | El botón de un aviso ya no se puede ejecutar: la extensión del manejador o la página que abre no está instalada |
+| `DF0571` | `UnknownUser` | `INotifications.SendAsync` a un código de usuario que no existe |
+| `DF0572` | `TooLong` | Una notificación de usuario con un mensaje de más de 500 caracteres o un detalle de más de 2.000 |
+| `DF0573` | `InvalidPage` | Una notificación de usuario que abre una página que no está instalada, una ficha sin un registro guardado o una lista con un filtro sobre un campo que su tabla no tiene |
 
 ## Ayuda de campos y búsquedas (`DF0580`–`DF0589`)
 

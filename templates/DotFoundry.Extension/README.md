@@ -37,6 +37,7 @@ One object per file, in a folder per object type, and the type in the file name:
 | Event subscriber | `EventSubscribers/` | `ItemEvents.EventSubscriber.cs` |
 | Job | `Jobs/` | `RecalculatePricesJob.Job.cs` |
 | Error fix (`IErrorFix`) | `ErrorFixes/` | `UnblockItem.ErrorFix.cs` |
+| Notification handler (`INotificationHandler`) | `NotificationHandlers/` | `RaiseCreditLimit.NotificationHandler.cs` |
 | Install and upgrade (`ExtensionLifecycle`) | `Lifecycle/` | `ItemsLifecycle.Lifecycle.cs` |
 | Interface | `Interfaces/` | `IPricing.Interface.cs` |
 | Service or other code | `Services/` | `Pricing.Service.cs` |

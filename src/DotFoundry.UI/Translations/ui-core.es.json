@@ -278,5 +278,9 @@
   "Filter…": "Filtrar…",
   "Filter by this value": "Filtrar por este valor",
   "About this page": "Acerca de esta página",
-  "The record no longer exists.": "El registro ya no existe."
+  "The record no longer exists.": "El registro ya no existe.",
+  "Don't show again": "No volver a mostrar",
+  "Notice hidden": "Aviso ocultado",
+  "You will not see it again. Show it again from My settings.": "No lo volverás a ver. Puedes volver a mostrarlo desde Mi configuración.",
+  "The page has changes that could not be saved: fix them first.": "La página tiene cambios que no se han podido guardar: corrígelos primero."
 }

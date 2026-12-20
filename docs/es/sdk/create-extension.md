@@ -138,6 +138,7 @@ Contoso.Sales/
 | Suscriptor de eventos | Una clase con métodos `[EventSubscriber]` (eventos de tabla, de acción de página o de integración) | `EventSubscribers/` | `.EventSubscriber.cs` |
 | Trabajo | `IJob` | `Jobs/` | `.Job.cs` |
 | Arreglo de error | `IErrorFix` (ver [Errores y trabajo protegido](protected-work-errors.md#arreglos-ierrorfix)) | `ErrorFixes/` | `.ErrorFix.cs` |
+| Manejador de notificación | `INotificationHandler` (ver [Notificaciones](notifications.md#botones-que-ejecutan-código-inotificationhandler)) | `NotificationHandlers/` | `.NotificationHandler.cs` |
 | Instalación y actualización | `ExtensionLifecycle`; una clase de paso de actualización a la que llama | `Lifecycle/` | `.Lifecycle.cs`, `.Upgrade.cs` |
 | Interfaz | `interface` (el contrato de un servicio, la interfaz de un enumerado extensible) | `Interfaces/` | `.Interface.cs` |
 | Servicio y otro código | La implementación de un servicio o de la interfaz de un enumerado, una clase auxiliar estática | `Services/` | `.Service.cs` |

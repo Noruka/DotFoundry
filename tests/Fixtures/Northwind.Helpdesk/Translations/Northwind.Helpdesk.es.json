@@ -114,5 +114,8 @@
   "Your customer number, as it appears on your invoices.": "Su número de cliente, tal como aparece en sus facturas.",
   "Your request": "Su solicitud",
   "{0} has {1} open ticket(s); resolve them before deleting the account.": "{0} tiene {1} incidencia(s) abierta(s); resuélvalas antes de eliminar la cuenta.",
-  "{0} open, {1} resolved, {2} breached; {3}% of the resolved met their SLA.": "{0} abiertas, {1} resueltas, {2} con SLA incumplido; el {3}% de las resueltas cumplió su SLA."
+  "{0} open, {1} resolved, {2} breached; {3}% of the resolved met their SLA.": "{0} abiertas, {1} resueltas, {2} con SLA incumplido; el {3}% de las resueltas cumplió su SLA.",
+  "Assign to…": "Asignar a…",
+  "{0} assigned ticket #{1} to you: {2}": "{0} te ha asignado el ticket #{1}: {2}",
+  "Ticket #{0} is past its SLA: {1}": "El ticket #{0} ha superado su SLA: {1}"
 }

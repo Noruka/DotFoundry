@@ -75,6 +75,15 @@ public abstract class ActionContext : DotFoundry.Dialogs.IUserDialogs
     /// <summary>Text the UI shows the user when the action succeeds (a notification).</summary>
     public void Message(string text) => _messages.Add(text);
 
+    /// <summary>
+    /// Shows a notice at the top of the user's page at once, with buttons if it has any, and goes on: unlike
+    /// <see cref="Message"/>, it appears even if the action then fails. See <see cref="DotFoundry.Dialogs.IUserDialogs.Notify"/>.
+    /// </summary>
+    public void Notify(DotFoundry.Notifications.PageNotification notification) => DotFoundry.Dialogs.Dialog.Notify(notification);
+
+    /// <summary>Removes the notice with that id from the user's page. See <see cref="DotFoundry.Dialogs.IUserDialogs.Recall"/>.</summary>
+    public void Recall(string id) => DotFoundry.Dialogs.Dialog.Recall(id);
+
     /// <summary>Opens a page on top of the current one when done: a list, or a card for the given row (a new one if null).</summary>
     public void Open<TPage>(TableEntity? record = null) where TPage : PageDefinition => Open(typeof(TPage), record?.SystemId);
 

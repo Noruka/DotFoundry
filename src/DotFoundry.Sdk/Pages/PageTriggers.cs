@@ -47,6 +47,12 @@ public class PageContext(IDataContext data, ICurrentUser user, DateTimeOffset no
     public Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity => Dialogs.LookupManyAsync<TEntity>(filters);
 
     public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity => Dialogs.RunModalAsync<TPage, TEntity>(record);
+
+    /// <summary>Shows a notice at the top of the user's page (<see cref="IUserDialogs.Notify"/>).</summary>
+    public void Notify(DotFoundry.Notifications.PageNotification notification) => Dialogs.Notify(notification);
+
+    /// <summary>Removes the notice with that id (<see cref="IUserDialogs.Recall"/>).</summary>
+    public void Recall(string id) => Dialogs.Recall(id);
 }
 
 /// <summary>

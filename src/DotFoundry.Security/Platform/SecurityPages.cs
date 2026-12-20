@@ -425,7 +425,8 @@ public class CenterUserRolePart : ListPartPage<CenterUserRole>
 // ---- My settings ----
 
 /// <summary>
-/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them.
+/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them. Below, the page
+/// notices they chose not to see again.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("My settings")]
 public class UserSettingsCard : SetupPage<UserSettings>
@@ -450,6 +451,8 @@ public class UserSettingsCard : SetupPage<UserSettings>
                 .Help("Scan it with Microsoft Authenticator, Google Authenticator or any TOTP app, then use «Turn on two-step verification».");
             g.Field(s => s.AuthenticatorKey).ReadOnly().Visible((UserSettings s) => s.AuthenticatorKey.Length > 0).Help("Or type this key in the app.");
         });
+        // The page notices the user chose not to see again; "Show again" brings them back.
+        card.Part<DotFoundry.Runtime.Notifications.HiddenNotificationPart>().Caption("Hidden notifications");
     }
 
     [PageAction("Apply", Icon = Icon.Check, Promoted = true, Tooltip = "Reload the application with the saved language and region.")]

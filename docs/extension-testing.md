@@ -208,6 +208,23 @@ var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
 Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
 ```
 
+### Notifications
+
+The page notices shown during the session are in `session.Notifications`, in order: a notice with the same id replaces
+the one before and `Recall` removes it; `ClearNotifications()` empties the list. `session.RunNotificationActionAsync(notice,
+caption)` presses a button that runs a handler, in its own unit of work as in the UI; a caption the notice does not have,
+or a button that opens a record or a page, fails with `DF0306`. `session.InboxAsync(userCode)` returns a user's inbox,
+newest first, as `TestInboxMessage` (number, message, detail, company, record, page, sender and whether it was read).
+The test environment has no user directory unless the test adds one with `ConfigurePlatform`, so any user code is
+accepted. See [Notifications](sdk/notifications.md).
+
+```csharp
+await card.SetAsync<ProjectTask, decimal>(t => t.EstimateHours, 15);
+var notice = Assert.Single(session.Notifications);
+await session.RunNotificationActionAsync(notice, "Raise the budget");
+Assert.Equal(25, (await session.FindAsync<Project>(p => p.Code == "NT-BUD"))!.BudgetHours);
+```
+
 ## What it does not simulate
 
 - Action confirmations (`Confirm`) are taken as accepted.

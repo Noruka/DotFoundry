@@ -25,7 +25,7 @@
 
 @*
     Environment shell (the admin center has its own, AdminCenterLayout): a fixed App Bar with the brand, the page
-    search (Command, Ctrl+K), the theme toggle and the user menu. There is no side menu: installed pages are found by
+    search (Command, Ctrl+K), the notification bell, the theme toggle and the user menu; page notices go above the page. There is no side menu: installed pages are found by
     typing their name. Every page has its own address (PageRoutes): opening a row navigates to its card and the back
     button returns. Colors come from the theme (wwwroot/css/theme.css) through the Blazor Blueprint variables; only Bb*
     components and Tailwind utilities compiled in tools/tailwind are used here.
@@ -86,6 +86,7 @@
                     </BbDropdownMenuContent>
                 </BbDropdownMenu>
             }
+            <NotificationBell />
             <BbDarkModeToggle />
             <BbDropdownMenu>
                 <BbDropdownMenuTrigger AsChild="true">
@@ -194,6 +195,7 @@
         @* Page inspection opens as a pane beside the page, in the same plane, so it follows the row selected in it. *@
         <div class="flex items-start gap-5">
             <div class="min-w-0 flex-1">
+                <NotificationBar />
                 <PageErrorBoundary>@Body</PageErrorBoundary>
             </div>
             <PageInspector @ref="_inspector" />

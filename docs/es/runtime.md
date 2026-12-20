@@ -328,6 +328,15 @@ alrededor de cada acción. Las preguntas (`IUserDialogs`) salen de `ExtensionExe
 sobre el `DialogPresenter` del ámbito, con `PlatformDbContext.WroteInTransaction` (de `WriteTrackingInterceptor`) para
 no preguntar después de escribir. Detalle en [dialogs-triggers.md](dialogs-triggers.md).
 
+Los avisos de página (`IUserDialogs.Notify`/`Recall`) son eventos del mismo `DialogPresenter` (`Notified`, `Recalled`),
+independientes de la superficie de diálogos: los escuchan la `NotificationBar` de la interfaz y el kit de pruebas, y en
+un ámbito sin oyente (la API, un trabajo) no van a ninguna parte. Un botón de aviso que ejecuta código pasa por
+`NotificationActionRunner`, que funciona como `ErrorFixRunner`: un `UnitOfWorkScope` y una `ExtensionExecution` nuevos y
+el manejador creado con inyección de dependencias. `INotifications` (`NotificationService`) añade una fila de
+`user_notification` al contexto de quien llama y, con `PlatformDbContext.OnCommitted`, avisa a `NotificationSignals` (un
+singleton por entorno y usuario) cuando la transacción se confirma; ahí escucha la campana de cada pestaña abierta. Ver
+[Notificaciones](sdk/notifications.md).
+
 ## Extensibilidad entre extensiones
 
 En `DotFoundry.Runtime/Extensibility`:

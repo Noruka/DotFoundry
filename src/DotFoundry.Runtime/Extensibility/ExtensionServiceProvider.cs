@@ -12,7 +12,7 @@ namespace DotFoundry.Runtime.Extensibility;
 /// <summary>
 /// The service container for an environment's extensions: what each <see cref="IExtensionStartup"/> registered, in
 /// dependency order, plus the platform services an extension can request (<see cref="IDataContext"/>, <see cref="INumberSeries"/>,
-/// <see cref="IEnumValues"/>, <see cref="IEnumImplementations"/>, <see cref="ICurrentUser"/>, <see cref="IPermissions"/>, <see cref="IEventPublisher"/>, <see cref="IJobScheduler"/>, <see cref="IJobQueue"/>, <c>IEmail</c>,
+/// <see cref="IEnumValues"/>, <see cref="IEnumImplementations"/>, <see cref="ICurrentUser"/>, <see cref="IPermissions"/>, <see cref="IEventPublisher"/>, <see cref="IJobScheduler"/>, <see cref="IJobQueue"/>, <c>IEmail</c>, <c>INotifications</c>,
 /// <c>ILogger&lt;T&gt;</c>, <c>TimeProvider</c>), which are forwarded to the current execution (<see cref="ExtensionExecution"/>).
 /// Built for each model (install or uninstall replaces it and disposes the previous one): singletons live as long as the
 /// extension is installed; scoped services, as long as a unit of work.
@@ -51,6 +51,7 @@ public sealed class ExtensionServiceProvider : IAsyncDisposable
         services.AddScoped(_ => ExtensionExecution.Required.Host.GetRequiredService<DotFoundry.Http.IOutboundHttp>());
         services.AddScoped<DotFoundry.Email.IEmail>(_ => new Email.EmailService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
         services.AddScoped<IJobQueue>(_ => new JobQueue.JobQueueService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
+        services.AddScoped<DotFoundry.Notifications.INotifications>(_ => new Notifications.NotificationService(ExtensionExecution.Required.Db, ExtensionExecution.Required.Host));
         // IHttpClientFactory and typed clients (AddHttpClient) for extensions: whatever an extension configures, every client
         // sends through the platform's outbound channel (HTTPS, no private addresses, logging).
         services.AddHttpClient();
@@ -171,6 +172,8 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         if (serviceType == typeof(DotFoundry.Email.IEmail)) return new Email.EmailService(Db, Host);
         // The job queue, also in the caller's unit of work.
         if (serviceType == typeof(IJobQueue)) return new JobQueue.JobQueueService(Db, Host);
+        // User notifications, also in the caller's unit of work.
+        if (serviceType == typeof(DotFoundry.Notifications.INotifications)) return new Notifications.NotificationService(Db, Host);
         if (serviceType == typeof(IEnumImplementations)) return new EnumImplementations(Db.Metadata, this);
         // User dialogs: with the circuit's surface if there is one, and the rules on this unit of work.
         if (serviceType == typeof(DotFoundry.Dialogs.IUserDialogs))

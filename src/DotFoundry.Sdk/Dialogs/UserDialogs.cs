@@ -1,10 +1,12 @@
+using DotFoundry.Pages;
 using DotFoundry.Tables;
 
 namespace DotFoundry.Dialogs;
 
 /// <summary>
-/// Questions to the user in the middle of code: yes or no, or pick an option. The code waits for the answer and
-/// continues. Get it through injection (in an action, a page trigger, a subscriber) or with the static
+/// Questions to the user in the middle of code: yes or no, pick an option, pick rows from a list or review a record on
+/// its card. The code waits for the answer and continues. Also notices at the top of the page (<see cref="Notify"/>),
+/// which wait for nothing. Get it through injection (in an action, a page trigger, a subscriber) or with the static
 /// <see cref="Dialog"/> class where there is no injection (a table's <c>OnValidateAsync</c>).
 /// </summary>
 /// <remarks>
@@ -38,6 +40,49 @@ public interface IUserDialogs
 
     /// <summary>Picks an enum value (with its translated captions), or null if the user cancels.</summary>
     Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum;
+
+    /// <summary>
+    /// Opens <typeparamref name="TPage"/> in a dialog to pick one row, with its search, filters and sort, and returns it
+    /// read in the caller's unit of work, or null if the user cancels. <paramref name="filters"/> (field key → filter in
+    /// filter syntax, <c>["Blocked"] = "No"</c>) are fixed: the user neither sees nor removes them.
+    /// </summary>
+    Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>
+    /// Like <see cref="LookupAsync{TPage, TEntity}"/> with the table's lookup list: <c>[Table(LookupPage = …)]</c>, its
+    /// <c>DrillDownPage</c> or its first list.
+    /// </summary>
+    Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity;
+
+    /// <summary>
+    /// Opens <typeparamref name="TPage"/> in a dialog to pick several rows (with the selection checkboxes) and returns
+    /// them read in the caller's unit of work; empty if the user cancels.
+    /// </summary>
+    Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>Like <see cref="LookupManyAsync{TPage, TEntity}"/> with the table's lookup list.</summary>
+    Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity;
+
+    /// <summary>
+    /// Opens <paramref name="record"/> on <typeparamref name="TPage"/> in a dialog and waits until it closes: true if the
+    /// user pressed OK, which saves their changes; false if they cancelled, which discards them. The record must be
+    /// saved and have no pending changes (<c>DF0583</c>); a record read with tracking is reloaded afterwards so the code
+    /// sees what the user changed.
+    /// </summary>
+    Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>
+    /// Shows <paramref name="notification"/> at the top of the user's page and goes on at once: it asks nothing and works
+    /// after writing too. It stays even if the work then fails. Without a user in front (the API, a job) it is dropped.
+    /// A notice with the same <see cref="Notifications.PageNotification.Id"/> replaces the one shown; one the user chose not
+    /// to see again is not shown.
+    /// </summary>
+    void Notify(Notifications.PageNotification notification);
+
+    /// <summary>Removes the notice with that <see cref="Notifications.PageNotification.Id"/> from the user's page, if it is shown.</summary>
+    void Recall(string id);
 }
 
 /// <summary>
@@ -64,6 +109,34 @@ public static class Dialog
     /// <inheritdoc cref="IUserDialogs.StrMenuAsync{TEnum}(string?, TEnum?)"/>
     public static Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum
         => Current.StrMenuAsync(instruction, defaultValue);
+
+    /// <inheritdoc cref="IUserDialogs.LookupAsync{TPage, TEntity}"/>
+    public static Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => Current.LookupAsync<TPage, TEntity>(filters);
+
+    /// <inheritdoc cref="IUserDialogs.LookupAsync{TEntity}"/>
+    public static Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => Current.LookupAsync<TEntity>(filters);
+
+    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TPage, TEntity}"/>
+    public static Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => Current.LookupManyAsync<TPage, TEntity>(filters);
+
+    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TEntity}"/>
+    public static Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => Current.LookupManyAsync<TEntity>(filters);
+
+    /// <inheritdoc cref="IUserDialogs.RunModalAsync{TPage, TEntity}"/>
+    public static Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
+        => Current.RunModalAsync<TPage, TEntity>(record);
+
+    /// <inheritdoc cref="IUserDialogs.Notify"/>
+    public static void Notify(Notifications.PageNotification notification) => Current.Notify(notification);
+
+    /// <inheritdoc cref="IUserDialogs.Recall"/>
+    public static void Recall(string id) => Current.Recall(id);
 }
 
 /// <summary>Error codes of user dialogs.</summary>
@@ -77,6 +150,18 @@ public static class DialogErrors
 
     /// <summary>The question got no answer (timeout or closed tab).</summary>
     public const string NoAnswer = "DF0206";
+
+    /// <summary>The page to pick from or to open is not installed in the environment or is not over a stored table.</summary>
+    public const string InvalidDialogPage = "DF0581";
+
+    /// <summary>A lookup filter names a field the page's table does not have.</summary>
+    public const string UnknownLookupField = "DF0582";
+
+    /// <summary>A record opened on a modal card is new or has unsaved changes.</summary>
+    public const string UnsavedModalRecord = "DF0583";
+
+    /// <summary>The user is not allowed to open the page of a lookup or a modal card.</summary>
+    public const string DialogPageDenied = "DF0584";
 }
 
 /// <summary>No user present: every question throws, stating what was asked.</summary>
@@ -93,6 +178,27 @@ internal sealed class NoUserDialogs : IUserDialogs
 
     public Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum
         => throw Fail(instruction ?? typeof(TEnum).Name);
+
+    public Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => throw Fail(typeof(TPage).Name);
+
+    public Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => throw Fail(typeof(TEntity).Name);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => throw Fail(typeof(TPage).Name);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
+        => throw Fail(typeof(TEntity).Name);
+
+    public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
+        => throw Fail(typeof(TPage).Name);
+
+    public void Notify(Notifications.PageNotification notification) => ArgumentNullException.ThrowIfNull(notification);
+
+    public void Recall(string id) { }
 
     internal static PlatformException Fail(string question)
         => new(Globalization.Translations.T("This needs an answer from a user and there is none: {0} ({1})", question, DialogErrors.NoUser));

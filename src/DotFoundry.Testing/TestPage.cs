@@ -343,6 +343,26 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
     }
 
     /// <summary>
+    /// Runs an action that must fail, like <see cref="InvokeAsync"/>, and returns every error it reported: all the collected
+    /// ones (<c>CollectErrors</c>, a worksheet's actions) or the one that stopped it, with their record, field and actions.
+    /// The page is read again, as after a run. Fails with DF0562 if the action succeeded.
+    /// </summary>
+    public async Task<IReadOnlyList<UserError>> InvokeFailingAsync(string action, Action<TableEntity>? options = null, ActionFile? file = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await InvokeAsync(action, options, file, cancellationToken);
+        }
+        catch (PlatformException ex)
+        {
+            if (IsCard) await Card.ReloadAsync(cancellationToken);
+            else await RefreshAsync(cancellationToken);
+            return ex.Errors;
+        }
+        throw new DotFoundryTestException(DotFoundryTestErrors.ActionDidNotFail, $"'{action}' succeeded on '{Metadata.Caption}'; it was expected to fail.");
+    }
+
+    /// <summary>
     /// How the toolbar would show the action now (without running it): whether the session can run it, whether it is
     /// shown and whether it is enabled for the current row or selection. Fails with DF0306 if the page has no such action.
     /// </summary>

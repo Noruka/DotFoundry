@@ -1,5 +1,7 @@
 {
+  "'{0}' can no longer run: its page is not installed.": "'{0}' ya no se puede ejecutar: su página no está instalada.",
   "'{0}' is not an installed page.": "'{0}' no es una página instalada.",
+  "1 error": "1 error",
   "Actions": "Acciones",
   "Add…": "Agregar…",
   "All": "Todo",
@@ -137,6 +139,7 @@
   "{0} actions": "Acciones de {0}",
   "{0} attached.": "{0} adjuntado.",
   "{0} done.": "{0}: completado.",
+  "{0} errors": "{0} errores",
   "{0} files attached.": "{0} archivos adjuntados.",
   "{0} follows the selected row.": "{0} sigue a la fila seleccionada.",
   "{0} row": "{0} fila",
@@ -226,6 +229,7 @@
   "No changes logged yet.": "Aún no hay cambios registrados.",
   "Show all changes": "Ver todos los cambios",
   "Deleted": "Borrado",
+  "{0} was not done and nothing was saved. Fix the errors and run it again.": "{0} no se ha hecho y no se ha guardado nada. Corrige los errores y vuelve a ejecutarlo.",
   "{0} → {1}": "{0} → {1}",
   "(blank)": "(en blanco)",
   "Unknown user": "Usuario desconocido",
@@ -272,5 +276,11 @@
   "Stay": "Quedarse",
   "Not set": "Sin definir",
   "Filter…": "Filtrar…",
-  "Filter by this value": "Filtrar por este valor"
+  "Filter by this value": "Filtrar por este valor",
+  "About this page": "Acerca de esta página",
+  "The record no longer exists.": "El registro ya no existe.",
+  "Don't show again": "No volver a mostrar",
+  "Notice hidden": "Aviso ocultado",
+  "You will not see it again. Show it again from My settings.": "No lo volverás a ver. Puedes volver a mostrarlo desde Mi configuración.",
+  "The page has changes that could not be saved: fix them first.": "La página tiene cambios que no se han podido guardar: corrígelos primero."
 }

@@ -171,6 +171,15 @@ The result (`TestActionResult`) has what the action left: `Messages`, `Dialogs` 
 asked to open), `Download` and `Link`. `OpenAsync<TPage>()` opens the page the action asked for as the UI would (the
 card of a row, a new card with its values or a list with its filters).
 
+`InvokeFailingAsync(name, options, file)` runs an action that is expected to fail and returns its errors (`UserError`:
+message, record, field and actions); with errors collected, all of them. The page is read again, as after any run, and if
+the action succeeds the test fails with `DF0562` ([Errors and protected work](sdk/protected-work-errors.md)):
+
+```csharp
+var errors = await journal.InvokeFailingAsync("Post");
+Assert.Equal(["ProjectCode", "Hours"], errors.Select(e => e.Field));
+```
+
 ### Page triggers and questions
 
 Opening a page runs its `IOnOpenPage` (on a list, its hidden filters stay fixed and the default ones apply if the
@@ -188,6 +197,34 @@ await card.InvokeAsync("MarkWon");             // the action asks and, with "No"
 Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ```
 
+A lookup (`LookupAsync`, `LookupManyAsync`) takes the row the user picks, a `List` of rows (an array would count as one
+answer per row) or `null` (cancel); the action receives them read again in its own unit of work. A modal card
+(`RunModalAsync`) takes `true` (*OK*) or `false` (*Cancel*); the test kit does not edit the card in between. `Asked`
+records "Select {table}" for a lookup and the page caption for a modal card.
+
+```csharp
+session.Answer(sourceProject);
+var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
+Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
+```
+
+### Notifications
+
+The page notices shown during the session are in `session.Notifications`, in order: a notice with the same id replaces
+the one before and `Recall` removes it; `ClearNotifications()` empties the list. `session.RunNotificationActionAsync(notice,
+caption)` presses a button that runs a handler, in its own unit of work as in the UI; a caption the notice does not have,
+or a button that opens a record or a page, fails with `DF0306`. `session.InboxAsync(userCode)` returns a user's inbox,
+newest first, as `TestInboxMessage` (number, message, detail, company, record, page, sender and whether it was read).
+The test environment has no user directory unless the test adds one with `ConfigurePlatform`, so any user code is
+accepted. See [Notifications](sdk/notifications.md).
+
+```csharp
+await card.SetAsync<ProjectTask, decimal>(t => t.EstimateHours, 15);
+var notice = Assert.Single(session.Notifications);
+await session.RunNotificationActionAsync(notice, "Raise the budget");
+Assert.Equal(25, (await session.FindAsync<Project>(p => p.Code == "NT-BUD"))!.BudgetHours);
+```
+
 ## What it does not simulate
 
 - Action confirmations (`Confirm`) are taken as accepted.
@@ -201,7 +238,8 @@ Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ## Errors
 
 The kit's errors carry the codes `DF0300`–`DF0309` (`DotFoundryTestException.Code`); the table is in
-[errors.md](errors.md#test-kit-df0300df0309).
+[errors.md](errors.md#test-kit-df0300df0309). `InvokeFailingAsync` on an action that succeeds is `DF0562`
+([errors.md](errors.md#collected-errors-df0560df0569)).
 
 ## Examples in the repository
 

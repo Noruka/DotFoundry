@@ -107,4 +107,44 @@ public interface IDataContext
     /// Fails with <see cref="PlatformException"/> if the table cannot be renamed or a row with the new key already exists.
     /// </summary>
     Task RenameAsync<TEntity>(TEntity entity, params object?[] newKey) where TEntity : TableEntity;
+
+    /// <summary>
+    /// Runs <paramref name="work"/> protected: if it throws, what it did is undone (in the database, back to a savepoint
+    /// taken before it, and in the tracked rows, which get their previous values and state back) and the error is returned
+    /// instead of thrown, so the caller goes on. Pending changes from before are saved first. It can be nested. Inside,
+    /// <see cref="CommitAsync"/> is refused (<c>DF0601</c>). A cancellation and a transient database failure (<c>DF0530</c>)
+    /// are not caught: they are undone and propagate. Any other unexpected exception is returned as an error with an id,
+    /// logged like an action's.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// foreach (var order in orders)
+    /// {
+    ///     var result = await data.TryRunAsync(() => ReleaseAsync(order));
+    ///     if (!result.Succeeded) failed.Add((order.No, result.Message!));
+    /// }
+    /// </code>
+    /// </example>
+    Task<RunResult> TryRunAsync(Func<Task> work, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This data context cannot run protected work.");
+
+    /// <summary>
+    /// Runs <paramref name="work"/> collecting errors instead of stopping at the first one: <c>TestField</c>, the field
+    /// rules checked when saving and <see cref="ErrorCollector.Report(UserError)"/> note their error and go on. When it
+    /// ends with errors, throws <see cref="CollectedErrorsException"/> with all of them, which rolls back the action. See
+    /// <see cref="ErrorCollector.CollectAsync"/>.
+    /// </summary>
+    Task CollectErrorsAsync(Func<Task> work) => ErrorCollector.CollectAsync(work);
+}
+
+/// <summary>What <see cref="IDataContext.TryRunAsync"/> returns: whether the work succeeded and, if not, its error.</summary>
+public sealed record RunResult(PlatformException? Error)
+{
+    /// <summary>The result of work that did not throw.</summary>
+    public static RunResult Success { get; } = new((PlatformException?)null);
+
+    public bool Succeeded => Error is null;
+
+    /// <summary>The error's text, or null if the work succeeded.</summary>
+    public string? Message => Error?.Message;
 }

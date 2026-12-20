@@ -104,7 +104,7 @@ public class CustomerListFleet : PageExtension<Customer>
   campo que la página ya muestra; sin ancla, al final del último grupo), `AddGroup` (fichas), `AddFilterField`, `AddPart` y
   `AddFactBox`. El campo puede ser de la tabla de la página o de cualquiera de sus extensiones de tabla.
 - El campo o la columna añadidos admiten las mismas opciones que en la página propia (`Control`, `Format`, `ReadOnly`,
-  `Help`, `Placeholder`, `Range`, `Mask`, `Importance`, `FullWidth`, `Style`, `Style<T>(fila => …)`), validadas igual
+  `Help`, `ToolTip`, `Placeholder`, `Range`, `Mask`, `Importance`, `FullWidth`, `Style`, `Style<T>(fila => …)`), validadas igual
   (`DF0040`, `DF0041`); por ejemplo `page.AddColumn<AccountSupport>(s => s.Tier).After<Account>(a => a.Type).Control(FieldControl.Badge)`.
 - Las extensiones se funden al compilar el modelo, en orden de dependencias; la página resultante es la que ven la UI,
   los permisos y las acciones. Errores `DF0051`: campo que no es de la tabla ni de sus extensiones, ancla o grupo que la
@@ -155,9 +155,9 @@ page.Modify("Balance", m => m.Visible(false));                                 /
   campo, junto a otro campo o dentro de un grupo; una columna, junto a otra columna o al principio o al final de la tabla.
 - `Modify` elige el elemento por nombre o, si es un campo o una columna, por propiedad (`Modify<T>(x => x.Campo, …)`).
   Además de `Caption`, `Visible`, `Collapsed` y `Span`, un campo o una columna admite `ReadOnly` (o `ReadOnly(false)` para
-  volver a hacerlo editable; las reglas y permisos de la tabla siguen valiendo), `Importance`, `Width` y `Help`.
+  volver a hacerlo editable; las reglas y permisos de la tabla siguen valiendo), `Importance`, `Width`, `Help` y `ToolTip`.
 - Una columna de lista oculta con `Visible(false)` desaparece de la página (lista, exportación a Excel, *Personalizar*),
   pero las extensiones que se funden después aún pueden usarla de ancla.
 - `DF0027`: un `Move` que no dice dónde, que mueve dos veces el mismo elemento, junto a sí mismo o dentro de sí mismo, o
-  un campo entre un grupo y las columnas de la lista. `DF0028`: `ReadOnly`, `Importance`, `Width` o `Help` sobre algo que
+  un campo entre un grupo y las columnas de la lista. `DF0028`: `ReadOnly`, `Importance`, `Width`, `Help` o `ToolTip` sobre algo que
   no es un campo. Un sitio donde no cabe es `DF0024`, como al añadir.

@@ -87,6 +87,12 @@ and check another configuration (default `Debug`) and `--no-build` to check the 
 no project, the build failed, or the DLL is not an extension. It is useful in the extension's build process before
 uploading the package.
 
+Then it compares the build with the last version published on nuget.org (or the feed of `--source`, or the package of
+`--baseline`) and fails if something that other extensions or API clients use is gone without a new major version, or if
+a table or field would lose data (`DF0590`–`DF0597`); `--no-baseline` skips it. See
+[Breaking changes between versions](breaking-changes.md). The template's `.github/workflows/check.yml` runs it on every
+push and pull request.
+
 ## Publishing to a sandbox in one step
 
 The project also has a `dotfoundry.json` with the sandbox it is published to
@@ -136,6 +142,8 @@ Contoso.Sales/
 | Integration event | `IIntegrationEvent` (a `record`) | `Events/` | `.Event.cs` |
 | Event subscriber | A class with `[EventSubscriber]` methods (table, page action or integration events) | `EventSubscribers/` | `.EventSubscriber.cs` |
 | Job | `IJob` | `Jobs/` | `.Job.cs` |
+| Error fix | `IErrorFix` (see [Errors and protected work](protected-work-errors.md#fixes-ierrorfix)) | `ErrorFixes/` | `.ErrorFix.cs` |
+| Notification handler | `INotificationHandler` (see [Notifications](notifications.md#buttons-that-run-code-inotificationhandler)) | `NotificationHandlers/` | `.NotificationHandler.cs` |
 | Install and upgrade | `ExtensionLifecycle`; an upgrade step class it calls | `Lifecycle/` | `.Lifecycle.cs`, `.Upgrade.cs` |
 | Interface | `interface` (a service contract, the interface of an extensible enum) | `Interfaces/` | `.Interface.cs` |
 | Service and other code | A service implementation, an implementation of an enum interface, a static helper | `Services/` | `.Service.cs` |

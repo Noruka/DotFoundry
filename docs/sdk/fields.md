@@ -10,7 +10,8 @@ public class Customer : TableEntity
 {
     [Key, MaxLength(20), NotBlank] public string No { get; set; } = "";
     [MaxLength(100)] public string Name { get; set; } = "";
-    [DecimalPlaces(2, 2), MinValue(0)] public decimal CreditLimit { get; set; }
+    [DecimalPlaces(2, 2), MinValue(0), ToolTip("The most the customer may owe before new orders are blocked.")]
+    public decimal CreditLimit { get; set; }
     public CustomerKind Kind { get; set; }                      // an enum
     public bool Blocked { get; set; }
     [Caption("E-Mail"), MaxLength(80)] public string? Email { get; set; }
@@ -23,6 +24,11 @@ public class Customer : TableEntity
 - **Name and caption.** The column is the property name in snake_case (`CreditLimit` → `credit_limit`), or the one
   given with `[Field("…")]`; as with tables, renaming a property without `[Field]` renames the column. The caption is
   `[Caption("…")]` or the property name split into words ("Credit Limit"). `[NotMapped]` leaves a property out.
+- **Tooltip.** `[ToolTip("…")]` is a short explanation shown when the pointer rests on the field's caption on a card or
+  on its column header in a list, on every page that shows the field, and it describes the property in an API page's
+  `$metadata`. Like a caption it is a translation key. A page can give its own text with `.ToolTip("…")`
+  ([Pages](pages.md#field-tooltips-and-page-about-text)). The analyzer suggests one for every field without it (`DF0580`,
+  information only: it never fails a build).
 - **Types.** Text (`string`, with `[MaxLength]` for a `varchar`), numbers (`int`, `long`, `short`, `decimal`, `double`,
   `float`), `bool`, dates and times (`DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`), `Guid`, `byte[]`, C# enums
   (also `[Flags]`), [extensible enums](enums.md) and JSON columns ([JSON fields](../data.md#json-fields-jsonb)). A

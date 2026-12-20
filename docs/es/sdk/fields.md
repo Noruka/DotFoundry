@@ -11,7 +11,8 @@ public class Customer : TableEntity
 {
     [Key, MaxLength(20), NotBlank] public string No { get; set; } = "";
     [MaxLength(100)] public string Name { get; set; } = "";
-    [DecimalPlaces(2, 2), MinValue(0)] public decimal CreditLimit { get; set; }
+    [DecimalPlaces(2, 2), MinValue(0), ToolTip("The most the customer may owe before new orders are blocked.")]
+    public decimal CreditLimit { get; set; }
     public CustomerKind Kind { get; set; }                      // un enumerado
     public bool Blocked { get; set; }
     [Caption("E-Mail"), MaxLength(80)] public string? Email { get; set; }
@@ -25,6 +26,12 @@ public class Customer : TableEntity
   da `[Field("…")]`; como con las tablas, renombrar una propiedad sin `[Field]` renombra la columna. El caption es
   `[Caption("…")]` o el nombre de la propiedad separado en palabras («Credit Limit»). `[NotMapped]` deja fuera una
   propiedad.
+- **Ayuda emergente.** `[ToolTip("…")]` es una explicación corta que aparece al dejar el puntero sobre el
+  caption del campo en una ficha o sobre la cabecera de su columna en una lista, en todas las páginas que enseñan el
+  campo, y describe la propiedad en el `$metadata` de una página API. Como un caption, es una clave de traducción. Una
+  página puede dar su propio texto con `.ToolTip("…")`
+  ([Páginas](pages.md#ayuda-emergente-de-los-campos-y-texto-de-la-página)). El analizador sugiere
+  una para cada campo que no la tiene (`DF0580`, solo información: nunca hace fallar una compilación).
 - **Tipos.** Texto (`string`, con `[MaxLength]` para un `varchar`), números (`int`, `long`, `short`, `decimal`, `double`,
   `float`), `bool`, fechas y horas (`DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`), `Guid`, `byte[]`, enumerados
   de C# (también `[Flags]`), [enumerados extensibles](enums.md) y columnas JSON

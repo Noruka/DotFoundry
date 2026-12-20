@@ -87,6 +87,12 @@ compilar y comprobar otra configuración (por defecto `Debug`) y `--no-build` pa
 `DF0348` indica que no encontró el proyecto, que la compilación falló o que la DLL no es una extensión. Sirve en el
 proceso de compilación de la extensión antes de subir el paquete.
 
+Después compara la compilación con la última versión publicada en nuget.org (o en el origen de `--source`, o con el paquete
+de `--baseline`) y falla si desaparece algo que usan otras extensiones o clientes de la API sin una versión mayor nueva, o
+si una tabla o un campo perdería datos (`DF0590`–`DF0597`); `--no-baseline` se lo salta. Ver
+[Cambios incompatibles entre versiones](breaking-changes.md). El `.github/workflows/check.yml` de la plantilla lo ejecuta
+en cada push y pull request.
+
 ## Publicar en un sandbox en un paso
 
 El proyecto también tiene un `dotfoundry.json` con el sandbox en el que se
@@ -137,6 +143,8 @@ Contoso.Sales/
 | Evento de integración | `IIntegrationEvent` (un `record`) | `Events/` | `.Event.cs` |
 | Suscriptor de eventos | Una clase con métodos `[EventSubscriber]` (eventos de tabla, de acción de página o de integración) | `EventSubscribers/` | `.EventSubscriber.cs` |
 | Trabajo | `IJob` | `Jobs/` | `.Job.cs` |
+| Arreglo de error | `IErrorFix` (ver [Errores y trabajo protegido](protected-work-errors.md#arreglos-ierrorfix)) | `ErrorFixes/` | `.ErrorFix.cs` |
+| Manejador de notificación | `INotificationHandler` (ver [Notificaciones](notifications.md#botones-que-ejecutan-código-inotificationhandler)) | `NotificationHandlers/` | `.NotificationHandler.cs` |
 | Instalación y actualización | `ExtensionLifecycle`; una clase de paso de actualización a la que llama | `Lifecycle/` | `.Lifecycle.cs`, `.Upgrade.cs` |
 | Interfaz | `interface` (el contrato de un servicio, la interfaz de un enumerado extensible) | `Interfaces/` | `.Interface.cs` |
 | Servicio y otro código | La implementación de un servicio o de la interfaz de un enumerado, una clase auxiliar estática | `Services/` | `.Service.cs` |

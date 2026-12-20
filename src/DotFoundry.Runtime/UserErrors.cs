@@ -124,3 +124,15 @@ public static class TransientErrors
     private static bool IsTransient(PostgresException postgres) => postgres.SqlState is PostgresErrorCodes.LockNotAvailable
         or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.QueryCanceled;
 }
+
+/// <summary>
+/// How <see cref="IDataContext.TryRunAsync"/> treats what is not a business error: a transient failure propagates (the job
+/// queue retries it) and the rest is translated and logged like an action's error (<see cref="UserErrors.Translate"/>).
+/// </summary>
+public sealed class ProtectedErrors(ILogger logger) : IProtectedErrors
+{
+    public bool IsTransient(Exception exception) => TransientErrors.IsTransient(exception);
+
+    public PlatformException Translate(Exception exception)
+        => UserErrors.Translate(exception, logger, T("protected work")) ?? new PlatformException(T("The protected work was cancelled."));
+}

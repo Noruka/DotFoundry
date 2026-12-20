@@ -41,7 +41,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0025` | `InvalidElementSpan` | A `Span` outside 1 to 12, or on an element that is not inside a row | — |
 | `DF0026` | `InvalidFromPart` | `FromPart` to a part that does not exist, is not a `ListPart` or is the page itself, or with a `Link` against fields that are not from its table | — |
 | `DF0027` | `InvalidElementMove` | A page extension `Move` that does not say where, moves the same element twice, next to or into itself, or a field between a group and the list's columns | — |
-| `DF0028` | `InvalidElementModification` | A page extension `Modify` that sets `ReadOnly`, `Importance`, `Width` or `Help` on something that is not a field or column | — |
+| `DF0028` | `InvalidElementModification` | A page extension `Modify` that sets `ReadOnly`, `Importance`, `Width`, `Help` or `ToolTip` on something that is not a field or column | — |
 | `DF0030` | `RelationAcrossCompanies` | A shared table (`DataPerCompany = false`) relates to the business key of a per-company table; it must go through `SystemId` (does not apply to virtual tables) | — |
 | `DF0040` | `InvalidControl` | The control requested with `Control(...)` does not suit the field type | — |
 | `DF0041` | `InvalidControlOptions` | Inconsistent control options (`Range`, `Mask`, `Style`) | — |
@@ -108,6 +108,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` with a `T` that is not `int`, `long`, `decimal`, `double` or `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](sdk/public-embedded-pages.md#embedded-pages) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](sdk/icons-personalization.md#usage-categories) | — |
+| `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` on a subscriber of a "before" event (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) or of `OnAfterValidate`, where throwing is how a subscriber rejects; see [Isolated subscribers](sdk/events.md#isolated-subscribers) | — |
 
 ## Ranges
 
@@ -168,9 +169,14 @@ Each development takes the next free range of ten:
 | `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
-| `DF0540`–`DF0549` | Free |
+| `DF0540`–`DF0549` | Free (kept for per-field validation) |
 | `DF0550`–`DF0559` | Instance email, account recovery, passkeys, API client credentials and sign-in settings (2026-12-20): runtime errors, below; `DF0559` free |
-| `DF0560`– | Free: the next development that needs codes |
+| `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
+| `DF0570`–`DF0579` | Notifications (2026-12-20): page notices and user notifications; see below |
+| `DF0580`–`DF0589` | Field help and lookups (2026-12-20): the tooltip analyzer and lookups and modal cards from code; see below |
+| `DF0590`–`DF0599` | Breaking changes (2026-12-20): comparing an extension with its previous version; see below; `DF0598`–`DF0599` free |
+| `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
+| `DF0610`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -186,7 +192,7 @@ missing. The constants are in `src/DotFoundry.Testing/DotFoundryTestException.cs
 | `DF0303` | `PageUnknown` | The page is not in the model, is not of the requested type (a list opened as a card) or the action did not ask to open that page |
 | `DF0304` | `FieldNotOnPage` | The field is not on the page or is hidden for the row (its `Visible` or its group's) |
 | `DF0305` | `FieldNotEditable` | The field cannot be edited on the page: `ReadOnly`, calculated, variable, auto-increment, key of an already inserted row, or its `Editable` rule on the saved row |
-| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection |
+| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection; or a notice has no button with that caption, or the button does not run code |
 | `DF0307` | `ActionDenied` | Whoever acts in the session cannot run the page or the action, or cannot insert or modify the row |
 | `DF0308` | `ActionOptionsMissing` | The action asks for options (its dialog) and the test did not fill them in |
 | `DF0309` | `RecordNotFound` | The row does not exist for the session (another company, filtered) or no row in the list meets the `Select` condition |
@@ -246,7 +252,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0342` | `InvalidVersion` | The extension version or the `--dotfoundry-version` one is not `major.minor.patch` (with an optional fourth number) |
 | `DF0343` | `OutputNotEmpty` | The target folder already exists and has something in it |
 | `DF0344` | `TemplateFailed` | The template is not next to the tool, `dotnet` could not be run, or `dotnet new` failed (the message carries its output) |
-| `DF0345` | `InvalidSource` | The package source is neither an http(s) address nor an existing folder |
+| `DF0345` | `InvalidSource` | The package source (`new --source`, `check --source`) is neither an http(s) address nor an existing folder |
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no extension project found (none or several), the build failed, or the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
@@ -593,6 +599,71 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0532` | `IdempotencyMismatch` | An `Idempotency-Key` sent again with another method, address or body (422) |
 | `DF0533` | `IdempotencyTooLarge` | A repeated `Idempotency-Key` whose first response was larger than 1 MB and was not kept (409): the request was done; read the result with `GET` |
 | `DF0534` | `IdempotencyInvalid` | An `Idempotency-Key` that is empty, longer than 255 characters or not printable ASCII (400) |
+
+## Protected execution (`DF0600`–`DF0609`)
+
+`DF0600` comes from the compiler (catalog above). Runtime codes (`ProtectedExecutionErrors`, `src/DotFoundry.Data`). See
+[Errors and protected work](sdk/protected-work-errors.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0601` | `CommitInProtectedWork` | `CommitAsync` inside protected work (`TryRunAsync` or an isolated subscriber): the block could no longer be undone if it failed |
+| `DF0602` | `CommitNotAllowed` | `CommitAsync` inside an action with `NoCommit = true`, its subscribers or whatever they call |
+| `DF0603` | `IsolatedSubscriberFailed` | In the server log, as a warning: an isolated subscriber failed and what it did was undone; the save or the action went on. The entry names the subscriber, its extension and the error |
+
+## Collected errors (`DF0560`–`DF0569`)
+
+`DF0560` and `DF0561` are in `UserErrorCodes` (`DotFoundry.Sdk`), `DF0562` in `DotFoundryTestErrors`
+(`DotFoundry.Testing`). See [Errors and protected work](sdk/protected-work-errors.md#collecting-errors-instead-of-stopping).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0560` | `Collected` | A run that collects errors ended with more than one: nothing was saved; the message says how many and quotes the first one, and the side panel (or the API's `details`) lists them all |
+| `DF0561` | `ActionUnavailable` | An error's button can no longer run: the fix's extension is not installed or was updated since the error, or the page it opens is not installed |
+| `DF0562` | `ActionDidNotFail` | Test kit: `InvokeFailingAsync` ran an action that succeeded |
+
+## Notifications (`DF0570`–`DF0579`)
+
+Runtime codes in `NotificationErrors` (`DotFoundry.Sdk`), thrown as `PlatformException`. See
+[Notifications](sdk/notifications.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0570` | `ActionUnavailable` | A notice's button can no longer run: the handler's extension or the page it opens is not installed |
+| `DF0571` | `UnknownUser` | `INotifications.SendAsync` to a user code that does not exist |
+| `DF0572` | `TooLong` | A user notification whose message is longer than 500 characters or whose detail is longer than 2,000 |
+| `DF0573` | `InvalidPage` | A user notification that opens a page that is not installed, a card without a saved record, or a list with a filter on a field its table does not have |
+
+## Field help and lookups (`DF0580`–`DF0589`)
+
+`DF0580` comes from the analyzer only (`MetadataErrorCodes.MissingToolTip`); `DF0581`–`DF0584` are in `DialogErrors`
+(`DotFoundry.Sdk`), thrown as `PlatformException` by a lookup or a modal card. See
+[Picking rows and opening a card from code](dialogs-triggers.md#picking-rows-and-opening-a-card-from-code).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0580` | `MissingToolTip` | Analyzer only, information: a table field without `[ToolTip]`; it never fails a build | ✓ |
+| `DF0581` | `InvalidDialogPage` | `LookupAsync`, `LookupManyAsync` or `RunModalAsync` with a page that is not installed in the environment or is not over a stored table, or a table without a list | — |
+| `DF0582` | `UnknownLookupField` | A lookup filter names a field the page's table does not have | — |
+| `DF0583` | `UnsavedModalRecord` | `RunModalAsync` with a record that is new or has unsaved changes | — |
+| `DF0584` | `DialogPageDenied` | The user is not allowed to open the page of a lookup or a modal card | — |
+
+## Breaking changes (`DF0590`–`DF0599`)
+
+`CompatibilityErrors` (`src/DotFoundry.Metadata`). `dotnet dotfoundry check` writes them as errors, or as warnings when the
+major version goes up; package validation lists them as `WARN` when it updates an installed version. See
+[Breaking changes between versions](sdk/breaking-changes.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0590` | `DataChange` | A table or stored field of the previous version disappears, changes its type (other than a growing integer), gets shorter, stops accepting no value, becomes required or calculated; the primary key or `DataPerCompany` change; or it goes to `[Obsoleted(Removed)]` without having been `Pending` in the previous version. Always an error |
+| `DF0591` | `EnumValueRemoved` | A value of the extension's own enum disappears without having been `[Obsoleted]`, or changes its ordinal (always an error) |
+| `DF0592` | `EventChanged` | An integration event disappears, or one of its properties disappears or changes its type |
+| `DF0593` | `PageChanged` | A page disappears, or one of its named elements, group fields, columns or actions |
+| `DF0594` | `ApiChanged` | An API page disappears, or one of its properties or actions; a property changes its type or becomes read-only; insert, modify or delete is turned off |
+| `DF0595` | `PublicApiChanged` | A public type or member (protected, if the type can be derived from) disappears or changes its signature |
+| `DF0596` | `VersionTooLow` | There are `DF0591`–`DF0595` changes and the major version does not go up (the minor one before 1.0) |
+| `DF0597` | `BaselineUnavailable` | `check` cannot read the source, download the previous version or compile it with this platform: a warning, or an error with `--baseline` |
 
 ## Adding a code
 

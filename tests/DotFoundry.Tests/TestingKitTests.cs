@@ -56,6 +56,14 @@ public sealed class ThingsTestEnvironment : DotFoundryTestEnvironment
                 card.Group("General", g => { g.Field(t => t.No); g.Field(t => t.Name).Editable<Thing>(t => !t.Locked); g.Field(t => t.Locked); });
                 card.Group("Hidden", g => { g.Field(t => t.Secret); g.Visible(t => t.Locked); });
             }
+
+            [PageAction("Check all", CollectErrors = CollectMode.On)]
+            public void CheckAll(Thing thing)
+            {
+                thing.TestField(thing.Name);
+                thing.TestField(thing.Locked);
+                thing.Reason = "Checked";
+            }
         }
 
         [Page(DelayedInsert = true)] public class ThingDelayedCard : CardPage<Thing>
@@ -299,6 +307,31 @@ public class TestingKitDynamicsTests(ThingsTestEnvironment env) : IClassFixture<
         Assert.False(((TestField)card.Field("Secret")).IsVisible);
         error = await Assert.ThrowsAsync<DotFoundryTestException>(() => (Task)card.SetAsync("Secret", 1));
         Assert.Equal(DotFoundryTestErrors.FieldNotOnPage, error.Code);
+    }
+
+    [Fact]
+    public async Task InvokeFailingAsync_returns_every_collected_error_and_fails_if_the_action_succeeds()
+    {
+        await using var session = env.Admin;
+        var thing = await Insert(session, NewThing("T-FAIL"));
+        dynamic card = await OpenCard(session, "ThingCard", thing.SystemId);
+        IReadOnlyList<UserError> errors = await card.InvokeFailingAsync("CheckAll", null, null, CancellationToken.None);
+        Assert.Equal(["Name must have a value.", "Locked must have a value."], errors.Select(e => e.Message));
+        Assert.Equal(["Name", "Locked"], errors.Select(e => e.Field));
+        Assert.All(errors, e => Assert.Equal(thing.SystemId, e.Record!.SystemId));
+        // Nothing was saved: the action is rolled back with its errors.
+        async Task<object?> ReasonAsync()
+        {
+            var row = Assert.Single(await Rows(session, "No=T-FAIL"));
+            return row.GetType().GetProperty("Reason")!.GetValue(row);
+        }
+        Assert.Equal("", await ReasonAsync());
+
+        await (Task)card.SetAsync("Name", "Named");
+        await (Task)card.SetAsync("Locked", true);
+        DotFoundryTestException error = await Assert.ThrowsAsync<DotFoundryTestException>(() => (Task)card.InvokeFailingAsync("CheckAll", null, null, CancellationToken.None));
+        Assert.Equal(DotFoundryTestErrors.ActionDidNotFail, error.Code);
+        Assert.Equal("Checked", await ReasonAsync());
     }
 
     [Fact]

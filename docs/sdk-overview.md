@@ -17,6 +17,7 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 | --- | --- | --- |
 | Extension project | [Create an extension](sdk/create-extension.md) | Project, wizard, layout, dependencies and versions |
 |  | [Install and upgrade](sdk/install-upgrade.md) | Upload, validation, install, uninstall; install and upgrade code |
+|  | [Breaking changes between versions](sdk/breaking-changes.md) | `check` against the last published version, what breaks, versions, removing a table or a field |
 | Data | [Tables](sdk/tables.md) | `TableEntity`, `[Table]` options, keys, setup tables, number series, auto-increment |
 |  | [Fields and validation](sdk/fields.md) | Field types, names, rules (`[MaxLength]`, `[NotBlank]`…), `TestField`, user fields |
 |  | [Extensible enums](sdk/enums.md) | `ExtensibleEnum<T>`, values added by other extensions, behavior per value |
@@ -37,7 +38,9 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Diagrams, calendar, kanban and Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |
 |  | [Public and embedded pages](sdk/public-embedded-pages.md) | Pages without a session; pages inside another application |
 |  | [Icons, usage categories and personalization](sdk/icons-personalization.md) | `Icon.X`, extension icons, usage categories, personalization, favorites |
-| Logic and integration | [Events](sdk/events.md) | Table events, `OnBeforeValidate`, action events, integration events, `HandledEvent` |
+| Logic and integration | [Events](sdk/events.md) | Table events, `OnBeforeValidate`, action events, integration events, `HandledEvent`, isolated subscribers |
+|  | [Errors and protected work](sdk/protected-work-errors.md) | `UserError` with record, field and fixes, collecting errors, `TryRunAsync`, `NoCommit` |
+|  | [Notifications](sdk/notifications.md) | Page notices with buttons (`Notify`, `INotificationHandler`), messages to a user's inbox (`INotifications`) |
 |  | [Extending other extensions](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anchors |
 |  | [API pages](sdk/api-pages.md) | `ApiPage<T>`: publishing a table over OData v4 |
 |  | [Services and background jobs](sdk/services-jobs.md) | `IExtensionStartup`, injected services, `[Job]` and `IJob` |
@@ -84,7 +87,8 @@ Other guides for extension developers: [Controls and layouts](components.md), [D
 | `DotFoundry.Reports` | Reports with a dataset and PDF and Excel layouts |
 | `DotFoundry.Jobs` | Background jobs and the job queue |
 | `DotFoundry.Security` | Permission sets, indirect permissions, permission checks and the user directory |
-| `DotFoundry.Dialogs` | Questions to the user in the middle of the code |
+| `DotFoundry.Dialogs` | Questions to the user in the middle of the code, lookups and modal cards, page notices |
+| `DotFoundry.Notifications` | Page notices with buttons and messages to a user's inbox |
 | `DotFoundry.Email` | Outgoing email through the environment's mailboxes |
 | `DotFoundry.Files` | File storage and Excel export |
 | `DotFoundry.Http` | Outbound HTTP to any public host |
@@ -201,6 +205,8 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
   come from `DotFoundry.Linq`.
 - Queries see changes that are not saved yet. Locks (`LockTable`, `QueryLocking`) and committing midway are in
   [Locks and committing midway](sdk/data-access.md#locks-and-committing-midway).
+- Work that may fail without failing its caller runs with `TryRunAsync`, and an action can report every error at once
+  with buttons to fix them ([Errors and protected work](sdk/protected-work-errors.md)).
 - Reads and writes are checked against the acting user's permissions.
 - The environment's model (its tables, fields, pages, actions, enums, reports, queries, permission sets and extensions)
   is read the same way, from the metadata tables of `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`. See
@@ -262,7 +268,8 @@ public void Retire(IQueryable<Equipment> selected)
 
 - A `[PageAction]` method runs in its own transaction and receives what it declares: the row, the selection, an
   `ActionContext<T>`, `IDataContext` or any service.
-- `ActionContext` shows messages, asks questions (`ConfirmAsync`, `StrMenuAsync`), opens pages (filtered or new),
+- `ActionContext` shows messages, asks questions (`ConfirmAsync`, `StrMenuAsync`), lets the user pick rows or review a
+  record (`LookupAsync`, `RunModalAsync`), opens pages (filtered or new),
   downloads files and opens links. Actions can ask for data in a dialog
   ([Actions on pages](sdk/actions.md), [Actions that ask for data](sdk/actions.md#actions-that-ask-for-data)).
 - `Area` places the action (process, navigation, reports or related); `Enabled` and `Visible` can depend on the page or the

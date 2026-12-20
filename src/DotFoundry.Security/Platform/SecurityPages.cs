@@ -490,7 +490,8 @@ public class CenterUserRolePart : ListPartPage<CenterUserRole>
 // ---- My settings ----
 
 /// <summary>
-/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them.
+/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them. Below, the page
+/// notices they chose not to see again.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("My settings")]
 public class UserSettingsCard : SetupPage<UserSettings>
@@ -517,6 +518,8 @@ public class UserSettingsCard : SetupPage<UserSettings>
             g.Field(s => s.Passkeys).ReadOnly().Visible((UserSettings s) => s.PasskeysAvailable)
                 .Help("Passkeys sign you in with your fingerprint, face or device PIN, without password or code. «My passkeys» adds and removes them.");
         });
+        // The page notices the user chose not to see again; "Show again" brings them back.
+        card.Part<DotFoundry.Runtime.Notifications.HiddenNotificationPart>().Caption("Hidden notifications");
     }
 
     [PageAction("Apply", Icon = Icon.Check, Promoted = true, Tooltip = "Reload the application with the saved language and region.")]

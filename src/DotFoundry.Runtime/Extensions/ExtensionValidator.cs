@@ -235,8 +235,11 @@ public sealed class ExtensionValidator(ExtensionApiPolicy? policy = null)
         }
         catch (MetadataException ex)
         {
+            var dependents = ExtensionGraph.DependentsOf(attribute.Id, others).ToList();
             foreach (var error in ex.Errors)
-                messages.Add($"ERR {error.Code} {error.Message}");
+                messages.Add(DependentOf(error, dependents) is { } dependentId
+                    ? $"ERR The installed extension '{dependentId}' depends on it and would break: {error.Code} {error.Message}"
+                    : $"ERR {error.Code} {error.Message}");
             valid = false;
         }
 
@@ -251,6 +254,8 @@ public sealed class ExtensionValidator(ExtensionApiPolicy? policy = null)
 
         // An update with upgrade steps: the report says so (they run on install).
         var current = installed.FirstOrDefault(a => string.Equals(ExtensionGraph.IdOf(a), attribute.Id, StringComparison.OrdinalIgnoreCase));
+        if (model is not null && current is not null)
+            AddCompatibility(attribute.Id, current, extension, installed, model, messages);
         if (model is not null && current is not null && ExtensionVersion.Compare(extension.GetName().Version ?? new Version(0, 0), current.GetName().Version ?? new Version(0, 0)) > 0
             && model.Lifecycles.Any(l => l.Extension.Id == attribute.Id))
             messages.Add("OK  Its upgrade code (OnUpgrade, OnUpgradePerCompany) runs when it is installed.");
@@ -273,6 +278,50 @@ public sealed class ExtensionValidator(ExtensionApiPolicy? policy = null)
         }
 
         return new ExtensionValidation(valid, contents.Manifest, attribute.Id, name, messages);
+    }
+
+    /// <summary>
+    /// What the update changes against the installed version that can break extensions or clients that are not installed
+    /// here (<see cref="ModelCompatibility"/>): warnings, because what is installed was already checked above, and
+    /// <c>dotnet dotfoundry check</c> reports them as errors before the package is published.
+    /// </summary>
+    private static void AddCompatibility(string id, Assembly current, Assembly extension, IReadOnlyList<Assembly> installed, MetadataModel model, List<string> messages)
+    {
+        MetadataModel baseline;
+        try
+        {
+            baseline = MetadataCompiler.Compile(installed);
+        }
+        catch (Exception ex) when (ex is MetadataException or TypeLoadException or FileLoadException or FileNotFoundException)
+        {
+            // What is installed already runs; if its model cannot be compiled again here, there is nothing to compare with.
+            return;
+        }
+        if (baseline.Extensions.All(e => e.Id != id))
+            return;
+        var issues = ModelCompatibility.Compare(baseline, model, id);
+        foreach (var issue in issues)
+            messages.Add($"WARN {issue}");
+        var from = current.GetName().Version ?? new Version(0, 0);
+        var to = extension.GetName().Version ?? new Version(0, 0);
+        if (issues.Any(i => !i.Data) && !ModelCompatibility.AllowsBreakingChanges(from, to))
+            messages.Add($"WARN {CompatibilityErrors.VersionTooLow}: the changes above break what other extensions or API clients may use, and the version goes from {ExtensionVersion.Format(from)} to {ExtensionVersion.Format(to)} without a new major version.");
+    }
+
+    /// <summary>The installed dependent that declares the object of a model error, if any.</summary>
+    private static string? DependentOf(MetadataError error, IReadOnlyList<Assembly> dependents)
+    {
+        if (error.Object is not { } where)
+            return null;
+        foreach (var dependent in dependents)
+        {
+            Type[] types;
+            try { types = dependent.GetTypes(); }
+            catch (ReflectionTypeLoadException e) { types = [.. e.Types.Where(t => t is not null)!]; }
+            if (types.Any(t => t.FullName is { } name && (where == name || where.StartsWith(name + ".", StringComparison.Ordinal) || where.StartsWith(name + "+", StringComparison.Ordinal))))
+                return ExtensionGraph.IdOf(dependent);
+        }
+        return null;
     }
 
     private static bool AddSchemaPlan(SchemaPlan plan, List<string> messages)

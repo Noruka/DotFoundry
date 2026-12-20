@@ -10,9 +10,24 @@
 [![License: MPL-2.0](https://img.shields.io/github/license/Noruka/DotFoundry)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 
-A framework for building business applications in C# and .NET 10, based on tables, pages, installable extensions, environments and companies. It is not an ERP: a developer declares **tables** and **pages** with C# attributes and the framework provides the rest of the stack (PostgreSQL schema through EF Core, a UI generated with Blazor Blueprint, extension installation, background jobs with Hangfire, multi-tenancy). There is no custom language: extensions are written in C# and query data with LINQ.
+**An open-source, self-hosted .NET 10 framework for line-of-business apps: declare tables and pages in C#, get the database, the UI, permissions and an API, and ship features as installable extensions.**
 
-**Status:** version 0.x ([latest release](https://github.com/Noruka/DotFoundry/releases/latest)), under active development. Until 1.0 the SDK may change between minor versions; breaking changes are listed in each release's notes with what an extension has to change.
+It is for .NET developers who build internal tools and business software (customers, orders, tickets, projects, approvals) and are tired of rewriting the same CRUD screens, filters, permissions and multi-tenancy for every app.
+
+<p align="center">
+  <img src=".github/assets/demo.gif" alt="Opening the customer list from the Ctrl+K page search, selecting rows and editing a customer card that saves on its own" width="960">
+</p>
+
+A developer declares **tables** and **pages** as C# classes and the framework provides the rest of the stack: the PostgreSQL schema through EF Core, a UI generated with [Blazor Blueprint](https://blazorblueprintui.com/), extension installation without restarts, background jobs with Hangfire, environments and companies (multi-tenancy). There is no custom language: extensions are written in C# and query data with LINQ. It is a framework, not an ERP: the samples are customers and invoices, but what you build on it is up to you.
+
+| Lists | Cards | Home pages |
+| --- | --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/list-dark.png"><img src=".github/assets/list-light.png" alt="Customer list with status badges, ratings and a details pane"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/card-dark.png"><img src=".github/assets/card-light.png" alt="Customer card with field groups and a details pane"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/home-dark.png"><img src=".github/assets/home-light.png" alt="Sales Manager home page with figures, a list and a chart"></picture> |
+
+Every screen above is generated from the C# table and page classes of the Acme sample extension ([DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples)); none of it is hand-written Razor. The screenshots follow your GitHub theme (light or dark).
+
+> [!NOTE]
+> **DotFoundry is 0.x and under active development.** It runs, it is tested and it is published, but until 1.0 the SDK may change between minor versions (each release's notes say what an extension has to change). **Feedback is very welcome**: what is confusing, what is missing, what you would need to use it. Open an [issue](https://github.com/Noruka/DotFoundry/issues) or a [discussion](https://github.com/Noruka/DotFoundry/discussions).
 
 **License:** open source under [MPL-2.0](LICENSE). You can run your own instance and use it for anything; improvements to DotFoundry's own files are published with their source (ideally as a PR here, see [CONTRIBUTING.md](CONTRIBUTING.md)), while the extensions you write with the SDK are yours and may stay private. The template and the samples are [MIT-0](templates/LICENSE).
 

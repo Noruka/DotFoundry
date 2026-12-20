@@ -108,7 +108,10 @@ public class CustomerListFleet : PageExtension<Customer>
   (`DF0040`, `DF0041`); por ejemplo `page.AddColumn<AccountSupport>(s => s.Tier).After<Account>(a => a.Type).Control(FieldControl.Badge)`.
 - Las extensiones se funden al compilar el modelo, en orden de dependencias; la página resultante es la que ven la UI,
   los permisos y las acciones. Errores `DF0051`: campo que no es de la tabla ni de sus extensiones, ancla o grupo que la
-  página no muestra, columna en una ficha, campo repetido, `PageExtension<T>` de una tabla distinta a la de la página.
+  página no muestra, columna en una ficha, campo repetido, `PageExtension<T>` de una tabla distinta a la de la página,
+  `First()` junto con `After`/`Before`.
+- `First()` pone la columna o el campo añadidos al principio en vez de al final: `page.AddColumn<CustomerFleet>(f => f.FleetDiscount).First()`
+  es la primera columna de la lista; en una ficha, el primer campo de su grupo (`InGroup`, o el primer grupo).
 
 **Anclas**: una extensión coloca elementos junto a cualquier elemento con nombre de la página (ver
 [Páginas compuestas](parts.md#páginas-compuestas-zonas-y-elementos-con-nombre)), también de otra extensión que ya se haya fundido, y
@@ -128,4 +131,33 @@ page.Modify("Activities", m => m.Visible(false));                               
   se pinta ni sale en *Personalizar*.
 - Los atajos de antes siguen valiendo: `AddGroup` añade el grupo detrás del último grupo del contenido, `AddPart` al final
   del contenido y `AddFactBox` al final del panel derecho.
+- Las columnas de una lista también son anclas, por su nombre (el de la propiedad, o `.Name("…")`): `AddAfter("CreditLimit", c => c.Field(x => x.Email))`
+  añade una columna detrás de esa, y `AddFirst`/`AddLast` con el nombre de la tabla (`PageZones.Repeater`, salvo que la
+  página le diera otro) la ponen al principio o al final de las columnas.
 - Un ancla que la página no tiene es `DF0023`; lo demás se valida como en la página propia (`DF0022`, `DF0024`, `DF0025`).
+
+**Mover y cambiar lo que la página ya tiene**:
+
+```csharp
+page.Move("Statistics").After("General");                                      // un grupo, subpágina, fila, pestañas o pestaña
+page.Move<Customer>(c => c.Phone).Before<Customer>(c => c.Email);              // un campo, también a otro grupo
+page.MoveFirst(PageZones.Repeater, "Balance", "CreditLimit");                  // columnas al principio de la lista
+page.MoveLast("Communication", "Phone", "Email");                              // varios, en ese orden
+page.Modify<Customer>(c => c.CreditLimit, m => m.ReadOnly().Importance(Importance.Promoted).Width(140).Help("Approved by finance"));
+page.Modify("Balance", m => m.Visible(false));                                 // también una columna de lista
+```
+
+- `Move(nombre)` o `Move<T>(x => x.Campo)` seguido de `After`, `Before`, `First` o `Last` mueve un elemento; `MoveAfter`,
+  `MoveBefore`, `MoveFirst` y `MoveLast` mueven varios por nombre, manteniendo su orden. El elemento conserva su nombre,
+  así que sigue siendo ancla y la personalización lo mantiene. Los movimientos se aplican después de los elementos que
+  añade la extensión y antes de sus `Modify`.
+- Un elemento va junto a otro elemento o dentro de un contenedor (una zona, una fila, unas pestañas o una pestaña); un
+  campo, junto a otro campo o dentro de un grupo; una columna, junto a otra columna o al principio o al final de la tabla.
+- `Modify` elige el elemento por nombre o, si es un campo o una columna, por propiedad (`Modify<T>(x => x.Campo, …)`).
+  Además de `Caption`, `Visible`, `Collapsed` y `Span`, un campo o una columna admite `ReadOnly` (o `ReadOnly(false)` para
+  volver a hacerlo editable; las reglas y permisos de la tabla siguen valiendo), `Importance`, `Width` y `Help`.
+- Una columna de lista oculta con `Visible(false)` desaparece de la página (lista, exportación a Excel, *Personalizar*),
+  pero las extensiones que se funden después aún pueden usarla de ancla.
+- `DF0027`: un `Move` que no dice dónde, que mueve dos veces el mismo elemento, junto a sí mismo o dentro de sí mismo, o
+  un campo entre un grupo y las columnas de la lista. `DF0028`: `ReadOnly`, `Importance`, `Width` o `Help` sobre algo que
+  no es un campo. Un sitio donde no cabe es `DF0024`, como al añadir.

@@ -361,6 +361,12 @@ public sealed record PageFieldLayout(
     /// <summary>Cannot be hidden when personalizing (<c>Locked()</c>); the key and mandatory fields always are.</summary>
     public bool Locked { get; init; }
 
+    /// <summary>
+    /// A list column hidden by a page extension (<c>Modify(name, m =&gt; m.Visible(false))</c>): it stays an anchor while
+    /// extensions are merged and is then removed from the page.
+    /// </summary>
+    public bool HiddenByExtension { get; init; }
+
     /// <summary>The name given by the developer (<c>.Name("…")</c>); null means the property name.</summary>
     public string? Name { get; init; }
 

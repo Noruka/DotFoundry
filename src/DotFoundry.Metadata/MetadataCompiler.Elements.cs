@@ -5,8 +5,8 @@ namespace DotFoundry.Metadata;
 
 /// <summary>
 /// A page layout as a tree of named elements: how page extensions merge into it
-/// (the usual shortcuts and the <c>AddAfter</c>/<c>AddBefore</c>/<c>AddFirst</c>/<c>AddLast</c>/<c>Modify</c> anchors) and
-/// which rules it checks (<c>DF0022</c>–<c>DF0026</c>).
+/// (the usual shortcuts, the <c>AddAfter</c>/<c>AddBefore</c>/<c>AddFirst</c>/<c>AddLast</c> anchors, <c>Move</c> and
+/// <c>Modify</c>) and which rules it checks (<c>DF0022</c>–<c>DF0028</c>).
 /// </summary>
 public static partial class MetadataCompiler
 {
@@ -45,6 +45,9 @@ public static partial class MetadataCompiler
         public ElementNode Start { get; } = ElementNode.Zone(PageZones.Start, layout.Start);
         public ElementNode End { get; } = ElementNode.Zone(PageZones.End, layout.End);
 
+        /// <summary>The list's columns, which live outside the tree but are anchors like the fields of a group.</summary>
+        public List<PageFieldLayout> Columns { get; } = [.. layout.Columns];
+
         private IEnumerable<ElementNode> Zones => [Content, Start, End];
 
         /// <summary>The element with that name and its container; null if none.</summary>
@@ -75,6 +78,25 @@ public static partial class MetadataCompiler
             }
             return null;
         }
+
+        /// <summary>
+        /// The field or column an extension refers to (by property, or by name) with the list that holds it: a group's
+        /// fields or the columns. Groups are searched first.
+        /// </summary>
+        public (List<PageFieldLayout> Fields, int Index, bool IsColumn)? Locate(ElementRef target)
+        {
+            if (FindField(f => Matches(target, f)) is { } field) return (field.Group.Fields!, field.Index, false);
+            var column = Columns.FindIndex(f => Matches(target, f));
+            return column >= 0 ? (Columns, column, true) : null;
+        }
+
+        /// <summary>The fields a container holds: a group's, or the columns for the list's table; null for anything else.</summary>
+        public (List<PageFieldLayout> Fields, bool IsColumn)? FieldsOf(ElementNode container) => container switch
+        {
+            { Fields: { } fields } => (fields, false),
+            { Element: RepeaterElement } => (Columns, true),
+            _ => null,
+        };
 
         public ElementNode? Zone(string name) => name switch
         {
@@ -108,6 +130,7 @@ public static partial class MetadataCompiler
             Content = [.. Content.Children!.Select(c => c.Build())],
             Start = [.. Start.Children!.Select(c => c.Build())],
             End = [.. End.Children!.Select(c => c.Build())],
+            Columns = [.. Columns],
         });
     }
 
@@ -134,7 +157,7 @@ public static partial class MetadataCompiler
             else if (placed.Group is not null)
                 target = tree.Groups().FirstOrDefault(g => ((GroupElement)g.Element).Group.Caption == placed.Group || g.Name == placed.Group)?.Fields;
             else
-                target = tree.Groups().LastOrDefault()?.Fields;
+                target = placed.First ? tree.Groups().FirstOrDefault()?.Fields : tree.Groups().LastOrDefault()?.Fields;
             if (target is null)
             {
                 if (anchor is not null)
@@ -167,6 +190,9 @@ public static partial class MetadataCompiler
 
         foreach (var placed in added.Placed)
             PlaceElements(type, page, tree, placed, known, errors);
+        var moved = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var move in added.Moves)
+            Move(type, page, tree, move, moved, errors);
         foreach (var change in added.Modifications)
             Modify(type, page, tree, change, errors);
 
@@ -193,9 +219,9 @@ public static partial class MetadataCompiler
                 errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' adds elements {where}, which {page.ClrType.Name} does not have.", type.FullName));
                 return;
             }
-            if (container.Fields is not null)
+            if (tree.FieldsOf(container) is { } holder)
             {
-                InsertFields(type, page, container.Fields, placed.Position == ElementPosition.First ? 0 : container.Fields.Count, placed, errors);
+                InsertFields(type, page, holder.Fields, placed.Position == ElementPosition.First ? 0 : holder.Fields.Count, placed, errors);
                 return;
             }
             if (container.Children is null)
@@ -213,10 +239,10 @@ public static partial class MetadataCompiler
             InsertElements(type, found.Parent, placed.Position == ElementPosition.After ? index + 1 : index, placed, errors);
             return;
         }
-        // Next to a field: only fields, in its group.
-        if (tree.FindField(f => f.ElementName == placed.Anchor) is { } field)
+        // Next to a field or a column: only fields, in its group or among the columns.
+        if (tree.Locate(new ElementRef(placed.Anchor, null)) is { } field)
         {
-            InsertFields(type, page, field.Group.Fields!, placed.Position == ElementPosition.After ? field.Index + 1 : field.Index, placed, errors);
+            InsertFields(type, page, field.Fields, placed.Position == ElementPosition.After ? field.Index + 1 : field.Index, placed, errors);
             return;
         }
         errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' adds elements {where}, which {page.ClrType.Name} does not have.", type.FullName));
@@ -249,7 +275,7 @@ public static partial class MetadataCompiler
             }
             if (fields.Any(f => SameProperty(f.Property, field.Field.Property)))
             {
-                errors.Add(new(MetadataErrorCodes.InvalidPageExtension, $"'{type.Name}' adds '{field.Field.Property.Name}', which the group already shows.", type.FullName));
+                errors.Add(new(MetadataErrorCodes.InvalidPageExtension, $"'{type.Name}' adds '{field.Field.Property.Name}', which {page.ClrType.Name} already shows there.", type.FullName));
                 continue;
             }
             fields.Insert(index++, field.Field);
@@ -258,10 +284,13 @@ public static partial class MetadataCompiler
 
     private static void Modify(Type type, PageMetadata page, ElementTree tree, ElementModification change, List<MetadataError> errors)
     {
+        var target = change.Target;
         if (change.Span is { } span and (< 1 or > 12))
-            errors.Add(new(MetadataErrorCodes.InvalidElementSpan, $"'{type.Name}' gives '{change.Name}' a span of {span}; it must be 1 to 12.", type.FullName));
-        if (tree.Find(change.Name) is { } found)
+            errors.Add(new(MetadataErrorCodes.InvalidElementSpan, $"'{type.Name}' gives '{target}' a span of {span}; it must be 1 to 12.", type.FullName));
+        if (change.Field is null && tree.Find(change.Name) is { } found)
         {
+            if (change.ReadOnly is not null || change.Importance is not null || change.Width is not null || change.Help is not null)
+                errors.Add(new(MetadataErrorCodes.InvalidElementModification, $"'{type.Name}' sets ReadOnly, Importance, Width or Help on '{change.Name}', which is not a field.", type.FullName));
             var node = found.Node;
             var element = node.Element;
             if (change.Caption is { } caption)
@@ -281,17 +310,166 @@ public static partial class MetadataCompiler
             node.Element = element;
             return;
         }
-        if (tree.FindField(f => f.ElementName == change.Name) is { } field)
+        if (tree.Locate(target) is { } field)
         {
-            var fields = field.Group.Fields!;
-            var layout = fields[field.Index];
+            var layout = field.Fields[field.Index];
             if (change.Caption is { } caption) layout = layout with { Caption = caption };
-            if (change.Visible is { } visible) layout = layout with { VisibleWhen = visible ? null : _ => false };
-            fields[field.Index] = layout;
+            if (change.Visible is { } visible)
+                layout = field.IsColumn ? layout with { HiddenByExtension = !visible } : layout with { VisibleWhen = visible ? null : _ => false };
+            if (change.ReadOnly is { } readOnly) layout = layout with { ReadOnly = readOnly };
+            if (change.Importance is { } importance) layout = layout with { Importance = importance };
+            if (change.Width is { } width) layout = layout with { Width = width };
+            if (change.Help is { } help) layout = layout with { Help = help };
+            field.Fields[field.Index] = layout;
             return;
         }
-        errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' modifies '{change.Name}', which {page.ClrType.Name} does not have.", type.FullName));
+        errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' modifies '{target}', which {page.ClrType.Name} does not have.", type.FullName));
     }
+
+    /// <summary>
+    /// Moves an element already in the tree, or a field or column, to its new place. An element goes next to another
+    /// element or into a container; a field next to another field or into a group; a column next to another column or
+    /// to the start or end of the list's table.
+    /// </summary>
+    private static void Move(Type type, PageMetadata page, ElementTree tree, ElementMove move, HashSet<string> moved, List<MetadataError> errors)
+    {
+        var what = move.Element.ToString();
+        if (move.Anchor is not { } anchor)
+        {
+            errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' without saying where: call After, Before, First or Last.", type.FullName));
+            return;
+        }
+        var where = $"{move.Position} '{anchor}'";
+        if (!moved.Add(what))
+        {
+            errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' twice.", type.FullName));
+            return;
+        }
+        if (move.Element == anchor)
+        {
+            errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' {where}, which is itself.", type.FullName));
+            return;
+        }
+        var container = move.Position is ElementPosition.First or ElementPosition.Last && anchor.Name is { } name
+            ? tree.Zone(name) ?? tree.Find(name)?.Node
+            : null;
+
+        if (move.Element.Name is { } elementName && tree.Find(elementName) is { } found)
+        {
+            var node = found.Node;
+            ElementNode target;
+            int index;
+            if (move.Position is ElementPosition.First or ElementPosition.Last)
+            {
+                if (container is null)
+                {
+                    errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' moves '{what}' {where}, which {page.ClrType.Name} does not have.", type.FullName));
+                    return;
+                }
+                if (container.Children is null)
+                {
+                    errors.Add(new(MetadataErrorCodes.ElementNotAllowed, $"'{type.Name}' moves '{what}' {where}, which is not a container of elements (a zone, a row, tabs or a tab).", type.FullName));
+                    return;
+                }
+                if (container == node || ElementTree.Descendants(node).Contains(container))
+                {
+                    errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' {where}, which is inside it.", type.FullName));
+                    return;
+                }
+                found.Parent.Children!.Remove(node);
+                target = container;
+                index = move.Position == ElementPosition.First ? 0 : container.Children.Count;
+            }
+            else
+            {
+                if ((anchor.Name is { } anchorName ? tree.Find(anchorName) : null) is not { } next)
+                {
+                    errors.Add(tree.Locate(anchor) is null
+                        ? new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' moves '{what}' {where}, which {page.ClrType.Name} does not have.", type.FullName)
+                        : new(MetadataErrorCodes.ElementNotAllowed, $"'{type.Name}' moves '{what}' {where}, a field: only fields go next to a field.", type.FullName));
+                    return;
+                }
+                if (ElementTree.Descendants(node).Contains(next.Node))
+                {
+                    errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' {where}, which is inside it.", type.FullName));
+                    return;
+                }
+                found.Parent.Children!.Remove(node);
+                target = next.Parent;
+                index = target.Children!.IndexOf(next.Node) + (move.Position == ElementPosition.After ? 1 : 0);
+            }
+            if ((target.Element is TabsElement && !target.IsZone) != node.Element is TabElement)
+            {
+                errors.Add(new(MetadataErrorCodes.ElementNotAllowed, node.Element is TabElement
+                    ? $"'{type.Name}' moves tab '{what}' {where}, which is not in tabs."
+                    : $"'{type.Name}' moves '{what}' {where}, inside tabs: only tabs go there.", type.FullName));
+                return;
+            }
+            target.Children!.Insert(index, node);
+            return;
+        }
+
+        if (tree.Locate(move.Element) is not { } source)
+        {
+            errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' moves '{what}', which {page.ClrType.Name} does not have.", type.FullName));
+            return;
+        }
+        var layout = source.Fields[source.Index];
+        if (Matches(anchor, layout))
+        {
+            errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' {where}, which is itself.", type.FullName));
+            return;
+        }
+        List<PageFieldLayout> fields;
+        bool isColumn;
+        int at;
+        source.Fields.RemoveAt(source.Index);
+        if (move.Position is ElementPosition.First or ElementPosition.Last)
+        {
+            if (container is null)
+            {
+                source.Fields.Insert(source.Index, layout);
+                errors.Add(new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' moves '{what}' {where}, which {page.ClrType.Name} does not have.", type.FullName));
+                return;
+            }
+            if (tree.FieldsOf(container) is not { } holder)
+            {
+                source.Fields.Insert(source.Index, layout);
+                errors.Add(new(MetadataErrorCodes.ElementNotAllowed, $"'{type.Name}' moves field '{what}' {where}: a field goes inside a group, and a column in the list's table.", type.FullName));
+                return;
+            }
+            (fields, isColumn) = holder;
+            at = move.Position == ElementPosition.First ? 0 : fields.Count;
+        }
+        else
+        {
+            if (tree.Locate(anchor) is not { } next)
+            {
+                source.Fields.Insert(source.Index, layout);
+                errors.Add(anchor.Name is { } anchorName && tree.Find(anchorName) is not null
+                    ? new(MetadataErrorCodes.ElementNotAllowed, $"'{type.Name}' moves field '{what}' {where}, which is not a field: a field goes inside a group.", type.FullName)
+                    : new(MetadataErrorCodes.UnknownElementAnchor, $"'{type.Name}' moves '{what}' {where}, which {page.ClrType.Name} does not have.", type.FullName));
+                return;
+            }
+            (fields, isColumn) = (next.Fields, next.IsColumn);
+            at = next.Index + (move.Position == ElementPosition.After ? 1 : 0);
+        }
+        if (isColumn != source.IsColumn)
+        {
+            source.Fields.Insert(source.Index, layout);
+            errors.Add(new(MetadataErrorCodes.InvalidElementMove, $"'{type.Name}' moves '{what}' {where}: a column only moves among the list's columns, and a field among the groups.", type.FullName));
+            return;
+        }
+        fields.Insert(at, layout);
+    }
+
+    /// <summary>Whether a reference (by property or by name) is that field or column.</summary>
+    private static bool Matches(ElementRef target, PageFieldLayout field) =>
+        target.Property is { } property ? SameProperty(field.Property, property) : field.ElementName == target.Name;
+
+    /// <summary>Removes the list columns that an extension hid, once every extension has used them as anchors.</summary>
+    private static PageLayout WithoutHiddenColumns(PageLayout layout) =>
+        layout.Columns.Any(c => c.HiddenByExtension) ? layout with { Columns = [.. layout.Columns.Where(c => !c.HiddenByExtension)] } : layout;
 
     /// <summary>
     /// The tree rules of a page already merged with its extensions: unique names (<c>DF0022</c>), each element in

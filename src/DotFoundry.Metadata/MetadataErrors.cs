@@ -34,7 +34,7 @@ public static class MetadataErrorCodes
     // Page layout as a tree of named elements: DF0022–DF0028.
     /// <summary>Two page elements with the same name, or one named like a zone.</summary>
     public const string DuplicateElementName = "DF0022";
-    /// <summary>An anchor (<c>AddAfter</c>, <c>AddBefore</c>, <c>AddFirst</c>, <c>AddLast</c>, <c>Modify</c>) that does not exist on the page.</summary>
+    /// <summary>An anchor (<c>AddAfter</c>, <c>AddBefore</c>, <c>AddFirst</c>, <c>AddLast</c>, <c>Move</c>, <c>Modify</c>) that does not exist on the page.</summary>
     public const string UnknownElementAnchor = "DF0023";
     /// <summary>An element where it does not fit: a field outside a group, the table outside a list, a group in a side pane…</summary>
     public const string ElementNotAllowed = "DF0024";
@@ -42,6 +42,10 @@ public static class MetadataErrorCodes
     public const string InvalidElementSpan = "DF0025";
     /// <summary><c>FromPart</c> pointing to a part that does not exist, is not a list or is the element itself, or with links that are not that part's.</summary>
     public const string InvalidFromPart = "DF0026";
+    /// <summary>A <c>Move</c> without a place, of the same element twice, next to or into itself, or of a field between a group and the list's columns.</summary>
+    public const string InvalidElementMove = "DF0027";
+    /// <summary>A <c>Modify</c> that sets a field option (<c>ReadOnly</c>, <c>Importance</c>, <c>Width</c>, <c>Help</c>) on something that is not a field.</summary>
+    public const string InvalidElementModification = "DF0028";
     /// <summary>A table without DataPerCompany relates to the key of a per-company table (whose key includes the company).</summary>
     public const string RelationAcrossCompanies = "DF0030";
     /// <summary>The control requested with <c>Control(...)</c> does not support the field's .NET type.</summary>

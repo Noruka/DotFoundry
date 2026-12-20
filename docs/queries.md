@@ -104,7 +104,7 @@ are columns of their table: no calculated fields, no JSON, no table extension fi
 | Where | How |
 | --- | --- |
 | List | `class CustomerSalesList : ListPage<CustomerSalesRow>`: columns, filter panel, sorting, views, totals, paging, Excel. No "New", "Edit list" or "Delete". |
-| Drill down | `list.DrillDown<SalesInvoiceList, SalesInvoice>().Link(i => i.CustomerNo, r => r.CustomerNo)`: clicking a row opens that list filtered by the row's values (`/sales-invoices?CustomerNo=C0001`). Works on any list without a card. |
+| Drill down | `list.DrillDown<SalesInvoiceList, SalesInvoice>().Link(i => i.CustomerNo, r => r.CustomerNo)`: clicking the row's link (its first column) opens that list filtered by the row's values (`/sales-invoices?CustomerNo=C0001`). Works on any list without a card. |
 | Home page | `ChartWidget<CustomerSalesRow>`, `CueWidget<CustomerSalesRow>`, `ListWidget<CustomerSalesRow>` as on a table. |
 | API | `ApiPage<CustomerSalesRow>` with `[ApiPage(...)]`: only `GET` with `$filter`, `$orderby`, `$top`, `$skip`, `$count`; writing returns 405 and there are no change subscriptions. |
 | Code | `data.Query<CustomerSalesRow>().Where(r => r.Year == 2026).ToListAsync()`: an `IQueryable` that can be further composed with LINQ, in the same statement. |

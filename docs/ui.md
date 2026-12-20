@@ -106,7 +106,7 @@ the sign-in and public layouts do not show it, so anonymous visitors do not lear
 | `Shell/MainLayout` | Shell of the environments: App Bar, company switcher (`data-session-switcher`, companies only, with "Manage companies" if it can be opened, refreshed on `EnvironmentRuntime.CompaniesChanged`), user menu on the avatar (platform and environment roles, the environments the user belongs to in `data-environment-switcher` with "Manage environments" if the user can enter the Admin center, "My settings", "Admin center", "Switch account", sign out), light/dark theme |
 | `Shell/AdminCenterLayout` | Shell of the [Admin center](admin-center.md) (`/admin`, 2026-11-26): `BbSidebar` with the sections that can be opened (`data-admin-section`), "Open environment" with the environments of the signed-in user and their user menu with the level; at the top, `BbSidebarTrigger`, the search box and dark mode |
 | `Shell/CommandPalette` | `Ctrl+K`: the pages with a usage category (`[Page(UsageCategory.Lists)]`…, or an extension's own one, `[Page<FleetCategory>]`) grouped by category (the built-in groups first, then the extension groups by caption), shown only once the user types (with an empty search: Home, "Favorites", "Recent" and a hint), only those the user can open (`TableService.CanOpen`: execute the page and, if its table has a source, the source grants access); pages without a category (cards) do not appear. At the top, the user's "Favorites" and "Recent" groups (`PageBookmarkService`, read when it opens; the `Shared/PageBookmark` star in `PageHeader` marks a favorite and records the recent one) There is no separate group for the system: extensions, companies, environments, users… appear under "Administration" like any other page |
-| `Shell/PageInspector` | Page inspection (`Ctrl+Alt+F1` or "Inspect page" in the user menu, only with permission to read *Page Information*): a `BbSheet` on the right with the page, its table and extension, who extends it, the filters and the fields of the current record. It reads the state of `Services/PageInspection` (scoped): `PageHost` sets the page, `CardView` and the route's `ListView` provide their record and filters as functions and release them when unmounted; the home page clears it. See [Virtual and metadata tables](sdk/virtual-tables.md#metadata-and-page-inspection) |
+| `Shell/PageInspector` | Page inspection (`Ctrl+Alt+F1` or "Inspect page" in the user menu, only with permission to read *Page Information*): a pane on the right of the page, in the same plane (a `Shared/SidePane` kept in view while the page scrolls, not a dialog over it), with the page, its table and extension, who extends it, the filters and the fields of the current record. It reads the state of `Services/PageInspection` (scoped) at every render: `PageHost` sets the page, `CardView` and the route's `ListView` provide their record and filters as functions and release them when unmounted; the home page clears it. `PageInspection.Updated` makes an open pane follow the page: selecting another row of a list shows that row's fields. See [Virtual and metadata tables](sdk/virtual-tables.md#metadata-and-page-inspection) |
 | New model notice | When an extension is installed or removed in the environment (`EnvironmentRuntime.ModelReplaced`), `MainLayout` renders a `BbAlert` with "Reload" (`data-model-replaced`): the open page keeps the previous model until it is reloaded (2026-12-03) |
 | `Shell/AccountLayout` | Layout of the account pages (`/account/login`), with `[AllowAnonymous]` |
 | `Routes.razor` | Sets the session (environment and company) from the address or the cookies and uses `AuthorizeRouteView`: every page requires a session; in the control plane the layout is `AdminCenterLayout` |
@@ -154,13 +154,19 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   live in a separate state (`_filterState`) and are set from the pane, not from the header: virtualized Blueprint 4.1.0
   renders "No results" without requesting data if its state has any filter.
 - Filters, sorting and selection in every grid; "select all" covers all rows that match the filters.
-- **Click on a row** (`ListView.RowClickedAsync`): in a list with a card, a click without a modifier key opens the row's card.
-  Shift+click selects the range from the anchor row and Ctrl+click (Cmd on macOS) adds or removes a row, without opening
-  anything (Blueprint's `SelectionBehavior="Replace"`; the keys arrive through the grid's mousedown, because `OnRowClick` does not
-  carry them). The checkboxes only select. A list without a card keeps the click that toggles selection. While the list is being
-  edited, the click belongs to the cell.
-- **Read-only by default**; "Edit list" (pencil icon, with Modify permission) edits cell by cell
-  (2026-10-11): `EditMode=Cell`, a draft with `TableEntity.Clone()`, Enter or another cell accept the value and
+- **Click on a row** (2026-12-20): a click without a modifier key selects only that row (it becomes the current row
+  that the panes, the FactBoxes and page inspection follow) and opens nothing; Shift+click selects the range from the
+  anchor row and Ctrl+click (Cmd on macOS) adds or removes a row (Blueprint's `SelectionBehavior="Replace"`). The
+  checkbox column appears only while two or more rows are selected: the grid does not drop a column that leaves its
+  markup, so `BbDataGridSelectColumn` stays and is collapsed to no width with its content hidden. While the list is
+  being edited, the click on an editable cell belongs to the cell.
+- **Opening a row** (2026-12-20): only from the link (`data-row-link`) in the key column (the first key column shown,
+  or the `OpensCard` key field) or, when that column is not visible, in the first visible column (`ListView.LinkField`);
+  a drill-down always uses the first visible column. "Detail" on the bar opens the single selected row.
+- **Read-only by default**; "Edit list" (pencil icon on the bar, with Modify permission) edits cell by cell
+  (2026-10-11). The editable cells are outlined (`data-edit-cell` with the column title) and a click opens them; the
+  grid's own edit button in every cell is hidden with a cell class (`[&>button]:hidden`, which is why the cell
+  content is always wrapped), so there is no pencil per cell (2026-12-20): `EditMode=Cell`, a draft with `TableEntity.Clone()`, Enter or another cell accept the value and
   `CommitCellAsync` copies it to the row, which stays in `_modified`; the row is written when leaving it (2026-10-17:
   `LeaveLinesAsync` from `EditCellAsync` towards another row, stop editing, reload, `BeforeRun` of the actions, New and
   `RegisterLocationChangingHandler`) checking `SystemModifiedAt` (`ModifyRowAsync`): the row is read again with its
@@ -306,6 +312,11 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   views (`PageLayout.Views`: an *All* button and one per view, the active one highlighted, navigate to their address) and, if the table
   has `[FlowFilterField]` fields, the *Filter totals by* section. `PageHost` resolves the filters again when only
   the query string changes (`LocationChanged`), because Blazor does not repeat route parameters that are equal.
+- Column filter menu (2026-12-20): in a list with the filter pane, each filterable column header has a filter icon
+  (highlighted while the column has a filter) with a menu instead of the grid's own filter popover: *Filter…* opens
+  the pane with that column's box shown and focused (`FilterPane.Reveal`), *Filter by this value* sets the selected
+  row's value in that column as its filter (`''` when empty) and shows it in the pane. A subpage has no pane and keeps
+  the grid's own column filters.
 - `FactBoxArea`/`FactBoxView`: right side panel, collapsible with the FactBoxes button, which follows the selected row.
   With `Attachments()` on the page it adds the *Attachments* card (`Pages/AttachmentsBox`): a `BbItem` per file with
   download and delete (confirmed with `DialogService`) and a multiple `BbFileUpload` to attach; the download buttons

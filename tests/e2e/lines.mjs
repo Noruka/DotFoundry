@@ -36,8 +36,8 @@ const chooseCustomer = async (scope, no) => {
   await page.getByRole('option', { name: new RegExp(no) }).click();
   await page.getByRole('option').first().waitFor({ state: 'detached' });
 };
-// Opens a cell with the grid's pencil (an empty cell has no text to click).
-const openCell = (scope, title) => scope.getByRole('button', { name: 'Edit ' + title, exact: true }).click();
+// Opens a cell by clicking its outlined box (it fills the cell, so an empty one is clickable too).
+const openCell = (scope, title) => scope.locator(`[data-edit-cell="${title}"]`).first().click();
 // Types into the line's open cell and accepts it with Enter.
 const typeCell = async (scope, id, text) => {
   const input = scope.locator('#field-' + id);

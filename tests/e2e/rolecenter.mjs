@@ -24,7 +24,7 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 // A cue navigates to the list (filters in the URL) and a widget row to its card.
 const layers = () => page.locator('[data-list], [data-card]');
-const dataRows = () => layers().first().locator('tbody tr').filter({ has: page.getByRole('checkbox') });
+const dataRows = () => layers().first().locator('tbody tr').filter({ has: page.locator('[role="checkbox"]') });
 const widget = (name) => page.locator(`[data-widget="${name}"]`);
 const home = async () => { await page.goto(base + '/'); await page.locator('[data-role-center]').waitFor(); await page.waitForTimeout(2500); };
 // Browser back returns to the Role Center, which reloads its widgets: wait for them to re-render before clicking another.

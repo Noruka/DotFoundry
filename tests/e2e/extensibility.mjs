@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 // Cross-extension extensibility: with Fabrikam installed (extensions.mjs), Acme's customer card and list show the fields
 // Fabrikam adds with its table and page extensions, the extension's trigger and the OnAfterValidate subscriber respond
 // to edits, the per-company install seeded a vehicle, a subscriber prevents deleting a customer with vehicles, the
@@ -18,7 +19,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 const layer = () => page.locator('[data-card]');
 const row = (text) => page.locator('tbody tr').filter({ hasText: text });
-const deleteRow = async (text) => { await row(text).getByRole('checkbox').click(); await page.getByRole('button', { name: /Delete 1/ }).click(); await page.locator('[role="dialog"], [role="alertdialog"]').getByRole('button', { name: 'Delete' }).click(); };   // the card is a layer over the list, which has its own "Filter …"
+const deleteRow = async (text) => { await selectRow(row(text)); await page.getByRole('button', { name: /Delete 1/ }).click(); await page.locator('[role="dialog"], [role="alertdialog"]').getByRole('button', { name: 'Delete' }).click(); };   // the card is a layer over the list, which has its own "Filter …"
 const typeInto = async (field, text) => { await field.click(); await page.waitForTimeout(200); await field.press('Control+A'); await field.pressSequentially(text, { delay: 40 }); await page.waitForTimeout(800); await field.press('Tab'); await page.waitForTimeout(400); };
 
 await signIn(page, base);

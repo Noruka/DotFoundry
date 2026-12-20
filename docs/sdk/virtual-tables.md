@@ -110,8 +110,8 @@ var fleet = await data.Query<ExtensionInformation>().FirstOrDefaultAsync(e => e.
   are empty.
 - Any other virtual table is read only through its source, on its page: `IDataContext.Query<T>()` over it throws `DF0490`.
 
-**Page inspection**: `Ctrl+Alt+F1` or **Inspect page** in the user menu opens a side panel (`BbSheet`,
-`Shell/PageInspector`) with the page being viewed (name, type, table, extension and version, who extends it and the
+**Page inspection**: `Ctrl+Alt+F1` or **Inspect page** in the user menu opens a pane docked beside the page, in the same plane
+(`Shell/PageInspector`, it does not cover the page and follows the selected row as it changes) with the page being viewed (name, type, table, extension and version, who extends it and the
 table extensions of its table), the applied filters and the fields of the current record with their value (in a list, the
 selected row if there is only one; those from table extensions, with the extension that adds them; system fields at the
 end). A link opens *Fields* filtered by that table.

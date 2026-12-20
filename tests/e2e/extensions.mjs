@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const pkg = process.env.PKG;
 const out = process.env.OUT ?? 'out';
@@ -47,7 +48,7 @@ await step('upload package', async () => {
 await step('validated by hangfire', async () => {
   // The list refreshes itself while the package is validated (RefreshWhile).
   await fabrikam().getByText('Valid', { exact: true }).waitFor({ timeout: 30000 });
-  await fabrikam().getByRole('checkbox').click();
+  await selectRow(fabrikam());
   await page.locator('[data-page-action-menu="Reports"]').click();
   await page.getByRole('menuitem', { name: 'Validation report' }).click();
   await dialog().getByText('Metadata compiled: 2 table(s), 2 page(s)').waitFor();   // vehicle and the customer companion table
@@ -86,9 +87,8 @@ await step('create a vehicle in the hot-loaded table', async () => {
 });
 await step('uninstall and reinstall keep data', async () => {
   await page.goto(base + '/extensions');
-  // The list remembers the circuit's selection: check the row only if it is not checked.
-  const box = fabrikam().getByRole('checkbox');
-  if ((await box.getAttribute('aria-checked')) !== 'true' && !(await box.isChecked().catch(() => false))) await box.click();
+  // The list remembers the circuit's selection: selectRow leaves an already selected row as it is.
+  await selectRow(fabrikam());
   await action('Uninstall').click();
   await dialog().getByRole('button', { name: 'Uninstall' }).click();
   await page.getByText('Extension uninstalled.').waitFor({ timeout: 20000 });

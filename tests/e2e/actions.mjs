@@ -4,6 +4,7 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { psql } from './db.mjs';
+import { selectRow, openRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 // Data lives in the default environment's database (dotfoundry_env_default_production), company Main.
@@ -35,8 +36,8 @@ await step('selection action is disabled until rows are selected', async () => {
   if (await action('Statistics').count()) throw new Error('page action should live in the Reports menu, not as a button');
 });
 await step('block two selected customers with confirmation', async () => {
-  await row('AC01').getByRole('checkbox').click();
-  await row('AC02').getByRole('checkbox').click();
+  await selectRow(row('AC01'));
+  await selectRow(row('AC02'), { add: true });
   await page.getByRole('button', { name: 'Delete 2' }).waitFor();
   await shot('actions-list-selected');
   await action('Block').click();
@@ -73,7 +74,7 @@ await step('navigation action opens another page by its address', async () => {
   await page.getByRole('heading', { name: 'Customers', exact: true, level: 1 }).waitFor();
 });
 await step('card action saves pending changes, runs on the row and reloads', async () => {
-  await row('AC03').locator('td').nth(1).click();
+  await openRow(row('AC03'));
   const layer = layers().first();
   await layer.getByRole('heading', { name: 'AC03', level: 1 }).waitFor();
   await page.waitForTimeout(300);

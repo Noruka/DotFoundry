@@ -7,6 +7,7 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
 import { psql } from './db.mjs';
+import { openRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -102,7 +103,7 @@ await step('the user card shows and changes the same profile', async () => {
   await page.goto(base + '/users');
   await page.locator('tbody tr').filter({ hasText: 'admin@dotfoundry.local' }).waitFor();
   await page.waitForTimeout(1500);
-  await page.locator('tbody tr').filter({ hasText: 'admin@dotfoundry.local' }).locator('td').nth(3).click();
+  await openRow(page.locator('tbody tr').filter({ hasText: 'admin@dotfoundry.local' }));
   await card().waitFor();
   await page.waitForTimeout(1500);
   const profile = card().getByRole('combobox', { name: 'Profile' });

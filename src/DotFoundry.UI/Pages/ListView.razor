@@ -34,7 +34,13 @@
     it (opening a cell of another row, leaving edit mode, reloading, running an action or leaving the page), with its
     version checked. Read-only columns, keys and calculated fields are not editable. In a subpage, the containing card
     is saved before a line is touched.
-    Clicking a row outside edit mode navigates to its card; the grid state (filters, sort, page) is restored on return.
+    Clicking a row selects only that row (it becomes the current row the panes and page inspection follow); Ctrl+click
+    adds or removes a row and Shift+click selects a range, and the checkbox column appears once two or more rows are
+    selected. The card opens only from the link in the key column (or the first visible column when the key is not
+    shown) or from Detail; the grid state (filters, sort, page) is restored on return. In edit mode the editable cells
+    are outlined and a click opens them, without an edit button per cell.
+    Each column header has a filter menu: "Filter" opens the filter pane on that column, "Filter by this value" sets
+    the current row's value as the column's filter.
     Inline insert: on a page with [Page(DelayedInsert = true)], "New" adds an empty line at the top of the grid in
     edit mode (with the link values if it is a subpage); it is filled cell by cell (including the key, except an
     auto-increment) and inserted when leaving the line.
@@ -291,7 +297,7 @@ else
     @if (!Embedded)
     {
         <SidePane Open="_filtersOpen" Width="w-72" Side="PaneSide.Filters">
-            <FilterPane Page="Page" State="_filterState" Changed="RefreshAsync" />
+            <FilterPane Page="Page" State="_filterState" Changed="RefreshAsync" Reveal="_reveal" />
         </SidePane>
     }
     @if (HasStart)
@@ -333,8 +339,7 @@ else
     <BlazorBlueprint.Components.BbDataGrid @ref="_grid" TData="TableEntity" ItemsProvider="ProvideAsync" State="_state" ItemKey="@(e => e.SystemId)"
                 Reorderable="@(Page.Personalizable && !_editing && !Picking)" Resizable="true" MinColumnWidth="ColumnWidths.Min" OnColumnReorder="ColumnMovedAsync" OnColumnResize="ColumnResizedAsync"
                 SelectionMode="@(Picking ? DataTableSelectionMode.Single : DataTableSelectionMode.Multiple)" SelectedItemsChanged="SelectionChanged"
-                SelectionBehavior="@(!Opens && !Picking ? DataGridSelectionBehavior.Toggle : DataGridSelectionBehavior.Replace)" OnRowClick="RowClickedAsync"
-                @onmousedown="RememberGesture" @ondblclick="PickAsync"
+                SelectionBehavior="DataGridSelectionBehavior.Replace" @ondblclick="PickAsync"
                 EditMode="@(_editing ? DataGridEditMode.Cell : DataGridEditMode.None)" EditItemFactory="@(row => row.Clone())" OnRowCommit="CommitCellAsync" OnRowCancel="CancelCell"
                 ShowPagination="@(!Infinite)" PageSizes="ListBuilderDefaults.PageSizes" InitialPageSize="@PageSize"
                 Virtualize="@Infinite" ItemSize="44" VirtualScrollHeight="@(Embedded ? "20rem" : "calc(100vh - 16rem)")" StickyHeader="@Infinite"
@@ -342,24 +347,36 @@ else
         <Columns>
             @if (!Picking)
             {
-                <BbDataGridSelectColumn TData="TableEntity" SelectAllScope="DataGridSelectAllScope.CurrentPage" />
+                @* Checkboxes only while several rows are selected (Ctrl+click or Shift+click); a plain click selects one.
+                   The grid does not drop a column that leaves its markup, so the column stays, collapsed to no width
+                   and with its content hidden (its cells stay so the other cells keep their columns). *@
+                var multiple = SelectedCount >= 2 || _allMatching;
+                <BbDataGridSelectColumn TData="TableEntity" SelectAllScope="DataGridSelectAllScope.CurrentPage"
+                                        Width="@(multiple ? "48px" : "0px")" HeaderClass="@(multiple ? null : CollapsedColumn)" CellClass="@(multiple ? null : CollapsedColumn)" />
             }
+            @{ var link = LinkField(); }
             @foreach (var (personalized, order) in _columns.Select((c, i) => (c, i)))
             {
                 var column = personalized.Item;
                 var fieldMeta = Page.Field(column.Property);
                 var accessor = TableQuery.Accessor(Page.Table, fieldMeta);
                 var title = Page.TextOrNull(column.Caption) ?? fieldMeta.Caption;
+                var editor = _editing && ColumnEditable(fieldMeta, column);
+                var cellClass = AlignRight(fieldMeta, column) ? "truncate text-right tabular-nums" : "truncate";
                 @* PropertyColumn (not TemplateColumn) because it is the one that supports EditTemplate; the value
                    renders with FieldValue. *@
                 <BbDataGridPropertyColumn TData="TableEntity" TProp="object" @key="fieldMeta.Key" Id="@fieldMeta.Key" Title="@title" Property="accessor"
-                                          Sortable="@(!fieldMeta.IsInMemory)" Filterable="@(!fieldMeta.IsInMemory && !Infinite)"
+                                          Sortable="@(!fieldMeta.IsInMemory)" Filterable="@(!fieldMeta.IsInMemory && !Infinite && !HasFilterPane)"
                                           FilterType="FieldDisplay.FilterType(fieldMeta)" FilterOptions="FieldDisplay.Options(fieldMeta)"
                                           Visible="@(!personalized.Hidden)" Order="order" Hideable="@(!personalized.Locked)"
                                           Width="@ColumnWidth(personalized)"
-                                          CellClass="@(AlignRight(fieldMeta, column) ? "truncate text-right tabular-nums" : "truncate")"
-                                          EditTemplate="@(_editing && ColumnEditable(fieldMeta, column) ? CellEditor(fieldMeta, column) : null)">
+                                          CellClass="@(editor ? $"{cellClass} [&>button]:hidden" : cellClass)"
+                                          HeaderTemplate="@(HasFilterPane && !fieldMeta.IsInMemory ? ColumnHeader(fieldMeta, title) : null)"
+                                          EditTemplate="@(editor ? CellEditor(fieldMeta, column) : null)">
                     <CellTemplate>
+                        @* The grid adds an edit button to every cell of a column with an editor; it is hidden by the
+                           cell class (its direct child button), so the cell content is always wrapped. *@
+                        <div class="truncate">
                         @if (column.VisibleWhen is { } visible && !visible(context))
                         {
                             @* Per-row Visible (with an expression): the cell stays empty. *@
@@ -367,15 +384,16 @@ else
                         else if (CanEditCell(context, fieldMeta, column))
                         {
                             @* Clicking anywhere in the cell opens it for editing (bypassing the row, which toggles selection). *@
-                            <div class="@(AlignRight(fieldMeta, column) ? "flex min-h-6 w-full cursor-text items-center justify-end" : "flex min-h-6 w-full cursor-text items-center")" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true">
+                            @* Outlined: the cell opens for editing on click (bypassing the row selection). *@
+                            <div class="@(AlignRight(fieldMeta, column) ? "flex min-h-7 w-full cursor-text items-center justify-end rounded-sm border border-input px-1.5" : "flex min-h-7 w-full cursor-text items-center rounded-sm border border-input px-1.5")" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true" data-edit-cell="@title">
                                 <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
                             </div>
                         }
-                        else if ((_opens is not null || _drill is not null ? fieldMeta == _opensLink : fieldMeta.IsKey && _card is not null) && !_pending.Contains(context.SystemId))
+                        else if (fieldMeta == link && !_pending.Contains(context.SystemId))
                         {
-                            @* The key opens the card (the list's key is the link). The container stops the click so
-                               it does not select the line. *@
-                            <div @onclick="() => OpenRow(context)" @onclick:stopPropagation="true">
+                            @* The only way a row opens its card: the key column's link (or the first column's). The
+                               container stops the click so it does not change the selection. *@
+                            <div @onclick="() => OpenRow(context)" @onclick:stopPropagation="true" data-row-link="">
                                 <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 font-medium">
                                     <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
                                 </BbButton>
@@ -386,6 +404,7 @@ else
                             @* A field calculated over another table opens its filtered list (drill-down). *@
                             <DrillDownValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" Scope="_flowScope" Links="!Picking" />
                         }
+                        </div>
                     </CellTemplate>
                 </BbDataGridPropertyColumn>
             }
@@ -466,7 +485,17 @@ else
     /// <summary>The card of another table a row opens (<c>OpensCard</c>) and the row field holding its key.</summary>
     private PageMetadata? _opens;
     private FieldMetadata? _opensKey;
-    private FieldMetadata? _opensLink;
+
+    /// <summary>
+    /// The column whose value is the link that opens a row: the (first) key column shown, or the key field of the card
+    /// it opens (<c>OpensCard</c>); without it on screen, or for a drill-down, the first visible column.
+    /// </summary>
+    private FieldMetadata? LinkField()
+    {
+        if (!Opens || _columns is null) return null;
+        var shown = _columns.Where(c => !c.Hidden).Select(c => Page.Field(c.Item.Property)).ToList();
+        return (_drill is not null ? null : shown.FirstOrDefault(f => _opens is not null ? f == _opensKey : f.IsKey)) ?? shown.FirstOrDefault();
+    }
 
     /// <summary>Whether a row opens a card (its own or another table's).</summary>
     private bool Opens => _card is not null || _opens is not null || _drill is not null;
@@ -567,6 +596,67 @@ else
     private bool CanDelete => Tables.Can(Page.Table, TablePermission.Delete);
     private bool HasFactBoxes => !Picking && (!Embedded && PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions)
         || (!Embedded && (Page.Layout.Attachments || Page.Layout.Preview is not null || (Page.Layout.ChangeLog && ChangeLogFactBox.Allowed(Models.Current, Permissions))) && Tables.Can(Page.Table, TablePermission.Read)));
+
+    private const string CollapsedColumn = "w-0 p-0! [&>*]:hidden";
+
+    /// <summary>Whether the list has the filter pane (a subpage has not: its columns keep the grid's own filter).</summary>
+    private bool HasFilterPane => !Embedded;
+
+    /// <summary>The last column the pane was asked to show and focus ("Filter" in a column menu).</summary>
+    private FilterPane.FieldRequest? _reveal;
+
+    /// <summary>A column header: its title and a menu to filter by the column in the filter pane.</summary>
+    private RenderFragment ColumnHeader(FieldMetadata field, string title) => __builder =>
+    {
+        var active = _filterState.Filtering.GetFilter(field.Key) is not null;
+        <div class="flex min-w-0 items-center gap-1">
+            <div class="truncate">@title</div>
+            @* The container keeps the click from sorting the column. *@
+            <div class="inline-flex" @onclick:stopPropagation="true">
+                <BbDropdownMenu>
+                    <BbDropdownMenuTrigger>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="@(active ? "h-7 w-7 text-primary" : "h-7 w-7 text-muted-foreground")"
+                                  AriaLabel="@T("Filter {0}", title)" data-column-filter="@field.Key">
+                            <LucideIcon Name="filter" Size="14" />
+                        </BbButton>
+                    </BbDropdownMenuTrigger>
+                    <BbDropdownMenuContent Class="min-w-48">
+                        <BbDropdownMenuItem OnClick="@(() => FilterColumn(field))" data-action="filter-column">
+                            <Icon><LucideIcon Name="filter" Size="16" /></Icon>
+                            <ChildContent>@T("Filter…")</ChildContent>
+                        </BbDropdownMenuItem>
+                        <BbDropdownMenuItem OnClick="@(() => FilterByValueAsync(field))" Disabled="@(CurrentRow() is null)" data-action="filter-by-value">
+                            <Icon><LucideIcon Name="text-search" Size="16" /></Icon>
+                            <ChildContent>@T("Filter by this value")</ChildContent>
+                        </BbDropdownMenuItem>
+                    </BbDropdownMenuContent>
+                </BbDropdownMenu>
+            </div>
+        </div>
+    };
+
+    /// <summary>The selected row whose value "Filter by this value" takes: the single selected one, else the current.</summary>
+    private TableEntity? CurrentRow() => ActionRecord() ?? (_current is not null && _selection.Contains(_current.SystemId) ? _current : null);
+
+    /// <summary>"Filter": opens the filter pane with the column's box focused.</summary>
+    private void FilterColumn(FieldMetadata field)
+    {
+        _reveal = new FilterPane.FieldRequest(field.Key);
+        if (!_filtersOpen) ToggleFilters();
+    }
+
+    /// <summary>"Filter by this value": the column filtered by the selected row's value (empty: <c>''</c>), shown in the pane.</summary>
+    private async Task FilterByValueAsync(FieldMetadata field)
+    {
+        if (CurrentRow() is not { } row) return;
+        var filter = field.GetValue(row) is { } value and not ""
+            ? new ListFilter(field.Key, ListOperator.Equals, value)
+            : ListFilter.Of(field.Key, "''");
+        _filterState.Filtering.SetFilter(field.Key, GridRequests.ToCondition(filter));
+        _reveal = new FilterPane.FieldRequest(field.Key);
+        if (!_filtersOpen) ToggleFilters();
+        await RefreshAsync();
+    }
 
     private void ToggleFilters()
     {
@@ -739,10 +829,6 @@ else
         if (_drill is not null) _card = null;
         // Read-only, or picking a row (a lookup dialog): clicking a row opens nothing.
         if (ReadOnly || Picking) { _card = _opens = _drill = null; _opensKey = null; }
-        // The link goes in the key column if present; otherwise in the first one (also for a drill-down).
-        _opensLink = _drill is not null ? Page.Layout.Columns.Select(c => Page.Field(c.Property)).FirstOrDefault()
-            : _opensKey is null ? null : Page.Layout.Columns.Select(c => Page.Field(c.Property)).FirstOrDefault(f => f == _opensKey)
-            ?? Page.Layout.Columns.Select(c => Page.Field(c.Property)).FirstOrDefault();
         _editableColumns = Page.Layout.Columns.Any(c => IsEditable(Page.Field(c.Property), c));
         _totals = [.. Page.Layout.Columns.Where(c => c.Total is not null)
             .Select(c => (Column: c, Field: Page.Field(c.Property)))
@@ -1016,6 +1102,8 @@ else
     /// </summary>
     private async Task EditCellAsync(TableEntity row, FieldMetadata field)
     {
+        // The cell renders the grid's draft while its row is being edited; the grid edits the row itself.
+        row = _lines.FirstOrDefault(l => l.SystemId == row.SystemId) ?? _shownRows.GetValueOrDefault(row.SystemId) ?? row;
         _current = row;
         if (_grid is null || !await HostSavedAsync()) return;
         if ((_pending.Any(id => id != row.SystemId) || _modified.Any(id => id != row.SystemId)) && !await LeaveLinesAsync(except: row))
@@ -1537,6 +1625,7 @@ else
         _current = selected.FirstOrDefault(e => !_previousSelection.Contains(e.SystemId)) ?? selected.LastOrDefault() ?? _current;
         if (Picking)
             _ = InvokeAsync(() => Marked.InvokeAsync(selected.FirstOrDefault()));
+        Inspection.Changed();
         if (_totals.Count > 0)
             _ = InvokeAsync(async () => { await RefreshSelectionTotalsAsync(); StateHasChanged(); });
     }
@@ -1730,30 +1819,11 @@ else
             Pages.OpenRecord(_card, row);
     }
 
-    /// <summary>
-    /// The last gesture pressed in the grid, before the click reaches the row: a row click does not carry the modifier
-    /// keys (<c>OnRowClick</c> does not provide them), but mousedown does, because it fires earlier and bubbles
-    /// through the same grid.
-    /// </summary>
-    private MouseEventArgs _gesture = new();
-
-    private void RememberGesture(MouseEventArgs e) => _gesture = e;
-
     /// <summary>A lookup's double-click: the clicked row (marked by the first click) is the picked one.</summary>
     private async Task PickAsync()
     {
         if (Picking && _state.Selection.SelectedItems.FirstOrDefault() is { } row)
             await Picked.InvokeAsync(row);
-    }
-
-    /// <summary>
-    /// A plain click in a list with a card opens the row's card. With Shift or Ctrl the click belongs to the selection
-    /// (range or add a row) and opens nothing. Lists without a card keep selecting on click.
-    /// </summary>
-    private async Task RowClickedAsync(TableEntity row)
-    {
-        if (!Opens || _editing || _gesture.ShiftKey || _gesture.CtrlKey || _gesture.MetaKey) return;
-        await OpenRow(row);
     }
 
     /// <summary>Detail: opens the selected line's card (only when exactly one is selected).</summary>

@@ -4,6 +4,7 @@
 // and leaves the created invoice. Screenshots in light and dark.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { openRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -91,7 +92,7 @@ await step('sorting by a calculated column goes to SQL', async () => {
   if (first !== 'R101') throw new Error('first row after sorting by balance desc: ' + first);
 });
 await step('card shows the statistics group read-only', async () => {
-  await page.locator('tbody tr').filter({ hasText: 'R101' }).locator('td').nth(1).click();
+  await openRow(page.locator('tbody tr').filter({ hasText: 'R101' }));
   await layers().first().getByRole('heading', { name: 'R101' }).waitFor();
   // The Statistics group is a FastTab that starts collapsed (Collapsed()): expand it to see its fields.
   await layers().first().locator('[data-group="Statistics"] button[aria-expanded]').first().click();
@@ -117,7 +118,7 @@ await step('a customer with invoices cannot be deleted (foreign key)', async () 
 await step('dark mode', async () => {
   await page.evaluate(() => localStorage.setItem('bb-theme', JSON.stringify({ isDarkMode: true })));
   await page.goto(invoices);
-  await page.locator('tbody tr').filter({ hasText: 'INV-R1' }).locator('td').nth(1).click();
+  await openRow(page.locator('tbody tr').filter({ hasText: 'INV-R1' }));
   await layers().first().getByRole('heading', { name: 'INV-R1' }).waitFor();
   await page.waitForTimeout(600);
   await shot('relations-invoice-dark');

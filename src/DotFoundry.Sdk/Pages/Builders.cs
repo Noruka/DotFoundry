@@ -254,7 +254,10 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
         return column;
     }
 
-    /// <summary>Card opened when clicking a row and when creating a record.</summary>
+    /// <summary>
+    /// Card opened from a row's link (the value in its key column, or in the first visible column when the key is not
+    /// shown) and when creating a record. Clicking elsewhere in the row only selects it.
+    /// </summary>
     public ListBuilder<TEntity> CardPage<TPage>() where TPage : CardPage<TEntity>
     {
         _cardPage = typeof(TPage);
@@ -262,7 +265,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     }
 
     /// <summary>
-    /// Card of another table opened when clicking a row: the step inbox opens the document. <paramref name="key"/> is the
+    /// Card of another table opened from a row's link (in the <paramref name="key"/> column, or in the first visible
+    /// column when that one is not shown): the step inbox opens the document. <paramref name="key"/> is the
     /// field of this table holding the card's key (its single-field primary key or its <c>SystemId</c>). The list does not
     /// offer "New": the new record would belong to the other table. Cannot be combined with <see cref="CardPage{TPage}"/> (<c>DF0111</c>).
     /// </summary>
@@ -276,7 +280,8 @@ public class ListBuilder<TEntity> : PageBuilder<TEntity> where TEntity : TableEn
     private Type? _opensCard;
 
     /// <summary>
-    /// Drill-down: clicking a row opens the <typeparamref name="TPage"/> list filtered by the row's values, with the pairs
+    /// Drill-down: the link in a row's first visible column opens the <typeparamref name="TPage"/> list filtered by the
+    /// row's values, with the pairs
     /// from <see cref="DrillDownBuilder{TTarget, TEntity}.Link{TValue}"/>. Meant for query lists
     /// (<c>ListPage&lt;MyQueryRow&gt;</c>): from a customer's sales to their invoices. Cannot be combined with a card (<c>DF0278</c>).
     /// </summary>

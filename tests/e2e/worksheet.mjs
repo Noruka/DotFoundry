@@ -33,7 +33,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
 const grid = page.locator('[data-list="Northwind.Projects.TimeJournal"]');
 const rows = () => grid.locator('tbody tr');
 const lines = () => Number(psql(`select count(*) from northwind_projects.time_journal_line`));
-const openCell = (scope, title) => scope.getByRole('button', { name: 'Edit ' + title, exact: true }).click();
+const openCell = (scope, title) => scope.locator(`[data-edit-cell="${title}"]`).first().click();
 const typeCell = async (scope, id, text) => {
   const input = scope.locator('#field-' + id);
   await input.waitFor();

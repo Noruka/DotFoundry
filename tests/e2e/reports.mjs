@@ -5,6 +5,7 @@
 // example, "Bill now" on a subscription that is due) the invoice step is skipped.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow, openRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -82,9 +83,9 @@ await step('an invoice card prints its own invoice', async () => {
   await page.goto(base + '/subscription-invoices');
   await page.getByRole('heading', { name: 'Subscription Invoices', exact: true }).waitFor();
   await page.waitForTimeout(800);
-  const firstRow = page.locator('tbody tr').filter({ has: page.getByRole('checkbox') }).first();
+  const firstRow = page.locator('tbody tr').filter({ has: page.locator('[role="checkbox"]') }).first();
   if (await firstRow.count() === 0) { console.log('     (no invoices in the sample data, skipped)'); return; }
-  await firstRow.locator('td').nth(2).click();
+  await openRow(firstRow);
   await page.waitForURL(/subscription-invoices\/.+/);
   await page.getByText('Subscription Invoice', { exact: true }).waitFor();
   await page.waitForTimeout(800);
@@ -101,9 +102,9 @@ await step('an account list opens the pipeline for the selected rows', async () 
   await page.goto(base + '/accounts');
   await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
   await page.waitForTimeout(500);
-  const rows = page.locator('tbody tr').filter({ has: page.getByRole('checkbox') });
-  await rows.nth(0).getByRole('checkbox').click();
-  await rows.nth(1).getByRole('checkbox').click();
+  const rows = page.locator('tbody tr').filter({ has: page.locator('[role="checkbox"]') });
+  await selectRow(rows.nth(0));
+  await selectRow(rows.nth(1), { add: true });
   await page.locator('[data-page-action-menu="Reports"]').click();
   await page.locator('[data-page-report="sales-pipeline"]').click();
   await page.waitForURL(/reports\/sales-pipeline\?records=/);

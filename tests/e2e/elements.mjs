@@ -5,6 +5,7 @@
 // activity and contact Maria Garcia.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const browser = await chromium.launch();
@@ -31,7 +32,7 @@ await step('list: the row below the table asks for a selected row', async () => 
 await step('list: the start panel and the row follow the selected opportunity', async () => {
   const start = page.locator('[data-factbox-area]').first();
   await start.locator('[data-factbox="Northwind.Crm.AccountStatisticsFactBox"]').waitFor();
-  await page.locator('tbody tr').filter({ hasText: 'NW-1010-001' }).getByRole('checkbox').click();
+  await selectRow(page.locator('tbody tr').filter({ hasText: 'NW-1010-001' }));
   const row = page.locator('[data-row="Selected"]');
   await row.locator('[data-part="Northwind.Crm.OpportunityActivitiesPart"]').getByText('Kick-off with the CIO').waitFor();
   await row.getByText('Summary').waitFor();
@@ -64,7 +65,7 @@ await step('card: anchors place Support after General and Tickets before Contact
 await step('card: the contact factbox follows the contact chosen in the part', async () => {
   const box = page.locator('[data-factbox="Northwind.Crm.ContactDetailsFactBox"]');
   await box.getByText('Select a row').waitFor();
-  await page.locator('[data-part="Northwind.Crm.AccountContactsPart"] tbody tr').filter({ hasText: 'Maria Garcia' }).getByRole('checkbox').click();
+  await selectRow(page.locator('[data-part="Northwind.Crm.AccountContactsPart"] tbody tr').filter({ hasText: 'Maria Garcia' }));
   await box.getByText('Maria Garcia').waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/elements-card-light.png`, fullPage: true });
@@ -72,7 +73,7 @@ await step('card: the contact factbox follows the contact chosen in the part', a
 await step('dark mode', async () => {
   await page.evaluate(() => localStorage.setItem('bb-theme', JSON.stringify({ isDarkMode: true })));
   await page.goto(base + '/opportunities');
-  await page.locator('tbody tr').filter({ hasText: 'NW-1010-001' }).getByRole('checkbox').click();
+  await selectRow(page.locator('tbody tr').filter({ hasText: 'NW-1010-001' }));
   await page.locator('[data-row="Selected"]').getByText('Kick-off with the CIO').waitFor();
   await page.waitForTimeout(600);
   await shot('elements-list-dark');

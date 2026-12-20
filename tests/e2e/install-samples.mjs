@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 
 const base = 'https://localhost:7501';
 const root = resolve(import.meta.dirname, '../..');
@@ -56,8 +57,7 @@ for (const [id] of samples) {
     }
     // The list refreshes itself while the package is validated (RefreshWhile).
     await row(id).getByText(/^(Valid|Uninstalled|Failed)$/).waitFor({ timeout: 60000 });
-    const box = row(id).getByRole('checkbox');
-    if ((await box.getAttribute('aria-checked')) !== 'true' && !(await box.isChecked().catch(() => false))) await box.click();
+    await selectRow(row(id));
     await action('Install').click();
     await page.getByText('Extension installed.').waitFor({ timeout: 60000 });
     console.log('ok  ', id);

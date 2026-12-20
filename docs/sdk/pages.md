@@ -15,7 +15,7 @@ public class VehicleList : ListPage<Vehicle>
         list.Column(v => v.Plate);
         list.Column(v => v.Model);
         list.Column(v => v.DailyRate).Format("N2");
-        list.CardPage<VehicleCard>();                  // a click on a row opens its card
+        list.CardPage<VehicleCard>();                  // the key column links to its card
         list.OrderBy(v => v.Plate);
     }
 }
@@ -111,7 +111,7 @@ card, the new row is **not** inserted when the key is complete but when leaving 
 key half filled warns about what is missing; leaving again discards it.
 
 Lists are **read-only** by default; the pencil icon on the right of the bar (only with modify permission
-and some editable column) switches to **inline editing** ("Edit list"), cell by cell: clicking a cell opens it with
+and some editable column) switches to **inline editing** ("Edit list"), cell by cell: the editable cells are drawn outlined (no pencil per cell) and clicking one opens it with
 its field's editor and the focus inside, the value goes through `OnValidate`, and Enter, the accept icon or clicking another cell
 accept it; Escape discards the change. The accepted value stays in the row and **the row is written when leaving
 it**: opening a cell of another row, going back to read-only, reloading, running an action, creating a new

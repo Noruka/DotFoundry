@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { signIn, signOut } from './signin.mjs';
 import { createPermissionSet, createRole, createUser } from './platform.mjs';
 import { psql, platformDb } from './db.mjs';
+import { selectRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const stamp = Date.now().toString(36);
@@ -85,8 +86,8 @@ await step('the filter pane slides open and closed', async () => {
   await shot('actionbar-filters-closing');
 });
 await step('selecting rows keeps a single row and adds the selection tools', async () => {
-  await row('AB01').getByRole('checkbox').click();
-  await row('AB02').getByRole('checkbox').click();
+  await selectRow(row('AB01'));
+  await selectRow(row('AB02'), { add: true });
   await page.getByRole('button', { name: 'Delete 2' }).waitFor();
   await page.getByRole('button', { name: /^Select all \d+$/ }).waitFor();
   await checkBar(bar('Customers actions'), { groups: ['filters', 'new', 'selection', 'promoted', 'menus'] });
@@ -118,8 +119,8 @@ await step('dark mode', async () => {
   await row('AB01').waitFor();
   await page.waitForTimeout(400);
   await shot('actionbar-list-dark');
-  await row('AB01').getByRole('checkbox').click();
-  await row('AB02').getByRole('checkbox').click();
+  await selectRow(row('AB01'));
+  await selectRow(row('AB02'), { add: true });
   await page.getByRole('button', { name: 'Delete 2' }).waitFor();
   await checkBar(bar('Customers actions'), { groups: ['filters', 'new', 'selection', 'promoted', 'menus'] });
   await shot('actionbar-list-selected-dark');

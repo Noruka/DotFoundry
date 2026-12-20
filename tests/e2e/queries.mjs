@@ -28,8 +28,8 @@ for (const dark of [false, true]) {
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
-  // Data rows (those with a checkbox): the "active filters" row is also a body row.
-  const rows = () => page.locator('tbody tr').filter({ has: page.getByRole('checkbox') });
+  // Data rows (those with a checkbox, hidden until several rows are selected): the "active filters" row is also a body row.
+  const rows = () => page.locator('tbody tr').filter({ has: page.locator('[role="checkbox"]') });
   const shot = (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   const step = async (name, fn) => { try { await fn(); console.log('ok  ', mode, name); } catch (e) { failed++; console.log('FAIL', mode, name, e.message.split('\n')[0]); await shot(`fail-${mode}-` + name.replace(/\W+/g, '_')); } };
   await signIn(page, base);

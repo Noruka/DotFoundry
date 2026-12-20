@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
+import { selectRow } from './rows.mjs';
 const base = 'https://localhost:7501';
 const browser = await chromium.launch();
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
@@ -82,18 +83,16 @@ await step('sort by name desc', async () => {
   await shot('06-list-sorted');
 });
 await step('filter contains', async () => {
-  const header = page.getByRole('columnheader', { name: /Name/ });
-  await header.hover();
-  const buttons = header.getByRole('button');
-  console.log('   header buttons:', await buttons.count(), (await buttons.allInnerTexts()).join('|'), (await header.locator('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).join('|'));
-  await header.locator('button[aria-label*="ilter"]').first().click();
-  await page.waitForTimeout(500);
-  await shot('07-filter-popover');
-  const input = page.locator('[data-slot=popover-content] input, [role=dialog] input').first();
-  await input.fill('contoso');
-  await page.getByRole('button', { name: /Apply/ }).click();
-  await page.waitForTimeout(800);
-  await page.getByText('1 rows').first().waitFor();
+  // The column's filter menu opens the filter pane on that column, with its box focused.
+  await page.locator('[data-column-filter="Name"]').click();
+  await page.waitForTimeout(300);
+  await shot('07-filter-menu');
+  await page.locator('[data-action="filter-column"]').click();
+  const input = page.locator('#filter-Name');
+  await input.waitFor();
+  await input.fill('*contoso*'); await input.press('Enter');
+  await page.locator('tbody tr').filter({ hasText: 'Fabrikam' }).waitFor({ state: 'detached' });
+  await page.getByText('1 row', { exact: true }).first().waitFor();
   await shot('08-list-filtered');
 });
 await step('open row', async () => {
@@ -110,7 +109,7 @@ await step('open row', async () => {
 await step('select and delete', async () => {
   await page.getByRole('button', { name: /Clear all/ }).click().catch(() => {});
   await page.getByText('Bruno Díaz').waitFor();
-  await page.locator('tbody tr').filter({ hasText: 'Fabrikam' }).getByRole('checkbox').click();
+  await selectRow(page.locator('tbody tr').filter({ hasText: 'Fabrikam' }));
   await page.getByRole('button', { name: /Delete 1/ }).click();
   await shot('09-delete-confirm');
   await page.locator('[role="dialog"], [role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();

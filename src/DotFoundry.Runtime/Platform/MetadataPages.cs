@@ -308,6 +308,7 @@ public class PermissionInformationList : ListPage<PermissionInformation>
     {
         list.Column(p => p.SetCode).Width(200);
         list.Column(p => p.ObjectKind).Width(120);
+        list.Column(p => p.ObjectCaption);
         list.Column(p => p.ObjectName);
         list.Column(p => p.Indirect).Width(90);
         list.Column(p => p.Read).Width(80);
@@ -324,6 +325,7 @@ public class PermissionInformationPart : ListPartPage<PermissionInformation>
     protected override void Build(ListBuilder<PermissionInformation> list)
     {
         list.Column(p => p.ObjectKind).Width(120);
+        list.Column(p => p.ObjectCaption);
         list.Column(p => p.ObjectName);
         list.Column(p => p.Indirect).Width(90);
         list.Column(p => p.Read).Width(80);

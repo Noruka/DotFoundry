@@ -52,8 +52,8 @@ await step('jobs dashboard opens for an administrator', async () => {
 });
 await step('create a read-only permission set', async () => {
   await createPermissionSet(page, base, `READ-${stamp}`.toUpperCase(), 'Read customers', [
-    { type: 'Table', object: 'acme_customers.customer', permissions: ['Read'] },
-    { type: 'Page', object: 'Acme.Customers.CustomerList', permissions: ['Execute'] },
+    { type: 'Table', object: 'acme_customers.customer', caption: 'Customer', permissions: ['Read'] },
+    { type: 'Page', object: 'Acme.Customers.CustomerList', caption: 'Customers', permissions: ['Execute'] },
   ]);
   await shot('auth-03-permission-set');
 });

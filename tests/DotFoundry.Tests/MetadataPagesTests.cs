@@ -91,8 +91,8 @@ public class MetadataPagesTests(PostgresFixture pg) : IClassFixture<PostgresFixt
 
         // Permissions of a set declared in code.
         var permissions = await Rows<PermissionInformation>();
-        Assert.Contains(permissions, p => p.SetCode == "FLEET" && p.ObjectKind == PermissionObjectKind.Table && p.ObjectName == "acme_customers.customer" && p.Read && !p.Modify);
-        Assert.Contains(permissions, p => p.SetCode == "FLEET" && p.ObjectKind == PermissionObjectKind.Page && p.ObjectName == typeof(CustomerCard).FullName);
+        Assert.Contains(permissions, p => p.SetCode == "FLEET" && p.ObjectKind == PermissionObjectKind.Table && p.ObjectName == "acme_customers.customer" && p.ObjectCaption == "Customer" && p.Read && !p.Modify);
+        Assert.Contains(permissions, p => p.SetCode == "FLEET" && p.ObjectKind == PermissionObjectKind.Page && p.ObjectName == typeof(CustomerCard).FullName && p.ObjectCaption == model.Pages.Single(m => m.ClrType == typeof(CustomerCard)).Caption && p.ObjectCaption.Length > 0);
 
         // Actual count, per company.
         var metadata = session.ServiceProvider.GetRequiredService<MetadataInformationService>();

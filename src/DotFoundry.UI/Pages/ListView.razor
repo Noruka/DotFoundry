@@ -338,7 +338,7 @@ else
        and the table stretches them to fill the card or scrolls horizontally when they do not fit. *@
     <BlazorBlueprint.Components.BbDataGrid @ref="_grid" TData="TableEntity" ItemsProvider="ProvideAsync" State="_state" ItemKey="@(e => e.SystemId)"
                 Reorderable="@(Page.Personalizable && !_editing && !Picking)" Resizable="true" MinColumnWidth="ColumnWidths.Min" OnColumnReorder="ColumnMovedAsync" OnColumnResize="ColumnResizedAsync"
-                SelectionMode="@(Picking ? DataTableSelectionMode.Single : DataTableSelectionMode.Multiple)" SelectedItemsChanged="SelectionChanged"
+                SelectionMode="@(Picking && !PickMany ? DataTableSelectionMode.Single : DataTableSelectionMode.Multiple)" SelectedItemsChanged="SelectionChanged"
                 SelectionBehavior="DataGridSelectionBehavior.Replace" @ondblclick="PickAsync"
                 EditMode="@(_editing ? DataGridEditMode.Cell : DataGridEditMode.None)" EditItemFactory="@(row => row.Clone())" OnRowCommit="CommitCellAsync" OnRowCancel="CancelCell"
                 ShowPagination="@(!Infinite)" PageSizes="ListBuilderDefaults.PageSizes" InitialPageSize="@PageSize"
@@ -371,7 +371,7 @@ else
                                           Visible="@(!personalized.Hidden)" Order="order" Hideable="@(!personalized.Locked)"
                                           Width="@ColumnWidth(personalized)"
                                           CellClass="@(editor ? $"{cellClass} [&>button]:hidden" : cellClass)"
-                                          HeaderTemplate="@(HasFilterPane && !fieldMeta.IsInMemory ? ColumnHeader(fieldMeta, title) : null)"
+                                          HeaderTemplate="@(HasFilterPane && !fieldMeta.IsInMemory ? ColumnHeader(fieldMeta, title, ColumnTip(fieldMeta, column)) : ColumnTip(fieldMeta, column) is { } tip ? ColumnTitle(fieldMeta, title, tip) : null)"
                                           EditTemplate="@(editor ? CellEditor(fieldMeta, column) : null)">
                     <CellTemplate>
                         @* The grid adds an edit button to every cell of a column with an editor; it is hidden by the
@@ -539,8 +539,15 @@ else
     /// saves its own).
     /// </summary>
     [Parameter] public bool Picking { get; set; }
+    /// <summary>
+    /// While <see cref="Picking"/>, several rows can be marked with the selection checkboxes (<see cref="MarkedRows"/>)
+    /// and double-click does not pick: the dialog's OK does.
+    /// </summary>
+    [Parameter] public bool PickMany { get; set; }
     /// <summary>The marked row changed (null: none).</summary>
     [Parameter] public EventCallback<TableEntity?> Marked { get; set; }
+    /// <summary>The marked rows changed, while <see cref="PickMany"/>.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<TableEntity>> MarkedRows { get; set; }
     /// <summary>Double-click on a row: picks it.</summary>
     [Parameter] public EventCallback<TableEntity> Picked { get; set; }
     /// <summary>
@@ -606,11 +613,32 @@ else
     private FilterPane.FieldRequest? _reveal;
 
     /// <summary>A column header: its title and a menu to filter by the column in the filter pane.</summary>
-    private RenderFragment ColumnHeader(FieldMetadata field, string title) => __builder =>
+    /// <summary>
+    /// The column header's tooltip: the page's <c>ToolTip</c>, the table field's <c>[ToolTip]</c> or, as a list has no room
+    /// under its cells, the page's <c>Help</c>.
+    /// </summary>
+    private string? ColumnTip(FieldMetadata field, PageFieldLayout column)
+        => Page.TextOrNull(column.ToolTip) ?? field.ToolTip ?? Page.TextOrNull(column.Help);
+
+    /// <summary>A column title with its tooltip, which shows when the pointer rests on it.</summary>
+    private RenderFragment ColumnTitle(FieldMetadata field, string title, string? tip) => __builder =>
+    {
+        if (tip is null)
+        {
+            <div class="truncate">@title</div>
+            return;
+        }
+        <BbTooltip>
+            <BbTooltipTrigger Class="truncate cursor-help underline decoration-dotted decoration-muted-foreground underline-offset-4" data-tooltip="@field.Key">@title</BbTooltipTrigger>
+            <BbTooltipContent Class="max-w-xs whitespace-normal">@tip</BbTooltipContent>
+        </BbTooltip>
+    };
+
+    private RenderFragment ColumnHeader(FieldMetadata field, string title, string? tip) => __builder =>
     {
         var active = _filterState.Filtering.GetFilter(field.Key) is not null;
         <div class="flex min-w-0 items-center gap-1">
-            <div class="truncate">@title</div>
+            @ColumnTitle(field, title, tip)
             @* The container keeps the click from sorting the column. *@
             <div class="inline-flex" @onclick:stopPropagation="true">
                 <BbDropdownMenu>
@@ -1623,7 +1651,9 @@ else
             _allMatching = false;
         // The newly marked row becomes the current row; if unmarked, the last one still marked.
         _current = selected.FirstOrDefault(e => !_previousSelection.Contains(e.SystemId)) ?? selected.LastOrDefault() ?? _current;
-        if (Picking)
+        if (Picking && PickMany)
+            _ = InvokeAsync(() => MarkedRows.InvokeAsync([.. selected]));
+        else if (Picking)
             _ = InvokeAsync(() => Marked.InvokeAsync(selected.FirstOrDefault()));
         Inspection.Changed();
         if (_totals.Count > 0)
@@ -1822,7 +1852,7 @@ else
     /// <summary>A lookup's double-click: the clicked row (marked by the first click) is the picked one.</summary>
     private async Task PickAsync()
     {
-        if (Picking && _state.Selection.SelectedItems.FirstOrDefault() is { } row)
+        if (Picking && !PickMany && _state.Selection.SelectedItems.FirstOrDefault() is { } row)
             await Picked.InvokeAsync(row);
     }
 

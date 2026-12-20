@@ -41,7 +41,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0025` | `InvalidElementSpan` | A `Span` outside 1 to 12, or on an element that is not inside a row | — |
 | `DF0026` | `InvalidFromPart` | `FromPart` to a part that does not exist, is not a `ListPart` or is the page itself, or with a `Link` against fields that are not from its table | — |
 | `DF0027` | `InvalidElementMove` | A page extension `Move` that does not say where, moves the same element twice, next to or into itself, or a field between a group and the list's columns | — |
-| `DF0028` | `InvalidElementModification` | A page extension `Modify` that sets `ReadOnly`, `Importance`, `Width` or `Help` on something that is not a field or column | — |
+| `DF0028` | `InvalidElementModification` | A page extension `Modify` that sets `ReadOnly`, `Importance`, `Width`, `Help` or `ToolTip` on something that is not a field or column | — |
 | `DF0030` | `RelationAcrossCompanies` | A shared table (`DataPerCompany = false`) relates to the business key of a per-company table; it must go through `SystemId` (does not apply to virtual tables) | — |
 | `DF0040` | `InvalidControl` | The control requested with `Control(...)` does not suit the field type | — |
 | `DF0041` | `InvalidControlOptions` | Inconsistent control options (`Range`, `Mask`, `Style`) | — |
@@ -172,7 +172,9 @@ Each development takes the next free range of ten:
 | `DF0540`–`DF0549` | Free (kept for per-field validation) |
 | `DF0550`–`DF0559` | Instance email and account recovery (2026-12-20): runtime errors, below; `DF0554`–`DF0559` free |
 | `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
-| `DF0570`–`DF0599` | Free |
+| `DF0570`–`DF0579` | Free (kept for in-app notifications) |
+| `DF0580`–`DF0589` | Field help and lookups (2026-12-20): the tooltip analyzer and lookups and modal cards from code; see below |
+| `DF0590`–`DF0599` | Free |
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
 | `DF0610`– | Free: the next development that needs codes |
 
@@ -614,6 +616,20 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0560` | `Collected` | A run that collects errors ended with more than one: nothing was saved; the message says how many and quotes the first one, and the side panel (or the API's `details`) lists them all |
 | `DF0561` | `ActionUnavailable` | An error's button can no longer run: the fix's extension is not installed or was updated since the error, or the page it opens is not installed |
 | `DF0562` | `ActionDidNotFail` | Test kit: `InvokeFailingAsync` ran an action that succeeded |
+
+## Field help and lookups (`DF0580`–`DF0589`)
+
+`DF0580` comes from the analyzer only (`MetadataErrorCodes.MissingToolTip`); `DF0581`–`DF0584` are in `DialogErrors`
+(`DotFoundry.Sdk`), thrown as `PlatformException` by a lookup or a modal card. See
+[Picking rows and opening a card from code](dialogs-triggers.md#picking-rows-and-opening-a-card-from-code).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0580` | `MissingToolTip` | Analyzer only, information: a table field without `[ToolTip]`; it never fails a build | ✓ |
+| `DF0581` | `InvalidDialogPage` | `LookupAsync`, `LookupManyAsync` or `RunModalAsync` with a page that is not installed in the environment or is not over a stored table, or a table without a list | — |
+| `DF0582` | `UnknownLookupField` | A lookup filter names a field the page's table does not have | — |
+| `DF0583` | `UnsavedModalRecord` | `RunModalAsync` with a record that is new or has unsaved changes | — |
+| `DF0584` | `DialogPageDenied` | The user is not allowed to open the page of a lookup or a modal card | — |
 
 ## Adding a code
 

@@ -328,6 +328,9 @@ public sealed record PageFieldLayout(
     FieldStyle? Style = null,
     Func<object, FieldStyle>? StyleSelector = null)
 {
+    /// <summary>The field's tooltip on this page (a translation key), instead of the table's <c>[ToolTip]</c>; null keeps that one.</summary>
+    public string? ToolTip { get; init; }
+
     /// <summary>Whether the field is shown for the row; null means always.</summary>
     public Func<object, bool>? VisibleWhen { get; init; }
 

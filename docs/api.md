@@ -106,7 +106,9 @@ COMPANY="$API/companies(01a28e5c-027a-7466-940e-0a557b235a4c)"
 
 **`$metadata`**: the CSDL (XML) with every entity, its properties and types, the enums with their members and the
 bound actions with their parameters. Tools that speak OData (Power BI, Power Automate, Excel, OData client
-generators) read it directly; when writing a client by hand, read it once to know the property names.
+generators) read it directly; when writing a client by hand, read it once to know the property names. A property whose
+field has a tooltip, and an entity whose page has an about text, carry that text as its description
+(`Org.OData.Core.V1.Description`).
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" "$API/\$metadata"

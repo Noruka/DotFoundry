@@ -175,7 +175,8 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         // User dialogs: with the circuit's surface if there is one, and the rules on this unit of work.
         if (serviceType == typeof(DotFoundry.Dialogs.IUserDialogs))
             return new Dialogs.RuntimeUserDialogs(Db, Host.GetService(typeof(Dialogs.DialogPresenter)) as Dialogs.DialogPresenter,
-                (Host.GetService(typeof(PlatformOptions)) as PlatformOptions)?.DialogTimeout ?? TimeSpan.FromMinutes(10));
+                (Host.GetService(typeof(PlatformOptions)) as PlatformOptions)?.DialogTimeout ?? TimeSpan.FromMinutes(10),
+                canOpen: Host.GetService(typeof(TableService)) is TableService tables ? tables.CanOpen : null);
         if (serviceType == typeof(ExtensionExecution) || serviceType == typeof(IServiceProvider)) return this;
         if (_scope?.ServiceProvider.GetService(serviceType) is { } own) return own;
         // Package code only gets from the host what the SDK exposes: an internal platform service (configuration, users,

@@ -2,7 +2,8 @@
 
 [English](../dialogs-triggers.md) · **Español**
 
-El código de una extensión puede preguntar al usuario a mitad de una acción, y una página puede reaccionar a su ciclo de vida:
+El código de una extensión puede preguntar al usuario a mitad de una acción, hacerle elegir filas de una lista o revisar
+un registro en su ficha, y una página puede reaccionar a su ciclo de vida:
 al abrirse, al crear una fila, al cerrarse y al pulsar el botón «…» de un campo. La página puede guardar estado entre
 llamadas y decidir qué se ve y qué se edita con un método suyo (03/12/2026, puntos 3.2 y 4.4 del repaso del sistema base).
 
@@ -35,6 +36,55 @@ Reglas (las tres lanzan `PlatformException` con el código):
 | `DF0205` | Se pregunta después de escribir en la base de datos dentro de la transacción (un `SaveChangesAsync`, un `INSERT`…): la transacción quedaría abierta, con sus bloqueos, mientras el usuario decide. Pregunta antes de guardar; los cambios en memoria de filas rastreadas no cuentan. Tras un `CommitAsync` se puede volver a preguntar. |
 | `DF0206` | Sin respuesta en `DotFoundry:Dialogs:Timeout` (10 minutos) o con la pestaña cerrada: cuenta como cancelada y la acción se revierte. |
 
+## Elegir filas y abrir una ficha desde código
+
+```csharp
+[PageAction("Copy tasks from…", Icon = Icon.Copy, Area = ActionArea.Process)]
+public async Task CopyTasks(Project project, ActionContext<Project> context)
+{
+    var source = await context.LookupAsync<ProjectList, Project>(new Dictionary<string, string> { [nameof(Project.Code)] = "<>" + project.Code });
+    if (source is null) return;
+    // ... copiar las tareas de source en project
+}
+
+[PageAction("Project details", Icon = Icon.FolderOpen, Area = ActionArea.Related)]
+public async Task ProjectDetails(ProjectTask task, ActionContext<ProjectTask> context)
+{
+    var project = context.Data.Query<Project>().First(p => p.Code == task.ProjectCode);
+    if (await context.RunModalAsync<ProjectCard, Project>(project))
+        context.Message(T("Project {0} saved.", project.Name));
+}
+```
+
+- `LookupAsync<TPage, TEntity>(filtros)` abre la lista `TPage` en un diálogo, con su búsqueda, filtros, orden y
+  paginación, y devuelve la fila que elige el usuario, o null si cancela. `LookupAsync<TEntity>(filtros)` usa la lista de
+  búsqueda de la tabla: `[Table(LookupPage = …)]`, su `DrillDownPage` o su primera lista, la misma que «Elegir de la lista
+  completa».
+- `LookupManyAsync<TPage, TEntity>(filtros)` y `LookupManyAsync<TEntity>(filtros)` dejan marcar varias filas con las
+  casillas; *OK* las devuelve todas y cancelar devuelve una lista vacía.
+- `filtros` asocia la clave de un campo (el nombre de la propiedad) con un filtro en sintaxis de filtros (`"<>P1"`,
+  `"Open|Pending"`, `"No"`). Son fijos: el usuario no los ve ni los quita.
+- Las filas elegidas se vuelven a leer en la unidad de trabajo de quien llama, así que el código puede cambiarlas y los
+  cambios se guardan con la acción.
+- `RunModalAsync<TPage, TEntity>(registro)` abre un registro guardado en la ficha `TPage` dentro de un diálogo y espera:
+  los grupos y campos visibles de la ficha, con su validación, y la clave de solo lectura. *OK* escribe los cambios del
+  usuario y devuelve true; *Cancel* o Escape los descarta y devuelve false. Un registro leído con seguimiento se recarga
+  después, para que el código vea lo que cambió el usuario.
+- El compilador comprueba los tipos de página: `TPage` tiene que ser una lista de `TEntity` (búsquedas) o una ficha de
+  `TEntity` (ficha modal).
+- Están donde están las preguntas: `IUserDialogs`, `ActionContext`, `PageContext` y la clase estática `Dialog`.
+
+También se aplican las reglas de las preguntas (`DF0204`, `DF0205`, `DF0206`): elige y revisa antes de escribir nada. La
+ficha del diálogo guarda en su propia unidad de trabajo, así que la transacción de quien llama no debe tener bloqueado ese
+registro (`LockTable`, `ForUpdate`). Más comprobaciones, todas `PlatformException`:
+
+| Código | Cuándo |
+| --- | --- |
+| `DF0581` | La página no está instalada en el entorno o no es de una tabla almacenada (las tablas virtuales y las consultas no se pueden elegir desde código), o la tabla no tiene lista. |
+| `DF0582` | Un filtro nombra un campo que la tabla de la página no tiene. |
+| `DF0583` | `RunModalAsync` con un registro nuevo o con cambios sin guardar: la ficha enseña lo que hay en la base de datos. |
+| `DF0584` | El usuario no tiene permiso para abrir la página. |
+
 ## Triggers de página
 
 | Interfaz | Cuándo | Lo que escribe |
@@ -49,7 +99,7 @@ lo ve ni lo quita, como el enlace de una subpágina) y `SetDefaultFilter<T>(camp
 no se aplica si la dirección ya trae filtros o la lista vuelve como se dejó. En una ficha los filtros no se usan.
 
 `PageContext` da `Data`, `User`, `Now`, `Today`, `CancellationToken` y las preguntas (`Dialogs`, `ConfirmAsync`,
-`StrMenuAsync`).
+`StrMenuAsync`, `LookupAsync`, `LookupManyAsync`, `RunModalAsync`).
 
 Los triggers valen en listas, subpáginas de lista y fichas. En un FactBox, una página API, un diagrama, un calendario, un
 kanban o un Gantt, o con otra tabla que la de la página, son `DF0200`.
@@ -93,6 +143,11 @@ protected override void Build(CardBuilder<Opportunity> card)
   circuito y cancela lo pendiente al cerrarse. Sin superficie (una petición de la API, un job) no hay usuario.
   `RuntimeUserDialogs` aplica las reglas; `ExtensionExecution.GetService(IUserDialogs)` lo da, y `Dialog` resuelve con la
   ejecución en curso.
+- Una búsqueda es `PickAsync` de la superficie: `BlazorDialogSurface` abre `Pages/LookupDialog.razor` (la lista con
+  `Picking`, y `PickMany` para varias filas) y devuelve el `SystemId` de las filas elegidas; `RuntimeUserDialogs` las lee con
+  `IDataContext.Query<T>()` en el `PlatformDbContext` de quien llama. Una ficha modal es `RunModalAsync`: abre
+  `Pages/ModalCardDialog.razor`, un `CardSession` que deja los cambios pendientes hasta *OK* (`FlushAsync`); después
+  `RuntimeUserDialogs` recarga la copia rastreada de quien llama (`EntityEntry.ReloadAsync`).
 - `DotFoundry.Data/WriteTrackingInterceptor` marca `PlatformDbContext.WroteInTransaction` cuando un comando dentro de una
   transacción empieza por `INSERT`, `UPDATE`, `DELETE`, `MERGE` o `TRUNCATE`, y lo vuelve a false al empezar, confirmar o
   revertir la transacción.
@@ -107,5 +162,8 @@ protected override void Build(CardBuilder<Opportunity> card)
 ## Pruebas
 
 - xunit: `PageTriggersTests` (con el kit de pruebas: `TestSession.Answer(...)` da las respuestas y `Asked` las preguntas;
-  `TestPage.AssistEditAsync` y `LeaveAsync`).
+  `TestPage.AssistEditAsync` y `LeaveAsync`); `FieldHelpAndLookupTests` (búsquedas, fichas modales y sus errores, sobre una
+  extensión de prueba y sobre Northwind Projects).
+- Playwright: `tests/e2e/lookups.mjs` sobre Northwind Projects (*Copy tasks from…* en la ficha de proyecto, *Project
+  details* en la ficha de tarea).
 - Playwright: `tests/e2e/triggers.mjs` sobre Northwind CRM (*My Opportunities*, la ficha de oportunidad).

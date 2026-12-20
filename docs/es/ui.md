@@ -237,6 +237,10 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   durante el circuito (`CardFolds`).
 - `FieldEditor` pinta el control de Blueprint que toca a cada campo (`FieldControl` por tipo o el pedido con
   `.Control(...)`) y valida en cada cambio; `FieldValue` pinta de solo lectura (celdas, FactBoxes, cabeceras de FastTab).
+  Un campo con ayuda emergente (el `.ToolTip(…)` de la página o el `[ToolTip]` de la tabla) tiene el caption subrayado
+  con puntos y envuelto en `BbTooltip` (`data-tooltip` con la clave del campo); en una lista hace lo mismo la cabecera de
+  la columna, y una columna sin ayuda emergente enseña ahí su `.Help(…)`. `[Page(AboutText = …)]` añade un botón de icono
+  *info* junto al título (`PageHeader`, `data-action="about-page"`) cuya ayuda emergente es el texto.
   Catálogo en [components.md](components.md). Las [propiedades de campo](data.md#propiedades-de-campo) de la tabla
   (`[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`) se comprueban al validar y su error sale bajo
   el campo con `BbFieldError`, como el de `OnValidate`; el valor no se acepta y la ficha queda «Not saved».
@@ -285,6 +289,11 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
 - `FieldEditor` recibe `Assist` en los campos con `AssistEdit`: un botón *Outline* de icono (`ellipsis`) a la derecha del
   control, en un `div` flex que, sin él, es `contents`. Lo que el método deja en la fila pasa por el cambio normal del campo.
   Detalle en [dialogs-triggers.md](dialogs-triggers.md).
+- Las búsquedas desde código (`LookupAsync`, `LookupManyAsync`) abren `Pages/LookupDialog.razor`, el mismo diálogo que
+  «Elegir de la lista completa», con los filtros del código fijos; con varias filas la lista conserva sus casillas de
+  selección (`ListView.PickMany`) y *OK* devuelve las filas marcadas. Una ficha modal (`RunModalAsync`) abre
+  `Pages/ModalCardDialog.razor`: los grupos visibles de la ficha como rejillas de `FieldEditor` sobre un `CardSession`, la
+  clave de solo lectura y los cambios pendientes hasta que *OK* los escribe (`data-modal-ok`, `data-modal-cancel`).
 
 ## Barra de acciones
 

@@ -36,7 +36,7 @@ public class AccountApi : ApiPage<Account>
   continue. Without `$orderby` or `$skip`, the read goes in `id` order and the link continues with `$skiptoken=<last id>`
  : reading page 500 costs the same as the first one and no rows are skipped or repeated if others are inserted
   in the meantime. With `$orderby` or `$skip`, the link uses `$skip`. Each client has a limit of requests per minute
-  (`DotFoundry:Api:RequestsPerMinute`, 600): beyond it, 429 with `Retry-After` (`DF0387`). `$metadata` gives the CSDL (namespace `DotFoundry`) and the route root, the service document.
+  (`DotFoundry:Api:RequestsPerMinute`, 600): beyond it, 429 with `Retry-After` (`DF0387`). `$metadata` gives the CSDL (namespace `DotFoundry`), with the fields' `[ToolTip]` and the page's `AboutText` as descriptions, and the route root, the service document.
 - **Writing**: `POST` on the set (or on a row's navigation, `accounts({id})/contacts`, which fills in the links),
   `PATCH` and `DELETE` on `set({id})` with `If-Match` (the `@odata.etag` returned by the read, or `*`): without it, 428;
   if the row changed, 412. Each property is validated as on the card (`OnValidate`, the `OnAfterValidate` subscribers), in

@@ -197,6 +197,17 @@ await card.InvokeAsync("MarkWon");             // the action asks and, with "No"
 Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ```
 
+A lookup (`LookupAsync`, `LookupManyAsync`) takes the row the user picks, a `List` of rows (an array would count as one
+answer per row) or `null` (cancel); the action receives them read again in its own unit of work. A modal card
+(`RunModalAsync`) takes `true` (*OK*) or `false` (*Cancel*); the test kit does not edit the card in between. `Asked`
+records "Select {table}" for a lookup and the page caption for a modal card.
+
+```csharp
+session.Answer(sourceProject);
+var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
+Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
+```
+
 ## What it does not simulate
 
 - Action confirmations (`Confirm`) are taken as accepted.

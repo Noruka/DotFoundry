@@ -485,6 +485,30 @@ public class AnalyzerTests
         Assert.Contains("cue.Icon(Icon.Users).Icon(Icon.Users)", text);
     }
 
+    [Fact]
+    public async Task Suggests_a_tooltip_for_every_field_without_one_as_information()
+    {
+        const string source = """
+            using System.ComponentModel.DataAnnotations;
+            using System.ComponentModel.DataAnnotations.Schema;
+            using DotFoundry.Tables;
+            namespace Acme;
+
+            public class Customer : TableEntity
+            {
+                [Key, MaxLength(20)] public string No { get; set; } = "";
+                [MaxLength(60), ToolTip("The name on invoices.")] public string Name { get; set; } = "";
+                [NotMapped] public string Display => Name;
+                [NotMapped] public string Scratch { get; set; } = "";
+            }
+            """;
+        var diagnostics = await Compile(source).WithAnalyzers([new FieldToolTipAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("DF0580", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Info, diagnostic.Severity);
+        Assert.Contains("'No'", diagnostic.GetMessage());
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
     {
         var compilation = Compile(source).WithAnalyzers([new TableObjectsAnalyzer()]);

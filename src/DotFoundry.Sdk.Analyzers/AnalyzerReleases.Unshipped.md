@@ -30,3 +30,4 @@ DF0193 | DotFoundry | Warning | ForUpdate on an aggregate
 DF0480 | DotFoundry | Error | Unknown icon
 DF0481 | DotFoundry | Warning | Icon written as text
 DF0482 | DotFoundry | Error | Invalid icon file
+DF0580 | DotFoundry | Info | Table field without a tooltip

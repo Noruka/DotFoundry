@@ -59,7 +59,7 @@ The same pages, plus an API reference generated from the code, are published as 
 - **[ui.md](ui.md)**: shell, addresses and navigation, `PageHost`, list, card, action bar, panels,
   Role Center, diagrams, theme and Tailwind build, Blueprint usage rules.
 - **[sdk/](sdk-overview.md)**: one page per SDK feature for extension developers: creating and installing an
-  extension; tables, fields, enums, relations, FlowFields, computed fields, data access, attachments, change log, virtual
+  extension and its breaking changes between versions; tables, fields, enums, relations, FlowFields, computed fields, data access, attachments, change log, virtual
   and metadata tables; pages, lists, parts, dynamic pages, actions, Role Centers, wizards and journals, diagrams and
   planning views, public and embedded pages, icons and personalization; events, errors and protected work, notifications, extending other extensions, API pages,
   services and jobs, external calls, permission sets, Excel and copy company. The [SDK overview](sdk-overview.md) lists

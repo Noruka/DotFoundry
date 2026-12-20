@@ -14,6 +14,8 @@
       href: sdk/create-extension.md
     - name: Install and upgrade
       href: sdk/install-upgrade.md
+    - name: Breaking changes between versions
+      href: sdk/breaking-changes.md
 - name: Data
   items:
     - name: Tables

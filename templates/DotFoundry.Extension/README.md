@@ -88,6 +88,16 @@ Without `DOTFOUNDRY_TEST_PG`, the database tests are skipped (`DF0300`) and the 
 to the kit (sessions with a user and permissions, clock, replaced services, jobs, events and the codes
 `DF0300`–`DF0309`) is in the DotFoundry documentation, "Extension testing".
 
+## Continuous integration
+
+`.github/workflows/check.yml` runs on every push and pull request: it installs the DotFoundry tool, runs
+`dotnet dotfoundry check -c Release` and the tests against a PostgreSQL service. The check compiles the model like the
+platform, checks the APIs the extension uses and compares it with the last version published on nuget.org: removing
+or changing something that other extensions or API clients use fails unless the major version goes up, and a table or
+field that would lose data fails always. Before the first version is published there is nothing to compare; for a private
+feed, add `--source <feed URL>` to the check. The DotFoundry documentation, "Breaking changes between versions", has the
+details.
+
 ## Translations
 
 Texts are written in English, and that English text is the translation key: captions of tables, fields, pages and

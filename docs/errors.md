@@ -174,7 +174,7 @@ Each development takes the next free range of ten:
 | `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
 | `DF0570`–`DF0579` | Notifications (2026-12-20): page notices and user notifications; see below |
 | `DF0580`–`DF0589` | Field help and lookups (2026-12-20): the tooltip analyzer and lookups and modal cards from code; see below |
-| `DF0590`–`DF0599` | Free |
+| `DF0590`–`DF0599` | Breaking changes (2026-12-20): comparing an extension with its previous version; see below; `DF0598`–`DF0599` free |
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
 | `DF0610`– | Free: the next development that needs codes |
 
@@ -252,7 +252,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0342` | `InvalidVersion` | The extension version or the `--dotfoundry-version` one is not `major.minor.patch` (with an optional fourth number) |
 | `DF0343` | `OutputNotEmpty` | The target folder already exists and has something in it |
 | `DF0344` | `TemplateFailed` | The template is not next to the tool, `dotnet` could not be run, or `dotnet new` failed (the message carries its output) |
-| `DF0345` | `InvalidSource` | The package source is neither an http(s) address nor an existing folder |
+| `DF0345` | `InvalidSource` | The package source (`new --source`, `check --source`) is neither an http(s) address nor an existing folder |
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no extension project found (none or several), the build failed, or the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
@@ -642,6 +642,23 @@ Runtime codes in `NotificationErrors` (`DotFoundry.Sdk`), thrown as `PlatformExc
 | `DF0582` | `UnknownLookupField` | A lookup filter names a field the page's table does not have | — |
 | `DF0583` | `UnsavedModalRecord` | `RunModalAsync` with a record that is new or has unsaved changes | — |
 | `DF0584` | `DialogPageDenied` | The user is not allowed to open the page of a lookup or a modal card | — |
+
+## Breaking changes (`DF0590`–`DF0599`)
+
+`CompatibilityErrors` (`src/DotFoundry.Metadata`). `dotnet dotfoundry check` writes them as errors, or as warnings when the
+major version goes up; package validation lists them as `WARN` when it updates an installed version. See
+[Breaking changes between versions](sdk/breaking-changes.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0590` | `DataChange` | A table or stored field of the previous version disappears, changes its type (other than a growing integer), gets shorter, stops accepting no value, becomes required or calculated; the primary key or `DataPerCompany` change; or it goes to `[Obsoleted(Removed)]` without having been `Pending` in the previous version. Always an error |
+| `DF0591` | `EnumValueRemoved` | A value of the extension's own enum disappears without having been `[Obsoleted]`, or changes its ordinal (always an error) |
+| `DF0592` | `EventChanged` | An integration event disappears, or one of its properties disappears or changes its type |
+| `DF0593` | `PageChanged` | A page disappears, or one of its named elements, group fields, columns or actions |
+| `DF0594` | `ApiChanged` | An API page disappears, or one of its properties or actions; a property changes its type or becomes read-only; insert, modify or delete is turned off |
+| `DF0595` | `PublicApiChanged` | A public type or member (protected, if the type can be derived from) disappears or changes its signature |
+| `DF0596` | `VersionTooLow` | There are `DF0591`–`DF0595` changes and the major version does not go up (the minor one before 1.0) |
+| `DF0597` | `BaselineUnavailable` | `check` cannot read the source, download the previous version or compile it with this platform: a warning, or an error with `--baseline` |
 
 ## Adding a code
 

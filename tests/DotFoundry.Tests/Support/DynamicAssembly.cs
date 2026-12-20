@@ -40,7 +40,8 @@ public static class DynamicAssembly
             {{code}}
             """;
         var metadata = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location))
+            // Only the test host's own assemblies: one a test loaded into a load context of its own may come from a folder that is gone.
+            .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location) && AssemblyLoadContext.GetLoadContext(a) == AssemblyLoadContext.Default)
             .Select(a => MetadataReference.CreateFromFile(a.Location))
             .Cast<MetadataReference>()
             .Append(MetadataReference.CreateFromFile(typeof(TableEntity).Assembly.Location))

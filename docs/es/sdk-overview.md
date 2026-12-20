@@ -18,6 +18,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 | --- | --- | --- |
 | Proyecto de extensión | [Crear una extensión](sdk/create-extension.md) | Proyecto, asistente, estructura, dependencias y versiones |
 |  | [Instalar y actualizar](sdk/install-upgrade.md) | Subida, validación, instalación, desinstalación; código de instalación y actualización |
+|  | [Cambios incompatibles entre versiones](sdk/breaking-changes.md) | `check` contra la última versión publicada, qué rompe, versiones, quitar una tabla o un campo |
 | Datos | [Tablas](sdk/tables.md) | `TableEntity`, opciones de `[Table]`, claves, tablas de configuración, series numéricas, autoincremento |
 |  | [Campos y validación](sdk/fields.md) | Tipos de campo, nombres, reglas (`[MaxLength]`, `[NotBlank]`…), `TestField`, campos de usuario |
 |  | [Enumerados extensibles](sdk/enums.md) | `ExtensibleEnum<T>`, valores que añaden otras extensiones, comportamiento por valor |

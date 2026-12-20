@@ -87,6 +87,12 @@ and check another configuration (default `Debug`) and `--no-build` to check the 
 no project, the build failed, or the DLL is not an extension. It is useful in the extension's build process before
 uploading the package.
 
+Then it compares the build with the last version published on nuget.org (or the feed of `--source`, or the package of
+`--baseline`) and fails if something that other extensions or API clients use is gone without a new major version, or if
+a table or field would lose data (`DF0590`–`DF0597`); `--no-baseline` skips it. See
+[Breaking changes between versions](breaking-changes.md). The template's `.github/workflows/check.yml` runs it on every
+push and pull request.
+
 ## Publishing to a sandbox in one step
 
 The project also has a `dotfoundry.json` with the sandbox it is published to

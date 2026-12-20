@@ -173,7 +173,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
 | `DF0570`–`DF0579` | Notificaciones (2026-12-20): avisos de página y notificaciones de usuario; ver abajo |
 | `DF0580`–`DF0589` | Ayuda de campos y búsquedas (2026-12-20): el analizador de ayuda emergente y las búsquedas y fichas modales desde código; ver abajo |
-| `DF0590`–`DF0599` | Libre |
+| `DF0590`–`DF0599` | Cambios incompatibles (2026-12-20): comparar una extensión con su versión anterior; ver abajo; `DF0598`–`DF0599` libres |
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
 | `DF0610`– | Libre: el siguiente desarrollo que necesite códigos |
 
@@ -251,7 +251,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0342` | `InvalidVersion` | La versión de la extensión o la de `--dotfoundry-version` no es `mayor.menor.revisión` (con un cuarto número opcional) |
 | `DF0343` | `OutputNotEmpty` | La carpeta de destino ya existe y tiene algo dentro |
 | `DF0344` | `TemplateFailed` | La plantilla no está junto a la herramienta, no se pudo ejecutar `dotnet` o `dotnet new` falló (el mensaje lleva su salida) |
-| `DF0345` | `InvalidSource` | El origen de paquetes no es una dirección http(s) ni una carpeta que exista |
+| `DF0345` | `InvalidSource` | El origen de paquetes (`new --source`, `check --source`) no es una dirección http(s) ni una carpeta que exista |
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no encuentra el proyecto de la extensión (ninguno o varios), la compilación falla, o el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
@@ -641,6 +641,23 @@ Códigos en tiempo de ejecución en `NotificationErrors` (`DotFoundry.Sdk`), lan
 | `DF0582` | `UnknownLookupField` | Un filtro de búsqueda nombra un campo que la tabla de la página no tiene | — |
 | `DF0583` | `UnsavedModalRecord` | `RunModalAsync` con un registro nuevo o con cambios sin guardar | — |
 | `DF0584` | `DialogPageDenied` | El usuario no tiene permiso para abrir la página de una búsqueda o de una ficha modal | — |
+
+## Cambios incompatibles (`DF0590`–`DF0599`)
+
+`CompatibilityErrors` (`src/DotFoundry.Metadata`). `dotnet dotfoundry check` los escribe como errores, o como avisos cuando
+sube la versión mayor; la validación de paquetes los lista como `WARN` al actualizar una versión instalada. Ver
+[Cambios incompatibles entre versiones](sdk/breaking-changes.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0590` | `DataChange` | Una tabla o un campo almacenado de la versión anterior desaparece, cambia de tipo (salvo un entero que crece), se acorta, deja de admitir ningún valor, pasa a obligatorio o a calculado; cambia la clave primaria o `DataPerCompany`; o pasa a `[Obsoleted(Removed)]` sin haber estado `Pending` en la versión anterior. Siempre es un error |
+| `DF0591` | `EnumValueRemoved` | Un valor de un enumerado propio de la extensión desaparece sin haber estado `[Obsoleted]`, o cambia su ordinal (siempre es un error) |
+| `DF0592` | `EventChanged` | Desaparece un evento de integración, o una de sus propiedades desaparece o cambia de tipo |
+| `DF0593` | `PageChanged` | Desaparece una página, o uno de sus elementos con nombre, campos de grupo, columnas o acciones |
+| `DF0594` | `ApiChanged` | Desaparece una página API, o una de sus propiedades o acciones; una propiedad cambia de tipo o pasa a solo lectura; se desactiva insertar, modificar o borrar |
+| `DF0595` | `PublicApiChanged` | Desaparece o cambia de firma un tipo o miembro público (protegido, si del tipo se puede derivar) |
+| `DF0596` | `VersionTooLow` | Hay cambios `DF0591`–`DF0595` y no sube la versión mayor (la menor antes de la 1.0) |
+| `DF0597` | `BaselineUnavailable` | `check` no puede leer el origen, descargar la versión anterior o compilarla con esta plataforma: un aviso, o un error con `--baseline` |
 
 ## Añadir un código
 

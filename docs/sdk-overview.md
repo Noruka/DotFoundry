@@ -17,6 +17,7 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 | --- | --- | --- |
 | Extension project | [Create an extension](sdk/create-extension.md) | Project, wizard, layout, dependencies and versions |
 |  | [Install and upgrade](sdk/install-upgrade.md) | Upload, validation, install, uninstall; install and upgrade code |
+|  | [Breaking changes between versions](sdk/breaking-changes.md) | `check` against the last published version, what breaks, versions, removing a table or a field |
 | Data | [Tables](sdk/tables.md) | `TableEntity`, `[Table]` options, keys, setup tables, number series, auto-increment |
 |  | [Fields and validation](sdk/fields.md) | Field types, names, rules (`[MaxLength]`, `[NotBlank]`…), `TestField`, user fields |
 |  | [Extensible enums](sdk/enums.md) | `ExtensibleEnum<T>`, values added by other extensions, behavior per value |

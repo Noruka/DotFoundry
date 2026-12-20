@@ -1,0 +1,49 @@
+# On every push and pull request: builds the extension, compiles its model like the platform, checks the APIs it uses
+# and compares it with the last version published on nuget.org (dotnet dotfoundry check: a change that breaks the
+# extensions or clients that use it fails unless the major version goes up), then runs the tests against PostgreSQL.
+# For a private feed, add --source <feed URL> to the check; before the first published version there is nothing to compare.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTFOUNDRY_TEST_PG: Host=localhost;Username=postgres;Password=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the DotFoundry tool
+        run: dotnet tool install --global DotFoundry.Tool --version DOTFOUNDRY_VERSION
+
+      - name: Check against the last published version
+        run: dotnet dotfoundry check Acme.Template.csproj -c Release
+
+      - name: Test
+        if: hashFiles('Acme.Template.Tests/*.csproj') != ''
+        run: dotnet test --project Acme.Template.Tests -c Release

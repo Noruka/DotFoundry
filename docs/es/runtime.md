@@ -382,7 +382,9 @@ En `DotFoundry.Runtime/Extensions`, un catálogo por entorno:
    del entorno). Compila el paquete en un `ExtensionLoadContext` aparte; si es una versión nueva de una extensión de la
    que dependen paquetes instalados, los vuelve a cargar en contextos propios contra ella, para comprobar que siguen
    compilando. Comprueba las versiones (`CheckVersions`, ver [Dependencias y versiones](sdk/create-extension.md#dependencias-y-versiones)),
-   compila los metadatos y pide a `EnvironmentRuntime.PlanSchemaAsync` el plan de esquema que se aplicaría
+   compila los metadatos (un error que viene de una dependiente instalada la nombra), los compara con la versión instalada
+   (`ModelCompatibility`, como avisos; ver [Cambios incompatibles entre versiones](sdk/breaking-changes.md#al-actualizar-una-versión-instalada))
+   y pide a `EnvironmentRuntime.PlanSchemaAsync` el plan de esquema que se aplicaría
    (`SchemaSynchronizer.PlanAsync`, sin ejecutar nada; ver [data.md](data.md#sincronización-del-esquema)). Descarga
    todo y deja el informe (estado `Valid` o `Invalid`; los estados van de `Uploaded` y `Validating` a `Installed`,
    `Failed` o `Uninstalled`).

@@ -768,7 +768,8 @@ dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0
 
 `dotnet dotfoundry check` builds the extension, compiles its model and checks that the code only uses the APIs an
 extension may use, without a database or a host; it exits with code 1 if there is any `DF` error (see
-[Error codes](errors.md)).
+[Error codes](errors.md)). From the second version on, it also compares the extension with the last one published
+([Breaking changes between versions](sdk/breaking-changes.md)); the first time there is nothing to compare and it says so.
 
 In the instance:
 

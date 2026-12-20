@@ -18,7 +18,7 @@ public class CliTests
     {
         var output = new StringWriter();
         var error = new StringWriter();
-        Assert.Equal(0, await DotFoundryCli.RunAsync(["check", typeof(Acme.Customers.Customer).Assembly.Location], TextReader.Null, output, error, interactive: false));
+        Assert.Equal(0, await DotFoundryCli.RunAsync(["check", typeof(Acme.Customers.Customer).Assembly.Location, "--no-baseline"], TextReader.Null, output, error, interactive: false));
         Assert.Contains("Acme.Customers.dll: uses only the APIs an extension may use.", output.ToString());
         Assert.Equal(1, await DotFoundryCli.RunAsync(["check", "missing.dll"], TextReader.Null, output, error, interactive: false));
         Assert.Contains(CliErrors.CheckFailed, error.ToString());
@@ -36,7 +36,7 @@ public class CliTests
         var fixture = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Fixtures", "Acme.Customers"));
         var output = new StringWriter();
         var error = new StringWriter();
-        Assert.Equal(0, await DotFoundryCli.RunAsync(["check", fixture, "-c", configuration, "--no-build"], TextReader.Null, output, error, interactive: false));
+        Assert.Equal(0, await DotFoundryCli.RunAsync(["check", fixture, "-c", configuration, "--no-build", "--no-baseline"], TextReader.Null, output, error, interactive: false));
         Assert.Contains("Acme.Customers.dll: the model compiles without errors", output.ToString());
         Assert.Equal(2, await DotFoundryCli.RunAsync(["check", "--bogus"], TextReader.Null, output, error, interactive: false));
     }

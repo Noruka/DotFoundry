@@ -378,7 +378,9 @@ In `DotFoundry.Runtime/Extensions`, a catalog per environment:
    schema plan). It compiles the package in a separate `ExtensionLoadContext`; if it is a new version of an extension that
    installed packages depend on, it reloads them in their own contexts against it, to check that they still
    compile. It checks the versions (`CheckVersions`, see [Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)),
-   compiles the metadata and asks `EnvironmentRuntime.PlanSchemaAsync` for the schema plan that would be applied
+   compiles the metadata (an error that comes from an installed dependent names it), compares it with the installed
+   version (`ModelCompatibility`, as warnings; see [Breaking changes between versions](sdk/breaking-changes.md#when-an-installed-version-is-updated))
+   and asks `EnvironmentRuntime.PlanSchemaAsync` for the schema plan that would be applied
    (`SchemaSynchronizer.PlanAsync`, without executing anything; see [data.md](data.md#schema-synchronization)). It unloads
    everything and leaves the report (status `Valid` or `Invalid`; statuses go from `Uploaded` and `Validating` to `Installed`,
    `Failed` or `Uninstalled`).

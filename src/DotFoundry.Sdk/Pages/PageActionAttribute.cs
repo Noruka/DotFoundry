@@ -73,8 +73,34 @@ public sealed class PageActionAttribute(string caption) : Attribute
     /// <summary>On an action that takes an <see cref="ActionFile"/>: maximum size in bytes (10 MB by default).</summary>
     public long MaxFileSize { get; init; } = DefaultMaxFileSize;
 
+    /// <summary>
+    /// The action does not allow committing midway: <see cref="Tables.IDataContext.CommitAsync"/> inside it, its subscribers
+    /// or what they call is refused (<c>DF0602</c>), so it is all or nothing.
+    /// </summary>
+    public bool NoCommit { get; init; }
+
+    /// <summary>
+    /// The action collects errors instead of stopping at the first one (<see cref="Tables.IDataContext.CollectErrorsAsync"/>):
+    /// <c>TestField</c>, the field rules and <see cref="Tables.ErrorCollector.Report(Tables.UserError)"/> note their error
+    /// and go on, and when it ends with errors it is rolled back and the UI lists all of them with their actions. The
+    /// actions of a <see cref="WorksheetPage{TEntity}"/> collect by default; set it to <see cref="CollectMode.Off"/> there
+    /// to stop at the first error.
+    /// </summary>
+    public CollectMode CollectErrors { get; init; }
+
     /// <summary>Default maximum size of an action file.</summary>
     public const long DefaultMaxFileSize = 10 * 1024 * 1024;
+}
+
+/// <summary>Whether an action collects errors (<see cref="PageActionAttribute.CollectErrors"/>).</summary>
+public enum CollectMode
+{
+    /// <summary>Worksheet actions collect, the rest stop at the first error.</summary>
+    Default,
+    /// <summary>The action collects errors.</summary>
+    On,
+    /// <summary>The action stops at the first error.</summary>
+    Off,
 }
 
 /// <summary>Areas of the action menu.</summary>

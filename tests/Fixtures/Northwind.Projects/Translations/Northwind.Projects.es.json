@@ -116,5 +116,6 @@
   "{0} line(s) posted, {1:N2} hours.": "{0} línea(s) registrada(s), {1:N2} horas.",
   "{0} still has open tasks.": "{0} todavía tiene tareas abiertas.",
   "{0} task(s) must be finished first.": "Antes hay que terminar {0} tarea(s).",
-  "{0}: {1:N1} h": "{0}: {1:N1} h"
+  "{0}: {1:N1} h": "{0}: {1:N1} h",
+  "Delete line": "Eliminar línea"
 }

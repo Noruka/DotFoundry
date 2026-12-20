@@ -58,6 +58,10 @@ Un informe de verdad (dataset, petición, PDF y Excel) es un `[Report]` y se pon
   del código de la extensión no tumba la página: el aviso dice que algo falló, con un identificador (`DF0381`), y el
   detalle va al registro de la aplicación con ese mismo identificador. Un conflicto de concurrencia es `DF0382` y un error
   de la base que no traduce ninguna regla, `DF0383`.
+- **Todos los errores, todo o nada.** `CollectErrors = CollectMode.On` hace que la acción informe de todos los errores
+  que encuentra en lugar de parar en el primero (las acciones de un diario lo hacen por defecto), y `NoCommit = true`
+  rechaza `CommitAsync` dentro de la acción y de sus suscriptores (`DF0602`). Un error puede decir su registro y su campo
+  y ofrecer botones para arreglarlo. Ver [Errores y trabajo protegido](protected-work-errors.md).
 - **Acciones desde otra clase.** `[ExtendsPage<CustomerList>]` sobre una clase con métodos `[PageAction]` las
   añade a esa página, también desde otra extensión (declarando la dependencia). La
   clase necesita un constructor sin parámetros (`DF0012` si la página no existe).

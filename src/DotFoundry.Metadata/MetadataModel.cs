@@ -202,7 +202,11 @@ public sealed record SubscriberMetadata(
     IReadOnlyList<SubscriberParameter> Parameters,
     Type? PageType = null,
     string? ActionName = null,
-    Events.ActionEvent? ActionEvent = null);
+    Events.ActionEvent? ActionEvent = null)
+{
+    /// <summary>Whether it runs protected (<see cref="Events.EventSubscriberAttribute.Isolated"/>).</summary>
+    public bool Isolated { get; init; }
+}
 
 /// <summary>What each subscriber parameter receives.</summary>
 public enum SubscriberParameter

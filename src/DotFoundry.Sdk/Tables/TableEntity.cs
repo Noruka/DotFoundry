@@ -170,23 +170,25 @@ public abstract class TableEntity
     /// Fails with the standard error ("Name must have a value.") if the field holds its type's default value: a null, empty
     /// or blank text, <c>0</c>, <c>false</c>, the default date or <see cref="Guid.Empty"/>, an enum value with ordinal 0, or
     /// null. Pass the field itself: <c>TestField(Name)</c>; its name is taken from the expression and the message shows its
-    /// caption.
+    /// caption. While errors are being collected (<see cref="IDataContext.CollectErrorsAsync"/>) it notes the error and
+    /// returns instead of throwing.
     /// </summary>
     public void TestField<T>(T value, [CallerArgumentExpression(nameof(value))] string field = "")
     {
         if (IsDefaultValue(value))
-            throw new FieldValidationException(FieldKey(field), Translations.T("{0} must have a value.", FieldCaption(field)));
+            ErrorCollector.Report(new UserError(Translations.T("{0} must have a value.", FieldCaption(field))) { Record = this, Field = FieldKey(field) });
     }
 
     /// <summary>
     /// Fails with the standard error ("Status must be equal to 'Open'. Current value is 'Released'.") if the field does not
-    /// hold <paramref name="expected"/>: <c>TestField(Status, DocumentStatus.Open)</c>. Text is compared exactly.
+    /// hold <paramref name="expected"/>: <c>TestField(Status, DocumentStatus.Open)</c>. Text is compared exactly. While
+    /// errors are being collected it notes the error and returns.
     /// </summary>
     [OverloadResolutionPriority(1)]
     public void TestField<T>(T value, T expected, [CallerArgumentExpression(nameof(value))] string field = "")
     {
         if (!EqualityComparer<T>.Default.Equals(value, expected))
-            throw NotEqual(field, value, expected);
+            ErrorCollector.Report(NotEqual(field, value, expected));
     }
 
     /// <summary>
@@ -196,12 +198,15 @@ public abstract class TableEntity
     public void TestField(string? value, string? expected, [CallerArgumentExpression(nameof(value))] string field = "")
     {
         if (!string.Equals(value ?? string.Empty, expected ?? string.Empty, StringComparison.Ordinal))
-            throw NotEqual(field, value, expected);
+            ErrorCollector.Report(NotEqual(field, value, expected));
     }
 
-    private FieldValidationException NotEqual(string field, object? value, object? expected)
-        => new(FieldKey(field), Translations.T("{0} must be equal to '{1}'. Current value is '{2}'.",
-            FieldCaption(field), Display(expected), Display(value)));
+    private UserError NotEqual(string field, object? value, object? expected)
+        => new(Translations.T("{0} must be equal to '{1}'. Current value is '{2}'.", FieldCaption(field), Display(expected), Display(value)))
+        {
+            Record = this,
+            Field = FieldKey(field),
+        };
 
     private static bool IsDefaultValue(object? value) => value switch
     {

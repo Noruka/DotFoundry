@@ -63,7 +63,7 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
   extensión; tablas, campos, enumerados, relaciones, FlowFields, campos computed, acceso a datos, adjuntos, registro de
   cambios, tablas virtuales y de metadatos; páginas, listas, subpáginas, páginas dinámicas, acciones, Role Centers,
   asistentes y diarios, diagramas y vistas de planificación, páginas públicas e incrustadas, iconos y personalización;
-  eventos, extender otras extensiones, páginas API, servicios y jobs, llamadas externas, conjuntos de permisos, Excel y
+  eventos, errores y trabajo protegido, extender otras extensiones, páginas API, servicios y jobs, llamadas externas, conjuntos de permisos, Excel y
   copiar empresa. La [Visión general del SDK](sdk-overview.md) las enumera todas.
 - **[api.md](api.md)**: guía para consumir páginas API: clientes de la API y tokens, direcciones, `$metadata`, lectura con
   `$filter`/`$select`/`$expand`/paginación, escritura con ETag, inserción profunda, acciones enlazadas, `$batch`, webhooks y errores.

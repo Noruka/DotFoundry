@@ -1,4 +1,6 @@
 {
+  "Show record": "Mostrar registro",
+  "{0} errors were found and nothing was saved. The first one: {1}": "Se han encontrado {0} errores y no se ha guardado nada. El primero: {1}",
   "{0} must have a value.": "{0} debe tener un valor.",
   "{0} must be equal to '{1}'. Current value is '{2}'.": "{0} debe ser igual a '{1}'. El valor actual es '{2}'.",
   "Additional": "Adicional",

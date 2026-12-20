@@ -70,6 +70,14 @@ The `DbContext` instances already created keep theirs.
   `TransientErrors.IsTransient` recognizes them, also wrapped. The API answers them with 503 and `Retry-After`, and the
   job queue runs the job again ([job queue](job-queue.md#attempts-timeout-and-categories)); both only repeat work that
   committed nothing.
+- Protected work (`IDataContext.TryRunAsync`, `DotFoundry.Data/ProtectedWork`): saves what is pending, takes a
+  PostgreSQL savepoint (`df_protected_{depth}`) and a snapshot of the change tracker (current and original values, state
+  and modified properties of every entry, `IsPersisted` of the companion rows, the `ChangeLogBuffer` counts, the
+  after-commit callbacks, `WroteInTransaction`, the `LockTable` tables and `Approved`). If the block fails it rolls back
+  to the savepoint and restores the snapshot. `PlatformDbContext.ProtectedDepth` makes `CommitAsync` refuse inside
+  (`DF0601`). A context without a transaction gets its own, committed at the end. `IProtectedErrors` (`ProtectedErrors`
+  in the runtime, set by `EnvironmentRuntime.CreateContext`) says what is transient and translates unexpected exceptions
+  as `UserErrors` does. Usage guide: [Errors and protected work](sdk/protected-work-errors.md).
 
 It is used by `TableService` (every write), `PageActionRunner`, extension jobs, the lifecycle, `DiagramService`,
 `RoleCenterService`, `CompanyService` and environment provisioning.
@@ -294,6 +302,13 @@ Order of an action (2026-12-03): permission, availability, `ActionEvent.OnBefore
 it fails after a `CommitAsync`, it throws `PartlyCommittedException` and `PageActions` reloads the page in addition to showing the
 error.
 
+`NoCommit` sets `CommitDenied` for the whole run (`DF0602`). When the action collects errors
+(`PageActionMetadata.Collects`: `CollectErrors = On`, or `Default` on a worksheet), that whole sequence runs inside
+`ErrorCollector.CollectAsync` and, if nothing was reported, the pending changes are saved still inside it, so the field
+rules (`EntityHooksInterceptor.ApplyFieldRules`) report every value they reject; the action then fails with
+`CollectedErrorsException`, which `Shared/ErrorsSheet` shows. `ErrorFixRunner` (scoped) runs an `IErrorFix` in its own
+`UnitOfWorkScope` and `ExtensionExecution`, after checking that its extension is still installed (`DF0561`).
+
 `DotFoundry.Runtime/Pages/PageRecordsRunner` computes the page variables: it instantiates the page in an
 `ExtensionExecution` inside a `UnitOfWorkScope` that is never committed, calls `IAfterGetRecords<T>` with the range and
 `IAfterGetRecord<T>` with each row (restoring the initial values first) and stores the value of each `[PageVariable]`
@@ -321,7 +336,10 @@ In `DotFoundry.Runtime/Extensibility`:
   `OnAfterValidate` (`RunValidationAsync`, which restores the value if anything throws); `CodeFieldValidation` is the same path
   for `IDataContext.ValidateAsync`, in the caller's transaction. Before assigning, a field whose relation the framework checks
   (conditional, with `Where` or to a non-unique field) is checked with `RelationChecks.ProblemAsync` (2026-12-03). `RenameAsync` publishes `OnBeforeRename` and
-  `OnAfterRename` for `EntityHooksInterceptor.RenameAsync`.
+  `OnAfterRename` for `EntityHooksInterceptor.RenameAsync`. An `Isolated` subscriber runs inside `TryRunAsync`
+  (`InvokeAsync`) and its failure is logged with `DF0603`; the isolated subscribers of `OnAfterInsert/Modify/Delete` are
+  left out of the normal round and `EntityHooksInterceptor` runs them after the cascade, as one more round
+  (`AfterSaveIsolatedAsync`).
 - **`ExtensionExecution`** (AsyncLocal): all extension code runs inside one, which resolves services from the model's
   `ExtensionServiceProvider` (what is registered in `IExtensionStartup.ConfigureServices`) and forwards the platform's
   ones.

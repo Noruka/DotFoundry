@@ -85,8 +85,11 @@ if (++batch % 500 == 0) await data.CommitAsync(cancellationToken);
 - `CommitAsync` saves what is pending, commits and opens another transaction in the same context: tracked rows stay
   tracked and the locks are released. It works in actions, jobs, integration event subscribers and
   installation steps. It is refused with `PlatformException` inside a save (the `OnInsert`… hooks and table event
-  subscribers; the analyzer warns with `DF0192`), a field validation and the shared transaction of a deep
-  insert or an atomic `$batch` group of the API.
+  subscribers; the analyzer warns with `DF0192`), a field validation, the shared transaction of a deep
+  insert or an atomic `$batch` group of the API, protected work (`TryRunAsync`, `DF0601`) and an action with
+  `NoCommit = true` (`DF0602`).
 - If an action fails after a `CommitAsync`, what was committed stays and only the rest is rolled back; the page is reloaded
   so it does not show stale data. A process that commits in batches must be resumable: a job that fails and is retried
   redoes what it already committed.
+- To let one part fail without failing the rest, instead of committing before it, run it with `data.TryRunAsync(…)`: if it
+  fails, only what it did is undone and its error is returned ([Errors and protected work](protected-work-errors.md#protected-work-tryrunasync)).

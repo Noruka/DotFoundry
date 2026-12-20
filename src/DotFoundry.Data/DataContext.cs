@@ -77,6 +77,8 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
             throw new PlatformException(T("You cannot commit while records are being saved (in OnInsert, OnModify, OnDelete or a table event subscriber)."));
         if (context.ValidatingDepth > 0)
             throw new PlatformException(T("You cannot commit while a field is being validated."));
+        if (context.ProtectedDepth > 0)
+            throw new PlatformException(T("You cannot commit inside protected work (TryRunAsync): it could no longer be undone if it failed.") + $" ({ProtectedExecutionErrors.CommitInProtectedWork})");
         if (context.CommitDenied is { } reason)
             throw new PlatformException(reason);
         var owner = context.TransactionOwner ?? throw new PlatformException(T("There is no transaction to commit here."));
@@ -85,6 +87,9 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         context.LockedTables.Clear();
         context.Committed = true;
     }
+
+    public Task<RunResult> TryRunAsync(Func<Task> work, CancellationToken cancellationToken = default)
+        => ProtectedWork.RunAsync(context, work, cancellationToken);
 
     public async Task ValidateAsync<TEntity, TValue>(TEntity entity, System.Linq.Expressions.Expression<Func<TEntity, TValue>> field, TValue value, CancellationToken cancellationToken = default) where TEntity : TableEntity
     {

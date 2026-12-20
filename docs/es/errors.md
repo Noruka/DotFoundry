@@ -107,6 +107,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` con un `T` que no es `int`, `long`, `decimal`, `double` ni `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](sdk/public-embedded-pages.md#páginas-incrustadas) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` o `[Report<X>(nombre)]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso) | — |
+| `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` en un suscriptor de un evento "antes" (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) o de `OnAfterValidate`, donde lanzar una excepción es la forma de rechazar de un suscriptor; ver [Suscriptores aislados](sdk/events.md#suscriptores-aislados) | — |
 
 ## Tramos
 
@@ -167,9 +168,12 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0510`–`DF0519` | Almacenes de ficheros (2026-12-16): almacenes de extensiones, migraciones y lista blanca de red privada; ver abajo |
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
 | `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
-| `DF0540`–`DF0549` | Libre |
+| `DF0540`–`DF0549` | Libre (reservado para la validación por campo) |
 | `DF0550`–`DF0559` | Correo de la instancia y recuperación de la cuenta (2026-12-20): errores de ejecución, abajo; `DF0554`–`DF0559` libres |
-| `DF0560`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
+| `DF0570`–`DF0599` | Libre |
+| `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
+| `DF0610`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -587,6 +591,28 @@ y [la cola de trabajos](job-queue.md#intentos-tiempo-máximo-y-categorías).
 | `DF0532` | `IdempotencyMismatch` | Una `Idempotency-Key` enviada otra vez con otro método, dirección o cuerpo (422) |
 | `DF0533` | `IdempotencyTooLarge` | Una `Idempotency-Key` repetida cuya primera respuesta pasaba de 1 MB y no se guardó (409): la petición se hizo; el resultado se lee con `GET` |
 | `DF0534` | `IdempotencyInvalid` | Una `Idempotency-Key` vacía, de más de 255 caracteres o que no es ASCII imprimible (400) |
+
+## Ejecución protegida (`DF0600`–`DF0609`)
+
+`DF0600` sale del compilador (catálogo de arriba). Códigos de ejecución (`ProtectedExecutionErrors`, `src/DotFoundry.Data`).
+Ver [Errores y trabajo protegido](sdk/protected-work-errors.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0601` | `CommitInProtectedWork` | `CommitAsync` dentro de un trabajo protegido (`TryRunAsync` o un suscriptor aislado): el bloque ya no se podría deshacer si fallara |
+| `DF0602` | `CommitNotAllowed` | `CommitAsync` dentro de una acción con `NoCommit = true`, de sus suscriptores o de lo que llamen |
+| `DF0603` | `IsolatedSubscriberFailed` | En el log del servidor, como aviso: un suscriptor aislado falló y lo que hizo se deshizo; el guardado o la acción siguió. La entrada dice el suscriptor, su extensión y el error |
+
+## Errores recogidos (`DF0560`–`DF0569`)
+
+`DF0560` y `DF0561` están en `UserErrorCodes` (`DotFoundry.Sdk`), `DF0562` en `DotFoundryTestErrors`
+(`DotFoundry.Testing`). Ver [Errores y trabajo protegido](sdk/protected-work-errors.md#recoger-los-errores-en-lugar-de-parar).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0560` | `Collected` | Una ejecución que recoge errores terminó con más de uno: no se guardó nada; el mensaje dice cuántos son y cita el primero, y el panel lateral (o los `details` de la API) los lista todos |
+| `DF0561` | `ActionUnavailable` | El botón de un error ya no se puede ejecutar: la extensión del arreglo no está instalada o se actualizó desde el error, o la página que abre no está instalada |
+| `DF0562` | `ActionDidNotFail` | Kit de pruebas: `InvokeFailingAsync` ejecutó una acción que funcionó |
 
 ## Añadir un código
 

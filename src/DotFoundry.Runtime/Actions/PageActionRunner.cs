@@ -170,6 +170,9 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         var db = shared ?? own!.Context;
         // Extension code execution: resolves the action's services and whatever event subscribers request.
         await using var execution = Extensibility.ExtensionExecution.Begin(db, services ?? Extensibility.ExtensionExecution.EmptyHost, session?.Current.Services);
+        var commitDenied = db.CommitDenied;
+        if (action.NoCommit)
+            db.CommitDenied ??= T("'{0}' does not allow committing midway: it saves everything or nothing.", action.Caption) + $" ({ProtectedExecutionErrors.CommitNotAllowed})";
         try
         {
             if (fillOptions is not null && options is not null)
@@ -181,6 +184,10 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         {
             var translated = ex as PlatformException ?? UserErrors.Translate(ex, _logger, $"{page.Caption} · {action.Caption}");
             throw new PartlyCommittedException(translated?.Message ?? ex.Message, ex);
+        }
+        finally
+        {
+            db.CommitDenied = commitDenied;
         }
     }
 
@@ -198,11 +205,28 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         var arguments = action.Parameters.Select((p, i) => p switch { ActionParameter.File => file, ActionParameter.Options => options, _ => Argument(p, action.ParameterTypes[i], context, execution, action.TargetType, cancellationToken) }).ToArray();
         // Subscribers from other extensions run before the action: they can reject it by throwing or replace it with Handled.
         var model = db.Metadata;
-        var actionEvent = new Events.PageActionEvent(page.ClrType, action.Name, Events.ActionEvent.OnBefore);
-        if (!await RaiseAsync(model.SubscribersOf(page.ClrType, action.Name, Events.ActionEvent.OnBefore), actionEvent, context, execution, cancellationToken))
-            await InvokeActionAsync(action, instance, arguments, execution);
-        await RaiseAsync(model.SubscribersOf(page.ClrType, action.Name, Events.ActionEvent.OnAfter),
-            new Events.PageActionEvent(page.ClrType, action.Name, Events.ActionEvent.OnAfter) { Handled = actionEvent.Handled }, context, execution, cancellationToken);
+        async Task RunAsync()
+        {
+            var actionEvent = new Events.PageActionEvent(page.ClrType, action.Name, Events.ActionEvent.OnBefore);
+            if (!await RaiseAsync(model.SubscribersOf(page.ClrType, action.Name, Events.ActionEvent.OnBefore), actionEvent, context, execution, cancellationToken))
+                await InvokeActionAsync(action, instance, arguments, execution);
+            await RaiseAsync(model.SubscribersOf(page.ClrType, action.Name, Events.ActionEvent.OnAfter),
+                new Events.PageActionEvent(page.ClrType, action.Name, Events.ActionEvent.OnAfter) { Handled = actionEvent.Handled }, context, execution, cancellationToken);
+        }
+        if (action.Collects(page))
+        {
+            // The changes are written while still collecting, so the field rules report all their errors too; with errors
+            // already noted they are not written (a database error would hide them) and the action is rolled back.
+            await ErrorCollector.CollectAsync(async () =>
+            {
+                await RunAsync();
+                if (ErrorCollector.Count == 0) await db.SaveChangesAsync(cancellationToken);
+            });
+        }
+        else
+        {
+            await RunAsync();
+        }
 
         if (own is not null) await own.CompleteAsync(cancellationToken);
         else await db.SaveChangesAsync(cancellationToken);

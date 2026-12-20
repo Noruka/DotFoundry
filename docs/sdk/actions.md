@@ -58,6 +58,10 @@ A real report (dataset, request page, PDF and Excel) is a `[Report]` and is plac
   from the extension's code does not bring down the page: the notice says something failed, with an identifier (`DF0381`), and the
   detail goes to the application log with that same identifier. A concurrency conflict is `DF0382` and a database
   error that no rule translates, `DF0383`.
+- **All the errors, all or nothing.** `CollectErrors = CollectMode.On` makes the action report every error it finds
+  instead of stopping at the first one (worksheet actions do it by default), and `NoCommit = true` refuses `CommitAsync`
+  inside the action and its subscribers (`DF0602`). An error can name its record and field and offer buttons to fix it.
+  See [Errors and protected work](protected-work-errors.md).
 - **Actions from another class.** `[ExtendsPage<CustomerList>]` on a class with `[PageAction]` methods
   adds them to that page, also from another extension (declaring the dependency). The
   class needs a parameterless constructor (`DF0012` if the page does not exist).

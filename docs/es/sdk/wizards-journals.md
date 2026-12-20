@@ -129,6 +129,9 @@ public class TimeJournal : WorksheetPage<TimeJournalLine>
 - **Acciones**: antes de ejecutar se escriben las líneas en curso. `ActionContext<T>.Batch` es la consulta rastreada de
   todas las líneas del lote abierto (y del usuario, con `PerUser`), haya o no selección, y `BatchKey` el lote; fuera de un
   diario, `Batch` está vacía y `BatchKey` es null. `Selected` sigue siendo la selección.
+- **Errores**: las acciones de un diario recogen los errores por defecto: "Post" comprueba todas las líneas y, si alguna
+  está mal, no se registra nada y el usuario las ve todas en un panel lateral, cada una con su línea, su campo y los
+  botones que ofrece la extensión (`CollectErrors = CollectMode.Off` para en el primero). Ver [Errores y trabajo protegido](protected-work-errors.md#recoger-los-errores-en-lugar-de-parar).
 - **Runtime**: `DotFoundry.Runtime/Pages/WorksheetService` (`BatchesAsync`, `Filters`, `Prepare`, `LastBatchAsync`,
   `RememberAsync`) y `ActionTarget.Batch`/`BatchKey` de `PageActionRunner`; la interfaz es `ListView` en modo diario.
 

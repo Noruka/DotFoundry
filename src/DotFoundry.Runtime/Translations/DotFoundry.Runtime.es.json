@@ -1,4 +1,6 @@
 {
+  "'{0}' can no longer run: its extension is not installed.": "'{0}' ya no se puede ejecutar: su extensión no está instalada.",
+  "'{0}' does not allow committing midway: it saves everything or nothing.": "'{0}' no permite confirmar a mitad: guarda todo o nada.",
   "'{0}' does not exist in {1}.": "'{0}' no existe en {1}.",
   "'{0}' is larger than the maximum of {1} MB.": "'{0}' supera el máximo de {1} MB.",
   "'{0}' is not a time zone. Use an IANA name such as Europe/Madrid.": "'{0}' no es una zona horaria. Usa un nombre IANA como Europe/Madrid.",
@@ -297,6 +299,7 @@
   "Profile Card": "Ficha perfil",
   "Profiles": "Perfiles",
   "Project site": "Sitio del proyecto",
+  "protected work": "un trabajo protegido",
   "Published": "Publicada",
   "Publisher": "Editor",
   "Queue": "Cola",
@@ -419,6 +422,7 @@
   "The package feed it was downloaded from. Empty, it was uploaded by hand.": "La galería de la que se descargó. Vacío, se subió a mano.",
   "The packages of this environment and their validation.": "Los paquetes de este entorno y su validación.",
   "The page {0} cannot be personalized.": "La página {0} no se puede personalizar.",
+  "The protected work was cancelled.": "Se ha cancelado el trabajo protegido.",
   "The record is related to another one that does not exist or that still uses it.": "El registro está relacionado con otro que no existe o que aún lo usa.",
   "The report cannot filter {0} by '{1}'.": "El informe no puede filtrar {0} por «{1}».",
   "The report reads more than {0} rows. Narrow it down with the filters of the request.": "El informe lee más de {0} filas. Acótalo con los filtros de la petición.",

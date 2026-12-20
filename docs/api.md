@@ -578,6 +578,17 @@ Every error except 401 and 429 has the OData shape:
 `code` is stable and meant for your code; `message` is for people; `target`, when present, is the property or parameter
 at fault.
 
+When the operation found several errors before giving up ([Errors and protected work](sdk/protected-work-errors.md#collecting-errors-instead-of-stopping)),
+the response is a 400 `ValidationFailed` whose `message` says how many there are and quotes the first one, and `details`
+lists all of them, each with its `code`, `message` and, for a property, `target`. Nothing was saved:
+
+```json
+{ "error": { "code": "ValidationFailed", "message": "2 errors were found and nothing was saved. The first one: Line 10000 has no project. (DF0560)",
+  "details": [
+    { "code": "ValidationFailed", "message": "Line 10000 has no project.", "target": "ProjectCode" },
+    { "code": "ValidationFailed", "message": "Line 20000 has no hours.", "target": "Hours" } ] } }
+```
+
 | Status | `code` | When | What to do |
 | --- | --- | --- | --- |
 | 400 | `BadRequest` | Unknown property (`'colour' is not a property of account.`), invalid JSON, an unsupported query option or `$filter`, an id that is not a GUID, a duplicate key (`Account 'NW-1000' already exists.`), a business error from the table or the action, an action that asks the user a question (`DF0204`) | Fix the request; the message says what is wrong |

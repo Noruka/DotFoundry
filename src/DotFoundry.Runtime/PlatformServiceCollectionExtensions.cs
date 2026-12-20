@@ -157,6 +157,7 @@ public static class PlatformServiceCollectionExtensions
         // Page actions: the authorizer is the permission system's hook; without it, everything is allowed.
         services.TryAddScoped<IPageActionAuthorizer, AllowAllActions>();
         services.AddScoped<PageActionRunner>();
+        services.AddScoped<ErrorFixRunner>();
         services.AddSingleton<ActionDownloads>();
         services.AddScoped<Api.ApiService>();
         // /health checks the database and the environments; /alive touches nothing.

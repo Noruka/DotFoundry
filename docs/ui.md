@@ -298,6 +298,11 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
 - `Shared/PageActions` renders the page actions: the promoted ones as `BbButton`, the rest in a
   `BbDropdownMenu` per area with submenus per group; it handles confirmation, notifications and errors. The card saves before
   running and is read again afterwards; the list is reloaded.
+- When an action fails with several errors, or with one that offers actions, `PageActions` also opens `Shared/ErrorsSheet`:
+  a `BbSheet` on the right with a `BbItem` per error (the record's table and key and the field's caption, the
+  explanation and the buttons in a `BbButtonGroup`). "Show record" opens the record's card, an "open page" action
+  navigates to the list or card with its filters, and a fix runs with `ErrorFixRunner`; a fix that worked shows a check
+  and reloads the page, and one that failed shows its error under the item ([Errors and protected work](sdk/protected-work-errors.md)).
 - Without permission there is no button: without insert there is no New, without delete there is no Delete, and areas without allowed actions are not rendered.
 
 ## Panes, parts and FactBoxes

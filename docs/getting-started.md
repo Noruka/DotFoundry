@@ -15,30 +15,86 @@ If you prefer to read about the concepts first, start with the [SDK overview](sd
 ## What you need
 
 - The [.NET 10 SDK](https://dotnet.microsoft.com/download).
-- A DotFoundry instance where you can sign in as an administrator (step 1 shows two ways to get one).
+- A DotFoundry instance where you can sign in as a platform administrator, with a sandbox environment. Step 1 sets one
+  up on your machine, with Git and Docker (or a local PostgreSQL 18).
 - A PostgreSQL server for the database tests (optional: without it, those tests are skipped). The instance's own
   PostgreSQL works, or `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
 - An editor with C# support (Visual Studio, Rider or VS Code with the C# Dev Kit).
 
-## 1. Run a DotFoundry instance
+## 1. Run a local development instance
 
-An extension is a NuGet package that you upload to an instance, so you need one to try it. Pick whichever is easier:
+An extension is a NuGet package that is installed in an instance, so you need one to try it. While you develop, the
+simplest is an instance of your own on your machine, built from the source code: `dotnet dotfoundry publish` (step 11)
+installs the extension in one of its **sandbox** environments every time you change it. You set it up once.
 
-- **From the source code**, for development: clone the repository and start the host with Aspire, which also starts
-  PostgreSQL in Docker. Sign in with `admin@dotfoundry.local` / `Admin12345678`.
+### Start the host
 
-  ```bash
-  git clone https://github.com/Noruka/DotFoundry.git
-  cd DotFoundry
-  dotnet run --project src/DotFoundry.Host.AppHost
-  ```
+You need the .NET 10 SDK, Git and, for the PostgreSQL database, Docker (or a PostgreSQL 18 server of your own).
 
-  [Development and testing](development.md#running) explains how to run it without Aspire against a local PostgreSQL.
-- **A self-hosted instance** with Docker Compose, as you would run it in production: follow
-  [Self-hosting](self-hosting.md). The administrator is the one you set in `.env`.
+1. Clone the repository and trust the .NET development certificate. The instance listens on `https://localhost:7501`
+   with that certificate, and both the browser and `dotnet dotfoundry publish` refuse it until it is trusted:
 
-A new instance has one environment (`production`) with one company (`Main`) and no extensions: the home page is the
-administrator's, with technical information about the environment. Press `Ctrl+K` anywhere to search for pages.
+   ```bash
+   git clone https://github.com/Noruka/DotFoundry.git
+   cd DotFoundry
+   dotnet dev-certs https --trust
+   ```
+
+   On Linux, `--trust` is supported on Ubuntu and Fedora, and command-line tools (`dotnet dotfoundry publish` among them)
+   only trust the certificate once `SSL_CERT_DIR` includes the folder it prints with `--verbose`; see
+   [Linux-specific considerations](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#linux-specific-considerations).
+2. Start the instance. Pick one of the two ways:
+   - **With Docker**: Aspire starts PostgreSQL 18 in a container and then the web host. Its dashboard (the link in
+     the console) shows both; the database keeps its data in the `dotfoundry-postgres-data` volume between runs.
+
+     ```bash
+     dotnet run --project src/DotFoundry.Host.AppHost
+     ```
+
+   - **Without Docker**, against a PostgreSQL 18 on `localhost:5432` with user and password `postgres` (the connection
+     string in `src/DotFoundry.Host.Web/appsettings.Development.json`; with other credentials, set
+     `ConnectionStrings__dotfoundry` instead of editing the file). The `dotfoundry` database must exist before the first
+     start, and the host runs from its own folder:
+
+     ```bash
+     createdb -h localhost -U postgres dotfoundry
+     cd src/DotFoundry.Host.Web
+     dotnet run --launch-profile https
+     ```
+
+3. When the console says `Application started`, open `https://localhost:7501` and sign in with
+   `admin@dotfoundry.local` / `Admin12345678`, the development administrator (it only exists with
+   `ASPNETCORE_ENVIRONMENT=Development`). The first start creates the `default` organization with one environment
+   (`production`) and one company (`Main`), and no extensions: the home page is the administrator's, with technical
+   information about the environment. Press `Ctrl+K` anywhere to search for pages.
+
+### Create a sandbox
+
+`dotnet dotfoundry publish` only installs into **sandbox** environments, and the project that step 2 creates points at
+`default/sandbox` on `https://localhost:7501`. Create that sandbox once:
+
+1. Open the Admin center (`https://localhost:7501/admin`) and go to **Environments**, then **New**.
+2. Choose the organization `default` and the type **Sandbox**, and type `sandbox` as the name (the first company is
+   `Main`).
+3. Leave the card with **Back**: the environment is created in the background and its status changes to **Active**
+   after a few seconds. It is at `https://localhost:7501/default/sandbox/`.
+
+With another name or organization, pass `--dev-environment <organization>/<name>` to `dotnet dotfoundry new` in step 2,
+or edit `dotfoundry.json` later (see [Publishing to a sandbox from the editor](developer-publish.md)).
+
+### Stop, update and start over
+
+- **Stop** with `Ctrl+C` and start again with the same command: the data stays. With Aspire, the PostgreSQL container
+  keeps running after the host stops, so the next start is faster.
+- **Update** the instance with `git pull` and start it again: the platform's own database changes are applied on
+  startup.
+- **Start over** with an empty instance: with Aspire, remove the PostgreSQL container it left running (`docker ps` lists
+  it) and the `dotfoundry-postgres-data` volume; without Docker, drop the `dotfoundry` database and every
+  `dotfoundry_env_*` database (one per environment, see [Environments](environments.md)), then create `dotfoundry` again.
+
+More about running the repository (tests, browser walkthroughs) is in [Development and testing](development.md#running).
+The same steps work against a shared instance, for example one set up with Docker Compose as in
+[Self-hosting](self-hosting.md): you need a platform administrator there and a sandbox to publish to.
 
 ## 2. Create the extension project
 
@@ -57,6 +113,7 @@ pages. All the options are in [Create an extension](sdk/create-extension.md). Th
 ```text
 Contoso.Rentals/
   Contoso.Rentals.csproj          references DotFoundry.Sdk; PackageId = the extension id
+  dotfoundry.json                 where dotnet dotfoundry publish installs it: default/sandbox (step 1)
   App.cs                          [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
   Contoso.Rentals.Tests/          xUnit tests with the DotFoundry.Testing kit
   README.md
@@ -462,7 +519,7 @@ In the instance:
 4. Search for **Equipment** with `Ctrl+K`, create a few items, then open **Rentals** and rent one.
 
 While developing, `dotnet dotfoundry publish` does all of this in one step against a sandbox (the project's
-`dotfoundry.json` says which one), and F5 in VS Code does it and attaches the debugger: see
+`dotfoundry.json` says which one: the one from step 1), and F5 in VS Code does it and attaches the debugger: see
 [Publishing to a sandbox from the editor](developer-publish.md).
 
 Only platform administrators can upload, install or uninstall extensions. An instance can also install extensions from

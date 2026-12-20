@@ -7,7 +7,7 @@ using DotFoundry.Runtime.Environments;
 namespace DotFoundry.Runtime.Email;
 
 /// <summary>
-/// Outbox cleanup: every night, in all environments, deletes sent and canceled emails older than
+/// Outbox cleanup: every night, in the control plane (the instance's own emails) and all environments, deletes sent and canceled emails older than
 /// <see cref="EmailSetup.RetentionDays"/> days (90 without setup; 0 deletes none). Their attachments are deleted with them
 /// and the files are collected by the daily storage cleanup. Failed emails are kept.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class EmailRetention(EnvironmentRegistry registry, IServiceScopeFa
     [Hangfire.AutomaticRetry(Attempts = 0)]
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        foreach (var runtime in registry.Environments.Where(e => !e.IsControlPlane))
+        foreach (var runtime in registry.Environments.Where(e => !e.IsControlPlane).Prepend(registry.ControlPlane))
         {
             try
             {

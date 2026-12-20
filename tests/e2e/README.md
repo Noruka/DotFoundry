@@ -231,6 +231,12 @@ console error or 4xx/5xx response.
   account NW-1010 queues it and the outbox sends it in the background (*Sent* in *Email Outbox*); with the server
   rejecting recipients the next one is *Failed* with `DF0247` (`?Status=Failed`); "Retry" on its card sends it; the
   administrator's home has the *Failed emails* cue (leaves the `E2E-SMTP` account disabled and its emails).
+- `instance-email.mjs` (starts a fake SMTP server in-process): the instance's own email. Points the `SYSTEM` account
+  of the control plane at it with psql; the Admin center *Instance Email* card shows it and "Send test email" sends at
+  once; a change to the English *Password reset* template (written on leaving the card) is used by the next reset
+  email; a user created without a password gets a welcome link, chooses a password and signs in; "Forgot your
+  password?" sends a reset link that sets a new password once and then shows `DF0552`. Leaves the account disabled and
+  the templates restored. Screenshots `instance-email-*`.
 - `job-queue.mjs` (with Acme and Fabrikam installed by `install-samples.mjs`): *Job Queue Entries* shows the "Add
   daily mileage" entry the install seeded for Main; `background-jobs` leads to it; on its card the `km` parameter is
   filled in the parameters part (*Edit list*); "Run Once Now" runs it in the background and *Job Queue Log Entries* has

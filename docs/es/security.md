@@ -386,6 +386,28 @@ Con el modo `Local` (03/12/2026, auditoría S-04) la plataforma se trata como de
 
 Con `Oidc` todo esto lo hace el proveedor.
 
+## Contraseñas olvidadas y enlaces de bienvenida
+
+En el modo `Local`, una vez configurado el [correo de la instancia](email.md#correo-de-la-instancia) y con `DotFoundry:PublicUrl`:
+
+- **«¿Has olvidado tu contraseña?»** en la pantalla de inicio de sesión abre `/account/forgot-password`. Sea cual sea la
+  dirección que se escriba, la respuesta es la misma, así que la pantalla no revela quién tiene cuenta. Si la dirección
+  es de un usuario que no está bloqueado, recibe un enlace a `/account/reset-password` que vale **una vez** y durante
+  **30 minutos**. Las peticiones se limitan a 5 por dirección y 20 por dirección IP cada hora (`DF0553`, solo en el
+  registro).
+- **Elegir la contraseña nueva** levanta un bloqueo temporal, confirma la dirección de correo, quita la marca de
+  «tiene que cambiar la contraseña» y cierra todas las sesiones abiertas (cambia el sello de seguridad, que es también lo
+  que hace que el enlace valga una sola vez). Después la persona entra como siempre, con la verificación en dos pasos si
+  la tiene, y recibe un correo de «contraseña cambiada». Un enlace caducado o ya usado lo dice (`DF0552`).
+- **Enlace de bienvenida.** Un usuario creado sin contraseña (*Usuarios*, *Usuarios de la plataforma*, miembros de una
+  organización) recibe un enlace para elegirla, válido **24 horas**. Sin el correo de la instancia el usuario se crea
+  igual; un administrador puede ponerle una contraseña o enviarle el enlace más tarde.
+- **«Enviar enlace para restablecer la contraseña»** en la ficha del usuario (*Usuarios* y *Usuarios de la
+  plataforma*) envía el mismo enlace a petición de un administrador, en lugar de escribir una contraseña temporal.
+
+Las plantillas de estos correos se editan en el centro de administración (*System Email Templates*). Con `Oidc` nada de
+esto aplica: el proveedor gestiona las contraseñas.
+
 ## Personal y correo
 
 Con un proveedor externo, una persona se enlaza la primera vez por su correo verificado. Para el personal de la plataforma

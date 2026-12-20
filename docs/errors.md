@@ -168,7 +168,9 @@ Each development takes the next free range of ten:
 | `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
-| `DF0540`– | Free: the next development that needs codes |
+| `DF0540`–`DF0549` | Free |
+| `DF0550`–`DF0559` | Instance email and account recovery (2026-12-20): runtime errors, below; `DF0554`–`DF0559` free |
+| `DF0560`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -433,6 +435,19 @@ Runtime errors that protect the platform from an extension or a client that gets
 | `DF0392` | `MustChangePassword` | The password was set by an administrator and must be changed before signing in |
 | `DF0393` | `InvalidPublicUrl` | `DotFoundry:PublicUrl` is not an absolute http(s) address: the host does not start |
 | `DF0394` | `ClientRevoked` | An API client's token is no longer valid: the client was deleted or changed (secret regenerated, roles or environments) after it was issued (403) |
+
+## Instance email and account recovery (`DF0550`–`DF0559`)
+
+`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`) and `AccountRecoveryErrors`
+(`src/DotFoundry.Security/Services/AccountRecovery.cs`); see [Instance email](email.md#instance-email) and
+[Forgotten passwords and welcome links](security.md#forgotten-passwords-and-welcome-links).
+
+| Code | Constant | When |
+| --- | --- | --- |
+| `DF0550` | `NotConfigured` | A system email has to be sent (a reset link from a user card, a template test) and the instance has no enabled email account with a valid sender |
+| `DF0551` | `InvalidTemplate` | Saving a system email template with an empty subject or body, or with a placeholder the template does not have |
+| `DF0552` | `LinkInvalid` | A password reset or welcome link that was already used, expired, is incomplete or belongs to a blocked user |
+| `DF0553` | `Throttled` | Too many "Forgot your password?" requests for the same address (5 an hour) or from the same IP address (20 an hour): ignored and logged; the screen answers as always |
 
 ## Instance branding (`DF0400`–`DF0409`)
 

@@ -44,7 +44,7 @@ public class PlatformUserCard : CardPage<PlatformUser>
     {
         card.Group("General", g =>
         {
-            g.Description("The user is created when you leave the card or add a role; until a password is set, they cannot sign in.");
+            g.Description("The user is created when you leave the card or add a role. Without a password, the person gets an email to choose one if the instance email is set up; otherwise they cannot sign in until a password is set.");
             g.Field(u => u.Email).Control(FieldControl.Email).Editable<PlatformUser>(_ => false);
             g.Field(u => u.DisplayName);
             g.Field(u => u.UserCode).Help("How the user appears in records and in %me filters. Empty: one is proposed from the e-mail.");
@@ -59,6 +59,16 @@ public class PlatformUserCard : CardPage<PlatformUser>
         });
         card.Part<PlatformUserRolePart>().Caption("Roles").Link<PlatformUserRole>(r => r.UserId, u => u.SystemId);
     }
+
+    [PageAction("Send password reset link", Icon = Icon.Mail, Visible = nameof(SignsInLocally),
+        Tooltip = "Emails the person a link to choose a new password. It works once and expires in 30 minutes.")]
+    public async Task SendResetLink(PlatformUser user, ActionContext<PlatformUser> context, TableSource<PlatformUser> source, CancellationToken cancellationToken)
+    {
+        await ((PlatformUserSource)source).SendResetLinkAsync(user.SystemId, cancellationToken);
+        context.Message(T("A link to choose a new password is on its way to {0}.", user.Email));
+    }
+
+    public bool SignsInLocally(PlatformUser user) => !user.SignsInExternally;
 }
 
 [Page(DelayedInsert = true), Caption("Roles")]
@@ -389,7 +399,17 @@ public class CenterUserCard : CardPage<CenterUser>
     public Task Unlink(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
         => CenterUserActions.UnlinkAsync(user, context, source, cancellationToken);
 
+    [PageAction("Send password reset link", Icon = Icon.Mail, Visible = nameof(SignsInLocally),
+        Tooltip = "Emails the person a link to choose a new password. It works once and expires in 30 minutes.")]
+    public async Task SendResetLink(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
+    {
+        await ((CenterUserSource)source).SendResetLinkAsync(user.SystemId, cancellationToken);
+        context.Message(T("A link to choose a new password is on its way to {0}.", user.Email));
+    }
+
     public bool IsLinked(CenterUser user) => user.External;
+
+    public bool SignsInLocally(CenterUser user) => !user.SignsInExternally;
 }
 
 [Page(DelayedInsert = true), Caption("Platform roles"), AdminCenterPage]

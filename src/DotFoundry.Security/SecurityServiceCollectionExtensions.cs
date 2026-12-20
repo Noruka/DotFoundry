@@ -88,7 +88,10 @@ public static class SecurityServiceCollectionExtensions
             })
             .AddEntityFrameworkStores<SecurityDbContext>()
             .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<WelcomeTokenProvider>(WelcomeTokenProvider.ProviderName);
+        // Password reset links: short-lived; the welcome link of a new user has its own provider with a longer life.
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = AccountRecovery.ResetLifetime);
         services.ConfigureApplicationCookie(cookie =>
         {
             // Without a web session, sign in through OpenID Connect against our own server (which, without its own
@@ -304,6 +307,11 @@ public static class SecurityServiceCollectionExtensions
         // Temporary passwords, two-step verification and per-address attempt limit.
         services.AddScoped<AccountSecurity>();
         services.AddSingleton<LoginThrottle>();
+        // Forgotten passwords and welcome links, sent through the instance email.
+        services.AddSingleton<RecoveryThrottle>();
+        services.AddScoped<AccountRecovery>();
+        foreach (var template in AccountEmails.Templates())
+            services.AddSingleton(template);
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<PermissionSetService>();
         services.AddScoped<RoleService>();
@@ -348,6 +356,14 @@ public static class SecurityServiceCollectionExtensions
     /// </summary>
     public static IApplicationBuilder UseDotFoundrySecurity(this IApplicationBuilder app)
     {
+        // Development without DotFoundry:PublicUrl: links in system emails use the address requests arrive at.
+        if (app.ApplicationServices.GetService<DotFoundry.Runtime.Email.SystemEmailService>() is { } emails)
+            app.Use((http, next) =>
+            {
+                if (emails.BaseAddress is null && http.Request.Host.HasValue)
+                    emails.Seen(new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/"));
+                return next(http);
+            });
         app.UseAuthentication();
         app.UseAuthorization();
         return app;

@@ -12,6 +12,7 @@
 @inject NavigationManager Navigation
 @inject DotFoundry.Security.PlatformIdentityOptions Identity
 @inject AccountSecurity Accounts
+@inject AccountRecovery Recovery
 @inject LoginThrottle Throttle
 @inject DotFoundry.UI.Services.VisitorAddress Visitor
 
@@ -96,17 +97,23 @@ else
             </div>
         </BbCardContent>
         <BbCardFooter>
-            <BbButton OnClick="SubmitAsync" Disabled="_busy" Class="w-full">
-                @if (_busy)
+            <div class="flex w-full flex-col gap-2">
+                <BbButton OnClick="SubmitAsync" Disabled="_busy" Class="w-full">
+                    @if (_busy)
+                    {
+                        <BbSpinner Size="SpinnerSize.Small" />
+                    }
+                    else
+                    {
+                        <LucideIcon Name="log-in" Size="16" />
+                    }
+                    @(_step == Step.NewPassword ? T("Change password and sign in") : _step == Step.TwoFactor ? T("Verify") : T("Sign in"))
+                </BbButton>
+                @if (_canReset && _step == Step.Credentials)
                 {
-                    <BbSpinner Size="SpinnerSize.Small" />
+                    <BbButton Variant="ButtonVariant.Link" OnClick="ForgotPassword" Class="w-full">@T("Forgot your password?")</BbButton>
                 }
-                else
-                {
-                    <LucideIcon Name="log-in" Size="16" />
-                }
-                @(_step == Step.NewPassword ? T("Change password and sign in") : _step == Step.TwoFactor ? T("Verify") : T("Sign in"))
-            </BbButton>
+            </div>
         </BbCardFooter>
     </BbCard>
 }
@@ -129,6 +136,13 @@ else
         => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?returnUrl={Uri.EscapeDataString(SecurityEndpoints.Local(ReturnUrl))}", forceLoad: true);
 
     private enum Step { Credentials, TwoFactor, NewPassword }
+
+    private bool _canReset;
+
+    protected override async Task OnInitializedAsync() => _canReset = !Identity.ExternalSignIn && await Recovery.IsAvailableAsync();
+
+    private void ForgotPassword()
+        => Navigation.NavigateTo($"{AccountRecovery.ForgotPath}?returnUrl={Uri.EscapeDataString(SecurityEndpoints.Local(ReturnUrl))}");
 
     private string? _email;
     private string? _password;

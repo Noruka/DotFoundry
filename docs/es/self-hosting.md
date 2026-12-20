@@ -163,6 +163,10 @@ saltar varias.
   [deployment.md](deployment.md#variables-de-entorno) e [ui.md](ui.md)). El personal de la plataforma también puede
   cambiarlos, y los colores del tema, en la página *Branding* del Admin center sin volver a desplegar
   ([ui.md](ui.md#marca-desde-el-admin-center)).
+- **Correo para las personas.** Los enlaces para restablecer la contraseña y de bienvenida necesitan la cuenta de correo
+  propia de la instancia: configúrala tras el primer arranque en la página *Instance Email* del Admin center y edita los
+  textos de los correos en *System Email Templates* ([email.md](email.md#correo-de-la-instancia)). Hasta entonces, solo un
+  administrador puede poner contraseñas.
 - **Vender entornos.** Para ejecutar entornos en su propio contenedor y limitar lo que usa cada organización, añade
   `deploy/docker-compose.containers.yml` al comando de compose y activa las cuotas si las necesitas
   ([hosting.md](hosting.md), [quotas.md](quotas.md)). Ambas cosas están desactivadas por defecto.

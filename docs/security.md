@@ -385,6 +385,27 @@ In `Local` mode (2026-12-03, audit S-04) the platform is treated as production e
 
 With `Oidc` the provider does all of this.
 
+## Forgotten passwords and welcome links
+
+In `Local` mode, once the [instance email](email.md#instance-email) is set up and `DotFoundry:PublicUrl` is set:
+
+- **"Forgot your password?"** on the sign-in screen opens `/account/forgot-password`. Whatever address is typed, the
+  answer is the same, so the screen does not tell who has an account. If the address belongs to a user who is not
+  blocked, they get a link to `/account/reset-password` that works **once** and for **30 minutes**. Requests are limited
+  to 5 per address and 20 per IP address an hour (`DF0553`, logged only).
+- **Choosing the new password** lifts a temporary lockout, confirms the email address, clears the "must change password"
+  mark and ends every open session (the security stamp changes, which is also what makes the link single-use). The
+  person then signs in as usual, with two-step verification if they have it, and gets a "password changed" email. An
+  expired or used link says so (`DF0552`).
+- **Welcome link.** A user created without a password (*Users*, *Platform users*, organization members) gets a link to
+  choose one, valid for **24 hours**. Without the instance email the user is still created; an administrator can set a
+  password or send the link later.
+- **"Send password reset link"** on the user card (*Users* and *Platform users*) sends the same link on an
+  administrator's request, instead of typing a temporary password.
+
+The templates of these emails are edited in the Admin center (*System Email Templates*). With `Oidc` none of this
+applies: the provider manages passwords.
+
 ## Staff and email
 
 With an external provider, a person is linked the first time by their verified email. For platform staff

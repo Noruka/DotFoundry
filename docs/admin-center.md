@@ -78,6 +78,9 @@ reject what is outside their scope (`scope.Require(organization)`, `scope.Requir
 | `PlatformFileSettingsCard` (staff only) | `/admin/file-storage` | Runtime |
 | `PlatformFileStoreList` / `PlatformFileStoreCard` with its `PlatformFileStoreSettingPart` (staff only) | `/admin/file-stores` | Runtime |
 | `PlatformPrivateNetworkList` / `PlatformPrivateNetworkCard` (staff only) | `/admin/private-network` | Runtime |
+| `PlatformInstanceEmailCard` (staff only; see [Instance email](email.md#instance-email)) | `/admin/instance-email` | Runtime |
+| `PlatformSystemEmailTemplateList` / `PlatformSystemEmailTemplateCard` (staff only) | `/admin/system-email-templates` | Runtime |
+| `PlatformInstanceEmailOutboxList` / `PlatformInstanceEmailOutboxCard` (staff only) | `/admin/instance-email-outbox` | Runtime |
 | `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (only with quotas on) | `/admin/plans` | Runtime |
 | `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (only with containers or quotas on) | `/admin/environment-tiers` | Runtime |
 

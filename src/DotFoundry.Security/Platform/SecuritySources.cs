@@ -504,20 +504,27 @@ public sealed class PlatformObjectSource(IMetadataModelProvider models, Security
 /// organization's client only gets into that organization's environments. Creating one returns its secret in the row
 /// (only that once).
 /// </summary>
-public sealed class PlatformApiClientSource(ApiClientService clients, RoleService roles, SecurityHere here, EnvironmentRegistry registry) : AdministratorSource<PlatformApiClient>(here)
+public sealed class PlatformApiClientSource(ApiClientService clients, RoleService roles, SecurityHere here, EnvironmentRegistry registry, ICurrentUser me,
+    TimeProvider time) : AdministratorSource<PlatformApiClient>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
     public override async Task<IReadOnlyList<PlatformApiClient>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
-        => [.. (await clients.ListAsync(cancellationToken)).Where(c => Here.Scope.IsStaff || c.Organization is { } o && Here.Scope.Covers(o)).Select(c => new PlatformApiClient
+    {
+        var now = time.GetUtcNow();
+        var credentials = (await clients.AllCredentialsAsync(cancellationToken)).Where(c => c.IsActive(now)).ToLookup(c => c.ApplicationId);
+        return [.. (await clients.ListAsync(cancellationToken)).Where(c => Here.Scope.IsStaff || c.Organization is { } o && Here.Scope.Covers(o)).Select(c => new PlatformApiClient
         {
             SystemId = c.Id, ClientId = c.ClientId, DisplayName = c.DisplayName, Roles = Join(c.Roles), Environments = string.Join(',', c.Environments), CustomerCode = c.Organization,
+            ActiveCredentials = credentials[c.Id].Count(),
+            ExpiringSoon = credentials[c.Id].Any(k => k.ExpiresAt is { } expires && expires - now <= ApiClientService.ExpiryNotice),
         })];
+    }
 
     public override async Task<PlatformApiClient> InsertAsync(PlatformApiClient row, CancellationToken cancellationToken)
     {
         var organization = Here.OwnerForNew(row.CustomerCode);
-        var credentials = await clients.CreateAsync(row.DisplayName, [], Environments(row.Environments, organization), cancellationToken, organization);
+        var credentials = await clients.CreateAsync(row.DisplayName, [], Environments(row.Environments, organization), cancellationToken, organization, ApiClientActions.Who(me));
         var created = await ReloadAsync(credentials.Id, cancellationToken);
         created.Secret = credentials.Secret;
         return created;
@@ -606,6 +613,49 @@ public sealed class PlatformApiClientRoleSource(ApiClientService clients, RoleSe
 
     private async Task<ApiClientSummary> FindAsync(Guid id, CancellationToken cancellationToken)
         => (await clients.ListAsync(cancellationToken)).FirstOrDefault(c => c.Id == id) ?? throw new PlatformException(T("The client no longer exists."));
+}
+
+/// <summary>
+/// The credentials of the API clients the admin center shows to whoever opens it: the name can be changed; "New
+/// credential" on the client and "Revoke" on the row do the rest.
+/// </summary>
+public sealed class PlatformApiClientCredentialSource(ApiClientService clients, SecurityHere here, TimeProvider time) : AdministratorSource<PlatformApiClientCredential>(here)
+{
+    public override TableOperations Operations => TableOperations.Read | TableOperations.Modify;
+
+    public override async Task<IReadOnlyList<PlatformApiClientCredential>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
+    {
+        var visible = (await clients.ListAsync(cancellationToken)).Where(c => Here.Scope.IsStaff || c.Organization is { } o && Here.Scope.Covers(o)).Select(c => c.Id).ToHashSet();
+        if (query.TryGet<Guid>(nameof(PlatformApiClientCredential.ClientId), out var id))
+            visible.IntersectWith([id]);
+        var now = time.GetUtcNow();
+        return [.. (await clients.AllCredentialsAsync(cancellationToken)).Where(c => visible.Contains(c.ApplicationId)).Select(c => Row(c, now))];
+    }
+
+    public override async Task<PlatformApiClientCredential> ModifyAsync(PlatformApiClientCredential row, CancellationToken cancellationToken)
+    {
+        await RequireEditAsync(clients, Here, row.ClientId, cancellationToken);
+        await clients.RenameCredentialAsync(row.ClientId, row.SystemId, row.Name, cancellationToken);
+        return (await ReadAsync(TableSourceQuery.All, cancellationToken)).First(c => c.SystemId == row.SystemId);
+    }
+
+    /// <summary>Only whoever can edit the client changes its credentials.</summary>
+    internal static async Task<ApiClientSummary> RequireEditAsync(ApiClientService clients, SecurityHere here, Guid clientId, CancellationToken cancellationToken)
+    {
+        var client = (await clients.ListAsync(cancellationToken)).FirstOrDefault(c => c.Id == clientId) ?? throw new PlatformException(T("The client no longer exists."));
+        here.RequireEdit(client.Organization);
+        return client;
+    }
+
+    private static PlatformApiClientCredential Row(Model.ApiClientCredential credential, DateTimeOffset now) => new()
+    {
+        SystemId = credential.Id, ClientId = credential.ApplicationId, Name = credential.Name, CreatedAt = credential.CreatedAt, CreatedBy = credential.CreatedBy,
+        ExpiresAt = credential.ExpiresAt, LastUsedAt = credential.LastUsedAt, RevokedAt = credential.RevokedAt,
+        Status = credential.RevokedAt is not null ? ApiCredentialStatus.Revoked
+            : !credential.IsActive(now) ? ApiCredentialStatus.Expired
+            : credential.ExpiresAt is { } expires && expires - now <= ApiClientService.ExpiryNotice ? ApiCredentialStatus.ExpiringSoon
+            : ApiCredentialStatus.Active,
+    };
 }
 
 internal static class ApiClientRoles

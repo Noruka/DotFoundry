@@ -240,6 +240,10 @@ console error or 4xx/5xx response.
 - `passkeys.mjs` (Chromium's virtual WebAuthn authenticator): *My settings* → "My passkeys" → "Add a passkey" creates
   a named passkey that the list shows; after signing out, "Sign in with a passkey" signs in without email or password;
   deleting it from the list makes the authenticator's passkey fail with `DF0554`. Screenshots `passkeys-*`.
+- `api-credentials.mjs`: several credentials per API client. A new client has an *Initial* credential that gets a token;
+  "New credential" asks how long it lasts and shows the new secret once; both secrets get tokens; "Revoke" in the
+  *Credentials* part stops the old secret at once and its token within 30 seconds (403), while the new one keeps
+  working. Screenshots `api-credentials-*`.
 - `job-queue.mjs` (with Acme and Fabrikam installed by `install-samples.mjs`): *Job Queue Entries* shows the "Add
   daily mileage" entry the install seeded for Main; `background-jobs` leads to it; on its card the `km` parameter is
   filled in the parameters part (*Edit list*); "Run Once Now" runs it in the background and *Job Queue Log Entries* has

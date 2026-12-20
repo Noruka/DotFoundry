@@ -18,8 +18,9 @@ La API es solo para **clientes máquina a máquina** (OAuth 2.0 `client_credenti
 persona no puede llamarla.
 
 1. En el centro de administración (`/admin`), abre **API clients** y crea uno escribiendo su nombre en la ficha nueva.
-   La ficha muestra el `client_id` y el **secreto una sola vez**: cópialos ahora. *New secret* genera otro e invalida el
-   anterior.
+   La ficha muestra el `client_id` y el **secreto una sola vez**: cópialos ahora. *New credential* añade otro secreto
+   con su propia caducidad; revoca el antiguo cuando hayas desplegado el nuevo
+   ([credenciales y rotación](security.md#credenciales-y-rotación)). El primer secreto dura un año.
 2. Dale **roles** en la parte de la ficha. Un rol es un grupo de conjuntos de permisos ([seguridad](security.md)); el
    cliente necesita:
    - **Ejecutar** cada página API que llama (y las páginas de las partes que expande con `$expand` o en las que escribe);
@@ -45,8 +46,8 @@ La respuesta es `{"access_token": "…", "token_type": "Bearer", "expires_in": 6
 reutilízalo hasta entonces y pide otro cuando caduque (un 401 significa que ha caducado o que falta). Cada petición lo
 lleva en `Authorization: Bearer <token>`.
 
-Un token deja de valer en menos de 30 segundos si se borra el cliente, se regenera su secreto o cambian sus roles o
-entornos (403, `DF0394`): pide otro con el secreto actual.
+Un token deja de valer en menos de 30 segundos si se borra el cliente o cambian sus roles o entornos (403, `DF0394`),
+o si se revoca o caduca la credencial con cuyo secreto se obtuvo (403, `DF0556`): pide otro con un secreto vigente.
 
 ## 3. Encontrar la dirección
 
@@ -591,7 +592,7 @@ el parámetro culpable.
 | 400 | `BatchTooLarge` | Un `$batch` con más de 100 operaciones | Divídelo |
 | 401 | (sin cuerpo) | Sin token, o caducado; la respuesta lleva `WWW-Authenticate: Bearer` | Pide un token nuevo |
 | 403 | `Forbidden` | Los roles del cliente no pueden ejecutar la página API, la operación sobre la tabla o la acción; el entorno no es de los del cliente; el cliente es de otra organización (`DF0357`) | Da al cliente un rol con los conjuntos de permisos adecuados, o permítele el entorno |
-| 403 | (sin cuerpo) | El token se emitió antes de que se borrara o cambiara el cliente (`DF0394`, en el log del servidor) | Pide un token nuevo con el secreto actual |
+| 403 | (sin cuerpo) | El token se emitió antes de que se borrara o cambiara el cliente (`DF0394`), o su credencial se revocó o caducó (`DF0556`), en el log del servidor | Pide un token nuevo con un secreto vigente |
 | 404 | `NotFound` | No existe el entorno, la API, la empresa, el conjunto, la fila o la acción (o la suscripción es de otro cliente) | Comprueba la dirección con el documento de servicio y `$metadata` |
 | 405 | `MethodNotAllowed` | El conjunto no permite insertar, cambiar o borrar; un método que no es `POST` sobre una acción; `PUT` u otro método que la API no usa (este sin cuerpo) | Usa las operaciones que permite la página API |
 | 412 | `PreconditionFailed` | El ETag de `If-Match` es antiguo: alguien cambió la fila después de que la leyeras | Vuelve a leer la fila y reintenta con su ETag nuevo |

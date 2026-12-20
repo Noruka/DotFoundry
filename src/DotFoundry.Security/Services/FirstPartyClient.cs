@@ -3,11 +3,14 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OpenIddict.Abstractions;
 using OpenIddict.Core;
+using DotFoundry.Security.Model;
 
 namespace DotFoundry.Security.Services;
 
@@ -40,19 +43,25 @@ public static class FirstPartyClient
 }
 
 /// <summary>
-/// The OpenIddict application manager with one exception: for the web app (<see cref="FirstPartyClient"/>) the valid
+/// The OpenIddict application manager with two changes. For the web app (<see cref="FirstPartyClient"/>) the valid
 /// redirect URI is <c>/signin-oidc</c> (and <c>/signout-callback-oidc</c> on sign-out) on the same site that receives
-/// the request, instead of a fixed list of domains. An attacker cannot use it to send a code to another site: the
-/// browser only reaches this site by its own name. Other clients work as usual: their registered list.
+/// the request, instead of a fixed list of domains: an attacker cannot use it to send a code to another site, because
+/// the browser only reaches this site by its own name. For M2M clients the secret is checked against the client's active
+/// credentials (<see cref="ApiClientCredential"/>) instead of the application's single secret; the one that matched is
+/// recorded in <see cref="ApiClientCredentialMatch"/> so the token carries it.
 /// </summary>
 public sealed class DotFoundryApplicationManager<TApplication>(
     IOpenIddictApplicationCache<TApplication> cache,
     ILogger<OpenIddictApplicationManager<TApplication>> logger,
     IOptionsMonitor<OpenIddictCoreOptions> options,
     IOpenIddictApplicationStore<TApplication> store,
-    IHttpContextAccessor http) : OpenIddictApplicationManager<TApplication>(cache, logger, options, store)
+    IHttpContextAccessor http,
+    IServiceProvider services) : OpenIddictApplicationManager<TApplication>(cache, logger, options, store), IClientSecretHasher
     where TApplication : class
 {
+    private static readonly TimeSpan LastUsedPrecision = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan InactiveLogWindow = TimeSpan.FromDays(30);
+
     public override async ValueTask<bool> ValidateRedirectUriAsync(TApplication application, string uri, CancellationToken cancellationToken = default)
         => await IsFirstPartyAsync(application, cancellationToken)
             ? FirstPartyClient.IsLocal(http.HttpContext, uri, FirstPartyClient.CallbackPath)
@@ -63,8 +72,53 @@ public sealed class DotFoundryApplicationManager<TApplication>(
             ? FirstPartyClient.IsLocal(http.HttpContext, uri, FirstPartyClient.SignedOutCallbackPath)
             : await base.ValidatePostLogoutRedirectUriAsync(application, uri, cancellationToken);
 
+    public override async ValueTask<bool> ValidateClientSecretAsync(TApplication application, string secret, CancellationToken cancellationToken = default)
+    {
+        var db = services.GetService<SecurityDbContext>();
+        if (db is null || await IsFirstPartyAsync(application, cancellationToken) || !Guid.TryParse(await GetIdAsync(application, cancellationToken), out var id))
+            return await base.ValidateClientSecretAsync(application, secret, cancellationToken);
+        if (string.IsNullOrEmpty(secret)) return false;
+        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        // Active ones first; recently revoked or expired ones are only tried to log why a known secret was rejected.
+        var recent = now - InactiveLogWindow;
+        var credentials = (await db.ApiClientCredentials.AsNoTracking()
+                .Where(c => c.ApplicationId == id && (c.RevokedAt == null || c.RevokedAt > recent) && (c.ExpiresAt == null || c.ExpiresAt > recent))
+                .ToListAsync(cancellationToken))
+            .OrderByDescending(c => c.IsActive(now)).ThenByDescending(c => c.CreatedAt).ToList();
+        foreach (var credential in credentials)
+        {
+            if (!await ValidateClientSecretAsync(secret, credential.SecretHash, cancellationToken)) continue;
+            if (!credential.IsActive(now))
+            {
+                Logger.LogWarning("{Code}: API client {Client} used its credential {Credential}, which is {State}.", ApiCredentialErrors.Inactive, id, credential.Name,
+                    credential.RevokedAt is null ? "expired" : "revoked");
+                return false;
+            }
+            if (services.GetService<ApiClientCredentialMatch>() is { } match)
+                match.CredentialId = credential.Id;
+            if (credential.LastUsedAt is not { } used || now - used > LastUsedPrecision)
+                await db.ApiClientCredentials.Where(c => c.Id == credential.Id).ExecuteUpdateAsync(c => c.SetProperty(x => x.LastUsedAt, now), cancellationToken);
+            return true;
+        }
+        return false;
+    }
+
+    public ValueTask<string> HashAsync(string secret, CancellationToken cancellationToken = default) => ObfuscateClientSecretAsync(secret, cancellationToken);
+
     private async ValueTask<bool> IsFirstPartyAsync(TApplication application, CancellationToken cancellationToken)
         => await GetClientIdAsync(application, cancellationToken) == FirstPartyClient.ClientId;
+}
+
+/// <summary>Hashes a client secret the way OpenIddict stores its own.</summary>
+public interface IClientSecretHasher
+{
+    ValueTask<string> HashAsync(string secret, CancellationToken cancellationToken = default);
+}
+
+/// <summary>The credential whose secret authenticated the client in this request.</summary>
+public sealed class ApiClientCredentialMatch
+{
+    public Guid? CredentialId { get; set; }
 }
 
 /// <summary>

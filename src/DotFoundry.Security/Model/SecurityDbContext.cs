@@ -133,6 +133,37 @@ public class ClientRole
 }
 
 /// <summary>
+/// One secret of an M2M client. A client has several so a secret can be rotated without downtime: create a new one,
+/// deploy it, revoke the old one. Only the hash is stored, with the same algorithm OpenIddict uses for its own secret.
+/// </summary>
+public class ApiClientCredential
+{
+    public Guid Id { get; set; }
+
+    /// <summary>Application id in OpenIddict.</summary>
+    public Guid ApplicationId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+    public string SecretHash { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Email of whoever created it; null for the credential migrated from the client's original secret.</summary>
+    public string? CreatedBy { get; set; }
+
+    /// <summary>Null: it does not expire (only the credential migrated from the original secret).</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    public DateTimeOffset? LastUsedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public string? RevokedBy { get; set; }
+
+    /// <summary>When the expiry notice was sent, so it is sent once.</summary>
+    public DateTimeOffset? ExpiryNoticeSentAt { get; set; }
+
+    public bool IsActive(DateTimeOffset now) => RevokedAt is null && (ExpiresAt is not { } expires || expires > now);
+}
+
+/// <summary>
 /// A role assigned to a user in an organization or in one of its environments. Platform roles (Administrator,
 /// Technician) stay in Identity's <c>user_role</c> table and apply everywhere; these only apply where they are
 /// assigned, so an owner grants permissions to their people without granting them in other organizations.
@@ -172,6 +203,7 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
     public DbSet<PermissionSetEntry> PermissionSetEntries => Set<PermissionSetEntry>();
     public DbSet<RolePermissionSet> RolePermissionSets => Set<RolePermissionSet>();
     public DbSet<ClientRole> ClientRoles => Set<ClientRole>();
+    public DbSet<ApiClientCredential> ApiClientCredentials => Set<ApiClientCredential>();
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
     public DbSet<OwnerDefaultGrant> OwnerDefaultGrants => Set<OwnerDefaultGrant>();
 
@@ -259,6 +291,17 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
             link.ToTable("client_role");
             link.HasKey(l => new { l.ApplicationId, l.RoleId });
             link.HasOne(l => l.Role).WithMany().HasForeignKey(l => l.RoleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ApiClientCredential>(credential =>
+        {
+            credential.ToTable("api_client_credential");
+            credential.Property(c => c.Name).HasMaxLength(100);
+            credential.Property(c => c.SecretHash).HasMaxLength(400);
+            credential.Property(c => c.CreatedBy).HasMaxLength(256);
+            credential.Property(c => c.RevokedBy).HasMaxLength(256);
+            credential.HasIndex(c => c.ApplicationId);
+            credential.HasOne<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication<Guid>>().WithMany()
+                .HasForeignKey(c => c.ApplicationId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

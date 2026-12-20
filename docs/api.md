@@ -18,8 +18,9 @@ The API is only for **machine-to-machine clients** (OAuth 2.0 `client_credential
 call it.
 
 1. In the Admin center (`/admin`), open **API clients** and create one by typing its name on the new card. The card
-   shows the `client_id` and the **secret only once**: copy both now. *New secret* generates another one and invalidates
-   the previous one.
+   shows the `client_id` and the **secret only once**: copy both now. *New credential* adds another secret with its own
+   expiry; revoke the old one once the new one is deployed ([credentials and rotation](security.md#credentials-and-rotation)).
+   The first secret lasts a year.
 2. Give it **roles** in the card's part. A role is a set of permission sets ([security](security.md)); the client
    needs:
    - **Execute** on each API page it calls (and on the pages of the parts it `$expand`s or writes to);
@@ -45,8 +46,9 @@ The response is `{"access_token": "…", "token_type": "Bearer", "expires_in": 6
 reuse it until then and request a new one when it expires (a 401 means it expired or is missing). Every request
 carries it in `Authorization: Bearer <token>`.
 
-A token stops working within 30 seconds if the client is deleted, its secret is regenerated or its roles or
-environments change (403, `DF0394`): request a new one with the current secret.
+A token stops working within 30 seconds if the client is deleted or its roles or environments change (403, `DF0394`),
+or if the credential whose secret got it is revoked or expires (403, `DF0556`): request a new one with a current
+secret.
 
 ## 3. Find the address
 
@@ -585,7 +587,7 @@ at fault.
 | 400 | `BatchTooLarge` | A `$batch` with more than 100 operations | Split it |
 | 401 | (no body) | No token, or it expired; the response carries `WWW-Authenticate: Bearer` | Get a new token |
 | 403 | `Forbidden` | The client's roles cannot run the API page, the table operation or the action; the environment is not among the client's; the client belongs to another organization (`DF0357`) | Give the client a role with the right permission sets, or allow it the environment |
-| 403 | (no body) | The token was issued before the client was deleted or changed (`DF0394`, in the server log) | Get a new token with the current secret |
+| 403 | (no body) | The token was issued before the client was deleted or changed (`DF0394`), or its credential was revoked or expired (`DF0556`), in the server log | Get a new token with a current secret |
 | 404 | `NotFound` | The environment, API, company, set, row or action does not exist (or the subscription belongs to another client) | Check the address against the service document and `$metadata` |
 | 405 | `MethodNotAllowed` | The set does not allow inserting, changing or deleting; a method other than `POST` on an action; `PUT` or another method the API does not use (this one with no body) | Use the operations the API page allows |
 | 412 | `PreconditionFailed` | The `If-Match` ETag is old: someone changed the row after you read it | Read the row again and retry with its new ETag |

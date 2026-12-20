@@ -3,15 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Hangfire;
 using Microsoft.Extensions.Options;
 using DotFoundry.Security.Model;
 
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// At startup: applies the security schema migrations, ensures the SUPER set and the Administrator role, and creates
+/// At startup: applies the security schema migrations, ensures the SUPER set and the Administrator role, creates
 /// the first administrator if the environment variables provide one (<c>DOTFOUNDRY_ADMIN_EMAIL</c>,
-/// <c>DOTFOUNDRY_ADMIN_PASSWORD</c>, <c>DOTFOUNDRY_ADMIN_NAME</c>) and no user with that email exists yet.
+/// <c>DOTFOUNDRY_ADMIN_PASSWORD</c>, <c>DOTFOUNDRY_ADMIN_NAME</c>) and no user with that email exists yet, and schedules
+/// the daily API credential expiry notices.
 /// </summary>
 public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<SecurityOptions> options, ILogger<SecurityBootstrap> logger) : IHostedService
 {
@@ -24,6 +26,8 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         var db = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
         await db.Database.MigrateAsync(cancellationToken);
         await SeedAsync(scope.ServiceProvider, options.Value.Admin, logger, cancellationToken);
+        scope.ServiceProvider.GetService<IRecurringJobManager>()?.AddOrUpdate<ApiCredentialExpiryNotices>(ApiCredentialExpiryNotices.RecurringJobId, "default",
+            notices => notices.RunAsync(CancellationToken.None), Cron.Daily(6), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
     }
 
     /// <summary>

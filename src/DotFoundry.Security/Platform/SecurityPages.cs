@@ -215,8 +215,9 @@ public class PlatformObjectList : ListPage<PlatformObject>
 
 /// <summary>
 /// Credentials for integrations: machine-to-machine clients that request tokens at <c>/connect/token</c> with
-/// <c>client_credentials</c>. The secret is shown once, when the client is created or a new one is requested. They live
-/// in the admin center, each in its organization: a client only gets into that organization's environments.
+/// <c>client_credentials</c>. Each client has several credentials (secrets) with their own expiry, so one is rotated
+/// without downtime; a secret is shown once, when it is created. They live in the admin center, each in its
+/// organization: a client only gets into that organization's environments.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("API clients"), AdminCenterPage]
 public class PlatformApiClientList : ListPage<PlatformApiClient>
@@ -228,13 +229,16 @@ public class PlatformApiClientList : ListPage<PlatformApiClient>
         list.Column(c => c.ClientId).Width(260);
         list.Column(c => c.Roles).Width(200);
         list.Column(c => c.Environments).Width(240);
+        list.Column(c => c.ActiveCredentials).Width(150);
+        list.Column(c => c.ExpiringSoon).Width(130);
         list.CardPage<PlatformApiClientCard>();
         list.OrderBy(c => c.DisplayName);
+        list.View("Expiring soon", v => v.Where(c => c.ExpiringSoon, "Yes"));
     }
 
-    [PageAction("New secret", Icon = Icon.KeyRound, Confirm = "The current secret stops working at once.", Destructive = true)]
-    public Task NewSecret(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, CancellationToken cancellationToken)
-        => ApiClientActions.NewSecretAsync(client, context, clients, cancellationToken);
+    [PageAction("New credential", Icon = Icon.KeyRound, Tooltip = "Adds a secret with its own expiry; the others keep working.")]
+    public Task NewCredential(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
+        => ApiClientActions.NewCredentialAsync(client, context, clients, here, cancellationToken);
 }
 
 [Page, Caption("API Client"), AdminCenterPage]
@@ -244,7 +248,7 @@ public class PlatformApiClientCard : CardPage<PlatformApiClient>
     {
         card.Group("General", g =>
         {
-            g.Description("The client is created as soon as you enter its name. Copy the secret then: it is not shown again.");
+            g.Description("The client is created as soon as you enter its name, with a first credential that lasts a year. Copy the secret then: it is not shown again.");
             g.Field(c => c.DisplayName);
             g.Field(c => c.CustomerCode).Help("The organization of the client: it only enters its environments. Empty: a client of the whole platform (only platform staff).");
             g.Field(c => c.ClientId).ReadOnly();
@@ -252,11 +256,44 @@ public class PlatformApiClientCard : CardPage<PlatformApiClient>
             g.Field(c => c.Environments).Control(FieldControl.Tags).Help("organization/environment, e.g. default/production. Empty: every environment of its organization.");
         });
         card.Part<PlatformApiClientRolePart>().Caption("Roles").Link<PlatformApiClientRole>(r => r.ClientId, c => c.SystemId);
+        card.Part<PlatformApiClientCredentialPart>().Caption("Credentials").Link<PlatformApiClientCredential>(r => r.ClientId, c => c.SystemId);
     }
 
-    [PageAction("New secret", Icon = Icon.KeyRound, Promoted = true, Confirm = "The current secret stops working at once.", Destructive = true)]
-    public Task NewSecret(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, CancellationToken cancellationToken)
-        => ApiClientActions.NewSecretAsync(client, context, clients, cancellationToken);
+    [PageAction("New credential", Icon = Icon.KeyRound, Promoted = true, Tooltip = "Adds a secret with its own expiry; the others keep working.")]
+    public Task NewCredential(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
+        => ApiClientActions.NewCredentialAsync(client, context, clients, here, cancellationToken);
+}
+
+/// <summary>
+/// The credentials of an API client. To rotate a secret without downtime: "New credential", deploy the new secret, then
+/// "Revoke" the old one.
+/// </summary>
+[Page, Caption("Credentials"), AdminCenterPage]
+public class PlatformApiClientCredentialPart : ListPartPage<PlatformApiClientCredential>
+{
+    protected override void Build(ListBuilder<PlatformApiClientCredential> list)
+    {
+        list.Column(c => c.Name);
+        list.Column(c => c.Status).Width(130);
+        list.Column(c => c.ExpiresAt).Width(170);
+        list.Column(c => c.LastUsedAt).Width(170);
+        list.Column(c => c.CreatedAt).Width(170);
+        list.Column(c => c.CreatedBy).Width(200);
+        list.Column(c => c.RevokedAt).Width(170);
+        list.OrderBy(c => c.CreatedAt, descending: true);
+    }
+
+    [PageAction("Revoke", Icon = Icon.Ban, Promoted = true, Destructive = true, Enabled = nameof(CanRevoke),
+        Confirm = "The secret stops getting tokens, and the tokens it got stop working within 30 seconds.")]
+    public async Task Revoke(PlatformApiClientCredential credential, ActionContext<PlatformApiClientCredential> context, ApiClientService clients, SecurityHere here,
+        CancellationToken cancellationToken)
+    {
+        await PlatformApiClientCredentialSource.RequireEditAsync(clients, here, credential.ClientId, cancellationToken);
+        await clients.RevokeCredentialAsync(credential.ClientId, credential.SystemId, ApiClientActions.Who(context.User), cancellationToken);
+        context.Message(T("Credential {0} revoked.", credential.Name));
+    }
+
+    public bool CanRevoke(PlatformApiClientCredential credential) => credential.Status != ApiCredentialStatus.Revoked;
 }
 
 [Page(DelayedInsert = true), Caption("Roles"), AdminCenterPage]
@@ -271,11 +308,26 @@ public class PlatformApiClientRolePart : ListPartPage<PlatformApiClientRole>
 
 internal static class ApiClientActions
 {
-    public static async Task NewSecretAsync(PlatformApiClient client, ActionContext context, ApiClientService clients, CancellationToken cancellationToken)
+    private static readonly (string Caption, int Days)[] Lifetimes = [("90 days", 90), ("6 months", 182), ("1 year", 365), ("2 years", 730)];
+
+    public static async Task NewCredentialAsync(PlatformApiClient client, ActionContext context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
     {
-        var credentials = await clients.RegenerateSecretAsync(client.SystemId, cancellationToken);
-        context.Show(T("New secret for {0}", credentials.ClientId), credentials.Secret ?? string.Empty);
+        await PlatformApiClientCredentialSource.RequireEditAsync(clients, here, client.SystemId, cancellationToken);
+        var chosen = await context.StrMenuAsync([.. Lifetimes.Select(l => T(l.Caption))], 2, T("How long does the new credential last?"));
+        if (chosen is not { } index) return;
+        var lifetime = Lifetimes[index];
+        var name = T("{0} credential", context.User.DisplayName is { Length: > 0 } who ? who : client.DisplayName);
+        if (name.Length > ApiClientService.MaxCredentialNameLength) name = name[..ApiClientService.MaxCredentialNameLength];
+        var created = await clients.AddCredentialAsync(client.SystemId, name, TimeSpan.FromDays(lifetime.Days), Who(context.User), cancellationToken);
+        context.Show(T("New credential for {0}", created.ClientId), created.Secret ?? string.Empty);
+        context.Message(T("Copy the secret now: it is not shown again. It lasts {0}; the other credentials keep working until you revoke them.", T(lifetime.Caption)));
     }
+
+    /// <summary>Who is acting, as the credential's history records it: their email if the identity has one.</summary>
+    public static string Who(DotFoundry.Extensions.ICurrentUser user)
+        => user.Principal.FindFirst(OpenIddict.Abstractions.OpenIddictConstants.Claims.Email)?.Value
+           ?? user.Principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+           ?? user.DisplayName;
 }
 
 // ---- Members and platform users (admin center) ----

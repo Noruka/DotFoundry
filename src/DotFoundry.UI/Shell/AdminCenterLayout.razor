@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject DotFoundry.Runtime.Branding.InstanceBrandingService BrandingService
 @using DotFoundry.Extensions
 @using DotFoundry.Runtime.Environments
@@ -13,6 +14,8 @@
 @inject NavigationManager Navigation
 @inject IAdminCenterAccess Access
 @inject DotFoundry.Runtime.Environments.IEnvironmentMembership Membership
+@inject DotFoundry.Runtime.Dialogs.DialogPresenter Questions
+@inject DialogService QuestionDialogs
 
 @*
     Admin center shell: the control plane under /admin, with a sidebar (BbSidebar) instead of the environments'
@@ -173,8 +176,14 @@
     private IReadOnlyList<IEnvironmentDescriptor> _environments = [];
     private AdminCenterScope _scope = AdminCenterScope.None;
 
+    // Questions from code (Dialog.StrMenuAsync in an action) are shown in this circuit while the layout is mounted.
+    private DotFoundry.UI.Services.BlazorDialogSurface? _surface;
+    private IDisposable? _questions;
+
     protected override void OnInitialized()
     {
+        _surface = new DotFoundry.UI.Services.BlazorDialogSurface(QuestionDialogs, work => InvokeAsync(work));
+        _questions = Questions.Attach(_surface);
         _scope = Access.Scope(User);
         var model = Models.Current;
         _sections = [.. Pages
@@ -192,6 +201,12 @@
         AdminCenterLevel.Owner => T("Organization owner"),
         _ => T("No access"),
     };
+
+    public void Dispose()
+    {
+        _questions?.Dispose();
+        _surface?.Dispose();
+    }
 
     private Task ShowPaletteAsync() => _palette?.Show() ?? Task.CompletedTask;
 

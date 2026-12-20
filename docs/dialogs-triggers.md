@@ -89,7 +89,7 @@ protected override void Build(CardBuilder<Opportunity> card)
 ## How it works
 
 - `DotFoundry.Runtime/Dialogs`: `DialogPresenter` (scoped) holds the surface the UI hooks up;
-  `MainLayout` hooks up `BlazorDialogSurface`, which opens `Shared/QuestionDialog.razor` with `DialogService` on the
+  `MainLayout` and `AdminCenterLayout` hook up `BlazorDialogSurface`, which opens `Shared/QuestionDialog.razor` with `DialogService` on the
   circuit's thread and cancels anything pending when it closes. Without a surface (an API request, a job) there is no user.
   `RuntimeUserDialogs` applies the rules; `ExtensionExecution.GetService(IUserDialogs)` provides it, and `Dialog` resolves with the
   current execution.

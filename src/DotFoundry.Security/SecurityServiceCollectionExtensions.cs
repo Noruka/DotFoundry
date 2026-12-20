@@ -274,6 +274,7 @@ public static class SecurityServiceCollectionExtensions
                 .RequireClaim(DotFoundry.Runtime.Extensions.Development.DeveloperTokens.TokenClaim)
                 .RequireRole(SecurityDefaults.AdministratorRole));
         services.AddSingleton<ActiveApiClients>();
+        services.AddScoped<ApiClientCredentialMatch>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ActiveApiClientHandler>();
         services.AddCascadingAuthenticationState();
         // An open circuit is revalidated against the database every minute.
@@ -316,6 +317,8 @@ public static class SecurityServiceCollectionExtensions
         services.TryAddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
         services.AddScoped<AccountPasskeys>();
         services.AddSingleton(AccountPasskeys.Template());
+        services.AddSingleton(ApiCredentialExpiryNotices.Template());
+        services.AddTransient<ApiCredentialExpiryNotices>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<PermissionSetService>();
         services.AddScoped<RoleService>();
@@ -341,6 +344,7 @@ public static class SecurityServiceCollectionExtensions
         services.AddTableSource<Platform.PlatformObject, Platform.PlatformObjectSource>();
         services.AddTableSource<Platform.PlatformApiClient, Platform.PlatformApiClientSource>();
         services.AddTableSource<Platform.PlatformApiClientRole, Platform.PlatformApiClientRoleSource>();
+        services.AddTableSource<Platform.PlatformApiClientCredential, Platform.PlatformApiClientCredentialSource>();
         services.AddTableSource<Platform.PlatformLanguage, Platform.PlatformLanguageSource>();
         services.AddTableSource<Platform.PlatformRegion, Platform.PlatformRegionSource>();
         services.AddTableSource<Platform.UserSettings, Platform.UserSettingsSource>();

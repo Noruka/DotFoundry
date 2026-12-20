@@ -267,6 +267,58 @@ public class PlatformApiClient : TableEntity
 
     [Field("roles"), Caption("Roles")]
     public string Roles { get; set; } = string.Empty;
+
+    [Field("active_credentials"), Caption("Active credentials")]
+    public int ActiveCredentials { get; set; }
+
+    /// <summary>An active credential expires within two weeks.</summary>
+    [Field("expiring_soon"), Caption("Expiring soon")]
+    public bool ExpiringSoon { get; set; }
+}
+
+/// <summary>Whether a credential of an API client still gets tokens.</summary>
+public enum ApiCredentialStatus
+{
+    Active,
+
+    /// <summary>Active, but it expires within two weeks.</summary>
+    ExpiringSoon,
+
+    Expired,
+    Revoked,
+}
+
+/// <summary>
+/// A credential of an API client: one secret with its own expiry and revocation. No <c>[Key]</c>: its SystemId is the
+/// credential's id.
+/// </summary>
+[Table("api_client_credential", Type = TableType.Virtual), Caption("API Client Credential")]
+public class PlatformApiClientCredential : TableEntity
+{
+    [Field("client_id"), Caption("API client")]
+    [TableRelation<PlatformApiClient>(nameof(SystemId), DisplayField = nameof(PlatformApiClient.DisplayName))]
+    public Guid ClientId { get; set; }
+
+    [MaxLength(100), Field("name"), Caption("Name")]
+    public string Name { get; set; } = string.Empty;
+
+    [Field("status"), Caption("Status")]
+    public ApiCredentialStatus Status { get; set; }
+
+    [Field("created_at"), Caption("Created")]
+    public DateTimeOffset CreatedAt { get; set; }
+
+    [MaxLength(256), Field("created_by"), Caption("Created by")]
+    public string? CreatedBy { get; set; }
+
+    [Field("expires_at"), Caption("Expires")]
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    [Field("last_used_at"), Caption("Last used")]
+    public DateTimeOffset? LastUsedAt { get; set; }
+
+    [Field("revoked_at"), Caption("Revoked")]
+    public DateTimeOffset? RevokedAt { get; set; }
 }
 
 /// <summary>A role of an API client.</summary>

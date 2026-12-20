@@ -31,7 +31,7 @@ están en el [centro de administración](admin-center.md) (26/11/2026):
 | **Users** / ficha del usuario | `dotfoundry_security.user` (sin clave: su `SystemId` es el id del usuario) | Los miembros de la organización del entorno más cualquier otra persona que haya entrado en él (personal de plataforma), con una columna *Member*. Añadir uno lo hace miembro (y lo crea al escribir el correo si no existe, salvo cuando las organizaciones vienen del proveedor de identidad); nombre, código, contraseña (solo se escribe), bloqueo, perfil, idioma y región; subpágina de roles con «Applies to» (*Environment* u *Organization*). Quitarlo lo saca de la organización, no de la plataforma (quien no es miembro solo sale de la lista hasta que vuelva a entrar). |
 | **Roles** / ficha del rol | `role`, `role_permission_set` | Nombre, descripción y organización (vacía: compartido); subpágina de conjuntos de permisos. `Administrator`, `Technician`, `Superuser` y `Anonymous` son del sistema: no se renombran ni se borran. |
 | **Permission sets** / ficha | `permission_set`, `permission_entry` | Código y nombre; líneas por tabla, página o informe con el objeto elegido de **Objects** (`object`, lo instalado en el entorno) o `*`. El desplegable solo ofrece objetos del tipo de la línea y la línea muestra el título del objeto, no su nombre técnico (`esquema.tabla` o nombre completo del tipo), que sigue siendo lo que se guarda. Los del sistema son de solo lectura. |
-| **API clients** / ficha (centro) | `api_client`, `api_client_role` | El cliente se crea al escribir su nombre y enseña su secreto esa vez; «New secret»; organización y entornos permitidos; subpágina de roles. |
+| **API clients** / ficha (centro) | `api_client`, `api_client_role`, `api_client_credential` | El cliente se crea al escribir su nombre y enseña su primer secreto esa vez; «New credential»; organización y entornos permitidos; subpáginas de roles y de credenciales (renombrar, «Revoke»); vista *Expiring soon*. |
 | **Members** / ficha (centro) | `organization_member` | Organización, correo, nombre, papel (*Member*/*Owner*), origen (*Local*/*External*) y la primera contraseña de un usuario nuevo (sin ella con identidad externa). |
 | **Platform users** / ficha (centro, solo personal) | `platform_user`, `platform_user_role` | Todas las personas, sus organizaciones y sus roles de plataforma (`Administrator`, `Technician`). |
 | **My settings** | `user_settings` (`SetupTable`) | Perfil (en un entorno), idioma, región y zona horaria de quien la abre; «Apply» recarga la página con el idioma y la región. |
@@ -200,7 +200,7 @@ existe o no puede iniciar sesión, la ejecución falla y hay que volver a ponerl
 
 ## Clientes de la API
 
-En la página **API clients** se crea un cliente escribiendo su nombre en la ficha nueva y se le dan roles en su subpágina. Todos son máquina a máquina: la ficha enseña el `client_id` y el secreto **una sola vez**, justo al crearlo (OpenIddict guarda el hash); «New secret» genera otro, lo enseña en un diálogo y anula el anterior. Obtener un token y usarlo:
+En la página **API clients** se crea un cliente escribiendo su nombre en la ficha nueva y se le dan roles en su subpágina. Todos son máquina a máquina: la ficha enseña el `client_id` y el secreto de su primera credencial **una sola vez**, justo al crearlo (solo se guarda el hash); «New credential» añade otro secreto ([Credenciales y rotación](#credenciales-y-rotación)). Obtener un token y usarlo:
 
 ```bash
 curl -s https://erp.example.com/connect/token \
@@ -208,7 +208,7 @@ curl -s https://erp.example.com/connect/token \
 curl -s https://erp.example.com/api/me -H "Authorization: Bearer <access_token>"
 ```
 
-El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-known/jwks`, emisor la dirección pública con `/` final) y lleva como claims el id del cliente (`dotfoundry:client_id`), su nombre, sus roles y, si se limitó, sus entornos; el ámbito es `dotfoundry`. Dura diez minutos y lleva la marca de concurrencia del cliente (`dotfoundry:client_stamp`): borrar el cliente, regenerar su secreto o cambiar sus roles o entornos deja sin valor los tokens ya emitidos en como mucho 30 segundos (403, `DF0394`; `ActiveApiClients`, auditoría S-13). Cada cliente tiene un límite de `DotFoundry:Api:RequestsPerMinute` peticiones por minuto (600; 429 con `Retry-After`, `DF0387`). Un cliente M2M solo puede usar `client_credentials`: pedir con él `/connect/authorize` devuelve 400.
+El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-known/jwks`, emisor la dirección pública con `/` final) y lleva como claims el id del cliente (`dotfoundry:client_id`), su nombre, sus roles, la credencial con cuyo secreto se obtuvo (`dotfoundry:credential_id`) y, si se limitó, sus entornos; el ámbito es `dotfoundry`. Dura diez minutos y lleva la marca de concurrencia del cliente (`dotfoundry:client_stamp`): borrar el cliente o cambiar sus roles o entornos deja sin valor los tokens ya emitidos en como mucho 30 segundos (403, `DF0394`; `ActiveApiClients`, auditoría S-13), y lo mismo revocar su credencial (403, `DF0556`). Cada cliente tiene un límite de `DotFoundry:Api:RequestsPerMinute` peticiones por minuto (600; 429 con `Retry-After`, `DF0387`). Un cliente M2M solo puede usar `client_credentials`: pedir con él `/connect/authorize` devuelve 400.
 
 **Organización de un cliente** (26/11/2026). Los clientes de la API están en el centro de administración y cada uno es de una organización (propiedad `dotfoundry:organization` de la aplicación de OpenIddict, claim `dotfoundry:organization` del token): solo entra en los entornos de esa organización (`ApiService`, `DF0357`) y solo lo ven el personal de la plataforma y sus propietarios. Sin organización es de toda la plataforma y solo lo crea el personal.
 
@@ -221,6 +221,32 @@ El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-kn
 **Feed de símbolos.** El feed de símbolos de cada entorno ([debugging.md](debugging.md)) sirve los paquetes de extensión instalados a clientes M2M. Es el único punto que también acepta HTTP Basic con el id de cliente y el secreto (`SecurityDefaults.ClientBasicScheme`, política `SecurityDefaults.SymbolFeedPolicy`), porque NuGet no puede enviar un token; la identidad es la que llevaría el token del cliente, así que se aplican sus entornos, su organización y su sello. Un secreto incorrecto queda en el log y se responde 401. Además del entorno, el cliente necesita un rol que pueda abrir la página *Symbol packages* (`DF0431`): el feed entrega código de extensiones, que puede ser privado. Una extensión que declara `ShowMyCode = false` solo se sirve como paquete de referencia (firmas sin cuerpos de métodos ni símbolos), así que ni siquiera un cliente autorizado recibe su código.
 
 **Sesiones de depuración.** Depurar nunca engancha un depurador al proceso; una sesión de depuración solo graba las ejecuciones a las que apunta ([debugging.md](debugging.md)). Abrir una requiere permiso para abrir *Debug sessions*, y grabar a otros usuarios, clientes de API o trabajos requiere *Active sessions* (`DF0433`). El personal de la plataforma que no es miembro de una organización necesita el consentimiento de un propietario en *Debug Setup*, que dura 24 horas. La cabecera `DotFoundry-Debug` es un token aleatorio que se compara en tiempo constante y solo se acepta del propietario o del cliente de la sesión (`DF0437`). Las instantáneas pueden contener datos de negocio: se cifran con Data Protection, solo su propietario las descarga (`DF0436`), se borran a los 7 días, los secretos y los miembros que lo parecen se ocultan, los valores de los parámetros SQL nunca se graban y *Record Table Values* puede limitar las filas de tabla a su clave. Un entorno de producción solo se instrumenta en modo depuración, que se desactiva solo a las 24 horas. La depuración en vivo, que detiene ejecuciones en los puntos de interrupción de un depurador, solo existe en sandboxes (`DF0450`): el depurador se adjunta con el token de la sesión por un WebSocket que no pide otro inicio de sesión, solo lee los valores grabados, y como mucho se detienen a la vez 2 ejecuciones por entorno y 10 por instancia, cada una continúa sola a los 10 minutos (`DF0451`, `DF0452`).
+
+
+### Credenciales y rotación
+
+Un cliente tiene hasta **10 credenciales activas** (`api_client_credential` en el esquema de seguridad): cada una es un
+secreto con su propio nombre, caducidad y revocación, así que un secreto se sustituye sin cortar el servicio: «New
+credential», desplegar el secreto nuevo y después «Revoke» del antiguo.
+
+- **New credential** (lista y ficha del cliente) pregunta cuánto dura (90 días, 6 meses, 1 año o 2 años; como máximo
+  2 años) y enseña el secreto una vez en un diálogo. Las demás credenciales siguen funcionando. La primera credencial
+  del cliente, creada con él, dura un año. Una undécima credencial activa o una duración mayor da `DF0557`.
+- **Subpágina Credentials** de la ficha: nombre (editable), estado (*Active*, *Expiring Soon*, *Expired*, *Revoked*),
+  caducidad, último uso (al minuto), quién la creó y cuándo, y revocación. **Revoke** para el secreto al momento y los
+  tokens que obtuvo en como mucho 30 segundos (403, `DF0556`).
+- **Comprobar un secreto.** El gestor de aplicaciones de OpenIddict (`DotFoundryApplicationManager`) compara el
+  `client_secret` con las credenciales activas del cliente, con el mismo hash que usa OpenIddict, en lugar del secreto
+  único de la aplicación; el acceso HTTP Basic del feed de símbolos (`ClientBasicAuthenticationHandler`) hace lo mismo.
+  El secreto de una credencial revocada o caducada recibe `invalid_client` y el motivo va al registro (`DF0556`).
+- **Aviso de caducidad.** Cada día a las 06:00 UTC un trabajo avisa por correo de las credenciales que caducan en los
+  próximos 14 días, una vez cada una, con la plantilla *API credential expiring* del
+  [correo de la instancia](email.md#correo-de-la-instancia): a los propietarios de la organización del cliente, o a los
+  administradores de la plataforma si es un cliente de la plataforma. La lista *API clients* tiene las columnas *Active
+  credentials* y *Expiring soon* y una vista *Expiring soon*.
+- **Al actualizar.** La migración `ApiClientCredentials` convierte el secreto actual de cada cliente en una credencial
+  llamada *Initial* sin caducidad, con el mismo hash: ningún cliente deja de funcionar. Los tokens emitidos antes de
+  actualizar no llevan credencial y solo duran sus diez minutos.
 
 ## Identidad externa: cualquier proveedor OpenID Connect
 

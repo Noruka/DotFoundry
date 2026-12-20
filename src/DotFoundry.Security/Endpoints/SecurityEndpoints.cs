@@ -233,7 +233,7 @@ public static class SecurityEndpoints
     /// The identity of an M2M client: the one in its token and the one a job it requested runs as
     /// (<see cref="Services.UserImpersonation"/>): roles, environments and organization, read fresh.
     /// </summary>
-    public static async Task<ClaimsIdentity> ClientIdentityAsync(IOpenIddictApplicationManager applications, ApiClientService clients, object application)
+    public static async Task<ClaimsIdentity> ClientIdentityAsync(IOpenIddictApplicationManager applications, ApiClientService clients, object application, Guid? credentialId = null)
     {
         var id = Guid.Parse((await applications.GetIdAsync(application))!);
         var clientId = await applications.GetClientIdAsync(application);
@@ -243,6 +243,8 @@ public static class SecurityEndpoints
         identity.SetClaim(SecurityClaims.DisplayName, await applications.GetDisplayNameAsync(application));
         identity.SetClaim(SecurityDefaults.ClientIdClaim, clientId);
         identity.SetClaim(ActiveApiClients.StampClaim, ActiveApiClients.StampOf(application));
+        if (credentialId is { } credential)
+            identity.SetClaim(ActiveApiClients.CredentialClaim, credential.ToString());
         identity.SetClaims(Claims.Role, [.. await clients.RolesOfAsync(id)]);
         // A client limited to some environments carries them in the token; the OData API checks them on every request.
         identity.SetClaims(DotFoundry.Runtime.Api.ApiService.EnvironmentClaim, [.. await clients.EnvironmentsOfAsync(application)]);
@@ -277,7 +279,7 @@ public static class SecurityEndpoints
             // OpenIddict has already authenticated the client (client_id + client_secret); here we decide what the
             // token carries.
             var application = await applications.FindByClientIdAsync(request.ClientId!) ?? throw new InvalidOperationException("The application cannot be found.");
-            var identity = await ClientIdentityAsync(applications, clients, application);
+            var identity = await ClientIdentityAsync(applications, clients, application, (http.RequestServices.GetService(typeof(ApiClientCredentialMatch)) as ApiClientCredentialMatch)?.CredentialId);
             identity.SetScopes(request.GetScopes());
             identity.SetDestinations(_ => [Destinations.AccessToken]);
             return Results.SignIn(new ClaimsPrincipal(identity), properties: null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);

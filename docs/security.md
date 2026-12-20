@@ -31,7 +31,7 @@ are in the [Admin center](admin-center.md) (2026-11-26):
 | **Users** / user card | `dotfoundry_security.user` (no key: its `SystemId` is the user id) | The members of the environment's organization plus anyone else who has entered the environment (platform staff), with a *Member* column. Adding one makes them a member (and creates them when the email is entered if they do not exist, except when organizations come from the identity provider); name, code, password (write-only), lock, profile, language and region; roles part with "Applies to" (*Environment* or *Organization*). Removing one takes them out of the organization, not out of the platform (someone who is not a member only leaves the list until they enter again). |
 | **Roles** / role card | `role`, `role_permission_set` | Name, description and organization (empty: shared); permission sets part. `Administrator`, `Technician`, `Superuser` and `Anonymous` are system roles: they cannot be renamed or deleted. |
 | **Permission sets** / card | `permission_set`, `permission_entry` | Code and name; lines per table, page or report with the object chosen from **Objects** (`object`, what is installed in the environment) or `*`. The dropdown only offers objects of the line's type and the line shows the object's caption, not its technical name (`schema.table` or full type name), which is still what is stored. System sets are read-only. |
-| **API clients** / card (center) | `api_client`, `api_client_role` | The client is created when its name is entered and shows its secret that one time; "New secret"; organization and allowed environments; roles part. |
+| **API clients** / card (center) | `api_client`, `api_client_role`, `api_client_credential` | The client is created when its name is entered and shows its first secret that one time; "New credential"; organization and allowed environments; roles and credentials parts (rename, "Revoke"); *Expiring soon* view. |
 | **Members** / card (center) | `organization_member` | Organization, email, name, role (*Member*/*Owner*), source (*Local*/*External*) and the first password of a new user (none with external identity). |
 | **Platform users** / card (center, staff only) | `platform_user`, `platform_user_role` | All people, their organizations and their platform roles (`Administrator`, `Technician`). |
 | **My settings** | `user_settings` (`SetupTable`) | Profile (in an environment), language, region and time zone of whoever opens it; "Apply" reloads the page with the language and region. |
@@ -199,7 +199,7 @@ exists or cannot sign in, the run fails and the entry must be set to ready again
 
 ## API clients
 
-On the **API clients** page a client is created by entering its name on the new card, and roles are given to it in its part. All are machine to machine: the card shows the `client_id` and the secret **only once**, right when it is created (OpenIddict stores the hash); "New secret" generates another one, shows it in a dialog and invalidates the previous one. Getting a token and using it:
+On the **API clients** page a client is created by entering its name on the new card, and roles are given to it in its part. All are machine to machine: the card shows the `client_id` and the secret of its first credential **only once**, right when it is created (only the hash is stored); "New credential" adds another secret ([Credentials and rotation](#credentials-and-rotation)). Getting a token and using it:
 
 ```bash
 curl -s https://erp.example.com/connect/token \
@@ -207,7 +207,7 @@ curl -s https://erp.example.com/connect/token \
 curl -s https://erp.example.com/api/me -H "Authorization: Bearer <access_token>"
 ```
 
-The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-known/jwks`, issuer the public address with a trailing `/`) and carries as claims the client id (`dotfoundry:client_id`), its name, its roles and, if restricted, its environments; the scope is `dotfoundry`. It lasts ten minutes and carries the client's concurrency stamp (`dotfoundry:client_stamp`): deleting the client, regenerating its secret or changing its roles or environments invalidates already issued tokens within at most 30 seconds (403, `DF0394`; `ActiveApiClients`, audit S-13). Each client has a limit of `DotFoundry:Api:RequestsPerMinute` requests per minute (600; 429 with `Retry-After`, `DF0387`). An M2M client can only use `client_credentials`: requesting `/connect/authorize` with it returns 400.
+The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-known/jwks`, issuer the public address with a trailing `/`) and carries as claims the client id (`dotfoundry:client_id`), its name, its roles, the credential whose secret got it (`dotfoundry:credential_id`) and, if restricted, its environments; the scope is `dotfoundry`. It lasts ten minutes and carries the client's concurrency stamp (`dotfoundry:client_stamp`): deleting the client or changing its roles or environments invalidates already issued tokens within at most 30 seconds (403, `DF0394`; `ActiveApiClients`, audit S-13), and so does revoking its credential (403, `DF0556`). Each client has a limit of `DotFoundry:Api:RequestsPerMinute` requests per minute (600; 429 with `Retry-After`, `DF0387`). An M2M client can only use `client_credentials`: requesting `/connect/authorize` with it returns 400.
 
 **A client's organization** (2026-11-26). API clients are in the Admin center and each one belongs to an organization (`dotfoundry:organization` property of the OpenIddict application, `dotfoundry:organization` claim of the token): it only enters that organization's environments (`ApiService`, `DF0357`) and only platform staff and its owners see it. Without an organization it belongs to the whole platform and only staff create it.
 
@@ -220,6 +220,31 @@ The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-know
 **Symbol feed.** Each environment's symbol feed ([debugging.md](debugging.md)) serves the installed extension packages to M2M clients. It is the only endpoint that also takes HTTP Basic with the client id and secret (`SecurityDefaults.ClientBasicScheme`, policy `SecurityDefaults.SymbolFeedPolicy`), because NuGet cannot send a token; the identity is the one the client's token would carry, so its environments, organization and stamp apply. A wrong secret is logged and answered 401. Besides the environment, the client needs a role that can open the *Symbol packages* page (`DF0431`): the feed hands out extension code, which may be private. An extension that declares `ShowMyCode = false` is served only as a reference package (signatures without method bodies or symbols), so not even an allowed client gets its code.
 
 **Debug sessions.** Debugging never attaches a debugger to the process; a debug session records only the executions it targets ([debugging.md](debugging.md)). Opening one needs permission to open *Debug sessions*, and recording other users, API clients or jobs needs *Active sessions* (`DF0433`). Platform staff who are not members of an organization need an owner's consent in *Debug Setup*, which lasts 24 hours. The `DotFoundry-Debug` header is a random token compared in constant time and only accepted from the session's owner or client (`DF0437`). Snapshots can hold business data: they are encrypted with Data Protection, only their owner downloads them (`DF0436`), they are deleted after 7 days, secrets and secret-looking members are masked, SQL parameter values are never recorded and *Record Table Values* can limit table rows to their key. A production environment is only instrumented in debug mode, which turns itself off after 24 hours. Live debugging, which stops executions at a debugger's breakpoints, is only available in sandboxes (`DF0450`): the debugger attaches with the session's token over a WebSocket that asks for no other sign-in, only reads recorded values, and at most 2 executions per environment and 10 per instance stop at once, each continuing by itself after 10 minutes (`DF0451`, `DF0452`).
+
+
+### Credentials and rotation
+
+A client has up to **10 active credentials** (`api_client_credential` in the security schema): each is one secret with
+its own name, expiry and revocation, so a secret is replaced without downtime: "New credential", deploy the new secret,
+then "Revoke" the old one.
+
+- **New credential** (client list and card) asks how long it lasts (90 days, 6 months, 1 year or 2 years; at most 2
+  years) and shows the secret once in a dialog. The other credentials keep working. The client's first credential,
+  created with it, lasts a year. An eleventh active credential or a longer lifetime gives `DF0557`.
+- **Credentials** part of the card: name (editable), status (*Active*, *Expiring Soon*, *Expired*, *Revoked*), expiry,
+  last use (to the minute), who created it and when, and revocation. **Revoke** stops the secret at once and the tokens
+  it got within 30 seconds (403, `DF0556`).
+- **Checking a secret.** The OpenIddict application manager (`DotFoundryApplicationManager`) checks the `client_secret`
+  against the client's active credentials, with the same hash OpenIddict uses, instead of the application's single
+  secret; the symbol feed's HTTP Basic access (`ClientBasicAuthenticationHandler`) does the same. A secret of a revoked
+  or expired credential gets `invalid_client` and the reason goes to the log (`DF0556`).
+- **Expiry notice.** Every day at 06:00 UTC a job emails the credentials that expire within 14 days, once each, with the
+  *API credential expiring* template of the [instance email](email.md#instance-email): to the owners of the client's
+  organization, or to the platform administrators for a platform client. The *API clients* list has the *Active
+  credentials* and *Expiring soon* columns and an *Expiring soon* view.
+- **Upgrading.** The `ApiClientCredentials` migration turns each client's existing secret into a credential named
+  *Initial* without expiry, with the same hash: no client stops working. Tokens issued before the upgrade carry no
+  credential and only last their ten minutes.
 
 ## External identity: any OpenID Connect provider
 

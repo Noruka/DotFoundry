@@ -115,7 +115,7 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
     private Task<Setup> StartAsync() => StartAsync(pg);
 
     /// <summary>The platform with the instance email, local accounts, recovery and passkeys, on a clean instance email.</summary>
-    internal static async Task<Setup> StartAsync(PostgresFixture pg)
+    internal static async Task<Setup> StartAsync(PostgresFixture pg, Action<IServiceCollection>? more = null)
     {
         var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
         var provider = PlatformServices.Build(pg, clock, services =>
@@ -138,6 +138,7 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
             services.Configure<IdentityPasskeyOptions>(AccountPasskeys.Configure);
             services.AddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
             services.AddScoped<AccountPasskeys>();
+            more?.Invoke(services);
         });
         await PlatformServices.StartAsync(provider);
         using (var scope = provider.CreateScope())

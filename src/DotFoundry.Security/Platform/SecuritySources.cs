@@ -927,7 +927,7 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
             UserName = user?.Email ?? me.DisplayName, ProfileCode = profile, HasProfiles = inEnvironment, Language = UserCultures.Language(user?.Language), Region = UserCultures.Region(user?.Region),
             TimeZone = user?.TimeZone, Example = Example(user?.Language, user?.Region),
             TwoStepVerification = user?.TwoFactorEnabled == true,
-            Passkeys = user is null ? 0 : (await passkeys.ListAsync(user)).Count, PasskeysAvailable = passkeys.IsAvailable,
+            Passkeys = user is null ? 0 : (await passkeys.ListAsync(user)).Count, PasskeysAvailable = await passkeys.IsAvailableAsync(cancellationToken),
             AuthenticatorKey = pending?.Key ?? string.Empty, AuthenticatorSetup = pending?.Uri ?? string.Empty,
         }];
     }

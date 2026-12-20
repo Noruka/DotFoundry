@@ -18,6 +18,8 @@
 @inject IJSRuntime JS
 @inject LoginThrottle Throttle
 @inject DotFoundry.UI.Services.VisitorAddress Visitor
+@inject SignInSettingsService Settings
+@inject DotFoundry.Runtime.Branding.InstanceBrandingService Branding
 
 @*
     Sign-in with a local user and password (ASP.NET Core Identity). The screen is interactive, so it cannot write the
@@ -88,6 +90,32 @@ else
                                       HelperText="@T("The 6-digit code of your authenticator app, or one of your recovery codes.")"
                                       autocomplete="one-time-code" inputmode="numeric" data-autofocus @onkeydown="OnKeyDown" />
                 }
+                else if (_step == Step.SetUpTwoFactor)
+                {
+                    <BbAlert>
+                        <BbAlertTitle>@T("Set up two-step verification")</BbAlertTitle>
+                        <BbAlertDescription>@T("This instance requires two-step verification for administrators and technicians. Scan the code with an authenticator app, or type the key, and enter the 6-digit code it shows.")</BbAlertDescription>
+                    </BbAlert>
+                    <div class="flex flex-col items-center gap-2">
+                        <BbQrCode Value="@_authenticator?.Uri" Size="10rem" AriaLabel="@T("Authenticator app QR code")" />
+                        <BbTypographyMuted>@_authenticator?.Key</BbTypographyMuted>
+                    </div>
+                    <BbFormFieldInput TValue="string" @bind-Value="_code" Label="@T("Verification code")" Name="setup-code" UpdateTiming="UpdateTiming.Immediate"
+                                      autocomplete="one-time-code" inputmode="numeric" data-autofocus @onkeydown="OnKeyDown" />
+                }
+                else if (_step == Step.RecoveryCodes)
+                {
+                    <BbAlert>
+                        <BbAlertTitle>@T("Recovery codes")</BbAlertTitle>
+                        <BbAlertDescription>@T("Keep these codes somewhere safe. Each one signs you in once if you lose your phone:")</BbAlertDescription>
+                    </BbAlert>
+                    <BbItemGroup>
+                        @foreach (var recovery in _recoveryCodes)
+                        {
+                            <BbItem Size="ItemSize.Sm"><BbItemContent><BbItemTitle>@recovery</BbItemTitle></BbItemContent></BbItem>
+                        }
+                    </BbItemGroup>
+                }
                 else
                 {
                     <BbAlert>
@@ -110,7 +138,13 @@ else
                     {
                         <LucideIcon Name="log-in" Size="16" />
                     }
-                    @(_step == Step.NewPassword ? T("Change password and sign in") : _step == Step.TwoFactor ? T("Verify") : T("Sign in"))
+                    @(_step switch
+                    {
+                        Step.NewPassword => T("Change password and sign in"),
+                        Step.TwoFactor or Step.SetUpTwoFactor => T("Verify"),
+                        Step.RecoveryCodes => T("Continue"),
+                        _ => T("Sign in"),
+                    })
                 </BbButton>
                 @if (_canUsePasskeys && _step == Step.Credentials)
                 {
@@ -139,22 +173,23 @@ else
         IdentityErrors.UserNotAllowed => T("Your account cannot use this platform yet: ask an administrator to add you with this e-mail. ({0})", Failed),
         IdentityErrors.SubjectConflict => T("Your e-mail is linked to another sign-in, or the provider did not send an identifier and a verified e-mail. Ask an administrator. ({0})", Failed),
         IdentityErrors.ProviderUnavailable => T("{0} did not answer or the sign-in could not be completed. Try again in a moment. ({1})", Identity.ProviderName, Failed),
+        SignInSettingsErrors.ProviderMfaMissing => T("{0} did not confirm a second factor, and this instance requires one. Turn on two-step verification with {0} and try again. ({1})", Identity.ProviderName, Failed),
         _ => T("The sign-in could not be completed. Try again in a moment."),
     };
 
     private void ChallengeExternal()
         => Navigation.NavigateTo($"{SecurityEndpoints.ChallengePath}?returnUrl={Uri.EscapeDataString(SecurityEndpoints.Local(ReturnUrl))}", forceLoad: true);
 
-    private enum Step { Credentials, TwoFactor, NewPassword }
+    private enum Step { Credentials, TwoFactor, SetUpTwoFactor, RecoveryCodes, NewPassword }
 
     private bool _canReset;
     private bool _canUsePasskeys;
 
-    protected override async Task OnInitializedAsync() => _canReset = !Identity.ExternalSignIn && await Recovery.IsAvailableAsync();
+    protected override async Task OnInitializedAsync() => _canReset = !Identity.ExternalSignIn && await Recovery.CanResetAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || Identity.ExternalSignIn || !Passkeys.IsAvailable) return;
+        if (!firstRender || Identity.ExternalSignIn || !await Passkeys.IsAvailableAsync()) return;
         _canUsePasskeys = await JS.InvokeAsync<bool>("dotfoundryPasskeys.supported");
         if (_canUsePasskeys) StateHasChanged();
     }
@@ -210,6 +245,8 @@ else
     private string? _error;
     private Step _step;
     private AppUser? _user;
+    private (string Key, string Uri)? _authenticator;
+    private IReadOnlyList<string> _recoveryCodes = [];
 
     private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Enter" ? SubmitAsync() : Task.CompletedTask;
 
@@ -229,6 +266,8 @@ else
             {
                 case Step.Credentials: await CredentialsAsync(); break;
                 case Step.TwoFactor: await TwoFactorAsync(); break;
+                case Step.SetUpTwoFactor: await SetUpTwoFactorAsync(); break;
+                case Step.RecoveryCodes: await NextAsync(twoFactorDone: true); break;
                 default: await NewPasswordAsync(); break;
             }
         }
@@ -276,6 +315,25 @@ else
         await NextAsync(twoFactorDone: true);
     }
 
+    /// <summary>The first code of the app turns two-step verification on; then the recovery codes are shown.</summary>
+    private async Task SetUpTwoFactorAsync()
+    {
+        if (_user is null || await Users.IsLockedOutAsync(_user))
+        {
+            Restart();
+            return;
+        }
+        if (await Accounts.EnableTwoFactorAsync(_user, _code) is not { } codes)
+        {
+            Throttle.Failed(Visitor.Address);
+            _error = T("The code is not right: check the time of your phone and try the next one. ({0})", AuthenticationErrors.InvalidTwoFactorCode);
+            return;
+        }
+        _code = null;
+        _recoveryCodes = codes;
+        _step = Step.RecoveryCodes;
+    }
+
     private async Task NewPasswordAsync()
     {
         if (_user is null)
@@ -303,12 +361,21 @@ else
         Finish();
     }
 
-    /// <summary>What remains after the password: the code, a new password or, if nothing, signing in.</summary>
+    /// <summary>
+    /// What remains after the password: the code, setting up two-step verification (staff, when the instance requires
+    /// it), a new password or, if nothing, signing in.
+    /// </summary>
     private async Task NextAsync(bool twoFactorDone = false)
     {
         if (!twoFactorDone && await Users.GetTwoFactorEnabledAsync(_user!))
         {
             _step = Step.TwoFactor;
+            return;
+        }
+        if (!twoFactorDone && await Accounts.MustSetUpTwoFactorAsync(_user!, await Settings.GetAsync()))
+        {
+            _authenticator = await Accounts.NewAuthenticatorAsync(_user!, Branding.Current.AppName);
+            _step = Step.SetUpTwoFactor;
             return;
         }
         if (await Accounts.MustChangePasswordAsync(_user!))

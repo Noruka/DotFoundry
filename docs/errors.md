@@ -169,7 +169,7 @@ Each development takes the next free range of ten:
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
 | `DF0540`–`DF0549` | Free |
-| `DF0550`–`DF0559` | Instance email, account recovery, passkeys and API client credentials (2026-12-20): runtime errors, below; `DF0558`–`DF0559` free |
+| `DF0550`–`DF0559` | Instance email, account recovery, passkeys, API client credentials and sign-in settings (2026-12-20): runtime errors, below; `DF0559` free |
 | `DF0560`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
@@ -449,9 +449,10 @@ Runtime errors that protect the platform from an extension or a client that gets
 | `DF0552` | `LinkInvalid` | A password reset or welcome link that was already used, expired, is incomplete or belongs to a blocked user |
 | `DF0553` | `Throttled` | Too many "Forgot your password?" requests for the same address (5 an hour) or from the same IP address (20 an hour): ignored and logged; the screen answers as always |
 | `DF0554` | `PasskeyErrors.Rejected` | A passkey could not be used: the browser request was cancelled, the passkey belongs to another site or account or is not registered, or the account is locked ([Passkeys](security.md#passkeys)) |
-| `DF0555` | `PasskeyErrors.Limit` | Adding an eleventh passkey to an account, or a passkey name longer than 100 characters |
+| `DF0555` | `PasskeyErrors.Limit` | Adding an eleventh passkey to an account, a passkey name longer than 100 characters, or using a passkey while passkeys are turned off in *Sign-in Settings* |
 | `DF0556` | `ApiCredentialErrors.Inactive` | An API client used the secret of a credential that was revoked or has expired: the token request gets `invalid_client`, and a token it got earlier gets 403 ([Credentials and rotation](security.md#credentials-and-rotation)) |
-| `DF0557` | `ApiCredentialErrors.Limit` | Adding an eleventh active credential to an API client, or one that lasts more than two years |
+| `DF0557` | `ApiCredentialErrors.Limit` | Adding an eleventh active credential to an API client, or one that lasts longer than the maximum in *Sign-in Settings* (two years by default) |
+| `DF0558` | `SignInSettingsErrors.ProviderMfaMissing` | With an external provider and *Require a Second Factor at the Provider* on, the provider's token has no accepted `amr` value: the sign-in screen says so ([Sign-in settings](security.md#sign-in-settings)) |
 
 ## Instance branding (`DF0400`–`DF0409`)
 

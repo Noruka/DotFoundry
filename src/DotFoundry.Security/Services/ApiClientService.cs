@@ -38,7 +38,7 @@ public static class ApiCredentialErrors
 /// web app (<see cref="FirstPartyClient"/>) is also an OpenIddict application, but is not listed here.
 /// </summary>
 public sealed class ApiClientService(IOpenIddictApplicationManager applications, SecurityDbContext db, PermissionCache cache, ActiveApiClients? active = null,
-    TimeProvider? time = null)
+    TimeProvider? time = null, SignInSettingsService? settings = null)
 {
     public const int MaxActiveCredentials = 10;
     public const int MaxCredentialNameLength = 100;
@@ -46,8 +46,12 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
     /// <summary>How long a new credential lasts unless another lifetime is chosen.</summary>
     public static readonly TimeSpan DefaultCredentialLifetime = TimeSpan.FromDays(365);
 
-    /// <summary>The longest lifetime a new credential can have.</summary>
+    /// <summary>The longest lifetime a new credential can have unless Sign-in Settings says otherwise.</summary>
     public static readonly TimeSpan MaxCredentialLifetime = TimeSpan.FromDays(730);
+
+    /// <summary>The longest lifetime a new credential can have, as Sign-in Settings says.</summary>
+    public async Task<TimeSpan> MaxLifetimeAsync(CancellationToken cancellationToken = default)
+        => settings is null ? MaxCredentialLifetime : TimeSpan.FromDays((await settings.GetAsync(cancellationToken)).MaxCredentialDays);
 
     /// <summary>How long before a credential expires its expiry is announced.</summary>
     public static readonly TimeSpan ExpiryNotice = TimeSpan.FromDays(14);
@@ -108,7 +112,8 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
         var id = Guid.Parse((await applications.GetIdAsync(application, cancellationToken))!);
         foreach (var roleId in roleIds.Distinct())
             db.ClientRoles.Add(new ClientRole { ApplicationId = id, RoleId = roleId });
-        var credential = await NewCredentialAsync(id, T("Initial"), secret, DefaultCredentialLifetime, createdBy, cancellationToken);
+        var first = await MaxLifetimeAsync(cancellationToken) is var max && max < DefaultCredentialLifetime ? max : DefaultCredentialLifetime;
+        var credential = await NewCredentialAsync(id, T("Initial"), secret, first, createdBy, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return new ApiClientCredentials(id, clientId, secret, credential.Id);
     }
@@ -183,8 +188,9 @@ public sealed class ApiClientService(IOpenIddictApplicationManager applications,
 
     private async Task<ApiClientCredential> NewCredentialAsync(Guid id, string name, string secret, TimeSpan lifetime, string? createdBy, CancellationToken cancellationToken)
     {
-        if (lifetime <= TimeSpan.Zero || lifetime > MaxCredentialLifetime + TimeSpan.FromDays(1))
-            throw new PlatformException(T("A credential lasts between one day and {0} days. ({1})", (int)MaxCredentialLifetime.TotalDays, ApiCredentialErrors.Limit));
+        var max = await MaxLifetimeAsync(cancellationToken);
+        if (lifetime <= TimeSpan.Zero || lifetime > max + TimeSpan.FromDays(1))
+            throw new PlatformException(T("A credential lasts between one day and {0} days. ({1})", (int)max.TotalDays, ApiCredentialErrors.Limit));
         var hasher = applications as IClientSecretHasher ?? throw new InvalidOperationException("The OpenIddict application manager cannot hash client secrets.");
         var now = Now;
         var credential = new ApiClientCredential

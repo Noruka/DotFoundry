@@ -228,9 +228,10 @@ A client has up to **10 active credentials** (`api_client_credential` in the sec
 its own name, expiry and revocation, so a secret is replaced without downtime: "New credential", deploy the new secret,
 then "Revoke" the old one.
 
-- **New credential** (client list and card) asks how long it lasts (90 days, 6 months, 1 year or 2 years; at most 2
-  years) and shows the secret once in a dialog. The other credentials keep working. The client's first credential,
-  created with it, lasts a year. An eleventh active credential or a longer lifetime gives `DF0557`.
+- **New credential** (client list and card) asks how long it lasts (90 days, 6 months, 1 year or 2 years, up to the
+  maximum in [Sign-in settings](#sign-in-settings), 2 years by default) and shows the secret once in a dialog. The other
+  credentials keep working. The client's first credential, created with it, lasts a year (or the maximum, if shorter).
+  An eleventh active credential or a longer lifetime gives `DF0557`.
 - **Credentials** part of the card: name (editable), status (*Active*, *Expiring Soon*, *Expired*, *Revoked*), expiry,
   last use (to the minute), who created it and when, and revocation. **Revoke** stops the secret at once and the tokens
   it got within 30 seconds (403, `DF0556`).
@@ -287,6 +288,11 @@ the roles and `AppClaimsPrincipalFactory` do not change. The display name is ref
 **Sign-in screen.** With external sign-in `/account/login` does not ask for a password: it shows "Sign in with
 …" and, if signing in failed (`?failed=DF0361`…), the reason and "Try again". A page without a session goes straight to the provider.
 *Switch account* sends `prompt=select_account`.
+
+**Second factor at the provider.** The provider handles passwords and second factors. With *Require a Second Factor at
+the Provider* on in [Sign-in settings](#sign-in-settings), a sign-in whose `id_token` has no accepted `amr` value
+(by default `mfa`, `otp`, `hwk`, `swk` or `fido`) is refused before linking the user, and the sign-in screen says so
+(`DF0558`). Most providers send `amr` (Entra ID, Keycloak, Okta…); Google does not, so do not turn it on with Google.
 
 **Organizations by claim.** With `Claims:Organizations` (for example `groups`), each value of the claim is `id` or `id|role`:
 `id` is the organization's external id (`Customer.ExternalOrganizationId`, a GUID like Entra's `tid`) or its code, and
@@ -408,6 +414,7 @@ In `Local` mode (2026-12-03, audit S-04) the platform is treated as production e
 - **Change on first access.** A password set by an administrator (when creating the user or on their card) carries the `dotfoundry:must_change_password` claim: on sign-in, the screen asks for a new one, different from that one, before issuing the cookie (`DF0392`). The first administrator from the environment variables does not carry it.
 - **Limit per IP address** (`LoginThrottle`): 20 failed attempts in 15 minutes from the same address throttle it (`DF0390`), in addition to the account lock after ten. The address is the browser's only if it comes from a trusted proxy (see "Public address and proxies").
 - **Two-step verification (TOTP).** In *My settings*, *Security* group: "Set up two-step verification" shows the QR code (and the key) for Microsoft Authenticator, Google Authenticator or any TOTP app; "Turn on two-step verification" asks for a code to check it and shows ten recovery codes (each one valid once); "New recovery codes" replaces them and "Turn off…" removes it. When it is on, the sign-in screen asks for the code after the password (`DF0391`; a wrong code counts as a failed attempt). The QR issuer is the app name in effect (`DotFoundry:Branding:AppName` or the one set in the Admin center *Branding*).
+- **Required for staff.** With *Require Two-Step Verification for Staff* on in [Sign-in settings](#sign-in-settings), an administrator or technician without it is shown the QR code and the key on the sign-in screen right after the password, and enters the first code to turn it on; the recovery codes follow and then the sign-in goes on. A passkey sign-in already counts as two factors.
 
 With `Oidc` the provider does all of this.
 
@@ -428,6 +435,8 @@ password and the two-step code:
   address the screen was opened at (with `DotFoundry:PublicUrl`, the public one), exactly, and refuses frames of another
   site. Changing the instance's domain leaves the existing passkeys unusable: people sign in with their password and add
   new ones.
+- **Turned off.** With *Allow Passkeys* off in [Sign-in settings](#sign-in-settings), the sign-in screen does not offer
+  them and they are not accepted (`DF0555`); the stored passkeys are kept for when they are turned on again.
 - **Lost device.** "Remove all passkeys" on the user card (*Users*, *Platform users*) removes them and ends the person's
   sessions; the password keeps working.
 
@@ -442,20 +451,42 @@ In `Local` mode, once the [instance email](email.md#instance-email) is set up an
 
 - **"Forgot your password?"** on the sign-in screen opens `/account/forgot-password`. Whatever address is typed, the
   answer is the same, so the screen does not tell who has an account. If the address belongs to a user who is not
-  blocked, they get a link to `/account/reset-password` that works **once** and for **30 minutes**. Requests are limited
+  blocked, they get a link to `/account/reset-password` that works **once** and for **30 minutes** (by default; see
+  [Sign-in settings](#sign-in-settings)). Requests are limited
   to 5 per address and 20 per IP address an hour (`DF0553`, logged only).
 - **Choosing the new password** lifts a temporary lockout, confirms the email address, clears the "must change password"
   mark and ends every open session (the security stamp changes, which is also what makes the link single-use). The
   person then signs in as usual, with two-step verification if they have it, and gets a "password changed" email. An
   expired or used link says so (`DF0552`).
 - **Welcome link.** A user created without a password (*Users*, *Platform users*, organization members) gets a link to
-  choose one, valid for **24 hours**. Without the instance email the user is still created; an administrator can set a
+  choose one, valid for **24 hours** (by default). Without the instance email the user is still created; an administrator can set a
   password or send the link later.
 - **"Send password reset link"** on the user card (*Users* and *Platform users*) sends the same link on an
   administrator's request, instead of typing a temporary password.
 
 The templates of these emails are edited in the Admin center (*System Email Templates*). With `Oidc` none of this
 applies: the provider manages passwords.
+
+## Sign-in settings
+
+*Sign-in Settings* in the Admin center (`/admin/sign-in-settings`, platform staff only) gathers how people sign in to
+the instance. The values live in one row of `dotfoundry_security.sign_in_settings` and every node reads them with a
+30-second cache (`SignInSettingsService`), so a change reaches the whole cluster within that time.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Allow Password Reset | on | Offers "Forgot your password?" ([Forgotten passwords](#forgotten-passwords-and-welcome-links)). An administrator can still send a link from the user card |
+| Reset Link Valid (Minutes) | 30 | Lifetime of a reset link, from 5 to 240 minutes |
+| Welcome Link Valid (Hours) | 24 | Lifetime of a welcome link, from 1 to 168 hours |
+| Allow Passkeys | on | Adding and signing in with [passkeys](#passkeys) |
+| Require Two-Step Verification for Staff | off | Administrators and technicians set it up at sign-in ([Local sign-in](#local-sign-in)) |
+| Require a Second Factor at the Provider | off | With `Oidc`: refuses tokens without an accepted `amr` value (`DF0558`) |
+| Accepted Methods (amr) | `mfa, otp, hwk, swk, fido` | The `amr` values that count as a second factor |
+| Max. API Credential Lifetime (Days) | 730 | The longest a new [API client credential](#credentials-and-rotation) can last, up to 1825 |
+
+With `Local` the card shows the password and passkey groups; with `Oidc`, the external provider group; the API clients
+group always. Until staff save the card, the defaults apply. Link lifetimes are checked against the time each link was
+created, so shortening them also shortens links already sent.
 
 ## Staff and email
 

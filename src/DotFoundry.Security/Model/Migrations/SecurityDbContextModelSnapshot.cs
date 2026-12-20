@@ -357,6 +357,42 @@ namespace DotFoundry.Security.Model.Migrations
                     b.ToTable("role_permission_set", "dotfoundry_security");
                 });
 
+            modelBuilder.Entity("DotFoundry.Security.Model.SignInSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AcceptedAmr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("AllowPasskeys")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowPasswordReset")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxCredentialDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RequireProviderMfa")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequireStaffTwoFactor")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ResetLinkMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WelcomeLinkHours")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("sign_in_settings", "dotfoundry_security");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")

@@ -11,6 +11,7 @@ using DotFoundry.Tests.Support;
 namespace DotFoundry.Tests;
 
 /// <summary>Passkeys against a software authenticator that answers like a browser's (none attestation, ES256).</summary>
+[Collection(SignInSettingsCollection.Name)]
 public class PasskeyTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private static readonly Uri Site = new("https://example.com/admin/settings");
@@ -27,7 +28,7 @@ public class PasskeyTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         var passkeys = scope.ServiceProvider.GetRequiredService<AccountPasskeys>();
         InstanceEmailTests.Ok(await users.CreateAsync(new AppUser { UserName = email, Email = email, DisplayName = "Pass Key" }, "Some-password-1"));
         var user = (await users.FindByEmailAsync(email))!;
-        Assert.True(passkeys.IsAvailable);
+        Assert.True(await passkeys.IsAvailableAsync());
 
         // Registering: the authenticator answers the creation options; a name too long is DF0555.
         var authenticator = new SoftwareAuthenticator("example.com");

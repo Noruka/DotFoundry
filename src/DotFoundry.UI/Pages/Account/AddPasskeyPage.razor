@@ -85,7 +85,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        _supported = Passkeys.IsAvailable && await JS.InvokeAsync<bool>("dotfoundryPasskeys.supported");
+        _supported = await Passkeys.IsAvailableAsync() && await JS.InvokeAsync<bool>("dotfoundryPasskeys.supported");
         StateHasChanged();
     }
 

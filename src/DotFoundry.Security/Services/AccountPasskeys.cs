@@ -15,7 +15,7 @@ public static class PasskeyErrors
     /// <summary>The browser's passkey could not be verified, is not registered, or its account cannot sign in.</summary>
     public const string Rejected = "DF0554";
 
-    /// <summary>The account already has the most passkeys it can have, or the name is too long.</summary>
+    /// <summary>The account already has the most passkeys it can have, the name is too long, or passkeys are turned off.</summary>
     public const string Limit = "DF0555";
 }
 
@@ -46,8 +46,12 @@ public sealed class AccountPasskeys(UserManager<AppUser> users, IPasskeyHandler<
     /// <summary>The template of the email sent when a passkey is added.</summary>
     public const string AddedEmail = "PasskeyAdded";
 
-    /// <summary>Whether passkeys can be used: local sign-in and a store that keeps them.</summary>
-    public bool IsAvailable => !identity.ExternalSignIn && users.SupportsUserPasskey;
+    /// <summary>Whether passkeys can be used: local sign-in, a store that keeps them and Sign-in Settings allowing them.</summary>
+    public async Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
+        => !identity.ExternalSignIn && users.SupportsUserPasskey && await AllowedAsync(cancellationToken);
+
+    private async Task<bool> AllowedAsync(CancellationToken cancellationToken)
+        => services.GetService(typeof(SignInSettingsService)) is not SignInSettingsService settings || (await settings.GetAsync(cancellationToken)).AllowPasskeys;
 
     /// <summary>The template registered with the instance email.</summary>
     public static SystemEmailTemplateDefinition Template() => new(AddedEmail, "Passkey added",
@@ -65,7 +69,7 @@ public sealed class AccountPasskeys(UserManager<AppUser> users, IPasskeyHandler<
     /// <summary>Starts adding a passkey to the signed-in user.</summary>
     public async Task<PasskeyCeremony> BeginRegistrationAsync(AppUser user, Uri origin)
     {
-        RequireAvailable();
+        await RequireAvailableAsync();
         if ((await users.GetPasskeysAsync(user)).Count >= MaxPerUser)
             throw new PlatformException(T("An account can have at most {0} passkeys: remove one first. ({1})", MaxPerUser, PasskeyErrors.Limit));
         var name = user.Email ?? user.UserName ?? user.Id.ToString();
@@ -84,7 +88,7 @@ public sealed class AccountPasskeys(UserManager<AppUser> users, IPasskeyHandler<
     /// </summary>
     public async Task<PasskeyEntry> CompleteRegistrationAsync(AppUser user, PasskeyCeremony ceremony, string? credentialJson, string? name)
     {
-        RequireAvailable();
+        await RequireAvailableAsync();
         var label = string.IsNullOrWhiteSpace(name) ? T("Passkey") : name.Trim();
         if (label.Length > MaxNameLength)
             throw new FieldValidationException("Name", T("A passkey name can have at most {0} characters. ({1})", MaxNameLength, PasskeyErrors.Limit));
@@ -140,7 +144,7 @@ public sealed class AccountPasskeys(UserManager<AppUser> users, IPasskeyHandler<
     /// <summary>Starts signing in with a passkey: the browser offers the passkeys it has for this site.</summary>
     public async Task<PasskeyCeremony> BeginSignInAsync(Uri origin)
     {
-        RequireAvailable();
+        await RequireAvailableAsync();
         var options = await handler.MakeRequestOptionsAsync(null, Context(origin));
         return new PasskeyCeremony(options.RequestOptionsJson, options.AssertionState ?? throw new InvalidOperationException("No assertion state."), Origin(origin));
     }
@@ -151,7 +155,7 @@ public sealed class AccountPasskeys(UserManager<AppUser> users, IPasskeyHandler<
     /// </summary>
     public async Task<AppUser> CompleteSignInAsync(PasskeyCeremony ceremony, string? credentialJson)
     {
-        RequireAvailable();
+        await RequireAvailableAsync();
         if (string.IsNullOrEmpty(credentialJson))
             throw Rejected();
         var result = await handler.PerformAssertionAsync(new PasskeyAssertionContext
@@ -174,12 +178,14 @@ public sealed class AccountPasskeys(UserManager<AppUser> users, IPasskeyHandler<
         return user;
     }
 
-    private void RequireAvailable()
+    private async Task RequireAvailableAsync()
     {
         if (identity.ExternalSignIn)
             throw new PlatformException(T("People sign in with {0}: their password is managed there.", identity.ProviderName));
         if (!users.SupportsUserPasskey)
             throw new PlatformException(T("This instance cannot store passkeys."));
+        if (!await AllowedAsync(CancellationToken.None))
+            throw new PlatformException(T("Passkeys are turned off on this instance. ({0})", PasskeyErrors.Limit));
     }
 
     private async Task NotifyAsync(AppUser user, string name)

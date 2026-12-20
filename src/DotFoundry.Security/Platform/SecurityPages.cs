@@ -313,9 +313,12 @@ internal static class ApiClientActions
     public static async Task NewCredentialAsync(PlatformApiClient client, ActionContext context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
     {
         await PlatformApiClientCredentialSource.RequireEditAsync(clients, here, client.SystemId, cancellationToken);
-        var chosen = await context.StrMenuAsync([.. Lifetimes.Select(l => T(l.Caption))], 2, T("How long does the new credential last?"));
+        var max = (await clients.MaxLifetimeAsync(cancellationToken)).TotalDays;
+        var offered = Lifetimes.Where(l => l.Days <= max).ToArray();
+        if (offered.Length == 0) offered = [(T("{0} days", (int)max), (int)max)];
+        var chosen = await context.StrMenuAsync([.. offered.Select(l => T(l.Caption))], Math.Min(2, offered.Length - 1), T("How long does the new credential last?"));
         if (chosen is not { } index) return;
-        var lifetime = Lifetimes[index];
+        var lifetime = offered[index];
         var name = T("{0} credential", context.User.DisplayName is { Length: > 0 } who ? who : client.DisplayName);
         if (name.Length > ApiClientService.MaxCredentialNameLength) name = name[..ApiClientService.MaxCredentialNameLength];
         var created = await clients.AddCredentialAsync(client.SystemId, name, TimeSpan.FromDays(lifetime.Days), Who(context.User), cancellationToken);

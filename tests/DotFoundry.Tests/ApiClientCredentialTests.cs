@@ -15,6 +15,7 @@ namespace DotFoundry.Tests;
 /// Several credentials per API client: each secret is checked against the client's active credentials, the one that
 /// matched goes into the token, and revoking or expiring it stops both the secret and its tokens.
 /// </summary>
+[Collection(SignInSettingsCollection.Name)]
 public class ApiClientCredentialTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private Task<InstanceEmailTests.Setup> StartAsync() => InstanceEmailTests.StartAsync(pg, services =>

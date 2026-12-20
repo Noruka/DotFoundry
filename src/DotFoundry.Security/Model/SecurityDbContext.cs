@@ -164,6 +164,39 @@ public class ApiClientCredential
 }
 
 /// <summary>
+/// The instance's sign-in options, set by platform staff in the Admin center (<c>SignInSettingsCard</c>). A single row
+/// (<see cref="SingleId"/>); without it, the defaults below apply.
+/// </summary>
+public class SignInSettings
+{
+    public const int SingleId = 1;
+    public const string DefaultAcceptedAmr = "mfa, otp, hwk, swk, fido";
+
+    public int Id { get; set; } = SingleId;
+
+    /// <summary>"Forgot your password?" on the sign-in screen (needs the instance email).</summary>
+    public bool AllowPasswordReset { get; set; } = true;
+
+    public int ResetLinkMinutes { get; set; } = 30;
+    public int WelcomeLinkHours { get; set; } = 24;
+    public bool AllowPasskeys { get; set; } = true;
+
+    /// <summary>Platform staff without two-step verification set it up on the sign-in screen before going on.</summary>
+    public bool RequireStaffTwoFactor { get; set; }
+
+    /// <summary>With an external provider: sign-in is refused unless its token says a second factor was used.</summary>
+    public bool RequireProviderMfa { get; set; }
+
+    /// <summary>The <c>amr</c> values that count as a second factor, comma-separated.</summary>
+    public string AcceptedAmr { get; set; } = DefaultAcceptedAmr;
+
+    public int MaxCredentialDays { get; set; } = 730;
+
+    public IReadOnlyList<string> AcceptedAmrValues
+        => [.. AcceptedAmr.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
+}
+
+/// <summary>
 /// A role assigned to a user in an organization or in one of its environments. Platform roles (Administrator,
 /// Technician) stay in Identity's <c>user_role</c> table and apply everywhere; these only apply where they are
 /// assigned, so an owner grants permissions to their people without granting them in other organizations.
@@ -204,6 +237,7 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
     public DbSet<RolePermissionSet> RolePermissionSets => Set<RolePermissionSet>();
     public DbSet<ClientRole> ClientRoles => Set<ClientRole>();
     public DbSet<ApiClientCredential> ApiClientCredentials => Set<ApiClientCredential>();
+    public DbSet<SignInSettings> SignInSettings => Set<SignInSettings>();
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
     public DbSet<OwnerDefaultGrant> OwnerDefaultGrants => Set<OwnerDefaultGrant>();
 
@@ -291,6 +325,13 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
             link.ToTable("client_role");
             link.HasKey(l => new { l.ApplicationId, l.RoleId });
             link.HasOne(l => l.Role).WithMany().HasForeignKey(l => l.RoleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<SignInSettings>(settings =>
+        {
+            settings.ToTable("sign_in_settings");
+            settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Property(s => s.AcceptedAmr).HasMaxLength(200);
+            settings.Ignore(s => s.AcceptedAmrValues);
         });
         builder.Entity<ApiClientCredential>(credential =>
         {

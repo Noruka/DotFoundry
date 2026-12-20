@@ -229,9 +229,10 @@ Un cliente tiene hasta **10 credenciales activas** (`api_client_credential` en e
 secreto con su propio nombre, caducidad y revocación, así que un secreto se sustituye sin cortar el servicio: «New
 credential», desplegar el secreto nuevo y después «Revoke» del antiguo.
 
-- **New credential** (lista y ficha del cliente) pregunta cuánto dura (90 días, 6 meses, 1 año o 2 años; como máximo
-  2 años) y enseña el secreto una vez en un diálogo. Las demás credenciales siguen funcionando. La primera credencial
-  del cliente, creada con él, dura un año. Una undécima credencial activa o una duración mayor da `DF0557`.
+- **New credential** (lista y ficha del cliente) pregunta cuánto dura (90 días, 6 meses, 1 año o 2 años, hasta el
+  máximo de [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), 2 años por defecto) y enseña el secreto una vez
+  en un diálogo. Las demás credenciales siguen funcionando. La primera credencial del cliente, creada con él, dura un año
+  (o el máximo, si es menor). Una undécima credencial activa o una duración mayor da `DF0557`.
 - **Subpágina Credentials** de la ficha: nombre (editable), estado (*Active*, *Expiring Soon*, *Expired*, *Revoked*),
   caducidad, último uso (al minuto), quién la creó y cuándo, y revocación. **Revoke** para el secreto al momento y los
   tokens que obtuvo en como mucho 30 segundos (403, `DF0556`).
@@ -289,6 +290,12 @@ los roles y `AppClaimsPrincipalFactory` no cambian. El nombre que se muestra se 
 **Pantalla de inicio de sesión.** Con inicio de sesión externo `/account/login` no pide contraseña: enseña «Sign in with
 …» y, si no se pudo entrar (`?failed=DF0361`…), el motivo y «Try again». Una página sin sesión va directa al proveedor.
 *Switch account* manda `prompt=select_account`.
+
+**Segundo factor en el proveedor.** El proveedor gestiona las contraseñas y los segundos factores. Con *Require a Second
+Factor at the Provider* activado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), una entrada cuyo
+`id_token` no trae ningún valor `amr` aceptado (por defecto `mfa`, `otp`, `hwk`, `swk` o `fido`) se rechaza antes de
+enlazar al usuario, y la pantalla de inicio de sesión lo dice (`DF0558`). La mayoría de proveedores mandan `amr` (Entra
+ID, Keycloak, Okta…); Google no, así que no lo actives con Google.
 
 **Organizaciones por claim.** Con `Claims:Organizations` (por ejemplo `groups`), cada valor del claim es `id` o `id|rol`:
 `id` es el id externo de la organización (`Customer.ExternalOrganizationId`, un GUID como el `tid` de Entra) o su código, y
@@ -410,6 +417,7 @@ Con el modo `Local` (03/12/2026, auditoría S-04) la plataforma se trata como de
 - **Cambio en el primer acceso.** Una contraseña que pone un administrador (al crear el usuario o en su ficha) lleva el claim `dotfoundry:must_change_password`: al entrar, la pantalla pide una nueva, distinta de esa, antes de emitir la cookie (`DF0392`). El primer administrador de las variables de entorno no lo lleva.
 - **Límite por dirección IP** (`LoginThrottle`): 20 intentos fallidos en 15 minutos desde la misma dirección la frenan (`DF0390`), además del bloqueo de la cuenta tras diez. La dirección es la del navegador solo si viene de un proxy de confianza (ver «Dirección pública y proxies»).
 - **Verificación en dos pasos (TOTP).** En *My settings*, grupo *Security*: «Set up two-step verification» enseña el QR (y la clave) para Microsoft Authenticator, Google Authenticator o cualquier aplicación TOTP; «Turn on two-step verification» pide un código para comprobarlo y enseña diez códigos de recuperación (cada uno vale una vez); «New recovery codes» los cambia y «Turn off…» la quita. Con ella activa, la pantalla de inicio de sesión pide el código después de la contraseña (`DF0391`; un código mal cuenta como intento fallido). El emisor del QR es el nombre de la app vigente (`DotFoundry:Branding:AppName` o el puesto en *Branding* del Admin center).
+- **Obligatoria para el personal.** Con *Require Two-Step Verification for Staff* activado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), a un administrador o técnico que no la tiene, la pantalla de inicio de sesión le enseña el QR y la clave justo después de la contraseña, y escribe el primer código para activarla; luego vienen los códigos de recuperación y la entrada sigue. Entrar con una llave de acceso ya cuenta como dos factores.
 
 Con `Oidc` todo esto lo hace el proveedor.
 
@@ -432,6 +440,9 @@ Core Identity) en lugar de la contraseña y el código de dos pasos:
   dirección por la que se abrió la pantalla (con `DotFoundry:PublicUrl`, la pública), exactamente, y rechaza marcos de
   otro sitio. Cambiar el dominio de la instancia deja inservibles las llaves existentes: las personas entran con su
   contraseña y añaden otras.
+- **Desactivadas.** Con *Allow Passkeys* desactivado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), la
+  pantalla de inicio de sesión no las ofrece y no se aceptan (`DF0555`); las llaves guardadas se conservan para cuando se
+  vuelvan a activar.
 - **Dispositivo perdido.** «Remove all passkeys» en la ficha del usuario (*Users*, *Platform users*) las quita y cierra
   las sesiones de la persona; la contraseña sigue funcionando.
 
@@ -447,20 +458,41 @@ En el modo `Local`, una vez configurado el [correo de la instancia](email.md#cor
 - **«¿Has olvidado tu contraseña?»** en la pantalla de inicio de sesión abre `/account/forgot-password`. Sea cual sea la
   dirección que se escriba, la respuesta es la misma, así que la pantalla no revela quién tiene cuenta. Si la dirección
   es de un usuario que no está bloqueado, recibe un enlace a `/account/reset-password` que vale **una vez** y durante
-  **30 minutos**. Las peticiones se limitan a 5 por dirección y 20 por dirección IP cada hora (`DF0553`, solo en el
+  **30 minutos** (por defecto; ver [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión)). Las peticiones se limitan a 5 por dirección y 20 por dirección IP cada hora (`DF0553`, solo en el
   registro).
 - **Elegir la contraseña nueva** levanta un bloqueo temporal, confirma la dirección de correo, quita la marca de
   «tiene que cambiar la contraseña» y cierra todas las sesiones abiertas (cambia el sello de seguridad, que es también lo
   que hace que el enlace valga una sola vez). Después la persona entra como siempre, con la verificación en dos pasos si
   la tiene, y recibe un correo de «contraseña cambiada». Un enlace caducado o ya usado lo dice (`DF0552`).
 - **Enlace de bienvenida.** Un usuario creado sin contraseña (*Usuarios*, *Usuarios de la plataforma*, miembros de una
-  organización) recibe un enlace para elegirla, válido **24 horas**. Sin el correo de la instancia el usuario se crea
+  organización) recibe un enlace para elegirla, válido **24 horas** (por defecto). Sin el correo de la instancia el usuario se crea
   igual; un administrador puede ponerle una contraseña o enviarle el enlace más tarde.
 - **«Enviar enlace para restablecer la contraseña»** en la ficha del usuario (*Usuarios* y *Usuarios de la
   plataforma*) envía el mismo enlace a petición de un administrador, en lugar de escribir una contraseña temporal.
 
 Las plantillas de estos correos se editan en el centro de administración (*System Email Templates*). Con `Oidc` nada de
 esto aplica: el proveedor gestiona las contraseñas.
+
+## Ajustes de inicio de sesión
+
+*Sign-in Settings* en el centro de administración (`/admin/sign-in-settings`, solo personal de la plataforma) reúne cómo
+se entra en la instancia. Los valores viven en una fila de `dotfoundry_security.sign_in_settings` y cada nodo los lee con
+una caché de 30 segundos (`SignInSettingsService`), así que un cambio llega a todo el clúster en ese tiempo.
+
+| Ajuste | Por defecto | Qué hace |
+| --- | --- | --- |
+| Allow Password Reset | activado | Ofrece «¿Has olvidado tu contraseña?» ([Contraseñas olvidadas](#contraseñas-olvidadas-y-enlaces-de-bienvenida)). Un administrador puede seguir enviando un enlace desde la ficha del usuario |
+| Reset Link Valid (Minutes) | 30 | Duración de un enlace de restablecimiento, de 5 a 240 minutos |
+| Welcome Link Valid (Hours) | 24 | Duración de un enlace de bienvenida, de 1 a 168 horas |
+| Allow Passkeys | activado | Añadir [llaves de acceso](#llaves-de-acceso-passkeys) y entrar con ellas |
+| Require Two-Step Verification for Staff | desactivado | Administradores y técnicos la configuran al entrar ([Inicio de sesión local](#inicio-de-sesión-local)) |
+| Require a Second Factor at the Provider | desactivado | Con `Oidc`: rechaza tokens sin un valor `amr` aceptado (`DF0558`) |
+| Accepted Methods (amr) | `mfa, otp, hwk, swk, fido` | Los valores `amr` que cuentan como segundo factor |
+| Max. API Credential Lifetime (Days) | 730 | Lo máximo que puede durar una [credencial de cliente API](#credenciales-y-rotación) nueva, hasta 1825 |
+
+Con `Local` la ficha enseña los grupos de contraseñas y de llaves de acceso; con `Oidc`, el del proveedor externo; el de
+clientes API, siempre. Hasta que el personal guarda la ficha, valen los valores por defecto. La duración de los enlaces se
+comprueba contra el momento en que se creó cada enlace, así que acortarla también acorta los enlaces ya enviados.
 
 ## Personal y correo
 

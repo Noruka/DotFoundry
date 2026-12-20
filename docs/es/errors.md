@@ -168,7 +168,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
 | `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
 | `DF0540`–`DF0549` | Libre |
-| `DF0550`–`DF0559` | Correo de la instancia, recuperación de la cuenta, llaves de acceso y credenciales de clientes API (2026-12-20): errores de ejecución, abajo; `DF0558`–`DF0559` libres |
+| `DF0550`–`DF0559` | Correo de la instancia, recuperación de la cuenta, llaves de acceso, credenciales de clientes API y ajustes de inicio de sesión (2026-12-20): errores de ejecución, abajo; `DF0559` libre |
 | `DF0560`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
@@ -448,9 +448,10 @@ Errores en tiempo de ejecución que protegen a la plataforma de una extensión o
 | `DF0552` | `LinkInvalid` | Un enlace para restablecer la contraseña o de bienvenida que ya se usó, caducó, está incompleto o es de un usuario bloqueado |
 | `DF0553` | `Throttled` | Demasiadas peticiones de «¿Has olvidado tu contraseña?» para la misma dirección (5 por hora) o desde la misma dirección IP (20 por hora): se ignoran y quedan en el registro; la pantalla responde como siempre |
 | `DF0554` | `PasskeyErrors.Rejected` | No se pudo usar una llave de acceso: la petición del navegador se canceló, la llave es de otro sitio o de otra cuenta o no está registrada, o la cuenta está bloqueada ([Llaves de acceso](security.md#llaves-de-acceso-passkeys)) |
-| `DF0555` | `PasskeyErrors.Limit` | Añadir una undécima llave de acceso a una cuenta, o un nombre de llave de más de 100 caracteres |
+| `DF0555` | `PasskeyErrors.Limit` | Añadir una undécima llave de acceso a una cuenta, un nombre de llave de más de 100 caracteres, o usar una llave de acceso con las llaves desactivadas en *Sign-in Settings* |
 | `DF0556` | `ApiCredentialErrors.Inactive` | Un cliente API usó el secreto de una credencial revocada o caducada: la petición de token recibe `invalid_client`, y un token que obtuvo antes recibe 403 ([Credenciales y rotación](security.md#credenciales-y-rotación)) |
-| `DF0557` | `ApiCredentialErrors.Limit` | Añadir una undécima credencial activa a un cliente API, o una que dure más de dos años |
+| `DF0557` | `ApiCredentialErrors.Limit` | Añadir una undécima credencial activa a un cliente API, o una que dure más que el máximo de *Sign-in Settings* (dos años por defecto) |
+| `DF0558` | `SignInSettingsErrors.ProviderMfaMissing` | Con un proveedor externo y *Require a Second Factor at the Provider* activado, el token del proveedor no trae ningún valor `amr` aceptado: la pantalla de inicio de sesión lo dice ([Ajustes de inicio de sesión](security.md#ajustes-de-inicio-de-sesión)) |
 
 ## Marca de la instancia (`DF0400`–`DF0409`)
 

@@ -244,6 +244,10 @@ console error or 4xx/5xx response.
   "New credential" asks how long it lasts and shows the new secret once; both secrets get tokens; "Revoke" in the
   *Credentials* part stops the old secret at once and its token within 30 seconds (403), while the new one keeps
   working. Screenshots `api-credentials-*`.
+- `sign-in-settings.mjs`: *Sign-in Settings* in the Admin center. With *Allow Passkeys* off the sign-in screen does
+  not offer "Sign in with a passkey"; with *Require Two-Step Verification for Staff* on, the administrator signs in,
+  scans the QR code (the script computes the code from the key), sees the recovery codes and goes on. It puts the
+  settings back and turns two-step verification off again for the development user. Screenshots `sign-in-settings-*`.
 - `job-queue.mjs` (with Acme and Fabrikam installed by `install-samples.mjs`): *Job Queue Entries* shows the "Add
   daily mileage" entry the install seeded for Main; `background-jobs` leads to it; on its card the `km` parameter is
   filled in the parameters part (*Edit list*); "Run Once Now" runs it in the background and *Job Queue Log Entries* has

@@ -59,7 +59,8 @@ public sealed class WelcomeTokenProviderOptions : DataProtectionTokenProviderOpt
     public WelcomeTokenProviderOptions()
     {
         Name = WelcomeTokenProvider.ProviderName;
-        TokenLifespan = AccountRecovery.WelcomeLifetime;
+        // The upper bound: the lifetime set in Sign-in Settings is checked on top (AccountRecovery).
+        TokenLifespan = TimeSpan.FromHours(SignInSettingsService.MaxWelcomeHours);
     }
 }
 
@@ -101,19 +102,38 @@ public sealed class RecoveryThrottle(TimeProvider time)
 /// works once. Not available with external sign-in. Scoped.
 /// </summary>
 public sealed class AccountRecovery(UserManager<AppUser> users, AccountSecurity accounts, SystemEmailService emails, PlatformIdentityOptions identity,
-    RecoveryThrottle throttle, TimeProvider time, ILogger<AccountRecovery> logger)
+    RecoveryThrottle throttle, TimeProvider time, ILogger<AccountRecovery> logger, SignInSettingsService? settings = null,
+    Microsoft.AspNetCore.DataProtection.IDataProtectionProvider? protection = null)
 {
     public const string ResetPath = "/account/reset-password";
     public const string ForgotPath = "/account/forgot-password";
     public const string ResetPurpose = "reset";
     public const string WelcomePurpose = "welcome";
 
-    public static readonly TimeSpan ResetLifetime = TimeSpan.FromMinutes(30);
-    public static readonly TimeSpan WelcomeLifetime = TimeSpan.FromHours(24);
+    /// <summary>The upper bound of a reset link; Sign-in Settings sets a shorter one (30 minutes by default).</summary>
+    public static readonly TimeSpan MaxResetLifetime = TimeSpan.FromMinutes(SignInSettingsService.MaxResetMinutes);
 
     /// <summary>Whether people can be sent links: local sign-in, a known public address and an instance email account.</summary>
     public async Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
         => !identity.ExternalSignIn && emails.BaseAddress is not null && await emails.IsConfiguredAsync(cancellationToken);
+
+    /// <summary>
+    /// Whether "Forgot your password?" is offered: links can be sent and Sign-in Settings allows it. An administrator
+    /// can still send a reset link from a user card when it does not.
+    /// </summary>
+    public async Task<bool> CanResetAsync(CancellationToken cancellationToken = default)
+        => (await SettingsAsync(cancellationToken)).AllowPasswordReset && await IsAvailableAsync(cancellationToken);
+
+    /// <summary>How long a reset link works, as Sign-in Settings says.</summary>
+    public async Task<TimeSpan> ResetLifetimeAsync(CancellationToken cancellationToken = default)
+        => TimeSpan.FromMinutes((await SettingsAsync(cancellationToken)).ResetLinkMinutes);
+
+    /// <summary>How long a welcome link works, as Sign-in Settings says.</summary>
+    public async Task<TimeSpan> WelcomeLifetimeAsync(CancellationToken cancellationToken = default)
+        => TimeSpan.FromHours((await SettingsAsync(cancellationToken)).WelcomeLinkHours);
+
+    private async Task<SignInSettings> SettingsAsync(CancellationToken cancellationToken)
+        => settings is null ? new SignInSettings() : await settings.GetAsync(cancellationToken);
 
     /// <summary>
     /// "Forgot your password?": sends a reset link if the address belongs to a user who can sign in. It says nothing
@@ -121,7 +141,7 @@ public sealed class AccountRecovery(UserManager<AppUser> users, AccountSecurity 
     /// </summary>
     public async Task RequestAsync(string? email, string? ip, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(email) || !await IsAvailableAsync(cancellationToken))
+        if (string.IsNullOrWhiteSpace(email) || !await CanResetAsync(cancellationToken))
             return;
         if (!throttle.TryRequest(email, ip))
         {
@@ -165,7 +185,7 @@ public sealed class AccountRecovery(UserManager<AppUser> users, AccountSecurity 
             await emails.SendAsync(AccountEmails.Welcome, Recipient(user), new Dictionary<string, string?>
             {
                 ["Link"] = Link(user, WelcomePurpose, token),
-                ["ExpiresInHours"] = ((int)WelcomeLifetime.TotalHours).ToString(CultureInfo.InvariantCulture),
+                ["ExpiresInHours"] = ((int)(await WelcomeLifetimeAsync(cancellationToken)).TotalHours).ToString(CultureInfo.InvariantCulture),
                 ["InvitedBy"] = string.IsNullOrWhiteSpace(invitedBy) ? emails.InstanceName : invitedBy,
             }, cancellationToken);
             return true;
@@ -230,16 +250,41 @@ public sealed class AccountRecovery(UserManager<AppUser> users, AccountSecurity 
         await emails.SendAsync(AccountEmails.PasswordReset, Recipient(user), new Dictionary<string, string?>
         {
             ["Link"] = Link(user, ResetPurpose, token),
-            ["ExpiresInMinutes"] = ((int)ResetLifetime.TotalMinutes).ToString(CultureInfo.InvariantCulture),
+            ["ExpiresInMinutes"] = ((int)(await ResetLifetimeAsync(cancellationToken)).TotalMinutes).ToString(CultureInfo.InvariantCulture),
         }, cancellationToken);
     }
 
     private async Task<bool> VerifyAsync(AppUser user, string? purpose, string? token) => purpose switch
     {
-        ResetPurpose => await users.VerifyUserTokenAsync(user, users.Options.Tokens.PasswordResetTokenProvider, UserManager<AppUser>.ResetPasswordTokenPurpose, token ?? string.Empty),
-        WelcomePurpose => await users.VerifyUserTokenAsync(user, WelcomeTokenProvider.ProviderName, WelcomePurpose, token ?? string.Empty),
+        ResetPurpose => await users.VerifyUserTokenAsync(user, users.Options.Tokens.PasswordResetTokenProvider, UserManager<AppUser>.ResetPasswordTokenPurpose, token ?? string.Empty)
+            && IsFresh(token!, DefaultTokenProtector, await ResetLifetimeAsync(CancellationToken.None)),
+        WelcomePurpose => await users.VerifyUserTokenAsync(user, WelcomeTokenProvider.ProviderName, WelcomePurpose, token ?? string.Empty)
+            && IsFresh(token!, WelcomeTokenProvider.ProviderName, await WelcomeLifetimeAsync(CancellationToken.None)),
         _ => false,
     };
+
+    /// <summary>The protector name of Identity's default token provider, which issues the reset tokens.</summary>
+    private const string DefaultTokenProtector = "DataProtectorTokenProvider";
+
+    /// <summary>
+    /// The token providers only know their upper bound; the lifetime set in Sign-in Settings is checked here, from the
+    /// creation time the token carries (its first field, in UTC ticks).
+    /// </summary>
+    private bool IsFresh(string token, string protectorName, TimeSpan lifetime)
+    {
+        if (protection is null) return true;
+        try
+        {
+            var data = protection.CreateProtector(protectorName).Unprotect(Convert.FromBase64String(token));
+            using var reader = new BinaryReader(new MemoryStream(data));
+            var created = new DateTimeOffset(reader.ReadInt64(), TimeSpan.Zero);
+            return created + lifetime >= time.GetUtcNow();
+        }
+        catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException or EndOfStreamException or ArgumentOutOfRangeException)
+        {
+            return false;
+        }
+    }
 
     private async Task RequireAvailableAsync(CancellationToken cancellationToken)
     {

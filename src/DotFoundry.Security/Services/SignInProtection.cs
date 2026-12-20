@@ -109,6 +109,14 @@ public sealed class AccountSecurity(UserManager<AppUser> users)
             RoleService.Check(await users.RemoveClaimsAsync(user, claims));
     }
 
+    /// <summary>
+    /// Whether the person has to set up two-step verification before signing in: the instance requires it of platform
+    /// staff (<see cref="SignInSettings.RequireStaffTwoFactor"/>) and they do not have it yet.
+    /// </summary>
+    public async Task<bool> MustSetUpTwoFactorAsync(AppUser user, SignInSettings settings)
+        => settings.RequireStaffTwoFactor && !await users.GetTwoFactorEnabledAsync(user)
+            && (await users.GetRolesAsync(user)).Any(r => SecurityDefaults.StaffRoles.Contains(r, StringComparer.OrdinalIgnoreCase));
+
     /// <summary>The authenticator app code or a recovery code (which is consumed).</summary>
     public async Task<bool> VerifyTwoFactorAsync(AppUser user, string? code)
     {

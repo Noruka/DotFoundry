@@ -91,7 +91,8 @@ public static class SecurityServiceCollectionExtensions
             .AddDefaultTokenProviders()
             .AddTokenProvider<WelcomeTokenProvider>(WelcomeTokenProvider.ProviderName);
         // Password reset links: short-lived; the welcome link of a new user has its own provider with a longer life.
-        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = AccountRecovery.ResetLifetime);
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = AccountRecovery.MaxResetLifetime);
+        services.AddSingleton<SignInSettingsService>();
         services.ConfigureApplicationCookie(cookie =>
         {
             // Without a web session, sign in through OpenID Connect against our own server (which, without its own
@@ -333,6 +334,7 @@ public static class SecurityServiceCollectionExtensions
             platform.SystemExtensions.Add(typeof(Platform.SecurityExtension).Assembly);
         services.AddScoped<Platform.SecurityHere>();
         services.AddTableSource<Platform.PlatformUser, Platform.PlatformUserSource>();
+        services.AddTableSource<Platform.PlatformSignInSettings, Platform.PlatformSignInSettingsSource>();
         services.AddTableSource<Platform.OrganizationMember, Platform.OrganizationMemberSource>();
         services.AddTableSource<Platform.CenterUser, Platform.CenterUserSource>();
         services.AddTableSource<Platform.CenterUserRole, Platform.CenterUserRoleSource>();

@@ -97,6 +97,7 @@ public class SystemEmailRendererTests
 }
 
 /// <summary>The instance email in the control plane and the password links that use it.</summary>
+[Collection(SignInSettingsCollection.Name)]
 public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     internal sealed record Setup(ServiceProvider Provider, FakeTimeProvider Clock, FakeSmtpServer Smtp) : IAsyncDisposable
@@ -129,7 +130,8 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
                 .AddRoles<AppRole>().AddEntityFrameworkStores<SecurityDbContext>()
                 .AddDefaultTokenProviders()
                 .AddTokenProvider<WelcomeTokenProvider>(WelcomeTokenProvider.ProviderName);
-            services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = AccountRecovery.ResetLifetime);
+            services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = AccountRecovery.MaxResetLifetime);
+            services.AddSingleton<SignInSettingsService>();
             services.AddSingleton(new PlatformIdentityOptions());
             services.AddSingleton<RecoveryThrottle>();
             services.AddScoped<AccountSecurity>();
@@ -142,7 +144,11 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         });
         await PlatformServices.StartAsync(provider);
         using (var scope = provider.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database.MigrateAsync();
+        {
+            var security = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
+            await security.Database.MigrateAsync();
+            await security.SignInSettings.ExecuteDeleteAsync();
+        }
         var setup = new Setup(provider, clock, new FakeSmtpServer());
         await using var context = await ControlAsync(setup);
         await context.Set<EmailOutboxEntry>().Where(e => e.AccountCode == SystemEmailService.AccountCode).ExecuteDeleteAsync();

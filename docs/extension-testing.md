@@ -171,6 +171,15 @@ The result (`TestActionResult`) has what the action left: `Messages`, `Dialogs` 
 asked to open), `Download` and `Link`. `OpenAsync<TPage>()` opens the page the action asked for as the UI would (the
 card of a row, a new card with its values or a list with its filters).
 
+`InvokeFailingAsync(name, options, file)` runs an action that is expected to fail and returns its errors (`UserError`:
+message, record, field and actions); with errors collected, all of them. The page is read again, as after any run, and if
+the action succeeds the test fails with `DF0562` ([Errors and protected work](sdk/protected-work-errors.md)):
+
+```csharp
+var errors = await journal.InvokeFailingAsync("Post");
+Assert.Equal(["ProjectCode", "Hours"], errors.Select(e => e.Field));
+```
+
 ### Page triggers and questions
 
 Opening a page runs its `IOnOpenPage` (on a list, its hidden filters stay fixed and the default ones apply if the
@@ -201,7 +210,8 @@ Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ## Errors
 
 The kit's errors carry the codes `DF0300`–`DF0309` (`DotFoundryTestException.Code`); the table is in
-[errors.md](errors.md#test-kit-df0300df0309).
+[errors.md](errors.md#test-kit-df0300df0309). `InvokeFailingAsync` on an action that succeeds is `DF0562`
+([errors.md](errors.md#collected-errors-df0560df0569)).
 
 ## Examples in the repository
 

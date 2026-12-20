@@ -300,6 +300,11 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
 - `Shared/PageActions` pinta las acciones de página: las promocionadas como `BbButton`, el resto en un
   `BbDropdownMenu` por área con submenús por grupo; gestiona confirmación, notificaciones y errores. La ficha guarda antes
   de ejecutar y se vuelve a leer después; la lista se recarga.
+- Cuando una acción falla con varios errores, o con uno que ofrece acciones, `PageActions` abre además `Shared/ErrorsSheet`:
+  un `BbSheet` a la derecha con un `BbItem` por error (la tabla y la clave del registro y el título del campo, la
+  explicación y los botones en un `BbButtonGroup`). "Show record" abre la ficha del registro, una acción "abrir página"
+  navega a la lista o la ficha con sus filtros, y un arreglo se ejecuta con `ErrorFixRunner`; un arreglo que funcionó
+  muestra una marca y recarga la página, y uno que falló muestra su error bajo el elemento ([Errores y trabajo protegido](sdk/protected-work-errors.md)).
 - Sin permiso no hay botón: sin insertar no hay New, sin borrar no hay Delete, y las áreas sin acciones permitidas no se pintan.
 
 ## Paneles, subpáginas y FactBoxes

@@ -26,6 +26,15 @@ public interface IEntityEventDispatcher
 
     /// <summary>The <c>OnBeforeRename</c> (<paramref name="before"/>) and <c>OnAfterRename</c> events of a row being renamed.</summary>
     Task RenameAsync(PlatformDbContext context, TableEntity entity, bool before, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// The isolated "after" subscribers (<c>Isolated = true</c>) of a save, once it and the saves its other subscribers
+    /// caused are written; each runs protected, so its failure is undone without failing the save.
+    /// </summary>
+    Task AfterSaveIsolatedAsync(PlatformDbContext context, IReadOnlyList<EntityChange> changes, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Whether <see cref="AfterSaveIsolatedAsync"/> has anything to run for these changes.</summary>
+    bool HasIsolatedSubscribers(PlatformDbContext context, IReadOnlyList<EntityChange> changes) => false;
 }
 
 /// <summary>The "after" subscribers of a save keep feeding back into each other (<c>DF0380</c>); the transaction is rolled back.</summary>
@@ -118,11 +127,13 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     /// Enforces the table's field properties (<c>[MaxLength]</c>, <c>[NotBlank]</c>, <c>[MinValue]</c>/<c>[MaxValue]</c>,
     /// <c>[DecimalPlaces]</c>) on every save, including from extension code: all fields of a new row, and only the
     /// changed fields of a modified row (an old row that breaks a rule added later can still be edited otherwise).
-    /// Rounds decimals and throws <see cref="FieldValidationException"/> with the field.
+    /// Rounds decimals and throws <see cref="FieldValidationException"/> with the field; while errors are being collected
+    /// (<see cref="ErrorCollector"/>), a <see cref="CollectedErrorsException"/> with every value the save breaks.
     /// </summary>
     private static void ApplyFieldRules(DbContext context)
     {
         if (context is not PlatformDbContext platform) return;
+        List<UserError>? broken = null;
         foreach (var entry in context.ChangeTracker.Entries<TableEntity>())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
@@ -132,10 +143,19 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
                 if (field.IsSystem || !field.IsStored || !FieldRules.HasRules(field)) continue;
                 var property = entry.Property(field.Property.Name);
                 if (entry.State == EntityState.Modified && Equals(property.OriginalValue, property.CurrentValue)) continue;
-                var value = FieldRules.Apply(field, property.CurrentValue);
+                var value = FieldRules.Normalize(field, property.CurrentValue);
+                if (FieldRules.Check(field, value) is { } message)
+                {
+                    var error = new UserError(message) { Record = entry.Entity, Field = field.Key };
+                    if (!ErrorCollector.IsCollecting) throw new FieldValidationException(error);
+                    (broken ??= []).Add(error);
+                    continue;
+                }
                 if (!Equals(value, property.CurrentValue)) property.CurrentValue = value;
             }
         }
+        // The save cannot go on with a value its column rejects: it stops with all of them at once.
+        if (broken is not null) throw new CollectedErrorsException(broken);
     }
 
     private async Task AfterAsync(DbContext context, CancellationToken cancellationToken)
@@ -172,6 +192,21 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
             {
                 platform.CascadeDepth--;
             }
+        }
+        // Isolated subscribers last, outside the save: what each one changes is written inside its own protected block.
+        // Their saves count as a cascade, so ones that keep triggering each other also stop at MaxCascade.
+        var saved = (PlatformDbContext)context;
+        if (!events.HasIsolatedSubscribers(saved, changes)) return;
+        if (saved.CascadeDepth >= MaxCascade)
+            throw new SaveCascadeException(T("The isolated subscribers keep changing rows after {0} saves in a row.", MaxCascade) + $" ({HardeningErrors.SaveCascade})");
+        saved.CascadeDepth++;
+        try
+        {
+            await events.AfterSaveIsolatedAsync(saved, changes, cancellationToken);
+        }
+        finally
+        {
+            saved.CascadeDepth--;
         }
     }
 

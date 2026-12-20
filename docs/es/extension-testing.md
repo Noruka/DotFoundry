@@ -171,6 +171,15 @@ El resultado (`TestActionResult`) tiene lo que dejó la acción: `Messages`, `Di
 pidió abrir), `Download` y `Link`. `OpenAsync<TPage>()` abre la página que pidió la acción como lo haría la interfaz (la
 ficha de una fila, una ficha nueva con sus valores o una lista con sus filtros).
 
+`InvokeFailingAsync(nombre, opciones, archivo)` ejecuta una acción que debe fallar y devuelve sus errores (`UserError`:
+mensaje, registro, campo y acciones); si recoge errores, todos. La página se relee, como después de cualquier ejecución, y
+si la acción funciona la prueba falla con `DF0562` ([Errores y trabajo protegido](sdk/protected-work-errors.md)):
+
+```csharp
+var errors = await journal.InvokeFailingAsync("Post");
+Assert.Equal(["ProjectCode", "Hours"], errors.Select(e => e.Field));
+```
+
 ### Triggers de página y preguntas
 
 Abrir una página ejecuta su `IOnOpenPage` (en una lista, sus filtros ocultos se quedan fijos y los de por defecto valen si la
@@ -201,7 +210,8 @@ Assert.Contains("Mark it as won anyway?", session.Asked.Single());
 ## Errores
 
 Los errores del kit llevan los códigos `DF0300`–`DF0309` (`DotFoundryTestException.Code`); la tabla está en
-[errors.md](errors.md#kit-de-pruebas-df0300df0309).
+[errors.md](errors.md#kit-de-pruebas-df0300df0309). `InvokeFailingAsync` sobre una acción que funciona es `DF0562`
+([errors.md](errors.md#errores-recogidos-df0560df0569)).
 
 ## Ejemplos en el repositorio
 

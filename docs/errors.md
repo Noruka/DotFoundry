@@ -108,6 +108,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0325` | `InvalidValueWidget` | `ValueWidget<T>` with a `T` that is not `int`, `long`, `decimal`, `double` or `TimeSpan` | — |
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](sdk/public-embedded-pages.md#embedded-pages) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](sdk/icons-personalization.md#usage-categories) | — |
+| `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` on a subscriber of a "before" event (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) or of `OnAfterValidate`, where throwing is how a subscriber rejects; see [Isolated subscribers](sdk/events.md#isolated-subscribers) | — |
 
 ## Ranges
 
@@ -168,9 +169,12 @@ Each development takes the next free range of ten:
 | `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
-| `DF0540`–`DF0549` | Free |
+| `DF0540`–`DF0549` | Free (kept for per-field validation) |
 | `DF0550`–`DF0559` | Instance email and account recovery (2026-12-20): runtime errors, below; `DF0554`–`DF0559` free |
-| `DF0560`– | Free: the next development that needs codes |
+| `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
+| `DF0570`–`DF0599` | Free |
+| `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
+| `DF0610`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -588,6 +592,28 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0532` | `IdempotencyMismatch` | An `Idempotency-Key` sent again with another method, address or body (422) |
 | `DF0533` | `IdempotencyTooLarge` | A repeated `Idempotency-Key` whose first response was larger than 1 MB and was not kept (409): the request was done; read the result with `GET` |
 | `DF0534` | `IdempotencyInvalid` | An `Idempotency-Key` that is empty, longer than 255 characters or not printable ASCII (400) |
+
+## Protected execution (`DF0600`–`DF0609`)
+
+`DF0600` comes from the compiler (catalog above). Runtime codes (`ProtectedExecutionErrors`, `src/DotFoundry.Data`). See
+[Errors and protected work](sdk/protected-work-errors.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0601` | `CommitInProtectedWork` | `CommitAsync` inside protected work (`TryRunAsync` or an isolated subscriber): the block could no longer be undone if it failed |
+| `DF0602` | `CommitNotAllowed` | `CommitAsync` inside an action with `NoCommit = true`, its subscribers or whatever they call |
+| `DF0603` | `IsolatedSubscriberFailed` | In the server log, as a warning: an isolated subscriber failed and what it did was undone; the save or the action went on. The entry names the subscriber, its extension and the error |
+
+## Collected errors (`DF0560`–`DF0569`)
+
+`DF0560` and `DF0561` are in `UserErrorCodes` (`DotFoundry.Sdk`), `DF0562` in `DotFoundryTestErrors`
+(`DotFoundry.Testing`). See [Errors and protected work](sdk/protected-work-errors.md#collecting-errors-instead-of-stopping).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0560` | `Collected` | A run that collects errors ended with more than one: nothing was saved; the message says how many and quotes the first one, and the side panel (or the API's `details`) lists them all |
+| `DF0561` | `ActionUnavailable` | An error's button can no longer run: the fix's extension is not installed or was updated since the error, or the page it opens is not installed |
+| `DF0562` | `ActionDidNotFail` | Test kit: `InvokeFailingAsync` ran an action that succeeded |
 
 ## Adding a code
 

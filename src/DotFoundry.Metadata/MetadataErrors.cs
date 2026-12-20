@@ -65,6 +65,12 @@ public static class MetadataErrorCodes
     public const string InvalidActionSubscriber = "DF0190";
 
     /// <summary>
+    /// <c>Isolated = true</c> on a subscriber of an event where throwing is how it rejects: a "before" table or action event
+    /// or <c>OnBeforeValidate</c>.
+    /// </summary>
+    public const string InvalidIsolatedSubscriber = "DF0600";
+
+    /// <summary>
     /// A page trigger (<c>IOnOpenPage</c>, <c>IOnNewRecord&lt;T&gt;</c>, <c>IOnQueryClosePage&lt;T&gt;</c>) for a table other
     /// than the page's, or on a page kind that does not support it (FactBox, API, diagram, calendar, kanban, Gantt).
     /// </summary>

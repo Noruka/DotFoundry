@@ -37,7 +37,8 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Diagrams, calendar, kanban and Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |
 |  | [Public and embedded pages](sdk/public-embedded-pages.md) | Pages without a session; pages inside another application |
 |  | [Icons, usage categories and personalization](sdk/icons-personalization.md) | `Icon.X`, extension icons, usage categories, personalization, favorites |
-| Logic and integration | [Events](sdk/events.md) | Table events, `OnBeforeValidate`, action events, integration events, `HandledEvent` |
+| Logic and integration | [Events](sdk/events.md) | Table events, `OnBeforeValidate`, action events, integration events, `HandledEvent`, isolated subscribers |
+|  | [Errors and protected work](sdk/protected-work-errors.md) | `UserError` with record, field and fixes, collecting errors, `TryRunAsync`, `NoCommit` |
 |  | [Extending other extensions](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anchors |
 |  | [API pages](sdk/api-pages.md) | `ApiPage<T>`: publishing a table over OData v4 |
 |  | [Services and background jobs](sdk/services-jobs.md) | `IExtensionStartup`, injected services, `[Job]` and `IJob` |
@@ -201,6 +202,8 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
   come from `DotFoundry.Linq`.
 - Queries see changes that are not saved yet. Locks (`LockTable`, `QueryLocking`) and committing midway are in
   [Locks and committing midway](sdk/data-access.md#locks-and-committing-midway).
+- Work that may fail without failing its caller runs with `TryRunAsync`, and an action can report every error at once
+  with buttons to fix them ([Errors and protected work](sdk/protected-work-errors.md)).
 - Reads and writes are checked against the acting user's permissions.
 - The environment's model (its tables, fields, pages, actions, enums, reports, queries, permission sets and extensions)
   is read the same way, from the metadata tables of `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`. See

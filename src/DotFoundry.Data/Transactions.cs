@@ -21,3 +21,13 @@ public interface IComputedFieldsEvaluator
 {
     Task EvaluateAsync(PlatformDbContext context, TableMetadata table, IReadOnlyList<TableEntity> rows, IReadOnlyList<FieldMetadata> fields, CancellationToken cancellationToken);
 }
+
+/// <summary>How protected work (<see cref="IDataContext.TryRunAsync"/>) treats unexpected exceptions; implemented by the runtime.</summary>
+public interface IProtectedErrors
+{
+    /// <summary>Whether the failure must propagate after being undone (a transient database failure).</summary>
+    bool IsTransient(Exception exception);
+
+    /// <summary>The exception as the business error to return, logged with an id if it was unexpected.</summary>
+    PlatformException Translate(Exception exception);
+}

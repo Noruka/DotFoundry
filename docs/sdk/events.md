@@ -121,3 +121,26 @@ public void VipDiscount(OnBeforeCalcDiscount e)
 ```
 
 Table events and `OnBeforeValidate` have no `Handled`: there you reject by throwing.
+
+## Isolated subscribers
+
+A subscriber whose work must not stop the user, such as notifying another system or updating a statistic, runs isolated:
+
+```csharp
+[EventSubscriber<Customer>(TableEvent.OnAfterModify, Isolated = true)]
+public async Task UpdateStatistics(Customer customer, IDataContext data)
+{
+    var stats = await data.Query<CustomerStats>().FirstOrDefaultAsync(s => s.CustomerNo == customer.No);
+    if (stats is not null) stats.LastChange = DateTime.UtcNow;
+}
+```
+
+- It runs protected ([Errors and protected work](protected-work-errors.md#protected-work-tryrunasync)): if it throws, what
+  it did is undone, the failure is written to the log as a warning with `DF0603`, the subscriber and its extension, and
+  the save or action that raised the event goes on. A cancellation and a transient database failure still propagate.
+- It is allowed on `OnAfterInsert`, `OnAfterModify`, `OnAfterDelete`, `OnAfterRename`, `ActionEvent.OnAfter` and
+  integration events. On the "before" events and `OnAfterValidate` throwing is how a subscriber rejects, so `Isolated`
+  there does not compile (`DF0600`).
+- On insert, modify and delete the isolated subscribers run after the others, once the save and what the other "after" subscribers
+  changed are written. What they change is saved in one more round, within the same limit of 10 rounds (`DF0380`).
+- It still runs in the caller's transaction: if the caller fails afterwards, the subscriber's work is rolled back with it.

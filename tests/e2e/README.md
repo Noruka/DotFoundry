@@ -261,7 +261,8 @@ console error or 4xx/5xx response.
 - `worksheet.mjs` (with Projects 1.2): journals. Without a batch in the URL it opens the user's last batch or the first
   one (DEFAULT, created if none exists); "New" adds a line at the end with today's date, inserted on leave; the total
   sums the batch; "Post" first writes the current line, creates one timesheet entry per line and empties the batch;
-  picking another batch changes the URL and is remembered (creates the WALK batch and its entries and deletes them).
+  with lines without hours it posts nothing and lists every error in a side sheet, whose "Delete line" fix deletes that
+  line and reloads the journal; picking another batch changes the URL and is remembered (creates the WALK batch and its entries and deletes them).
 
 Most scripts save screenshots named after the script (`<script>-*.png`).
 

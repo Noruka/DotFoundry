@@ -38,7 +38,8 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Diagramas, calendario, kanban y Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |
 |  | [Páginas públicas e incrustadas](sdk/public-embedded-pages.md) | Páginas sin sesión; páginas dentro de otra aplicación |
 |  | [Iconos, categorías de uso y personalización](sdk/icons-personalization.md) | `Icon.X`, iconos propios, categorías de uso, personalización, favoritos |
-| Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent` |
+| Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent`, suscriptores aislados |
+|  | [Errores y trabajo protegido](sdk/protected-work-errors.md) | `UserError` con registro, campo y arreglos, recoger errores, `TryRunAsync`, `NoCommit` |
 |  | [Extender otras extensiones](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anclas |
 |  | [Páginas API](sdk/api-pages.md) | `ApiPage<T>`: publicar una tabla por OData v4 |
 |  | [Servicios y trabajos en segundo plano](sdk/services-jobs.md) | `IExtensionStartup`, servicios inyectados, `[Job]` e `IJob` |
@@ -209,6 +210,8 @@ public async Task CloseAsync(IDataContext data, CancellationToken ct)
   operadores asíncronos vienen de `DotFoundry.Linq`.
 - Las consultas ven los cambios aún sin guardar. Los bloqueos (`LockTable`, `QueryLocking`) y confirmar a mitad están en
   [Bloqueos y confirmar a mitad](sdk/data-access.md#bloqueos-y-confirmar-a-mitad).
+- El trabajo que puede fallar sin hacer fallar a quien lo llama se ejecuta con `TryRunAsync`, y una acción puede informar
+  de todos los errores a la vez con botones para arreglarlos ([Errores y trabajo protegido](sdk/protected-work-errors.md)).
 - Las lecturas y escrituras se comprueban contra los permisos del usuario que actúa.
 - El modelo del entorno (sus tablas, campos, páginas, acciones, enumerados, informes, consultas, conjuntos de permisos y
   extensiones) se lee igual, desde las tablas de metadatos de `DotFoundry.Metadata`: `data.Query<ExtensionInformation>()`.

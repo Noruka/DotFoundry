@@ -66,6 +66,8 @@
   items:
     - name: Events
       href: sdk/events.md
+    - name: Errors and protected work
+      href: sdk/protected-work-errors.md
     - name: Extending other extensions
       href: sdk/table-page-extensions.md
     - name: API pages

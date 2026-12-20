@@ -1188,7 +1188,8 @@ public static partial class MetadataCompiler
 
             yield return new PageActionMetadata(name, attribute.Caption, attribute.Icon, attribute.Area, attribute.Promoted, attribute.Group,
                 attribute.Confirm, attribute.Destructive, scope, attribute.Permission, method, target, parameters, attribute.Tooltip)
-                { ParameterTypes = parameterTypes, EnabledWhen = enabledWhen, VisibleWhen = visibleWhen, Accept = attribute.Accept, MaxFileSize = attribute.MaxFileSize, Options = options };
+                { ParameterTypes = parameterTypes, EnabledWhen = enabledWhen, VisibleWhen = visibleWhen, Accept = attribute.Accept, MaxFileSize = attribute.MaxFileSize, Options = options,
+                  NoCommit = attribute.NoCommit, CollectErrors = attribute.CollectErrors };
         }
     }
 
@@ -1909,10 +1910,17 @@ public static partial class MetadataCompiler
             }
             foreach (var attribute in method.GetCustomAttributes<EventSubscriberAttribute>())
             {
+                // Throwing is how a "before" subscriber rejects: isolating it would swallow the rejection.
+                if (attribute.Isolated && (attribute.ActionEvent == ActionEvent.OnBefore
+                    || attribute.Event is TableEvent.OnBeforeInsert or TableEvent.OnBeforeModify or TableEvent.OnBeforeDelete or TableEvent.OnBeforeRename or TableEvent.OnBeforeValidate or TableEvent.OnAfterValidate))
+                {
+                    errors.Add(new(MetadataErrorCodes.InvalidIsolatedSubscriber, $"Subscriber '{method.Name}' is Isolated but listens to {(object?)attribute.Event ?? attribute.ActionEvent}, where throwing is how a subscriber rejects; only OnAfterInsert, OnAfterModify, OnAfterDelete, OnAfterRename, ActionEvent.OnAfter and integration events can be isolated.", where));
+                    continue;
+                }
                 if (attribute.PageType is not null)
                 {
                     if (CompileActionSubscriber(method, type, extension, attribute, pages, errors) is { } actionSubscriber)
-                        yield return actionSubscriber;
+                        yield return actionSubscriber with { Isolated = attribute.Isolated };
                     continue;
                 }
                 TableMetadata? table = null;
@@ -1984,7 +1992,7 @@ public static partial class MetadataCompiler
                     errors.Add(new(MetadataErrorCodes.InvalidEventSubscriber, $"Subscriber '{method.Name}' has no table and no IIntegrationEvent parameter: nothing to subscribe to.", where));
                     continue;
                 }
-                yield return new SubscriberMetadata(method, type, extension, attribute.TableType, attribute.Event, attribute.Field, eventType, parameters);
+                yield return new SubscriberMetadata(method, type, extension, attribute.TableType, attribute.Event, attribute.Field, eventType, parameters) { Isolated = attribute.Isolated };
             }
         }
     }

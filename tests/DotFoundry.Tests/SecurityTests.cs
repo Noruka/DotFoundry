@@ -40,6 +40,21 @@ public class PermissionTests
         => Assert.Equal(expected, DotFoundry.Security.Endpoints.SecurityEndpoints.Local(returnUrl));
 
     [Fact]
+    public void A_permission_line_offers_and_shows_objects_of_its_type_by_caption()
+    {
+        var model = MetadataCompiler.Compile(typeof(DotFoundry.Runtime.Extensions.SystemExtension).Assembly, typeof(DotFoundry.ControlPlane.ControlPlaneExtension).Assembly, typeof(DotFoundry.Security.Platform.SecurityExtension).Assembly);
+        var entries = model.Table(typeof(DotFoundry.Security.Platform.PlatformPermissionEntry));
+        var relation = entries.Fields.Single(f => f.Name == "object_name").Relation!;
+        Assert.False(relation.ShowKey);
+        Assert.Equal("caption", relation.DisplayField!.Name);
+
+        var line = new DotFoundry.Security.Platform.PlatformPermissionEntry { ObjectType = PermissionObjectType.Page };
+        var filter = Assert.Single(RelationChecks.TargetFilters(relation, line));
+        Assert.Equal(nameof(DotFoundry.Security.Platform.PlatformObject.ObjectType), filter.Property);
+        Assert.Equal(PermissionObjectType.Page, filter.Value);
+    }
+
+    [Fact]
     public void Effective_permissions_are_the_union_of_the_entries_plus_the_wildcards()
     {
         var effective = EffectivePermissions.From([

@@ -28,12 +28,14 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
 
     /// <summary>
     /// The LOGIN lines (<see cref="SecurityDefaults.LoginPermissionSet"/>): the "My settings" page and the tables it
-    /// uses (profiles included), and the report inbox. They are rewritten on every startup, so they follow the platform version.
+    /// uses (profiles included), "My passkeys", and the report inbox. They are rewritten on every startup, so they follow the platform version.
     /// </summary>
     public static IReadOnlyList<PermissionEntryInput> LoginEntries { get; } =
     [
         new(PermissionObjectType.Page, typeof(Platform.UserSettingsCard).FullName!, false, false, false, false, true),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.user_settings", true, false, true, false, false),
+        new(PermissionObjectType.Page, typeof(Platform.MyPasskeyList).FullName!, false, false, false, false, true),
+        new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.my_passkey", true, false, true, true, false),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.language", true, false, false, false, false),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.region", true, false, false, false, false),
         new(PermissionObjectType.Table, "dotfoundry.time_zone", true, false, false, false, false),

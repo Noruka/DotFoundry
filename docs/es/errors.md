@@ -168,7 +168,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
 | `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
 | `DF0540`–`DF0549` | Libre |
-| `DF0550`–`DF0559` | Correo de la instancia y recuperación de la cuenta (2026-12-20): errores de ejecución, abajo; `DF0554`–`DF0559` libres |
+| `DF0550`–`DF0559` | Correo de la instancia, recuperación de la cuenta y llaves de acceso (2026-12-20): errores de ejecución, abajo; `DF0556`–`DF0559` libres |
 | `DF0560`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
@@ -437,8 +437,8 @@ Errores en tiempo de ejecución que protegen a la plataforma de una extensión o
 
 ## Correo de la instancia y recuperación de la cuenta (`DF0550`–`DF0559`)
 
-`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`) y `AccountRecoveryErrors`
-(`src/DotFoundry.Security/Services/AccountRecovery.cs`); ver [Correo de la instancia](email.md#correo-de-la-instancia) y
+`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`), `AccountRecoveryErrors`
+(`src/DotFoundry.Security/Services/AccountRecovery.cs`) y `PasskeyErrors` (`src/DotFoundry.Security/Services/AccountPasskeys.cs`); ver [Correo de la instancia](email.md#correo-de-la-instancia) y
 [Contraseñas olvidadas y enlaces de bienvenida](security.md#contraseñas-olvidadas-y-enlaces-de-bienvenida).
 
 | Código | Constante | Cuándo |
@@ -447,6 +447,8 @@ Errores en tiempo de ejecución que protegen a la plataforma de una extensión o
 | `DF0551` | `InvalidTemplate` | Guardar una plantilla de correo de sistema con el asunto o el cuerpo vacíos, o con un marcador que la plantilla no tiene |
 | `DF0552` | `LinkInvalid` | Un enlace para restablecer la contraseña o de bienvenida que ya se usó, caducó, está incompleto o es de un usuario bloqueado |
 | `DF0553` | `Throttled` | Demasiadas peticiones de «¿Has olvidado tu contraseña?» para la misma dirección (5 por hora) o desde la misma dirección IP (20 por hora): se ignoran y quedan en el registro; la pantalla responde como siempre |
+| `DF0554` | `PasskeyErrors.Rejected` | No se pudo usar una llave de acceso: la petición del navegador se canceló, la llave es de otro sitio o de otra cuenta o no está registrada, o la cuenta está bloqueada ([Llaves de acceso](security.md#llaves-de-acceso-passkeys)) |
+| `DF0555` | `PasskeyErrors.Limit` | Añadir una undécima llave de acceso a una cuenta, o un nombre de llave de más de 100 caracteres |
 
 ## Marca de la instancia (`DF0400`–`DF0409`)
 

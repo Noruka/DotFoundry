@@ -35,6 +35,7 @@ están en el [centro de administración](admin-center.md) (26/11/2026):
 | **Members** / ficha (centro) | `organization_member` | Organización, correo, nombre, papel (*Member*/*Owner*), origen (*Local*/*External*) y la primera contraseña de un usuario nuevo (sin ella con identidad externa). |
 | **Platform users** / ficha (centro, solo personal) | `platform_user`, `platform_user_role` | Todas las personas, sus organizaciones y sus roles de plataforma (`Administrator`, `Technician`). |
 | **My settings** | `user_settings` (`SetupTable`) | Perfil (en un entorno), idioma, región y zona horaria de quien la abre; «Apply» recarga la página con el idioma y la región. |
+| **My passkeys** | `my_passkey` | Las llaves de acceso de quien la abre: nombre (se cambia con «Edit list»), cuándo se añadió y si está sincronizada; borrar quita una; «Add a passkey» (ver «Llaves de acceso (passkeys)»). |
 
 ## Primer administrador
 
@@ -385,6 +386,33 @@ Con el modo `Local` (03/12/2026, auditoría S-04) la plataforma se trata como de
 - **Verificación en dos pasos (TOTP).** En *My settings*, grupo *Security*: «Set up two-step verification» enseña el QR (y la clave) para Microsoft Authenticator, Google Authenticator o cualquier aplicación TOTP; «Turn on two-step verification» pide un código para comprobarlo y enseña diez códigos de recuperación (cada uno vale una vez); «New recovery codes» los cambia y «Turn off…» la quita. Con ella activa, la pantalla de inicio de sesión pide el código después de la contraseña (`DF0391`; un código mal cuenta como intento fallido). El emisor del QR es el nombre de la app vigente (`DotFoundry:Branding:AppName` o el puesto en *Branding* del Admin center).
 
 Con `Oidc` todo esto lo hace el proveedor.
+
+## Llaves de acceso (passkeys)
+
+En el modo `Local` cada persona puede entrar con una **llave de acceso** (passkey: WebAuthn, el soporte propio de ASP.NET
+Core Identity) en lugar de la contraseña y el código de dos pasos:
+
+- **Añadir una.** *My settings* muestra cuántas hay y «My passkeys» abre la lista; «Add a passkey» lleva a
+  `/account/passkeys/new`, donde el navegador la crea (en el dispositivo, una llave de seguridad o un gestor de
+  contraseñas) tras escribir un nombre. Como máximo 10 por cuenta y nombres de hasta 100 caracteres (`DF0555`). La
+  persona recibe un correo de «llave de acceso añadida» si el [correo de la instancia](email.md#correo-de-la-instancia)
+  está configurado.
+- **Entrar.** «Sign in with a passkey» en la pantalla de inicio de sesión pide al navegador cualquier llave de este
+  sitio; no se escribe el correo. Una llave cuenta como **los dos factores**: el navegador siempre pide desbloquearla
+  (huella, cara o PIN: verificación de usuario `required`), así que no se pide el código de dos pasos. Una cuenta
+  bloqueada, una llave de otro sitio o de otra cuenta, o una petición cancelada se rechazan (`DF0554`) y cuentan para el
+  límite por dirección (`DF0390`).
+- **Dirección.** El navegador ata cada llave al dominio del sitio. El servidor compara el origen del navegador con la
+  dirección por la que se abrió la pantalla (con `DotFoundry:PublicUrl`, la pública), exactamente, y rechaza marcos de
+  otro sitio. Cambiar el dominio de la instancia deja inservibles las llaves existentes: las personas entran con su
+  contraseña y añaden otras.
+- **Dispositivo perdido.** «Remove all passkeys» en la ficha del usuario (*Users*, *Platform users*) las quita y cierra
+  las sesiones de la persona; la contraseña sigue funcionando.
+
+Con `Oidc` aquí no hay llaves de acceso: el proveedor decide cómo se entra. Las pantallas Blazor no tienen petición HTTP,
+así que `AccountPasskeys` comprueba la ceremonia en el circuito contra la dirección de la pantalla y guarda el desafío en
+su memoria, de un solo uso; `wwwroot/js/passkeys.js` es la parte del navegador. Las llaves se guardan en
+`dotfoundry_security.user_passkey` (versión 3 del esquema de Identity, migración `Passkeys`).
 
 ## Contraseñas olvidadas y enlaces de bienvenida
 

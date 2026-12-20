@@ -175,6 +175,10 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
     public DbSet<OwnerDefaultGrant> OwnerDefaultGrants => Set<OwnerDefaultGrant>();
 
+    // Version 3 adds passkeys. Fixed here rather than read from IdentityOptions so the design-time factory, which has no
+    // application services, builds the same model as the running host.
+    protected override Version SchemaVersion => IdentitySchemaVersions.Version3;
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -201,6 +205,14 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("user_login");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("user_token");
         builder.Entity<IdentityRoleClaim<Guid>>().ToTable("role_claim");
+        builder.Entity<IdentityUserPasskey<Guid>>(passkey =>
+        {
+            passkey.ToTable("user_passkey");
+            passkey.HasKey(p => p.CredentialId);
+            passkey.Property(p => p.CredentialId).HasMaxLength(1024);
+            passkey.OwnsOne(p => p.Data).ToJson();
+            passkey.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).IsRequired();
+        });
 
         builder.Entity<PermissionSet>(set =>
         {

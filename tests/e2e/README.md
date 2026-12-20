@@ -237,6 +237,9 @@ console error or 4xx/5xx response.
   email; a user created without a password gets a welcome link, chooses a password and signs in; "Forgot your
   password?" sends a reset link that sets a new password once and then shows `DF0552`. Leaves the account disabled and
   the templates restored. Screenshots `instance-email-*`.
+- `passkeys.mjs` (Chromium's virtual WebAuthn authenticator): *My settings* → "My passkeys" → "Add a passkey" creates
+  a named passkey that the list shows; after signing out, "Sign in with a passkey" signs in without email or password;
+  deleting it from the list makes the authenticator's passkey fail with `DF0554`. Screenshots `passkeys-*`.
 - `job-queue.mjs` (with Acme and Fabrikam installed by `install-samples.mjs`): *Job Queue Entries* shows the "Add
   daily mileage" entry the install seeded for Main; `background-jobs` leads to it; on its card the `km` parameter is
   filled in the parameters part (*Edit list*); "Run Once Now" runs it in the background and *Job Queue Log Entries* has

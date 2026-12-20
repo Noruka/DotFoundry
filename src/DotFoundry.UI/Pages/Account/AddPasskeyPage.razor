@@ -1,0 +1,120 @@
+@page "/account/passkeys/new"
+@attribute [PlatformPage]
+@layout AccountLayout
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.JSInterop
+@using DotFoundry.Security.Endpoints
+@using DotFoundry.Security.Model
+@inject DotFoundry.Extensions.ICurrentUser Me
+@inject UserManager<AppUser> Users
+@inject AccountPasskeys Passkeys
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+@*
+    Adds a passkey to the signed-in user ("Add a passkey" in My passkeys). The browser creates it, the server checks it
+    against the address this screen was opened at and stores it with the name typed here.
+*@
+<PageTitle>@T("Add a passkey")</PageTitle>
+
+<BbCard>
+    <BbCardHeader>
+        <BbCardTitle>@T("Add a passkey")</BbCardTitle>
+        <BbCardDescription>@T("A passkey signs you in with your fingerprint, face or device PIN instead of your password and code. It stays on this device or in your password manager.")</BbCardDescription>
+    </BbCardHeader>
+    <BbCardContent>
+        <div class="flex flex-col gap-4">
+            @if (_error is not null)
+            {
+                <BbAlert Variant="AlertVariant.Danger">
+                    <BbAlertTitle>@T("The passkey was not added")</BbAlertTitle>
+                    <BbAlertDescription>@_error</BbAlertDescription>
+                </BbAlert>
+            }
+            @if (_added is not null)
+            {
+                <BbAlert>
+                    <BbAlertTitle>@T("Passkey added")</BbAlertTitle>
+                    <BbAlertDescription>@T("Next time, choose \"Sign in with a passkey\" on the sign-in screen and use {0}.", _added)</BbAlertDescription>
+                </BbAlert>
+            }
+            else if (_supported == false)
+            {
+                <BbAlert Variant="AlertVariant.Warning">
+                    <BbAlertTitle>@T("Not available")</BbAlertTitle>
+                    <BbAlertDescription>@T("This browser cannot create passkeys.")</BbAlertDescription>
+                </BbAlert>
+            }
+            else
+            {
+                <BbFormFieldInput TValue="string" @bind-Value="_name" Label="@T("Name")" Name="passkey-name" UpdateTiming="UpdateTiming.Immediate"
+                                  HelperText="@T("To recognize it later, for example the device: Work laptop, Phone.")" MaxLength="AccountPasskeys.MaxNameLength" data-autofocus />
+            }
+        </div>
+    </BbCardContent>
+    <BbCardFooter>
+        <div class="flex w-full flex-col gap-2">
+            @if (_added is null && _supported != false)
+            {
+                <BbButton OnClick="CreateAsync" Disabled="_busy || _supported is null" Class="w-full">
+                    @if (_busy)
+                    {
+                        <BbSpinner Size="SpinnerSize.Small" />
+                    }
+                    else
+                    {
+                        <LucideIcon Name="fingerprint" Size="16" />
+                    }
+                    @T("Create passkey")
+                </BbButton>
+            }
+            <BbButton Variant="ButtonVariant.Link" OnClick="Back" Class="w-full">@T("Back")</BbButton>
+        </div>
+    </BbCardFooter>
+</BbCard>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+
+    private string? _name;
+    private string? _error;
+    private string? _added;
+    private bool? _supported;
+    private bool _busy;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _supported = Passkeys.IsAvailable && await JS.InvokeAsync<bool>("dotfoundryPasskeys.supported");
+        StateHasChanged();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var user = await Users.FindByIdAsync(Me.UserId.ToString()) ?? throw new PlatformException(T("Only a signed-in user has settings."));
+            var ceremony = await Passkeys.BeginRegistrationAsync(user, new Uri(Navigation.BaseUri));
+            var credential = await JS.InvokeAsync<string?>("dotfoundryPasskeys.create", ceremony.OptionsJson);
+            if (credential is null) return;
+            _added = (await Passkeys.CompleteRegistrationAsync(user, ceremony, credential, _name)).Name;
+        }
+        catch (PlatformException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (JSException ex)
+        {
+            _error = T("The browser could not use a passkey: {0}", ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Back() => Navigation.NavigateTo(SecurityEndpoints.Local(ReturnUrl), forceLoad: true);
+}

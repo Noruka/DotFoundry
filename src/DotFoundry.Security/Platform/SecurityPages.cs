@@ -68,6 +68,11 @@ public class PlatformUserCard : CardPage<PlatformUser>
         context.Message(T("A link to choose a new password is on its way to {0}.", user.Email));
     }
 
+    [PageAction("Remove all passkeys", Icon = Icon.Fingerprint, Visible = nameof(SignsInLocally), Destructive = true,
+        Confirm = "The person can no longer sign in with the passkeys they have; their password still works.")]
+    public async Task RemovePasskeys(PlatformUser user, ActionContext<PlatformUser> context, TableSource<PlatformUser> source)
+        => context.Message(T("{0} passkeys removed.", await ((PlatformUserSource)source).RemovePasskeysAsync(user.SystemId)));
+
     public bool SignsInLocally(PlatformUser user) => !user.SignsInExternally;
 }
 
@@ -407,6 +412,11 @@ public class CenterUserCard : CardPage<CenterUser>
         context.Message(T("A link to choose a new password is on its way to {0}.", user.Email));
     }
 
+    [PageAction("Remove all passkeys", Icon = Icon.Fingerprint, Visible = nameof(SignsInLocally), Destructive = true,
+        Confirm = "The person can no longer sign in with the passkeys they have; their password still works.")]
+    public async Task RemovePasskeys(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
+        => context.Message(T("{0} passkeys removed.", await ((CenterUserSource)source).RemovePasskeysAsync(user.SystemId, cancellationToken)));
+
     public bool IsLinked(CenterUser user) => user.External;
 
     public bool SignsInLocally(CenterUser user) => !user.SignsInExternally;
@@ -449,6 +459,8 @@ public class UserSettingsCard : SetupPage<UserSettings>
             g.Field(s => s.AuthenticatorSetup).ReadOnly().Control(FieldControl.QrCode).Visible((UserSettings s) => s.AuthenticatorSetup.Length > 0)
                 .Help("Scan it with Microsoft Authenticator, Google Authenticator or any TOTP app, then use «Turn on two-step verification».");
             g.Field(s => s.AuthenticatorKey).ReadOnly().Visible((UserSettings s) => s.AuthenticatorKey.Length > 0).Help("Or type this key in the app.");
+            g.Field(s => s.Passkeys).ReadOnly().Visible((UserSettings s) => s.PasskeysAvailable)
+                .Help("Passkeys sign you in with your fingerprint, face or device PIN, without password or code. «My passkeys» adds and removes them.");
         });
     }
 
@@ -478,6 +490,12 @@ public class UserSettingsCard : SetupPage<UserSettings>
     public async Task TurnOffTwoStep(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me)
         => await accounts.DisableTwoFactorAsync(await Me(users, me));
 
+    [PageAction("My passkeys", Icon = Icon.Fingerprint, Visible = nameof(HasPasskeys), Promoted = true,
+        Tooltip = "Add, rename or remove the passkeys you sign in with.")]
+    public void MyPasskeys(UserSettings settings, ActionContext<UserSettings> context) => context.Open<MyPasskeyList>();
+
+    public bool HasPasskeys(UserSettings settings) => settings.PasskeysAvailable && !string.IsNullOrEmpty(settings.UserName);
+
     public bool CanSetUp(UserSettings settings) => !settings.TwoStepVerification && !string.IsNullOrEmpty(settings.UserName);
     public bool IsPending(UserSettings settings) => !settings.TwoStepVerification && settings.AuthenticatorKey.Length > 0;
     public bool IsOn(UserSettings settings) => settings.TwoStepVerification;
@@ -490,4 +508,25 @@ public class UserSettingsCard : SetupPage<UserSettings>
 
     private static string RecoveryText(IReadOnlyList<string> codes)
         => T("Keep these codes somewhere safe. Each one signs you in once if you lose your phone:") + "\n\n" + string.Join("\n", codes);
+}
+
+/// <summary>"My passkeys": the passkeys of whoever opens it. "Add a passkey" goes to the account screen that creates one.</summary>
+[Page(UsageCategory.Administration), Caption("My passkeys")]
+public class MyPasskeyList : ListPage<MyPasskey>
+{
+    protected override void Build(ListBuilder<MyPasskey> list)
+    {
+        list.Column(p => p.Name).Width(280);
+        list.Column(p => p.CreatedAt).Width(200);
+        list.Column(p => p.BackedUp).Width(120);
+        list.OrderBy(p => p.CreatedAt);
+    }
+
+    [PageAction("Add a passkey", Icon = Icon.Plus, Promoted = true, Tooltip = "Your browser creates a passkey on this device or in your password manager.")]
+    public void Add(ActionContext<MyPasskey> context, EnvironmentAccessor session)
+    {
+        var environment = session.Current;
+        var back = environment.IsControlPlane ? "/" : $"/{Uri.EscapeDataString(environment.CustomerCode)}/{Uri.EscapeDataString(environment.Name)}/my-passkeys";
+        context.Hyperlink($"/account/passkeys/new?returnUrl={Uri.EscapeDataString(back)}");
+    }
 }

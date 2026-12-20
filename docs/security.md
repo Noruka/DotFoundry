@@ -35,6 +35,7 @@ are in the [Admin center](admin-center.md) (2026-11-26):
 | **Members** / card (center) | `organization_member` | Organization, email, name, role (*Member*/*Owner*), source (*Local*/*External*) and the first password of a new user (none with external identity). |
 | **Platform users** / card (center, staff only) | `platform_user`, `platform_user_role` | All people, their organizations and their platform roles (`Administrator`, `Technician`). |
 | **My settings** | `user_settings` (`SetupTable`) | Profile (in an environment), language, region and time zone of whoever opens it; "Apply" reloads the page with the language and region. |
+| **My passkeys** | `my_passkey` | The passkeys of whoever opens it: name (changed with "Edit list"), when it was added and whether it is synced; delete removes one; "Add a passkey" (see "Passkeys"). |
 
 ## First administrator
 
@@ -384,6 +385,31 @@ In `Local` mode (2026-12-03, audit S-04) the platform is treated as production e
 - **Two-step verification (TOTP).** In *My settings*, *Security* group: "Set up two-step verification" shows the QR code (and the key) for Microsoft Authenticator, Google Authenticator or any TOTP app; "Turn on two-step verification" asks for a code to check it and shows ten recovery codes (each one valid once); "New recovery codes" replaces them and "Turn off…" removes it. When it is on, the sign-in screen asks for the code after the password (`DF0391`; a wrong code counts as a failed attempt). The QR issuer is the app name in effect (`DotFoundry:Branding:AppName` or the one set in the Admin center *Branding*).
 
 With `Oidc` the provider does all of this.
+
+## Passkeys
+
+In `Local` mode each person can sign in with a **passkey** (WebAuthn, ASP.NET Core Identity's own support) instead of the
+password and the two-step code:
+
+- **Adding one.** *My settings* shows how many there are and "My passkeys" opens the list; "Add a passkey" goes to
+  `/account/passkeys/new`, where the browser creates it (on the device, a security key or a password manager) after a
+  name is typed. At most 10 per account and names of up to 100 characters (`DF0555`). The person gets a "passkey added"
+  email if the [instance email](email.md#instance-email) is set up.
+- **Signing in.** "Sign in with a passkey" on the sign-in screen asks the browser for any passkey of this site; no email
+  is typed. A passkey counts as **both factors**: the browser always asks to unlock it (fingerprint, face or PIN:
+  user verification `required`), so the two-step code is not asked. A locked account, a passkey of another site or
+  account, or a cancelled request is rejected (`DF0554`) and counts against the per-address limit (`DF0390`).
+- **Address.** The browser binds each passkey to the site's domain. The server checks the browser's origin against the
+  address the screen was opened at (with `DotFoundry:PublicUrl`, the public one), exactly, and refuses frames of another
+  site. Changing the instance's domain leaves the existing passkeys unusable: people sign in with their password and add
+  new ones.
+- **Lost device.** "Remove all passkeys" on the user card (*Users*, *Platform users*) removes them and ends the person's
+  sessions; the password keeps working.
+
+With `Oidc` there are no passkeys here: the provider decides how people sign in. The Blazor screens have no HTTP request,
+so `AccountPasskeys` checks the ceremony in the circuit against the screen's address and keeps the challenge in its memory,
+used once; `wwwroot/js/passkeys.js` is the browser side. The passkeys are stored in `dotfoundry_security.user_passkey`
+(Identity schema version 3, `Passkeys` migration).
 
 ## Forgotten passwords and welcome links
 

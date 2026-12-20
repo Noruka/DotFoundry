@@ -353,7 +353,8 @@ Since 2026-11-13 `ChartWidgetView` also renders lines (`BbLineChart`), areas (`B
 one series per value and a legend; each point is a `ChartPoint` with fixed properties `S0`…`S7`, because Blueprint reads the
 data through reflection. `CueWidgetView` also renders value widgets and, if the indicator is compared with another period,
 the variation in a `BbBadge` (`SoftSuccess` or `SoftDestructive` according to `Better`). The browser time zone is read by
-`Routes.razor` when the circuit opens (`wwwroot/js/timezone.js`) and stored in `UserTimeZone`.
+`Routes.razor` when the circuit opens (`wwwroot/js/timezone.js`) and stored in `UserTimeZone`. The browser side of
+passkeys is `wwwroot/js/passkeys.js` ([Passkeys](security.md#passkeys)).
 
 ## Wizards
 

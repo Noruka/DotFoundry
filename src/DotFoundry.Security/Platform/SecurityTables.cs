@@ -445,6 +445,14 @@ public class UserSettings : SetupTable
     [Field("two_step_verification"), Caption("Two-step verification")]
     public bool TwoStepVerification { get; set; }
 
+    /// <summary>How many passkeys the user has (My passkeys).</summary>
+    [Field("passkeys"), Caption("Passkeys")]
+    public int Passkeys { get; set; }
+
+    /// <summary>Whether passkeys can be used here (local sign-in).</summary>
+    [Field("passkeys_available"), Caption("Passkeys available")]
+    public bool PasskeysAvailable { get; set; }
+
     /// <summary>The key to type into the app by hand while setting it up (empty if nothing is pending).</summary>
     [MaxLength(128), Field("authenticator_key"), Caption("Key")]
     public string AuthenticatorKey { get; set; } = string.Empty;
@@ -459,4 +467,23 @@ public class UserSettings : SetupTable
         if (fieldName is nameof(Language) or nameof(Region))
             Example = UserSettingsSource.Example(Language, Region);
     }
+}
+
+/// <summary>A passkey of whoever opens "My passkeys": the name can be changed and the passkey removed.</summary>
+[Table("my_passkey", Type = TableType.Virtual), Caption("My Passkey")]
+public class MyPasskey : TableEntity
+{
+    /// <summary>The credential id (base64url), which the browser and the authenticator know it by.</summary>
+    [Key, MaxLength(1400), Field("id"), Caption("Id")]
+    public string Id { get; set; } = string.Empty;
+
+    [MaxLength(100), Field("name"), Caption("Name")]
+    public string Name { get; set; } = string.Empty;
+
+    [Field("created_at"), Caption("Added")]
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Whether the authenticator keeps a copy elsewhere (a synced passkey of a password manager or phone).</summary>
+    [Field("backed_up"), Caption("Synced")]
+    public bool BackedUp { get; set; }
 }

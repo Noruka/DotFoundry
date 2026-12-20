@@ -88,7 +88,7 @@ Sección `DotFoundry:Email` (variables `DotFoundry__Email__…`), todas con valo
 
 Además de los buzones de los entornos, la instancia tiene **su propia cuenta de correo** para los correos que la propia
 plataforma envía a las personas: el enlace para restablecer la contraseña, el enlace de bienvenida de un usuario nuevo y
-el aviso de «contraseña cambiada». La configura el personal de la plataforma en el centro de administración; nada de ella
+los avisos de «contraseña cambiada» y «llave de acceso añadida». La configura el personal de la plataforma en el centro de administración; nada de ella
 vive en un entorno ni en el archivo de configuración.
 
 | Página | Dirección | Para qué |

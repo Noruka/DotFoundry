@@ -6,6 +6,7 @@
 @using DotFoundry.Security.Model
 @using DotFoundry.Security.Endpoints
 @using DotFoundry.Security.Services
+@using Microsoft.JSInterop
 @inject SignInManager<AppUser> SignIn
 @inject UserManager<AppUser> Users
 @inject LoginTickets Tickets
@@ -13,6 +14,8 @@
 @inject DotFoundry.Security.PlatformIdentityOptions Identity
 @inject AccountSecurity Accounts
 @inject AccountRecovery Recovery
+@inject AccountPasskeys Passkeys
+@inject IJSRuntime JS
 @inject LoginThrottle Throttle
 @inject DotFoundry.UI.Services.VisitorAddress Visitor
 
@@ -109,6 +112,13 @@ else
                     }
                     @(_step == Step.NewPassword ? T("Change password and sign in") : _step == Step.TwoFactor ? T("Verify") : T("Sign in"))
                 </BbButton>
+                @if (_canUsePasskeys && _step == Step.Credentials)
+                {
+                    <BbButton Variant="ButtonVariant.Outline" OnClick="PasskeyAsync" Disabled="_busy" Class="w-full">
+                        <LucideIcon Name="fingerprint" Size="16" />
+                        @T("Sign in with a passkey")
+                    </BbButton>
+                }
                 @if (_canReset && _step == Step.Credentials)
                 {
                     <BbButton Variant="ButtonVariant.Link" OnClick="ForgotPassword" Class="w-full">@T("Forgot your password?")</BbButton>
@@ -138,8 +148,54 @@ else
     private enum Step { Credentials, TwoFactor, NewPassword }
 
     private bool _canReset;
+    private bool _canUsePasskeys;
 
     protected override async Task OnInitializedAsync() => _canReset = !Identity.ExternalSignIn && await Recovery.IsAvailableAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Identity.ExternalSignIn || !Passkeys.IsAvailable) return;
+        _canUsePasskeys = await JS.InvokeAsync<bool>("dotfoundryPasskeys.supported");
+        if (_canUsePasskeys) StateHasChanged();
+    }
+
+    /// <summary>A passkey is both factors: no password, no code; the account must not be locked.</summary>
+    private async Task PasskeyAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (!Throttle.IsAllowed(Visitor.Address))
+            {
+                _error = T("Too many failed attempts from this address. Try again in a few minutes. ({0})", AuthenticationErrors.TooManyAttempts);
+                return;
+            }
+            var ceremony = await Passkeys.BeginSignInAsync(new Uri(Navigation.BaseUri));
+            var answer = await JS.InvokeAsync<string?>("dotfoundryPasskeys.get", ceremony.OptionsJson);
+            if (answer is null) return;
+            try
+            {
+                _user = await Passkeys.CompleteSignInAsync(ceremony, answer);
+            }
+            catch (DotFoundry.Tables.PlatformException ex)
+            {
+                Throttle.Failed(Visitor.Address);
+                _error = ex.Message;
+                return;
+            }
+            Finish();
+        }
+        catch (JSException ex)
+        {
+            _error = T("The browser could not use a passkey: {0}", ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     private void ForgotPassword()
         => Navigation.NavigateTo($"{AccountRecovery.ForgotPath}?returnUrl={Uri.EscapeDataString(SecurityEndpoints.Local(ReturnUrl))}");

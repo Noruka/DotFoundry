@@ -355,7 +355,8 @@ Desde el 13/11/2026 `ChartWidgetView` pinta también líneas (`BbLineChart`), á
 una serie por valor y leyenda; cada punto es un `ChartPoint` con propiedades fijas `S0`…`S7`, porque Blueprint lee los
 datos por reflexión. `CueWidgetView` pinta también los widgets de valor y, si el indicador se compara con otro periodo,
 la variación en un `BbBadge` (`SoftSuccess` o `SoftDestructive` según `Better`). La zona horaria del navegador la lee
-`Routes.razor` al abrir el circuito (`wwwroot/js/timezone.js`) y la guarda en `UserTimeZone`.
+`Routes.razor` al abrir el circuito (`wwwroot/js/timezone.js`) y la guarda en `UserTimeZone`. La parte del navegador de
+las llaves de acceso es `wwwroot/js/passkeys.js` ([Llaves de acceso](security.md#llaves-de-acceso-passkeys)).
 
 ## Asistentes
 

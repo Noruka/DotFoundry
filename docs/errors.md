@@ -169,7 +169,7 @@ Each development takes the next free range of ten:
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
 | `DF0540`–`DF0549` | Free |
-| `DF0550`–`DF0559` | Instance email and account recovery (2026-12-20): runtime errors, below; `DF0554`–`DF0559` free |
+| `DF0550`–`DF0559` | Instance email, account recovery and passkeys (2026-12-20): runtime errors, below; `DF0556`–`DF0559` free |
 | `DF0560`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
@@ -438,8 +438,8 @@ Runtime errors that protect the platform from an extension or a client that gets
 
 ## Instance email and account recovery (`DF0550`–`DF0559`)
 
-`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`) and `AccountRecoveryErrors`
-(`src/DotFoundry.Security/Services/AccountRecovery.cs`); see [Instance email](email.md#instance-email) and
+`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`), `AccountRecoveryErrors`
+(`src/DotFoundry.Security/Services/AccountRecovery.cs`) and `PasskeyErrors` (`src/DotFoundry.Security/Services/AccountPasskeys.cs`); see [Instance email](email.md#instance-email) and
 [Forgotten passwords and welcome links](security.md#forgotten-passwords-and-welcome-links).
 
 | Code | Constant | When |
@@ -448,6 +448,8 @@ Runtime errors that protect the platform from an extension or a client that gets
 | `DF0551` | `InvalidTemplate` | Saving a system email template with an empty subject or body, or with a placeholder the template does not have |
 | `DF0552` | `LinkInvalid` | A password reset or welcome link that was already used, expired, is incomplete or belongs to a blocked user |
 | `DF0553` | `Throttled` | Too many "Forgot your password?" requests for the same address (5 an hour) or from the same IP address (20 an hour): ignored and logged; the screen answers as always |
+| `DF0554` | `PasskeyErrors.Rejected` | A passkey could not be used: the browser request was cancelled, the passkey belongs to another site or account or is not registered, or the account is locked ([Passkeys](security.md#passkeys)) |
+| `DF0555` | `PasskeyErrors.Limit` | Adding an eleventh passkey to an account, or a passkey name longer than 100 characters |
 
 ## Instance branding (`DF0400`–`DF0409`)
 

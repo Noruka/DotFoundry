@@ -312,6 +312,10 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<AccountRecovery>();
         foreach (var template in AccountEmails.Templates())
             services.AddSingleton(template);
+        services.Configure<IdentityPasskeyOptions>(AccountPasskeys.Configure);
+        services.TryAddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
+        services.AddScoped<AccountPasskeys>();
+        services.AddSingleton(AccountPasskeys.Template());
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<PermissionSetService>();
         services.AddScoped<RoleService>();
@@ -340,6 +344,7 @@ public static class SecurityServiceCollectionExtensions
         services.AddTableSource<Platform.PlatformLanguage, Platform.PlatformLanguageSource>();
         services.AddTableSource<Platform.PlatformRegion, Platform.PlatformRegionSource>();
         services.AddTableSource<Platform.UserSettings, Platform.UserSettingsSource>();
+        services.AddTableSource<Platform.MyPasskey, Platform.MyPasskeySource>();
         // First of all hosted services: environment startup syncs the extensions' permission sets, and on a new
         // database the security schema must already exist.
         services.Insert(0, ServiceDescriptor.Singleton<IHostedService, SecurityBootstrap>());

@@ -16,31 +16,105 @@ Si prefieres leer antes los conceptos, empieza por la [visión general del SDK](
 ## Qué necesitas
 
 - El [SDK de .NET 10](https://dotnet.microsoft.com/download).
-- Una instancia de DotFoundry en la que puedas entrar como administrador (el paso 1 explica dos formas de tenerla).
-- Un servidor PostgreSQL para las pruebas con base de datos (opcional: sin él, esas pruebas se saltan). Sirve el
-  PostgreSQL de la propia instancia o `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
+- [Docker](https://docs.docker.com/get-started/get-docker/) con `docker compose`, para la instancia local del paso 1.
+- Un servidor PostgreSQL para las pruebas con base de datos (opcional: sin él, esas pruebas se saltan), por ejemplo
+  `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
 - Un editor con soporte de C# (Visual Studio, Rider o VS Code con C# Dev Kit).
 
-## 1. Arrancar una instancia de DotFoundry
+## 1. Montar una instancia local de desarrollo
 
-Una extensión es un paquete NuGet que se sube a una instancia, así que necesitas una para probarla. Elige lo que te resulte
-más fácil:
+Una extensión es un paquete NuGet que se instala en una instancia, así que necesitas una para probarla. Mientras
+desarrollas, lo más sencillo es tener tu propia instancia en tu máquina, con la imagen Docker que publica cada versión:
+`dotnet dotfoundry publish` (paso 11) instala la extensión en uno de sus entornos **sandbox** cada vez que la cambias. Se
+prepara una sola vez y solo necesitas Docker (Docker Desktop, o Docker Engine con el plugin `docker compose`).
 
-- **Desde el código fuente**, para desarrollar: clona el repositorio y arranca el host con Aspire, que también levanta
-  PostgreSQL en Docker. Entra con `admin@dotfoundry.local` / `Admin12345678`.
+### Arrancar la instancia
 
-  ```bash
-  git clone https://github.com/Noruka/DotFoundry.git
-  cd DotFoundry
-  dotnet run --project src/DotFoundry.Host.AppHost
-  ```
+1. Crea una carpeta vacía (por ejemplo `dotfoundry-dev`) y guarda en ella este archivo como `compose.yaml`:
 
-  [Desarrollo y pruebas](development.md#ejecutar) explica cómo arrancarlo sin Aspire contra un PostgreSQL local.
-- **Una instancia propia** con Docker Compose, como la ejecutarías en producción: sigue
-  [Montar tu propia instancia](self-hosting.md). El administrador es el que pongas en `.env`.
+   ```yaml
+   # A DotFoundry instance for developing extensions on this computer. Not for production.
+   services:
+     dotfoundry:
+       image: shiruka/dotfoundry:latest
+       ports:
+         - "127.0.0.1:8080:8080"
+       environment:
+         ASPNETCORE_ENVIRONMENT: Development
+         ConnectionStrings__dotfoundry: Host=postgres;Database=dotfoundry;Username=dotfoundry;Password=dotfoundry
+         DOTFOUNDRY_KEYS_PATH: /app/keys
+       volumes:
+         - keys:/app/keys
+       depends_on:
+         postgres:
+           condition: service_healthy
 
-Una instancia nueva tiene un entorno (`production`) con una empresa (`Main`) y ninguna extensión: la página de inicio es la
-del administrador, con información técnica del entorno. Pulsa `Ctrl+K` en cualquier sitio para buscar páginas.
+     postgres:
+       image: postgres:18
+       environment:
+         POSTGRES_DB: dotfoundry
+         POSTGRES_USER: dotfoundry
+         POSTGRES_PASSWORD: dotfoundry
+       volumes:
+         - data:/var/lib/postgresql
+       healthcheck:
+         test: ["CMD-SHELL", "pg_isready -U dotfoundry -d dotfoundry"]
+         interval: 5s
+         retries: 12
+
+   volumes:
+     data:
+     keys:
+   ```
+
+   Ejecuta el host web desde la imagen publicada (`shiruka/dotfoundry` en Docker Hub; la misma imagen está en
+   `ghcr.io/noruka/dotfoundry`) junto a un PostgreSQL 18. `latest` es la última versión, la misma que instala el paso 2
+   para la herramienta y el SDK; escribe una versión (`shiruka/dotfoundry:0.4.1`) para quedarte en ella.
+   `ASPNETCORE_ENVIRONMENT: Development` hace que la instancia funcione con `http` sin cifrar en `localhost`, crea el
+   administrador de desarrollo y muestra los errores con detalle. El puerto solo se publica en `127.0.0.1`, así que nadie
+   más puede entrar: no uses este archivo para una instancia real (eso lo explica
+   [Montar tu propia instancia](self-hosting.md)).
+2. Arráncala desde esa carpeta y espera a que el registro diga `Application started` (`Ctrl+C` sale del registro; la
+   instancia sigue en marcha):
+
+   ```bash
+   docker compose up -d
+   docker compose logs -f dotfoundry
+   ```
+
+3. Abre `http://localhost:8080` y entra con `admin@dotfoundry.local` / `Admin12345678`. El primer arranque crea la
+   organización `default` con un entorno (`production`) y una empresa (`Main`), sin extensiones: la página de inicio es
+   la del administrador, con información técnica del entorno. Pulsa `Ctrl+K` en cualquier sitio para buscar páginas.
+
+### Crear un sandbox
+
+`dotnet dotfoundry publish` solo instala en entornos **sandbox**, y el proyecto del paso 2 publica en `default/sandbox`.
+Crea ese sandbox una vez:
+
+1. Abre el Centro de administración (`http://localhost:8080/admin`) y ve a **Environments** y después **New**.
+2. Elige la organización `default` y el tipo **Sandbox**, y escribe `sandbox` como nombre (la primera empresa es
+   `Main`).
+3. Sal de la ficha con **Back**: el entorno se crea en segundo plano y su estado pasa a **Active** en unos segundos.
+   Está en `http://localhost:8080/default/sandbox/`.
+
+Con otro nombre u organización, pasa `--dev-environment <organización>/<nombre>` a `dotnet dotfoundry new` en el paso 2,
+o edita después `dotfoundry.json` (consulta [Publicar en un sandbox desde el editor](developer-publish.md)).
+
+### Parar, actualizar y empezar de cero
+
+Ejecuta estos comandos en la carpeta de `compose.yaml`:
+
+- **Para** con `docker compose stop` y vuelve a arrancar con `docker compose up -d`: los datos se quedan en volúmenes de
+  Docker.
+- **Actualiza** a la última versión con `docker compose pull` y `docker compose up -d`; actualiza también la herramienta
+  (`dotnet tool update --global DotFoundry.Tool`) y la versión de `DotFoundry.Sdk` de tu extensión.
+- **Empieza de cero** con una instancia vacía: `docker compose down -v` borra los contenedores y sus datos.
+
+Para trabajar en el propio DotFoundry, arranca el host desde el código fuente
+([Desarrollo y pruebas](development.md#ejecutar)): escucha en `https://localhost:7501`, que es donde publica un proyecto
+creado sin `--dev-url`. Los mismos pasos sirven también contra una instancia compartida, por ejemplo una montada como en
+[Montar tu propia instancia](self-hosting.md): necesitas allí un administrador de la plataforma y un sandbox en el que
+publicar.
 
 ## 2. Crear el proyecto de la extensión
 
@@ -49,16 +123,18 @@ el proyecto con la plantilla `dotfoundry-extension`:
 
 ```bash
 dotnet tool install --global DotFoundry.Tool
-dotnet dotfoundry new Contoso.Rentals --publisher "Contoso Ltd" --description "Equipment rentals." --no-sample --yes
+dotnet dotfoundry new Contoso.Rentals --publisher "Contoso Ltd" --description "Equipment rentals." --no-sample \
+  --dev-url http://localhost:8080 --yes
 cd Contoso.Rentals
 ```
 
-Sin `--yes`, el asistente pregunta cada valor; sin `--no-sample`, el proyecto empieza con dos tablas de ejemplo y sus
+`--dev-url` es la dirección de la instancia del paso 1, donde `dotnet dotfoundry publish` instala la extensión. Sin `--yes`, el asistente pregunta cada valor; sin `--no-sample`, el proyecto empieza con dos tablas de ejemplo y sus
 páginas. Todas las opciones están en [Crear una extensión](sdk/create-extension.md). El proyecto queda así:
 
 ```text
 Contoso.Rentals/
   Contoso.Rentals.csproj          referencia DotFoundry.Sdk; PackageId = el id de la extensión
+  dotfoundry.json                 dónde lo instala dotnet dotfoundry publish: default/sandbox en http://localhost:8080
   App.cs                          [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
   Contoso.Rentals.Tests/          pruebas xUnit con el kit DotFoundry.Testing
   README.md
@@ -236,24 +312,99 @@ public class Rental : TableEntity
 
 De vuelta en `Equipment`, dos **FlowFields** cuentan sus alquileres y suman sus importes. Un FlowField no es una columna:
 la plataforma lo calcula en la misma consulta SQL que lee las filas, así que las listas pueden ordenar y filtrar por él.
+Desde aquí, cada bloque de código es el **archivo completo** tal como debe quedar; las líneas marcadas con `// nuevo` son
+las que cambian.
 
 ```csharp
-// Tables/Equipment.Table.cs: la clase implementa también IComputedFields<Equipment>
-[Computed, Caption("Rentals")]
-public int RentalCount { get; private set; }
+// Tables/Equipment.Table.cs (archivo completo)
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
 
-[Computed]
-public decimal Revenue { get; private set; }
+namespace Contoso.Rentals;
 
-public static void Computed(ComputedBuilder<Equipment> c)
+public class Equipment : TableEntity, IComputedFields<Equipment>   // nuevo
 {
-    c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
-    c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+    [Key, MaxLength(20), Caption("No.")]
+    public string No { get; set; } = string.Empty;
+
+    [MaxLength(100), NotBlank]
+    public string Description { get; set; } = string.Empty;
+
+    [MinValue(0), DecimalPlaces(0, 2)]
+    public decimal DailyRate { get; set; }
+
+    public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
+
+    [Computed, Caption("Rentals")]                                    // nuevo
+    public int RentalCount { get; private set; }
+
+    [Computed]                                                        // nuevo
+    public decimal Revenue { get; private set; }
+
+    public static void Computed(ComputedBuilder<Equipment> c)         // nuevo
+    {
+        c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
+        c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+    }
+
+    public override void OnInsert() => TestField(No);
 }
 ```
 
-Añade `list.Column(e => e.RentalCount);` a la lista y los dos campos al grupo "Pricing" de la ficha. Los valores
-calculados en C# (`[Computed]`), las relaciones condicionales, el drill-down y el lookup están en
+La lista de equipos muestra el número de alquileres como columna, y la ficha los dos campos en su grupo "Pricing":
+
+```csharp
+// Pages/EquipmentList.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
+{
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.Column(e => e.RentalCount);                // nuevo
+        list.CardPage<EquipmentCard>();       // a row opens this card
+        list.OrderBy(e => e.No);
+    }
+}
+```
+
+```csharp
+// Pages/EquipmentCard.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(e => e.DailyRate).Control(FieldControl.Currency);
+            g.Field(e => e.RentalCount);   // nuevo
+            g.Field(e => e.Revenue).Control(FieldControl.Currency);   // nuevo
+        });
+    }
+}
+```
+
+Los valores calculados en C# (`[Computed]`), las relaciones condicionales, el drill-down y el lookup están en
 [Relaciones entre tablas](sdk/relations.md), [Campos calculados](sdk/flowfields.md) y
 [Campos computed](sdk/computed-fields.md).
 
@@ -264,29 +415,112 @@ tiene que rechazar. `OnValidateAsync` se ejecuta cuando se acepta el nuevo valor
 leer otras tablas:
 
 ```csharp
-// Tables/Rental.Table.cs (dentro de la clase; añade `using static DotFoundry.Globalization.Translations;`)
-public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
-{
-    if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
-        return;
+// Tables/Rental.Table.cs (archivo completo)
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
+using static DotFoundry.Globalization.Translations;   // nuevo: T("…")
 
-    var equipment = await data.GetAsync<Equipment>(EquipmentNo);
-    if (equipment.Status != EquipmentStatus.Available)
-        throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
-    Amount = equipment.DailyRate * Days;
+namespace Contoso.Rentals;
+
+public class Rental : TableEntity
+{
+    [Key, AutoIncrement, Caption("Entry No.")]
+    public int EntryNo { get; set; }
+
+    [MaxLength(20), Caption("Equipment No.")]
+    [TableRelation<Equipment>(DisplayField = nameof(Equipment.Description))]
+    public string EquipmentNo { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string CustomerName { get; set; } = string.Empty;
+
+    public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    [MinValue(1)]
+    public int Days { get; set; } = 1;
+
+    public decimal Amount { get; set; }
+
+    public bool Returned { get; set; }
+
+    public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)   // nuevo
+    {
+        if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
+            return;
+
+        var equipment = await data.GetAsync<Equipment>(EquipmentNo);
+        if (equipment.Status != EquipmentStatus.Available)
+            throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
+        Amount = equipment.DailyRate * Days;
+    }
 }
 ```
 
 - Una excepción deshace todo lo que hizo la operación y su mensaje llega al usuario junto al campo.
-- `T("…")` marca un mensaje para traducir (paso 9). El analizador avisa (`DF0092`) de los mensajes al usuario que no lo
-  están.
+- `T("…")` marca un mensaje para traducir (paso 9). Es un método estático de `DotFoundry.Globalization.Translations`,
+  así que el archivo necesita `using static DotFoundry.Globalization.Translations;`; sin él, el compilador (y el editor)
+  dice que el nombre `T` no existe. El analizador avisa (`DF0092`) de los mensajes al usuario que no están marcados.
 - El acceso a datos es EF Core y LINQ normales a través de `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
   `Remove`. Cada operación va en una transacción que se confirma al terminar sin excepción; las consultas ven los cambios
   aún sin guardar. Ver [Acceso a datos: ganchos y consultas](sdk/data-access.md).
 - Para reaccionar a cambios en las tablas de **otra** extensión, suscríbete a sus eventos en lugar de cambiar su código
   ([Eventos entre extensiones](sdk/events.md)).
 
-Añade una `RentalList` y una `RentalCard` como las del equipo (la lista ordenada por `EntryNo` descendente).
+Los alquileres necesitan también su lista (los más nuevos primero) y su ficha. Siguen el modelo de las del equipo:
+
+```csharp
+// Pages/RentalList.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists)]
+public class RentalList : ListPage<Rental>
+{
+    protected override void Build(ListBuilder<Rental> list)
+    {
+        list.Column(r => r.EntryNo);
+        list.Column(r => r.EquipmentNo);
+        list.Column(r => r.CustomerName);
+        list.Column(r => r.StartDate);
+        list.Column(r => r.Days);
+        list.Column(r => r.Amount).Format("N2");
+        list.Column(r => r.Returned);
+        list.CardPage<RentalCard>();
+        list.OrderBy(r => r.EntryNo, descending: true);   // newest first
+    }
+}
+```
+
+```csharp
+// Pages/RentalCard.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class RentalCard : CardPage<Rental>
+{
+    protected override void Build(CardBuilder<Rental> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(r => r.EntryNo);
+            g.Field(r => r.EquipmentNo);
+            g.Field(r => r.CustomerName);
+            g.Field(r => r.StartDate);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(r => r.Days);
+            g.Field(r => r.Amount).Control(FieldControl.Currency);
+            g.Field(r => r.Returned);
+        });
+    }
+}
+```
 
 ## 7. Añadir acciones
 
@@ -297,39 +531,107 @@ en el menú de su área, se ejecuta en su propia transacción y recibe lo que pi
 En la lista de equipos, retirar los seleccionados tras una confirmación:
 
 ```csharp
-// Pages/EquipmentList.Page.cs (dentro de la clase)
-[PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]
-public void Retire(IQueryable<Equipment> selected)
+// Pages/EquipmentList.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
 {
-    foreach (var equipment in selected)
-        equipment.Status = EquipmentStatus.Retired;
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.Column(e => e.RentalCount);
+        list.CardPage<EquipmentCard>();       // a row opens this card
+        list.OrderBy(e => e.No);
+    }
+
+    [PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]   // nuevo
+    public void Retire(IQueryable<Equipment> selected)
+    {
+        foreach (var equipment in selected)
+            equipment.Status = EquipmentStatus.Retired;
+    }
 }
 ```
 
 En la lista de alquileres, marcar la selección como devuelta y decir al usuario cuántos cambiaron:
 
 ```csharp
-// Pages/RentalList.Page.cs (dentro de la clase)
-[PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]
-public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+// Pages/RentalList.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+using static DotFoundry.Globalization.Translations;   // nuevo: T("…")
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists)]
+public class RentalList : ListPage<Rental>
 {
-    var count = 0;
-    foreach (var rental in selected.Where(r => !r.Returned))
+    protected override void Build(ListBuilder<Rental> list)
     {
-        rental.Returned = true;
-        count++;
+        list.Column(r => r.EntryNo);
+        list.Column(r => r.EquipmentNo);
+        list.Column(r => r.CustomerName);
+        list.Column(r => r.StartDate);
+        list.Column(r => r.Days);
+        list.Column(r => r.Amount).Format("N2");
+        list.Column(r => r.Returned);
+        list.CardPage<RentalCard>();
+        list.OrderBy(r => r.EntryNo, descending: true);   // newest first
     }
-    context.Message(T("{0} rental(s) returned.", count));
+
+    [PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]   // nuevo
+    public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+    {
+        var count = 0;
+        foreach (var rental in selected.Where(r => !r.Returned))
+        {
+            rental.Returned = true;
+            count++;
+        }
+        context.Message(T("{0} rental(s) returned.", count));
+    }
 }
 ```
 
 Y en la ficha del equipo, un enlace a sus alquileres, que se abren ya filtrados:
 
 ```csharp
-// Pages/EquipmentCard.Page.cs (dentro de la clase)
-[PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]
-public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
-    => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+// Pages/EquipmentCard.Page.cs (archivo completo)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(e => e.DailyRate).Control(FieldControl.Currency);
+            g.Field(e => e.RentalCount);
+            g.Field(e => e.Revenue).Control(FieldControl.Currency);
+        });
+    }
+
+    [PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]   // nuevo
+    public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
+        => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+}
 ```
 
 Los iconos son constantes de `Icon`, una por icono de [Lucide](https://lucide.dev/icons/), y una extensión puede añadir
@@ -393,7 +695,22 @@ modelo de la extensión exactamente como lo hace la plataforma y valida el paque
 apunta la primera prueba a uno de ellos:
 
 ```csharp
-DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);
+// Contoso.Rentals.Tests/ModelTests.cs (archivo completo)
+using DotFoundry.Testing;
+
+namespace Contoso.Rentals.Tests;
+
+/// <summary>No database: the extension compiles as the platform compiles it, and its package passes the Extensions validation.</summary>
+public class ModelTests
+{
+    [Fact]
+    public void The_extension_compiles_without_metadata_errors()
+        => DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);   // nuevo
+
+    [Fact]
+    public void The_built_package_is_valid()
+        => DotFoundryAssert.PackageIsValid(DotFoundryPackages.Built("contoso.rentals"));
+}
 ```
 
 Las pruebas con base de datos instalan la extensión en una base de datos nueva y usan sus páginas como lo haría una
@@ -468,7 +785,7 @@ En la instancia:
 4. Busca **Equipment** con `Ctrl+K`, crea algunos equipos, abre después **Rentals** y alquila uno.
 
 Mientras desarrollas, `dotnet dotfoundry publish` hace todo esto en un paso contra un sandbox (el `dotfoundry.json` del
-proyecto dice cuál), y F5 en VS Code lo hace y conecta el depurador: ver
+proyecto dice cuál: el del paso 1), y F5 en VS Code lo hace y conecta el depurador: ver
 [Publicar en un sandbox desde el editor](developer-publish.md).
 
 Solo los administradores de la plataforma pueden subir, instalar o desinstalar extensiones. Una instancia también puede
@@ -478,8 +795,14 @@ ya etiqueta el paquete con `dotfoundry-extension` para que la galería lo encuen
 
 ## 12. Publicar una versión nueva
 
-Cambia el código, sube `<Version>` en `Contoso.Rentals.csproj` (por ejemplo a `1.1.0`), empaqueta y vuelve a subirlo. La
-versión nueva sustituye a la instalada y conserva sus datos:
+Cambia el código, sube `<Version>` en `Contoso.Rentals.csproj`, empaqueta y vuelve a subirlo:
+
+```xml
+<!-- Contoso.Rentals.csproj -->
+<Version>1.1.0</Version>
+```
+
+La versión nueva sustituye a la instalada y conserva sus datos:
 
 - **Las adiciones se aplican solas**: tablas, campos e índices nuevos y campos más anchos. Un **cambio destructivo** (quitar
   un campo, estrecharlo, cambiar su tipo) se rechaza; en su lugar, marca el campo con `[Obsoleted]` y mueve los datos en un

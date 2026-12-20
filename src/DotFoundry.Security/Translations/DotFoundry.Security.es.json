@@ -4,7 +4,7 @@
   "'{0}' is not a valid user code: use up to 50 letters, digits, '.', '_' or '-'.": "'{0}' no es un código de usuario válido: use hasta 50 letras, cifras, '.', '_' o '-'.",
   "'{0}' is not an environment of organization '{1}'. ({2})": "'{0}' no es un entorno de la organización '{1}'. ({2})",
   "A locked user cannot sign in and their open sessions end.": "Un usuario bloqueado no puede iniciar sesión y sus sesiones abiertas terminan.",
-  "A table (schema.table) or a page (full type name); * means every object of its type.": "Una tabla (esquema.tabla) o una página (nombre completo del tipo); * son todos los objetos de su tipo.",
+  "A table, page or report of the line's type, shown by its caption; * means every object of its type.": "Una tabla, página o informe del tipo de la línea, mostrado por su título; * son todos los objetos de su tipo.",
   "API Client": "Cliente de la API",
   "API Client Role": "Rol de cliente de la API",
   "API client": "Cliente de la API",

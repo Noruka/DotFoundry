@@ -141,9 +141,9 @@ await step('dark mode', async () => {
 // A reader: may read customers and run the list and the card, nothing else.
 await step('create a read-only role and user', async () => {
   await createPermissionSet(page, base, `BAR-${stamp}`.toUpperCase(), 'Bar readers', [
-    { type: 'Table', object: 'acme_customers.customer', permissions: ['Read'] },
-    { type: 'Page', object: 'Acme.Customers.CustomerList', permissions: ['Execute'] },
-    { type: 'Page', object: 'Acme.Customers.CustomerCard', permissions: ['Execute'] },
+    { type: 'Table', object: 'acme_customers.customer', caption: 'Customer', permissions: ['Read'] },
+    { type: 'Page', object: 'Acme.Customers.CustomerList', caption: 'Customers', permissions: ['Execute'] },
+    { type: 'Page', object: 'Acme.Customers.CustomerCard', caption: 'Customer Card', permissions: ['Execute'] },
   ]);
   await createRole(page, base, `Bar readers ${stamp}`, [`BAR-${stamp}`.toUpperCase()]);
   await createUser(page, base, reader, [`Bar readers ${stamp}`]);

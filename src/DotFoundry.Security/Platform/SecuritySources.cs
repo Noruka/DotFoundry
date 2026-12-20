@@ -454,7 +454,7 @@ internal static class PermissionEntries
 }
 
 /// <summary>
-/// The tables and pages of the environment's model, with the name permissions use, plus the <c>*</c> wildcard.
+/// The tables, pages and reports of the environment's model, with the name permissions use, plus the <c>*</c> wildcard of each type.
 /// </summary>
 public sealed class PlatformObjectSource(IMetadataModelProvider models, SecurityHere here) : AdministratorSource<PlatformObject>(here)
 {
@@ -463,12 +463,12 @@ public sealed class PlatformObjectSource(IMetadataModelProvider models, Security
         var model = models.Current;
         IReadOnlyList<PlatformObject> rows =
         [
-            new PlatformObject { ObjectName = SecurityDefaults.AnyObject, ObjectType = PermissionObjectType.Table, Caption = T("All objects of the line's type") },
+            .. Enum.GetValues<PermissionObjectType>().Select(type => new PlatformObject { ObjectName = SecurityDefaults.AnyObject, ObjectType = type, Caption = T("All objects of the line's type") }),
             .. model.Tables.Select(t => new PlatformObject { ObjectName = PrincipalPermissions.TableName(t), ObjectType = PermissionObjectType.Table, Caption = t.Caption, ExtensionName = t.Extension.Name }),
             .. model.Pages.Select(p => new PlatformObject { ObjectName = PrincipalPermissions.PageName(p), ObjectType = PermissionObjectType.Page, Caption = p.Caption, ExtensionName = p.Extension.Name }),
             .. model.Reports.Select(r => new PlatformObject { ObjectName = r.ClrType.FullName!, ObjectType = PermissionObjectType.Report, Caption = r.Caption, ExtensionName = r.Extension.Name }),
         ];
-        return Task.FromResult<IReadOnlyList<PlatformObject>>([.. rows.DistinctBy(r => r.ObjectName)]);
+        return Task.FromResult<IReadOnlyList<PlatformObject>>([.. rows.DistinctBy(r => (r.ObjectType, r.ObjectName))]);
     }
 }
 

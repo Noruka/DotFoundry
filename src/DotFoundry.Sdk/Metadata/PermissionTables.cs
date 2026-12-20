@@ -55,6 +55,10 @@ public class PermissionInformation : TableEntity
     [Key, MaxLength(300), Field("object_name"), Caption("Object")]
     public string ObjectName { get; set; } = string.Empty;
 
+    /// <summary>The caption of the table, page or report.</summary>
+    [MaxLength(250), Field("object_caption"), Caption("Object caption")]
+    public string ObjectCaption { get; set; } = string.Empty;
+
     /// <summary>An indirect table permission: only through code that runs on the user's behalf.</summary>
     [Key, Field("indirect"), Caption("Indirect")]
     public bool Indirect { get; set; }

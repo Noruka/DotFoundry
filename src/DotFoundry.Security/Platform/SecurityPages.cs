@@ -170,7 +170,7 @@ public class PlatformPermissionEntryPart : ListPartPage<PlatformPermissionEntry>
     {
         list.Editable(e => !e.SystemSet);
         list.Column(e => e.ObjectType).Width(120);
-        list.Column(e => e.ObjectName).Help("A table (schema.table) or a page (full type name); * means every object of its type.");
+        list.Column(e => e.ObjectName).Help("A table, page or report of the line's type, shown by its caption; * means every object of its type.");
         list.Column(e => e.Read).Width(120);
         list.Column(e => e.Insert).Width(120);
         list.Column(e => e.Modify).Width(120);

@@ -15,30 +15,103 @@ If you prefer to read about the concepts first, start with the [SDK overview](sd
 ## What you need
 
 - The [.NET 10 SDK](https://dotnet.microsoft.com/download).
-- A DotFoundry instance where you can sign in as an administrator (step 1 shows two ways to get one).
-- A PostgreSQL server for the database tests (optional: without it, those tests are skipped). The instance's own
-  PostgreSQL works, or `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
+- [Docker](https://docs.docker.com/get-started/get-docker/) with `docker compose`, for the local instance of step 1.
+- A PostgreSQL server for the database tests (optional: without it, those tests are skipped), for example
+  `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18`.
 - An editor with C# support (Visual Studio, Rider or VS Code with the C# Dev Kit).
 
-## 1. Run a DotFoundry instance
+## 1. Run a local development instance
 
-An extension is a NuGet package that you upload to an instance, so you need one to try it. Pick whichever is easier:
+An extension is a NuGet package that is installed in an instance, so you need one to try it. While you develop, the
+simplest is an instance of your own on your machine, from the Docker image that every release publishes:
+`dotnet dotfoundry publish` (step 11) installs the extension in one of its **sandbox** environments every time you change
+it. You set it up once, and you only need Docker (Docker Desktop, or Docker Engine with the `docker compose` plugin).
 
-- **From the source code**, for development: clone the repository and start the host with Aspire, which also starts
-  PostgreSQL in Docker. Sign in with `admin@dotfoundry.local` / `Admin12345678`.
+### Start the instance
 
-  ```bash
-  git clone https://github.com/Noruka/DotFoundry.git
-  cd DotFoundry
-  dotnet run --project src/DotFoundry.Host.AppHost
-  ```
+1. Create an empty folder (for example `dotfoundry-dev`) and save this file in it as `compose.yaml`:
 
-  [Development and testing](development.md#running) explains how to run it without Aspire against a local PostgreSQL.
-- **A self-hosted instance** with Docker Compose, as you would run it in production: follow
-  [Self-hosting](self-hosting.md). The administrator is the one you set in `.env`.
+   ```yaml
+   # A DotFoundry instance for developing extensions on this computer. Not for production.
+   services:
+     dotfoundry:
+       image: shiruka/dotfoundry:latest
+       ports:
+         - "127.0.0.1:8080:8080"
+       environment:
+         ASPNETCORE_ENVIRONMENT: Development
+         ConnectionStrings__dotfoundry: Host=postgres;Database=dotfoundry;Username=dotfoundry;Password=dotfoundry
+         DOTFOUNDRY_KEYS_PATH: /app/keys
+       volumes:
+         - keys:/app/keys
+       depends_on:
+         postgres:
+           condition: service_healthy
 
-A new instance has one environment (`production`) with one company (`Main`) and no extensions: the home page is the
-administrator's, with technical information about the environment. Press `Ctrl+K` anywhere to search for pages.
+     postgres:
+       image: postgres:18
+       environment:
+         POSTGRES_DB: dotfoundry
+         POSTGRES_USER: dotfoundry
+         POSTGRES_PASSWORD: dotfoundry
+       volumes:
+         - data:/var/lib/postgresql
+       healthcheck:
+         test: ["CMD-SHELL", "pg_isready -U dotfoundry -d dotfoundry"]
+         interval: 5s
+         retries: 12
+
+   volumes:
+     data:
+     keys:
+   ```
+
+   It runs the web host from the published image (`shiruka/dotfoundry` on Docker Hub; the same image is
+   `ghcr.io/noruka/dotfoundry`) next to a PostgreSQL 18. `latest` is the newest release, the same version that step 2
+   installs for the tool and the SDK; write a version instead (`shiruka/dotfoundry:0.4.1`) to stay on it.
+   `ASPNETCORE_ENVIRONMENT: Development` lets the instance work over plain `http` on `localhost`, creates the development
+   administrator and shows detailed errors. The port is only published on `127.0.0.1`, so nobody else can reach it: do
+   not use this file for a real instance ([Self-hosting](self-hosting.md) explains that one).
+2. Start it from that folder and wait until the log says `Application started` (`Ctrl+C` leaves the log; the instance
+   keeps running):
+
+   ```bash
+   docker compose up -d
+   docker compose logs -f dotfoundry
+   ```
+
+3. Open `http://localhost:8080` and sign in with `admin@dotfoundry.local` / `Admin12345678`. The first start creates the
+   `default` organization with one environment (`production`) and one company (`Main`), and no extensions: the home page
+   is the administrator's, with technical information about the environment. Press `Ctrl+K` anywhere to search for
+   pages.
+
+### Create a sandbox
+
+`dotnet dotfoundry publish` only installs into **sandbox** environments, and the project of step 2 publishes to
+`default/sandbox`. Create that sandbox once:
+
+1. Open the Admin center (`http://localhost:8080/admin`) and go to **Environments**, then **New**.
+2. Choose the organization `default` and the type **Sandbox**, and type `sandbox` as the name (the first company is
+   `Main`).
+3. Leave the card with **Back**: the environment is created in the background and its status changes to **Active**
+   after a few seconds. It is at `http://localhost:8080/default/sandbox/`.
+
+With another name or organization, pass `--dev-environment <organization>/<name>` to `dotnet dotfoundry new` in step 2,
+or edit `dotfoundry.json` later (see [Publishing to a sandbox from the editor](developer-publish.md)).
+
+### Stop, update and start over
+
+Run these commands in the folder of `compose.yaml`:
+
+- **Stop** with `docker compose stop` and start again with `docker compose up -d`: the data stays in Docker volumes.
+- **Update** to the newest release with `docker compose pull` and `docker compose up -d`; update the tool too
+  (`dotnet tool update --global DotFoundry.Tool`) and the `DotFoundry.Sdk` version of your extension.
+- **Start over** with an empty instance: `docker compose down -v` deletes the containers and their data.
+
+To work on DotFoundry itself, run the host from the source code instead ([Development and testing](development.md#running)):
+it listens on `https://localhost:7501`, which is where a project created without `--dev-url` publishes. The same steps
+also work against a shared instance, for example one set up as in [Self-hosting](self-hosting.md): you need a platform
+administrator there and a sandbox to publish to.
 
 ## 2. Create the extension project
 
@@ -47,16 +120,19 @@ project from the `dotfoundry-extension` template:
 
 ```bash
 dotnet tool install --global DotFoundry.Tool
-dotnet dotfoundry new Contoso.Rentals --publisher "Contoso Ltd" --description "Equipment rentals." --no-sample --yes
+dotnet dotfoundry new Contoso.Rentals --publisher "Contoso Ltd" --description "Equipment rentals." --no-sample \
+  --dev-url http://localhost:8080 --yes
 cd Contoso.Rentals
 ```
 
-Without `--yes` the wizard asks for every value; without `--no-sample` the project starts with two sample tables and their
+`--dev-url` is the address of the instance of step 1, where `dotnet dotfoundry publish` installs the extension. Without
+`--yes` the wizard asks for every value; without `--no-sample` the project starts with two sample tables and their
 pages. All the options are in [Create an extension](sdk/create-extension.md). The project looks like this:
 
 ```text
 Contoso.Rentals/
   Contoso.Rentals.csproj          references DotFoundry.Sdk; PackageId = the extension id
+  dotfoundry.json                 where dotnet dotfoundry publish installs it: default/sandbox on http://localhost:8080
   App.cs                          [assembly: Extension("contoso.rentals", Name = "Contoso.Rentals")]
   Contoso.Rentals.Tests/          xUnit tests with the DotFoundry.Testing kit
   README.md
@@ -232,27 +308,101 @@ public class Rental : TableEntity
 ```
 
 Back in `Equipment`, two **FlowFields** count its rentals and add up their amounts. A FlowField is not a column: the
-platform calculates it in the same SQL query that reads the rows, so lists can sort and filter by it.
+platform calculates it in the same SQL query that reads the rows, so lists can sort and filter by it. Every code block
+from here on is the **whole file** as it should end up; the lines marked `// new` are the ones that changed.
 
 ```csharp
-// Tables/Equipment.Table.cs: the class also implements IComputedFields<Equipment>
-[Computed, Caption("Rentals")]
-public int RentalCount { get; private set; }
+// Tables/Equipment.Table.cs (whole file)
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
 
-[Computed]
-public decimal Revenue { get; private set; }
+namespace Contoso.Rentals;
 
-public static void Computed(ComputedBuilder<Equipment> c)
+public class Equipment : TableEntity, IComputedFields<Equipment>   // new
 {
-    c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
-    c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+    [Key, MaxLength(20), Caption("No.")]
+    public string No { get; set; } = string.Empty;
+
+    [MaxLength(100), NotBlank]
+    public string Description { get; set; } = string.Empty;
+
+    [MinValue(0), DecimalPlaces(0, 2)]
+    public decimal DailyRate { get; set; }
+
+    public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
+
+    [Computed, Caption("Rentals")]                                    // new
+    public int RentalCount { get; private set; }
+
+    [Computed]                                                        // new
+    public decimal Revenue { get; private set; }
+
+    public static void Computed(ComputedBuilder<Equipment> c)         // new
+    {
+        c.Field(x => x.RentalCount).Count<Rental>((x, r) => r.EquipmentNo == x.No);
+        c.Field(x => x.Revenue).Sum<Rental>(r => r.Amount, (x, r) => r.EquipmentNo == x.No);
+    }
+
+    public override void OnInsert() => TestField(No);
 }
 ```
 
-Add `list.Column(e => e.RentalCount);` to the list and both fields to the card's "Pricing" group. Calculated values in
-C# (`[Computed]`), conditional relations, drill-down and lookup are covered in
-[Relations between tables](sdk/relations.md), [Calculated fields](sdk/flowfields.md)
-and [Computed fields](sdk/computed-fields.md).
+The equipment list gets the rental count as a column, and the card gets both fields in its "Pricing" group:
+
+```csharp
+// Pages/EquipmentList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
+{
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.Column(e => e.RentalCount);                // new
+        list.CardPage<EquipmentCard>();       // a row opens this card
+        list.OrderBy(e => e.No);
+    }
+}
+```
+
+```csharp
+// Pages/EquipmentCard.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(e => e.DailyRate).Control(FieldControl.Currency);
+            g.Field(e => e.RentalCount);   // new
+            g.Field(e => e.Revenue).Control(FieldControl.Currency);   // new
+        });
+    }
+}
+```
+
+Calculated values in C# (`[Computed]`), conditional relations, drill-down and lookup are covered in
+[Relations between tables](sdk/relations.md), [Calculated fields](sdk/flowfields.md) and
+[Computed fields](sdk/computed-fields.md).
 
 ## 6. Validate and react to changes
 
@@ -261,28 +411,112 @@ be refused. `OnValidateAsync` runs when a field's new value is accepted, and rec
 tables:
 
 ```csharp
-// Tables/Rental.Table.cs (inside the class; add `using static DotFoundry.Globalization.Translations;`)
-public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
-{
-    if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
-        return;
+// Tables/Rental.Table.cs (whole file)
+using System.ComponentModel.DataAnnotations;
+using DotFoundry.Tables;
+using static DotFoundry.Globalization.Translations;   // new: T("…")
 
-    var equipment = await data.GetAsync<Equipment>(EquipmentNo);
-    if (equipment.Status != EquipmentStatus.Available)
-        throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
-    Amount = equipment.DailyRate * Days;
+namespace Contoso.Rentals;
+
+public class Rental : TableEntity
+{
+    [Key, AutoIncrement, Caption("Entry No.")]
+    public int EntryNo { get; set; }
+
+    [MaxLength(20), Caption("Equipment No.")]
+    [TableRelation<Equipment>(DisplayField = nameof(Equipment.Description))]
+    public string EquipmentNo { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string CustomerName { get; set; } = string.Empty;
+
+    public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    [MinValue(1)]
+    public int Days { get; set; } = 1;
+
+    public decimal Amount { get; set; }
+
+    public bool Returned { get; set; }
+
+    public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)   // new
+    {
+        if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
+            return;
+
+        var equipment = await data.GetAsync<Equipment>(EquipmentNo);
+        if (equipment.Status != EquipmentStatus.Available)
+            throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
+        Amount = equipment.DailyRate * Days;
+    }
 }
 ```
 
 - An exception rolls back everything the operation did and its message reaches the user next to the field.
-- `T("…")` marks a message for translation (step 9). The analyzer warns (`DF0092`) about user messages that are not.
+- `T("…")` marks a message for translation (step 9). It is a static method of `DotFoundry.Globalization.Translations`,
+  so the file needs `using static DotFoundry.Globalization.Translations;`; without it the compiler (and the editor) says
+  that the name `T` does not exist. The analyzer warns (`DF0092`) about user messages that are not marked.
 - Data access is plain EF Core and LINQ through `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
   `Remove`. Every operation runs in one transaction that commits when it ends without an exception; queries see the
   changes not saved yet. See [Data access: hooks and queries](sdk/data-access.md).
 - To react to changes in **another** extension's tables, subscribe to its events instead of changing its code
   ([Events between extensions](sdk/events.md)).
 
-Add a `RentalList` and a `RentalCard` like the equipment ones (the list ordered by `EntryNo` descending).
+Rentals also need their own list (newest first) and card. They follow the equipment ones:
+
+```csharp
+// Pages/RentalList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists)]
+public class RentalList : ListPage<Rental>
+{
+    protected override void Build(ListBuilder<Rental> list)
+    {
+        list.Column(r => r.EntryNo);
+        list.Column(r => r.EquipmentNo);
+        list.Column(r => r.CustomerName);
+        list.Column(r => r.StartDate);
+        list.Column(r => r.Days);
+        list.Column(r => r.Amount).Format("N2");
+        list.Column(r => r.Returned);
+        list.CardPage<RentalCard>();
+        list.OrderBy(r => r.EntryNo, descending: true);   // newest first
+    }
+}
+```
+
+```csharp
+// Pages/RentalCard.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class RentalCard : CardPage<Rental>
+{
+    protected override void Build(CardBuilder<Rental> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(r => r.EntryNo);
+            g.Field(r => r.EquipmentNo);
+            g.Field(r => r.CustomerName);
+            g.Field(r => r.StartDate);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(r => r.Days);
+            g.Field(r => r.Amount).Control(FieldControl.Currency);
+            g.Field(r => r.Returned);
+        });
+    }
+}
+```
 
 ## 7. Add actions
 
@@ -293,39 +527,107 @@ menu of its area, runs in its own transaction and receives what it asks for: the
 On the equipment list, retire the selected equipment after a confirmation:
 
 ```csharp
-// Pages/EquipmentList.Page.cs (inside the class)
-[PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]
-public void Retire(IQueryable<Equipment> selected)
+// Pages/EquipmentList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
 {
-    foreach (var equipment in selected)
-        equipment.Status = EquipmentStatus.Retired;
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.Column(e => e.RentalCount);
+        list.CardPage<EquipmentCard>();       // a row opens this card
+        list.OrderBy(e => e.No);
+    }
+
+    [PageAction("Retire", Icon = Icon.Archive, Promoted = true, Confirm = "Retire {count} item(s)?")]   // new
+    public void Retire(IQueryable<Equipment> selected)
+    {
+        foreach (var equipment in selected)
+            equipment.Status = EquipmentStatus.Retired;
+    }
 }
 ```
 
 On the rental list, mark the selection as returned and tell the user how many changed:
 
 ```csharp
-// Pages/RentalList.Page.cs (inside the class)
-[PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]
-public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+// Pages/RentalList.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+using static DotFoundry.Globalization.Translations;   // new: T("…")
+
+namespace Contoso.Rentals;
+
+[Page(UsageCategory.Lists)]
+public class RentalList : ListPage<Rental>
 {
-    var count = 0;
-    foreach (var rental in selected.Where(r => !r.Returned))
+    protected override void Build(ListBuilder<Rental> list)
     {
-        rental.Returned = true;
-        count++;
+        list.Column(r => r.EntryNo);
+        list.Column(r => r.EquipmentNo);
+        list.Column(r => r.CustomerName);
+        list.Column(r => r.StartDate);
+        list.Column(r => r.Days);
+        list.Column(r => r.Amount).Format("N2");
+        list.Column(r => r.Returned);
+        list.CardPage<RentalCard>();
+        list.OrderBy(r => r.EntryNo, descending: true);   // newest first
     }
-    context.Message(T("{0} rental(s) returned.", count));
+
+    [PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]   // new
+    public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
+    {
+        var count = 0;
+        foreach (var rental in selected.Where(r => !r.Returned))
+        {
+            rental.Returned = true;
+            count++;
+        }
+        context.Message(T("{0} rental(s) returned.", count));
+    }
 }
 ```
 
 And on the equipment card, a link to its rentals, opened already filtered:
 
 ```csharp
-// Pages/EquipmentCard.Page.cs (inside the class)
-[PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]
-public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
-    => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+// Pages/EquipmentCard.Page.cs (whole file)
+using DotFoundry.Pages;
+using DotFoundry.Tables;
+
+namespace Contoso.Rentals;
+
+[Page]
+public class EquipmentCard : CardPage<Equipment>
+{
+    protected override void Build(CardBuilder<Equipment> card)
+    {
+        card.Group("General", g =>
+        {
+            g.Field(e => e.No);
+            g.Field(e => e.Description);
+            g.Field(e => e.Status);
+        });
+        card.Group("Pricing", g =>
+        {
+            g.Field(e => e.DailyRate).Control(FieldControl.Currency);
+            g.Field(e => e.RentalCount);
+            g.Field(e => e.Revenue).Control(FieldControl.Currency);
+        });
+    }
+
+    [PageAction("Rentals", Icon = Icon.Calendar, Area = ActionArea.Related)]   // new
+    public void OpenRentals(Equipment equipment, ActionContext<Equipment> context)
+        => context.OpenFiltered<RentalList>(new() { [nameof(Rental.EquipmentNo)] = equipment.No });
+}
 ```
 
 Icons are constants of `Icon`, one per [Lucide](https://lucide.dev/icons/) icon, and an extension can add its own (see
@@ -388,7 +690,22 @@ extension's model exactly as the platform does and validates the package. Now th
 first test at one of them:
 
 ```csharp
-DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);
+// Contoso.Rentals.Tests/ModelTests.cs (whole file)
+using DotFoundry.Testing;
+
+namespace Contoso.Rentals.Tests;
+
+/// <summary>No database: the extension compiles as the platform compiles it, and its package passes the Extensions validation.</summary>
+public class ModelTests
+{
+    [Fact]
+    public void The_extension_compiles_without_metadata_errors()
+        => DotFoundryAssert.CompilesWithoutErrors(typeof(Equipment).Assembly);   // new
+
+    [Fact]
+    public void The_built_package_is_valid()
+        => DotFoundryAssert.PackageIsValid(DotFoundryPackages.Built("contoso.rentals"));
+}
 ```
 
 Database tests install the extension in a fresh database and use its pages the way a person would: open a card, fill in
@@ -462,7 +779,7 @@ In the instance:
 4. Search for **Equipment** with `Ctrl+K`, create a few items, then open **Rentals** and rent one.
 
 While developing, `dotnet dotfoundry publish` does all of this in one step against a sandbox (the project's
-`dotfoundry.json` says which one), and F5 in VS Code does it and attaches the debugger: see
+`dotfoundry.json` says which one: the one from step 1), and F5 in VS Code does it and attaches the debugger: see
 [Publishing to a sandbox from the editor](developer-publish.md).
 
 Only platform administrators can upload, install or uninstall extensions. An instance can also install extensions from
@@ -472,8 +789,14 @@ with `dotfoundry-extension` so the gallery can find it. The whole cycle is descr
 
 ## 12. Ship a new version
 
-Change the code, raise `<Version>` in `Contoso.Rentals.csproj` (for example to `1.1.0`), pack and upload again. The new
-version replaces the installed one and keeps its data:
+Change the code, raise `<Version>` in `Contoso.Rentals.csproj`, pack and upload again:
+
+```xml
+<!-- Contoso.Rentals.csproj -->
+<Version>1.1.0</Version>
+```
+
+The new version replaces the installed one and keeps its data:
 
 - **Additions are applied automatically**: new tables, fields, indexes and wider fields. A **destructive change**
   (dropping a field, narrowing one, changing its type) is rejected; mark the field `[Obsoleted]` and move the data in an

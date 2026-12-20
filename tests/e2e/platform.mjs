@@ -29,7 +29,8 @@ async function createWithKey(page, id, value) {
 }
 
 // On a part's new line, picks a relation value from its searchable dropdown.
-async function lookupCell(page, grid, title, text) {
+// The option is found by the text searched or, for relations that only show a caption, by that exact caption.
+async function lookupCell(page, grid, title, text, caption) {
   const line = grid.locator('tbody tr').first();
   const box = line.getByRole('combobox', { name: title, exact: true });
   // A new line's first cell opens by itself; the others open with a click.
@@ -40,7 +41,7 @@ async function lookupCell(page, grid, title, text) {
   }
   await box.click();
   await page.getByPlaceholder('Search…').fill(text);
-  await page.getByRole('option', { name: new RegExp(escape(text), 'i') }).first().click();
+  await page.getByRole('option', { name: caption ? new RegExp(`^${escape(caption)}$`) : new RegExp(escape(text), 'i') }).first().click();
   await page.getByRole('option').first().waitFor({ state: 'detached' });
 }
 
@@ -67,7 +68,8 @@ async function addLine(page, grid, title, text) {
   await grid.locator('tbody tr').filter({ hasText: new RegExp(escape(text), 'i') }).first().waitFor();
 }
 
-// A permission set with its lines: [{ type: 'Table' | 'Page', object: 'acme_customers.customer', permissions: ['Read'] }].
+// A permission set with its lines: [{ type: 'Table' | 'Page', object: 'acme_customers.customer', caption: 'Customer', permissions: ['Read'] }].
+// The object is searched by its technical name and the line shows its caption.
 export async function createPermissionSet(page, base, code, name, lines) {
   await openNew(page, base, 'permission-sets');
   await field(page, 'Code', code);
@@ -84,11 +86,11 @@ export async function createPermissionSet(page, base, code, name, lines) {
       await page.getByRole('option', { name: 'Page', exact: true }).click();
       await row.getByRole('button', { name: 'Save', exact: true }).click();
     }
-    await lookupCell(page, grid, 'Object', line.object);
+    await lookupCell(page, grid, 'Object', line.object, line.caption);
     for (const permission of line.permissions) await switchCell(grid, permission);
   }
   await leaveLines(grid);
-  for (const line of lines) await grid.getByText(line.object, { exact: true }).waitFor();
+  for (const line of lines) await grid.getByText(line.caption, { exact: true }).first().waitFor();
 }
 
 // A role with its permission sets.

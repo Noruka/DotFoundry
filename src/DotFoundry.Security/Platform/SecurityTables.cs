@@ -172,8 +172,12 @@ public class PlatformPermissionSet : TableEntity
 
 /// <summary>A permission set line: an object (or <c>*</c>, all of its type) and its permissions.</summary>
 [Table("permission_entry", Type = TableType.Virtual), Caption("Permission")]
-public class PlatformPermissionEntry : TableEntity
+public class PlatformPermissionEntry : TableEntity, ITableRelations<PlatformPermissionEntry>
 {
+    public static void Relations(RelationBuilder<PlatformPermissionEntry> r)
+        => r.Field(x => x.ObjectName).To<PlatformObject>(o => o.ObjectName).Where((x, o) => o.ObjectType == x.ObjectType)
+            .Display(o => o.Caption).ShowKey(false);
+
     [Key, MaxLength(20), Field("set_code"), Caption("Permission set")]
     [TableRelation<PlatformPermissionSet>]
     public string SetCode { get; set; } = string.Empty;
@@ -183,7 +187,6 @@ public class PlatformPermissionEntry : TableEntity
 
     /// <summary>The table (<c>schema.table</c>) or page (full type name), or <c>*</c> for all of its type.</summary>
     [Key, MaxLength(300), Field("object_name"), Caption("Object")]
-    [TableRelation<PlatformObject>(DisplayField = nameof(PlatformObject.Caption))]
     public string ObjectName { get; set; } = string.Empty;
 
     [Field("read"), Caption("Read")]
@@ -214,11 +217,11 @@ public class PlatformPermissionEntry : TableEntity
 [Table("object", Type = TableType.Virtual), Caption("Object")]
 public class PlatformObject : TableEntity
 {
+    [Key, Field("object_type"), Caption("Object type")]
+    public PermissionObjectType ObjectType { get; set; }
+
     [Key, MaxLength(300), Field("object_name"), Caption("Object")]
     public string ObjectName { get; set; } = string.Empty;
-
-    [Field("object_type"), Caption("Object type")]
-    public PermissionObjectType ObjectType { get; set; }
 
     [MaxLength(250), Field("caption"), Caption("Caption")]
     public string Caption { get; set; } = string.Empty;

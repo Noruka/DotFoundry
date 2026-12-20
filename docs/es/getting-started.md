@@ -340,7 +340,10 @@ tiene que rechazar. `OnValidateAsync` se ejecuta cuando se acepta el nuevo valor
 leer otras tablas:
 
 ```csharp
-// Tables/Rental.Table.cs (dentro de la clase; añade `using static DotFoundry.Globalization.Translations;`)
+// Tables/Rental.Table.cs: este using al principio del archivo, para T("…")
+using static DotFoundry.Globalization.Translations;
+
+// y este método dentro de la clase
 public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
 {
     if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
@@ -354,8 +357,9 @@ public override async Task OnValidateAsync(string fieldName, IDataContext data, 
 ```
 
 - Una excepción deshace todo lo que hizo la operación y su mensaje llega al usuario junto al campo.
-- `T("…")` marca un mensaje para traducir (paso 9). El analizador avisa (`DF0092`) de los mensajes al usuario que no lo
-  están.
+- `T("…")` marca un mensaje para traducir (paso 9). Es un método estático de `DotFoundry.Globalization.Translations`,
+  así que el archivo necesita `using static DotFoundry.Globalization.Translations;`; sin él, el compilador (y el editor)
+  dice que el nombre `T` no existe. El analizador avisa (`DF0092`) de los mensajes al usuario que no están marcados.
 - El acceso a datos es EF Core y LINQ normales a través de `IDataContext`: `Query<T>()`, `GetAsync`, `FindAsync`, `Add`,
   `Remove`. Cada operación va en una transacción que se confirma al terminar sin excepción; las consultas ven los cambios
   aún sin guardar. Ver [Acceso a datos: ganchos y consultas](sdk/data-access.md).
@@ -385,7 +389,10 @@ public void Retire(IQueryable<Equipment> selected)
 En la lista de alquileres, marcar la selección como devuelta y decir al usuario cuántos cambiaron:
 
 ```csharp
-// Pages/RentalList.Page.cs (dentro de la clase)
+// Pages/RentalList.Page.cs: este using al principio del archivo, para T("…")
+using static DotFoundry.Globalization.Translations;
+
+// y este método dentro de la clase
 [PageAction("Mark as returned", Icon = Icon.Check, Promoted = true)]
 public void MarkReturned(IQueryable<Rental> selected, ActionContext<Rental> context)
 {

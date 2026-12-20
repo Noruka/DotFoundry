@@ -84,6 +84,42 @@ Sección `DotFoundry:Email` (variables `DotFoundry__Email__…`), todas con valo
 | `Timeout` | `00:01:00` | Espera de la conexión SMTP y de cada llamada a Graph |
 | `GraphLogin`, `GraphApi` | Nube pública de Microsoft | Otra nube de Microsoft |
 
+## Correo de la instancia
+
+Además de los buzones de los entornos, la instancia tiene **su propia cuenta de correo** para los correos que la propia
+plataforma envía a las personas: el enlace para restablecer la contraseña, el enlace de bienvenida de un usuario nuevo y
+el aviso de «contraseña cambiada». La configura el personal de la plataforma en el centro de administración; nada de ella
+vive en un entorno ni en el archivo de configuración.
+
+| Página | Dirección | Para qué |
+| --- | --- | --- |
+| *Instance Email* | `/admin/instance-email` | La cuenta: activa, conector (SMTP o Microsoft Graph), remitente, los campos del conector, intentos máximos y días que se guardan los correos enviados. «Enviar correo de prueba» envía uno al momento al usuario actual y guarda el resultado en *Última prueba*. La contraseña SMTP y el secreto de cliente de Graph solo se escriben: la ficha solo dice si hay uno guardado. |
+| *System Email Templates* / *System Email Template* | `/admin/system-email-templates` | Una fila por plantilla e idioma. La ficha cambia el asunto y el cuerpo, lista los marcadores que puede usar la plantilla y tiene «Enviarme una prueba» (valores de ejemplo) y «Restaurar el original». |
+| *Instance Email Outbox* | `/admin/instance-email-outbox` | Los correos de la cuenta de la instancia: vistas *Pendientes*, *Con error* y *Enviados*, «Reintentar» y «Cancelar». El cuerpo no se muestra, porque puede llevar un enlace vivo. |
+
+Las tres son solo para el personal de la plataforma.
+
+- **Plantillas.** Cada plantilla tiene un texto en inglés de serie, traducido como cualquier texto de la interfaz; el
+  personal puede sustituirlo por idioma y «Restaurar el original» vuelve al de serie. Cada persona recibe la versión de
+  su idioma (el de *Mi configuración*), o la inglesa. El cuerpo es un Markdown pequeño: párrafos, `**negrita**`,
+  `*cursiva*`, listas con `- ` y enlaces `[texto](https://…)`; un párrafo que solo es un enlace se dibuja como un botón.
+  Los marcadores se escriben `{{Nombre}}`: `{{InstanceName}}`, `{{InstanceUrl}}`, `{{UserName}}` y `{{UserEmail}}` en
+  todas las plantillas, más los propios de cada una (`{{Link}}`, `{{ExpiresInMinutes}}`…). Un marcador que la plantilla
+  no tiene se rechaza al guardar (`DF0551`). Los valores se escapan, así que el nombre de un usuario no puede añadir
+  enlaces ni formato.
+- **Marca.** El correo se dibuja con un diseño fijo con el nombre de la instancia y el color del icono de la página
+  [Marca](ui.md#marca-desde-el-admin-center) del centro de administración, y un pie que dice que se envió
+  automáticamente.
+- **Enlaces.** Los enlaces apuntan a `DotFoundry:PublicUrl`. Sin ella no se envía ningún enlace (y «¿Has olvidado tu
+  contraseña?» no aparece), porque la dirección de una petición es la que su remitente escriba en la cabecera `Host`;
+  solo en desarrollo se usa la dirección por la que se llegó a la instancia por primera vez.
+- **Sin la cuenta** (o con ella desactivada) la plataforma no envía correos de sistema: «¿Has olvidado tu contraseña?» no
+  aparece en la pantalla de inicio de sesión y los usuarios nuevos sin contraseña no reciben enlace de bienvenida. Una
+  pantalla que tiene que enviar uno lo dice (`DF0550`).
+
+Los correos de la instancia usan la misma bandeja, los mismos reintentos y el mismo envío de fondo que los de los
+entornos, en la base de datos del plano de control. Las extensiones no pueden usar la cuenta de la instancia.
+
 ## Para quien escribe una extensión
 
 Una extensión solo referencia el SDK: recibe `[EmailAccountCode]` e `IEmail` en el espacio `DotFoundry.Email`.
@@ -172,9 +208,15 @@ páginas, los conjuntos del sistema son:
 - **Envío**: `Runtime/Email/EmailDispatcher` (servicio de fondo, como los webhooks; en las pruebas se llama a mano con
   `RunOnceAsync` o `RunAsync(entorno)`), conectores `SmtpEmailConnector` (MailKit) y `GraphEmailConnector` (`HttpClient`
   con nombre `dotfoundry-email-graph`). La limpieza es el job recurrente `dotfoundry:email-retention` (Hangfire, 2:00 UTC).
+- **Correo de la instancia**: el plano de control tiene las mismas tablas; su cuenta es la fila de `email_account` con
+  código `SYSTEM`, y `dotfoundry_control.system_email_template` guarda solo las plantillas que cambió el personal (código
+  e idioma). El envío y la limpieza recorren el plano de control además de los entornos. `Runtime/Email/SystemEmailService`
+  dibuja (`SystemEmailRenderer`) y encola; cada funcionalidad registra sus plantillas como singletons
+  `SystemEmailTemplateDefinition` (las de la cuenta están en `DotFoundry.Security`, `AccountEmails`).
 - **Metadatos**: `[EmailAccountCode]` se compila como una relación con `dotfoundry.email_account` (`MetadataCompiler`,
   junto a `[NoSeriesCode]`).
 
 ## Errores
 
-`DF0240`–`DF0247`, en [Códigos de error](errors.md#correo-saliente-df0240df0249).
+`DF0240`–`DF0247`, en [Códigos de error](errors.md#correo-saliente-df0240df0249); el correo de la instancia,
+`DF0550`–`DF0551`, en [Correo de la instancia y recuperación de la cuenta](errors.md#correo-de-la-instancia-y-recuperación-de-la-cuenta-df0550df0559).

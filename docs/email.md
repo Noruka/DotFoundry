@@ -84,6 +84,39 @@ Section `DotFoundry:Email` (variables `DotFoundry__Email__…`), all with a defa
 | `Timeout` | `00:01:00` | Timeout of the SMTP connection and of each Graph call |
 | `GraphLogin`, `GraphApi` | Microsoft public cloud | Another Microsoft cloud |
 
+## Instance email
+
+Besides the environment mailboxes, the instance has **its own email account** for the emails the platform itself sends to
+people: password reset links, the welcome link of a new user and the "password changed" notice. Platform staff set it up
+in the Admin center; nothing about it lives in an environment or in the configuration file.
+
+| Page | Address | Purpose |
+| --- | --- | --- |
+| *Instance Email* | `/admin/instance-email` | The account: enabled, connector (SMTP or Microsoft Graph), sender, the connector's fields, maximum attempts and days sent emails are kept. "Send test email" sends one straight away to the current user and stores the result in *Last Test*. The SMTP password and the Graph client secret are write-only: the card only says whether one is stored. |
+| *System Email Templates* / *System Email Template* | `/admin/system-email-templates` | One row per template and language. The card changes the subject and the body, lists the placeholders the template can use and has "Send test to me" (sample values) and "Restore original". |
+| *Instance Email Outbox* | `/admin/instance-email-outbox` | The emails of the instance account: *Pending*, *Failed* and *Sent* views, "Retry" and "Cancel". The body is not shown, because it may hold a live link. |
+
+All three are for platform staff only.
+
+- **Templates.** Each template has a built-in English text, translated like any UI text; staff can replace it per
+  language, and "Restore original" goes back to the built-in one. A person gets the version in their own language (the
+  one in *My settings*), or English. The body is a small Markdown: paragraphs, `**bold**`, `*italic*`, `- ` lists and
+  `[text](https://…)` links; a paragraph that is only a link is drawn as a button. Placeholders are written
+  `{{Name}}`: `{{InstanceName}}`, `{{InstanceUrl}}`, `{{UserName}}` and `{{UserEmail}}` in every template, plus each
+  template's own (`{{Link}}`, `{{ExpiresInMinutes}}`…). A placeholder the template does not have is rejected on saving
+  (`DF0551`). Values are escaped, so a user's name cannot add links or formatting.
+- **Brand.** The email is drawn in a fixed layout with the instance's name and icon color from the Admin center
+  [Branding](ui.md#branding-from-the-admin-center) page, and a footer that says it was sent automatically.
+- **Links.** Links point at `DotFoundry:PublicUrl`. Without it no link is sent (and "Forgot your password?" is not
+  shown), because the address of a request is whatever its sender writes in the `Host` header; in development only,
+  the address the instance was first reached at is used.
+- **Without the account** (or with it disabled) the platform sends no system email: "Forgot your password?" is not shown
+  on the sign-in screen and new users without a password get no welcome link. A screen that has to send one says so
+  (`DF0550`).
+
+The instance emails use the same outbox, retries and background sender as the environments' emails, in the control plane
+database. Extensions cannot use the instance account.
+
 ## For extension developers
 
 An extension references only the SDK: it gets `[EmailAccountCode]` and `IEmail` in the `DotFoundry.Email` namespace.
@@ -173,9 +206,15 @@ or files). For the pages, the system sets are:
 - **Sending**: `Runtime/Email/EmailDispatcher` (background service, like webhooks; in tests it is called by hand with
   `RunOnceAsync` or `RunAsync(environment)`), connectors `SmtpEmailConnector` (MailKit) and `GraphEmailConnector` (named
   `HttpClient` `dotfoundry-email-graph`). The cleanup is the recurring job `dotfoundry:email-retention` (Hangfire, 2:00 UTC).
+- **Instance email**: the control plane has the same tables; its account is the `email_account` row with code `SYSTEM`,
+  and `dotfoundry_control.system_email_template` keeps only the templates staff changed (code and language). The
+  dispatcher and the cleanup go through the control plane as well as the environments. `Runtime/Email/SystemEmailService`
+  renders (`SystemEmailRenderer`) and queues; each feature registers its templates as `SystemEmailTemplateDefinition`
+  singletons (the account ones are in `DotFoundry.Security`, `AccountEmails`).
 - **Metadata**: `[EmailAccountCode]` is compiled as a relation to `dotfoundry.email_account` (`MetadataCompiler`,
   alongside `[NoSeriesCode]`).
 
 ## Errors
 
-`DF0240`–`DF0247`, in [Error codes](errors.md#outgoing-email-df0240df0249).
+`DF0240`–`DF0247`, in [Error codes](errors.md#outgoing-email-df0240df0249); the instance email, `DF0550`–`DF0551`, in
+[Instance email and account recovery](errors.md#instance-email-and-account-recovery-df0550df0559).

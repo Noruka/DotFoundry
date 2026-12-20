@@ -64,11 +64,11 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
         }
     }
 
-    /// <summary>One pass over all environments.</summary>
+    /// <summary>One pass over the control plane (the instance's own emails) and all environments.</summary>
     public async Task<EmailDispatchResult> RunOnceAsync(CancellationToken cancellationToken = default)
     {
         var total = new EmailDispatchResult(0, 0, 0);
-        foreach (var environment in registry.Environments.Where(e => !e.IsControlPlane))
+        foreach (var environment in registry.Environments.Where(e => !e.IsControlPlane).Prepend(registry.ControlPlane))
         {
             try
             {

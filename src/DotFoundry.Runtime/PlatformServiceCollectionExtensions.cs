@@ -211,6 +211,11 @@ public static class PlatformServiceCollectionExtensions
         services.AddTableSource<Platform.PlatformFileStoreSetting, Platform.PlatformFileStoreSettingSource>();
         services.AddTableSource<Platform.PlatformFileStoreOption, Platform.PlatformFileStoreOptionSource>();
         services.AddTableSource<Platform.PlatformPrivateNetworkEntry, Platform.PlatformPrivateNetworkSource>();
+        // The instance's own email (Admin center): account, templates and outbox in the control plane.
+        services.AddSingleton<Email.SystemEmailService>();
+        services.AddTableSource<Platform.PlatformInstanceEmail, Platform.PlatformInstanceEmailSource>();
+        services.AddTableSource<Platform.PlatformSystemEmailTemplate, Platform.PlatformSystemEmailTemplateSource>();
+        services.AddTableSource<Platform.PlatformInstanceEmailOutboxEntry, Platform.PlatformInstanceEmailOutboxSource>();
         services.AddScoped(provider => Storage.EnvironmentFileStores.For(provider.GetRequiredService<Storage.FileStores>(), provider.GetRequiredService<EnvironmentAccessor>().Current));
         services.AddScoped(provider => new Storage.FileStorage(provider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), provider.GetRequiredService<Storage.EnvironmentFileStores>(),
             provider.GetService<IPermissions>(), provider.GetService<ICurrentUser>()));

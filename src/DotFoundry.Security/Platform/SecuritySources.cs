@@ -113,7 +113,7 @@ public abstract class AdministratorSource<TEntity>(SecurityHere here) : TableSou
 /// the provider's and only profile, language and region change; with external sign-in there are no passwords (DF0364).
 /// </summary>
 public sealed class PlatformUserSource(UserService users, SecurityDbContext db, RoleCenterService roleCenters, ICurrentUser me, SecurityHere here,
-    OrganizationMembers members, RoleAssignments assignments, EnvironmentUsers entered) : AdministratorSource<PlatformUser>(here)
+    OrganizationMembers members, RoleAssignments assignments, EnvironmentUsers entered, AccountRecovery recovery) : AdministratorSource<PlatformUser>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
@@ -141,7 +141,7 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
         Here.RequireNoPassword(row.Password);
         var organization = Here.Organization ?? throw new PlatformException(T("Open the environment to add its users."));
         var existing = await users.FindByEmailAsync(row.Email);
-        var id = existing?.Id ?? (await users.CreateAsync(row.Email, row.DisplayName, string.IsNullOrEmpty(row.Password) ? null : row.Password, [], row.UserCode)).Id;
+        var id = existing?.Id ?? (await CreateAsync(users, recovery, me, row.Email, row.DisplayName, row.Password, row.UserCode, cancellationToken)).Id;
         if (!members.IsMember(id, organization))
             await members.SaveAsync(organization, id, OrganizationRole.Member, MemberSource.Local, cancellationToken);
         row.SystemId = id;
@@ -185,6 +185,26 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
         }
         await roleCenters.ForgetUserAsync(row.SystemId, cancellationToken);
         await entered.ForgetAsync(row.SystemId, cancellationToken);
+    }
+
+    /// <summary>"Send password reset link": the acting user must be able to change that person.</summary>
+    public async Task SendResetLinkAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        Here.RequireLocal();
+        await RequirePersonAsync(userId);
+        await recovery.SendResetLinkAsync(userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates a local user; without a password and with the instance email, the person gets a welcome link to choose it.
+    /// </summary>
+    internal static async Task<Model.AppUser> CreateAsync(UserService users, AccountRecovery recovery, ICurrentUser me, string email, string displayName, string? password,
+        string? userCode, CancellationToken cancellationToken)
+    {
+        var created = await users.CreateAsync(email, displayName, string.IsNullOrEmpty(password) ? null : password, [], userCode);
+        if (string.IsNullOrEmpty(password))
+            await recovery.SendWelcomeAsync(created, me.DisplayName, cancellationToken);
+        return created;
     }
 
     /// <summary>
@@ -598,7 +618,8 @@ internal static class ApiClientRoles
 /// SUPER in the organization's environments (it can be removed inside each one). There is always an owner left. When
 /// organizations come from the identity provider, the list is the provider's and cannot be changed here (DF0354).
 /// </summary>
-public sealed class OrganizationMemberSource(OrganizationMembers members, UserService users, RoleAssignments assignments, ControlPlaneService control, SecurityHere here)
+public sealed class OrganizationMemberSource(OrganizationMembers members, UserService users, RoleAssignments assignments, ControlPlaneService control, SecurityHere here,
+    AccountRecovery recovery, ICurrentUser me)
     : TableSource<OrganizationMember>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
@@ -626,7 +647,7 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
         if (string.IsNullOrWhiteSpace(row.Email))
             throw new FieldValidationException(nameof(OrganizationMember.Email), T("{0} must have a value.", T("E-mail")));
         var user = await users.FindByEmailAsync(row.Email)
-            ?? await users.CreateAsync(row.Email, string.IsNullOrWhiteSpace(row.DisplayName) ? row.Email : row.DisplayName, string.IsNullOrEmpty(row.Password) ? null : row.Password, []);
+            ?? await PlatformUserSource.CreateAsync(users, recovery, me, row.Email, string.IsNullOrWhiteSpace(row.DisplayName) ? row.Email : row.DisplayName, row.Password, null, cancellationToken);
         if (members.IsMember(user.Id, organization))
             throw new PlatformException(T("{0} is already a member of organization '{1}'.", row.Email.Trim(), organization));
         await members.SaveAsync(organization, user.Id, row.Role, MemberSource.Local, cancellationToken);
@@ -681,7 +702,7 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
 /// All platform users in the admin center, for platform staff only: a technician cannot change or delete super
 /// administrators or technicians (DF0352).
 /// </summary>
-public sealed class CenterUserSource(UserService users, OrganizationMembers members, ICurrentUser me, SecurityHere here) : TableSource<CenterUser>
+public sealed class CenterUserSource(UserService users, OrganizationMembers members, ICurrentUser me, SecurityHere here, AccountRecovery recovery) : TableSource<CenterUser>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
@@ -703,7 +724,7 @@ public sealed class CenterUserSource(UserService users, OrganizationMembers memb
         here.Scope.RequireStaff();
         here.RequireLocal();
         here.RequireNoPassword(row.Password);
-        var created = await users.CreateAsync(row.Email, row.DisplayName, string.IsNullOrEmpty(row.Password) ? null : row.Password, [], row.UserCode);
+        var created = await PlatformUserSource.CreateAsync(users, recovery, me, row.Email, row.DisplayName, row.Password, row.UserCode, cancellationToken);
         if (row.Locked)
             await users.SetLockedAsync(created.Id, true);
         return await ReloadAsync(created.Id, cancellationToken);
@@ -740,6 +761,14 @@ public sealed class CenterUserSource(UserService users, OrganizationMembers memb
     {
         await RequireManageableAsync(id, cancellationToken);
         await users.UnlinkExternalAsync(id);
+    }
+
+    /// <summary>"Send password reset link" (platform staff only).</summary>
+    public async Task SendResetLinkAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await RequireManageableAsync(id, cancellationToken);
+        here.RequireLocal();
+        await recovery.SendResetLinkAsync(id, cancellationToken);
     }
 
     /// <summary>The user's row, if the acting user can change it: a technician cannot touch platform staff.</summary>

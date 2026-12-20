@@ -78,6 +78,9 @@ filas y rechazan lo que no le toca con su ámbito (`scope.Require(organización)
 | `PlatformFileSettingsCard` (solo personal) | `/admin/file-storage` | Runtime |
 | `PlatformFileStoreList` / `PlatformFileStoreCard` con su `PlatformFileStoreSettingPart` (solo personal) | `/admin/file-stores` | Runtime |
 | `PlatformPrivateNetworkList` / `PlatformPrivateNetworkCard` (solo personal) | `/admin/private-network` | Runtime |
+| `PlatformInstanceEmailCard` (solo personal; ver [Correo de la instancia](email.md#correo-de-la-instancia)) | `/admin/instance-email` | Runtime |
+| `PlatformSystemEmailTemplateList` / `PlatformSystemEmailTemplateCard` (solo personal) | `/admin/system-email-templates` | Runtime |
+| `PlatformInstanceEmailOutboxList` / `PlatformInstanceEmailOutboxCard` (solo personal) | `/admin/instance-email-outbox` | Runtime |
 | `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (solo con cuotas activadas) | `/admin/plans` | Runtime |
 | `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (solo con contenedores o cuotas activados) | `/admin/environment-tiers` | Runtime |
 

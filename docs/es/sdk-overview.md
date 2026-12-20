@@ -49,7 +49,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Conjuntos de permisos en código](sdk/permissions.md) | `[PermissionSet]`, permisos indirectos |
 |  | [Excel y copiar empresa](sdk/excel-copy-company.md) | Exportar e importar listas, `IExcelExport`, copiar empresa |
 
-Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Telemetría](telemetry.md), [Llamar a las páginas API](api.md) y [Códigos de error](errors.md).
+Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Telemetría](telemetry.md), [Llamar a las páginas API](api.md), [Servidor MCP](mcp.md) y [Códigos de error](errors.md).
 
 ## Cómo funciona una extensión
 

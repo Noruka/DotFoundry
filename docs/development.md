@@ -270,6 +270,7 @@ Which document each change touches:
 | File stores, `FileStoreHandler`, file migrations, the private network allow-list | [file-storage.md](file-storage.md) |
 | Job queue: entries, scheduling, dispatcher, log, `IJobQueue` | [job-queue.md](job-queue.md) |
 | Telemetry: `ITelemetry<T>`, the `DFT` signals, publisher endpoints and their consent | [telemetry.md](telemetry.md) |
+| The MCP server: its addresses, the tools generated from API pages, their results and errors | [mcp.md](mcp.md) |
 | Questions to the user, page triggers, page state, AssistEdit | [dialogs-triggers.md](dialogs-triggers.md) |
 | New `DF` code or new range | [errors.md](errors.md) |
 | How to build, test or walk through in the browser | this document and [`tests/e2e/README.md`](../tests/e2e/README.md) |

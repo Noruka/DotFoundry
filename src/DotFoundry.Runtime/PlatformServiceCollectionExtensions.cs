@@ -170,6 +170,8 @@ public static class PlatformServiceCollectionExtensions
         // /health checks the database and the environments; /alive touches nothing.
         services.AddHealthChecks().AddCheck<PlatformHealthCheck>("platform", tags: ["ready"]);
         Api.ApiEndpoints.AddDotFoundryApiRateLimit(services, builder.Configuration);
+        // The MCP server of each environment: its API pages as tools for agents.
+        Mcp.McpEndpoints.AddDotFoundryMcp(services);
         // API webhooks (DotFoundry:Api:Webhooks); http:// only in development unless configured otherwise.
         var webhooks = new Api.Webhooks.WebhookOptions { AllowHttp = builder.Environment.IsDevelopment() };
         builder.Configuration.GetSection(Api.Webhooks.WebhookOptions.Section).Bind(webhooks);

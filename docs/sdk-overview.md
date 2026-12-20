@@ -48,7 +48,7 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Permission sets in code](sdk/permissions.md) | `[PermissionSet]`, indirect permissions |
 |  | [Excel and copy company](sdk/excel-copy-company.md) | Export and import lists, `IExcelExport`, copy company |
 
-Other guides for extension developers: [Controls and layouts](components.md), [Dialogs and page triggers](dialogs-triggers.md), [Queries](queries.md), [Reports](reports.md), [Outgoing email](email.md), [File storage](file-storage.md), [Job queue](job-queue.md), [Languages and regional formats](languages.md), [Extension testing](extension-testing.md), [Publishing to a sandbox](developer-publish.md), [Debugging extensions](debugging.md), [Telemetry](telemetry.md), [Calling API pages](api.md) and [Error codes](errors.md).
+Other guides for extension developers: [Controls and layouts](components.md), [Dialogs and page triggers](dialogs-triggers.md), [Queries](queries.md), [Reports](reports.md), [Outgoing email](email.md), [File storage](file-storage.md), [Job queue](job-queue.md), [Languages and regional formats](languages.md), [Extension testing](extension-testing.md), [Publishing to a sandbox](developer-publish.md), [Debugging extensions](debugging.md), [Telemetry](telemetry.md), [Calling API pages](api.md), [MCP server](mcp.md) and [Error codes](errors.md).
 
 ## How an extension works
 

@@ -98,6 +98,7 @@ public static class DotFoundryTestServices
         services.AddScoped<DotFoundry.Runtime.Pages.WorksheetService>();
         services.AddScoped<DotFoundry.Runtime.Extensibility.ComputedFieldsRunner>();
         services.AddScoped<DotFoundry.Runtime.Api.ApiService>();
+        services.AddScoped<DotFoundry.Runtime.Mcp.McpService>();
         services.AddScoped<DotFoundry.Runtime.Planning.PlanningService>();
         // Excel in lists: without an engine (AddDotFoundryReporting adds it), lists do not offer it.
         services.AddSingleton(new DotFoundry.Runtime.Excel.ExcelLimits());

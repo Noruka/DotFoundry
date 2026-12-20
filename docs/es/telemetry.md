@@ -86,8 +86,9 @@ extensión cuyo código corría (en un error inesperado, la extensión del marco
 | `DFT0011` | Falló la instalación o la actualización de la extensión; el entorno se quedó con lo que tenía | `version`, `exceptionType`, `codes` |
 | `DFT0012` | Se generó (o falló) un informe de la extensión | `report`, `format`, `succeeded`, `durationMs`, `rows` |
 | `DFT0013` | Una suscripción de la API sobre una tabla de la extensión no pudo avisar a su receptor | `table`, `resource`, `attempts`, `disabled` |
+| `DFT0014` | Un agente llamó a una herramienta del [servidor MCP](mcp.md) sobre una página API de la extensión | `tool`, `operation`, `entitySet`, `status`, `durationMs` |
 
-`DFT0002`, `DFT0006`, `DFT0007`, `DFT0011` y `DFT0013` llevan `error.message` solo para la instancia.
+`DFT0002`, `DFT0006`, `DFT0007`, `DFT0011` y `DFT0013` llevan `error.message` solo para la instancia. `DFT0014` lleva el `dotfoundry.client_id` del cliente API solo para la instancia.
 
 ## Para desarrolladores de extensiones
 

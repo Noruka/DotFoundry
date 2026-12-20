@@ -83,8 +83,9 @@ ran (for an unexpected error, the extension of the innermost frame of its stack)
 | `DFT0011` | Installing or updating the extension failed; the environment kept what it had | `version`, `exceptionType`, `codes` |
 | `DFT0012` | A report of the extension was generated (or failed) | `report`, `format`, `succeeded`, `durationMs`, `rows` |
 | `DFT0013` | An API subscription on a table of the extension could not notify its receiver | `table`, `resource`, `attempts`, `disabled` |
+| `DFT0014` | An agent called a tool of the [MCP server](mcp.md) on an API page of the extension | `tool`, `operation`, `entitySet`, `status`, `durationMs` |
 
-`DFT0002`, `DFT0006`, `DFT0007`, `DFT0011` and `DFT0013` carry `error.message` for the instance only.
+`DFT0002`, `DFT0006`, `DFT0007`, `DFT0011` and `DFT0013` carry `error.message` for the instance only. `DFT0014` carries the API client's `dotfoundry.client_id` for the instance only.
 
 ## For extension developers
 

@@ -688,4 +688,5 @@ En una integración real, registra el `HttpClient` con `IHttpClientFactory`, gua
   partes y acciones.
 - [Consultas](queries.md): una consulta publicada como página API es de solo lectura (solo `GET`).
 - [Seguridad](security.md#clientes-de-la-api): clientes de la API, tokens y permisos.
+- [Servidor MCP](mcp.md): las mismas páginas API como herramientas para agentes, con los mismos clientes de la API.
 - [Códigos de error](errors.md): el catálogo `DF`.

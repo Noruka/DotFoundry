@@ -178,7 +178,8 @@ Each development takes the next free range of ten:
 | `DF0590`–`DF0599` | Breaking changes (2026-12-20): comparing an extension with its previous version; see below; `DF0598`–`DF0599` free |
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
 | `DF0610`–`DF0619` | Telemetry (2026-12-20): the publisher endpoint, the extension's own events and the staff's consent; see below; `DF0614`–`DF0619` free |
-| `DF0620`– | Free: the next development that needs codes |
+| `DF0620`–`DF0629` | MCP server (2026-12-20): tool calls of the environment's MCP server; see below; `DF0624`–`DF0629` free |
+| `DF0630`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -677,6 +678,18 @@ major version goes up; package validation lists them as `WARN` when it updates a
 | `DF0611` | `InvalidEventId` | `ITelemetry<T>.LogEvent` with an id that is empty, longer than 64 characters, has characters other than letters, digits, `-`, `_` and `.`, or starts with `DFT` (the platform's signals). Thrown as `ArgumentException`: a programming error |
 | `DF0612` | `InvalidDimension` | `LogEvent` with more than 30 dimensions, or a dimension name that does not start with a letter, has characters other than letters, digits, `_` and `.`, is longer than 64 characters or starts with `dotfoundry.` |
 | `DF0613` | `PublisherNotAllowed` | In the server log, once per process and extension: the extension declares a publisher endpoint that platform staff have not allowed in the Admin center, so nothing is sent there |
+
+## MCP server (`DF0620`–`DF0629`)
+
+Runtime codes in `McpErrors` (`src/DotFoundry.Runtime`). See [MCP server](mcp.md). Except `DF0620`, they come back as the
+tool's result (`isError: true`), so that the agent reads them and corrects the call.
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0620` | `UnknownTool` | `tools/call` names a tool the server does not have: a JSON-RPC error (`-32602`), not a tool result |
+| `DF0621` | `InvalidArguments` | An argument that the tool does not take, a missing `id` or `record`, an `id` that is not a uuid, or an argument of the wrong type (a negative `top`, an object that is not one) |
+| `DF0622` | `CompanyRequired` | The environment has several companies (or none) and the call has no `company` |
+| `DF0623` | `UnknownCompany` | `company` is neither the name, the display name nor the id of a company of the environment; the message lists them |
 
 ## Adding a code
 

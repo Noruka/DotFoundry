@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -225,49 +224,18 @@ internal sealed class ApiBatch(ApiService api, TableService tables)
             return Error(operation.Id, StatusCodes.Status400BadRequest, "BadRequest",
                 $"The url of request '{operation.Id}' is not an API of /{tenant}/{environment}/api/ (a batch cannot leave its environment or contain another $batch).");
 
-        var context = new DefaultHttpContext
-        {
-            RequestServices = http.RequestServices,
-            User = http.User,
-            RequestAborted = http.RequestAborted,
-            Items = { [ApiIdempotency.NestedItem] = true },
-        };
-        var request = context.Request;
-        request.Method = operation.Method;
-        request.Scheme = http.Request.Scheme;
-        request.Host = http.Request.Host;
-        request.PathBase = http.Request.PathBase;
-        request.Path = target.Value.Path;
-        request.QueryString = new QueryString(target.Value.Query);
-        foreach (var (name, value) in operation.Headers)
-            request.Headers[name] = value;
-        if (operation.Body is not null)
-        {
-            request.Body = new MemoryStream(Encoding.UTF8.GetBytes(operation.Body));
-            if (string.IsNullOrEmpty(request.ContentType)) request.ContentType = "application/json";
-        }
-        var output = new MemoryStream();
-        context.Response.Body = output;
         try
         {
-            await api.HandleAsync(context, tenant, environment, target.Value.Publisher, target.Value.Group, target.Value.Version, target.Value.Resource);
+            var response = await ApiSubRequest.SendAsync(api, http, tenant, environment, target.Value.Publisher, target.Value.Group, target.Value.Version,
+                operation.Method, target.Value.Resource, target.Value.Query, operation.Headers, operation.Body, target.Value.Path);
+            return new Result(operation.Id, response.Status, response.Headers, response.Body);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // An unexpected failure in one operation does not bring down the batch: it responds 500 (and rolls back its group).
             return Error(operation.Id, StatusCodes.Status500InternalServerError, "InternalServerError", "The request failed unexpectedly.");
         }
-
-        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (context.Response.ContentType is { } contentType) headers["content-type"] = contentType;
-        if (context.Response.Headers.Location.ToString() is { Length: > 0 } location) headers["location"] = location;
-        if (context.Response.Headers.ETag.ToString() is { Length: > 0 } etag) headers["etag"] = etag;
-        if (context.Response.Headers.RetryAfter.ToString() is { Length: > 0 } retryAfter) headers["retry-after"] = retryAfter;
-        var status = context.Response.StatusCode;
-        return new Result(operation.Id, status, headers, IsJson(context.Response.ContentType) ? output.ToArray() : []);
     }
-
-    private static bool IsJson(string? contentType) => contentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>The URL with <c>$id</c> replaced by the address of the row that operation created (its <c>Location</c>).</summary>
     private static string Resolve(Operation operation, IReadOnlyDictionary<string, Result> results)

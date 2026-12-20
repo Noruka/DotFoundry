@@ -36,6 +36,7 @@ The same pages, plus an API reference generated from the code, are published as 
 | Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Write a report (dataset, PDF, Excel, inbox) | [Reports](reports.md) |
 | Call an API page from an integration (token, reading, writing, actions, `$batch`, webhooks, errors) | [Calling API pages](api.md) |
+| Connect an agent to an environment's data (MCP tools generated from the API pages) | [MCP server](mcp.md) |
 | Declare a query (joins, totals, grouping) and use it in lists, widgets, API and code | [Queries](queries.md) |
 | Send email from an extension and configure the mailboxes (SMTP, Microsoft Graph) | [Outgoing email](email.md) |
 | Choose where files are stored, add a file store from an extension and move files between stores | [File storage](file-storage.md) |
@@ -67,6 +68,8 @@ The same pages, plus an API reference generated from the code, are published as 
   them all.
 - **[api.md](api.md)**: consumer guide for API pages: API clients and tokens, addresses, `$metadata`, reading with
   `$filter`/`$select`/`$expand`/paging, writing with ETags, deep insert, bound actions, `$batch`, webhooks and errors.
+- **[mcp.md](mcp.md)**: the MCP server of each environment: connecting an agent with an API client, the tools generated
+  from the API pages, what each caller sees, results and errors, and how calls go through the API.
 - **[queries.md](queries.md)**: declarative queries (`QueryDefinition<TRow>`): joins, grouped columns and totals,
   filter fields, ordering and `Top` in a single SQL statement; read-only list with drill-down, widgets, API and code.
 - **[email.md](email.md)**: outgoing email: SMTP and Microsoft Graph mailboxes, outbox with retries, `IEmail`

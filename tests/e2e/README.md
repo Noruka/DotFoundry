@@ -139,6 +139,14 @@ console error or 4xx/5xx response.
   rejected; the other client cannot see it; a city change on the app's card reaches the receiver with its
   `clientState`; the *API subscriptions* page shows it and the client deletes it with `If-Match` (leaves its clients,
   role, the opportunity and the batch account).
+- `mcp.mjs`: the environment's MCP server over the Northwind CRM API pages, with an Administrator client and a read-only
+  one (NW-CRM-READ). No token is 401, an unknown environment 404 and `GET` 405; `initialize` names the server;
+  `tools/list` has the tools of every API page and action with their hints and schemas, and the address of one API
+  route fewer; `companies_list`, a filtered and ordered list paged with `next`; creates an opportunity, rejects a stale
+  etag (412), updates it with the current one and runs `markWon`; a validation error, a wrong id (`DF0621`) and an
+  unknown company (`DF0623`) come back as tool errors and an unknown tool as a protocol error (`DF0620`); the read-only
+  client lists no write tools and gets 403 if it calls one; creates and deletes an account; a list without `orderby`
+  continues with `skiptoken` (leaves its clients and the opportunity).
 - `jobs.mjs` (after `environments.mjs`): the admin center's *Operations* (`/admin/operations`) shows the jobs that
   create, copy and delete environments with the affected environment and opens from *Environments*; the environment's
   job queue (`background-jobs` leads to *Job Queue Entries*) does not show them and does not offer the Hangfire

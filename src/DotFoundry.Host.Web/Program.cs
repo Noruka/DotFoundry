@@ -6,6 +6,7 @@ using DotFoundry.Reporting;
 using DotFoundry.Runtime.Extensions;
 using DotFoundry.Runtime.Extensions.Development;
 using DotFoundry.Runtime.Extensions.Symbols;
+using DotFoundry.Runtime.Mcp;
 using DotFoundry.Security;
 using DotFoundry.Security.Endpoints;
 using DotFoundry.Security.Services;
@@ -58,6 +59,8 @@ app.MapDotFoundrySession();
 app.MapDotFoundryFiles();
 DotFoundry.UI.Branding.Favicon.MapDotFoundryFavicon(app);
 app.MapDotFoundryApi().RequireAuthorization(SecurityDefaults.ApiPolicy);
+// The environment's MCP server: the API pages as tools for agents, with the same API client tokens.
+app.MapDotFoundryMcp().RequireAuthorization(SecurityDefaults.ApiPolicy);
 app.MapDotFoundrySymbolFeed().RequireAuthorization(SecurityDefaults.SymbolFeedPolicy);
 // Live debugging in sandboxes: a WebSocket authenticated by the debug session's own token.
 app.MapDotFoundryLiveDebugging();

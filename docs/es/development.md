@@ -272,6 +272,7 @@ Qué documento toca cada cambio:
 | Almacenes de ficheros, `FileStoreHandler`, migraciones de ficheros, lista blanca de red privada | [file-storage.md](file-storage.md) |
 | Cola de trabajos: entradas, programación, despachador, registro, `IJobQueue` | [job-queue.md](job-queue.md) |
 | Telemetría: `ITelemetry<T>`, las señales `DFT`, los destinos de los publicadores y su permiso | [telemetry.md](telemetry.md) |
+| El servidor MCP: sus direcciones, las herramientas generadas desde las páginas API, sus resultados y errores | [mcp.md](mcp.md) |
 | Preguntas al usuario, triggers de página, estado de página, AssistEdit | [dialogs-triggers.md](dialogs-triggers.md) |
 | Código `DF` nuevo o tramo nuevo | [errors.md](errors.md) |
 | Forma de compilar, probar o recorrer en el navegador | este documento y [`tests/e2e/README.md`](../../tests/e2e/README.md) |

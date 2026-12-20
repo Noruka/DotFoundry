@@ -47,4 +47,7 @@ public static class TelemetrySignals
 
     /// <summary>An API subscription on a table of the extension could not notify its receiver.</summary>
     public const string WebhookFailed = "DFT0013";
+
+    /// <summary>An agent called a tool of the environment's MCP server on an API page of the extension.</summary>
+    public const string McpToolCalled = "DFT0014";
 }

@@ -23,6 +23,7 @@
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="Microsoft.OData.Core" />
     <PackageReference Include="Microsoft.OData.Edm" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DotFoundry.Data\DotFoundry.Data.csproj" />

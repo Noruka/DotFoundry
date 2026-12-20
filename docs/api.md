@@ -684,4 +684,5 @@ In a real integration, register the `HttpClient` with `IHttpClientFactory`, cach
   and actions.
 - [Queries](queries.md): a query published as an API page is read-only (`GET` only).
 - [Security](security.md#api-clients): API clients, tokens and permissions.
+- [MCP server](mcp.md): the same API pages as tools for agents, with the same API clients.
 - [Error codes](errors.md): the `DF` catalog.

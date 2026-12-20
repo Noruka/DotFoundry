@@ -177,7 +177,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0590`–`DF0599` | Cambios incompatibles (2026-12-20): comparar una extensión con su versión anterior; ver abajo; `DF0598`–`DF0599` libres |
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
 | `DF0610`–`DF0619` | Telemetría (2026-12-20): el destino del publicador, los eventos propios de la extensión y el permiso del personal; ver abajo; `DF0614`–`DF0619` libres |
-| `DF0620`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0620`–`DF0629` | Servidor MCP (2026-12-20): llamadas a herramientas del servidor MCP del entorno; ver abajo; `DF0624`–`DF0629` libres |
+| `DF0630`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -676,6 +677,18 @@ Ver [Telemetría](telemetry.md).
 | `DF0611` | `InvalidEventId` | `ITelemetry<T>.LogEvent` con un id vacío, de más de 64 caracteres, con caracteres distintos de letras, dígitos, `-`, `_` y `.`, o que empieza por `DFT` (las señales de la plataforma). Se lanza como `ArgumentException`: es un error de programación |
 | `DF0612` | `InvalidDimension` | `LogEvent` con más de 30 dimensiones, o un nombre de dimensión que no empieza por una letra, tiene caracteres distintos de letras, dígitos, `_` y `.`, pasa de 64 caracteres o empieza por `dotfoundry.` |
 | `DF0613` | `PublisherNotAllowed` | En el log del servidor, una vez por proceso y extensión: la extensión declara un destino del publicador que el personal de la plataforma no ha permitido en el Admin center, así que no se envía nada allí |
+
+## Servidor MCP (`DF0620`–`DF0629`)
+
+Códigos de ejecución en `McpErrors` (`src/DotFoundry.Runtime`). Ver [Servidor MCP](mcp.md). Salvo `DF0620`, vuelven como
+resultado de la herramienta (`isError: true`), para que el agente los lea y corrija la llamada.
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0620` | `UnknownTool` | `tools/call` nombra una herramienta que el servidor no tiene: un error JSON-RPC (`-32602`), no un resultado de herramienta |
+| `DF0621` | `InvalidArguments` | Un argumento que la herramienta no admite, falta `id` o `record`, un `id` que no es un uuid, o un argumento de tipo equivocado (un `top` negativo, un objeto que no lo es) |
+| `DF0622` | `CompanyRequired` | El entorno tiene varias empresas (o ninguna) y la llamada no lleva `company` |
+| `DF0623` | `UnknownCompany` | `company` no es el nombre, el nombre para mostrar ni el id de ninguna empresa del entorno; el mensaje las lista |
 
 ## Añadir un código
 

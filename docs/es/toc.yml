@@ -114,6 +114,8 @@
   items:
     - name: Llamar a las páginas API
       href: api.md
+    - name: Servidor MCP
+      href: mcp.md
 - name: Cómo funciona la plataforma
   items:
     - name: Arquitectura

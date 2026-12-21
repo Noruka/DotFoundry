@@ -243,7 +243,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   (`PageHeader`, `data-action="about-page"`) whose tooltip is the text.
   Catalog in [components.md](components.md). The table's [field properties](data.md#field-properties)
   (`[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`) are checked on validation and their error appears under
-  the field with `BbFieldError`, like the one from `OnValidate`; the value is not accepted and the card stays "Not saved".
+  the field with `BbFieldError`, like those of the [validation rules](sdk/validations.md); the value is not accepted and the card stays "Not saved".
 - **Autosave** (2026-10-10 and 2026-10-17): no Save button. The card logic (row, version, pending
   changes, per-field errors, insertion when the key is complete, saving and `Visible`/`Editable` rules) lives in
   `DotFoundry.Runtime/Pages/CardSession`, without UI, and it is the same one the [test kit](extension-testing.md) uses

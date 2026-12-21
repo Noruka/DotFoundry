@@ -7,8 +7,8 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DotFoundry.Sdk.Analyzers;
 
 /// <summary>
-/// Transactions: DF0192 warns about <c>IDataContext.CommitAsync</c> inside a table hook (<c>OnInsertAsync</c>…) or a
-/// table event subscriber, where the platform refuses it at run time; DF0193 warns about <c>ForUpdate()</c> followed by an
+/// Transactions: DF0192 warns about <c>IDataContext.CommitAsync</c> inside a table hook (<c>OnInsertAsync</c>…), a
+/// <c>Validations</c> method or a table event subscriber, where the platform refuses it at run time; DF0193 warns about <c>ForUpdate()</c> followed by an
 /// aggregate (<c>Count</c>, <c>Sum</c>, <c>Any</c>, <c>GroupBy</c>, <c>Distinct</c>…), which PostgreSQL does not lock.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -16,14 +16,14 @@ public sealed class TransactionAnalyzer : DiagnosticAnalyzer
 {
     public static readonly DiagnosticDescriptor CommitInsideSave = new(
         "DF0192", "CommitAsync while records are being saved", "CommitAsync in {0} is refused when it runs: records are being saved and the save cannot be split", "DotFoundry", DiagnosticSeverity.Warning, isEnabledByDefault: true,
-        description: "Table hooks (OnInsert, OnModify, OnDelete, OnValidate) and table event subscribers run inside a save or a field validation; commit from the action, job or integration subscriber that started it.");
+        description: "Table hooks (OnInsert, OnModify, OnDelete), field rules and change reactions (Validations) and table event subscribers run inside a save or a field validation; commit from the action, job or integration subscriber that started it.");
 
     public static readonly DiagnosticDescriptor ForUpdateOnAggregate = new(
         "DF0193", "ForUpdate on an aggregate", "ForUpdate() followed by {0} cannot lock rows; read the rows with ForUpdate and count or add them up afterwards", "DotFoundry", DiagnosticSeverity.Warning, isEnabledByDefault: true,
         description: "PostgreSQL does not allow FOR UPDATE with aggregates, GROUP BY or DISTINCT.");
 
     private static readonly ImmutableHashSet<string> Hooks = ImmutableHashSet.Create(
-        "OnInsert", "OnModify", "OnDelete", "OnValidate", "OnInsertAsync", "OnModifyAsync", "OnDeleteAsync", "OnValidateAsync");
+        "OnInsert", "OnModify", "OnDelete", "OnInsertAsync", "OnModifyAsync", "OnDeleteAsync");
 
     private static readonly ImmutableHashSet<string> Aggregates = ImmutableHashSet.Create(
         "Count", "LongCount", "Sum", "Average", "Min", "Max", "Any", "All", "Contains", "GroupBy", "Distinct", "Aggregate",
@@ -72,6 +72,10 @@ public sealed class TransactionAnalyzer : DiagnosticAnalyzer
             for (var overridden = method.OverriddenMethod; overridden is not null; overridden = overridden.OverriddenMethod)
                 if (SymbolEqualityComparer.Default.Equals(overridden.ContainingType, entity)) return method.Name;
         }
+        // The rules and reactions of IValidations / IPageValidations run inside a field validation or a save.
+        if (method is { IsStatic: true, Name: "Validations", Parameters.Length: 1 }
+            && method.Parameters[0].Type is INamedTypeSymbol { Name: "ValidationBuilder", ContainingNamespace: { Name: "Tables", ContainingNamespace.Name: "DotFoundry" } })
+            return "Validations";
         if (subscriber is null || tableEvent is null) return null;
         foreach (var attribute in method.GetAttributes())
         {

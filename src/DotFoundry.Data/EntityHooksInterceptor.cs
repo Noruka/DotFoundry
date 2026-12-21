@@ -116,8 +116,10 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         var changes = await ApplyAsync(context, cancellationToken);
         if (events is not null && changes.Count > 0)
             await events.BeforeSaveAsync((PlatformDbContext)context, changes, cancellationToken);
-        // After hooks and subscribers, which also write values: what reaches PostgreSQL satisfies the field rules.
-        ApplyFieldRules(context);
+        // After hooks and subscribers, which also write values: the table's rules (IValidations) and the field properties
+        // are checked with the final values, and every value they reject is reported at once.
+        var broken = context is PlatformDbContext validated ? await CheckValidationsAsync(validated, cancellationToken) : null;
+        ApplyFieldRules(context, broken);
         // Relations without a foreign key (conditional) and relation Filters, checked with the final values.
         if (context is PlatformDbContext checkedContext)
             await RelationChecks.BeforeSaveAsync(checkedContext, cancellationToken);
@@ -133,10 +135,9 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
     /// Rounds decimals and throws <see cref="FieldValidationException"/> with the field; while errors are being collected
     /// (<see cref="ErrorCollector"/>), a <see cref="CollectedErrorsException"/> with every value the save breaks.
     /// </summary>
-    private static void ApplyFieldRules(DbContext context)
+    private static void ApplyFieldRules(DbContext context, List<UserError>? broken)
     {
         if (context is not PlatformDbContext platform) return;
-        List<UserError>? broken = null;
         foreach (var entry in context.ChangeTracker.Entries<TableEntity>())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
@@ -149,16 +150,57 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
                 var value = FieldRules.Normalize(field, property.CurrentValue);
                 if (FieldRules.Check(field, value) is { } message)
                 {
-                    var error = new UserError(message) { Record = entry.Entity, Field = field.Key };
-                    if (!ErrorCollector.IsCollecting) throw new FieldValidationException(error);
-                    (broken ??= []).Add(error);
+                    (broken ??= []).Add(new UserError(message) { Record = entry.Entity, Field = field.Key });
                     continue;
                 }
                 if (!Equals(value, property.CurrentValue)) property.CurrentValue = value;
             }
         }
-        // The save cannot go on with a value its column rejects: it stops with all of them at once.
-        if (broken is not null) throw new CollectedErrorsException(broken);
+        // The save cannot go on with a value its column or a rule rejects: it stops with all of them at once.
+        if (broken is { Count: > 0 })
+        {
+            if (broken.Count == 1 && !ErrorCollector.IsCollecting) throw new FieldValidationException(broken[0]);
+            throw new CollectedErrorsException(broken);
+        }
+    }
+
+    /// <summary>
+    /// The errors of the table rules (<see cref="IValidations{TEntity}"/>) of the rows being saved: every rule of a new row,
+    /// and for a modified row those of the changed fields (its own or its table extensions') and the rules depending on them.
+    /// </summary>
+    private static async Task<List<UserError>?> CheckValidationsAsync(PlatformDbContext platform, CancellationToken cancellationToken)
+    {
+        List<UserError>? broken = null;
+        foreach (var entry in platform.ChangeTracker.Entries<TableEntity>().ToList())
+        {
+            if (entry.Entity is TableExtension || entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Unchanged)) continue;
+            if (platform.Metadata.FindTable(entry.Entity.GetType()) is not { Validations.Count: > 0 } table) continue;
+            List<FieldMetadata>? changed = null;
+            if (entry.State != EntityState.Added)
+            {
+                changed = [.. Modified(entry, table, table)];
+                foreach (var extension in entry.Entity.AttachedExtensions)
+                {
+                    var companion = platform.Entry(extension);
+                    if (platform.Metadata.FindTable(extension.GetType()) is not { } owner) continue;
+                    if (companion.State == EntityState.Added) changed.AddRange(owner.Fields.Where(f => !f.IsSystem));
+                    else changed.AddRange(Modified(companion, table, owner));
+                }
+                if (changed.Count == 0) continue;
+            }
+            var rules = FieldValidationRunner.RulesFor(table, changed).ToList();
+            if (rules.Count == 0) continue;
+            var failures = await FieldValidationRunner.CheckAsync(rules, entry.Entity, platform.Data, null, platform, cancellationToken);
+            foreach (var failure in failures.Where(f => f.Severity == Severity.Error))
+                (broken ??= []).Add(failure.ToUserError());
+        }
+        return broken;
+
+        static IEnumerable<FieldMetadata> Modified(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, TableMetadata table, TableMetadata owner)
+            => entry.Properties.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue))
+                .Select(p => owner.Fields.FirstOrDefault(f => f.Property.Name == p.Metadata.Name))
+                .Where(f => f is { IsSystem: false })
+                .Select(f => table.FindField(f!.Key) ?? f!);
     }
 
     private async Task AfterAsync(DbContext context, CancellationToken cancellationToken)

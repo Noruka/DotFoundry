@@ -35,7 +35,7 @@ public sealed record GanttData(IReadOnlyList<GanttTask> Tasks, IReadOnlyList<Gan
 
 /// <summary>
 /// Calendar, kanban and Gantt: reads rows with the table's permissions, like a list, and applies the user's drag changes
-/// as if made on the card: each field goes through its validation (<c>OnValidate</c> and the <c>OnAfterValidate</c>
+/// as if made on the card: each field goes through its validation (rules, change reactions and the <c>OnAfterValidate</c>
 /// subscribers) and the row is saved with the version read and the page rules. If anything rejects it, the exception
 /// reaches the view, which shows the error and reloads.
 /// </summary>
@@ -410,7 +410,7 @@ public sealed class PlanningService(TableService tables, EventDispatcher events,
         foreach (var (field, value) in changes)
         {
             if (Equals(field.GetValue(record.Entity), value)) continue;
-            await events.ValidateAsync(record.Entity, field, value, cancellationToken);
+            await events.ValidateAsync(record.Entity, field, value, cancellationToken: cancellationToken);
             changed = true;
         }
         return changed ? await tables.SaveAsync(page, record.Entity, record.Version, cancellationToken) : record;

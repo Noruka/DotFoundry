@@ -104,6 +104,18 @@ public sealed class DataContext(PlatformDbContext context) : IDataContext
         await validation.ValidateAsync(context, entity, metadata, value, cancellationToken);
     }
 
+    public async Task<ValidationResult> CheckAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : TableEntity
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var table = context.Metadata.FindTable(entity.GetType()) ?? TableOf<TEntity>();
+        if (table.IsExtension)
+            throw new ArgumentException($"Check the row of {table.Extends!.Caption}; its rules include those of its table extensions.", nameof(entity));
+        var failures = await FieldValidationRunner.CheckAsync(FieldValidationRunner.RulesFor(table, null), entity, this, null, context, cancellationToken);
+        return new ValidationResult(
+            [.. failures.Where(f => f.Severity == Severity.Error).Select(f => f.ToUserError())],
+            [.. failures.Where(f => f.Severity == Severity.Warning).Select(f => f.ToUserError())]);
+    }
+
     public Task CalcFieldsAsync<TEntity>(TEntity entity, params System.Linq.Expressions.Expression<Func<TEntity, object?>>[] fields) where TEntity : TableEntity
     {
         ArgumentNullException.ThrowIfNull(entity);

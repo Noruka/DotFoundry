@@ -41,8 +41,8 @@ public class Customer : TableEntity
 - **Otros tipos de campo.** Un campo puede apuntar a otra tabla ([Relaciones](relations.md)), calcularse a partir de otra
   tabla ([FlowFields](flowfields.md)) o de la propia fila ([Campos computed](computed-fields.md)), guardar un archivo
   ([Campos `[Media]`](files.md)) o un usuario ([Campos de usuario](#campos-de-usuario-usercode-y-me)).
-- **Reglas de negocio.** Una regla que depende de otros campos o tablas va en el gancho `OnValidate`/`OnValidateAsync` de
-  la tabla, que se ejecuta al validar el campo ([Acceso a datos](data-access.md)), o en un suscriptor de otra extensión
+- **Reglas de negocio.** Una regla que depende de otros campos o tablas, y lo que pasa cuando cambia un campo, se declaran
+  campo a campo con `IValidations<T>` ([Reglas de validación](validations.md)), o en un suscriptor de otra extensión
   ([Eventos](events.md#antes-de-validar-un-campo-onbeforevalidate-y-validar-desde-código)).
 
 ## Propiedades de campo
@@ -50,7 +50,7 @@ public class Customer : TableEntity
 `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` y `[Secret]` (texto cifrado en la base,
 fuera de la API, de Excel y del registro de cambios; ver [Campos secretos](../data.md#campos-secretos)) se ponen en la propiedad de la
 tabla (o de una extensión de tabla). La regla la aplica la plataforma al validar el campo y al guardar desde
-cualquier camino, también desde el código de la extensión, así que no hace falta repetirla en `OnValidate`. Tabla de
+cualquier camino, también desde el código de la extensión, así que no hace falta repetirla en una [regla de validación](validations.md). Tabla de
 atributos, mensajes y caminos en [data.md, «Propiedades de campo»](../data.md#propiedades-de-campo); muestra en
 `Acme.Customers/Tables/Customer.Table.cs` (`No`, `CreditLimit`, `DiscountPct`, `MonthlyOrders`).
 

@@ -31,7 +31,7 @@
                     @foreach (var item in group.Fields.Where(_card.Shown))
                     {
                         var field = Page.Field(item.Property);
-                        <FieldEditor @key="field.Key" Entity="entity" Field="field" Layout="item"
+                        <FieldEditor @key="field.Key" Entity="entity" Field="field" Layout="item" Page="Page"
                                      ReadOnly="@(_saving || field.IsKey || !_card.CanEdit(item) || !_card.CanSave)"
                                      Error="@_card.FieldErrors.GetValueOrDefault(field.Key)"
                                      Changing="() => _changing++" Validated="@(error => ValidatedAsync(field, error))" />

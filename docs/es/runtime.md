@@ -134,12 +134,18 @@ Debajo, en `DotFoundry.Data/Querying`:
 
 ## Validación y ganchos
 
-- `EventDispatcher.ValidateAsync(entity, field, value)` es lo que llama la UI: `EntityTools.ValidateAsync` asigna el valor
-  y llama a `OnValidateAsync` de la entidad (o de su fila de extensión de tabla, que restaura el valor si lo rechaza) y
-  después publica `OnAfterValidate` a los suscriptores. Antes de todo aplica las [propiedades de campo](data.md#propiedades-de-campo)
-  de la tabla (`FieldRules.Apply`: longitud, `NotBlank`, mínimo y máximo, redondeo de decimales). Si la tabla sobrescribe `OnValidateAsync`
-  (`EntityTools.ValidatesWithData`) o hay suscriptores, todo corre en un `UnitOfWorkScope` corto con su `IDataContext`; si
-  no, no se abre conexión. `EntityTools.Validate` es la versión sin datos (pruebas).
+- `EventDispatcher.ValidateAsync(entity, field, value, page)` es lo que llama la UI (la página es nula desde la API, la
+  planificación y Excel): asigna el valor, ejecuta los suscriptores de `OnBeforeValidate`, las
+  [reglas de validación](sdk/validations.md) del campo y de los que dependen de él (tabla, extensiones de tabla y página,
+  todos los fallos juntos), las reacciones `OnChange`, los suscriptores de `OnAfterValidate` y las reacciones de la página,
+  y restaura los valores anteriores de la fila si algo lanza. Antes de todo aplica las
+  [propiedades de campo](data.md#propiedades-de-campo) de la tabla (`FieldRules.Apply`: longitud, `NotBlank`, mínimo y
+  máximo, redondeo de decimales). Si una regla o reacción lee datos (`FieldValidation.NeedsData`), hay suscriptores, reglas
+  de página o avisos, todo corre en un `UnitOfWorkScope` corto con su `IDataContext`; si no, no se abre conexión.
+  `EntityTools.Validate` es la versión sin datos (pruebas). Las reglas se compilan en `TableMetadata.Validations` y
+  `PageMetadata.Validations` (`FieldValidation`) y las ejecuta `FieldValidationRunner`; al guardar,
+  `EntityHooksInterceptor` las vuelve a ejecutar (todas en una fila nueva, las de los campos cambiados en una modificada) y
+  las informa junto con las propiedades de campo como una `CollectedErrorsException`.
 - Renombrar (03/12/2026): `TableService.RenameAsync(tabla, systemId, versión, clave)` lee la fila en su unidad de trabajo y
   llama a `IDataContext.RenameAsync`, que hace `EntityHooksInterceptor.RenameAsync`: guarda lo pendiente, suelta la fila del
   rastreo, pone la clave nueva, publica `OnBeforeRename`, llama a `OnRenameAsync` (con la foto de antes en
@@ -348,8 +354,8 @@ En `DotFoundry.Runtime/Extensibility`:
 - **`EventDispatcher`**: implementa `IEntityEventDispatcher` (eventos de tabla desde el interceptor) e `IEventPublisher`
   (eventos de integración `IIntegrationEvent`). Los suscriptores (`[EventSubscriber]`) se ejecutan en el orden de
   dependencias de las extensiones y dentro de la transacción de quien dispara el evento. Con un `HandledEvent`,
-  `PublishAsync` para en el primero que lo marca. `ValidateAsync` corre `OnBeforeValidate`, `OnValidateAsync` y
-  `OnAfterValidate` (`RunValidationAsync`, que restaura el valor si algo lanza); `CodeFieldValidation` es el mismo camino
+  `PublishAsync` para en el primero que lo marca. `ValidateAsync` corre `OnBeforeValidate`, las reglas y reacciones de validación y
+  `OnAfterValidate` (`RunValidationAsync`, que restaura la fila si algo lanza); `CodeFieldValidation` es el mismo camino
   para `IDataContext.ValidateAsync`, en la transacción de quien llama. Antes de asignar, un campo cuya relación comprueba el framework
   (condicional, con `Where` o a un campo no único) se comprueba con `RelationChecks.ProblemAsync` (03/12/2026). `RenameAsync` publica `OnBeforeRename` y
   `OnAfterRename` para `EntityHooksInterceptor.RenameAsync`. Un suscriptor `Isolated` corre dentro de `TryRunAsync`

@@ -9,7 +9,7 @@ namespace Northwind.Crm;
 /// table, rendered as a tree by the hierarchy diagram. The pipeline totals are FlowFields over the opportunities.
 /// </summary>
 [Table("account"), Caption("Account")]
-public class Account : TableEntity, IComputedFields<Account>
+public class Account : TableEntity, IComputedFields<Account>, IValidations<Account>
 {
     /// <summary>Numbered by the CRM setup's "Account Nos." series (or typed, if the series allows it).</summary>
     [Key, MaxLength(20)]
@@ -116,20 +116,12 @@ public class Account : TableEntity, IComputedFields<Account>
         TestField(Name);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Account> v)
     {
-        switch (fieldName)
-        {
-            case nameof(ParentNo) when ParentNo == No:
-                throw new FieldValidationException(nameof(ParentNo), T("An account cannot be its own parent."));
-            case nameof(Country) when Country is { Length: > 0 }:
-                if (Country.Length != 2 || !Country.All(char.IsLetter))
-                    throw new FieldValidationException(nameof(Country), T("Use the two-letter ISO code (ES, FR, US…)."));
-                Country = Country.ToUpperInvariant();
-                break;
-            case nameof(Employees) when Employees < 0:
-                throw new FieldValidationException(nameof(Employees), T("The number of employees cannot be negative."));
-        }
+        v.RuleFor(x => x.ParentNo).Must((x, parent) => string.IsNullOrEmpty(parent) || parent != x.No).WithMessage(T("An account cannot be its own parent."));
+        v.RuleFor(x => x.Country).Must(c => string.IsNullOrEmpty(c) || (c.Length == 2 && c.All(char.IsLetter))).WithMessage(T("Use the two-letter ISO code (ES, FR, US…)."));
+        v.RuleFor(x => x.Employees).GreaterThanOrEqualTo(0).WithMessage(T("The number of employees cannot be negative."));
+        v.OnChange(x => x.Country, x => x.Country = x.Country?.ToUpperInvariant());
     }
 
     public static void Computed(ComputedBuilder<Account> c)

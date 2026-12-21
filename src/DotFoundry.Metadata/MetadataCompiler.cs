@@ -118,6 +118,8 @@ public static partial class MetadataCompiler
         // Computed fields, once the FlowFields a Sql expression can use are known.
         foreach (var table in tables)
             ResolveComputed(table, computedDefinitions[table], errors);
+        // Field rules and change reactions, once fields and their calculated kind are known.
+        ResolveValidations(tables, errors);
         // A FlowField sums or filters in SQL: it cannot rely on a computed field that only exists in memory.
         foreach (var field in tables.SelectMany(t => t.Fields).Where(f => f.Flow is not null))
         {
@@ -168,7 +170,7 @@ public static partial class MetadataCompiler
                 extenders[page.ClrType].Add(type);
             }
         }
-        pages = pages.Select(p => p with { Actions = actions[p.ClrType], Layout = WithoutHiddenColumns(layouts[p.ClrType]), ExtendedBy = extenders[p.ClrType] }).ToList();
+        pages = pages.Select(p => ResolvePageValidations(p with { Actions = actions[p.ClrType], Layout = WithoutHiddenColumns(layouts[p.ClrType]), ExtendedBy = extenders[p.ClrType] }, errors)).ToList();
         foreach (var page in pages)
         {
             ValidateFields(page, errors);

@@ -25,7 +25,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
     private const string Source = """
         public enum ItemKind { Goods, [Caption("Professional service")] Service }
 
-        [Table("xl_item")] public class Item : TableEntity
+        [Table("xl_item")] public class Item : TableEntity, IValidations<Item>
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
             [MaxLength(50), Field("name")] public string Name { get; set; } = "";
@@ -35,10 +35,8 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
             [Field("blocked")] public bool Blocked { get; set; }
             [Media, Field("picture")] public Guid? Picture { get; set; }
 
-            public override void OnValidate(string field)
-            {
-                if (field == nameof(Price) && Price < 0) throw new FieldValidationException(nameof(Price), "The price cannot be negative.");
-            }
+            public static void Validations(ValidationBuilder<Item> v)
+                => v.RuleFor(x => x.Price).GreaterThanOrEqualTo(0).WithMessage("The price cannot be negative.");
         }
 
         [Table("xl_note")] public class Note : TableEntity
@@ -217,7 +215,7 @@ public class ExcelAndCopyCompanyTests(PostgresFixture pg) : IClassFixture<Postgr
         Assert.Equal(7.25m, items.Field("Price").GetValue(lamp));
         Assert.Equal(false, items.Field("Blocked").GetValue(lamp));
 
-        // One row with an error (negative price, OnValidate) and another with an unknown option: nothing is written.
+        // One row with an error (negative price, a rule) and another with an unknown option: nothing is written.
         byte[] wrong;
         using (var book = new XLWorkbook(new MemoryStream(file.Content)))
         {

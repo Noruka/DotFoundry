@@ -290,6 +290,8 @@
     [Parameter, EditorRequired] public FieldMetadata Field { get; set; } = null!;
     [Parameter, EditorRequired] public PageFieldLayout Layout { get; set; } = null!;
     [Parameter] public bool ReadOnly { get; set; }
+    /// <summary>The page the field is edited on: its rules and change reactions (<c>IPageValidations</c>) run too.</summary>
+    [Parameter] public PageMetadata? Page { get; set; }
     [Parameter] public string? Error { get; set; }
     /// <summary>Classes of the field container (the card uses them to make a field span both columns).</summary>
     [Parameter] public string? Class { get; set; }
@@ -641,9 +643,8 @@
         await Changing.InvokeAsync();
         try
         {
-            // The table's OnValidateAsync (with data access if it uses it) and, if accepted, the OnAfterValidate
-            // subscribers.
-            await Events.ValidateAsync(Entity, Field, value);
+            // The table's and the page's rules and change reactions, with the validate subscribers.
+            await Events.ValidateAsync(Entity, Field, value, Page);
         }
         catch (PlatformException ex)
         {

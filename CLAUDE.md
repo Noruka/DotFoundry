@@ -47,9 +47,9 @@ contradicts one, say so explicitly.
 - No hand-written migrations: `SchemaSynchronizer` applies additions and widenings and rejects destructive changes. A
   destructive change goes through `[Obsoleted]` plus an upgrade step. (The security schema is the exception: classic EF
   migrations in `DotFoundry.Security/Model/Migrations`.)
-- No separate record API: data access is EF Core and LINQ, plus `Validate`, `TestField` and the `TableEntity` hooks
-  (`OnInsert`/`OnModify`/`OnDelete`/`OnValidate` and their `…Async(IDataContext, …)` versions). No `Init`: defaults come
-  from C#.
+- No separate record API: data access is EF Core and LINQ, plus `Validate`, `TestField`, the `TableEntity` save hooks
+  (`OnInsert`/`OnModify`/`OnDelete` and their `…Async(IDataContext, …)` versions) and the per-field rules and change
+  reactions of `IValidations<T>`. No `Init`: defaults come from C#.
 - Transactions: a `UnitOfWorkScope` around every action (Blazor event handler, OData request, job) with its own
   `DbContext` from `IDbContextFactory`, never one `DbContext` per circuit. No exception: save and commit on close;
   exception: rollback and the error reaches the UI. Queries from `IDataContext` see pending changes; do not call

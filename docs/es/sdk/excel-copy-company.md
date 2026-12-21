@@ -25,8 +25,8 @@ Toda lista (`ListPage`, `ListPartPage`; no las públicas ni las incrustadas) tie
   nombre de la propiedad (sin distinguir mayúsculas). Se ignoran las columnas que no casan y las de solo lectura en la
   lista, calculadas, de sistema o autoincrementales. Cada celda se convierte al tipo del campo (`ExcelValues.Convert`: un
   número o una fecha de Excel, o un texto en el idioma de quien importa o invariante; los enumerados por caption o
-  nombre, los `[Flags]` separados por comas) y se valida como en la ficha (`EventDispatcher.ValidateAsync`: reglas del
-  campo, relaciones, `OnValidate` y suscriptores), y la fila se guarda con `SaveAsync(page, …)`, con los ganchos y los
+  nombre, los `[Flags]` separados por comas) y se valida como en la ficha (`EventDispatcher.ValidateAsync`: propiedades
+  del campo, relaciones, reglas de validación y suscriptores), y la fila se guarda con `SaveAsync(page, …)`, con los ganchos y los
   `Editable` de la página. Una subpágina pone los valores de su enlace en las filas nuevas.
 - **Todo o nada.** La importación va en una transacción con un punto de guardado por fila: si alguna falla no se escribe
   ninguna, y la lista enseña cuántas fallaron con la primera y ofrece descargar el mismo libro con una columna *Error*

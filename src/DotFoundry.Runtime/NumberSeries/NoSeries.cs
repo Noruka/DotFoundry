@@ -46,7 +46,7 @@ public class NoSeries : TableEntity
 /// number separately, without waiting for the transaction (gaps can appear if it rolls back).
 /// </summary>
 [Table("no_series_line"), Caption("No. Series Line")]
-public class NoSeriesLine : TableEntity
+public class NoSeriesLine : TableEntity, IValidations<NoSeriesLine>
 {
     [Key, MaxLength(20)]
     [Field("series_code"), Caption("Series Code")]
@@ -90,19 +90,15 @@ public class NoSeriesLine : TableEntity
 
     public override void OnModify() => Check();
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<NoSeriesLine> v)
     {
-        switch (fieldName)
-        {
-            case nameof(StartingNo) or nameof(EndingNo) or nameof(LastNoUsed):
-                var value = (string?)GetType().GetProperty(fieldName)!.GetValue(this);
-                if (!string.IsNullOrEmpty(value) && !NumberText.HasNumber(value))
-                    throw new FieldValidationException(fieldName, T("{0} must contain a number.", value));
-                break;
-            case nameof(IncrementBy) when IncrementBy < 1:
-                throw new FieldValidationException(nameof(IncrementBy), T("Increment-by No. must be at least 1."));
-        }
+        v.RuleFor(x => x.StartingNo).Must(HasNumber).WithMessage(x => T("{0} must contain a number.", x.StartingNo));
+        v.RuleFor(x => x.EndingNo).Must(HasNumber).WithMessage(x => T("{0} must contain a number.", x.EndingNo));
+        v.RuleFor(x => x.LastNoUsed).Must(HasNumber).WithMessage(x => T("{0} must contain a number.", x.LastNoUsed));
+        v.RuleFor(x => x.IncrementBy).GreaterThanOrEqualTo(1).WithMessage(T("Increment-by No. must be at least 1."));
     }
+
+    private static bool HasNumber(string? value) => string.IsNullOrEmpty(value) || NumberText.HasNumber(value);
 
     private void Check()
     {

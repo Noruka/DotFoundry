@@ -22,6 +22,8 @@
       href: sdk/tables.md
     - name: Fields and validation
       href: sdk/fields.md
+    - name: Validation rules
+      href: sdk/validations.md
     - name: Extensible enums
       href: sdk/enums.md
     - name: Relations between tables

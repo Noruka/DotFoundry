@@ -137,7 +137,7 @@ await card.CloseAsync();                                       // writes what is
 - `SetAsync(field, value)` (by expression or by name, also `"Extension.Property"` for a table extension
   field) does what the web editor does: it checks that the field is on the page and visible (`DF0304`), that it can be
   edited (`DF0305`) and that the session can save (`DF0307`); it validates with `EventDispatcher.ValidateAsync` (field
-  rules, `OnValidate`, subscribers) and, if rejected, the error stays in `FieldErrors` and is thrown. A new row is
+  properties, the table's and the page's validation rules, subscribers) and, if rejected, the error stays in `FieldErrors` and is thrown. A new row is
   inserted when its key is complete, except with `DelayedInsert`, which waits for `CloseAsync`.
 - `Get(field)`, `Record`/`RecordAs<T>()`, `IsNew`, `IsDirty`, `Error`, `FieldErrors`, `IsReadOnly` (the page's `Editable`
   for the row) and `Field(field)` (`TestField`: metadata, `IsVisible`, `IsEditable` according to the rules on the saved

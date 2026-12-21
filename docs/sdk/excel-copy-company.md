@@ -26,7 +26,7 @@ Every list (`ListPage`, `ListPartPage`; not public or embedded ones) has an *Exc
   list, calculated, system or auto-increment. Each cell is converted to the field's type (`ExcelValues.Convert`: an
   Excel number or date, or text in the importer's language or invariant; enums by caption or
   name, `[Flags]` comma-separated) and validated as on the card (`EventDispatcher.ValidateAsync`: field
-  rules, relations, `OnValidate` and subscribers), and the row is saved with `SaveAsync(page, ...)`, with the page's hooks and
+  properties, relations, validation rules and subscribers), and the row is saved with `SaveAsync(page, ...)`, with the page's hooks and
   `Editable` rules. A part sets the values of its link on new rows.
 - **All or nothing.** The import runs in a transaction with a savepoint per row: if any row fails none is written,
   and the list shows how many failed along with the first one and offers to download the same workbook with an *Error* column

@@ -33,8 +33,10 @@ Decisiones (10/10/2026) que explican la forma de todo lo demás:
 
 - **Sin lenguaje propio.** Las extensiones se escriben en C# y consultan con EF Core y LINQ. No hay una API de
   registros aparte (nada de `SetRange`, `FindSet` ni `Init`); solo `Validate`, `TestField`, los ganchos `OnInsert`, `OnModify`,
-  `OnDelete`, `OnValidate` de `TableEntity` (también en versión asíncrona con acceso a datos) y `Get` como
-  `IDataContext.GetAsync` (15/10/2026).
+  `OnDelete` de `TableEntity` (también en versión asíncrona con acceso a datos) y `Get` como
+  `IDataContext.GetAsync` (15/10/2026). Las reglas de los campos y las reacciones al cambio se declaran por campo con un
+  builder tipado, `IValidations<T>`, que sustituyó al gancho único `OnValidate(fieldName)` (21/12/2026,
+  [Reglas de validación](sdk/validations.md)).
 - **Metadatos por atributos.** Tablas, campos y páginas se declaran con atributos y clases base; el
   [compilador de metadatos](runtime.md#metadatos) los convierte en un modelo inmutable.
 - **Identidad por nombre físico.** Una tabla o un campo se identifican por su nombre en PostgreSQL (`[Table("customer")]`,
@@ -149,7 +151,7 @@ Abrir `/customers` en el navegador:
 4. `TableService` comprueba el permiso de lectura, crea un `PlatformDbContext` con la factoría del entorno
    (`EnvironmentDbContextFactory`: base de datos del entorno, filtro por empresa) y construye la consulta con `TableQuery`
    y `FlowFields` (filtros, orden, tramo y campos calculados en una sola consulta SQL).
-5. Al editar en la ficha, `FieldEditor` valida (`EntityTools.Validate` → `OnValidate` y suscriptores) y `CardView`
+5. Al editar en la ficha, `FieldEditor` valida (`EventDispatcher.ValidateAsync` → reglas de validación, reacciones y suscriptores) y `CardView`
    guarda al salir del campo: `TableService.SaveAsync` abre un `UnitOfWorkScope`, `EntityHooksInterceptor` ejecuta
    `OnInsert`/`OnModify`, rellena las columnas de sistema y publica los eventos de tabla dentro de la transacción, y la
    versión `xmin` detecta la concurrencia.

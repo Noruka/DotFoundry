@@ -10,7 +10,7 @@ namespace Northwind.Helpdesk;
 /// subscriber that reads other tables); the SLA job flags overdue tickets.
 /// </summary>
 [Table("ticket"), Caption("Ticket")]
-public class Ticket : TableEntity, IComputedFields<Ticket>
+public class Ticket : TableEntity, IComputedFields<Ticket>, IValidations<Ticket>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -118,18 +118,11 @@ public class Ticket : TableEntity, IComputedFields<Ticket>
         TestField(AccountNo);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Ticket> v)
     {
-        switch (fieldName)
-        {
-            case nameof(Status):
-                SetStatus(Status, DateTimeOffset.UtcNow);
-                break;
-            case nameof(Satisfaction) when Satisfaction is < 0 or > 5:
-                throw new FieldValidationException(nameof(Satisfaction), T("Rate from 0 to 5 stars."));
-            case nameof(Satisfaction) when Satisfaction > 0 && IsOpen:
-                throw new FieldValidationException(nameof(Satisfaction), T("Only resolved tickets are rated."));
-        }
+        v.RuleFor(x => x.Satisfaction).InclusiveBetween(0, 5).WithMessage(T("Rate from 0 to 5 stars."))
+            .Must((x, stars) => stars == 0 || !x.IsOpen).WithMessage(T("Only resolved tickets are rated."));
+        v.OnChange(x => x.Status, x => x.SetStatus(x.Status, DateTimeOffset.UtcNow));
     }
 
     public static void Computed(ComputedBuilder<Ticket> c)

@@ -6,7 +6,7 @@ namespace Northwind.Bookings;
 
 /// <summary>What is booked on a resource (a haircut, a consultation, a room by the hour...), with its duration and price.</summary>
 [Table("service"), Caption("Service")]
-public class Service : TableEntity
+public class Service : TableEntity, IValidations<Service>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -40,11 +40,9 @@ public class Service : TableEntity
         TestField(Name);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Service> v)
     {
-        if (fieldName == nameof(DurationMinutes) && DurationMinutes is < 5 or > 24 * 60)
-            throw new FieldValidationException(nameof(DurationMinutes), T("A service lasts between 5 minutes and a day."));
-        if (fieldName == nameof(Price) && Price < 0)
-            throw new FieldValidationException(nameof(Price), T("The price cannot be negative."));
+        v.RuleFor(x => x.DurationMinutes).InclusiveBetween(5, 24 * 60).WithMessage(T("A service lasts between 5 minutes and a day."));
+        v.RuleFor(x => x.Price).GreaterThanOrEqualTo(0).WithMessage(T("The price cannot be negative."));
     }
 }

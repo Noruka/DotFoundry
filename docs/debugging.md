@@ -143,7 +143,7 @@ Each session has a **target**, chosen with the action that opens it:
   (`ExtensionExecution`) and a session is armed, `DebugSessions.Match` decides whether that origin belongs to an open
   session; nested executions inherit the decision. A record saved or deleted from a page or the API and a field validated
   without data access run table code outside an execution; `DebugWatch` matches them the same way, so their table hooks
-  and `OnValidate` are recorded as an execution too.
+  and validation rules are recorded as an execution too.
 - A job queue entry enqueued by a recorded execution keeps the session (`job_queue_entry.debug_session_id`), so its run
   is recorded too while the session is open.
 - The `DotFoundry-Debug` header is a random token shown only to the session's owner. A request is matched only when the

@@ -7,7 +7,7 @@ namespace DotFoundry.Dialogs;
 /// Questions to the user in the middle of code: yes or no, pick an option, pick rows from a list or review a record on
 /// its card. The code waits for the answer and continues. Also notices at the top of the page (<see cref="Notify"/>),
 /// which wait for nothing. Get it through injection (in an action, a page trigger, a subscriber) or with the static
-/// <see cref="Dialog"/> class where there is no injection (a table's <c>OnValidateAsync</c>).
+/// <see cref="Dialog"/> class where there is no injection (a table's <c>OnInsertAsync</c>).
 /// </summary>
 /// <remarks>
 /// Rules:
@@ -86,7 +86,7 @@ public interface IUserDialogs
 }
 
 /// <summary>
-/// The <see cref="IUserDialogs"/> questions without injection, for code that has none (a table's <c>OnValidateAsync</c>,
+/// The <see cref="IUserDialogs"/> questions without injection, for code that has none (a table's <c>OnInsertAsync</c>,
 /// a static method). They use the user of the current execution; outside one, <see cref="GuiAllowed"/> is false.
 /// </summary>
 public static class Dialog

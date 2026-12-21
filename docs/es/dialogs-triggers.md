@@ -23,7 +23,7 @@ public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> co
   `StrMenuAsync(opciones, porDefecto, instrucción)` (la posición elegida, o null si cancela) y `StrMenuAsync<TEnum>(…)` (un valor
   del enumerado con sus captions).
 - Se pide por inyección (en una acción, un job, un suscriptor), viene en `ActionContext` y en `PageContext` (los triggers), y
-  la clase estática `Dialog` da lo mismo donde no hay inyección, por ejemplo en `OnValidateAsync` de una tabla.
+  la clase estática `Dialog` da lo mismo donde no hay inyección, por ejemplo en un gancho de guardado o una regla de validación de una tabla.
 - La interfaz enseña un diálogo de Blazor Blueprint: dos botones *Yes* / *No* con el foco en la respuesta por defecto, o
   un grupo de opciones con *OK* y *Cancel*. Escape o cerrar es «No» en una confirmación y cancelar en un menú.
 - `[PageAction(Confirm = "…")]` sigue igual: la pregunta antes de ejecutar, sin código.
@@ -95,7 +95,7 @@ registro (`LockTable`, `ForUpdate`). Más comprobaciones, todas `PlatformExcepti
 | `IOnOpenPage` | Al abrir la lista o la ficha, una vez y antes de leer filas. Una excepción impide abrirla: el usuario ve el mensaje y *Back*. | Se confirma |
 | `IOnNewRecord<T>` | Al crear una fila: en la ficha nueva y en la línea nueva de una lista editable. `previous` es la fila en la que estaba el usuario en la lista, null en una ficha. Un error se enseña y la fila queda como estaba. | Se revierte: solo cuenta lo que deja en la fila |
 | `IOnQueryClosePage<T>` | Al salir de la página dentro de la aplicación (*Back*, una miga, Ctrl+K, el inicio, atrás del navegador), después de escribir lo pendiente. `false` deja al usuario en la página. No se llama al abrir una página hija (una ficha desde su lista, una línea, lo que abre una acción) ni al cerrar la pestaña. | Se confirma |
-| `.AssistEdit(nameof(M))` | El botón «…» junto al campo, en la ficha y en la celda en edición. `M(T fila, PageContext context)` devuelve `void` o `Task`. Lo que deje en la fila queda pendiente como si lo hubiera escrito el usuario (pasa por `OnValidate`); un error va bajo el campo. | Se confirma |
+| `.AssistEdit(nameof(M))` | El botón «…» junto al campo, en la ficha y en la celda en edición. `M(T fila, PageContext context)` devuelve `void` o `Task`. Lo que deje en la fila queda pendiente como si lo hubiera escrito el usuario (pasa por las reglas de validación del campo); un error va bajo el campo. | Se confirma |
 
 `OpenPageContext` añade a `PageContext` los filtros de una lista: `SetFilter<T>(campo, filtro)` es oculto (el usuario no
 lo ve ni lo quita, como el enlace de una subpágina) y `SetDefaultFilter<T>(campo, filtro)` se ve en la columna y se quita;

@@ -9,7 +9,7 @@ namespace Northwind.Bookings;
 /// service, is open on that day and time, and does not overlap another booking.
 /// </summary>
 [Table("booking"), Caption("Booking")]
-public class Booking : TableEntity, IComputedFields<Booking>
+public class Booking : TableEntity, IComputedFields<Booking>, IValidations<Booking>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -104,24 +104,13 @@ public class Booking : TableEntity, IComputedFields<Booking>
 
     public override Task OnModifyAsync(IDataContext data, CancellationToken cancellationToken) => ApplyServiceAsync(data, overwritePrice: false);
 
-    public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
+    public static void Validations(ValidationBuilder<Booking> v)
     {
-        switch (fieldName)
-        {
-            case nameof(Status):
-                SetStatus(Status);
-                break;
-            case nameof(ServiceCode):
-                await ApplyServiceAsync(data, overwritePrice: true);
-                break;
-            case nameof(StartTime):
-                await ApplyServiceAsync(data, overwritePrice: false);
-                break;
-            case nameof(Attendees) when Attendees < 1:
-                throw new FieldValidationException(nameof(Attendees), T("At least one person attends."));
-            case nameof(CustomerEmail) when CustomerEmail is { Length: > 0 } && !CustomerEmail.Contains('@'):
-                throw new FieldValidationException(nameof(CustomerEmail), T("That does not look like an e-mail address."));
-        }
+        v.RuleFor(x => x.Attendees).GreaterThanOrEqualTo(1).WithMessage(T("At least one person attends."));
+        v.RuleFor(x => x.CustomerEmail).Must(e => string.IsNullOrEmpty(e) || e.Contains('@')).WithMessage(T("That does not look like an e-mail address."));
+        v.OnChange(x => x.Status, x => x.SetStatus(x.Status));
+        v.OnChange(x => x.ServiceCode, async (x, data, _) => await x.ApplyServiceAsync(data, overwritePrice: true));
+        v.OnChange(x => x.StartTime, async (x, data, _) => await x.ApplyServiceAsync(data, overwritePrice: false));
     }
 
     private async Task<Service?> ApplyServiceAsync(IDataContext data, bool overwritePrice)

@@ -11,7 +11,7 @@ luego procesa una acción de una vez.
 Un asistente guía al usuario por pasos con campos y texto, y nada se escribe hasta el
 último botón. El estado es una fila de una **tabla virtual sin origen** (`[Table("…", Type = TableType.Virtual)]` sin
 `TableSource`; `DF0220`): vive en el circuito, nace con los valores de C# de la clase (y los de `OpenNew` si se abrió desde
-una acción) y cada campo se valida al salir de él como en la ficha (`OnValidate`, relaciones, propiedades de campo).
+una acción) y cada campo se valida al salir de él como en la ficha (reglas de validación, relaciones, propiedades de campo).
 
 ```csharp
 [Table("crm_setup_wizard", Type = TableType.Virtual), Caption("Set up CRM")]

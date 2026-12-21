@@ -9,7 +9,7 @@ namespace Northwind.Projects;
 /// <c>task</c>. Single auto-increment key (the diagram's dependencies point to it).
 /// </summary>
 [Table("task"), Caption("Task")]
-public class ProjectTask : TableEntity, IComputedFields<ProjectTask>
+public class ProjectTask : TableEntity, IComputedFields<ProjectTask>, IValidations<ProjectTask>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -100,23 +100,17 @@ public class ProjectTask : TableEntity, IComputedFields<ProjectTask>
         TestField(Title);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<ProjectTask> v)
     {
-        switch (fieldName)
+        v.RuleFor(x => x.PercentComplete).InclusiveBetween(0, 100).WithMessage(T("Use a percentage between 0 and 100."));
+        v.RuleFor(x => x.EstimateHours).GreaterThanOrEqualTo(0).WithMessage(T("The estimate cannot be negative."));
+        v.RuleFor(x => x.DueDate).Must((x, due) => !(x.StartDate > due))
+            .WithMessage(T("The task cannot start after its due date.")).DependsOn(x => x.StartDate);
+        v.OnChange(x => x.State, x => x.MoveTo(x.State));
+        v.OnChange(x => x.PercentComplete, x =>
         {
-            case nameof(State):
-                MoveTo(State);
-                break;
-            case nameof(PercentComplete) when PercentComplete is < 0 or > 100:
-                throw new FieldValidationException(nameof(PercentComplete), T("Use a percentage between 0 and 100."));
-            case nameof(PercentComplete) when PercentComplete == 100 && State != TaskState.Done:
-                MoveTo(TaskState.Done);
-                break;
-            case nameof(EstimateHours) when EstimateHours < 0:
-                throw new FieldValidationException(nameof(EstimateHours), T("The estimate cannot be negative."));
-            case nameof(StartDate) or nameof(DueDate) when StartDate > DueDate:
-                throw new FieldValidationException(fieldName, T("The task cannot start after its due date."));
-        }
+            if (x.PercentComplete == 100 && x.State != TaskState.Done) x.MoveTo(TaskState.Done);
+        });
     }
 
     public static void Computed(ComputedBuilder<ProjectTask> c)

@@ -12,7 +12,7 @@ namespace Fabrikam.Vehicles;
 /// pages place them with a <see cref="DotFoundry.Pages.PageExtension{TEntity}"/>.
 /// </summary>
 [ExtendsTable<Customer>]
-public class CustomerFleet : TableExtension<Customer>
+public class CustomerFleet : TableExtension<Customer>, IValidations<CustomerFleet>
 {
     [Field("fleet_discount"), Caption("Fleet Discount %")]
     public decimal FleetDiscount { get; set; }
@@ -24,9 +24,8 @@ public class CustomerFleet : TableExtension<Customer>
     [Field("preferred_fuel"), Caption("Preferred Fuel")]
     public FuelType? PreferredFuel { get; set; }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<CustomerFleet> v)
     {
-        if (fieldName == nameof(FleetDiscount) && FleetDiscount is < 0 or > 50)
-            throw new FieldValidationException(nameof(FleetDiscount), T("The fleet discount is between 0 and 50 %."));
+        v.RuleFor(x => x.FleetDiscount).InclusiveBetween(0, 50).WithMessage(T("The fleet discount is between 0 and 50 %."));
     }
 }

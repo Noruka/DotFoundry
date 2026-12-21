@@ -32,7 +32,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         public static class Trace { public static readonly List<string> Steps = new(); }
 
         [Table("counter"), Caption("Counter")]
-        public class Counter : TableEntity
+        public class Counter : TableEntity, IValidations<Counter>
         {
             [Key, MaxLength(10), Field("code")] public string Code { get; set; } = "";
             [Field("value")] public int Value { get; set; }
@@ -43,10 +43,13 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
                 if (Code == "COMMIT") await data.CommitAsync(cancellationToken);
             }
 
-            public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
+            public static void Validations(ValidationBuilder<Counter> v)
             {
-                if (fieldName == nameof(Limit)) Trace.Steps.Add("OnValidate");
-                if (fieldName == nameof(Value) && Value == -1) await data.CommitAsync(cancellationToken);
+                v.OnChange(x => x.Limit, x => Trace.Steps.Add("OnChange"));
+                v.OnChange(x => x.Value, async (x, data, ct) =>
+                {
+                    if (x.Value == -1) await data.CommitAsync(ct);
+                });
             }
         }
 
@@ -315,7 +318,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         await tables.SaveAsync(table, row, null);
         Trace.Clear();
         await events.ValidateAsync(row, limit, 300m);
-        Assert.Equal(["Before:300", "OnValidate", "After:300"], Trace);
+        Assert.Equal(["Before:300", "OnChange", "After:300"], Trace);
 
         // A rejecting before-subscriber: the field reverts to its value and the error is shown next to it.
         Trace.Clear();
@@ -327,7 +330,7 @@ public class TransactionsAndEventsTests(PostgresFixture pg) : IClassFixture<Post
         // From code, the same path: data.ValidateAsync inside the action.
         Trace.Clear();
         await session.ServiceProvider.GetRequiredService<PageActionRunner>().RunAsync(page, page.Actions.Single(a => a.Name == "SetLimit"), ActionTarget.Record(table, row.SystemId));
-        Assert.Equal(["Before:500", "OnValidate", "After:500"], Trace);
+        Assert.Equal(["Before:500", "OnChange", "After:500"], Trace);
         Assert.Equal(500m, limit.GetValue((await tables.FindAsync(table, row.SystemId))!.Entity));
     }
 

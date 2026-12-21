@@ -207,8 +207,8 @@ A few things to notice:
   whatever their namespace, so give yours a prefix of your own when a name is generic.
 - **Field rules** such as `[MaxLength]`, `[NotBlank]`, `[MinValue]` and `[DecimalPlaces]` are checked on the card, in
   editable lists, in the API and when code saves a row ([Field properties](sdk/fields.md#field-properties)).
-- **Hooks** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` and their `…Async` versions) run when a row is inserted,
-  changed, deleted or a field is validated. `TestField(No)` fails with a clear message if the field is empty, and `TestField(Status, EquipmentStatus.Available)` if it holds another value.
+- **Hooks** (`OnInsert`, `OnModify`, `OnDelete` and their `…Async` versions) run when a row is inserted, changed or
+  deleted; **validation rules** (step 6) check each field when it changes and again on save. `TestField(No)` fails with a clear message if the field is empty, and `TestField(Status, EquipmentStatus.Available)` if it holds another value.
 - Every table is **per company** unless you write `[Table(DataPerCompany = false)]`. The platform adds the system
   columns (`SystemId`, created and modified by and at, company) itself; see [Data and schema](data.md).
 
@@ -284,7 +284,7 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-public class Rental : TableEntity
+public class Rental : TableEntity, IValidations<Rental>   // new: IValidations
 {
     [Key, AutoIncrement, Caption("Entry No.")]
     public int EntryNo { get; set; }
@@ -407,8 +407,8 @@ Calculated values in C# (`[Computed]`), conditional relations, drill-down and lo
 ## 6. Validate and react to changes
 
 When the user picks the equipment or changes the number of days, the rental should be priced, and retired equipment must
-be refused. `OnValidateAsync` runs when a field's new value is accepted, and receives an `IDataContext` to read other
-tables:
+be refused. A table declares its rules and its reactions to a change field by field in a static `Validations` method
+([Validation rules](sdk/validations.md)); the asynchronous forms receive an `IDataContext` to read other tables:
 
 ```csharp
 // Tables/Rental.Table.cs (whole file)
@@ -439,20 +439,26 @@ public class Rental : TableEntity
 
     public bool Returned { get; set; }
 
-    public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)   // new
+    public static void Validations(ValidationBuilder<Rental> v)   // new
     {
-        if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
-            return;
+        v.RuleFor(x => x.EquipmentNo)
+            .MustAsync(async (x, no, data, ct) => (await data.FindAsync<Equipment>(no))?.Status is null or EquipmentStatus.Available)
+            .WithMessage(x => T("Equipment {0} is not available.", x.EquipmentNo));
+        v.OnChange(x => x.EquipmentNo, CalculateAmount);
+        v.OnChange(x => x.Days, CalculateAmount);
+    }
 
-        var equipment = await data.GetAsync<Equipment>(EquipmentNo);
-        if (equipment.Status != EquipmentStatus.Available)
-            throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
-        Amount = equipment.DailyRate * Days;
+    private static async Task CalculateAmount(Rental rental, IDataContext data, CancellationToken cancellationToken)
+    {
+        if (await data.FindAsync<Equipment>(rental.EquipmentNo) is { } equipment)
+            rental.Amount = equipment.DailyRate * rental.Days;
     }
 }
 ```
 
-- An exception rolls back everything the operation did and its message reaches the user next to the field.
+- A rule that fails puts the field back to its previous value and its message reaches the user next to the field; when
+  several fail, the user sees them all. The rules run again when the row is saved from anywhere, the API included.
+- `OnChange` runs after the new value has passed its rules. An exception in it rolls back everything the operation did.
 - `T("…")` marks a message for translation (step 9). It is a static method of `DotFoundry.Globalization.Translations`,
   so the file needs `using static DotFoundry.Globalization.Translations;`; without it the compiler (and the editor) says
   that the name `T` does not exist. The analyzer warns (`DF0092`) about user messages that are not marked.

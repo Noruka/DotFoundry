@@ -9,7 +9,7 @@ namespace Acme.Customers;
 /// </summary>
 // The list for the "…" of a relation to customers (LookupPage): the main one, not the infinite-scroll one.
 [Table("customer", LookupPage = typeof(CustomerList)), Caption("Customer")]
-public class Customer : TableEntity, IComputedFields<Customer>
+public class Customer : TableEntity, IComputedFields<Customer>, IValidations<Customer>
 {
     // Field properties: the table validates length, blank, limits and decimals on every path.
     [Key, MaxLength(20), NotBlank]
@@ -136,11 +136,9 @@ public class Customer : TableEntity, IComputedFields<Customer>
         TestField(No);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Customer> v)
     {
-        if (fieldName == nameof(CreditLimit) && CreditLimit < 0)
-            throw new FieldValidationException(nameof(CreditLimit), T("The credit limit cannot be negative."));
-        if (fieldName == nameof(DiscountPct) && DiscountPct is < 0 or > 50)
-            throw new FieldValidationException(nameof(DiscountPct), T("The discount must be between 0 and 50%."));
+        v.RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0).WithMessage(T("The credit limit cannot be negative."));
+        v.RuleFor(x => x.DiscountPct).InclusiveBetween(0, 50).WithMessage(T("The discount must be between 0 and 50%."));
     }
 }

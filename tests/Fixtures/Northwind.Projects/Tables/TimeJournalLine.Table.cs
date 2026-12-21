@@ -6,7 +6,7 @@ namespace Northwind.Projects;
 
 /// <summary>A time journal line: becomes a timesheet entry when the batch is posted.</summary>
 [Table("time_journal_line"), Caption("Time Journal Line")]
-public class TimeJournalLine : TableEntity
+public class TimeJournalLine : TableEntity, IValidations<TimeJournalLine>
 {
     [Key, MaxLength(20)]
     [Field("batch_name"), Caption("Batch")]
@@ -43,9 +43,8 @@ public class TimeJournalLine : TableEntity
     [Field("billable"), Caption("Billable")]
     public bool Billable { get; set; } = true;
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<TimeJournalLine> v)
     {
-        if (fieldName == nameof(Hours) && Hours is < 0 or > 24)
-            throw new FieldValidationException(nameof(Hours), T("Hours go from more than 0 to 24 per entry."));
+        v.RuleFor(x => x.Hours).InclusiveBetween(0, 24).WithMessage(T("Hours go from more than 0 to 24 per entry."));
     }
 }

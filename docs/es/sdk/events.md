@@ -34,7 +34,7 @@ public class VehicleRetiredHandler
   ganchos propios de la fila y antes de escribir; `OnAfterInsert/Modify/Delete`, después de escribir, en la misma
   transacción (lo que cambien se guarda también; si los suscriptores «después» siguen cambiando filas tras 10 vueltas
   seguidas, la transacción se deshace con `DF0380`, para que dos suscriptores que se disparan entre sí no la cuelguen). `OnAfterValidate` corre cuando la ficha acepta un valor
-  (`EntityTools.Validate` + `OnValidate` sin error), con `Field` para un campo concreto (propio o de una extensión). Un
+  (pasan sus [reglas de validación](validations.md)), con `Field` para un campo concreto (propio o de una extensión). Un
   suscriptor que lanza revierte todo y su mensaje llega al usuario. Suscribirse a `TableEntity` escucha todas las tablas.
 - **Eventos de integración**: un `record` que implementa `IIntegrationEvent`, publicado con `IEventPublisher.PublishAsync`
   (inyectable en acciones, jobs, suscriptores y servicios); los suscriptores lo reciben en la misma transacción.
@@ -45,9 +45,11 @@ public class VehicleRetiredHandler
 
 ## Antes de validar un campo (`OnBeforeValidate`) y validar desde código
 
-`TableEvent.OnBeforeValidate` corre con el valor nuevo ya asignado y antes de `OnValidate` de la tabla; con `Field` se
+`TableEvent.OnBeforeValidate` corre con el valor nuevo ya asignado y antes de las reglas de la tabla; con `Field` se
 limita a un campo, como `OnAfterValidate`. El orden completo al validar es: asignar el valor, suscriptores de
-`OnBeforeValidate`, `OnValidate`/`OnValidateAsync` de la tabla y suscriptores de `OnAfterValidate`. Si cualquiera lanza, el
+`OnBeforeValidate`, las reglas de la tabla, de sus extensiones y de la página, las reacciones `OnChange`, suscriptores de
+`OnAfterValidate` y las reacciones de la página ([Reglas de validación](validations.md#al-cambiar-un-campo)). Si
+cualquiera lanza, el
 campo recupera su valor anterior y el error sale junto a él. Lo usan la ficha, la lista editable, la API, la planificación,
 Excel y el código:
 

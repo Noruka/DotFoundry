@@ -169,7 +169,7 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0510`–`DF0519` | Almacenes de ficheros (2026-12-16): almacenes de extensiones, migraciones y lista blanca de red privada; ver abajo |
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
 | `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
-| `DF0540`–`DF0549` | Libre (reservado para la validación por campo) |
+| `DF0540`–`DF0549` | Reglas de validación (2026-12-21): `IValidations<T>` e `IPageValidations<T>`, `DF0540`–`DF0543`; ver abajo |
 | `DF0550`–`DF0559` | Correo de la instancia, recuperación de la cuenta, llaves de acceso, credenciales de clientes API y ajustes de inicio de sesión (2026-12-20): errores de ejecución, abajo; `DF0559` libre |
 | `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
 | `DF0570`–`DF0579` | Notificaciones (2026-12-20): avisos de página y notificaciones de usuario; ver abajo |
@@ -286,7 +286,7 @@ Una lectura o escritura sin permiso desde el código sigue siendo `PermissionDen
 | Código | Constante | Cuándo salta | Analizador |
 | --- | --- | --- | --- |
 | `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | Un suscriptor de acción (`[EventSubscriber<Página>(nameof(Acción), ActionEvent.X)]`) sobre una página que no está instalada, una acción que no existe en ella, con `Field`, con una fila de otra tabla o con un parámetro que el despachador no sabe dar | — |
-| `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Aviso: `CommitAsync` dentro de un gancho de tabla (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`, `OnValidateAsync`…) o de un suscriptor de evento de tabla; al ejecutar se niega con `PlatformException` | Sí, aviso |
+| `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Aviso: `CommitAsync` dentro de un gancho de tabla (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`…), de una regla o reacción de validación (`Validations`) o de un suscriptor de evento de tabla; al ejecutar se niega con `PlatformException` | Sí, aviso |
 | `DF0193` | `TransactionAnalyzer.ForUpdateOnAggregate` / `LockingInterceptor.ForUpdateOnAggregate` | `ForUpdate()` seguido de `Count`, `Sum`, `Any`, `GroupBy`, `Distinct` u otro agregado: aviso al escribir y `PlatformException` con el código al ejecutar | Sí, aviso |
 
 `DF0191` y `DF0194`–`DF0199` quedan libres en el tramo. Un bloqueo agotado (`DotFoundry:Data:LockTimeout`), un interbloqueo y
@@ -602,6 +602,20 @@ y [la cola de trabajos](job-queue.md#intentos-tiempo-máximo-y-categorías).
 | `DF0532` | `IdempotencyMismatch` | Una `Idempotency-Key` enviada otra vez con otro método, dirección o cuerpo (422) |
 | `DF0533` | `IdempotencyTooLarge` | Una `Idempotency-Key` repetida cuya primera respuesta pasaba de 1 MB y no se guardó (409): la petición se hizo; el resultado se lee con `GET` |
 | `DF0534` | `IdempotencyInvalid` | Una `Idempotency-Key` vacía, de más de 255 caracteres o que no es ASCII imprimible (400) |
+
+## Reglas de validación (`DF0540`–`DF0549`)
+
+Códigos del compilador (`MetadataErrorCodes`). Ver [Reglas de validación](sdk/validations.md).
+
+| Código | Constante | Cuándo salta | Analizador |
+| --- | --- | --- | --- |
+| `DF0540` | `InvalidValidations` | Una regla o reacción de `Validations` nombra algo que no es un campo almacenado y no de sistema de la tabla, `Base<T>()` nombra una tabla que la extensión no extiende o se usa en una página, o `Validations` lanza una excepción | — |
+| `DF0541` | `PageContextInTableValidations` | Una regla o reacción de tabla usa las sobrecargas de `MustAsync` u `OnChange` con `PageContext`, que solo existen en una página | — |
+| `DF0542` | `EmptyValidationRule` | `RuleFor(...)` sin ninguna comprobación | — |
+| `DF0543` | `PageValidationsNotEditable` | `IPageValidations<T>` en una página cuyos campos no se pueden editar (solo pueden tenerlo fichas, listas, partes de lista y hojas de trabajo) | — |
+
+`DF0544`–`DF0549` quedan libres. Una regla incumplida en ejecución es una `FieldValidationException` al cambiar un campo
+y una `CollectedErrorsException` (`DF0560`) al guardar, con el mensaje de la regla.
 
 ## Ejecución protegida (`DF0600`–`DF0609`)
 

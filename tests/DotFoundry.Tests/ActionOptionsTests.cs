@@ -22,15 +22,13 @@ public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
             [Field("priority")] public int Priority { get; set; }
         }
 
-        [Table("reject_options", Type = TableType.Virtual)] public class RejectOptions : TableEntity
+        [Table("reject_options", Type = TableType.Virtual)] public class RejectOptions : TableEntity, IValidations<RejectOptions>
         {
             [MaxLength(200), Field("reason")] public string Reason { get; set; } = "";
             [Field("priority")] public int Priority { get; set; } = 3;
 
-            public override void OnValidate(string fieldName)
-            {
-                if (fieldName == nameof(Priority) && Priority is < 1 or > 5) throw new PlatformException("Priority goes from 1 to 5.");
-            }
+            public static void Validations(ValidationBuilder<RejectOptions> v)
+                => v.RuleFor(x => x.Priority).InclusiveBetween(1, 5).WithMessage("Priority goes from 1 to 5.");
         }
 
         [Page] public class TicketList : ListPage<Ticket>
@@ -92,7 +90,7 @@ public class ActionOptionsTests(PostgresFixture pg) : IClassFixture<PostgresFixt
 
         var options = PageActionRunner.NewOptions(action.Options!);
         await EntityTools.ValidateAsync(options, action.Options!.Field("Reason"), "Duplicate", null, default);
-        await Assert.ThrowsAsync<PlatformException>(() => EntityTools.ValidateAsync(options, action.Options!.Field("Priority"), 9, null, default));
+        await Assert.ThrowsAsync<FieldValidationException>(() => EntityTools.ValidateAsync(options, action.Options!.Field("Priority"), 9, null, default));
         await runner.RunAsync(page, action, ActionTarget.Rows(table, [saved.SystemId]), options: options);
 
         var stored = (await tables.FindAsync(table, saved.SystemId))!.Entity;

@@ -64,7 +64,7 @@ public sealed record PageActionMetadata(
 
     /// <summary>
     /// The virtual table of options the user fills in before running (a parameter that is one of its rows), or null. The UI
-    /// asks for them in a dialog with an editor per field, with their lookups and <c>OnValidate</c>.
+    /// asks for them in a dialog with an editor per field, with their lookups and rules.
     /// </summary>
     public TableMetadata? Options { get; init; }
 

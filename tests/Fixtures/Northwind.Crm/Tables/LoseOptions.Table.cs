@@ -8,14 +8,13 @@ namespace Northwind.Crm;
 /// dialog and the API receives as parameters (<c>DotFoundry.markLost</c> with <c>{"closedOn": "…"}</c>).
 /// </summary>
 [Table("lose_options", Type = TableType.Virtual), Caption("Mark as Lost")]
-public class LoseOptions : TableEntity
+public class LoseOptions : TableEntity, IValidations<LoseOptions>
 {
     [Field("closed_on"), Caption("Closed On")]
     public DateOnly ClosedOn { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<LoseOptions> v)
     {
-        if (fieldName == nameof(ClosedOn) && ClosedOn > DateOnly.FromDateTime(DateTime.UtcNow))
-            throw new FieldValidationException(nameof(ClosedOn), T("The close date cannot be in the future."));
+        v.RuleFor(x => x.ClosedOn).Must(d => !(d > DateOnly.FromDateTime(DateTime.UtcNow))).WithMessage(T("The close date cannot be in the future."));
     }
 }

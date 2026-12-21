@@ -9,7 +9,7 @@ namespace Northwind.Crm;
 /// opportunity. Edited at <c>/crm-setup</c>.
 /// </summary>
 [Table("crm_setup"), Caption("CRM Setup")]
-public class CrmSetup : SetupTable
+public class CrmSetup : SetupTable, IValidations<CrmSetup>
 {
     [MaxLength(20)]
     [Field("account_nos"), Caption("Account Nos.")]
@@ -30,9 +30,8 @@ public class CrmSetup : SetupTable
     [Field("email_account"), Caption("Email Account")]
     public string? EmailAccount { get; set; }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<CrmSetup> v)
     {
-        if (fieldName == nameof(DefaultCloseMonths) && DefaultCloseMonths < 1)
-            throw new FieldValidationException(nameof(DefaultCloseMonths), T("An opportunity closes at least one month ahead."));
+        v.RuleFor(x => x.DefaultCloseMonths).GreaterThanOrEqualTo(1).WithMessage(T("An opportunity closes at least one month ahead."));
     }
 }

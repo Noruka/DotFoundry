@@ -136,8 +136,8 @@ await card.CloseAsync();                                       // escribe lo pen
   iniciales (como los que hereda desde una subpágina).
 - `SetAsync(campo, valor)` (por expresión o por nombre, también `"Extensión.Propiedad"` para un campo de extensión de
   tabla) hace lo que hace el editor de la web: comprueba que el campo está en la página y se ve (`DF0304`), que se puede
-  editar (`DF0305`) y que la sesión puede guardar (`DF0307`); valida con `EventDispatcher.ValidateAsync` (reglas de
-  campo, `OnValidate`, suscriptores) y, si se rechaza, el error queda en `FieldErrors` y se lanza. Una fila nueva se
+  editar (`DF0305`) y que la sesión puede guardar (`DF0307`); valida con `EventDispatcher.ValidateAsync` (propiedades
+  de campo, reglas de validación de la tabla y de la página, suscriptores) y, si se rechaza, el error queda en `FieldErrors` y se lanza. Una fila nueva se
   inserta al completar su clave salvo con `DelayedInsert`, que espera a `CloseAsync`.
 - `Get(campo)`, `Record`/`RecordAs<T>()`, `IsNew`, `IsDirty`, `Error`, `FieldErrors`, `IsReadOnly` (el `Editable` de la
   página para la fila) y `Field(campo)` (`TestField`: metadato, `IsVisible`, `IsEditable` según las reglas sobre la fila

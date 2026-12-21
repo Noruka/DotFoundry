@@ -22,7 +22,7 @@ public class PlatformException : Exception
     public virtual IReadOnlyList<UserError> Errors => [Error];
 }
 
-/// <summary>Value rejected by <see cref="TableEntity.OnValidate"/>; the UI shows it next to the field.</summary>
+/// <summary>A value rejected for a field (a rule of <see cref="IValidations{TEntity}"/>, a field property); the UI shows it next to the field.</summary>
 public sealed class FieldValidationException : PlatformException
 {
     public FieldValidationException(string fieldName, string message) : base(new UserError(message) { Field = fieldName }) => FieldName = fieldName;

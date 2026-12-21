@@ -263,7 +263,7 @@ public sealed class ExcelListService(
                             // A required extensible enum in an empty cell keeps its value (the default on a new row).
                             if (value is null && cell.Field.Enum is { IsExtensible: true } && !ExcelValues.AcceptsNull(cell.Field)) continue;
                             if (Same(cell.Field.GetValue(entity), value)) continue;
-                            await dispatcher.ValidateAsync(entity, cell.Field, value, cancellationToken);
+                            await dispatcher.ValidateAsync(entity, cell.Field, value, cancellationToken: cancellationToken);
                             changed = true;
                         }
                         column = null;

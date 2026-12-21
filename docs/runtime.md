@@ -134,12 +134,18 @@ Underneath, in `DotFoundry.Data/Querying`:
 
 ## Validation and hooks
 
-- `EventDispatcher.ValidateAsync(entity, field, value)` is what the UI calls: `EntityTools.ValidateAsync` assigns the value
-  and calls the entity's `OnValidateAsync` (or that of its table extension row, which restores the value if it rejects it) and
-  then publishes `OnAfterValidate` to the subscribers. Before everything it applies the table's [field properties](data.md#field-properties)
-  (`FieldRules.Apply`: length, `NotBlank`, minimum and maximum, decimal rounding). If the table overrides `OnValidateAsync`
-  (`EntityTools.ValidatesWithData`) or there are subscribers, everything runs in a short `UnitOfWorkScope` with its `IDataContext`; if
-  not, no connection is opened. `EntityTools.Validate` is the version without data (tests).
+- `EventDispatcher.ValidateAsync(entity, field, value, page)` is what the UI calls (the page is null from the API, planning
+  and Excel): it assigns the value, runs the `OnBeforeValidate` subscribers, the [validation rules](sdk/validations.md) of
+  the field and of those that depend on it (table, table extensions and page, all failures together), the `OnChange`
+  reactions, the `OnAfterValidate` subscribers and the page's reactions, and restores the row's previous values if anything
+  throws. Before everything it applies the table's [field properties](data.md#field-properties)
+  (`FieldRules.Apply`: length, `NotBlank`, minimum and maximum, decimal rounding). If a rule or reaction reads data
+  (`FieldValidation.NeedsData`), there are subscribers, page rules or warnings, everything runs in a short
+  `UnitOfWorkScope` with its `IDataContext`; if not, no connection is opened. `EntityTools.Validate` is the version without
+  data (tests). The rules are compiled into `TableMetadata.Validations` and `PageMetadata.Validations` (`FieldValidation`)
+  and run by `FieldValidationRunner`; on save, `EntityHooksInterceptor` runs them again (every rule for a new row, the
+  changed fields' rules for a modified one) and reports them together with the field properties as a
+  `CollectedErrorsException`.
 - Rename (2026-12-03): `TableService.RenameAsync(table, systemId, version, key)` reads the row in its unit of work and
   calls `IDataContext.RenameAsync`, which runs `EntityHooksInterceptor.RenameAsync`: it saves what is pending, detaches the row from
   tracking, sets the new key, publishes `OnBeforeRename`, calls `OnRenameAsync` (with the before snapshot in
@@ -344,8 +350,8 @@ In `DotFoundry.Runtime/Extensibility`:
 - **`EventDispatcher`**: implements `IEntityEventDispatcher` (table events from the interceptor) and `IEventPublisher`
   (`IIntegrationEvent` integration events). Subscribers (`[EventSubscriber]`) run in the extensions' dependency
   order and inside the transaction of whoever raises the event. With a `HandledEvent`,
-  `PublishAsync` stops at the first one that marks it. `ValidateAsync` runs `OnBeforeValidate`, `OnValidateAsync` and
-  `OnAfterValidate` (`RunValidationAsync`, which restores the value if anything throws); `CodeFieldValidation` is the same path
+  `PublishAsync` stops at the first one that marks it. `ValidateAsync` runs `OnBeforeValidate`, the validation rules and reactions and
+  `OnAfterValidate` (`RunValidationAsync`, which restores the row if anything throws); `CodeFieldValidation` is the same path
   for `IDataContext.ValidateAsync`, in the caller's transaction. Before assigning, a field whose relation the framework checks
   (conditional, with `Where` or to a non-unique field) is checked with `RelationChecks.ProblemAsync` (2026-12-03). `RenameAsync` publishes `OnBeforeRename` and
   `OnAfterRename` for `EntityHooksInterceptor.RenameAsync`. An `Isolated` subscriber runs inside `TryRunAsync`

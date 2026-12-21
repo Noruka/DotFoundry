@@ -478,7 +478,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
                 var table = entity.Page.Table;
                 var keys = table.BusinessKey.ToList();
                 var newKey = keys.Select(k => k.GetValue(record.Entity)).ToArray();
-                // Field validation runs in the same transaction as the save: what OnValidate writes to other tables is kept
+                // Field validation runs in the same transaction as the save: what a change reaction writes to other tables is kept
                 // only if the record is saved.
                 var saved = await Tables.InTransactionAsync(async () =>
                 {
@@ -654,7 +654,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     {
         try
         {
-            await services.GetRequiredService<EventDispatcher>().ValidateAsync(row, field.Field, ApiJson.Read(element, field), CancellationToken.None);
+            await services.GetRequiredService<EventDispatcher>().ValidateAsync(row, field.Field, ApiJson.Read(element, field), cancellationToken: CancellationToken.None);
         }
         catch (FieldValidationException ex) when (ex.FieldName == field.Field.Property.Name || ex.FieldName == field.Field.Key)
         {

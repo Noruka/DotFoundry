@@ -38,7 +38,7 @@ public enum JobQueueLogStatus
 /// </summary>
 [Table("job_queue_entry", DataPerCompany = false), Caption("Job Queue Entry"), NoChangeLog]
 [Index(nameof(Status), nameof(NextRunAt))]
-public class JobQueueEntry : TableEntity
+public class JobQueueEntry : TableEntity, IValidations<JobQueueEntry>
 {
     [Key, Field("id"), Caption("Id")]
     public Guid Id { get; set; }
@@ -154,12 +154,12 @@ public class JobQueueEntry : TableEntity
         if (Id == Guid.Empty) Id = Guid.CreateVersion7();
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<JobQueueEntry> v)
     {
-        if (fieldName == nameof(Cron) && !string.IsNullOrWhiteSpace(Cron) && NextRunCalculator.Parse(Cron) is null)
-            throw new FieldValidationException(fieldName, T("'{0}' is not a cron expression of five fields (minute hour day month weekday).", Cron));
-        if (fieldName == nameof(TimeZone) && !string.IsNullOrWhiteSpace(TimeZone) && UserTimeZone.Find(TimeZone) is null)
-            throw new FieldValidationException(fieldName, T("'{0}' is not a time zone.", TimeZone));
+        v.RuleFor(x => x.Cron).Must(c => string.IsNullOrWhiteSpace(c) || NextRunCalculator.Parse(c) is not null)
+            .WithMessage(x => T("'{0}' is not a cron expression of five fields (minute hour day month weekday).", x.Cron));
+        v.RuleFor(x => x.TimeZone).Must(z => string.IsNullOrWhiteSpace(z) || UserTimeZone.Find(z) is not null)
+            .WithMessage(x => T("'{0}' is not a time zone.", x.TimeZone));
     }
 }
 
@@ -254,7 +254,7 @@ internal static class JobQueueLogWrites
 
 /// <summary>A queue category: two entries of the same category never run at the same time.</summary>
 [Table("job_queue_category", DataPerCompany = false), Caption("Job Queue Category")]
-public class JobQueueCategory : TableEntity
+public class JobQueueCategory : TableEntity, IValidations<JobQueueCategory>
 {
     [Key, MaxLength(20), NotBlank]
     [Field("code"), Caption("Code")]
@@ -264,11 +264,8 @@ public class JobQueueCategory : TableEntity
     [Field("description"), Caption("Description")]
     public string? Description { get; set; }
 
-    public override void OnValidate(string fieldName)
-    {
-        if (fieldName == nameof(Code) && Code.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(Code, "^[A-Z0-9][A-Z0-9-]{0,19}$"))
-            throw new FieldValidationException(fieldName, T("A category is upper-case letters, digits and hyphens."));
-    }
+    public static void Validations(ValidationBuilder<JobQueueCategory> v)
+        => v.RuleFor(x => x.Code).Matches("^[A-Z0-9][A-Z0-9-]{0,19}$").WithMessage(T("A category is upper-case letters, digits and hyphens."));
 }
 
 /// <summary>

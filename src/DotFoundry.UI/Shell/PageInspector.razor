@@ -142,9 +142,17 @@
         </BbItemContent>
     </BbItem>;
 
-    /// <summary>The value as the list renders it; a value that cannot be rendered does not break the panel.</summary>
+    /// <summary>What the panel shows instead of a [Secret] field's value.</summary>
+    public const string SecretMask = "••••••";
+
+    /// <summary>
+    /// The value as the list renders it; a value that cannot be rendered does not break the panel. A [Secret] field is
+    /// masked, as in the API, Excel exports and the change log: the loaded record holds it decrypted.
+    /// </summary>
     private string Value(FieldMetadata field)
     {
+        if (field.IsSecret)
+            return SecretMask;
         try
         {
             var text = FieldDisplay.Text(field, field.GetValue(_record!));

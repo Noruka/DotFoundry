@@ -119,6 +119,8 @@ public static class PackageFeedAddresses
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
+                // A proxy from HTTP(S)_PROXY would make the address check below judge the proxy instead of the destination.
+                UseProxy = false,
                 AllowAutoRedirect = true,
                 MaxAutomaticRedirections = 5,
                 UseCookies = false,

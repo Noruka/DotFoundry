@@ -186,7 +186,7 @@ public sealed partial class SubscriptionService(ApiService api, IServiceProvider
         var companyId = Guid.Parse(company.Groups["id"].Value);
         var found = (await services.GetRequiredService<CompanyService>().ListAsync(call.Aborted)).FirstOrDefault(c => c.SystemId == companyId)
             ?? throw Invalid($"the company {companyId} does not exist");
-        var permissions = services.GetService<IPermissions>() ?? AllowAllPermissions.Instance;
+        var permissions = services.GetService<IPermissions>() ?? DenyAllPermissions.Instance;
         if (!permissions.CanRun(entity.Page.ClrType) || !permissions.Can(entity.Page.Table.ClrType, TablePermission.Read))
             throw new PermissionDeniedException($"This client cannot read {entity.Api.EntitySetName}, so it cannot subscribe to it.");
         return new Target($"{model.Route}/companies({companyId})/{entity.Api.EntitySetName}", entity, found);

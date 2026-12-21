@@ -298,6 +298,7 @@ public static class SecurityServiceCollectionExtensions
         // The admin center: super administrators, technicians and organization owners.
         services.RemoveAll<IAdminCenterAccess>();
         services.AddScoped<IAdminCenterAccess, PlatformAdminCenterAccess>();
+        services.AddHostedService<SecurityRegistrationCheck>();
         services.AddSingleton<PermissionCache>();
         // Per-organization and per-environment roles, and the owners' default SUPER in new environments.
         services.AddSingleton<RoleAssignments>();
@@ -309,6 +310,7 @@ public static class SecurityServiceCollectionExtensions
         // Temporary passwords, two-step verification and per-address attempt limit.
         services.AddScoped<AccountSecurity>();
         services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<CredentialThrottle>();
         // Forgotten passwords and welcome links, sent through the instance email.
         services.AddSingleton<RecoveryThrottle>();
         services.AddScoped<AccountRecovery>();
@@ -375,6 +377,7 @@ public static class SecurityServiceCollectionExtensions
                     emails.Seen(new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/"));
                 return next(http);
             });
+        app.UseDotFoundryCredentialThrottle();
         app.UseAuthentication();
         app.UseAuthorization();
         return app;

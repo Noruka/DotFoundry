@@ -142,6 +142,8 @@ public static class OutboundHttpServiceCollectionExtensions
     {
         // Safe to follow: every connection goes through the address check below, and the handler never follows a redirect
         // from https to http.
+        // A proxy from HTTP(S)_PROXY would make the address check below judge the proxy instead of the destination.
+        UseProxy = false,
         AllowAutoRedirect = true,
         MaxAutomaticRedirections = 5,
         UseCookies = false,

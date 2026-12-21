@@ -21,8 +21,8 @@ public sealed class ExtensionPackageService(IDbContextFactory<PlatformDbContext>
     /// <summary>Throws <see cref="DotFoundry.Security.PermissionDeniedException"/> (<c>DF0120</c>) if the acting user is not a super administrator.</summary>
     public async Task RequireAdministratorAsync(CancellationToken cancellationToken = default)
     {
-        if (access is null || user is null) return;
-        if ((await access.ScopeAsync(user, cancellationToken)).Level != Environments.AdminCenterLevel.Super)
+        // Without the services that say who is acting, nobody is a super administrator.
+        if (access is null || user is null || (await access.ScopeAsync(user, cancellationToken)).Level != Environments.AdminCenterLevel.Super)
             throw new DotFoundry.Security.PermissionDeniedException(T("Only platform administrators upload, validate, install, update or remove extensions: an extension is code that runs with the rights of the platform.")
                 + $" ({ExtensionSecurityErrors.AdministratorsOnly})");
     }

@@ -2,10 +2,11 @@
     "Select from full list": the related table's list in a dialog, with its search, filters, sort and paging, to pick a
     row. Clicking a row marks it and "OK" (or double-click) picks it; "Cancel" or Escape closes without changes. The
     relation's filters are fixed (neither visible nor removable). Code's LookupAsync opens it too, and LookupManyAsync
-    with Many: the rows are marked with the checkboxes and "OK" returns them all.
+    with Many: the rows are marked with the checkboxes and "OK" returns them all. Over a temporary table, the list shows
+    those rows in memory instead of the table's.
 *@
 <div class="flex min-w-0 flex-col gap-4" data-lookup-dialog="@Page.Name">
-    <ListView Page="Page" FixedFilters="FixedFilters" FixedCondition="FixedCondition" Picking="true" PickMany="Many" Marked="Mark" MarkedRows="MarkRows" Picked="PickAsync" />
+    <ListView Page="Page" FixedFilters="FixedFilters" FixedCondition="FixedCondition" TemporaryRows="TemporaryRows" Picking="true" PickMany="Many" Marked="Mark" MarkedRows="MarkRows" Picked="PickAsync" />
     <div class="flex justify-end gap-2">
         <BbButton Variant="ButtonVariant.Outline" OnClick="() => Dialog.CancelAsync()" data-lookup-cancel="">@T("Cancel")</BbButton>
         <BbButton OnClick="OkAsync" Disabled="@(Many ? _markedRows.Count == 0 : _marked is null)" data-lookup-ok="">@T("OK")</BbButton>
@@ -23,6 +24,9 @@
 
     /// <summary>A condition the filters cannot express (a relation's <c>||</c> or <c>Contains</c>), always applied.</summary>
     [Parameter] public DotFoundry.Data.Querying.ListCondition? FixedCondition { get; set; }
+
+    /// <summary>Rows in memory (a temporary table from code) shown instead of the table's.</summary>
+    [Parameter] public IReadOnlyList<TableEntity>? TemporaryRows { get; set; }
 
     /// <summary>Several rows can be picked: the dialog closes with the list of rows instead of one row.</summary>
     [Parameter] public bool Many { get; set; }

@@ -208,6 +208,19 @@ var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
 Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
 ```
 
+Una búsqueda sobre una tabla temporal (`LookupAsync(temporal)`) toma las mismas respuestas: la propia fila temporal, una
+`List` de ellas o `null`; la acción recibe de vuelta sus propias instancias. Una ventana de progreso (`OpenProgress`) queda en
+`session.Progress` con su título, total, último paso y texto, pero solo cuando la sesión tiene un usuario delante
+(`session.Answer()` sin respuestas basta): sin él, como en un trabajo, no se muestra nada. El final de la acción la cierra.
+Ver [Tablas temporales](sdk/temporary-tables.md) y [Ventanas de progreso](sdk/progress-windows.md).
+
+```csharp
+session.Answer();
+await list.InvokeAsync("PostAll");
+var window = Assert.Single(session.Progress);
+Assert.Equal(("Posting sales", 2, 2), (window.Title, window.Total, window.Current));
+```
+
 ### Notificaciones
 
 Los avisos de página que se muestran durante la sesión están en `session.Notifications`, en orden: un aviso con el mismo

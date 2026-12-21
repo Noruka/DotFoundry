@@ -69,6 +69,9 @@ A real report (dataset, request page, PDF and Excel) is a `[Report]` and is plac
   running: the UI opens a dialog with its picker and without a file it does not run.
   `[PageAction(Accept = ".nupkg", MaxFileSize = 32 * 1024 * 1024)]` limits the types and the size (10 MB by default).
   More than one `ActionFile`, a size that is not positive, or `Accept`/`MaxFileSize` on an action without a file is `DF0101`.
+- **Shortcut.** `ShortcutKey = "F9"` runs the action from the keyboard; see [Keyboard shortcuts](#keyboard-shortcuts).
+- **Long processes.** `context.OpenProgress(title, total)` shows a [progress window](progress-windows.md) with a
+  *Cancel* button while the action runs.
 - **Opening something else when done.** `context.OpenNew<TPage>(values)` opens the new card of a page with fields already
   set (by property name), without inserting anything until the user completes it: "Copy" on an environment opens the
   new environment with the source and type filled in. `context.OpenFiltered<TPage>(new() { ["Field"] = "filter" })` opens a
@@ -82,6 +85,39 @@ A real report (dataset, request page, PDF and Excel) is a `[Report]` and is plac
   go through storage: `ActionDownloads` keeps it in memory for five minutes under a random token, for a single
   download by whoever ran the action (`/{customer}/{environment}/downloads/{token}`). A file that must stay with a
   record goes through `IFileStorage`.
+
+## Keyboard shortcuts
+
+`ShortcutKey` gives an action a key combination that runs it from anywhere on the page, as a click on its button or
+menu entry would: with the same confirmation, the same checks (hidden, disabled or busy, the key does nothing) and, on a
+card, after saving the field being typed in.
+
+```csharp
+[PageAction("Post", Icon = Icon.Send, Promoted = true, ShortcutKey = "F9")]
+public Task Post(SalesOrder order, ActionContext<SalesOrder> context) => …;
+
+[PageAction("Release", Group = "Status", ShortcutKey = "Ctrl+Shift+R")]   // refused: the browser's hard reload
+public void Release(SalesOrder order) => …;
+```
+
+- **Writing it.** Modifiers (`Ctrl`, `Shift`, `Alt`, in any order and case) and a key, joined with `+`. The key is a
+  letter, a digit, `F1`–`F12`, `Enter`, `Delete`, `Insert`, `Home`, `End`, `PageUp` or `PageDown`. A letter, a digit or
+  an editing key needs `Ctrl` or `Alt`, so that typing in a field is never taken over; a function key may go alone. The
+  compiler stores it as `Ctrl+Shift+Alt+Key` (`PageActionMetadata.ShortcutKey`).
+- **Refused.** The shortcuts the browser or the platform already use: copy, paste, undo, select all, find, print, save,
+  new tab or window, reload (`Ctrl+R`, `F5`), developer tools (`F12`, `Ctrl+Shift+I`), full screen (`F11`), the tabs
+  (`Ctrl+1`…`Ctrl+9`), `F1`, the search (`Ctrl+K`), the page inspection (`Ctrl+Alt+F1`) and a few more
+  (`ShortcutKeys.Reserved`). `Shift` with a digit is refused too, because most keyboards type a symbol instead. Any of
+  these is `DF0640`.
+- **One action per shortcut.** Two actions of a page with the same shortcut, counting those its page extensions add, is
+  `DF0641`. Different pages may reuse a shortcut.
+- **Where it works.** On the page itself: a list, a card, a diagram, a calendar, a kanban or a Gantt, also while typing in
+  a field. A part inside a card (its lines) does not listen to shortcuts, so they never clash with the card's. A modal
+  card opened from code takes the shortcuts while it is open, and the page behind gets them back when it closes.
+- **Shown.** In the menu the shortcut goes at the end of the entry; on a promoted button, in its tooltip. Both carry
+  `aria-keyshortcuts`, so assistive technology announces it.
+- **macOS.** `Ctrl` also matches `Cmd`. `Alt` (Option) with a letter or a digit types another character on a Mac keyboard
+  and does not reach the page: prefer `Ctrl+Shift+…` or a function key for actions used on Macs.
 
 ## Actions that ask for data
 

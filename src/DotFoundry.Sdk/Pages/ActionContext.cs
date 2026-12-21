@@ -48,7 +48,7 @@ public abstract class ActionContext : DotFoundry.Dialogs.IUserDialogs
 
     /// <summary>
     /// Opens a list in a dialog to pick one row in the middle of the action: the row, read in the action's unit of work,
-    /// or null if cancelled. Ask before saving anything (<c>DF0205</c>). See <see cref="DotFoundry.Dialogs.IUserDialogs.LookupAsync{TPage, TEntity}"/>.
+    /// or null if cancelled. Ask before saving anything (<c>DF0205</c>). See <see cref="DotFoundry.Dialogs.IUserDialogs.LookupAsync{TPage, TEntity}(IReadOnlyDictionary{string, string})"/>.
     /// </summary>
     public Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
         where TPage : ListPage<TEntity> where TEntity : TableEntity => DotFoundry.Dialogs.Dialog.LookupAsync<TPage, TEntity>(filters);
@@ -71,6 +71,23 @@ public abstract class ActionContext : DotFoundry.Dialogs.IUserDialogs
     /// </summary>
     public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
         => DotFoundry.Dialogs.Dialog.RunModalAsync<TPage, TEntity>(record);
+
+    /// <summary>Picks one row from rows computed in memory, shown on a list in a dialog; null if cancelled.</summary>
+    public Task<TEntity?> LookupAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => DotFoundry.Dialogs.Dialog.LookupAsync<TPage, TEntity>(rows);
+
+    /// <summary>Picks one row from rows computed in memory, shown on the table's lookup list; null if cancelled.</summary>
+    public Task<TEntity?> LookupAsync<TEntity>(TemporaryTable<TEntity> rows) where TEntity : TableEntity => DotFoundry.Dialogs.Dialog.LookupAsync(rows);
+
+    /// <summary>Picks several rows from rows computed in memory; empty if cancelled.</summary>
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => DotFoundry.Dialogs.Dialog.LookupManyAsync<TPage, TEntity>(rows);
+
+    /// <summary>
+    /// Opens a progress window over the page while the action runs; close it with <c>using</c>. See
+    /// <see cref="DotFoundry.Dialogs.IUserDialogs.OpenProgress"/>.
+    /// </summary>
+    public DotFoundry.Dialogs.IProgressDialog OpenProgress(string title, int total = 0) => DotFoundry.Dialogs.Dialog.OpenProgress(title, total);
 
     /// <summary>Text the UI shows the user when the action succeeds (a notification).</summary>
     public void Message(string text) => _messages.Add(text);

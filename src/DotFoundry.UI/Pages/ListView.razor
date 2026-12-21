@@ -174,7 +174,7 @@ else
             </ActionGroup>
             @if (!Picking)
             {
-            <PageActions Page="Page" Position="40" Target="CurrentTarget()" Record="ActionRecord()" Disabled="_busy" BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+            <PageActions Page="Page" Position="40" Shortcuts="!Embedded" Target="CurrentTarget()" Record="ActionRecord()" Disabled="_busy" BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
             }
         </ChildContent>
         <Trailing>
@@ -558,6 +558,11 @@ else
     [Parameter] public IReadOnlyList<ListFilter>? FixedFilters { get; set; }
     /// <summary>A fixed condition the filters cannot express (a relation's <c>||</c> or <c>Contains</c>), applied like <see cref="FixedFilters"/>.</summary>
     [Parameter] public ListCondition? FixedCondition { get; set; }
+    /// <summary>
+    /// Rows in memory to show instead of the table's (a temporary table picked from code): searched, filtered, sorted and
+    /// totalled the same way, and read-only. Only while <see cref="Picking"/>.
+    /// </summary>
+    [Parameter] public IReadOnlyList<TableEntity>? TemporaryRows { get; set; }
     /// <summary>The card containing this subpage: saved (or inserted) before a line is touched.</summary>
     [CascadingParameter] public RecordHost? Host { get; set; }
     private bool _filtersOpen;
@@ -599,9 +604,9 @@ else
     }
 
     /// <summary>Only FactBoxes the current user can see count (runnable page and readable table).</summary>
-    private bool CanInsert => Tables.Can(Page.Table, TablePermission.Insert);
-    private bool CanModify => Tables.Can(Page.Table, TablePermission.Modify);
-    private bool CanDelete => Tables.Can(Page.Table, TablePermission.Delete);
+    private bool CanInsert => TemporaryRows is null && Tables.Can(Page.Table, TablePermission.Insert);
+    private bool CanModify => TemporaryRows is null && Tables.Can(Page.Table, TablePermission.Modify);
+    private bool CanDelete => TemporaryRows is null && Tables.Can(Page.Table, TablePermission.Delete);
     private bool HasFactBoxes => !Picking && (!Embedded && PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions)
         || (!Embedded && (Page.Layout.Attachments || Page.Layout.Preview is not null || (Page.Layout.ChangeLog && ChangeLogFactBox.Allowed(Models.Current, Permissions))) && Tables.Can(Page.Table, TablePermission.Read)));
 
@@ -1526,7 +1531,9 @@ else
         var recount = signature != _countSignature || _total < 0;
         try
         {
-            var page = await Tables.ListAsync(Page.Table, query, count: recount, request.CancellationToken);
+            var page = TemporaryRows is { } temporary
+                ? await Tables.ListInMemoryAsync(Page.Table, temporary, query, count: recount, request.CancellationToken)
+                : await Tables.ListAsync(Page.Table, query, count: recount, request.CancellationToken);
             if (recount)
             {
                 _total = page.Total;
@@ -1608,7 +1615,9 @@ else
         _totalsLoading = true;
         try
         {
-            var values = await Tables.TotalsAsync(Page.Table, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))]);
+            var values = TemporaryRows is { } temporary
+                ? await Tables.TotalsInMemoryAsync(Page.Table, temporary, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))])
+                : await Tables.TotalsAsync(Page.Table, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))]);
             if (version != _totalsVersion) return;
             _totalValues = values;
         }
@@ -1637,7 +1646,9 @@ else
         var ids = _selection.Where(id => !_pending.Contains(id)).ToList();
         try
         {
-            _selectionTotals = await Tables.TotalsAsync(Page.Table, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))], ids);
+            _selectionTotals = TemporaryRows is { } temporary
+                ? await Tables.TotalsInMemoryAsync(Page.Table, temporary, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))], ids)
+                : await Tables.TotalsAsync(Page.Table, _totalsQuery, [.. _totals.Select(t => (t.Field, t.Kind))], ids);
         }
         catch (Exception ex) when (ex is PlatformException or ListQueryException)
         {

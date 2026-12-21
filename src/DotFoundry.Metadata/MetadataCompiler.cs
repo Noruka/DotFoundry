@@ -170,6 +170,8 @@ public static partial class MetadataCompiler
                 extenders[page.ClrType].Add(type);
             }
         }
+        foreach (var page in pages)
+            ValidateShortcutKeys(page, actions[page.ClrType], errors);
         pages = pages.Select(p => ResolvePageValidations(p with { Actions = actions[p.ClrType], Layout = WithoutHiddenColumns(layouts[p.ClrType]), ExtendedBy = extenders[p.ClrType] }, errors)).ToList();
         foreach (var page in pages)
         {
@@ -1191,6 +1193,17 @@ public static partial class MetadataCompiler
                 : parameters.Contains(ActionParameter.Selected) ? ActionScope.Selection
                 : ActionScope.Page;
 
+            string? shortcut = null;
+            if (attribute.ShortcutKey is not null)
+            {
+                if (!ShortcutKeys.TryNormalize(attribute.ShortcutKey, out var canonical, out var problem))
+                {
+                    errors.Add(new(MetadataErrorCodes.InvalidShortcutKey, $"Action '{method.Name}' has ShortcutKey = \"{attribute.ShortcutKey}\": {problem}.", where));
+                    continue;
+                }
+                shortcut = canonical;
+            }
+
             var enabledWhen = Condition(target, method, attribute.Enabled, nameof(PageActionAttribute.Enabled), entityType, scope, where, errors, out var enabledValid);
             var visibleWhen = Condition(target, method, attribute.Visible, nameof(PageActionAttribute.Visible), entityType, scope, where, errors, out var visibleValid);
             if (!enabledValid || !visibleValid) continue;
@@ -1198,8 +1211,15 @@ public static partial class MetadataCompiler
             yield return new PageActionMetadata(name, attribute.Caption, attribute.Icon, attribute.Area, attribute.Promoted, attribute.Group,
                 attribute.Confirm, attribute.Destructive, scope, attribute.Permission, method, target, parameters, attribute.Tooltip)
                 { ParameterTypes = parameterTypes, EnabledWhen = enabledWhen, VisibleWhen = visibleWhen, Accept = attribute.Accept, MaxFileSize = attribute.MaxFileSize, Options = options,
-                  NoCommit = attribute.NoCommit, CollectErrors = attribute.CollectErrors };
+                  NoCommit = attribute.NoCommit, CollectErrors = attribute.CollectErrors, ShortcutKey = shortcut };
         }
+    }
+
+    /// <summary>Two actions of a page, its extensions' included, cannot share a shortcut (<c>DF0641</c>).</summary>
+    private static void ValidateShortcutKeys(PageMetadata page, IReadOnlyList<PageActionMetadata> actions, List<MetadataError> errors)
+    {
+        foreach (var clash in actions.Where(a => a.ShortcutKey is not null).GroupBy(a => a.ShortcutKey!).Where(g => g.Count() > 1))
+            errors.Add(new(MetadataErrorCodes.DuplicateShortcutKey, $"Page '{page.ClrType.Name}' has {clash.Key} on {string.Join(", ", clash.Select(a => $"'{a.TargetType.Name}.{a.Name}'"))}; a shortcut runs one action.", page.Name));
     }
 
     /// <summary>

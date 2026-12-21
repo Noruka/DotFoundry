@@ -313,6 +313,14 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   selección (`ListView.PickMany`) y *OK* devuelve las filas marcadas. Una ficha modal (`RunModalAsync`) abre
   `Pages/ModalCardDialog.razor`: los grupos visibles de la ficha como rejillas de `FieldEditor` sobre un `CardSession`, la
   clave de solo lectura y los cambios pendientes hasta que *OK* los escribe (`data-modal-ok`, `data-modal-cancel`).
+- Una búsqueda sobre una tabla temporal abre el mismo `LookupDialog` con `TemporaryRows`: `ListView` lista, filtra, ordena y
+  totaliza esas filas en memoria (`TableService.ListInMemoryAsync`, `TotalsInMemoryAsync`) y no ofrece New, Editar lista ni
+  Delete ([Tablas temporales](sdk/temporary-tables.md)).
+- Una ventana de progreso desde código (`OpenProgress`) es `Shared/ProgressWindow.razor`, que `BlazorDialogSurface` abre con
+  `DialogService` solo si el trabajo sigue en marcha a los 300 ms, sin botón de cerrar y cerrada solo por el código:
+  `BbProgress` con «{0} de {1}» (un `BbSpinner` si no hay total), el texto del paso y *Cancel*, que pide al código que pare
+  y pasa a «Cancelando…». Se repinta como mucho cada 150 ms (`data-progress-window`, `data-progress-count`,
+  `data-progress-text`, `data-progress-cancel`; [Ventanas de progreso](sdk/progress-windows.md)).
 
 ## Barra de acciones
 
@@ -335,6 +343,12 @@ parte: se desplaza en horizontal, así las etiquetas quedan en una línea y la p
   navega a la lista o la ficha con sus filtros, y un arreglo se ejecuta con `ErrorFixRunner`; un arreglo que funcionó
   muestra una marca y recarga la página, y uno que falló muestra su error bajo el elemento ([Errores y trabajo protegido](sdk/protected-work-errors.md)).
 - Sin permiso no hay botón: sin insertar no hay New, sin borrar no hay Delete, y las áreas sin acciones permitidas no se pintan.
+- Atajos de teclado (`[PageAction(ShortcutKey = "Ctrl+Shift+P")]`): `PageActions` con `Shortcuts` (todas las vistas de página
+  salvo una lista incrustada) apila una capa en el servicio por circuito `Services/ActionShortcuts`, que registra cada tecla
+  una vez en el `IKeyboardShortcutService` de Blueprint (también dentro de los campos); solo la capa de arriba atiende una
+  tecla, así que una búsqueda o una ficha modal sobre una página se queda sus teclas y las devuelve al cerrarse. Una tecla
+  solo ejecuta una acción visible y habilitada, como lo haría un clic. La tecla se muestra con `BbKbd` en el tooltip del
+  botón, con `BbDropdownMenuShortcut` en el menú y en `aria-keyshortcuts` ([Acciones](sdk/actions.md#atajos-de-teclado)).
 
 ## Paneles, subpáginas y FactBoxes
 

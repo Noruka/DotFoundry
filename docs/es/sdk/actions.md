@@ -69,6 +69,9 @@ Un informe de verdad (dataset, petición, PDF y Excel) es un `[Report]` y se pon
   ejecutarse: la UI abre un diálogo con su selector y sin archivo no se ejecuta.
   `[PageAction(Accept = ".nupkg", MaxFileSize = 32 * 1024 * 1024)]` limita los tipos y el tamaño (10 MB por defecto).
   Más de un `ActionFile`, un tamaño que no es positivo o `Accept`/`MaxFileSize` en una acción sin archivo es `DF0101`.
+- **Atajo.** `ShortcutKey = "F9"` ejecuta la acción desde el teclado; ver [Atajos de teclado](#atajos-de-teclado).
+- **Procesos largos.** `context.OpenProgress(título, total)` enseña una [ventana de progreso](progress-windows.md) con un
+  botón *Cancelar* mientras la acción se ejecuta.
 - **Abrir otra cosa al terminar.** `context.OpenNew<TPage>(valores)` abre la ficha nueva de una página con campos ya
   puestos (por nombre de propiedad), sin insertar nada hasta que el usuario la completa: «Copy» de un entorno abre el
   entorno nuevo con el origen y el tipo rellenos. `context.OpenFiltered<TPage>(new() { ["Campo"] = "filtro" })` abre una
@@ -82,6 +85,41 @@ Un informe de verdad (dataset, petición, PDF y Excel) es un `[Report]` y se pon
   pasa por el almacenamiento: `ActionDownloads` lo tiene en memoria cinco minutos bajo un vale aleatorio, para una sola
   descarga de quien ejecutó la acción (`/{cliente}/{entorno}/downloads/{vale}`). Un archivo que deba quedarse con un
   registro va por `IFileStorage`.
+
+## Atajos de teclado
+
+`ShortcutKey` da a una acción una combinación de teclas que la ejecuta desde cualquier punto de la página, igual que un
+clic en su botón o en su entrada de menú: con la misma confirmación, las mismas comprobaciones (oculta, deshabilitada u
+ocupada, la tecla no hace nada) y, en una ficha, después de guardar el campo en el que se está escribiendo.
+
+```csharp
+[PageAction("Post", Icon = Icon.Send, Promoted = true, ShortcutKey = "F9")]
+public Task Post(SalesOrder order, ActionContext<SalesOrder> context) => …;
+
+[PageAction("Release", Group = "Status", ShortcutKey = "Ctrl+Shift+R")]   // rechazado: la recarga forzada del navegador
+public void Release(SalesOrder order) => …;
+```
+
+- **Cómo se escribe.** Modificadores (`Ctrl`, `Shift`, `Alt`, en cualquier orden y mayúsculas o minúsculas) y una tecla,
+  unidos con `+`. La tecla es una letra, un dígito, `F1`–`F12`, `Enter`, `Delete`, `Insert`, `Home`, `End`, `PageUp` o
+  `PageDown`. Una letra, un dígito o una tecla de edición necesitan `Ctrl` o `Alt`, para que escribir en un campo nunca
+  quede capturado; una tecla de función puede ir sola. El compilador la guarda como `Ctrl+Shift+Alt+Tecla`
+  (`PageActionMetadata.ShortcutKey`).
+- **Rechazados.** Los atajos que ya usan el navegador o la plataforma: copiar, pegar, deshacer, seleccionar todo, buscar,
+  imprimir, guardar, pestaña o ventana nueva, recargar (`Ctrl+R`, `F5`), herramientas de desarrollo (`F12`,
+  `Ctrl+Shift+I`), pantalla completa (`F11`), las pestañas (`Ctrl+1`…`Ctrl+9`), `F1`, la búsqueda (`Ctrl+K`), la
+  inspección de página (`Ctrl+Alt+F1`) y algunos más (`ShortcutKeys.Reserved`). También se rechaza `Shift` con un dígito,
+  porque la mayoría de teclados escriben un símbolo. Cualquiera de estos es `DF0640`.
+- **Una acción por atajo.** Dos acciones de una página con el mismo atajo, contando las que añaden sus extensiones de
+  página, es `DF0641`. Páginas distintas pueden repetir atajo.
+- **Dónde funciona.** En la propia página: una lista, una ficha, un diagrama, un calendario, un kanban o un Gantt, también
+  mientras se escribe en un campo. Una parte dentro de una ficha (sus líneas) no escucha atajos, así que nunca chocan con
+  los de la ficha. Una ficha modal abierta desde código se queda con los atajos mientras está abierta, y la página de
+  detrás los recupera al cerrarla.
+- **Visibles.** En el menú el atajo va al final de la entrada; en un botón promocionado, en su tooltip. Los dos llevan
+  `aria-keyshortcuts`, para que las tecnologías de apoyo lo anuncien.
+- **macOS.** `Ctrl` también vale para `Cmd`. `Alt` (Opción) con una letra o un dígito escribe otro carácter en un teclado
+  de Mac y no llega a la página: para acciones que se usen en Mac, mejor `Ctrl+Shift+…` o una tecla de función.
 
 ## Acciones que piden datos
 

@@ -29,11 +29,13 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Attachments and media fields](sdk/files.md) | Attachments, `[Media]` fields, preview, `IFileStorage` |
 |  | [Change log](sdk/change-log.md) | What is logged, excluding tables and fields, reading the history |
 |  | [Virtual and metadata tables](sdk/virtual-tables.md) | `TableSource<T>`, metadata tables, page inspection |
+|  | [Temporary tables](sdk/temporary-tables.md) | `TemporaryTable<T>`: rows in memory, keys, LINQ, picking from them in a dialog |
 | Pages | [Pages: addresses, navigation and saving](sdk/pages.md) | Page types, `[Page]` options, addresses, saving, inline insertion |
 |  | [Lists: filters, views, totals and search](sdk/lists.md) | Filter syntax, views, totals, search, drill-down and lookup |
 |  | [Parts, FactBoxes and composite pages](sdk/parts.md) | `ListPartPage`, `FactBoxPage`, filter pane, zones and named elements |
 |  | [Dynamic pages: Visible, Editable and variables](sdk/dynamic-pages.md) | `Visible`, `Editable`, page variables, page triggers |
-|  | [Actions](sdk/actions.md) | `[PageAction]`, scope, transaction, permissions, actions that ask for data |
+|  | [Actions](sdk/actions.md) | `[PageAction]`, scope, transaction, permissions, keyboard shortcuts, actions that ask for data |
+|  | [Progress windows](sdk/progress-windows.md) | `OpenProgress`: steps, text and *Cancel* during a long process |
 |  | [Role Centers and widgets](sdk/role-centers.md) | Cues, charts, lists, links and value widgets; profiles; periods |
 |  | [Wizards and journals](sdk/wizards-journals.md) | `WizardPage<T>`, `WorksheetPage<T>` |
 |  | [Diagrams, calendar, kanban and Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |

@@ -1,0 +1,110 @@
+@implements IDisposable
+
+@*
+    A progress window opened from code (context.OpenProgress, Dialog.OpenProgress), shown by BlazorDialogSurface through
+    DialogService: a bar with "n of total" when the total is known (a spinner otherwise), the code's line of text and
+    Cancel. It cannot be closed by hand: it closes when the code disposes the progress or its action ends. It repaints
+    at most a few times per second, whatever the code's update rate.
+*@
+<div class="flex flex-col gap-4" data-progress-window aria-live="polite">
+    @if (Progress.Total > 0)
+    {
+        <div class="flex flex-col gap-2">
+            <BbProgress Value="@Math.Min(_current, Progress.Total)" Max="@Progress.Total" aria-label="@Progress.Title" />
+            <BbTypographyMuted data-progress-count>@T("{0} of {1}", _current.ToString("N0"), Progress.Total.ToString("N0"))</BbTypographyMuted>
+        </div>
+    }
+    else
+    {
+        <div class="flex items-center gap-2">
+            <BbSpinner Size="SpinnerSize.Small" AriaLabel="@Progress.Title" />
+            @if (_current > 0)
+            {
+                <BbTypographyMuted data-progress-count>@_current.ToString("N0")</BbTypographyMuted>
+            }
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(_text))
+    {
+        <BbTypographySmall data-progress-text>@_text</BbTypographySmall>
+    }
+    <div class="flex justify-end">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="Cancel" Disabled="_cancelled" data-progress-cancel>
+            @(_cancelled ? T("Cancelling…") : T("Cancel"))
+        </BbButton>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+    /// <summary>The progress the code writes to.</summary>
+    [Parameter, EditorRequired] public DotFoundry.Dialogs.ProgressDialog Progress { get; set; } = null!;
+
+    private static readonly TimeSpan RepaintEvery = TimeSpan.FromMilliseconds(150);
+
+    private int _current;
+    private string? _text;
+    private bool _cancelled;
+    private int _repaintQueued;
+    private bool _closing;
+
+    protected override void OnInitialized()
+    {
+        Read();
+        Progress.Changed += OnChanged;
+        Progress.Closed += OnClosed;
+        if (Progress.IsClosed) OnClosed();
+    }
+
+    private void Read()
+    {
+        _current = Progress.Current;
+        _text = Progress.Text;
+        _cancelled = Progress.IsCancelled;
+    }
+
+    // Raised on the code's own flow, maybe many times per millisecond: one repaint per interval is queued.
+    private void OnChanged()
+    {
+        if (Interlocked.Exchange(ref _repaintQueued, 1) == 1) return;
+        _ = RepaintAsync();
+
+        async Task RepaintAsync()
+        {
+            try
+            {
+                await Task.Delay(RepaintEvery);
+                Interlocked.Exchange(ref _repaintQueued, 0);
+                await InvokeAsync(() =>
+                {
+                    Read();
+                    StateHasChanged();
+                });
+            }
+            catch (ObjectDisposedException)
+            {
+                // The circuit is gone.
+            }
+        }
+    }
+
+    private void OnClosed() => _ = InvokeAsync(async () =>
+    {
+        if (_closing) return;
+        _closing = true;
+        await Dialog.CloseAsync(DialogResult.Ok(true));
+    });
+
+    private void Cancel()
+    {
+        Progress.Cancel();
+        Read();
+    }
+
+    public void Dispose()
+    {
+        Progress.Changed -= OnChanged;
+        Progress.Closed -= OnClosed;
+    }
+}

@@ -99,7 +99,7 @@ else
                 </ActionGroup>
                 @* Not disabled while saving: the click that follows a field's blur waits for the save (BeforeRun)
                    instead of being lost. *@
-                <PageActions Page="Page" Position="40" Target="@(ActionsWait ? ActionTarget.None : ActionTarget.Record(Page.Table, _entity.SystemId))" Record="@(ActionsWait ? null : IsNew ? _entity : _stored)" Disabled="@(_errors.Count > 0)"
+                <PageActions Page="Page" Position="40" Shortcuts="true" Target="@(ActionsWait ? ActionTarget.None : ActionTarget.Record(Page.Table, _entity.SystemId))" Record="@(ActionsWait ? null : IsNew ? _entity : _stored)" Disabled="@(_errors.Count > 0)"
                              BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
                 <ActionGroup Name="back" Position="50">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="BackAsync">

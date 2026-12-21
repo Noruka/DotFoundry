@@ -170,6 +170,13 @@ public sealed class TestSession : IAsyncDisposable
     /// <summary>The questions the code asked (empty if the test gave no answers).</summary>
     public IReadOnlyList<string> Asked => _dialogs?.Asked ?? [];
 
+    /// <summary>
+    /// The progress windows the code opened (<c>OpenProgress</c>), with their title, total and last step and text. Only
+    /// while the session has a user in front of it (<see cref="Answer"/> was called, even with no answers): without one,
+    /// a progress window is not shown, as in a job.
+    /// </summary>
+    public IReadOnlyList<DotFoundry.Dialogs.IProgressDialog> Progress => _dialogs?.Progress ?? [];
+
     // ---- Notifications ----
 
     /// <summary>

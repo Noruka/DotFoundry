@@ -28,6 +28,18 @@ public interface IDialogSurface
     /// with OK and their changes were saved, false if canceled (their changes are discarded).
     /// </summary>
     Task<bool> RunModalAsync(PageMetadata page, Guid systemId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="PickAsync"/>, over rows in memory (a temporary table) instead of the database: the
+    /// <see cref="TableEntity.SystemId"/> of the picked rows, or null if canceled. The list is read-only.
+    /// </summary>
+    Task<IReadOnlyList<Guid>?> PickTemporaryAsync(PageMetadata page, IReadOnlyList<TableEntity> rows, bool many, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Shows <paramref name="progress"/> over the page until it closes; returns at once. Cancel on the window calls
+    /// <see cref="ProgressDialog.Cancel"/>.
+    /// </summary>
+    void ShowProgress(ProgressDialog progress);
 }
 
 /// <summary>
@@ -80,10 +92,11 @@ public sealed class DialogPresenter
 /// User questions during an execution (<see cref="IUserDialogs"/>): applies the rules (no user, after writing, timeout)
 /// and passes the question to the presenter's surface. Lookups and modal cards also check the page (<c>DF0581</c>–<c>DF0584</c>)
 /// and read the result in <paramref name="db"/>, the caller's unit of work; <paramref name="canOpen"/> is the user's
-/// permission to open a page.
+/// permission to open a page. <paramref name="track"/> receives each progress window opened, so that whoever runs the code
+/// closes it when the code ends.
 /// </summary>
 public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresenter? presenter, TimeSpan timeout, CancellationToken cancellationToken = default,
-    Func<PageMetadata, bool>? canOpen = null) : IUserDialogs
+    Func<PageMetadata, bool>? canOpen = null, Action<IDisposable>? track = null) : IUserDialogs
 {
     public bool GuiAllowed => presenter?.Surface is not null;
 
@@ -145,6 +158,45 @@ public sealed class RuntimeUserDialogs(Data.PlatformDbContext? db, DialogPresent
         if (ok && entry.State == EntityState.Unchanged)
             await entry.ReloadAsync(cancellationToken);
         return ok;
+    }
+
+    public async Task<TEntity?> LookupAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => (await PickTemporaryAsync(typeof(TPage), rows, many: false)).FirstOrDefault();
+
+    public async Task<TEntity?> LookupAsync<TEntity>(TemporaryTable<TEntity> rows) where TEntity : TableEntity
+        => (await PickTemporaryAsync(null, rows, many: false)).FirstOrDefault();
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => PickTemporaryAsync(typeof(TPage), rows, many: true);
+
+    public IProgressDialog OpenProgress(string title, int total = 0)
+    {
+        var progress = new ProgressDialog(title, total);
+        track?.Invoke(progress);
+        // No user: the same code runs (a job, the API) and the window is simply not shown.
+        presenter?.Surface?.ShowProgress(progress);
+        return progress;
+    }
+
+    private async Task<IReadOnlyList<TEntity>> PickTemporaryAsync<TEntity>(Type? pageType, TemporaryTable<TEntity> rows, bool many) where TEntity : TableEntity
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var metadata = Context().Metadata;
+        var page = pageType is not null
+            ? metadata.Pages.FirstOrDefault(p => p.ClrType == pageType)
+            : metadata.FindTable(typeof(TEntity)) is { } table ? metadata.LookupPageFor(table) : null;
+        if (page is null || page.Table.ClrType != typeof(TEntity) || page.Table.IsQuery || page.Kind != PageKind.List)
+            throw new PlatformException(T("{0} cannot show temporary rows: it is not an installed list over {1}.", pageType?.Name ?? typeof(TEntity).Name, typeof(TEntity).Name) + $" ({DialogErrors.InvalidDialogPage})");
+        if (canOpen is not null && !canOpen(page))
+            throw new PlatformException(T("You do not have permission to open {0}.", page.Caption) + $" ({DialogErrors.DialogPageDenied})");
+        var question = T("Select {0}", page.Table.Caption.ToLowerInvariant());
+        var surface = Check(question);
+        var snapshot = rows.ToList();
+        var picked = await AskAsync(question, token => surface.PickTemporaryAsync(page, snapshot, many, token));
+        if (picked is not { Count: > 0 }) return [];
+        return [.. picked.Distinct().Select(id => snapshot.FirstOrDefault(row => row.SystemId == id)).OfType<TEntity>()];
     }
 
     private async Task<IReadOnlyList<TEntity>> PickAsync<TEntity>(Type? pageType, IReadOnlyDictionary<string, string>? filters, bool many) where TEntity : TableEntity

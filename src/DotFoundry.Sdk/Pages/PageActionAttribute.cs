@@ -50,6 +50,18 @@ public sealed class PageActionAttribute(string caption) : Attribute
     /// </summary>
     public string? Permission { get; init; }
 
+    /// <summary>
+    /// A keyboard shortcut that runs the action from anywhere on the page, also while typing in a field (a card saves
+    /// the field first, as with a click): <c>"Ctrl+Shift+P"</c>, <c>"Alt+N"</c>, <c>"F9"</c>, <c>"Ctrl+F9"</c>. It is
+    /// shown next to the action's caption. Written as modifiers (<c>Ctrl</c>, <c>Shift</c>, <c>Alt</c>) and a key joined
+    /// with <c>+</c>; the key is a letter, a digit, <c>F1</c>–<c>F12</c>, <c>Enter</c>, <c>Delete</c>, <c>Insert</c>,
+    /// <c>Home</c>, <c>End</c>, <c>PageUp</c> or <c>PageDown</c>. A letter, digit or editing key needs <c>Ctrl</c> or
+    /// <c>Alt</c> so that typing is not taken over. Shortcuts the browser or the platform already use (<c>Ctrl+C</c>,
+    /// <c>Ctrl+K</c>, <c>F5</c>…) are refused, and so is the same shortcut on two actions of a page, page extensions
+    /// included (<c>DF0640</c>, <c>DF0641</c>). On macOS, <c>Ctrl</c> is also <c>Cmd</c>.
+    /// </summary>
+    public string? ShortcutKey { get; init; }
+
     /// <summary>Help text shown when hovering over the action's button (a <c>BbTooltip</c>).</summary>
     public string? Tooltip { get; init; }
 

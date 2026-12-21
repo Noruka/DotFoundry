@@ -50,7 +50,7 @@ public interface IUserDialogs
         where TPage : ListPage<TEntity> where TEntity : TableEntity;
 
     /// <summary>
-    /// Like <see cref="LookupAsync{TPage, TEntity}"/> with the table's lookup list: <c>[Table(LookupPage = …)]</c>, its
+    /// Like <see cref="LookupAsync{TPage, TEntity}(IReadOnlyDictionary{string, string})"/> with the table's lookup list: <c>[Table(LookupPage = …)]</c>, its
     /// <c>DrillDownPage</c> or its first list.
     /// </summary>
     Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity;
@@ -62,7 +62,7 @@ public interface IUserDialogs
     Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
         where TPage : ListPage<TEntity> where TEntity : TableEntity;
 
-    /// <summary>Like <see cref="LookupManyAsync{TPage, TEntity}"/> with the table's lookup list.</summary>
+    /// <summary>Like <see cref="LookupManyAsync{TPage, TEntity}(IReadOnlyDictionary{string, string})"/> with the table's lookup list.</summary>
     Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity;
 
     /// <summary>
@@ -72,6 +72,31 @@ public interface IUserDialogs
     /// sees what the user changed.
     /// </summary>
     Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>
+    /// Opens <typeparamref name="TPage"/> in a dialog over the rows of a temporary table instead of the database, to pick
+    /// one, with the page's columns, search, filters and sort; returns that row object of <paramref name="rows"/>, or null
+    /// if the user cancels. The list is read-only. The page may be over a stored or a virtual table.
+    /// </summary>
+    Task<TEntity?> LookupAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>Like <see cref="LookupAsync{TPage, TEntity}(TemporaryTable{TEntity})"/> with the table's lookup list.</summary>
+    Task<TEntity?> LookupAsync<TEntity>(TemporaryTable<TEntity> rows) where TEntity : TableEntity;
+
+    /// <summary>
+    /// Like <see cref="LookupAsync{TPage, TEntity}(TemporaryTable{TEntity})"/>, to pick several rows with the selection
+    /// checkboxes; empty if the user cancels. Useful to review computed rows and choose which ones to process.
+    /// </summary>
+    Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity;
+
+    /// <summary>
+    /// Opens a progress window over the page (<see cref="IProgressDialog"/>) and goes on at once; close it with
+    /// <c>using</c>. <paramref name="total"/> is the number of steps, 0 if unknown. With no user present it shows nothing.
+    /// It asks nothing, so it works after writing too.
+    /// </summary>
+    IProgressDialog OpenProgress(string title, int total = 0);
 
     /// <summary>
     /// Shows <paramref name="notification"/> at the top of the user's page and goes on at once: it asks nothing and works
@@ -110,27 +135,44 @@ public static class Dialog
     public static Task<TEnum?> StrMenuAsync<TEnum>(string? instruction = null, TEnum? defaultValue = null) where TEnum : struct, Enum
         => Current.StrMenuAsync(instruction, defaultValue);
 
-    /// <inheritdoc cref="IUserDialogs.LookupAsync{TPage, TEntity}"/>
+    /// <inheritdoc cref="IUserDialogs.LookupAsync{TPage, TEntity}(IReadOnlyDictionary{string, string})"/>
     public static Task<TEntity?> LookupAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
         where TPage : ListPage<TEntity> where TEntity : TableEntity
         => Current.LookupAsync<TPage, TEntity>(filters);
 
-    /// <inheritdoc cref="IUserDialogs.LookupAsync{TEntity}"/>
+    /// <inheritdoc cref="IUserDialogs.LookupAsync{TEntity}(IReadOnlyDictionary{string, string})"/>
     public static Task<TEntity?> LookupAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
         => Current.LookupAsync<TEntity>(filters);
 
-    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TPage, TEntity}"/>
+    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TPage, TEntity}(IReadOnlyDictionary{string, string})"/>
     public static Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(IReadOnlyDictionary<string, string>? filters = null)
         where TPage : ListPage<TEntity> where TEntity : TableEntity
         => Current.LookupManyAsync<TPage, TEntity>(filters);
 
-    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TEntity}"/>
+    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TEntity}(IReadOnlyDictionary{string, string})"/>
     public static Task<IReadOnlyList<TEntity>> LookupManyAsync<TEntity>(IReadOnlyDictionary<string, string>? filters = null) where TEntity : TableEntity
         => Current.LookupManyAsync<TEntity>(filters);
 
     /// <inheritdoc cref="IUserDialogs.RunModalAsync{TPage, TEntity}"/>
     public static Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
         => Current.RunModalAsync<TPage, TEntity>(record);
+
+    /// <inheritdoc cref="IUserDialogs.LookupAsync{TPage, TEntity}(TemporaryTable{TEntity})"/>
+    public static Task<TEntity?> LookupAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => Current.LookupAsync<TPage, TEntity>(rows);
+
+    /// <inheritdoc cref="IUserDialogs.LookupAsync{TEntity}(TemporaryTable{TEntity})"/>
+    public static Task<TEntity?> LookupAsync<TEntity>(TemporaryTable<TEntity> rows) where TEntity : TableEntity
+        => Current.LookupAsync(rows);
+
+    /// <inheritdoc cref="IUserDialogs.LookupManyAsync{TPage, TEntity}(TemporaryTable{TEntity})"/>
+    public static Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => Current.LookupManyAsync<TPage, TEntity>(rows);
+
+    /// <inheritdoc cref="IUserDialogs.OpenProgress"/>
+    public static IProgressDialog OpenProgress(string title, int total = 0) => Current.OpenProgress(title, total);
 
     /// <inheritdoc cref="IUserDialogs.Notify"/>
     public static void Notify(Notifications.PageNotification notification) => Current.Notify(notification);
@@ -162,6 +204,9 @@ public static class DialogErrors
 
     /// <summary>The user is not allowed to open the page of a lookup or a modal card.</summary>
     public const string DialogPageDenied = "DF0584";
+
+    /// <summary>The user pressed Cancel on a progress window (<see cref="IProgressDialog"/>).</summary>
+    public const string ProgressCancelled = "DF0644";
 }
 
 /// <summary>No user present: every question throws, stating what was asked.</summary>
@@ -195,6 +240,19 @@ internal sealed class NoUserDialogs : IUserDialogs
 
     public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity
         => throw Fail(typeof(TPage).Name);
+
+    public Task<TEntity?> LookupAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => throw Fail(typeof(TPage).Name);
+
+    public Task<TEntity?> LookupAsync<TEntity>(TemporaryTable<TEntity> rows) where TEntity : TableEntity
+        => throw Fail(typeof(TEntity).Name);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity
+        => throw Fail(typeof(TPage).Name);
+
+    public IProgressDialog OpenProgress(string title, int total = 0) => new ProgressDialog(title, total);
 
     public void Notify(Notifications.PageNotification notification) => ArgumentNullException.ThrowIfNull(notification);
 

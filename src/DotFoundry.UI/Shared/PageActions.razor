@@ -16,13 +16,16 @@
 @inject ReportLaunches Launches
 @inject TableService Tables
 @inject ActionOutcomes Outcomes
+@inject ActionShortcuts ShortcutLayers
+@implements IDisposable
 
 @*
     The actions the page declares ([PageAction]), inside the action bar: promoted ones are their own buttons
     ("promoted" section); the rest go in a dropdown menu per area (Actions, Navigate, Reports, Related; "menus"
     section), with a submenu per group. An action is enabled according to its scope (a row, a selection, always) and
     hidden if the action authorizer (the permissions hook) denies it; an area or section left without allowed actions
-    is not rendered, nor is its separator. On click: confirmation if declared, execution in its unit of work,
+    is not rendered, nor is its separator. With Shortcuts (the page itself, not a part inside it), an action's ShortcutKey
+    runs it as a click does, shown next to its caption. On click: confirmation if declared, execution in its unit of work,
     notifications, any stacked pages it requested and a notice to the parent to reload.
     Reports placed on the page ([PageReport]) go with them, in their area (Reports by default) or as their own button:
     they open the report request with the card's row or the list's selection.
@@ -30,18 +33,27 @@
 <ActionGroup Name="promoted" Position="Position" Visible="@(_shown.Any(a => a.Promoted) || _reports.Any(r => r.Promoted))">
     @foreach (var action in _shown.Where(a => a.Promoted))
     {
-        @if (action.Tooltip is not null)
+        @if (action.Tooltip is not null || action.ShortcutKey is not null)
         {
-            @* With Tooltip, the button goes inside a BbTooltip (AsChild: the button itself is the trigger). *@
+            @* With a tooltip or a shortcut, the button goes inside a BbTooltip (AsChild: the button itself is the trigger). *@
             <BbTooltip @key="action.Name">
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => RunAsync(action)"
-                              Disabled="@(Busy || !Enabled(action))" Class="@(action.Destructive ? "text-destructive hover:text-destructive" : null)" data-page-action="@action.Name">
+                              Disabled="@(Busy || !Enabled(action))" Class="@(action.Destructive ? "text-destructive hover:text-destructive" : null)" data-page-action="@action.Name"
+                              aria-keyshortcuts="@AriaShortcut(action)">
                         @ActionIcon(action.Icon)
                         @action.Caption
                     </BbButton>
                 </BbTooltipTrigger>
-                <BbTooltipContent>@action.TooltipText</BbTooltipContent>
+                <BbTooltipContent>
+                    <div class="flex items-center gap-2">
+                        @action.TooltipText
+                        @if (action.ShortcutKey is not null)
+                        {
+                            <BbKbd Keys="@action.ShortcutKey" Size="KbdSize.Small" data-action-shortcut="@action.ShortcutKey" />
+                        }
+                    </div>
+                </BbTooltipContent>
             </BbTooltip>
         }
         else
@@ -132,6 +144,12 @@
     /// <summary>The row the actions' Enabled/Visible are evaluated on: the card's or the single selected one.</summary>
     [Parameter] public TableEntity? Record { get; set; }
 
+    /// <summary>
+    /// Whether the actions' shortcuts (<c>ShortcutKey</c>) work here: on the page itself, not on a part inside it, whose
+    /// actions are reached with the mouse.
+    /// </summary>
+    [Parameter] public bool Shortcuts { get; set; }
+
     /// <summary>The parent is busy (saving, deleting): actions are disabled meanwhile.</summary>
     [Parameter] public bool Disabled { get; set; }
 
@@ -162,6 +180,7 @@
         foreach (var action in _allowed)
             _availability[action.Name] = Runner.Availability(action, Record);
         _shown = [.. _allowed.Where(a => _availability[a.Name].Visible)];
+        _keysChanged = true;
         _reports = [.. Page.Reports.Where(r => Reports.CanRun(r.Report))];
     }
 
@@ -212,16 +231,47 @@
     private RenderFragment Item(PageActionMetadata action) => __builder =>
     {
         <BbDropdownMenuItem @key="action.Name" OnClick="() => RunAsync(action)" Disabled="@(!Enabled(action))"
-                            Class="@(action.Destructive ? "text-destructive" : null)" data-page-action="@action.Name">
+                            Class="@(action.Destructive ? "text-destructive" : null)" data-page-action="@action.Name" aria-keyshortcuts="@AriaShortcut(action)">
             <Icon>
                 @if (action.Icon is not null)
                 {
                     <AppIcon Name="@action.Icon" Size="16" />
                 }
             </Icon>
-            <ChildContent>@action.Caption</ChildContent>
+            <ChildContent>
+                @action.Caption
+                @if (action.ShortcutKey is not null)
+                {
+                    <BbDropdownMenuShortcut data-action-shortcut="@action.ShortcutKey">@action.ShortcutKey</BbDropdownMenuShortcut>
+                }
+            </ChildContent>
         </BbDropdownMenuItem>
     };
+
+    /// <summary>The shortcut as <c>aria-keyshortcuts</c> writes it (<c>Control+Shift+P</c>), or null.</summary>
+    private static string? AriaShortcut(PageActionMetadata action)
+        => action.ShortcutKey is { } key ? string.Join('+', key.Split('+').Select(part => part == "Ctrl" ? "Control" : part)) : null;
+
+    private ActionShortcuts.Layer? _layer;
+    private bool _keysChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Shortcuts || !_keysChanged) return;
+        _keysChanged = false;
+        _layer ??= ShortcutLayers.Push();
+        await _layer.SetAsync(_allowed.Where(a => a.ShortcutKey is not null)
+            .ToDictionary(a => a.ShortcutKey!, a => (Func<Task>)(() => InvokeAsync(() => RunShortcutAsync(a.Name))), StringComparer.Ordinal));
+    }
+
+    /// <summary>A shortcut runs the action as a click would, if it is shown and enabled right now.</summary>
+    private async Task RunShortcutAsync(string name)
+    {
+        if (_shown.FirstOrDefault(a => a.Name == name) is { } action)
+            await RunAsync(action);
+    }
+
+    public void Dispose() => _layer?.Dispose();
 
     private async Task RunAsync(PageActionMetadata action)
     {

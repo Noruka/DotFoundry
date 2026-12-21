@@ -76,6 +76,11 @@ public async Task ProjectDetails(ProjectTask task, ActionContext<ProjectTask> co
 - El compilador comprueba los tipos de página: `TPage` tiene que ser una lista de `TEntity` (búsquedas) o una ficha de
   `TEntity` (ficha modal).
 - Están donde están las preguntas: `IUserDialogs`, `ActionContext`, `PageContext` y la clase estática `Dialog`.
+- Con una [tabla temporal](sdk/temporary-tables.md#enseñar-las-filas) en lugar de filtros (`LookupAsync<TPage, TEntity>(rows)`,
+  `LookupManyAsync<TPage, TEntity>(rows)`), la lista enseña esas filas en memoria, de solo lectura, y devuelve los objetos
+  de las filas que elige el usuario.
+- Un proceso largo enseña una [ventana de progreso](sdk/progress-windows.md) con `OpenProgress(título, total)`, en los
+  mismos sitios. No pregunta nada, así que también funciona después de escribir.
 
 También se aplican las reglas de las preguntas (`DF0204`, `DF0205`, `DF0206`): elige y revisa antes de escribir nada. La
 ficha del diálogo guarda en su propia unidad de trabajo, así que la transacción de quien llama no debe tener bloqueado ese
@@ -83,7 +88,7 @@ registro (`LockTable`, `ForUpdate`). Más comprobaciones, todas `PlatformExcepti
 
 | Código | Cuándo |
 | --- | --- |
-| `DF0581` | La página no está instalada en el entorno o no es de una tabla almacenada (las tablas virtuales y las consultas no se pueden elegir desde código), o la tabla no tiene lista. |
+| `DF0581` | La página no está instalada en el entorno o no es de una tabla almacenada (las tablas virtuales y las consultas no se pueden elegir desde código), o la tabla no tiene lista. Sobre una tabla temporal: la página no es una lista instalada de su tabla (que puede ser virtual). |
 | `DF0582` | Un filtro nombra un campo que la tabla de la página no tiene. |
 | `DF0583` | `RunModalAsync` con un registro nuevo o con cambios sin guardar: la ficha enseña lo que hay en la base de datos. |
 | `DF0584` | El usuario no tiene permiso para abrir la página. |
@@ -166,7 +171,8 @@ protected override void Build(CardBuilder<Opportunity> card)
 
 - xunit: `PageTriggersTests` (con el kit de pruebas: `TestSession.Answer(...)` da las respuestas y `Asked` las preguntas;
   `TestPage.AssistEditAsync` y `LeaveAsync`); `FieldHelpAndLookupTests` (búsquedas, fichas modales y sus errores, sobre una
-  extensión de prueba y sobre Northwind Projects).
+  extensión de prueba y sobre Northwind Projects); `TemporaryRecordsTests` (búsquedas sobre una tabla temporal y ventanas
+  de progreso).
 - Playwright: `tests/e2e/lookups.mjs` sobre Northwind Projects (*Copy tasks from…* en la ficha de proyecto, *Project
   details* en la ficha de tarea).
 - Playwright: `tests/e2e/triggers.mjs` sobre Northwind CRM (*My Opportunities*, la ficha de oportunidad).

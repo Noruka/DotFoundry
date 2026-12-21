@@ -208,6 +208,19 @@ var result = await card.InvokeAsync(nameof(ProjectCard.CopyTasks));
 Assert.Equal("2 tasks copied from Source.", result.Messages.Single());
 ```
 
+A lookup over a temporary table (`LookupAsync(temporary)`) takes the same answers: the temporary row itself, a `List`
+of them or `null`; the action receives its own instances back. A progress window (`OpenProgress`) is recorded in
+`session.Progress` with its title, total, last step and text, but only once the session has a user in front of it
+(`session.Answer()` with no answers is enough): without one, as in a job, nothing is shown. The action's end closes it.
+See [Temporary tables](sdk/temporary-tables.md) and [Progress windows](sdk/progress-windows.md).
+
+```csharp
+session.Answer();
+await list.InvokeAsync("PostAll");
+var window = Assert.Single(session.Progress);
+Assert.Equal(("Posting sales", 2, 2), (window.Title, window.Total, window.Current));
+```
+
 ### Notifications
 
 The page notices shown during the session are in `session.Notifications`, in order: a notice with the same id replaces

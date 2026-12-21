@@ -594,7 +594,8 @@ mismo archivo se compila en el analizador y en la herramienta `dotnet dotfoundry
 
 - **Granularidad** (decisión D1): espacios de nombres exactos (`System.Collections.Generic`, no `System.Collections.*`),
   después tipos denegados dentro de un espacio permitido (`System.Threading.Thread`, `System.Console`,
-  `System.AppDomain`…), espacios donde solo se permiten algunos tipos (`System.IO`: flujos, lectores, escritores y
+  `System.AppDomain`, los invocadores por reflexión `MethodInvoker` y `ConstructorInvoker`…), espacios donde solo se
+  permiten algunos tipos (`System.IO`: flujos, lectores, escritores y
   `Path`; `System.Net`; partes de `System.Runtime.InteropServices`) y miembros denegados de tipos permitidos
   (`Type.GetType(string)`, `Assembly.Load*`, `Activator.CreateInstance(Type)`, `MethodInfo.Invoke`,
   `Expression.Compile`, `StreamReader(string)`, `XmlReader.Create(string)`, `XDocument.Load(string)`, los cargadores

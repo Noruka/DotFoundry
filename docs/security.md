@@ -587,7 +587,8 @@ APIs: whatever is not listed is refused (`DF0121`), so a new .NET API is closed 
 `dotnet dotfoundry check` tool, so the three say the same thing.
 
 - **Granularity** (decision D1): exact namespaces (`System.Collections.Generic`, not `System.Collections.*`), then
-  denied types inside an allowed namespace (`System.Threading.Thread`, `System.Console`, `System.AppDomain`…), namespaces
+  denied types inside an allowed namespace (`System.Threading.Thread`, `System.Console`, `System.AppDomain`, the
+  reflection invokers `MethodInvoker` and `ConstructorInvoker`…), namespaces
   where only some types are allowed (`System.IO`: streams, readers, writers and `Path`; `System.Net`; parts of
   `System.Runtime.InteropServices`) and denied members of allowed types (`Type.GetType(string)`, `Assembly.Load*`,
   `Activator.CreateInstance(Type)`, `MethodInfo.Invoke`, `Expression.Compile`, `StreamReader(string)`,

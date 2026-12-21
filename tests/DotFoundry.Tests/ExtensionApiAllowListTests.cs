@@ -56,6 +56,8 @@ public class ExtensionApiAllowListTests
         { "public static object R() => System.Data.Common.DbProviderFactories.GetProviderInvariantNames();", "System.Data.Common" },
         { "public static object R(System.Linq.Expressions.Expression<Func<int>> e) => e.Compile();", "Compile" },
         { "public static object? R(System.Reflection.MethodInfo m) => m.Invoke(null, null);", "Invoke" },
+        { "public static object? R(System.Reflection.MethodInfo m, object? a) => System.Reflection.MethodInvoker.Create(m).Invoke(null, a);", "MethodInvoker" },
+        { "public static object? R(System.Reflection.ConstructorInfo c, object? a) => System.Reflection.ConstructorInvoker.Create(c).Invoke(a);", "ConstructorInvoker" },
         { "public static object R() => new System.Net.Sockets.TcpClient();", "System.Net.Sockets" },
         { "public static object R() => new System.Net.Http.HttpClient();", "HttpClient" },
         { "public static int R(int[] a) => System.Runtime.InteropServices.MemoryMarshal.Read<int>(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan()));", "MemoryMarshal" },

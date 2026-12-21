@@ -83,7 +83,8 @@ public static class CredentialThrottleMiddleware
     /// </summary>
     public static IApplicationBuilder UseDotFoundryCredentialThrottle(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {
-        if (!CredentialThrottle.CarriesCredentials(http.Request))
+        // The host's own calls (its sign-in exchanges the code with itself) must never lock it out of its token endpoint.
+        if (!CredentialThrottle.CarriesCredentials(http.Request) || http.Connection.RemoteIpAddress is { } local && System.Net.IPAddress.IsLoopback(local))
         {
             await next(http);
             return;

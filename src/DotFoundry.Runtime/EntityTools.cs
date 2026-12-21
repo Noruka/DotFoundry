@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using DotFoundry.Data;
 using DotFoundry.Metadata;
 using DotFoundry.Tables;
 
@@ -18,7 +19,7 @@ public static class EntityTools
     /// <see cref="TableEntity.OnValidateAsync"/> and queries, use <see cref="ValidateAsync"/>.
     /// </summary>
     public static void Validate(TableEntity entity, FieldMetadata field, object? value)
-        => ValidateAsync(entity, field, value, null).GetAwaiter().GetResult();
+        => SyncOverAsync.Run(() => ValidateAsync(entity, field, value, null));
 
     /// <summary>
     /// <see cref="Validate"/> with the <see cref="IDataContext"/> that <see cref="TableEntity.OnValidateAsync"/> receives; null

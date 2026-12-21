@@ -147,7 +147,7 @@ public sealed class NumberSeriesKeys : IKeyNumbering
     private readonly ConditionalWeakTable<TableEntity, Dictionary<string, string>> _assigned = [];
 
     public void Assign(PlatformDbContext context, TableEntity entity, TableMetadata table)
-        => NumberAsync(context, entity, table, testManual: false, CancellationToken.None).ConfigureAwait(false).GetAwaiter().GetResult();
+        => SyncOverAsync.Run(() => NumberAsync(context, entity, table, testManual: false, CancellationToken.None));
 
     public Task BeforeInsertAsync(PlatformDbContext context, TableEntity entity, TableMetadata table, CancellationToken cancellationToken)
         => NumberAsync(context, entity, table, testManual: true, cancellationToken);

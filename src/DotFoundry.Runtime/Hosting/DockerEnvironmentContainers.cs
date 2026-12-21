@@ -10,9 +10,11 @@ namespace DotFoundry.Runtime.Hosting;
 
 /// <summary>
 /// Environment containers through the Docker Engine API, over the mounted socket or a socket proxy. The containers copy
-/// the template container (by default this one): same image, environment variables, volumes and network, without its
-/// labels, so the reverse proxy in front of the instance never routes public traffic to them. Each one gets the
-/// environment it serves and the size of its tier.
+/// the template container (by default this one): same image, volumes and a network, without its labels, so the reverse
+/// proxy in front of the instance never routes public traffic to them. They copy its environment variables except the
+/// secrets a worker does not need (<see cref="Withheld"/>): the connection string is replaced by the platform role's, the
+/// Data Protection keys are mounted read-only, and a network that reaches the Docker API is never joined. Each one gets
+/// the environment it serves and the size of its tier.
 /// </summary>
 public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDisposable
 {
@@ -22,6 +24,10 @@ public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDispo
     /// <summary>Label with the image the container was created from, to recreate it when the instance is upgraded.</summary>
     public const string ImageLabel = "dotfoundry.image";
 
+    /// <summary>Variables an environment container never copies: what bootstraps the instance or reaches the server as its owner.</summary>
+    public static readonly string[] Withheld = ["HOSTNAME", "DOTFOUNDRY_ADMIN_", "POSTGRES_", "PGPASSWORD", "PGPASSFILE", "PGSERVICEFILE", "DotFoundry__Hosting__", "DOTFOUNDRY__HOSTING__"];
+
+    private readonly HostingOptions _hosting;
     private readonly DockerHostingOptions _options;
     private readonly ILogger<DockerEnvironmentContainers> _logger;
     private readonly HttpClient _http;
@@ -30,12 +36,16 @@ public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDispo
 
     public DockerEnvironmentContainers(HostingOptions options, ILogger<DockerEnvironmentContainers> logger, HttpMessageHandler? handler = null)
     {
+        _hosting = options;
         _options = options.Docker;
         _logger = logger;
         _http = new HttpClient(handler ?? CreateHandler(_options.Endpoint), disposeHandler: true) { BaseAddress = BaseAddress(_options.Endpoint), Timeout = TimeSpan.FromMinutes(5) };
     }
 
     public void Dispose() => _http.Dispose();
+
+    /// <summary>Resolves the host name of the Docker API, to keep the workers off its network. Replaceable in tests.</summary>
+    public Func<string, CancellationToken, Task<IPAddress[]>> Resolve { get; init; } = Dns.GetHostAddressesAsync;
 
     /// <summary>The container name of an environment.</summary>
     public string ContainerName(string environment) => _options.ContainerPrefix + environment;
@@ -106,16 +116,20 @@ public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDispo
     internal JsonObject CreateBody(ContainerSpec spec, string name, Template template)
     {
         var environment = new JsonArray();
+        var connection = _hosting.WorkerConnectionString;
         foreach (var variable in template.Environment)
         {
             var key = variable.Split('=', 2)[0];
-            if (key is "HOSTNAME" || key.StartsWith("DotFoundry__Hosting__", StringComparison.OrdinalIgnoreCase)
-                || key.StartsWith("DOTFOUNDRY__HOSTING__", StringComparison.OrdinalIgnoreCase))
+            if (Withheld.Concat(_options.WithheldVariables).Any(prefix => !string.IsNullOrWhiteSpace(prefix) && key.StartsWith(prefix.Trim(), StringComparison.OrdinalIgnoreCase)))
+                continue;
+            if (connection is { } replaced && key.Equals("ConnectionStrings__" + replaced.Name, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (spec.Tier is { MaxConnections: > 0 } && key.Equals("DotFoundry__EnvironmentMaxPoolSize", StringComparison.OrdinalIgnoreCase))
                 continue;
             environment.Add(variable);
         }
+        if (connection is { } own)
+            environment.Add($"ConnectionStrings__{own.Name}={own.Value}");
         environment.Add($"DotFoundry__Hosting__Environment={spec.Environment}");
         environment.Add($"DotFoundry__Hosting__Database={spec.DatabaseName}");
         if (spec.Tier is { ParallelJobs: > 0 } jobs)
@@ -153,6 +167,54 @@ public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDispo
     /// <summary>What every environment container copies, read once from the template container.</summary>
     internal sealed record Template(string Image, IReadOnlyList<string> Environment, IReadOnlyList<string> Binds, string? Network);
 
+    /// <summary>
+    /// The network for the workers: the configured one or the template's first, never one whose subnet holds the Docker
+    /// API (through it a worker could create a privileged container and own the host).
+    /// </summary>
+    private async Task<string?> NetworkAsync(JsonNode? container, CancellationToken cancellationToken)
+    {
+        var networks = container?["NetworkSettings"]?["Networks"]?.AsObject()
+            .Select(n => (Name: n.Key, Subnet: Subnet(n.Value?["IPAddress"]?.GetValue<string>(), n.Value?["IPPrefixLen"]?.GetValue<int>())))
+            .ToList() ?? [];
+        var api = await DockerAddressesAsync(cancellationToken);
+        bool ReachesApi((string Name, IPNetwork? Subnet) network) => network.Subnet is { } subnet && api.Any(subnet.Contains);
+        if (!string.IsNullOrWhiteSpace(_options.Network))
+        {
+            var configured = _options.Network.Trim();
+            if (networks.FirstOrDefault(n => n.Name == configured) is { Name: not null } known && ReachesApi(known))
+                throw new ContainerHostingException($"The network '{configured}' also reaches the Docker API ({_options.Endpoint}): put the socket proxy on a network of its own. ({Security.SecurityHardeningErrors.WorkerNetworkUnsafe})");
+            return configured;
+        }
+        if (networks.Count == 0)
+            return null;
+        var safe = networks.FirstOrDefault(n => !ReachesApi(n));
+        return safe.Name ?? throw new ContainerHostingException(
+            $"Every network of the main instance also reaches the Docker API ({_options.Endpoint}): put the socket proxy on a network of its own, or set DotFoundry:Hosting:Docker:Network. ({Security.SecurityHardeningErrors.WorkerNetworkUnsafe})");
+    }
+
+    private static IPNetwork? Subnet(string? address, int? prefix)
+        => IPAddress.TryParse(address, out var ip) && prefix is > 0 && IPNetwork.TryParse($"{ip}/{prefix}", out var network) ? network : null;
+
+    private async Task<IPAddress[]> DockerAddressesAsync(CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(_options.Endpoint.Replace("tcp://", "http://", StringComparison.Ordinal), UriKind.Absolute, out var endpoint) || endpoint.Scheme == "unix")
+            return [];
+        if (IPAddress.TryParse(endpoint.Host, out var literal))
+            return [literal];
+        try
+        {
+            return await Resolve(endpoint.Host, cancellationToken);
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Where the Data Protection keys live: shared with the workers, but only the main instance writes them.</summary>
+    private static string KeysPath(IEnumerable<string> environment)
+        => environment.Select(v => v.Split('=', 2)).FirstOrDefault(v => v.Length == 2 && v[0] == "DOTFOUNDRY_KEYS_PATH")?[1] ?? "/app/keys";
+
     private async Task<Template> TemplateAsync(CancellationToken cancellationToken)
     {
         if (_template is not null) return _template;
@@ -166,6 +228,7 @@ public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDispo
                 throw new ContainerHostingException($"The Docker provider needs DotFoundry:Hosting:Docker:Image, or to run in a container it can inspect ('{source}' was not found). ({HostingErrors.NoImage})");
             var image = string.IsNullOrWhiteSpace(_options.Image) ? container!["Image"]!.GetValue<string>() : _options.Image.Trim();
             var environment = container?["Config"]?["Env"]?.AsArray().Select(v => v!.GetValue<string>()).ToList() ?? [];
+            var keys = KeysPath(environment).TrimEnd('/');
             var binds = new List<string>();
             foreach (var mount in container?["Mounts"]?.AsArray() ?? [])
             {
@@ -175,11 +238,10 @@ public sealed class DockerEnvironmentContainers : IEnvironmentContainers, IDispo
                 if (destination is null || destination.EndsWith("docker.sock", StringComparison.Ordinal)) continue;
                 var mountSource = type == "volume" ? mount?["Name"]?.GetValue<string>() : mount?["Source"]?.GetValue<string>();
                 if (mountSource is null || type is not ("volume" or "bind")) continue;
-                binds.Add(mount?["RW"]?.GetValue<bool>() == false ? $"{mountSource}:{destination}:ro" : $"{mountSource}:{destination}");
+                var readOnly = mount?["RW"]?.GetValue<bool>() == false || destination.TrimEnd('/') == keys;
+                binds.Add(readOnly ? $"{mountSource}:{destination}:ro" : $"{mountSource}:{destination}");
             }
-            var network = string.IsNullOrWhiteSpace(_options.Network)
-                ? container?["NetworkSettings"]?["Networks"]?.AsObject().Select(n => n.Key).FirstOrDefault()
-                : _options.Network.Trim();
+            var network = await NetworkAsync(container, cancellationToken);
             return _template = new Template(image, environment, binds, network);
         }
         finally

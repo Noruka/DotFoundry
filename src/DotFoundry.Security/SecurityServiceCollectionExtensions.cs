@@ -66,6 +66,9 @@ public static class SecurityServiceCollectionExtensions
             Directory.CreateDirectory(keysPath);
             dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
         }
+        // An environment's container reads the keys the main instance writes (its volume is read-only there).
+        if (!string.IsNullOrWhiteSpace(configuration["DotFoundry:Hosting:Environment"]))
+            dataProtection.DisableAutomaticKeyGeneration();
 
         services.AddDbContext<SecurityDbContext>(options =>
         {

@@ -68,6 +68,7 @@ public static class PlatformServiceCollectionExtensions
                 connectionString = application;
                 builder.Configuration[$"ConnectionStrings:{options.ConnectionStringName}"] = application;
             }
+            hosting.WorkerConnectionString = (options.ConnectionStringName, connectionString);
         }
         catch (NpgsqlException ex)
         {

@@ -55,7 +55,7 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
-        BeforeAsync(eventData.Context!, CancellationToken.None).GetAwaiter().GetResult();
+        SyncOverAsync.Run(() => BeforeAsync(eventData.Context!, CancellationToken.None));
         return result;
     }
 
@@ -67,8 +67,11 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        ChangeLogSavedAsync(eventData.Context!, CancellationToken.None).AsTask().GetAwaiter().GetResult();
-        AfterAsync(eventData.Context!, CancellationToken.None).GetAwaiter().GetResult();
+        SyncOverAsync.Run(async () =>
+        {
+            await ChangeLogSavedAsync(eventData.Context!, CancellationToken.None);
+            await AfterAsync(eventData.Context!, CancellationToken.None);
+        });
         return result;
     }
 

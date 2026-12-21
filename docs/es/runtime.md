@@ -152,6 +152,10 @@ Debajo, en `DotFoundry.Data/Querying`:
   después de escribir, dentro de la misma transacción. Mientras corren ganchos y suscriptores sube
   `PlatformDbContext.SavingDepth`, para que sus consultas no vuelvan a guardar. Al final aplica las
   [propiedades de campo](data.md#propiedades-de-campo) (filas nuevas en todos sus campos, modificadas en los que cambian).
+  Un `SaveChanges` síncrono (por ejemplo, desde una consulta LINQ síncrona en código de extensión) espera a estos ganchos y
+  suscriptores asíncronos con `SyncOverAsync`, que los arranca sin el `SynchronizationContext` de quien llama: en un
+  circuito de Blazor sus continuaciones quedarían en cola detrás del hilo bloqueado y la acción se quedaría colgada. El
+  volcado del registro de cambios al confirmar, `Validate` síncrono y la asignación de números esperan igual.
 - `DotFoundry.Data/DataContext` es el `IDataContext` de un contexto: sus consultas pasan por `PendingChangesQueryProvider` (un
   `EntityQueryProvider` de EF Core) que, antes de ejecutar, guarda lo pendiente si hay cambios y no se está guardando ya
   (síncrono o asíncrono, también con `AsNoTracking`); `GetAsync`/`FindAsync` leen por la clave de negocio con

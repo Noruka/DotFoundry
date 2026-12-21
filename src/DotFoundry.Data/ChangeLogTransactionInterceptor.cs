@@ -17,7 +17,7 @@ public sealed class ChangeLogTransactionInterceptor : DbTransactionInterceptor
     {
         if (eventData.Context is PlatformDbContext platform)
         {
-            ChangeLogCapture.FlushAsync(platform, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+            SyncOverAsync.Run(() => ChangeLogCapture.FlushAsync(platform, CancellationToken.None).AsTask());
             RunAfterCommit(platform);
         }
     }

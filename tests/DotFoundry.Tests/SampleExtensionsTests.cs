@@ -141,6 +141,31 @@ public class SampleExtensionsRuntimeTests(PostgresFixture pg) : IClassFixture<Po
         Assert.Equal(2, withTickets.Total);
     }
 
+    [Fact]
+    public async Task A_synchronous_query_on_a_circuit_thread_saves_pending_rows_whose_subscribers_await()
+    {
+        pg.SkipIfUnavailable();
+        var (provider, production) = await StartAsync(pg, TimeProvider.System);
+        await using var _ = provider;
+        await using var session = await CompanyAsync(provider, production, "Circuit");
+        var factory = session.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
+
+        // Like an install step run from the Extensions page: a synchronous LINQ query saves the pending ticket first, and
+        // the ticket's OnBeforeInsert subscriber awaits the database, on a thread that runs continuations one at a time.
+        await SingleThreadSynchronizationContext.RunAsync(async () =>
+        {
+            await using var unit = await UnitOfWorkScope.BeginAsync(factory);
+            await using (var execution = ExtensionExecution.Begin(unit.Context, session.ServiceProvider, production.Services))
+            {
+                execution.Data.Add(new Ticket { Subject = "Saved by a query", AccountNo = "NW-1010", Priority = TicketPriority.Urgent });
+                var ticket = execution.Data.Query<Ticket>().Single(t => t.Subject == "Saved by a query");
+                Assert.Equal(ticket.OpenedAt.AddHours(4), ticket.DueAt);
+            }
+            await unit.CompleteAsync();
+        }, TimeSpan.FromMinutes(1));
+        Assert.Contains(await AllAsync<Ticket>(session), t => t.Subject == "Saved by a query");
+    }
+
     private static TableMetadata Table<T>(EnvironmentRuntime environment) => environment.Models.Current.FindTable(typeof(T))!;
     private static PageMetadata Page<T>(EnvironmentRuntime environment) => environment.Models.Current.FindPage(typeof(T).FullName!)!;
 

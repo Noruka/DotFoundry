@@ -46,6 +46,8 @@ public static class PlatformServiceCollectionExtensions
             options.IdempotencyHours = idempotency;
         if (TimeSpan.TryParse(builder.Configuration["DotFoundry:Dialogs:Timeout"], System.Globalization.CultureInfo.InvariantCulture, out var dialogTimeout) && dialogTimeout > TimeSpan.Zero)
             options.DialogTimeout = dialogTimeout;
+        if (int.TryParse(builder.Configuration["DotFoundry:Notifications:RetentionDays"], out var notificationDays) && notificationDays >= 0)
+            options.NotificationRetentionDays = notificationDays;
         // Container per environment: a process started with DotFoundry:Hosting:Environment serves only that environment.
         var hosting = new Hosting.HostingOptions();
         builder.Configuration.GetSection(Hosting.HostingOptions.Section).Bind(hosting);
@@ -158,11 +160,18 @@ public static class PlatformServiceCollectionExtensions
         services.TryAddScoped<IPageActionAuthorizer, AllowAllActions>();
         services.AddScoped<PageActionRunner>();
         services.AddScoped<ErrorFixRunner>();
+        // Notifications: the inbox signals are per process; the shell reads and marks the inbox through NotificationInbox.
+        services.AddSingleton<Notifications.NotificationSignals>();
+        services.AddScoped<Notifications.NotificationInbox>();
+        services.AddScoped<Notifications.NotificationActionRunner>();
+        services.AddSingleton<Notifications.NotificationRetention>();
         services.AddSingleton<ActionDownloads>();
         services.AddScoped<Api.ApiService>();
         // /health checks the database and the environments; /alive touches nothing.
         services.AddHealthChecks().AddCheck<PlatformHealthCheck>("platform", tags: ["ready"]);
         Api.ApiEndpoints.AddDotFoundryApiRateLimit(services, builder.Configuration);
+        // The MCP server of each environment: its API pages as tools for agents.
+        Mcp.McpEndpoints.AddDotFoundryMcp(services);
         // API webhooks (DotFoundry:Api:Webhooks); http:// only in development unless configured otherwise.
         var webhooks = new Api.Webhooks.WebhookOptions { AllowHttp = builder.Environment.IsDevelopment() };
         builder.Configuration.GetSection(Api.Webhooks.WebhookOptions.Section).Bind(webhooks);
@@ -207,6 +216,15 @@ public static class PlatformServiceCollectionExtensions
             services.AddHostedService(provider => provider.GetRequiredService<Storage.FileMigrationRunner>());
         services.AddSingleton<Storage.FileMigrations>();
         services.AddSingleton<Http.PrivateNetworkRules>();
+        // Extension telemetry: events to the instance's OpenTelemetry pipeline and, where staff allow it, to publishers.
+        var telemetry = new Telemetry.TelemetryOptions();
+        builder.Configuration.GetSection(Telemetry.TelemetryOptions.Section).Bind(telemetry);
+        services.AddSingleton(telemetry);
+        services.AddSingleton<Telemetry.ExtensionTelemetrySettings>();
+        services.AddSingleton<Telemetry.ITelemetryPublisherSink, Telemetry.OtlpPublisherSink>();
+        services.AddSingleton<Telemetry.ExtensionTelemetry>();
+        services.AddTableSource<Platform.PlatformExtensionTelemetry, Platform.PlatformExtensionTelemetrySource>();
+        services.AddTableSource<Platform.PlatformSentTelemetryEvent, Platform.PlatformSentTelemetryEventSource>();
         services.AddTableSource<Platform.PlatformFileSettings, Platform.PlatformFileSettingsSource>();
         services.AddTableSource<Platform.PlatformFileStoreEntry, Platform.PlatformFileStoreSource>();
         services.AddTableSource<Platform.PlatformFileStoreSetting, Platform.PlatformFileStoreSettingSource>();
@@ -335,6 +353,9 @@ internal sealed class EnvironmentsOnStartup(EnvironmentRegistry registry, Enviro
             retention => retention.RunAsync(CancellationToken.None), Cron.Daily(2), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         // Email outbox cleanup: sent and cancelled messages older than the retention period.
         services.GetService<IRecurringJobManager>()?.AddOrUpdate<Email.EmailRetention>(Email.EmailRetention.RecurringJobId, "default",
+            retention => retention.RunAsync(CancellationToken.None), Cron.Daily(2), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        // Inbox cleanup: user notifications older than the retention period.
+        services.GetService<IRecurringJobManager>()?.AddOrUpdate<Notifications.NotificationRetention>(Notifications.NotificationRetention.RecurringJobId, "default",
             retention => retention.RunAsync(CancellationToken.None), Cron.Daily(2), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         // Job queue log retention. Also removes the Hangfire recurring jobs that [Job(Cron)] registered before the job
         // queue existed.

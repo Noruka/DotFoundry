@@ -159,9 +159,11 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 }
             }
 
+            Assembly? loaded = null;
             try
             {
                 var assembly = Load(package);
+                loaded = assembly;
                 var messages = new List<string>();
                 if (!ExtensionValidator.CheckVersions(assembly, package.Version, [.. BaseAndLoaded(except: packageId), .. unloaded.Select(u => u.Assembly)], messages))
                     throw new ExtensionVersionException(T("{0} {1} cannot be installed: {2}", package.ExtensionId, package.Version,
@@ -189,6 +191,10 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 }
                 await SetStatusAsync(factory, packageId, PackageStatus.Failed, "ERR " + ex.Message, null, cancellationToken);
                 logger.LogError(ex, "Package {Package} ({Extension}) could not be installed.", packageId, package.ExtensionId);
+                Signal(scope.ServiceProvider, Telemetry.TelemetrySignals.InstallFailed, loaded is null ? null : Describe(loaded),
+                    $"Installing {package.ExtensionId} {package.Version} failed; the environment kept what it had.", DotFoundry.Telemetry.TelemetrySeverity.Error,
+                    new Dictionary<string, string> { ["version"] = package.Version, ["exceptionType"] = ex.GetType().FullName ?? ex.GetType().Name, ["codes"] = Telemetry.ExtensionTelemetry.CodesIn(ex.Message) },
+                    new Dictionary<string, string> { ["error.message"] = ex.Message });
                 throw;
             }
 
@@ -197,6 +203,12 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 await SetStatusAsync(factory, old.SystemId, PackageStatus.Uninstalled, $"OK  Replaced by version {package.Version}.", null, cancellationToken);
             await SetStatusAsync(factory, packageId, PackageStatus.Installed, "OK  Installed.", now, cancellationToken);
             logger.LogInformation("Extension {Extension} {Version} installed.", package.ExtensionId, package.Version);
+            var dimensions = new Dictionary<string, string> { ["version"] = package.Version };
+            if (previous.Count > 0) dimensions["previousVersion"] = string.Join(",", previous.Select(p => p.Version));
+            Signal(scope.ServiceProvider, previous.Count > 0 ? Telemetry.TelemetrySignals.Updated : Telemetry.TelemetrySignals.Installed,
+                environment.Models.Current.Extensions.FirstOrDefault(e => string.Equals(e.Id, package.ExtensionId, StringComparison.OrdinalIgnoreCase)),
+                previous.Count > 0 ? $"{package.ExtensionId} was updated to {package.Version}." : $"{package.ExtensionId} {package.Version} was installed.",
+                DotFoundry.Telemetry.TelemetrySeverity.Information, dimensions, null);
         }
         finally
         {
@@ -216,6 +228,7 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
         try
         {
             string? extensionId;
+            var before = environment.Models.Current;
             lock (_loaded)
                 extensionId = _loaded.TryGetValue(packageId, out var entry) ? ExtensionIdOf(entry.Assembly) : null;
             if (extensionId is null)
@@ -257,6 +270,8 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
                 var report = id == packageId ? "OK  Uninstalled; its tables keep their data." : $"OK  Uninstalled with {extensionId}, on which it depends; its tables keep their data.";
                 await SetStatusAsync(factory, id, PackageStatus.Uninstalled, report, null, cancellationToken);
                 logger.LogInformation("Package {Package} ({Extension}) uninstalled.", id, dependentId);
+                Signal(scope.ServiceProvider, Telemetry.TelemetrySignals.Uninstalled, before.Extensions.FirstOrDefault(e => e.Id == dependentId),
+                    $"{dependentId} was uninstalled.", DotFoundry.Telemetry.TelemetrySeverity.Information, null, null);
             }
             return [.. removed.Select(r => r.ExtensionId)];
         }
@@ -355,6 +370,29 @@ public sealed class ExtensionCatalog(IReadOnlyList<Assembly> baseAssemblies, Env
             }
             return _policy;
         }
+    }
+
+    /// <summary>Telemetry of an install, update, uninstall or failed install in this environment.</summary>
+    private void Signal(IServiceProvider services, string id, ExtensionMetadata? extension, string message, DotFoundry.Telemetry.TelemetrySeverity severity,
+        IReadOnlyDictionary<string, string>? dimensions, IReadOnlyDictionary<string, string>? instanceOnly)
+        => (services.GetService(typeof(Telemetry.ExtensionTelemetry)) as Telemetry.ExtensionTelemetry)?.Emit(new Telemetry.TelemetryEvent(id, message, severity)
+        {
+            Extension = extension,
+            Dimensions = dimensions,
+            InstanceOnly = instanceOnly,
+            Origin = new Telemetry.TelemetryOrigin(environment.Name, environment.Type, null, null),
+        });
+
+    /// <summary>The extension an assembly declares, for an event about a version that did not reach the model.</summary>
+    private static ExtensionMetadata? Describe(Assembly assembly)
+    {
+        if (assembly.GetCustomAttribute<DotFoundry.Extensions.ExtensionAttribute>() is not { } attribute) return null;
+        var endpoint = TelemetryEndpoint.Read(attribute.Telemetry, attribute.TelemetryHeaders, out var headers, out _);
+        return new ExtensionMetadata(attribute.Id, attribute.Name ?? attribute.Id, attribute.Schema ?? attribute.Id, assembly.GetName().Version ?? new Version(0, 0), assembly, [])
+        {
+            Telemetry = endpoint,
+            TelemetryHeaders = headers,
+        };
     }
 
     private static string? ExtensionIdOf(Assembly assembly) => assembly.GetCustomAttribute<DotFoundry.Extensions.ExtensionAttribute>()?.Id;

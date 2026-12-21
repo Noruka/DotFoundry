@@ -126,5 +126,8 @@
   "{0} tasks copied from {1}.": "{0} tareas copiadas de {1}.",
   "Project details": "Detalles del proyecto",
   "Task {0} has no project.": "La tarea {0} no tiene proyecto.",
-  "Project {0} saved.": "Proyecto {0} guardado."
+  "Project {0} saved.": "Proyecto {0} guardado.",
+  "The estimates of {0} add up to {1:N0} h, over its budget of {2:N0} h.": "Las estimaciones de {0} suman {1:N0} h, por encima de su presupuesto de {2:N0} h.",
+  "Open project": "Abrir proyecto",
+  "Raise the budget": "Subir el presupuesto"
 }

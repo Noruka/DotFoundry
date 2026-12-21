@@ -14,6 +14,8 @@
       href: sdk/create-extension.md
     - name: Install and upgrade
       href: sdk/install-upgrade.md
+    - name: Breaking changes between versions
+      href: sdk/breaking-changes.md
 - name: Data
   items:
     - name: Tables
@@ -68,6 +70,8 @@
       href: sdk/events.md
     - name: Errors and protected work
       href: sdk/protected-work-errors.md
+    - name: Notifications
+      href: sdk/notifications.md
     - name: Extending other extensions
       href: sdk/table-page-extensions.md
     - name: API pages
@@ -102,12 +106,16 @@
       href: developer-publish.md
     - name: Debugging extensions
       href: debugging.md
+    - name: Telemetry
+      href: telemetry.md
     - name: Error codes
       href: errors.md
 - name: Integrate
   items:
     - name: Calling API pages
       href: api.md
+    - name: MCP server
+      href: mcp.md
 - name: How the platform works
   items:
     - name: Architecture

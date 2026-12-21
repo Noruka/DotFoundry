@@ -81,6 +81,8 @@ filas y rechazan lo que no le toca con su ámbito (`scope.Require(organización)
 | `PlatformInstanceEmailCard` (solo personal; ver [Correo de la instancia](email.md#correo-de-la-instancia)) | `/admin/instance-email` | Runtime |
 | `PlatformSystemEmailTemplateList` / `PlatformSystemEmailTemplateCard` (solo personal) | `/admin/system-email-templates` | Runtime |
 | `PlatformInstanceEmailOutboxList` / `PlatformInstanceEmailOutboxCard` (solo personal) | `/admin/instance-email-outbox` | Runtime |
+| `PlatformSignInSettingsCard` (solo personal; ver [Ajustes de inicio de sesión](security.md#ajustes-de-inicio-de-sesión)) | `/admin/sign-in-settings` | Security |
+| `PlatformExtensionTelemetryList` / `PlatformExtensionTelemetryCard` con su `PlatformSentTelemetryEventPart` (solo personal; ver [Permitir un publicador](telemetry.md#permitir-un-publicador)) | `/admin/extension-telemetry` | Runtime |
 | `PlatformQuotaPlanList` / `PlatformQuotaPlanCard` (solo con cuotas activadas) | `/admin/plans` | Runtime |
 | `PlatformEnvironmentTierList` / `PlatformEnvironmentTierCard` (solo con contenedores o cuotas activados) | `/admin/environment-tiers` | Runtime |
 

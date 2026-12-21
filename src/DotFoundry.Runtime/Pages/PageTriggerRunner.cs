@@ -97,6 +97,8 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
 
     private async Task RunAsync(PageMetadata page, Type owner, bool commit, MethodInfo entry, Func<object, Extensibility.ExtensionExecution, Task> body, CancellationToken cancellationToken)
     {
+        var model = session?.Current.Models.Current;
+        using var telemetry = Telemetry.TelemetryContext.Enter(services, model, Telemetry.ExtensionTelemetry.ExtensionOf(model, owner), $"{page.SourceCaption} · {entry.Name}");
         try
         {
             await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);

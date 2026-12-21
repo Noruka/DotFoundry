@@ -22,6 +22,7 @@
 @inject DotFoundry.Runtime.Excel.ExcelListService Excel
 @inject ActionDownloads Downloads
 @inject DotFoundry.Runtime.Pages.WorksheetService Worksheets
+@inject PageRefresh Refresh
 @using Microsoft.EntityFrameworkCore
 
 @*
@@ -698,8 +699,11 @@ else
         Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
     }
 
+    private Task OnRefreshRequested() => InvokeAsync(RefreshAsync);
+
     public void Dispose()
     {
+        Refresh.Requested -= OnRefreshRequested;
         Inspection.Release(this);
         _leaving?.Dispose();
         _poll.Cancel();
@@ -808,6 +812,7 @@ else
 
     protected override void OnInitialized()
     {
+        if (!Picking) Refresh.Requested += OnRefreshRequested;
         // A journal: the batch comes in the address as a filter on its field, but it is a fixed filter, not a pane one.
         if (Worksheet)
         {

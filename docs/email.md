@@ -87,7 +87,7 @@ Section `DotFoundry:Email` (variables `DotFoundry__Email__…`), all with a defa
 ## Instance email
 
 Besides the environment mailboxes, the instance has **its own email account** for the emails the platform itself sends to
-people: password reset links, the welcome link of a new user and the "password changed" notice. Platform staff set it up
+people: password reset links, the welcome link of a new user and the "password changed", "passkey added" and "API credential expiring" notices. Platform staff set it up
 in the Admin center; nothing about it lives in an environment or in the configuration file.
 
 | Page | Address | Purpose |

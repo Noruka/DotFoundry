@@ -46,8 +46,14 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
                 _readOnly = new Quotas.ReadOnlyInterceptor(quotas, customerCode,
                     [typeof(ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly, .. scope.ServiceProvider.GetService<PlatformOptions>()?.SystemExtensions ?? []]);
         }
+        // Resolved on first use: the telemetry depends on the environment registry, which is building this runtime.
+        _telemetry = new Lazy<Telemetry.ExtensionTelemetry?>(() =>
+        {
+            using var scope = scopes.CreateScope();
+            return scope.ServiceProvider.GetService<Telemetry.ExtensionTelemetry>();
+        });
         Models = new MetadataModelProvider(MetadataCompiler.Compile(baseAssemblies));
-        Services = ExtensionServiceProvider.Build(Models.Current, loggers, _time, _overrides);
+        Services = ExtensionServiceProvider.Build(Models.Current, loggers, _time, _overrides, () => _telemetry.Value);
         Catalog = new ExtensionCatalog(baseAssemblies, this, scopes, loggers.CreateLogger<ExtensionCatalog>());
     }
 
@@ -55,6 +61,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
     private readonly TimeProvider _time;
     private readonly Action<IServiceCollection>? _overrides;
     private readonly IChangeLogSink? _changeLog;
+    private readonly Lazy<Telemetry.ExtensionTelemetry?> _telemetry;
     private readonly LockingInterceptor _locking;
     private readonly Quotas.ReadOnlyInterceptor? _readOnly;
 
@@ -106,7 +113,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
     {
         var previous = Services;
         Models.Replace(model);
-        Services = ExtensionServiceProvider.Build(model, _loggers, _time, _overrides);
+        Services = ExtensionServiceProvider.Build(model, _loggers, _time, _overrides, () => _telemetry.Value);
         _ = Task.Run(async () =>
         {
             try
@@ -162,7 +169,8 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
         var builder = new DbContextOptionsBuilder<PlatformDbContext>()
             .UseNpgsql(ConnectionString)
             .ReplaceService<IModelCacheKeyFactory, FingerprintModelCacheKeyFactory>()
-            .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance, Debugging.DebugSqlInterceptor.Instance);
+            .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance, Debugging.DebugSqlInterceptor.Instance,
+                Telemetry.LongRunningQueryInterceptor.Instance);
         if (_readOnly is not null)
             builder.AddInterceptors(_readOnly);
         var options = builder.Options;

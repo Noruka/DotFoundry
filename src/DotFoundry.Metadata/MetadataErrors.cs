@@ -439,4 +439,11 @@ public static class MetadataErrorCodes
     // Field help: DF0580.
     /// <summary>Analyzer only (info): a table field without <c>[ToolTip]</c>.</summary>
     public const string MissingToolTip = "DF0580";
+
+    // Extension telemetry: DF0610–DF0619 (the runtime codes are in TelemetryErrors).
+    /// <summary>
+    /// <c>[assembly: Extension(Telemetry = …)]</c> is not an absolute <c>https</c> address without user name, query or
+    /// fragment, or <c>TelemetryHeaders</c> is not a list of <c>name=value</c> pairs.
+    /// </summary>
+    public const string InvalidTelemetryEndpoint = "DF0610";
 }

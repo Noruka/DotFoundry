@@ -68,6 +68,11 @@ public class PlatformUserCard : CardPage<PlatformUser>
         context.Message(T("A link to choose a new password is on its way to {0}.", user.Email));
     }
 
+    [PageAction("Remove all passkeys", Icon = Icon.Fingerprint, Visible = nameof(SignsInLocally), Destructive = true,
+        Confirm = "The person can no longer sign in with the passkeys they have; their password still works.")]
+    public async Task RemovePasskeys(PlatformUser user, ActionContext<PlatformUser> context, TableSource<PlatformUser> source)
+        => context.Message(T("{0} passkeys removed.", await ((PlatformUserSource)source).RemovePasskeysAsync(user.SystemId)));
+
     public bool SignsInLocally(PlatformUser user) => !user.SignsInExternally;
 }
 
@@ -210,8 +215,9 @@ public class PlatformObjectList : ListPage<PlatformObject>
 
 /// <summary>
 /// Credentials for integrations: machine-to-machine clients that request tokens at <c>/connect/token</c> with
-/// <c>client_credentials</c>. The secret is shown once, when the client is created or a new one is requested. They live
-/// in the admin center, each in its organization: a client only gets into that organization's environments.
+/// <c>client_credentials</c>. Each client has several credentials (secrets) with their own expiry, so one is rotated
+/// without downtime; a secret is shown once, when it is created. They live in the admin center, each in its
+/// organization: a client only gets into that organization's environments.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("API clients"), AdminCenterPage]
 public class PlatformApiClientList : ListPage<PlatformApiClient>
@@ -223,13 +229,16 @@ public class PlatformApiClientList : ListPage<PlatformApiClient>
         list.Column(c => c.ClientId).Width(260);
         list.Column(c => c.Roles).Width(200);
         list.Column(c => c.Environments).Width(240);
+        list.Column(c => c.ActiveCredentials).Width(150);
+        list.Column(c => c.ExpiringSoon).Width(130);
         list.CardPage<PlatformApiClientCard>();
         list.OrderBy(c => c.DisplayName);
+        list.View("Expiring soon", v => v.Where(c => c.ExpiringSoon, "Yes"));
     }
 
-    [PageAction("New secret", Icon = Icon.KeyRound, Confirm = "The current secret stops working at once.", Destructive = true)]
-    public Task NewSecret(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, CancellationToken cancellationToken)
-        => ApiClientActions.NewSecretAsync(client, context, clients, cancellationToken);
+    [PageAction("New credential", Icon = Icon.KeyRound, Tooltip = "Adds a secret with its own expiry; the others keep working.")]
+    public Task NewCredential(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
+        => ApiClientActions.NewCredentialAsync(client, context, clients, here, cancellationToken);
 }
 
 [Page, Caption("API Client"), AdminCenterPage]
@@ -239,7 +248,7 @@ public class PlatformApiClientCard : CardPage<PlatformApiClient>
     {
         card.Group("General", g =>
         {
-            g.Description("The client is created as soon as you enter its name. Copy the secret then: it is not shown again.");
+            g.Description("The client is created as soon as you enter its name, with a first credential that lasts a year. Copy the secret then: it is not shown again.");
             g.Field(c => c.DisplayName);
             g.Field(c => c.CustomerCode).Help("The organization of the client: it only enters its environments. Empty: a client of the whole platform (only platform staff).");
             g.Field(c => c.ClientId).ReadOnly();
@@ -247,11 +256,44 @@ public class PlatformApiClientCard : CardPage<PlatformApiClient>
             g.Field(c => c.Environments).Control(FieldControl.Tags).Help("organization/environment, e.g. default/production. Empty: every environment of its organization.");
         });
         card.Part<PlatformApiClientRolePart>().Caption("Roles").Link<PlatformApiClientRole>(r => r.ClientId, c => c.SystemId);
+        card.Part<PlatformApiClientCredentialPart>().Caption("Credentials").Link<PlatformApiClientCredential>(r => r.ClientId, c => c.SystemId);
     }
 
-    [PageAction("New secret", Icon = Icon.KeyRound, Promoted = true, Confirm = "The current secret stops working at once.", Destructive = true)]
-    public Task NewSecret(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, CancellationToken cancellationToken)
-        => ApiClientActions.NewSecretAsync(client, context, clients, cancellationToken);
+    [PageAction("New credential", Icon = Icon.KeyRound, Promoted = true, Tooltip = "Adds a secret with its own expiry; the others keep working.")]
+    public Task NewCredential(PlatformApiClient client, ActionContext<PlatformApiClient> context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
+        => ApiClientActions.NewCredentialAsync(client, context, clients, here, cancellationToken);
+}
+
+/// <summary>
+/// The credentials of an API client. To rotate a secret without downtime: "New credential", deploy the new secret, then
+/// "Revoke" the old one.
+/// </summary>
+[Page, Caption("Credentials"), AdminCenterPage]
+public class PlatformApiClientCredentialPart : ListPartPage<PlatformApiClientCredential>
+{
+    protected override void Build(ListBuilder<PlatformApiClientCredential> list)
+    {
+        list.Column(c => c.Name);
+        list.Column(c => c.Status).Width(130);
+        list.Column(c => c.ExpiresAt).Width(170);
+        list.Column(c => c.LastUsedAt).Width(170);
+        list.Column(c => c.CreatedAt).Width(170);
+        list.Column(c => c.CreatedBy).Width(200);
+        list.Column(c => c.RevokedAt).Width(170);
+        list.OrderBy(c => c.CreatedAt, descending: true);
+    }
+
+    [PageAction("Revoke", Icon = Icon.Ban, Promoted = true, Destructive = true, Enabled = nameof(CanRevoke),
+        Confirm = "The secret stops getting tokens, and the tokens it got stop working within 30 seconds.")]
+    public async Task Revoke(PlatformApiClientCredential credential, ActionContext<PlatformApiClientCredential> context, ApiClientService clients, SecurityHere here,
+        CancellationToken cancellationToken)
+    {
+        await PlatformApiClientCredentialSource.RequireEditAsync(clients, here, credential.ClientId, cancellationToken);
+        await clients.RevokeCredentialAsync(credential.ClientId, credential.SystemId, ApiClientActions.Who(context.User), cancellationToken);
+        context.Message(T("Credential {0} revoked.", credential.Name));
+    }
+
+    public bool CanRevoke(PlatformApiClientCredential credential) => credential.Status != ApiCredentialStatus.Revoked;
 }
 
 [Page(DelayedInsert = true), Caption("Roles"), AdminCenterPage]
@@ -266,11 +308,29 @@ public class PlatformApiClientRolePart : ListPartPage<PlatformApiClientRole>
 
 internal static class ApiClientActions
 {
-    public static async Task NewSecretAsync(PlatformApiClient client, ActionContext context, ApiClientService clients, CancellationToken cancellationToken)
+    private static readonly (string Caption, int Days)[] Lifetimes = [("90 days", 90), ("6 months", 182), ("1 year", 365), ("2 years", 730)];
+
+    public static async Task NewCredentialAsync(PlatformApiClient client, ActionContext context, ApiClientService clients, SecurityHere here, CancellationToken cancellationToken)
     {
-        var credentials = await clients.RegenerateSecretAsync(client.SystemId, cancellationToken);
-        context.Show(T("New secret for {0}", credentials.ClientId), credentials.Secret ?? string.Empty);
+        await PlatformApiClientCredentialSource.RequireEditAsync(clients, here, client.SystemId, cancellationToken);
+        var max = (await clients.MaxLifetimeAsync(cancellationToken)).TotalDays;
+        var offered = Lifetimes.Where(l => l.Days <= max).ToArray();
+        if (offered.Length == 0) offered = [(T("{0} days", (int)max), (int)max)];
+        var chosen = await context.StrMenuAsync([.. offered.Select(l => T(l.Caption))], Math.Min(2, offered.Length - 1), T("How long does the new credential last?"));
+        if (chosen is not { } index) return;
+        var lifetime = offered[index];
+        var name = T("{0} credential", context.User.DisplayName is { Length: > 0 } who ? who : client.DisplayName);
+        if (name.Length > ApiClientService.MaxCredentialNameLength) name = name[..ApiClientService.MaxCredentialNameLength];
+        var created = await clients.AddCredentialAsync(client.SystemId, name, TimeSpan.FromDays(lifetime.Days), Who(context.User), cancellationToken);
+        context.Show(T("New credential for {0}", created.ClientId), created.Secret ?? string.Empty);
+        context.Message(T("Copy the secret now: it is not shown again. It lasts {0}; the other credentials keep working until you revoke them.", T(lifetime.Caption)));
     }
+
+    /// <summary>Who is acting, as the credential's history records it: their email if the identity has one.</summary>
+    public static string Who(DotFoundry.Extensions.ICurrentUser user)
+        => user.Principal.FindFirst(OpenIddict.Abstractions.OpenIddictConstants.Claims.Email)?.Value
+           ?? user.Principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+           ?? user.DisplayName;
 }
 
 // ---- Members and platform users (admin center) ----
@@ -407,6 +467,11 @@ public class CenterUserCard : CardPage<CenterUser>
         context.Message(T("A link to choose a new password is on its way to {0}.", user.Email));
     }
 
+    [PageAction("Remove all passkeys", Icon = Icon.Fingerprint, Visible = nameof(SignsInLocally), Destructive = true,
+        Confirm = "The person can no longer sign in with the passkeys they have; their password still works.")]
+    public async Task RemovePasskeys(CenterUser user, ActionContext<CenterUser> context, TableSource<CenterUser> source, CancellationToken cancellationToken)
+        => context.Message(T("{0} passkeys removed.", await ((CenterUserSource)source).RemovePasskeysAsync(user.SystemId, cancellationToken)));
+
     public bool IsLinked(CenterUser user) => user.External;
 
     public bool SignsInLocally(CenterUser user) => !user.SignsInExternally;
@@ -425,7 +490,8 @@ public class CenterUserRolePart : ListPartPage<CenterUserRole>
 // ---- My settings ----
 
 /// <summary>
-/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them.
+/// "My settings": the language and region of whoever opens it. "Apply" reloads this page with them. Below, the page
+/// notices they chose not to see again.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("My settings")]
 public class UserSettingsCard : SetupPage<UserSettings>
@@ -449,7 +515,11 @@ public class UserSettingsCard : SetupPage<UserSettings>
             g.Field(s => s.AuthenticatorSetup).ReadOnly().Control(FieldControl.QrCode).Visible((UserSettings s) => s.AuthenticatorSetup.Length > 0)
                 .Help("Scan it with Microsoft Authenticator, Google Authenticator or any TOTP app, then use «Turn on two-step verification».");
             g.Field(s => s.AuthenticatorKey).ReadOnly().Visible((UserSettings s) => s.AuthenticatorKey.Length > 0).Help("Or type this key in the app.");
+            g.Field(s => s.Passkeys).ReadOnly().Visible((UserSettings s) => s.PasskeysAvailable)
+                .Help("Passkeys sign you in with your fingerprint, face or device PIN, without password or code. «My passkeys» adds and removes them.");
         });
+        // The page notices the user chose not to see again; "Show again" brings them back.
+        card.Part<DotFoundry.Runtime.Notifications.HiddenNotificationPart>().Caption("Hidden notifications");
     }
 
     [PageAction("Apply", Icon = Icon.Check, Promoted = true, Tooltip = "Reload the application with the saved language and region.")]
@@ -478,6 +548,12 @@ public class UserSettingsCard : SetupPage<UserSettings>
     public async Task TurnOffTwoStep(UserSettings settings, ActionContext<UserSettings> context, AccountSecurity accounts, UserService users, DotFoundry.Extensions.ICurrentUser me)
         => await accounts.DisableTwoFactorAsync(await Me(users, me));
 
+    [PageAction("My passkeys", Icon = Icon.Fingerprint, Visible = nameof(HasPasskeys), Promoted = true,
+        Tooltip = "Add, rename or remove the passkeys you sign in with.")]
+    public void MyPasskeys(UserSettings settings, ActionContext<UserSettings> context) => context.Open<MyPasskeyList>();
+
+    public bool HasPasskeys(UserSettings settings) => settings.PasskeysAvailable && !string.IsNullOrEmpty(settings.UserName);
+
     public bool CanSetUp(UserSettings settings) => !settings.TwoStepVerification && !string.IsNullOrEmpty(settings.UserName);
     public bool IsPending(UserSettings settings) => !settings.TwoStepVerification && settings.AuthenticatorKey.Length > 0;
     public bool IsOn(UserSettings settings) => settings.TwoStepVerification;
@@ -490,4 +566,25 @@ public class UserSettingsCard : SetupPage<UserSettings>
 
     private static string RecoveryText(IReadOnlyList<string> codes)
         => T("Keep these codes somewhere safe. Each one signs you in once if you lose your phone:") + "\n\n" + string.Join("\n", codes);
+}
+
+/// <summary>"My passkeys": the passkeys of whoever opens it. "Add a passkey" goes to the account screen that creates one.</summary>
+[Page(UsageCategory.Administration), Caption("My passkeys")]
+public class MyPasskeyList : ListPage<MyPasskey>
+{
+    protected override void Build(ListBuilder<MyPasskey> list)
+    {
+        list.Column(p => p.Name).Width(280);
+        list.Column(p => p.CreatedAt).Width(200);
+        list.Column(p => p.BackedUp).Width(120);
+        list.OrderBy(p => p.CreatedAt);
+    }
+
+    [PageAction("Add a passkey", Icon = Icon.Plus, Promoted = true, Tooltip = "Your browser creates a passkey on this device or in your password manager.")]
+    public void Add(ActionContext<MyPasskey> context, EnvironmentAccessor session)
+    {
+        var environment = session.Current;
+        var back = environment.IsControlPlane ? "/" : $"/{Uri.EscapeDataString(environment.CustomerCode)}/{Uri.EscapeDataString(environment.Name)}/my-passkeys";
+        context.Hyperlink($"/account/passkeys/new?returnUrl={Uri.EscapeDataString(back)}");
+    }
 }

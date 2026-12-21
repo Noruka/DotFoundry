@@ -139,6 +139,14 @@ console error or 4xx/5xx response.
   rejected; the other client cannot see it; a city change on the app's card reaches the receiver with its
   `clientState`; the *API subscriptions* page shows it and the client deletes it with `If-Match` (leaves its clients,
   role, the opportunity and the batch account).
+- `mcp.mjs`: the environment's MCP server over the Northwind CRM API pages, with an Administrator client and a read-only
+  one (NW-CRM-READ). No token is 401, an unknown environment 404 and `GET` 405; `initialize` names the server;
+  `tools/list` has the tools of every API page and action with their hints and schemas, and the address of one API
+  route fewer; `companies_list`, a filtered and ordered list paged with `next`; creates an opportunity, rejects a stale
+  etag (412), updates it with the current one and runs `markWon`; a validation error, a wrong id (`DF0621`) and an
+  unknown company (`DF0623`) come back as tool errors and an unknown tool as a protocol error (`DF0620`); the read-only
+  client lists no write tools and gets 403 if it calls one; creates and deletes an account; a list without `orderby`
+  continues with `skiptoken` (leaves its clients and the opportunity).
 - `jobs.mjs` (after `environments.mjs`): the admin center's *Operations* (`/admin/operations`) shows the jobs that
   create, copy and delete environments with the affected environment and opens from *Environments*; the environment's
   job queue (`background-jobs` leads to *Job Queue Entries*) does not show them and does not offer the Hangfire
@@ -237,6 +245,17 @@ console error or 4xx/5xx response.
   email; a user created without a password gets a welcome link, chooses a password and signs in; "Forgot your
   password?" sends a reset link that sets a new password once and then shows `DF0552`. Leaves the account disabled and
   the templates restored. Screenshots `instance-email-*`.
+- `passkeys.mjs` (Chromium's virtual WebAuthn authenticator): *My settings* → "My passkeys" → "Add a passkey" creates
+  a named passkey that the list shows; after signing out, "Sign in with a passkey" signs in without email or password;
+  deleting it from the list makes the authenticator's passkey fail with `DF0554`. Screenshots `passkeys-*`.
+- `api-credentials.mjs`: several credentials per API client. A new client has an *Initial* credential that gets a token;
+  "New credential" asks how long it lasts and shows the new secret once; both secrets get tokens; "Revoke" in the
+  *Credentials* part stops the old secret at once and its token within 30 seconds (403), while the new one keeps
+  working. Screenshots `api-credentials-*`.
+- `sign-in-settings.mjs`: *Sign-in Settings* in the Admin center. With *Allow Passkeys* off the sign-in screen does
+  not offer "Sign in with a passkey"; with *Require Two-Step Verification for Staff* on, the administrator signs in,
+  scans the QR code (the script computes the code from the key), sees the recovery codes and goes on. It puts the
+  settings back and turns two-step verification off again for the development user. Screenshots `sign-in-settings-*`.
 - `job-queue.mjs` (with Acme and Fabrikam installed by `install-samples.mjs`): *Job Queue Entries* shows the "Add
   daily mileage" entry the install seeded for Main; `background-jobs` leads to it; on its card the `km` parameter is
   filled in the parameters part (*Edit list*); "Run Once Now" runs it in the background and *Job Queue Log Entries* has
@@ -268,6 +287,12 @@ console error or 4xx/5xx response.
   *Budget (h)* tooltip on its column header; "Copy tasks from…" opens the project list in a dialog without the current
   project and picking *Website relaunch* copies its tasks; "Project details" on a task card opens its project on a card
   in a dialog, where Cancel discards a change and OK saves it (creates project LKW-DST and deletes it).
+- `notifications.mjs` (with Projects and Helpdesk): page notices and the inbox. On a task card, an estimate that takes
+  the project over its budget shows a notice that updates as the estimate changes; "Raise the budget" writes the typed
+  estimate and raises the budget; "Don't show again" hides the notice, "My settings" lists it and "Show again" brings it
+  back. The bell counts the unread inbox messages (inserted for ADMIN, one from another company), "Open" opens the
+  record and marks it read and "Mark all as read" empties the count (creates project NTW-BUD and inbox rows and deletes
+  them).
 
 Most scripts save screenshots named after the script (`<script>-*.png`).
 

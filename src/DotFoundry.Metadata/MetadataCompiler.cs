@@ -375,9 +375,15 @@ public static partial class MetadataCompiler
                 dependencies.Add(dependency);
         }
 
+        var telemetry = TelemetryEndpoint.Read(attribute.Telemetry, attribute.TelemetryHeaders, out var headers, out var telemetryError);
+        if (telemetryError is not null)
+            errors.Add(new(MetadataErrorCodes.InvalidTelemetryEndpoint, $"Extension '{attribute.Id}': {telemetryError}", attribute.Id));
+
         return new ExtensionMetadata(attribute.Id, attribute.Name ?? attribute.Id, schema, assembly.GetName().Version ?? new Version(0, 0), assembly, dependencies)
         {
             Icons = ExtensionIconReader.Read(assembly, attribute.Id, errors),
+            Telemetry = telemetry,
+            TelemetryHeaders = headers,
         };
     }
 

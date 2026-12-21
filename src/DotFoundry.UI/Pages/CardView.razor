@@ -17,6 +17,7 @@
 @inject DotFoundry.Extensions.ICurrentUser Me
 @inject PageInspection Inspection
 @inject DotFoundry.Runtime.Pages.PageTriggerRunner Triggers
+@inject PageRefresh Refresh
 
 @*
     Generic card: the field groups the CardPage declares, each in its own card, with Delete and Back. Autosave, with no
@@ -510,6 +511,8 @@ else
         // Leaving the page saves pending changes; if that fails, navigation does not continue.
         _leaving = Navigation.RegisterLocationChangingHandler(OnLeavingAsync);
         _host = new RecordHost(EnsureSavedAsync);
+        Refresh.Requested += OnRefreshRequested;
+        Refresh.SaveRequested += OnSaveRequested;
         // Page inspection (Ctrl+Alt+F1) reads the card's record while it is open.
         Inspection.Track(this, Page, () => _entity);
     }
@@ -658,8 +661,19 @@ else
             await LoadAsync();
     }
 
+    private Task OnRefreshRequested() => IsNew ? Task.CompletedTask : InvokeAsync(ReloadAsync);
+
+    private async Task<bool> OnSaveRequested()
+    {
+        var saved = true;
+        await InvokeAsync(async () => saved = await FlushAsync());
+        return saved;
+    }
+
     public void Dispose()
     {
+        Refresh.Requested -= OnRefreshRequested;
+        Refresh.SaveRequested -= OnSaveRequested;
         Inspection.Release(this);
         _leaving?.Dispose();
         _poll.Cancel();

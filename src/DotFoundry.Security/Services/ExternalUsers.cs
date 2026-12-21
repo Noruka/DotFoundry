@@ -177,5 +177,5 @@ public static class IdentityErrors
     public const string ExternalPasswords = "DF0364";
 
     /// <summary>The codes of this range that the person signing in can see.</summary>
-    public static readonly string[] SignInErrors = [ProviderUnavailable, UserNotAllowed, SubjectConflict];
+    public static readonly string[] SignInErrors = [ProviderUnavailable, UserNotAllowed, SubjectConflict, SignInSettingsErrors.ProviderMfaMissing];
 }

@@ -88,6 +88,12 @@ public sealed class PlatformOptions
     /// </summary>
     public TimeSpan DialogTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Days a user notification is kept in the inbox, read or not (<c>DotFoundry:Notifications:RetentionDays</c>, 90); the
+    /// nightly <c>dotfoundry:notification-retention</c> job deletes older ones. 0 keeps them all.
+    /// </summary>
+    public int NotificationRetentionDays { get; set; } = 90;
+
     /// <summary>Back up a production environment's database before upgrading an extension. The test kit turns it off.</summary>
     public bool BackupBeforeUpgrade { get; set; } = true;
 

@@ -11,7 +11,7 @@ La plataforma tiene autenticación propia y permisos por conjuntos de permisos (
 | Usuarios locales (ASP.NET Core Identity) | Correo, contraseña de al menos 12 caracteres y **código de usuario** (`ADMIN`, `EVA`, ver más abajo). Diez intentos fallidos bloquean la cuenta cinco minutos y veinte desde la misma dirección IP en 15 minutos la frenan (`DF0390`). La contraseña que pone un administrador se cambia al entrar por primera vez y cada persona puede activar la verificación en dos pasos (ver «Inicio de sesión local»). |
 | Identidad externa (opcional) | `DotFoundry:Identity:Mode`: `Local` (por defecto, contraseñas propias) u `Oidc` (cualquier proveedor OpenID Connect: Entra ID, Google, Keycloak…). Con `Oidc` no hay contraseñas locales y cada persona tiene un usuario sombra con sus roles locales. Ver «Identidad externa». |
 | OpenIddict | Servidor OpenID Connect (15/10/2026). La web es su propio cliente público `dotfoundry-web` y entra con **código de autorización y PKCE (S256)**; los clientes de la API son **máquina a máquina** (`client_credentials` con secreto). Los tokens son **JWT firmados (RS256)**, sin cifrar; descubrimiento en `/.well-known/openid-configuration` y claves públicas en `/.well-known/jwks`. |
-| Conjuntos de permisos | Por tabla: leer, insertar, modificar, borrar. Por página: ejecutar. La fila `*` es el comodín. `SUPER` lo puede todo y es del sistema; `LOGIN` (del sistema) lo tiene toda persona con sesión sin asignarlo: abrir «My settings», leer y cambiar su propia configuración y leer los perfiles para elegir uno. Los conjuntos que una extensión declara en código (`[PermissionSet]`, ver [Conjuntos de permisos en código](sdk/permissions.md)) también son del sistema: se crean y actualizan al instalar la extensión. La plataforma declara así `PAGE INSPECTION` (13/11/2026): leer las tablas de metadatos y abrir sus páginas (*Table Information*, *Fields*, *Page Information*, *Enum Information*, *Extension Information*…) y la inspección de página (`Ctrl+Alt+F1`), para un consultor o el soporte sin darle `SUPER`. |
+| Conjuntos de permisos | Por tabla: leer, insertar, modificar, borrar. Por página: ejecutar. La fila `*` es el comodín. `SUPER` lo puede todo y es del sistema; `LOGIN` (del sistema) lo tiene toda persona con sesión sin asignarlo: abrir «My settings», leer y cambiar su propia configuración, leer los perfiles para elegir uno y volver a ver los avisos de página que ocultó. Los conjuntos que una extensión declara en código (`[PermissionSet]`, ver [Conjuntos de permisos en código](sdk/permissions.md)) también son del sistema: se crean y actualizan al instalar la extensión. La plataforma declara así `PAGE INSPECTION` (13/11/2026): leer las tablas de metadatos y abrir sus páginas (*Table Information*, *Fields*, *Page Information*, *Enum Information*, *Extension Information*…) y la inspección de página (`Ctrl+Alt+F1`), para un consultor o el soporte sin darle `SUPER`. |
 | Roles | Agrupan conjuntos de permisos y se asignan a usuarios y a clientes. `Administrator` es del sistema y lleva `SUPER`. |
 | Pantallas (solo `Administrator`) | Páginas normales de la extensión de sistema `dotfoundry.security` (15/10/2026), en Ctrl+K bajo «Administration»: **Users**, **Roles**, **Permission sets** (con **Objects**, las tablas y páginas instaladas) y **API clients**. Ver «Páginas de seguridad». |
 | Panel de trabajos `/jobs` | Exige el rol `Administrator` (sin sesión manda a iniciar sesión); fuera de desarrollo sigue siendo de solo lectura. |
@@ -31,10 +31,11 @@ están en el [centro de administración](admin-center.md) (26/11/2026):
 | **Users** / ficha del usuario | `dotfoundry_security.user` (sin clave: su `SystemId` es el id del usuario) | Los miembros de la organización del entorno más cualquier otra persona que haya entrado en él (personal de plataforma), con una columna *Member*. Añadir uno lo hace miembro (y lo crea al escribir el correo si no existe, salvo cuando las organizaciones vienen del proveedor de identidad); nombre, código, contraseña (solo se escribe), bloqueo, perfil, idioma y región; subpágina de roles con «Applies to» (*Environment* u *Organization*). Quitarlo lo saca de la organización, no de la plataforma (quien no es miembro solo sale de la lista hasta que vuelva a entrar). |
 | **Roles** / ficha del rol | `role`, `role_permission_set` | Nombre, descripción y organización (vacía: compartido); subpágina de conjuntos de permisos. `Administrator`, `Technician`, `Superuser` y `Anonymous` son del sistema: no se renombran ni se borran. |
 | **Permission sets** / ficha | `permission_set`, `permission_entry` | Código y nombre; líneas por tabla, página o informe con el objeto elegido de **Objects** (`object`, lo instalado en el entorno) o `*`. El desplegable solo ofrece objetos del tipo de la línea y la línea muestra el título del objeto, no su nombre técnico (`esquema.tabla` o nombre completo del tipo), que sigue siendo lo que se guarda. Los del sistema son de solo lectura. |
-| **API clients** / ficha (centro) | `api_client`, `api_client_role` | El cliente se crea al escribir su nombre y enseña su secreto esa vez; «New secret»; organización y entornos permitidos; subpágina de roles. |
+| **API clients** / ficha (centro) | `api_client`, `api_client_role`, `api_client_credential` | El cliente se crea al escribir su nombre y enseña su primer secreto esa vez; «New credential»; organización y entornos permitidos; subpáginas de roles y de credenciales (renombrar, «Revoke»); vista *Expiring soon*. |
 | **Members** / ficha (centro) | `organization_member` | Organización, correo, nombre, papel (*Member*/*Owner*), origen (*Local*/*External*) y la primera contraseña de un usuario nuevo (sin ella con identidad externa). |
 | **Platform users** / ficha (centro, solo personal) | `platform_user`, `platform_user_role` | Todas las personas, sus organizaciones y sus roles de plataforma (`Administrator`, `Technician`). |
 | **My settings** | `user_settings` (`SetupTable`) | Perfil (en un entorno), idioma, región y zona horaria de quien la abre; «Apply» recarga la página con el idioma y la región. |
+| **My passkeys** | `my_passkey` | Las llaves de acceso de quien la abre: nombre (se cambia con «Edit list»), cuándo se añadió y si está sincronizada; borrar quita una; «Add a passkey» (ver «Llaves de acceso (passkeys)»). |
 
 ## Primer administrador
 
@@ -199,7 +200,7 @@ existe o no puede iniciar sesión, la ejecución falla y hay que volver a ponerl
 
 ## Clientes de la API
 
-En la página **API clients** se crea un cliente escribiendo su nombre en la ficha nueva y se le dan roles en su subpágina. Todos son máquina a máquina: la ficha enseña el `client_id` y el secreto **una sola vez**, justo al crearlo (OpenIddict guarda el hash); «New secret» genera otro, lo enseña en un diálogo y anula el anterior. Obtener un token y usarlo:
+En la página **API clients** se crea un cliente escribiendo su nombre en la ficha nueva y se le dan roles en su subpágina. Todos son máquina a máquina: la ficha enseña el `client_id` y el secreto de su primera credencial **una sola vez**, justo al crearlo (solo se guarda el hash); «New credential» añade otro secreto ([Credenciales y rotación](#credenciales-y-rotación)). Obtener un token y usarlo:
 
 ```bash
 curl -s https://erp.example.com/connect/token \
@@ -207,11 +208,11 @@ curl -s https://erp.example.com/connect/token \
 curl -s https://erp.example.com/api/me -H "Authorization: Bearer <access_token>"
 ```
 
-El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-known/jwks`, emisor la dirección pública con `/` final) y lleva como claims el id del cliente (`dotfoundry:client_id`), su nombre, sus roles y, si se limitó, sus entornos; el ámbito es `dotfoundry`. Dura diez minutos y lleva la marca de concurrencia del cliente (`dotfoundry:client_stamp`): borrar el cliente, regenerar su secreto o cambiar sus roles o entornos deja sin valor los tokens ya emitidos en como mucho 30 segundos (403, `DF0394`; `ActiveApiClients`, auditoría S-13). Cada cliente tiene un límite de `DotFoundry:Api:RequestsPerMinute` peticiones por minuto (600; 429 con `Retry-After`, `DF0387`). Un cliente M2M solo puede usar `client_credentials`: pedir con él `/connect/authorize` devuelve 400.
+El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-known/jwks`, emisor la dirección pública con `/` final) y lleva como claims el id del cliente (`dotfoundry:client_id`), su nombre, sus roles, la credencial con cuyo secreto se obtuvo (`dotfoundry:credential_id`) y, si se limitó, sus entornos; el ámbito es `dotfoundry`. Dura diez minutos y lleva la marca de concurrencia del cliente (`dotfoundry:client_stamp`): borrar el cliente o cambiar sus roles o entornos deja sin valor los tokens ya emitidos en como mucho 30 segundos (403, `DF0394`; `ActiveApiClients`, auditoría S-13), y lo mismo revocar su credencial (403, `DF0556`). Cada cliente tiene un límite de `DotFoundry:Api:RequestsPerMinute` peticiones por minuto (600; 429 con `Retry-After`, `DF0387`). Un cliente M2M solo puede usar `client_credentials`: pedir con él `/connect/authorize` devuelve 400.
 
 **Organización de un cliente** (26/11/2026). Los clientes de la API están en el centro de administración y cada uno es de una organización (propiedad `dotfoundry:organization` de la aplicación de OpenIddict, claim `dotfoundry:organization` del token): solo entra en los entornos de esa organización (`ApiService`, `DF0357`) y solo lo ven el personal de la plataforma y sus propietarios. Sin organización es de toda la plataforma y solo lo crea el personal.
 
-**Entornos de un cliente.** En la ficha del cliente, *Environments* limita a qué entornos (`organización/entorno`) llega su token; vacío, a todos los de su organización. Se guarda en las propiedades de la aplicación de OpenIddict (`dotfoundry:environments`) y el token lo lleva como claims `dotfoundry:environment`; `ApiService` responde 403 si la ruta `/{tenant}/{entorno}/api/...` no es uno de ellos. Así un cliente de pruebas no toca producción aunque tenga los mismos roles. Los endpoints protegidos de la API exigen la directiva `SecurityDefaults.ApiPolicy` (token de OpenIddict); `/api/me` es la plantilla, y las páginas API de OData (`/{tenant}/{entorno}/api/...`, [Páginas API](sdk/api-pages.md)) la usan: el cliente necesita roles con permiso de ejecutar la página API y los de tabla de cada operación.
+**Entornos de un cliente.** En la ficha del cliente, *Environments* limita a qué entornos (`organización/entorno`) llega su token; vacío, a todos los de su organización. Se guarda en las propiedades de la aplicación de OpenIddict (`dotfoundry:environments`) y el token lo lleva como claims `dotfoundry:environment`; `ApiService` responde 403 si la ruta `/{tenant}/{entorno}/api/...` no es uno de ellos. Así un cliente de pruebas no toca producción aunque tenga los mismos roles. Los endpoints protegidos de la API exigen la directiva `SecurityDefaults.ApiPolicy` (token de OpenIddict); `/api/me` es la plantilla, y las páginas API de OData (`/{tenant}/{entorno}/api/...`, [Páginas API](sdk/api-pages.md)) la usan: el cliente necesita roles con permiso de ejecutar la página API y los de tabla de cada operación. El [servidor MCP](mcp.md) de cada entorno (`/{tenant}/{entorno}/mcp`) usa la misma directiva y las mismas comprobaciones: un agente se conecta con el token de un cliente de la API y puede hacer lo que pueda el cliente.
 
 **Suscripciones (webhooks).** Solo un cliente M2M puede suscribirse ([Llamar a las páginas API](api.md#9-recibir-avisos-de-cambios-webhooks)); cada suscripción es de su `dotfoundry:client_id` y solo él la ve, renueva o borra (las demás responden 404). Al crearla hace falta poder ejecutar la página API y leer su tabla; un aviso solo dice qué fila cambió, nunca sus datos, así que el cliente los relee con su token y sus permisos. Como mucho 200 por cliente y entorno. Defensa contra SSRF: el receptor es `https://` (`http://` solo en desarrollo o con `DotFoundry__Api__Webhooks__AllowHttp=true`), sin credenciales en la URL; una dirección privada, de *loopback*, de enlace local (incluidos los metadatos de las nubes, `169.254.169.254`), de NAT del operador o de multidifusión se rechaza al crearla si es literal y al conectar si el nombre resuelve a una (el `HttpClient` resuelve y comprueba en su `ConnectCallback`, así un cambio de DNS posterior tampoco pasa); no se siguen redirecciones. `DotFoundry__Api__Webhooks__AllowPrivateNetworks=true` lo permite para un ERP en la misma red (13/11/2026). Cada aviso va firmado (03/12/2026, auditoría S-08): `X-DotFoundry-Timestamp` (segundos Unix) y `X-DotFoundry-Signature` = `v1=` y el HMAC-SHA256 en hexadecimal de `{timestamp}.{cuerpo}` con el `signingSecret` que devuelve la creación de la suscripción (solo entonces; se guarda cifrado). El receptor recalcula la firma sobre el cuerpo tal cual, la compara en tiempo constante y descarta los avisos de más de cinco minutos. Una dirección IPv6 que lleva dentro una IPv4 (Teredo, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`) se juzga por la IPv4.
 
@@ -220,6 +221,33 @@ El token es un JWT firmado con RS256 (cabecera `kid` de las claves de `/.well-kn
 **Feed de símbolos.** El feed de símbolos de cada entorno ([debugging.md](debugging.md)) sirve los paquetes de extensión instalados a clientes M2M. Es el único punto que también acepta HTTP Basic con el id de cliente y el secreto (`SecurityDefaults.ClientBasicScheme`, política `SecurityDefaults.SymbolFeedPolicy`), porque NuGet no puede enviar un token; la identidad es la que llevaría el token del cliente, así que se aplican sus entornos, su organización y su sello. Un secreto incorrecto queda en el log y se responde 401. Además del entorno, el cliente necesita un rol que pueda abrir la página *Symbol packages* (`DF0431`): el feed entrega código de extensiones, que puede ser privado. Una extensión que declara `ShowMyCode = false` solo se sirve como paquete de referencia (firmas sin cuerpos de métodos ni símbolos), así que ni siquiera un cliente autorizado recibe su código.
 
 **Sesiones de depuración.** Depurar nunca engancha un depurador al proceso; una sesión de depuración solo graba las ejecuciones a las que apunta ([debugging.md](debugging.md)). Abrir una requiere permiso para abrir *Debug sessions*, y grabar a otros usuarios, clientes de API o trabajos requiere *Active sessions* (`DF0433`). El personal de la plataforma que no es miembro de una organización necesita el consentimiento de un propietario en *Debug Setup*, que dura 24 horas. La cabecera `DotFoundry-Debug` es un token aleatorio que se compara en tiempo constante y solo se acepta del propietario o del cliente de la sesión (`DF0437`). Las instantáneas pueden contener datos de negocio: se cifran con Data Protection, solo su propietario las descarga (`DF0436`), se borran a los 7 días, los secretos y los miembros que lo parecen se ocultan, los valores de los parámetros SQL nunca se graban y *Record Table Values* puede limitar las filas de tabla a su clave. Un entorno de producción solo se instrumenta en modo depuración, que se desactiva solo a las 24 horas. La depuración en vivo, que detiene ejecuciones en los puntos de interrupción de un depurador, solo existe en sandboxes (`DF0450`): el depurador se adjunta con el token de la sesión por un WebSocket que no pide otro inicio de sesión, solo lee los valores grabados, y como mucho se detienen a la vez 2 ejecuciones por entorno y 10 por instancia, cada una continúa sola a los 10 minutos (`DF0451`, `DF0452`).
+
+
+### Credenciales y rotación
+
+Un cliente tiene hasta **10 credenciales activas** (`api_client_credential` en el esquema de seguridad): cada una es un
+secreto con su propio nombre, caducidad y revocación, así que un secreto se sustituye sin cortar el servicio: «New
+credential», desplegar el secreto nuevo y después «Revoke» del antiguo.
+
+- **New credential** (lista y ficha del cliente) pregunta cuánto dura (90 días, 6 meses, 1 año o 2 años, hasta el
+  máximo de [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), 2 años por defecto) y enseña el secreto una vez
+  en un diálogo. Las demás credenciales siguen funcionando. La primera credencial del cliente, creada con él, dura un año
+  (o el máximo, si es menor). Una undécima credencial activa o una duración mayor da `DF0557`.
+- **Subpágina Credentials** de la ficha: nombre (editable), estado (*Active*, *Expiring Soon*, *Expired*, *Revoked*),
+  caducidad, último uso (al minuto), quién la creó y cuándo, y revocación. **Revoke** para el secreto al momento y los
+  tokens que obtuvo en como mucho 30 segundos (403, `DF0556`).
+- **Comprobar un secreto.** El gestor de aplicaciones de OpenIddict (`DotFoundryApplicationManager`) compara el
+  `client_secret` con las credenciales activas del cliente, con el mismo hash que usa OpenIddict, en lugar del secreto
+  único de la aplicación; el acceso HTTP Basic del feed de símbolos (`ClientBasicAuthenticationHandler`) hace lo mismo.
+  El secreto de una credencial revocada o caducada recibe `invalid_client` y el motivo va al registro (`DF0556`).
+- **Aviso de caducidad.** Cada día a las 06:00 UTC un trabajo avisa por correo de las credenciales que caducan en los
+  próximos 14 días, una vez cada una, con la plantilla *API credential expiring* del
+  [correo de la instancia](email.md#correo-de-la-instancia): a los propietarios de la organización del cliente, o a los
+  administradores de la plataforma si es un cliente de la plataforma. La lista *API clients* tiene las columnas *Active
+  credentials* y *Expiring soon* y una vista *Expiring soon*.
+- **Al actualizar.** La migración `ApiClientCredentials` convierte el secreto actual de cada cliente en una credencial
+  llamada *Initial* sin caducidad, con el mismo hash: ningún cliente deja de funcionar. Los tokens emitidos antes de
+  actualizar no llevan credencial y solo duran sus diez minutos.
 
 ## Identidad externa: cualquier proveedor OpenID Connect
 
@@ -262,6 +290,12 @@ los roles y `AppClaimsPrincipalFactory` no cambian. El nombre que se muestra se 
 **Pantalla de inicio de sesión.** Con inicio de sesión externo `/account/login` no pide contraseña: enseña «Sign in with
 …» y, si no se pudo entrar (`?failed=DF0361`…), el motivo y «Try again». Una página sin sesión va directa al proveedor.
 *Switch account* manda `prompt=select_account`.
+
+**Segundo factor en el proveedor.** El proveedor gestiona las contraseñas y los segundos factores. Con *Require a Second
+Factor at the Provider* activado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), una entrada cuyo
+`id_token` no trae ningún valor `amr` aceptado (por defecto `mfa`, `otp`, `hwk`, `swk` o `fido`) se rechaza antes de
+enlazar al usuario, y la pantalla de inicio de sesión lo dice (`DF0558`). La mayoría de proveedores mandan `amr` (Entra
+ID, Keycloak, Okta…); Google no, así que no lo actives con Google.
 
 **Organizaciones por claim.** Con `Claims:Organizations` (por ejemplo `groups`), cada valor del claim es `id` o `id|rol`:
 `id` es el id externo de la organización (`Customer.ExternalOrganizationId`, un GUID como el `tid` de Entra) o su código, y
@@ -383,8 +417,39 @@ Con el modo `Local` (03/12/2026, auditoría S-04) la plataforma se trata como de
 - **Cambio en el primer acceso.** Una contraseña que pone un administrador (al crear el usuario o en su ficha) lleva el claim `dotfoundry:must_change_password`: al entrar, la pantalla pide una nueva, distinta de esa, antes de emitir la cookie (`DF0392`). El primer administrador de las variables de entorno no lo lleva.
 - **Límite por dirección IP** (`LoginThrottle`): 20 intentos fallidos en 15 minutos desde la misma dirección la frenan (`DF0390`), además del bloqueo de la cuenta tras diez. La dirección es la del navegador solo si viene de un proxy de confianza (ver «Dirección pública y proxies»).
 - **Verificación en dos pasos (TOTP).** En *My settings*, grupo *Security*: «Set up two-step verification» enseña el QR (y la clave) para Microsoft Authenticator, Google Authenticator o cualquier aplicación TOTP; «Turn on two-step verification» pide un código para comprobarlo y enseña diez códigos de recuperación (cada uno vale una vez); «New recovery codes» los cambia y «Turn off…» la quita. Con ella activa, la pantalla de inicio de sesión pide el código después de la contraseña (`DF0391`; un código mal cuenta como intento fallido). El emisor del QR es el nombre de la app vigente (`DotFoundry:Branding:AppName` o el puesto en *Branding* del Admin center).
+- **Obligatoria para el personal.** Con *Require Two-Step Verification for Staff* activado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), a un administrador o técnico que no la tiene, la pantalla de inicio de sesión le enseña el QR y la clave justo después de la contraseña, y escribe el primer código para activarla; luego vienen los códigos de recuperación y la entrada sigue. Entrar con una llave de acceso ya cuenta como dos factores.
 
 Con `Oidc` todo esto lo hace el proveedor.
+
+## Llaves de acceso (passkeys)
+
+En el modo `Local` cada persona puede entrar con una **llave de acceso** (passkey: WebAuthn, el soporte propio de ASP.NET
+Core Identity) en lugar de la contraseña y el código de dos pasos:
+
+- **Añadir una.** *My settings* muestra cuántas hay y «My passkeys» abre la lista; «Add a passkey» lleva a
+  `/account/passkeys/new`, donde el navegador la crea (en el dispositivo, una llave de seguridad o un gestor de
+  contraseñas) tras escribir un nombre. Como máximo 10 por cuenta y nombres de hasta 100 caracteres (`DF0555`). La
+  persona recibe un correo de «llave de acceso añadida» si el [correo de la instancia](email.md#correo-de-la-instancia)
+  está configurado.
+- **Entrar.** «Sign in with a passkey» en la pantalla de inicio de sesión pide al navegador cualquier llave de este
+  sitio; no se escribe el correo. Una llave cuenta como **los dos factores**: el navegador siempre pide desbloquearla
+  (huella, cara o PIN: verificación de usuario `required`), así que no se pide el código de dos pasos. Una cuenta
+  bloqueada, una llave de otro sitio o de otra cuenta, o una petición cancelada se rechazan (`DF0554`) y cuentan para el
+  límite por dirección (`DF0390`).
+- **Dirección.** El navegador ata cada llave al dominio del sitio. El servidor compara el origen del navegador con la
+  dirección por la que se abrió la pantalla (con `DotFoundry:PublicUrl`, la pública), exactamente, y rechaza marcos de
+  otro sitio. Cambiar el dominio de la instancia deja inservibles las llaves existentes: las personas entran con su
+  contraseña y añaden otras.
+- **Desactivadas.** Con *Allow Passkeys* desactivado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), la
+  pantalla de inicio de sesión no las ofrece y no se aceptan (`DF0555`); las llaves guardadas se conservan para cuando se
+  vuelvan a activar.
+- **Dispositivo perdido.** «Remove all passkeys» en la ficha del usuario (*Users*, *Platform users*) las quita y cierra
+  las sesiones de la persona; la contraseña sigue funcionando.
+
+Con `Oidc` aquí no hay llaves de acceso: el proveedor decide cómo se entra. Las pantallas Blazor no tienen petición HTTP,
+así que `AccountPasskeys` comprueba la ceremonia en el circuito contra la dirección de la pantalla y guarda el desafío en
+su memoria, de un solo uso; `wwwroot/js/passkeys.js` es la parte del navegador. Las llaves se guardan en
+`dotfoundry_security.user_passkey` (versión 3 del esquema de Identity, migración `Passkeys`).
 
 ## Contraseñas olvidadas y enlaces de bienvenida
 
@@ -393,20 +458,41 @@ En el modo `Local`, una vez configurado el [correo de la instancia](email.md#cor
 - **«¿Has olvidado tu contraseña?»** en la pantalla de inicio de sesión abre `/account/forgot-password`. Sea cual sea la
   dirección que se escriba, la respuesta es la misma, así que la pantalla no revela quién tiene cuenta. Si la dirección
   es de un usuario que no está bloqueado, recibe un enlace a `/account/reset-password` que vale **una vez** y durante
-  **30 minutos**. Las peticiones se limitan a 5 por dirección y 20 por dirección IP cada hora (`DF0553`, solo en el
+  **30 minutos** (por defecto; ver [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión)). Las peticiones se limitan a 5 por dirección y 20 por dirección IP cada hora (`DF0553`, solo en el
   registro).
 - **Elegir la contraseña nueva** levanta un bloqueo temporal, confirma la dirección de correo, quita la marca de
   «tiene que cambiar la contraseña» y cierra todas las sesiones abiertas (cambia el sello de seguridad, que es también lo
   que hace que el enlace valga una sola vez). Después la persona entra como siempre, con la verificación en dos pasos si
   la tiene, y recibe un correo de «contraseña cambiada». Un enlace caducado o ya usado lo dice (`DF0552`).
 - **Enlace de bienvenida.** Un usuario creado sin contraseña (*Usuarios*, *Usuarios de la plataforma*, miembros de una
-  organización) recibe un enlace para elegirla, válido **24 horas**. Sin el correo de la instancia el usuario se crea
+  organización) recibe un enlace para elegirla, válido **24 horas** (por defecto). Sin el correo de la instancia el usuario se crea
   igual; un administrador puede ponerle una contraseña o enviarle el enlace más tarde.
 - **«Enviar enlace para restablecer la contraseña»** en la ficha del usuario (*Usuarios* y *Usuarios de la
   plataforma*) envía el mismo enlace a petición de un administrador, en lugar de escribir una contraseña temporal.
 
 Las plantillas de estos correos se editan en el centro de administración (*System Email Templates*). Con `Oidc` nada de
 esto aplica: el proveedor gestiona las contraseñas.
+
+## Ajustes de inicio de sesión
+
+*Sign-in Settings* en el centro de administración (`/admin/sign-in-settings`, solo personal de la plataforma) reúne cómo
+se entra en la instancia. Los valores viven en una fila de `dotfoundry_security.sign_in_settings` y cada nodo los lee con
+una caché de 30 segundos (`SignInSettingsService`), así que un cambio llega a todo el clúster en ese tiempo.
+
+| Ajuste | Por defecto | Qué hace |
+| --- | --- | --- |
+| Allow Password Reset | activado | Ofrece «¿Has olvidado tu contraseña?» ([Contraseñas olvidadas](#contraseñas-olvidadas-y-enlaces-de-bienvenida)). Un administrador puede seguir enviando un enlace desde la ficha del usuario |
+| Reset Link Valid (Minutes) | 30 | Duración de un enlace de restablecimiento, de 5 a 240 minutos |
+| Welcome Link Valid (Hours) | 24 | Duración de un enlace de bienvenida, de 1 a 168 horas |
+| Allow Passkeys | activado | Añadir [llaves de acceso](#llaves-de-acceso-passkeys) y entrar con ellas |
+| Require Two-Step Verification for Staff | desactivado | Administradores y técnicos la configuran al entrar ([Inicio de sesión local](#inicio-de-sesión-local)) |
+| Require a Second Factor at the Provider | desactivado | Con `Oidc`: rechaza tokens sin un valor `amr` aceptado (`DF0558`) |
+| Accepted Methods (amr) | `mfa, otp, hwk, swk, fido` | Los valores `amr` que cuentan como segundo factor |
+| Max. API Credential Lifetime (Days) | 730 | Lo máximo que puede durar una [credencial de cliente API](#credenciales-y-rotación) nueva, hasta 1825 |
+
+Con `Local` la ficha enseña los grupos de contraseñas y de llaves de acceso; con `Oidc`, el del proveedor externo; el de
+clientes API, siempre. Hasta que el personal guarda la ficha, valen los valores por defecto. La duración de los enlaces se
+comprueba contra el momento en que se creó cada enlace, así que acortarla también acorta los enlaces ya enviados.
 
 ## Personal y correo
 
@@ -508,7 +594,8 @@ mismo archivo se compila en el analizador y en la herramienta `dotnet dotfoundry
 
 - **Granularidad** (decisión D1): espacios de nombres exactos (`System.Collections.Generic`, no `System.Collections.*`),
   después tipos denegados dentro de un espacio permitido (`System.Threading.Thread`, `System.Console`,
-  `System.AppDomain`…), espacios donde solo se permiten algunos tipos (`System.IO`: flujos, lectores, escritores y
+  `System.AppDomain`, los invocadores por reflexión `MethodInvoker` y `ConstructorInvoker`…), espacios donde solo se
+  permiten algunos tipos (`System.IO`: flujos, lectores, escritores y
   `Path`; `System.Net`; partes de `System.Runtime.InteropServices`) y miembros denegados de tipos permitidos
   (`Type.GetType(string)`, `Assembly.Load*`, `Activator.CreateInstance(Type)`, `MethodInfo.Invoke`,
   `Expression.Compile`, `StreamReader(string)`, `XmlReader.Create(string)`, `XDocument.Load(string)`, los cargadores

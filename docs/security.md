@@ -11,7 +11,7 @@ The platform has its own authentication and permissions through permission sets.
 | Local users (ASP.NET Core Identity) | Email, password of at least 12 characters and **user code** (`ADMIN`, `EVA`, see below). Ten failed attempts lock the account for five minutes, and twenty from the same IP address in 15 minutes throttle it (`DF0390`). A password set by an administrator is changed at the first sign-in, and each person can turn on two-step verification (see "Local sign-in"). |
 | External identity (optional) | `DotFoundry:Identity:Mode`: `Local` (default, own passwords) or `Oidc` (any OpenID Connect provider: Entra ID, Google, Keycloak...). With `Oidc` there are no local passwords and each person has a shadow user with their local roles. See "External identity". |
 | OpenIddict | OpenID Connect server (2026-10-15). The web app is its own public client `dotfoundry-web` and signs in with **authorization code and PKCE (S256)**; API clients are **machine to machine** (`client_credentials` with a secret). Tokens are **signed JWTs (RS256)**, not encrypted; discovery at `/.well-known/openid-configuration` and public keys at `/.well-known/jwks`. |
-| Permission sets | Per table: read, insert, modify, delete. Per page: execute. The `*` row is the wildcard. `SUPER` can do everything and is a system set; `LOGIN` (system) is held by every signed-in person without being assigned: open "My settings", read and change their own settings and read the profiles to choose one. The sets an extension declares in code (`[PermissionSet]`, see [Permission sets in code](sdk/permissions.md)) are also system sets: they are created and updated when the extension is installed. The platform declares `PAGE INSPECTION` this way (2026-11-13): read the metadata tables and open their pages (*Table Information*, *Fields*, *Page Information*, *Enum Information*, *Extension Information*…) and page inspection (`Ctrl+Alt+F1`), for a consultant or support without giving them `SUPER`. |
+| Permission sets | Per table: read, insert, modify, delete. Per page: execute. The `*` row is the wildcard. `SUPER` can do everything and is a system set; `LOGIN` (system) is held by every signed-in person without being assigned: open "My settings", read and change their own settings, read the profiles to choose one and see again the page notices they hid. The sets an extension declares in code (`[PermissionSet]`, see [Permission sets in code](sdk/permissions.md)) are also system sets: they are created and updated when the extension is installed. The platform declares `PAGE INSPECTION` this way (2026-11-13): read the metadata tables and open their pages (*Table Information*, *Fields*, *Page Information*, *Enum Information*, *Extension Information*…) and page inspection (`Ctrl+Alt+F1`), for a consultant or support without giving them `SUPER`. |
 | Roles | They group permission sets and are assigned to users and clients. `Administrator` is a system role and carries `SUPER`. |
 | Screens (`Administrator` only) | Ordinary pages of the `dotfoundry.security` system extension (2026-10-15), in Ctrl+K under "Administration": **Users**, **Roles**, **Permission sets** (with **Objects**, the installed tables and pages) and **API clients**. See "Security pages". |
 | `/jobs` jobs dashboard | Requires the `Administrator` role (without a session it redirects to sign-in); outside development it is still read-only. |
@@ -31,10 +31,11 @@ are in the [Admin center](admin-center.md) (2026-11-26):
 | **Users** / user card | `dotfoundry_security.user` (no key: its `SystemId` is the user id) | The members of the environment's organization plus anyone else who has entered the environment (platform staff), with a *Member* column. Adding one makes them a member (and creates them when the email is entered if they do not exist, except when organizations come from the identity provider); name, code, password (write-only), lock, profile, language and region; roles part with "Applies to" (*Environment* or *Organization*). Removing one takes them out of the organization, not out of the platform (someone who is not a member only leaves the list until they enter again). |
 | **Roles** / role card | `role`, `role_permission_set` | Name, description and organization (empty: shared); permission sets part. `Administrator`, `Technician`, `Superuser` and `Anonymous` are system roles: they cannot be renamed or deleted. |
 | **Permission sets** / card | `permission_set`, `permission_entry` | Code and name; lines per table, page or report with the object chosen from **Objects** (`object`, what is installed in the environment) or `*`. The dropdown only offers objects of the line's type and the line shows the object's caption, not its technical name (`schema.table` or full type name), which is still what is stored. System sets are read-only. |
-| **API clients** / card (center) | `api_client`, `api_client_role` | The client is created when its name is entered and shows its secret that one time; "New secret"; organization and allowed environments; roles part. |
+| **API clients** / card (center) | `api_client`, `api_client_role`, `api_client_credential` | The client is created when its name is entered and shows its first secret that one time; "New credential"; organization and allowed environments; roles and credentials parts (rename, "Revoke"); *Expiring soon* view. |
 | **Members** / card (center) | `organization_member` | Organization, email, name, role (*Member*/*Owner*), source (*Local*/*External*) and the first password of a new user (none with external identity). |
 | **Platform users** / card (center, staff only) | `platform_user`, `platform_user_role` | All people, their organizations and their platform roles (`Administrator`, `Technician`). |
 | **My settings** | `user_settings` (`SetupTable`) | Profile (in an environment), language, region and time zone of whoever opens it; "Apply" reloads the page with the language and region. |
+| **My passkeys** | `my_passkey` | The passkeys of whoever opens it: name (changed with "Edit list"), when it was added and whether it is synced; delete removes one; "Add a passkey" (see "Passkeys"). |
 
 ## First administrator
 
@@ -198,7 +199,7 @@ exists or cannot sign in, the run fails and the entry must be set to ready again
 
 ## API clients
 
-On the **API clients** page a client is created by entering its name on the new card, and roles are given to it in its part. All are machine to machine: the card shows the `client_id` and the secret **only once**, right when it is created (OpenIddict stores the hash); "New secret" generates another one, shows it in a dialog and invalidates the previous one. Getting a token and using it:
+On the **API clients** page a client is created by entering its name on the new card, and roles are given to it in its part. All are machine to machine: the card shows the `client_id` and the secret of its first credential **only once**, right when it is created (only the hash is stored); "New credential" adds another secret ([Credentials and rotation](#credentials-and-rotation)). Getting a token and using it:
 
 ```bash
 curl -s https://erp.example.com/connect/token \
@@ -206,11 +207,11 @@ curl -s https://erp.example.com/connect/token \
 curl -s https://erp.example.com/api/me -H "Authorization: Bearer <access_token>"
 ```
 
-The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-known/jwks`, issuer the public address with a trailing `/`) and carries as claims the client id (`dotfoundry:client_id`), its name, its roles and, if restricted, its environments; the scope is `dotfoundry`. It lasts ten minutes and carries the client's concurrency stamp (`dotfoundry:client_stamp`): deleting the client, regenerating its secret or changing its roles or environments invalidates already issued tokens within at most 30 seconds (403, `DF0394`; `ActiveApiClients`, audit S-13). Each client has a limit of `DotFoundry:Api:RequestsPerMinute` requests per minute (600; 429 with `Retry-After`, `DF0387`). An M2M client can only use `client_credentials`: requesting `/connect/authorize` with it returns 400.
+The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-known/jwks`, issuer the public address with a trailing `/`) and carries as claims the client id (`dotfoundry:client_id`), its name, its roles, the credential whose secret got it (`dotfoundry:credential_id`) and, if restricted, its environments; the scope is `dotfoundry`. It lasts ten minutes and carries the client's concurrency stamp (`dotfoundry:client_stamp`): deleting the client or changing its roles or environments invalidates already issued tokens within at most 30 seconds (403, `DF0394`; `ActiveApiClients`, audit S-13), and so does revoking its credential (403, `DF0556`). Each client has a limit of `DotFoundry:Api:RequestsPerMinute` requests per minute (600; 429 with `Retry-After`, `DF0387`). An M2M client can only use `client_credentials`: requesting `/connect/authorize` with it returns 400.
 
 **A client's organization** (2026-11-26). API clients are in the Admin center and each one belongs to an organization (`dotfoundry:organization` property of the OpenIddict application, `dotfoundry:organization` claim of the token): it only enters that organization's environments (`ApiService`, `DF0357`) and only platform staff and its owners see it. Without an organization it belongs to the whole platform and only staff create it.
 
-**A client's environments.** On the client card, *Environments* limits which environments (`organization/environment`) its token reaches; empty, all those of its organization. It is stored in the OpenIddict application properties (`dotfoundry:environments`) and the token carries it as `dotfoundry:environment` claims; `ApiService` responds 403 if the `/{tenant}/{environment}/api/...` route is not one of them. This way a test client does not touch production even if it has the same roles. The protected API endpoints require the `SecurityDefaults.ApiPolicy` policy (OpenIddict token); `/api/me` is the template, and the OData API pages (`/{tenant}/{environment}/api/...`, [API pages](sdk/api-pages.md)) use it: the client needs roles with permission to execute the API page and the table permissions for each operation.
+**A client's environments.** On the client card, *Environments* limits which environments (`organization/environment`) its token reaches; empty, all those of its organization. It is stored in the OpenIddict application properties (`dotfoundry:environments`) and the token carries it as `dotfoundry:environment` claims; `ApiService` responds 403 if the `/{tenant}/{environment}/api/...` route is not one of them. This way a test client does not touch production even if it has the same roles. The protected API endpoints require the `SecurityDefaults.ApiPolicy` policy (OpenIddict token); `/api/me` is the template, and the OData API pages (`/{tenant}/{environment}/api/...`, [API pages](sdk/api-pages.md)) use it: the client needs roles with permission to execute the API page and the table permissions for each operation. The [MCP server](mcp.md) of each environment (`/{tenant}/{environment}/mcp`) uses the same policy and the same checks: an agent connects with an API client's token and can do what the client can.
 
 **Subscriptions (webhooks).** Only an M2M client can subscribe ([Calling API pages](api.md#9-be-notified-of-changes-webhooks)); each subscription belongs to its `dotfoundry:client_id` and only that client sees, renews or deletes it (the others respond 404). Creating one requires being able to execute the API page and read its table; a notification only says which row changed, never its data, so the client re-reads it with its token and its permissions. At most 200 per client and environment. Defense against SSRF: the receiver is `https://` (`http://` only in development or with `DotFoundry__Api__Webhooks__AllowHttp=true`), without credentials in the URL; a private, *loopback*, link-local (including cloud metadata, `169.254.169.254`), carrier-grade NAT or multicast address is rejected on creation if it is literal and on connect if the name resolves to one (the `HttpClient` resolves and checks in its `ConnectCallback`, so a later DNS change does not get through either); redirects are not followed. `DotFoundry__Api__Webhooks__AllowPrivateNetworks=true` allows it for an ERP on the same network (2026-11-13). Each notification is signed (2026-12-03, audit S-08): `X-DotFoundry-Timestamp` (Unix seconds) and `X-DotFoundry-Signature` = `v1=` and the hexadecimal HMAC-SHA256 of `{timestamp}.{body}` with the `signingSecret` returned when the subscription is created (only then; it is stored encrypted). The receiver recomputes the signature over the body as is, compares it in constant time and discards notifications older than five minutes. An IPv6 address that carries an IPv4 inside (Teredo, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`) is judged by the IPv4.
 
@@ -219,6 +220,32 @@ The token is a JWT signed with RS256 (`kid` header from the keys at `/.well-know
 **Symbol feed.** Each environment's symbol feed ([debugging.md](debugging.md)) serves the installed extension packages to M2M clients. It is the only endpoint that also takes HTTP Basic with the client id and secret (`SecurityDefaults.ClientBasicScheme`, policy `SecurityDefaults.SymbolFeedPolicy`), because NuGet cannot send a token; the identity is the one the client's token would carry, so its environments, organization and stamp apply. A wrong secret is logged and answered 401. Besides the environment, the client needs a role that can open the *Symbol packages* page (`DF0431`): the feed hands out extension code, which may be private. An extension that declares `ShowMyCode = false` is served only as a reference package (signatures without method bodies or symbols), so not even an allowed client gets its code.
 
 **Debug sessions.** Debugging never attaches a debugger to the process; a debug session records only the executions it targets ([debugging.md](debugging.md)). Opening one needs permission to open *Debug sessions*, and recording other users, API clients or jobs needs *Active sessions* (`DF0433`). Platform staff who are not members of an organization need an owner's consent in *Debug Setup*, which lasts 24 hours. The `DotFoundry-Debug` header is a random token compared in constant time and only accepted from the session's owner or client (`DF0437`). Snapshots can hold business data: they are encrypted with Data Protection, only their owner downloads them (`DF0436`), they are deleted after 7 days, secrets and secret-looking members are masked, SQL parameter values are never recorded and *Record Table Values* can limit table rows to their key. A production environment is only instrumented in debug mode, which turns itself off after 24 hours. Live debugging, which stops executions at a debugger's breakpoints, is only available in sandboxes (`DF0450`): the debugger attaches with the session's token over a WebSocket that asks for no other sign-in, only reads recorded values, and at most 2 executions per environment and 10 per instance stop at once, each continuing by itself after 10 minutes (`DF0451`, `DF0452`).
+
+
+### Credentials and rotation
+
+A client has up to **10 active credentials** (`api_client_credential` in the security schema): each is one secret with
+its own name, expiry and revocation, so a secret is replaced without downtime: "New credential", deploy the new secret,
+then "Revoke" the old one.
+
+- **New credential** (client list and card) asks how long it lasts (90 days, 6 months, 1 year or 2 years, up to the
+  maximum in [Sign-in settings](#sign-in-settings), 2 years by default) and shows the secret once in a dialog. The other
+  credentials keep working. The client's first credential, created with it, lasts a year (or the maximum, if shorter).
+  An eleventh active credential or a longer lifetime gives `DF0557`.
+- **Credentials** part of the card: name (editable), status (*Active*, *Expiring Soon*, *Expired*, *Revoked*), expiry,
+  last use (to the minute), who created it and when, and revocation. **Revoke** stops the secret at once and the tokens
+  it got within 30 seconds (403, `DF0556`).
+- **Checking a secret.** The OpenIddict application manager (`DotFoundryApplicationManager`) checks the `client_secret`
+  against the client's active credentials, with the same hash OpenIddict uses, instead of the application's single
+  secret; the symbol feed's HTTP Basic access (`ClientBasicAuthenticationHandler`) does the same. A secret of a revoked
+  or expired credential gets `invalid_client` and the reason goes to the log (`DF0556`).
+- **Expiry notice.** Every day at 06:00 UTC a job emails the credentials that expire within 14 days, once each, with the
+  *API credential expiring* template of the [instance email](email.md#instance-email): to the owners of the client's
+  organization, or to the platform administrators for a platform client. The *API clients* list has the *Active
+  credentials* and *Expiring soon* columns and an *Expiring soon* view.
+- **Upgrading.** The `ApiClientCredentials` migration turns each client's existing secret into a credential named
+  *Initial* without expiry, with the same hash: no client stops working. Tokens issued before the upgrade carry no
+  credential and only last their ten minutes.
 
 ## External identity: any OpenID Connect provider
 
@@ -261,6 +288,11 @@ the roles and `AppClaimsPrincipalFactory` do not change. The display name is ref
 **Sign-in screen.** With external sign-in `/account/login` does not ask for a password: it shows "Sign in with
 …" and, if signing in failed (`?failed=DF0361`…), the reason and "Try again". A page without a session goes straight to the provider.
 *Switch account* sends `prompt=select_account`.
+
+**Second factor at the provider.** The provider handles passwords and second factors. With *Require a Second Factor at
+the Provider* on in [Sign-in settings](#sign-in-settings), a sign-in whose `id_token` has no accepted `amr` value
+(by default `mfa`, `otp`, `hwk`, `swk` or `fido`) is refused before linking the user, and the sign-in screen says so
+(`DF0558`). Most providers send `amr` (Entra ID, Keycloak, Okta…); Google does not, so do not turn it on with Google.
 
 **Organizations by claim.** With `Claims:Organizations` (for example `groups`), each value of the claim is `id` or `id|role`:
 `id` is the organization's external id (`Customer.ExternalOrganizationId`, a GUID like Entra's `tid`) or its code, and
@@ -382,8 +414,36 @@ In `Local` mode (2026-12-03, audit S-04) the platform is treated as production e
 - **Change on first access.** A password set by an administrator (when creating the user or on their card) carries the `dotfoundry:must_change_password` claim: on sign-in, the screen asks for a new one, different from that one, before issuing the cookie (`DF0392`). The first administrator from the environment variables does not carry it.
 - **Limit per IP address** (`LoginThrottle`): 20 failed attempts in 15 minutes from the same address throttle it (`DF0390`), in addition to the account lock after ten. The address is the browser's only if it comes from a trusted proxy (see "Public address and proxies").
 - **Two-step verification (TOTP).** In *My settings*, *Security* group: "Set up two-step verification" shows the QR code (and the key) for Microsoft Authenticator, Google Authenticator or any TOTP app; "Turn on two-step verification" asks for a code to check it and shows ten recovery codes (each one valid once); "New recovery codes" replaces them and "Turn off…" removes it. When it is on, the sign-in screen asks for the code after the password (`DF0391`; a wrong code counts as a failed attempt). The QR issuer is the app name in effect (`DotFoundry:Branding:AppName` or the one set in the Admin center *Branding*).
+- **Required for staff.** With *Require Two-Step Verification for Staff* on in [Sign-in settings](#sign-in-settings), an administrator or technician without it is shown the QR code and the key on the sign-in screen right after the password, and enters the first code to turn it on; the recovery codes follow and then the sign-in goes on. A passkey sign-in already counts as two factors.
 
 With `Oidc` the provider does all of this.
+
+## Passkeys
+
+In `Local` mode each person can sign in with a **passkey** (WebAuthn, ASP.NET Core Identity's own support) instead of the
+password and the two-step code:
+
+- **Adding one.** *My settings* shows how many there are and "My passkeys" opens the list; "Add a passkey" goes to
+  `/account/passkeys/new`, where the browser creates it (on the device, a security key or a password manager) after a
+  name is typed. At most 10 per account and names of up to 100 characters (`DF0555`). The person gets a "passkey added"
+  email if the [instance email](email.md#instance-email) is set up.
+- **Signing in.** "Sign in with a passkey" on the sign-in screen asks the browser for any passkey of this site; no email
+  is typed. A passkey counts as **both factors**: the browser always asks to unlock it (fingerprint, face or PIN:
+  user verification `required`), so the two-step code is not asked. A locked account, a passkey of another site or
+  account, or a cancelled request is rejected (`DF0554`) and counts against the per-address limit (`DF0390`).
+- **Address.** The browser binds each passkey to the site's domain. The server checks the browser's origin against the
+  address the screen was opened at (with `DotFoundry:PublicUrl`, the public one), exactly, and refuses frames of another
+  site. Changing the instance's domain leaves the existing passkeys unusable: people sign in with their password and add
+  new ones.
+- **Turned off.** With *Allow Passkeys* off in [Sign-in settings](#sign-in-settings), the sign-in screen does not offer
+  them and they are not accepted (`DF0555`); the stored passkeys are kept for when they are turned on again.
+- **Lost device.** "Remove all passkeys" on the user card (*Users*, *Platform users*) removes them and ends the person's
+  sessions; the password keeps working.
+
+With `Oidc` there are no passkeys here: the provider decides how people sign in. The Blazor screens have no HTTP request,
+so `AccountPasskeys` checks the ceremony in the circuit against the screen's address and keeps the challenge in its memory,
+used once; `wwwroot/js/passkeys.js` is the browser side. The passkeys are stored in `dotfoundry_security.user_passkey`
+(Identity schema version 3, `Passkeys` migration).
 
 ## Forgotten passwords and welcome links
 
@@ -391,20 +451,42 @@ In `Local` mode, once the [instance email](email.md#instance-email) is set up an
 
 - **"Forgot your password?"** on the sign-in screen opens `/account/forgot-password`. Whatever address is typed, the
   answer is the same, so the screen does not tell who has an account. If the address belongs to a user who is not
-  blocked, they get a link to `/account/reset-password` that works **once** and for **30 minutes**. Requests are limited
+  blocked, they get a link to `/account/reset-password` that works **once** and for **30 minutes** (by default; see
+  [Sign-in settings](#sign-in-settings)). Requests are limited
   to 5 per address and 20 per IP address an hour (`DF0553`, logged only).
 - **Choosing the new password** lifts a temporary lockout, confirms the email address, clears the "must change password"
   mark and ends every open session (the security stamp changes, which is also what makes the link single-use). The
   person then signs in as usual, with two-step verification if they have it, and gets a "password changed" email. An
   expired or used link says so (`DF0552`).
 - **Welcome link.** A user created without a password (*Users*, *Platform users*, organization members) gets a link to
-  choose one, valid for **24 hours**. Without the instance email the user is still created; an administrator can set a
+  choose one, valid for **24 hours** (by default). Without the instance email the user is still created; an administrator can set a
   password or send the link later.
 - **"Send password reset link"** on the user card (*Users* and *Platform users*) sends the same link on an
   administrator's request, instead of typing a temporary password.
 
 The templates of these emails are edited in the Admin center (*System Email Templates*). With `Oidc` none of this
 applies: the provider manages passwords.
+
+## Sign-in settings
+
+*Sign-in Settings* in the Admin center (`/admin/sign-in-settings`, platform staff only) gathers how people sign in to
+the instance. The values live in one row of `dotfoundry_security.sign_in_settings` and every node reads them with a
+30-second cache (`SignInSettingsService`), so a change reaches the whole cluster within that time.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Allow Password Reset | on | Offers "Forgot your password?" ([Forgotten passwords](#forgotten-passwords-and-welcome-links)). An administrator can still send a link from the user card |
+| Reset Link Valid (Minutes) | 30 | Lifetime of a reset link, from 5 to 240 minutes |
+| Welcome Link Valid (Hours) | 24 | Lifetime of a welcome link, from 1 to 168 hours |
+| Allow Passkeys | on | Adding and signing in with [passkeys](#passkeys) |
+| Require Two-Step Verification for Staff | off | Administrators and technicians set it up at sign-in ([Local sign-in](#local-sign-in)) |
+| Require a Second Factor at the Provider | off | With `Oidc`: refuses tokens without an accepted `amr` value (`DF0558`) |
+| Accepted Methods (amr) | `mfa, otp, hwk, swk, fido` | The `amr` values that count as a second factor |
+| Max. API Credential Lifetime (Days) | 730 | The longest a new [API client credential](#credentials-and-rotation) can last, up to 1825 |
+
+With `Local` the card shows the password and passkey groups; with `Oidc`, the external provider group; the API clients
+group always. Until staff save the card, the defaults apply. Link lifetimes are checked against the time each link was
+created, so shortening them also shortens links already sent.
 
 ## Staff and email
 
@@ -505,7 +587,8 @@ APIs: whatever is not listed is refused (`DF0121`), so a new .NET API is closed 
 `dotnet dotfoundry check` tool, so the three say the same thing.
 
 - **Granularity** (decision D1): exact namespaces (`System.Collections.Generic`, not `System.Collections.*`), then
-  denied types inside an allowed namespace (`System.Threading.Thread`, `System.Console`, `System.AppDomain`…), namespaces
+  denied types inside an allowed namespace (`System.Threading.Thread`, `System.Console`, `System.AppDomain`, the
+  reflection invokers `MethodInvoker` and `ConstructorInvoker`…), namespaces
   where only some types are allowed (`System.IO`: streams, readers, writers and `Path`; `System.Net`; parts of
   `System.Runtime.InteropServices`) and denied members of allowed types (`Type.GetType(string)`, `Assembly.Load*`,
   `Activator.CreateInstance(Type)`, `MethodInfo.Invoke`, `Expression.Compile`, `StreamReader(string)`,

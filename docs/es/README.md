@@ -32,10 +32,12 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 | Instalar extensiones desde nuget.org o un feed privado (Azure DevOps) | [Galerías de extensiones](galleries.md) |
 | Publicar una extensión en un sandbox en un paso desde la línea de comandos o con F5 en VS Code | [Publicar en un sandbox desde el editor](developer-publish.md) |
 | Restaurar lo que ejecuta un entorno y depurar una extensión (símbolos, feed de símbolos, sesiones de depuración, reproducción en VS Code) | [Depurar extensiones](debugging.md) |
+| Enviar telemetría desde una extensión, ver las señales de la plataforma y permitir que un publicador las reciba | [Telemetría](telemetry.md) |
 | Entender un error `DFxxxx` | [Códigos de error](errors.md) |
 | Compilar, probar, contribuir y publicar los paquetes NuGet | [Desarrollo y pruebas](development.md) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 | Escribir un informe (dataset, PDF, Excel, bandeja) | [Informes](reports.md) |
 | Llamar a una página API desde una integración (token, leer, escribir, acciones, `$batch`, webhooks, errores) | [Llamar a las páginas API](api.md) |
+| Conectar un agente a los datos de un entorno (herramientas MCP generadas desde las páginas API) | [Servidor MCP](mcp.md) |
 | Declarar una consulta (uniones, totales, agrupación) y usarla en listas, widgets, API y código | [Consultas](queries.md) |
 | Enviar correo desde una extensión y configurar los buzones (SMTP, Microsoft Graph) | [Correo saliente](email.md) |
 | Elegir dónde se guardan los ficheros, añadir un almacén desde una extensión y mover ficheros entre almacenes | [Almacenamiento de ficheros](file-storage.md) |
@@ -60,13 +62,15 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
 - **[ui.md](ui.md)**: shell, direcciones y navegación, `PageHost`, lista, ficha, barra de acciones, paneles,
   Role Center, diagramas, tema y compilación de Tailwind, reglas de uso de Blueprint.
 - **[sdk/](sdk-overview.md)**: una página por funcionalidad del SDK para quien escribe extensiones: crear e instalar una
-  extensión; tablas, campos, enumerados, relaciones, FlowFields, campos computed, acceso a datos, adjuntos, registro de
+  extensión y sus cambios incompatibles entre versiones; tablas, campos, enumerados, relaciones, FlowFields, campos computed, acceso a datos, adjuntos, registro de
   cambios, tablas virtuales y de metadatos; páginas, listas, subpáginas, páginas dinámicas, acciones, Role Centers,
   asistentes y diarios, diagramas y vistas de planificación, páginas públicas e incrustadas, iconos y personalización;
-  eventos, errores y trabajo protegido, extender otras extensiones, páginas API, servicios y jobs, llamadas externas, conjuntos de permisos, Excel y
+  eventos, errores y trabajo protegido, notificaciones, extender otras extensiones, páginas API, servicios y jobs, llamadas externas, conjuntos de permisos, Excel y
   copiar empresa. La [Visión general del SDK](sdk-overview.md) las enumera todas.
 - **[api.md](api.md)**: guía para consumir páginas API: clientes de la API y tokens, direcciones, `$metadata`, lectura con
   `$filter`/`$select`/`$expand`/paginación, escritura con ETag, inserción profunda, acciones enlazadas, `$batch`, webhooks y errores.
+- **[mcp.md](mcp.md)**: el servidor MCP de cada entorno: conectar un agente con un cliente de la API, las herramientas
+  generadas desde las páginas API, qué ve cada llamante, resultados y errores, y cómo pasan las llamadas por la API.
 - **[queries.md](queries.md)**: consultas declarativas (`QueryDefinition<TRow>`): uniones, columnas agrupadas y totales,
   campos de filtro, orden y `Top` en una sola sentencia SQL; lista de solo lectura con drill-down, widgets, API y código.
 - **[email.md](email.md)**: correo saliente: buzones SMTP y Microsoft Graph, bandeja de salida con reintentos, `IEmail`
@@ -93,6 +97,8 @@ Las mismas páginas, más una referencia de la API generada del código, se publ
   (`dotnet dotfoundry debug`), y la depuración en vivo en sandboxes.
 - **[developer-publish.md](developer-publish.md)**: `dotnet dotfoundry publish` (comprobar, empaquetar, subir e instalar
   en un sandbox), el inicio de sesión en el navegador y los tokens de desarrollo, `dotfoundry.json` y F5 en VS Code.
+- **[telemetry.md](telemetry.md)**: telemetría por extensión: `ITelemetry<T>`, las señales `DFT` de la plataforma, la
+  canalización OpenTelemetry de la instancia y el destino del publicador que el personal permite en el Admin center.
 - **[hosting.md](hosting.md)**: contenedor por entorno opcional: instancia principal y contenedores de entorno, enrutado
   con YARP, el proveedor Docker, niveles, dormir y despertar, y mover entornos.
 - **[quotas.md](quotas.md)**: cuotas por organización opcionales: planes, número de entornos, almacenamiento con periodo de

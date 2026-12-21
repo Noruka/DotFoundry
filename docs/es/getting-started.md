@@ -774,7 +774,8 @@ dotnet pack -c Release                       # bin/Release/contoso.rentals.1.0.0
 
 `dotnet dotfoundry check` compila la extensión, compila su modelo y comprueba que el código solo usa las API que puede
 usar una extensión, sin base de datos ni host; termina con código 1 si hay algún error `DF` (ver
-[Códigos de error](errors.md)).
+[Códigos de error](errors.md)). A partir de la segunda versión, también compara la extensión con la última publicada
+([Cambios incompatibles entre versiones](sdk/breaking-changes.md)); la primera vez no hay nada con lo que comparar y lo dice.
 
 En la instancia:
 

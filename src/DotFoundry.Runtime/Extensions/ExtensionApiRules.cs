@@ -89,6 +89,8 @@ internal static class ExtensionApiRules
         "System.Diagnostics.FileVersionInfo", "System.Diagnostics.TextWriterTraceListener", "System.Diagnostics.DelimitedListTraceListener",
         "System.Diagnostics.XmlWriterTraceListener", "System.Diagnostics.EventLogTraceListener", "System.Diagnostics.ConsoleTraceListener",
         "System.Diagnostics.PerformanceCounter",
+        // Reflective invocation (like MethodBase.Invoke, which is denied below): metadata is read-only for extensions.
+        "System.Reflection.MethodInvoker", "System.Reflection.ConstructorInvoker",
         // Files reached through archives.
         "System.IO.Compression.ZipFile", "System.IO.Compression.ZipFileExtensions",
         // Outbound calls go through IOutboundHttp or the extension container's IHttpClientFactory.

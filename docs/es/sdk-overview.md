@@ -18,6 +18,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 | --- | --- | --- |
 | Proyecto de extensión | [Crear una extensión](sdk/create-extension.md) | Proyecto, asistente, estructura, dependencias y versiones |
 |  | [Instalar y actualizar](sdk/install-upgrade.md) | Subida, validación, instalación, desinstalación; código de instalación y actualización |
+|  | [Cambios incompatibles entre versiones](sdk/breaking-changes.md) | `check` contra la última versión publicada, qué rompe, versiones, quitar una tabla o un campo |
 | Datos | [Tablas](sdk/tables.md) | `TableEntity`, opciones de `[Table]`, claves, tablas de configuración, series numéricas, autoincremento |
 |  | [Campos y validación](sdk/fields.md) | Tipos de campo, nombres, reglas (`[MaxLength]`, `[NotBlank]`…), `TestField`, campos de usuario |
 |  | [Enumerados extensibles](sdk/enums.md) | `ExtensibleEnum<T>`, valores que añaden otras extensiones, comportamiento por valor |
@@ -40,6 +41,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Iconos, categorías de uso y personalización](sdk/icons-personalization.md) | `Icon.X`, iconos propios, categorías de uso, personalización, favoritos |
 | Lógica e integración | [Eventos](sdk/events.md) | Eventos de tabla, `OnBeforeValidate`, eventos de acción, eventos de integración, `HandledEvent`, suscriptores aislados |
 |  | [Errores y trabajo protegido](sdk/protected-work-errors.md) | `UserError` con registro, campo y arreglos, recoger errores, `TryRunAsync`, `NoCommit` |
+|  | [Notificaciones](sdk/notifications.md) | Avisos de página con botones (`Notify`, `INotificationHandler`), mensajes a la bandeja de un usuario (`INotifications`) |
 |  | [Extender otras extensiones](sdk/table-page-extensions.md) | `TableExtension<T>`, `PageExtension<T>`, anclas |
 |  | [Páginas API](sdk/api-pages.md) | `ApiPage<T>`: publicar una tabla por OData v4 |
 |  | [Servicios y trabajos en segundo plano](sdk/services-jobs.md) | `IExtensionStartup`, servicios inyectados, `[Job]` e `IJob` |
@@ -47,7 +49,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Conjuntos de permisos en código](sdk/permissions.md) | `[PermissionSet]`, permisos indirectos |
 |  | [Excel y copiar empresa](sdk/excel-copy-company.md) | Exportar e importar listas, `IExcelExport`, copiar empresa |
 
-Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Llamar a las páginas API](api.md) y [Códigos de error](errors.md).
+Otras guías para quien escribe extensiones: [Controles y disposiciones](components.md), [Diálogos y triggers de página](dialogs-triggers.md), [Consultas](queries.md), [Informes](reports.md), [Correo saliente](email.md), [Almacenamiento de ficheros](file-storage.md), [Cola de trabajos](job-queue.md), [Idiomas y formatos regionales](languages.md), [Pruebas de extensiones](extension-testing.md), [Publicar en un sandbox](developer-publish.md), [Depurar extensiones](debugging.md), [Telemetría](telemetry.md), [Llamar a las páginas API](api.md), [Servidor MCP](mcp.md) y [Códigos de error](errors.md).
 
 ## Cómo funciona una extensión
 
@@ -89,9 +91,11 @@ Otras guías para quien escribe extensiones: [Controles y disposiciones](compone
 | `DotFoundry.Reports` | Informes con un dataset y diseños PDF y Excel |
 | `DotFoundry.Jobs` | Jobs en segundo plano y la cola de trabajos |
 | `DotFoundry.Security` | Conjuntos de permisos, permisos indirectos, comprobación de permisos y el directorio de usuarios |
-| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código, búsquedas y fichas modales |
+| `DotFoundry.Dialogs` | Preguntas al usuario a mitad del código, búsquedas y fichas modales, avisos de página |
+| `DotFoundry.Notifications` | Avisos de página con botones y mensajes a la bandeja de un usuario |
 | `DotFoundry.Email` | Correo saliente por los buzones del entorno |
 | `DotFoundry.Files` | Almacenamiento de archivos y exportación a Excel |
+| `DotFoundry.Telemetry` | Los eventos de telemetría propios de la extensión (`ITelemetry<T>`) |
 | `DotFoundry.Http` | HTTP saliente a cualquier host público |
 | `DotFoundry.Globalization` | `T("…")` y catálogos de traducción |
 | `DotFoundry.Linq` | Operadores LINQ asíncronos sobre las consultas de la plataforma |
@@ -120,7 +124,7 @@ public sealed class RentalsStartup : IExtensionStartup
   ([Instalación y actualización](sdk/install-upgrade.md#código-de-instalación-y-actualización)).
 - `IExtensionStartup` registra los servicios de la extensión. Las acciones, los suscriptores de eventos, los jobs y los
   pasos del ciclo de vida los reciben por inyección, junto con los de la plataforma (`IDataContext`, `ICurrentUser`,
-  `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `ILogger<T>`, `TimeProvider`…)
+  `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `ILogger<T>`, `ITelemetry<T>`, `TimeProvider`…)
   ([Servicios y jobs](sdk/services-jobs.md)).
 - Las dependencias y sus versiones mínimas se comprueban al instalar
   ([Dependencias y versiones](sdk/create-extension.md#dependencias-y-versiones)).

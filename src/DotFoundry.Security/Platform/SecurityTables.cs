@@ -267,6 +267,58 @@ public class PlatformApiClient : TableEntity
 
     [Field("roles"), Caption("Roles")]
     public string Roles { get; set; } = string.Empty;
+
+    [Field("active_credentials"), Caption("Active credentials")]
+    public int ActiveCredentials { get; set; }
+
+    /// <summary>An active credential expires within two weeks.</summary>
+    [Field("expiring_soon"), Caption("Expiring soon")]
+    public bool ExpiringSoon { get; set; }
+}
+
+/// <summary>Whether a credential of an API client still gets tokens.</summary>
+public enum ApiCredentialStatus
+{
+    Active,
+
+    /// <summary>Active, but it expires within two weeks.</summary>
+    ExpiringSoon,
+
+    Expired,
+    Revoked,
+}
+
+/// <summary>
+/// A credential of an API client: one secret with its own expiry and revocation. No <c>[Key]</c>: its SystemId is the
+/// credential's id.
+/// </summary>
+[Table("api_client_credential", Type = TableType.Virtual), Caption("API Client Credential")]
+public class PlatformApiClientCredential : TableEntity
+{
+    [Field("client_id"), Caption("API client")]
+    [TableRelation<PlatformApiClient>(nameof(SystemId), DisplayField = nameof(PlatformApiClient.DisplayName))]
+    public Guid ClientId { get; set; }
+
+    [MaxLength(100), Field("name"), Caption("Name")]
+    public string Name { get; set; } = string.Empty;
+
+    [Field("status"), Caption("Status")]
+    public ApiCredentialStatus Status { get; set; }
+
+    [Field("created_at"), Caption("Created")]
+    public DateTimeOffset CreatedAt { get; set; }
+
+    [MaxLength(256), Field("created_by"), Caption("Created by")]
+    public string? CreatedBy { get; set; }
+
+    [Field("expires_at"), Caption("Expires")]
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    [Field("last_used_at"), Caption("Last used")]
+    public DateTimeOffset? LastUsedAt { get; set; }
+
+    [Field("revoked_at"), Caption("Revoked")]
+    public DateTimeOffset? RevokedAt { get; set; }
 }
 
 /// <summary>A role of an API client.</summary>
@@ -445,6 +497,14 @@ public class UserSettings : SetupTable
     [Field("two_step_verification"), Caption("Two-step verification")]
     public bool TwoStepVerification { get; set; }
 
+    /// <summary>How many passkeys the user has (My passkeys).</summary>
+    [Field("passkeys"), Caption("Passkeys")]
+    public int Passkeys { get; set; }
+
+    /// <summary>Whether passkeys can be used here (local sign-in).</summary>
+    [Field("passkeys_available"), Caption("Passkeys available")]
+    public bool PasskeysAvailable { get; set; }
+
     /// <summary>The key to type into the app by hand while setting it up (empty if nothing is pending).</summary>
     [MaxLength(128), Field("authenticator_key"), Caption("Key")]
     public string AuthenticatorKey { get; set; } = string.Empty;
@@ -459,4 +519,23 @@ public class UserSettings : SetupTable
         if (fieldName is nameof(Language) or nameof(Region))
             Example = UserSettingsSource.Example(Language, Region);
     }
+}
+
+/// <summary>A passkey of whoever opens "My passkeys": the name can be changed and the passkey removed.</summary>
+[Table("my_passkey", Type = TableType.Virtual), Caption("My Passkey")]
+public class MyPasskey : TableEntity
+{
+    /// <summary>The credential id (base64url), which the browser and the authenticator know it by.</summary>
+    [Key, MaxLength(1400), Field("id"), Caption("Id")]
+    public string Id { get; set; } = string.Empty;
+
+    [MaxLength(100), Field("name"), Caption("Name")]
+    public string Name { get; set; } = string.Empty;
+
+    [Field("created_at"), Caption("Added")]
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Whether the authenticator keeps a copy elsewhere (a synced passkey of a password manager or phone).</summary>
+    [Field("backed_up"), Caption("Synced")]
+    public bool BackedUp { get; set; }
 }

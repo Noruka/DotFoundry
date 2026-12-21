@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
@@ -14,7 +15,7 @@ namespace DotFoundry.Security.Services;
 /// <summary>
 /// HTTP Basic with an M2M client's <c>client_id</c> and secret (<see cref="SecurityDefaults.ClientBasicScheme"/>): NuGet
 /// cannot send a token, so the symbol feed accepts the client's credentials directly. The identity is the same one its
-/// token would carry (roles, environments, organization). Without the header it does nothing; on a challenge it asks for
+/// token would carry (roles, environments, organization, credential). Without the header it does nothing; on a challenge it asks for
 /// Basic so NuGet sends the credentials of its <c>nuget.config</c>.
 /// </summary>
 public sealed class ClientBasicAuthenticationHandler(
@@ -35,7 +36,7 @@ public sealed class ClientBasicAuthenticationHandler(
             Logger.LogWarning("Symbol feed: wrong client id or secret for {Client} from {Address}.", clientId, Context.Connection.RemoteIpAddress);
             return AuthenticateResult.Fail("Unknown client or wrong secret.");
         }
-        var identity = await SecurityEndpoints.ClientIdentityAsync(applications, clients, application);
+        var identity = await SecurityEndpoints.ClientIdentityAsync(applications, clients, application, Context.RequestServices.GetService<ApiClientCredentialMatch>()?.CredentialId);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 

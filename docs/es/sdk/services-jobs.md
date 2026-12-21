@@ -24,8 +24,9 @@ public sealed class AddDailyMileageJob : IJob
   es la única dependencia que añade `DotFoundry.Sdk`). Cada entorno tiene un contenedor por modelo
   (`ExtensionServiceProvider`) y cada ejecución de código de extensión (acción, suscriptor, job, paso de instalación)
   abre un ámbito en el que también se resuelven los de la plataforma: `IDataContext`, `ICurrentUser`, `IPermissions`,
-  `ITenantContext`, `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `IJobQueue`, `ILogger<T>`, `TimeProvider`. Las acciones
-  de página aceptan esos servicios como parámetros.
+  `ITenantContext`, `ICompanyContext`, `IEventPublisher`, `IJobScheduler`, `IJobQueue`, `ILogger<T>`,
+  `ITelemetry<T>` ([Telemetría](../telemetry.md)), `TimeProvider`. Las acciones de página aceptan esos servicios como
+  parámetros.
 - `[Job]` + `IJob` declara un job, que se ejecuta por la [cola de trabajos](../job-queue.md) del entorno. Con
   `Cron` (cinco campos, UTC) la instalación crea una entrada recurrente por empresa (salvo `PerCompany = false`) que el
   administrador puede cambiar; `TimeoutMinutes`, `MaxAttempts`, `RerunDelaySeconds` y `Category` son los valores iniciales

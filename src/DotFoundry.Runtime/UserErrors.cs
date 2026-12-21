@@ -74,11 +74,15 @@ public static class UserErrors
             var id = ErrorId();
             logger.LogWarning(exception, "Database error {ErrorId} in {What}: {SqlState} {Constraint}.", id, what, postgres.SqlState, postgres.ConstraintName);
             if (TransientErrors.IsTransient(postgres))
+            {
+                LockSignal(postgres, id);
                 return new TransientDataException(message + $" ({ResilienceErrors.Transient} · {id})", exception);
+            }
             return new PlatformException((message ?? T("The database rejected the change.")) + $" ({HardeningErrors.DatabaseError} · {id})");
         }
         var errorId = ErrorId();
         logger.LogError(exception, "Unexpected error {ErrorId} in {What}.", errorId, what);
+        UnexpectedSignal(exception, errorId);
         return new UnexpectedErrorException(T("Something went wrong in {0}. Error id {1}: give it to your administrator to find the details.", what, errorId)
             + $" ({HardeningErrors.UnexpectedError})", errorId, exception);
     }
@@ -88,10 +92,50 @@ public static class UserErrors
     /// business error that names the table; null otherwise.
     /// </summary>
     public static PlatformException? Locked(Exception exception, Metadata.TableMetadata table)
-        => Postgres(exception) is { SqlState: PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected }
-            ? new TransientDataException(T("We can't save your changes right now, because a record in table '{0}' is being updated in a transaction done by another session.", table.Caption)
-                + $" ({ResilienceErrors.Transient})", exception)
-            : null;
+    {
+        if (Postgres(exception) is not { SqlState: PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected } postgres) return null;
+        LockSignal(postgres, null, table.Name);
+        return new TransientDataException(T("We can't save your changes right now, because a record in table '{0}' is being updated in a transaction done by another session.", table.Caption)
+            + $" ({ResilienceErrors.Transient})", exception);
+    }
+
+    /// <summary>Telemetry of a lock, deadlock or serialization failure in the code running now (<c>DFT0003</c>).</summary>
+    internal static void LockSignal(Exception exception, string? errorId = null, string? table = null)
+    {
+        if (Telemetry.TelemetryContext.Current is not { } context || Postgres(exception) is not { } postgres) return;
+        var sqlState = postgres.SqlState;
+        var dimensions = new Dictionary<string, string> { ["operation"] = context.Operation, ["sqlState"] = sqlState };
+        if (errorId is not null) dimensions["errorId"] = errorId;
+        if (table is not null) dimensions["table"] = table;
+        context.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.DatabaseLock,
+            $"{context.Operation} could not get a database lock or was chosen to resolve a deadlock ({sqlState}).", DotFoundry.Telemetry.TelemetrySeverity.Warning)
+        {
+            Extension = context.Extension,
+            Dimensions = dimensions,
+        });
+    }
+
+    /// <summary>
+    /// Telemetry of an unexpected error (<c>DFT0002</c>): attributed to the extension whose code threw, with only that
+    /// extension's stack lines; the message, which may carry data, goes to the instance only.
+    /// </summary>
+    private static void UnexpectedSignal(Exception exception, string errorId)
+    {
+        if (Telemetry.TelemetryContext.Current is not { } context) return;
+        var (extension, stack) = Telemetry.ExtensionTelemetry.ExtensionFrames(context.Model, exception, context.Extension);
+        var dimensions = new Dictionary<string, string>
+        {
+            ["operation"] = context.Operation, ["errorId"] = errorId, ["exceptionType"] = exception.GetType().FullName ?? exception.GetType().Name,
+        };
+        if (stack.Length > 0) dimensions["stack"] = stack;
+        context.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.UnexpectedError,
+            $"Unexpected error {errorId} in {context.Operation}.", DotFoundry.Telemetry.TelemetrySeverity.Error)
+        {
+            Extension = extension,
+            Dimensions = dimensions,
+            InstanceOnly = new Dictionary<string, string> { ["error.message"] = exception.Message },
+        });
+    }
 
     /// <summary>A short id for finding the error in the log.</summary>
     public static string ErrorId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();

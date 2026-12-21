@@ -27,12 +27,12 @@ await step('anonymous is sent to sign in', async () => {
 await step('wrong password is rejected', async () => {
   await page.getByLabel('Email').fill(admin.email);
   await page.getByLabel('Password').fill('nope-nope');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByText('The email or the password is not right.').waitFor();
 });
 await step('sign in as administrator returns to the page asked', async () => {
   await page.getByLabel('Password').fill(admin.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
   if (!page.url().endsWith('/customers')) throw new Error('return url lost: ' + page.url());
 });

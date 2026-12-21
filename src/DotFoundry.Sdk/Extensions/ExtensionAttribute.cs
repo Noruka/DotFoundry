@@ -31,4 +31,18 @@ public sealed class ExtensionAttribute(string id) : Attribute
     /// assemblies stay on the server.
     /// </summary>
     public bool ShowMyCode { get; init; } = true;
+
+    /// <summary>
+    /// The publisher's OpenTelemetry endpoint (OTLP over HTTP), such as <c>https://otlp.example.com</c>: the extension's
+    /// events (<see cref="DotFoundry.Telemetry.ITelemetry{T}"/>) and the platform's signals about it are also sent there, as log records
+    /// posted to <c>/v1/logs</c>. Nothing is sent until platform staff allow it for this extension and endpoint, in the
+    /// Admin center. It must be an <c>https</c> address without user name, query or fragment (<c>DF0610</c>).
+    /// </summary>
+    public string? Telemetry { get; init; }
+
+    /// <summary>
+    /// Headers sent with every export to <see cref="Telemetry"/>, as <c>name=value</c> pairs separated by commas
+    /// (<c>"api-key=abc123"</c>). Anyone with the package can read them: use a key that can only write telemetry.
+    /// </summary>
+    public string? TelemetryHeaders { get; init; }
 }

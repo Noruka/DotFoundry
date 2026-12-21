@@ -220,14 +220,25 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     /// </summary>
     public static async Task InvokeAsync(SubscriberMetadata subscriber, ExtensionExecution execution, TableEntity? record, object? integrationEvent, string? fieldName, CancellationToken cancellationToken, object? selection = null, object? actionContext = null)
     {
+        var name = $"{subscriber.TargetType.Name}.{subscriber.Method.Name}";
+        using var telemetry = Telemetry.TelemetryContext.Enter(execution.Host, execution.Db.Metadata, subscriber.Extension, name);
         if (subscriber.Isolated)
         {
             // Undone and logged if it fails; whoever raised the event goes on.
             var result = await execution.Db.Data.TryRunAsync(() => InvokeCoreAsync(subscriber, execution, record, integrationEvent, fieldName, cancellationToken, selection, actionContext), cancellationToken);
             if (result.Error is { } error)
+            {
                 (execution.Host.GetService(typeof(ILoggerFactory)) as ILoggerFactory ?? NullLoggerFactory.Instance).CreateLogger<EventDispatcher>()
                     .LogWarning("Isolated subscriber {Subscriber} of {Extension} failed and was undone ({Code}): {Message}",
-                        $"{subscriber.TargetType.Name}.{subscriber.Method.Name}", subscriber.Extension.Id, ProtectedExecutionErrors.IsolatedSubscriberFailed, error.Message);
+                        name, subscriber.Extension.Id, ProtectedExecutionErrors.IsolatedSubscriberFailed, error.Message);
+                telemetry?.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.IsolatedSubscriberFailed,
+                    $"The isolated subscriber {name} failed and was undone.", DotFoundry.Telemetry.TelemetrySeverity.Warning)
+                {
+                    Extension = subscriber.Extension,
+                    Dimensions = new Dictionary<string, string> { ["subscriber"] = name, ["exceptionType"] = error.GetType().Name, ["codes"] = Telemetry.ExtensionTelemetry.CodesIn(error.Message) },
+                    InstanceOnly = new Dictionary<string, string> { ["error.message"] = error.Message },
+                });
+            }
             return;
         }
         await InvokeCoreAsync(subscriber, execution, record, integrationEvent, fieldName, cancellationToken, selection, actionContext);

@@ -82,7 +82,7 @@ public class PlatformBrandingCard : SetupPage<PlatformBranding>
         });
         card.Group("Theme", g =>
         {
-            g.Description("The colors of buttons, links, selections and charts. The text on the primary color is set to white or black, whichever contrasts more.");
+            g.Description("The colors of buttons, links, selections and charts. The text on the primary color is set to white or black, whichever contrasts more, and a primary too light (or, in dark mode, too dark) to read as link text on the page is adjusted until it reaches 4.5:1.");
             g.Field(b => b.PrimaryColor).Control(FieldControl.Color).Help("The main color of the theme in light mode. Empty: the built-in one.");
             g.Field(b => b.PrimaryColorDark).Control(FieldControl.Color).Help("The main color in dark mode. Empty: the light mode one, or the built-in one.");
             g.Field(b => b.ThemeVariables).Control(FieldControl.Textarea).FullWidth()

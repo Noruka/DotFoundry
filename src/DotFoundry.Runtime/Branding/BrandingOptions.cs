@@ -35,7 +35,7 @@ public sealed class BrandingOptions
     public string? AppleTouchIcon { get; set; }
 
     /// <summary>The Ember theme's primary and the text color on it: the colors of the default icon.</summary>
-    public const string DefaultIconBackground = "#b45000";
+    public const string DefaultIconBackground = "#ad4a00";
     public const string DefaultIconForeground = "#fcfaf7";
 
     /// <summary>Background of the drawn icon and color of the mobile browser bar: the Ember theme's primary.</summary>

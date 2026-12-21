@@ -13,12 +13,12 @@
 <div class="flex flex-col gap-3" data-change-log>
     @if (_items is { Count: > 0 })
     {
-        <BbItemGroup Class="gap-0">
+        <BbItemGroup role="group" Class="gap-0">
             @foreach (var entry in _items)
             {
-                <BbItem @key="entry.EntryId" Size="ItemSize.Sm" Class="px-0 py-1.5" data-change-log-entry="@entry.FieldName">
+                <BbItem @key="entry.EntryId" Size="ItemSize.Sm" Class="px-0 py-2" data-change-log-entry="@entry.FieldName">
                     <BbItemMedia Variant="ItemMediaVariant.Icon">
-                        <LucideIcon Name="@Icon(entry.TypeOfChange)" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="@Icon(entry.TypeOfChange)" Size="16" />
                     </BbItemMedia>
                     <BbItemContent>
                         <BbItemTitle Class="line-clamp-1 break-all">@Title(entry)</BbItemTitle>

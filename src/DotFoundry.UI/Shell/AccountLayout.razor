@@ -4,23 +4,25 @@
 @*
     Layout for account screens (sign-in): no App Bar or search, a centered card with the brand on top.
 *@
-<div class="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-foreground">
-    <div class="flex items-center gap-2.5">
+<div class="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-12 text-foreground">
+    <header class="flex items-center gap-3">
         <BbAvatar Size="AvatarSize.Default">
-            <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Icon" Size="20" /></BbAvatarFallback>
+            <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon aria-hidden="true" Name="@Branding.Icon" Size="20" /></BbAvatarFallback>
         </BbAvatar>
         <BbItemContent Class="gap-0">
             <BbItemTitle Class="text-base font-semibold tracking-tight">@Branding.AppName</BbItemTitle>
             @if (Branding.Subtitle != "")
             {
-                <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Subtitle ?? T("Platform"))</BbItemDescription>
+                <BbItemDescription Class="text-xs uppercase tracking-wider">@(Branding.Subtitle ?? T("Platform"))</BbItemDescription>
             }
         </BbItemContent>
-    </div>
+    </header>
     <main class="w-full max-w-md">
         @Body
     </main>
-    <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry")</BbTypographyMuted>
+    <footer>
+        <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry")</BbTypographyMuted>
+    </footer>
 </div>
 
 <BbPortalHost />

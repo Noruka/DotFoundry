@@ -29,12 +29,12 @@
     <BbCommandList Class="max-h-[60vh]">
         <BbCommandEmpty>
             <BbEmpty Size="EmptySize.Small" Title="@T("No page matches")">
-                <Icon><LucideIcon Name="search-x" Size="20" /></Icon>
+                <Icon><LucideIcon aria-hidden="true" Name="search-x" Size="20" /></Icon>
             </BbEmpty>
         </BbCommandEmpty>
         <BbCommandGroup>
             <BbCommandItem Value="/" SearchText="@($"Home start dashboard overview {T("Home")} {T("Overview")}")">
-                <Icon><LucideIcon Name="house" Size="16" /></Icon>
+                <Icon><LucideIcon aria-hidden="true" Name="house" Size="16" /></Icon>
                 <ChildContent>
                     <BbTypographySmall Class="flex-1 font-normal">@T("Home")</BbTypographySmall>
                     <BbCommandShortcut>@T("Overview")</BbCommandShortcut>
@@ -74,7 +74,7 @@
                 @foreach (var entry in Entries(group).OrderBy(e => e.Caption).ThenBy(e => e.Extension))
                 {
                     <BbCommandItem @key="entry.Value" Value="@entry.Value" SearchText="@($"{entry.Search} {group.Search}")">
-                        <Icon><LucideIcon Name="@entry.Icon" Size="16" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="@entry.Icon" Size="16" /></Icon>
                         <ChildContent>
                             <BbTypographySmall Class="flex-1 font-normal">@entry.Caption</BbTypographySmall>
                             <BbCommandShortcut>@entry.Extension</BbCommandShortcut>
@@ -102,7 +102,7 @@
     private RenderFragment Item(PageMetadata page, string prefix, string icon) => __builder =>
     {
         <BbCommandItem @key="@(prefix + page.Name)" Value="@(prefix + PageRoutes.For(Models.Current, page))" SearchText="@($"{page.Caption} {page.SourceCaption} {page.Extension.Name}")">
-            <Icon><LucideIcon Name="@icon" Size="16" /></Icon>
+            <Icon><LucideIcon aria-hidden="true" Name="@icon" Size="16" /></Icon>
             <ChildContent>
                 <BbTypographySmall Class="flex-1 font-normal">@(page.Caption)</BbTypographySmall>
                 <BbCommandShortcut>@(page.Extension.Name)</BbCommandShortcut>

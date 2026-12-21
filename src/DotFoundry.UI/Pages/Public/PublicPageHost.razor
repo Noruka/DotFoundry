@@ -24,7 +24,7 @@
 @if (_page is null)
 {
     <BbCard>
-        <BbCardContent Class="py-10">
+        <BbCardContent Class="py-12">
             <BbEmpty Title="@T("This page is not available")" Description="@T("The link may be wrong, or the page is not open to the public.")" />
         </BbCardContent>
     </BbCard>
@@ -33,7 +33,7 @@ else if (_page.Kind == PageKind.Card)
 {
     <BbCard data-public-page="@_page.Name">
         <BbCardHeader>
-            <BbCardTitle>@_page.Caption</BbCardTitle>
+            <BbCardTitle As="h1">@_page.Caption</BbCardTitle>
             <BbCardDescription>@_page.Table.Caption</BbCardDescription>
         </BbCardHeader>
         <BbCardContent Class="flex flex-col gap-6">
@@ -76,7 +76,7 @@ else if (_page.Kind == PageKind.Card)
         {
             <BbCardFooter Class="justify-end">
                 <BbButton OnClick="SubmitAsync" Disabled="_busy" data-public-submit>
-                    <LucideIcon Name="send" Size="16" />@T("Send")
+                    <LucideIcon aria-hidden="true" Name="send" Size="16" />@T("Send")
                 </BbButton>
             </BbCardFooter>
         }
@@ -86,7 +86,7 @@ else
 {
     <BbCard data-public-page="@_page.Name">
         <BbCardHeader>
-            <BbCardTitle>@_page.Caption</BbCardTitle>
+            <BbCardTitle As="h1">@_page.Caption</BbCardTitle>
         </BbCardHeader>
         <BbCardContent Class="p-0">
             <BlazorBlueprint.Components.BbDataGrid TData="TableEntity" ItemsProvider="ProvideAsync" ItemKey="@(e => e.SystemId)"

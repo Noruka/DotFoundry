@@ -25,7 +25,7 @@
     else
     {
         <BbScrollArea Class="min-h-0 flex-1" Type="ScrollAreaType.Auto">
-            <BbItemGroup>
+            <BbItemGroup role="group">
                 @foreach (var row in _rows)
                 {
                     var cells = Cells(row);
@@ -38,7 +38,7 @@
                             }
                         </BbItemContent>
                         <BbItemActions>
-                            <LucideIcon Name="chevron-right" Size="14" Class="text-muted-foreground" />
+                            <LucideIcon aria-hidden="true" Name="chevron-right" Size="14" Class="text-muted-foreground" />
                         </BbItemActions>
                     </BbItem>
                 }
@@ -49,7 +49,7 @@
     {
         <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="self-end" OnClick="() => Navigation.Open(Widget)" Disabled="Editing">
             @T("View all")
-            <LucideIcon Name="arrow-right" Size="14" />
+            <LucideIcon aria-hidden="true" Name="arrow-right" Size="14" />
         </BbButton>
     }
 </div>

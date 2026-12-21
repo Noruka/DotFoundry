@@ -22,7 +22,7 @@
 
         @if (Personalization.CanPersonalizeProfiles && _profiles.Count > 0)
         {
-            <div class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-2">
                 <BbLabel>@T("Personalize for")</BbLabel>
                 <BbSelect TValue="string" Value="@_owner" ValueChanged="ChangeOwnerAsync" Options="Owners()" AriaLabel="@T("Personalize for")" Class="w-full" data-personalize-scope />
             </div>
@@ -96,9 +96,9 @@
             <BbSortable TItem="Entry" Items="context.Items" Id="@($"personalize-{context.Id}")" Handle=".personalize-handle" Class="flex flex-col gap-1" AriaLabel="@context.Title"
                         OnUpdate="@(move => Move(context.Items, move))">
                 <ItemTemplate Context="item">
-                    <BbItem Size="ItemSize.Sm" Variant="ItemVariant.Outline" Class="py-1.5" data-personalize-item="@item.Key">
+                    <BbItem Size="ItemSize.Sm" Variant="ItemVariant.Outline" Class="py-2" data-personalize-item="@item.Key">
                         <BbItemMedia Variant="ItemMediaVariant.Icon" Class="personalize-handle cursor-grab">
-                            <LucideIcon Name="grip-vertical" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="grip-vertical" Size="16" />
                         </BbItemMedia>
                         <BbItemContent>
                             <BbItemTitle Class="@(item.Visible ? null : "text-muted-foreground line-through")">@item.Caption</BbItemTitle>

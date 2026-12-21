@@ -128,10 +128,17 @@ await step('reader sees only what the role allows', async () => {
   await page.keyboard.press('Escape');
   if (await page.getByRole('link', { name: 'Manage extensions' }).count()) throw new Error('Manage extensions visible to a reader');
   await page.getByRole('button', { name: 'Search pages' }).click();
-  await page.getByPlaceholder('Type a page name or a command…').waitFor();
+  const search = page.getByPlaceholder('Type a page name or a command…');
+  // The palette lists pages only once something is typed.
+  await search.fill('Customers');
   await page.getByRole('option', { name: /^Customers Acme Customers$/ }).waitFor();
-  if (await page.getByRole('option', { name: /scroll/ }).count()) throw new Error('scroll list visible without permission');
+  await search.fill('scroll');
+  await page.waitForTimeout(400);
+  if (await page.getByRole('option', { name: /scroll/i }).count()) throw new Error('scroll list visible without permission');
+  await search.fill('Users');
+  await page.waitForTimeout(400);
   if (await page.getByRole('option', { name: /Users/ }).count()) throw new Error('system pages visible to a reader');
+  await search.fill('Customers');
   await shot('auth-07-reader-palette');
   await page.keyboard.press('Escape');
 });

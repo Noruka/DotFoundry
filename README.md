@@ -2,13 +2,8 @@
 
 [![CI](https://github.com/Noruka/DotFoundry/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Noruka/DotFoundry/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Noruka/DotFoundry/badge)](https://scorecard.dev/viewer/?uri=github.com/Noruka/DotFoundry)
-[![Latest release](https://img.shields.io/github/v/release/Noruka/DotFoundry?label=release)](https://github.com/Noruka/DotFoundry/releases/latest)
 [![DotFoundry.Sdk on NuGet](https://img.shields.io/nuget/v/DotFoundry.Sdk?label=DotFoundry.Sdk)](https://www.nuget.org/packages/DotFoundry.Sdk)
-[![DotFoundry.Sdk downloads](https://img.shields.io/nuget/dt/DotFoundry.Sdk?label=downloads)](https://www.nuget.org/packages/DotFoundry.Sdk)
-[![DotFoundry.Tool on NuGet](https://img.shields.io/nuget/v/DotFoundry.Tool?label=DotFoundry.Tool)](https://www.nuget.org/packages/DotFoundry.Tool)
-[![DotFoundry.Tool downloads](https://img.shields.io/nuget/dt/DotFoundry.Tool?label=downloads)](https://www.nuget.org/packages/DotFoundry.Tool)
 [![License: MPL-2.0](https://img.shields.io/github/license/Noruka/DotFoundry)](LICENSE)
-[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 
 **An open-source, self-hosted .NET 10 framework for line-of-business apps: declare tables and pages in C#, get the database, the UI, permissions and an API, and ship features as installable extensions.**
 
@@ -23,6 +18,41 @@ A developer declares **tables** and **pages** as C# classes and the framework pr
 | Lists | Cards | Home pages |
 | --- | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/list-dark.png"><img src=".github/assets/list-light.png" alt="Customer list with status badges, ratings and a details pane"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/card-dark.png"><img src=".github/assets/card-light.png" alt="Customer card with field groups and a details pane"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/home-dark.png"><img src=".github/assets/home-light.png" alt="Sales Manager home page with figures, a list and a chart"></picture> |
+
+This is the code behind a list like the ones above, a table and its page:
+
+```csharp
+public class Equipment : TableEntity
+{
+    [Key, MaxLength(20), Caption("No.")]
+    public string No { get; set; } = string.Empty;
+
+    [MaxLength(100), NotBlank]
+    public string Description { get; set; } = string.Empty;
+
+    [MinValue(0), DecimalPlaces(0, 2)]
+    public decimal DailyRate { get; set; }
+
+    public EquipmentStatus Status { get; set; } = EquipmentStatus.Available;
+}
+
+[Page(UsageCategory.Lists), Caption("Equipment")]
+public class EquipmentList : ListPage<Equipment>
+{
+    protected override void Build(ListBuilder<Equipment> list)
+    {
+        list.Column(e => e.No).Width(120);
+        list.Column(e => e.Description);
+        list.Column(e => e.DailyRate).Format("N2");
+        list.Column(e => e.Status);
+        list.CardPage<EquipmentCard>();
+    }
+}
+```
+
+From these classes DotFoundry creates the PostgreSQL table and the list with search, filters, sorting and paging, and
+checks the field rules on every save; the card a row opens (`EquipmentCard`) is one more class of the same kind. The
+[Getting started](docs/getting-started.md) tutorial builds this example step by step.
 
 Every screen above is generated from the C# table and page classes of the Acme sample extension ([DotFoundry-samples](https://github.com/Noruka/DotFoundry-samples)); none of it is hand-written Razor. The screenshots follow your GitHub theme (light or dark).
 

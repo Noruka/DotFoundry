@@ -16,7 +16,7 @@ else
     <div class="mx-auto max-w-2xl py-16" data-page-error="@_errorId">
         <BbEmpty Title="@T("Something went wrong on this page")"
                  Description="@T("The error was recorded with id {0}. Try again, or give the id to your administrator if it keeps happening.", _errorId)">
-            <Icon><LucideIcon Name="triangle-alert" Size="28" /></Icon>
+            <Icon><LucideIcon aria-hidden="true" Name="triangle-alert" Size="28" /></Icon>
             <ChildContent>
                 <BbButton OnClick="Recover">@T("Try again")</BbButton>
             </ChildContent>

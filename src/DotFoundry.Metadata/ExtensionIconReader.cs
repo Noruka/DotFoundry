@@ -154,7 +154,7 @@ public static partial class ExtensionIconReader
         svg.Append("<svg xmlns=\"").Append(SvgNamespace).Append("\" width=\"").Append(size.ToString(CultureInfo.InvariantCulture))
             .Append("\" height=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append("\" viewBox=\"").Append(icon.ViewBox).Append('"');
         foreach (var (key, value) in icon.Attributes) svg.Append(' ').Append(key).Append("=\"").Append(value).Append('"');
-        svg.Append(" role=\"img\" class=\"lucide-icon");
+        svg.Append(" aria-hidden=\"true\" class=\"lucide-icon");
         if (!string.IsNullOrWhiteSpace(cssClass)) svg.Append(' ').Append(System.Net.WebUtility.HtmlEncode(cssClass));
         svg.Append("\">").Append(icon.Body).Append("</svg>");
         return svg.ToString();

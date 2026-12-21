@@ -58,11 +58,42 @@ public static partial class ThemeVariables
 
     /// <summary>
     /// The variables a primary color in <c>#rrggbb</c> sets: the primary and its ring, sidebar and first chart color,
-    /// with white or near-black text on it, whichever contrasts more.
+    /// with white or near-black text on it, whichever contrasts more. The primary is also the color of links and of the
+    /// focus ring, so a color that would not reach 4.5:1 against the page is darkened (light mode) or lightened (dark
+    /// mode) until it does (<see cref="Readable"/>).
     /// </summary>
-    public static IReadOnlyList<ThemeVariable> ForPrimary(string hex)
-        => [.. PrimaryVariables.Select(name => new ThemeVariable(name, hex)),
-            new ThemeVariable("--primary-foreground", Foreground(hex)), new ThemeVariable("--sidebar-primary-foreground", Foreground(hex))];
+    public static IReadOnlyList<ThemeVariable> ForPrimary(string hex, bool dark = false)
+    {
+        var readable = Readable(hex, dark ? DarkBackground : LightBackground);
+        return [.. PrimaryVariables.Select(name => new ThemeVariable(name, readable)),
+            new ThemeVariable("--primary-foreground", Foreground(readable)), new ThemeVariable("--sidebar-primary-foreground", Foreground(readable))];
+    }
+
+    /// <summary>
+    /// The color itself when it reaches 4.5:1 against the background (<c>#rrggbb</c>); otherwise the color mixed in 5 %
+    /// steps toward black (light background) or white (dark background) until it does.
+    /// </summary>
+    public static string Readable(string hex, string background)
+    {
+        var target = Luminance(background) > 0.5 ? (0, 0, 0) : (255, 255, 255);
+        var (r, g, b) = (Byte(hex, 1), Byte(hex, 3), Byte(hex, 5));
+        for (var step = 0; step <= 20; step++)
+        {
+            var amount = step / 20.0;
+            var candidate = string.Create(CultureInfo.InvariantCulture, $"#{Mix(r, target.Item1, amount):x2}{Mix(g, target.Item2, amount):x2}{Mix(b, target.Item3, amount):x2}");
+            if (Contrast(candidate, background) >= 4.5) return step == 0 ? hex : candidate;
+        }
+        return target == (0, 0, 0) ? "#000000" : "#ffffff";
+
+        static int Mix(int from, int to, double amount) => (int)Math.Round(from + (to - from) * amount);
+    }
+
+    /// <summary>WCAG contrast ratio of two colors in <c>#rrggbb</c>.</summary>
+    public static double Contrast(string first, string second)
+    {
+        var (a, b) = (Luminance(first), Luminance(second));
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
 
     /// <summary>White or near-black, whichever contrasts more with the color (<c>#rrggbb</c>).</summary>
     public static string Foreground(string hex)
@@ -87,6 +118,10 @@ public static partial class ThemeVariables
 
     private const string Light = "#ffffff";
     private const string Dark = "#1c1917";
+
+    // The built-in theme's page backgrounds (--background in theme.css) in sRGB.
+    private const string LightBackground = "#fcfaf7";
+    private const string DarkBackground = "#130e0b";
 
     private static void Write(StringBuilder css, string selector, IReadOnlyList<ThemeVariable> variables)
     {
@@ -135,6 +170,8 @@ public static partial class ThemeVariables
         }
         return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
     }
+
+    private static int Byte(string hex, int start) => int.Parse(hex.AsSpan(start, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
     private static string Shorten(string text) => text.Length <= 40 ? text : text[..40] + "…";
 

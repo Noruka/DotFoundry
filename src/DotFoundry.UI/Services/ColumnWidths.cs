@@ -18,15 +18,19 @@ public static class ColumnWidths
     public const int Max = 360;
 
     private const double CharWidth = 7.5;
+
+    // Titles are medium weight and often capitalized, so they take more room per character than values.
+    private const double TitleCharWidth = 8.75;
     private const int CellPadding = 32;
 
-    // Room for the sort arrow, the filter button and the resize handle next to the title.
-    private const int HeaderChrome = 64;
+    // Room for the sort arrow, the filter button, the cell padding and the resize handle next to the title, measured
+    // on the grid so a default width never cuts its own title.
+    private const int HeaderChrome = 88;
 
     /// <summary>Width in pixels for the column, from its title and the kind of value it shows.</summary>
     public static int Default(FieldMetadata field, PageFieldLayout column, string title)
     {
-        var header = (int)Math.Ceiling(title.Length * CharWidth) + HeaderChrome;
+        var header = (int)Math.Ceiling(title.Length * TitleCharWidth) + HeaderChrome;
         return Math.Clamp(Math.Max(header, Content(field, column)), Min, Max);
     }
 

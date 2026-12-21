@@ -16,7 +16,7 @@
             <BbSheetTitle>@(Errors.Count == 1 ? T("1 error") : T("{0} errors", Errors.Count))</BbSheetTitle>
             <BbSheetDescription>@T("{0} was not done and nothing was saved. Fix the errors and run it again.", Caption)</BbSheetDescription>
         </BbSheetHeader>
-        <BbItemGroup Class="gap-2">
+        <BbItemGroup role="group" Class="gap-2">
             @for (var i = 0; i < Errors.Count; i++)
             {
                 var index = i;
@@ -24,7 +24,7 @@
                 var actions = Actions(error);
                 <BbItem @key="index" Variant="ItemVariant.Outline" Size="ItemSize.Sm" data-error="@index">
                     <BbItemMedia Variant="ItemMediaVariant.Icon">
-                        <LucideIcon Name="@(_fixed.Contains(index) ? "circle-check" : "circle-alert")" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="@(_fixed.Contains(index) ? "circle-check" : "circle-alert")" Size="16" />
                     </BbItemMedia>
                     <BbItemContent>
                         <BbItemTitle>@error.Message</BbItemTitle>

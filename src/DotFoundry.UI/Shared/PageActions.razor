@@ -68,9 +68,9 @@
         <BbDropdownMenu @key="area.Area">
             <BbDropdownMenuTrigger>
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="Busy" data-page-action-menu="@area.Area">
-                    <LucideIcon Name="@area.Icon" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="@area.Icon" Size="16" />
                         @area.Caption
-                        <LucideIcon Name="chevron-down" Size="14" Class="opacity-60" />
+                        <LucideIcon aria-hidden="true" Name="chevron-down" Size="14" Class="opacity-60" />
                 </BbButton>
             </BbDropdownMenuTrigger>
             <BbDropdownMenuContent Class="min-w-48">

@@ -82,7 +82,9 @@ await step('the environment header, tab title and drawn tab icon follow', async 
   await page.reload();
   await page.getByText('Fabrikam Cloud').first().waitFor();
   if (!(await page.evaluate(() => document.documentElement.classList.contains('dark')))) throw new Error('not in dark mode');
-  if (await primary() !== '#1e40af') throw new Error('dark --primary is ' + await primary());
+  // Dark blue does not read as link text on the dark page: dark mode lightens it.
+  const dark = await primary();
+  if (dark === '#1e40af' || !/^#[0-9a-f]{6}$/.test(dark)) throw new Error('dark --primary is ' + dark);
   await page.waitForTimeout(500);
   await shot('branding-environment-dark');
   await page.evaluate(() => localStorage.removeItem('bb-theme'));

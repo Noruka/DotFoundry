@@ -4,13 +4,14 @@
     ActionGroup, which renders its BbButtonGroupSeparator only if another visible section precedes it
     (ActionBarSections), so empty groups disappear along with their separator. What goes on the right (counters,
     status, FactBoxes) is passed in Trailing. All buttons are flat (Ghost, Small), centered in a single fixed-height row.
+    Below sm the row does not wrap: it scrolls sideways, so labels stay on one line and the page never overflows.
 *@
 <CascadingValue Value="this" IsFixed="true">
-    <BbButtonGroup AriaLabel="@Label" Class="@($"min-h-12 w-full flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-border bg-card px-2 py-1.5 text-card-foreground {Class}".TrimEnd())" data-action-bar>
+    <BbButtonGroup AriaLabel="@Label" Class="@($"min-h-12 w-full flex-nowrap items-center overflow-x-auto sm:flex-wrap sm:overflow-visible gap-x-1 gap-y-1 rounded-lg border border-border bg-card px-2 py-2 text-card-foreground {Class}".TrimEnd())" data-action-bar>
         @ChildContent
         @if (Trailing is not null)
         {
-            <div class="ms-auto flex items-center gap-1 ps-2">@Trailing</div>
+            <div class="ms-auto flex shrink-0 items-center gap-1 ps-2">@Trailing</div>
         }
     </BbButtonGroup>
 </CascadingValue>

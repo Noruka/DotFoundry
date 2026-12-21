@@ -33,27 +33,32 @@
 <div class="flex min-h-screen flex-col bg-background text-foreground">
     <BbAppBar Sticky="true" Class="border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
         <LeadingContent>
-            <BbLink Href="@PageRoutes.Home" Underline="LinkUnderline.None" Class="flex items-center gap-2.5 ps-1 pe-2 text-foreground">
+            <BbLink Href="@PageRoutes.Home" Underline="LinkUnderline.None" aria-label="@Branding.AppName" Class="flex items-center gap-3 ps-1 pe-2 text-foreground">
                 <BbAvatar Size="AvatarSize.Small">
-                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="@Branding.Icon" Size="18" /></BbAvatarFallback>
+                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon aria-hidden="true" Name="@Branding.Icon" Size="18" /></BbAvatarFallback>
                 </BbAvatar>
-                <BbItemContent Class="gap-0">
+                @* Below sm the header only has room for the brand icon next to the controls. *@
+                <BbItemContent Class="hidden gap-0 sm:flex">
                     <BbItemTitle Class="text-sm font-semibold tracking-tight">@Branding.AppName</BbItemTitle>
                     @if (Branding.Subtitle != "")
                     {
-                        <BbItemDescription Class="text-[10px] uppercase tracking-wider">@(Branding.Subtitle ?? T("Platform"))</BbItemDescription>
+                        <BbItemDescription Class="text-xs uppercase tracking-wider">@(Branding.Subtitle ?? T("Platform"))</BbItemDescription>
                     }
                 </BbItemContent>
             </BbLink>
         </LeadingContent>
         <TitleContent>
             <div class="flex justify-center">
-                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
-                          Class="w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground">
-                    <LucideIcon Name="search" Size="16" />
+                @* Below sm there is no room for the search box: a square search button instead of a collapsed empty box. *@
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")" Class="size-11 sm:hidden">
+                    <LucideIcon aria-hidden="true" Name="search" Size="18" />
+                </BbButton>
+                <BbButton Variant="ButtonVariant.Outline" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
+                          Class="hidden w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground sm:inline-flex">
+                    <LucideIcon aria-hidden="true" Name="search" Size="16" />
                     @* leading-normal: BbTypographySmall sets leading-none, which with truncate (overflow hidden) clips the descenders of "pages". *@
                     <BbTypographySmall Class="flex-1 truncate text-start font-normal leading-normal">@T("Search pages…")</BbTypographySmall>
-                    <BbKbd Size="KbdSize.Small" Class="hidden sm:inline-flex">Ctrl K</BbKbd>
+                    <BbKbd Class="hidden sm:inline-flex">Ctrl K</BbKbd>
                 </BbButton>
             </div>
         </TitleContent>
@@ -63,10 +68,10 @@
                 @* Company picker: only the environment's companies; the environment is switched from the user menu. *@
                 <BbDropdownMenu>
                     <BbDropdownMenuTrigger AsChild="true">
-                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" AriaLabel="@T("Company")" Class="gap-2 font-normal" data-session-switcher>
-                            <LucideIcon Name="building-2" Size="16" />
+                        <BbButton Variant="ButtonVariant.Outline" AriaLabel="@T("Company")" Class="gap-2 font-normal max-sm:size-11 max-sm:px-0" data-session-switcher>
+                            <LucideIcon aria-hidden="true" Name="building-2" Size="16" />
                             <BbTypographySmall Class="hidden text-xs font-medium sm:inline">@(Session.CompanyName ?? T("No company"))</BbTypographySmall>
-                            <LucideIcon Name="chevron-down" Size="14" />
+                            <LucideIcon aria-hidden="true" Name="chevron-down" Size="14" Class="hidden sm:block" />
                         </BbButton>
                     </BbDropdownMenuTrigger>
                     <BbDropdownMenuContent Align="PopoverAlign.End" Class="w-64">
@@ -79,7 +84,7 @@
                         {
                             <BbDropdownMenuSeparator />
                             <BbDropdownMenuItem Href="@companies">
-                                <Icon><LucideIcon Name="settings-2" Size="16" /></Icon>
+                                <Icon><LucideIcon aria-hidden="true" Name="settings-2" Size="16" /></Icon>
                                 <ChildContent>@T("Manage companies")</ChildContent>
                             </BbDropdownMenuItem>
                         }
@@ -87,12 +92,12 @@
                 </BbDropdownMenu>
             }
             <NotificationBell />
-            <BbDarkModeToggle />
+            <BbDarkModeToggle Class="max-sm:size-11" />
             <BbDropdownMenu>
                 <BbDropdownMenuTrigger AsChild="true">
-                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@T("Account")" Class="rounded-full">
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@T("Account")" Class="rounded-full max-sm:size-11">
                         <BbAvatar Size="AvatarSize.Small">
-                            <BbAvatarFallback Class="bg-primary/10 text-primary text-xs font-semibold">@Initials(User.DisplayName)</BbAvatarFallback>
+                            <BbAvatarFallback Class="bg-accent text-accent-foreground text-xs font-semibold">@Initials(User.DisplayName)</BbAvatarFallback>
                         </BbAvatar>
                     </BbButton>
                 </BbDropdownMenuTrigger>
@@ -110,14 +115,14 @@
                         @foreach (var environment in _environments)
                         {
                             <BbDropdownMenuCheckboxItem Checked="@(environment.Name == Session.Current.Name && environment.CustomerCode == Session.Current.CustomerCode)" CheckedChanged="@(_ => SelectEnvironment(environment))">
-                                @environment.Name <BbBadge Variant="@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? BadgeVariant.Secondary : BadgeVariant.Outline)" Class="ms-auto text-[10px]">@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? T("Production") : T("Sandbox"))</BbBadge>
+                                @environment.Name <BbBadge Variant="@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? BadgeVariant.Secondary : BadgeVariant.Outline)" Class="ms-auto text-xs">@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? T("Production") : T("Sandbox"))</BbBadge>
                             </BbDropdownMenuCheckboxItem>
                         }
                     </BbDropdownMenuGroup>
                     @if (_center)
                     {
                         <BbDropdownMenuItem Href="@EnvironmentAddress.Admin("environments")">
-                            <Icon><LucideIcon Name="server" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="server" Size="16" /></Icon>
                             <ChildContent>@T("Manage environments")</ChildContent>
                         </BbDropdownMenuItem>
                     }
@@ -125,19 +130,19 @@
                     @if (PageLink(typeof(DotFoundry.Security.Platform.UserSettingsCard)) is { } settings)
                     {
                         <BbDropdownMenuItem Href="@settings">
-                            <Icon><LucideIcon Name="languages" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="languages" Size="16" /></Icon>
                             <ChildContent>@T("My settings")</ChildContent>
                         </BbDropdownMenuItem>
                     }
                     @if (_center)
                     {
                         <BbDropdownMenuItem Href="@EnvironmentAddress.Admin()" data-admin-center-link>
-                            <Icon><LucideIcon Name="shield" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="shield" Size="16" /></Icon>
                             <ChildContent>@T("Admin center")</ChildContent>
                         </BbDropdownMenuItem>
                     }
                     <BbDropdownMenuItem OnClick="ShowPaletteAsync">
-                        <Icon><LucideIcon Name="search" Size="16" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="search" Size="16" /></Icon>
                         <ChildContent>
                             <BbTypographySmall Class="flex-1 font-normal">@T("Search pages")</BbTypographySmall>
                             <BbDropdownMenuShortcut>Ctrl K</BbDropdownMenuShortcut>
@@ -146,7 +151,7 @@
                     @if (_inspector?.Allowed == true)
                     {
                         <BbDropdownMenuItem OnClick="() => _inspector?.Show()">
-                            <Icon><LucideIcon Name="scan-search" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="scan-search" Size="16" /></Icon>
                             <ChildContent>
                                 <BbTypographySmall Class="flex-1 font-normal">@T("Inspect page")</BbTypographySmall>
                                 <BbDropdownMenuShortcut>Ctrl Alt F1</BbDropdownMenuShortcut>
@@ -157,12 +162,12 @@
                     @if (Identity.ExternalSignIn)
                     {
                         <BbDropdownMenuItem OnClick="SwitchAccount">
-                            <Icon><LucideIcon Name="users" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="users" Size="16" /></Icon>
                             <ChildContent>@T("Switch account")</ChildContent>
                         </BbDropdownMenuItem>
                     }
                     <BbDropdownMenuItem OnClick="SignOut">
-                        <Icon><LucideIcon Name="log-out" Size="16" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="log-out" Size="16" /></Icon>
                         <ChildContent>@T("Sign out")</ChildContent>
                     </BbDropdownMenuItem>
                 </BbDropdownMenuContent>
@@ -193,7 +198,7 @@
             </BbAlert>
         }
         @* Page inspection opens as a pane beside the page, in the same plane, so it follows the row selected in it. *@
-        <div class="flex items-start gap-5">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
             <div class="min-w-0 flex-1">
                 <NotificationBar />
                 <PageErrorBoundary>@Body</PageErrorBoundary>
@@ -205,7 +210,7 @@
     <footer class="border-t border-border">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground sm:px-6 lg:px-8">
             <BbTypographyMuted Class="text-xs">@T("Made with DotFoundry") @DotFoundryVersion</BbTypographyMuted>
-            <BbTypographyMuted Class="flex items-center gap-1 text-xs">@T("Press") <BbKbd Size="KbdSize.Small">Ctrl K</BbKbd> @T("to open any page")</BbTypographyMuted>
+            <BbTypographyMuted Class="flex items-center gap-1 text-xs">@T("Press") <BbKbd>Ctrl K</BbKbd> @T("to open any page")</BbTypographyMuted>
         </div>
     </footer>
 </div>

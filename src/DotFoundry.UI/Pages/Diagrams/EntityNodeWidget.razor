@@ -37,7 +37,7 @@
         @foreach (var item in diagram.Fields)
         {
             var field = table.Field(item.Property);
-            <BbItemDescription @key="field.Key" Class="line-clamp-1 flex items-center gap-1.5" data-field="@field.Key">
+            <BbItemDescription @key="field.Key" Class="line-clamp-1 flex items-center gap-2" data-field="@field.Key">
                 <span>@(Node.Page.TextOrNull(item.Caption) ?? field.Caption):</span>
                 <FieldValue Field="field" Layout="item" Entity="Node.Entity" Compact="true" Placeholder="—" />
             </BbItemDescription>

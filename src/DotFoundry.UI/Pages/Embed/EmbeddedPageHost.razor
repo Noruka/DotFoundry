@@ -13,12 +13,14 @@
 @inject EnvironmentAccessor Session
 @inject CompanyService Companies
 @inject NavigationManager Navigation
+@implements IDisposable
 
 @*
     Embedded page ([Page(Access = PageAccess.Embedded)]): opens without a session at
     /{tenant}/{environment}/embed/{page}?t=… inside another application's iframe. The token (EmbedLinks) is redeemed on
     open: it sets the company and the identity of the API client that requested the link (EmbeddedPrincipal, read-only
-    permissions) and is removed from the address. A card shows its record read-only with its subpages (rows do not
+    permissions) and is removed from the address. A link opens once, and the page closes when its API client is deleted
+    or changed (secret, roles, environments). A card shows its record read-only with its subpages (rows do not
     open); a diagram shows its filtered nodes, without moving or navigating. An expired, tampered or foreign-environment
     link opens nothing.
 *@
@@ -106,12 +108,18 @@ else if (_record is not null)
     private TableEntity? _record;
     private IReadOnlyList<ListFilter> _filters = [];
     private EmbedTicket? _ticket;
+    private Timer? _watch;
+
+    /// <summary>How often an open embedded page checks that its API client is unchanged.</summary>
+    private static readonly TimeSpan WatchInterval = TimeSpan.FromMinutes(1);
+
+    public void Dispose() => _watch?.Dispose();
 
     protected override async Task OnParametersSetAsync()
     {
         // Redeemed once per circuit: removing the token from the address re-renders the page without it.
         if (_ticket is not null) return;
-        _ticket = Links.Read(Token);
+        _ticket = await Links.RedeemAsync(Token);
         try
         {
             if (_ticket is not null && EmbedLinks.Find(Models.Current, Slug) is { } page && page.Name == _ticket.Page
@@ -139,6 +147,15 @@ else if (_record is not null)
             _page = null;
         }
         _ready = true;
+        if (_page is not null && _ticket is { } open)
+            _watch = new Timer(_ => _ = InvokeAsync(async () =>
+            {
+                if (_page is null || await Links.IsActiveAsync(open)) return;
+                _page = null;
+                _record = null;
+                _watch?.Dispose();
+                StateHasChanged();
+            }), null, WatchInterval, WatchInterval);
         // The token must not stay in the address (or in the iframe's history).
         if (Token is not null)
             Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("t", (string?)null), replace: true);

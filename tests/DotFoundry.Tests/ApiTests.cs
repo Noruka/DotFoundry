@@ -498,6 +498,7 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     public async Task An_api_client_gets_a_signed_short_link_to_an_embedded_page()
     {
         pg.SkipIfUnavailable();
+        var clients = new EmbedClients();
         var (provider, company) = await StartAsync(services =>
         {
             services.AddDataProtection();
@@ -505,6 +506,9 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             services.AddScoped<DotFoundry.UI.Services.EmbedLinks>();
             services.AddScoped<DotFoundry.Pages.IEmbedLinks>(p => p.GetRequiredService<DotFoundry.UI.Services.EmbedLinks>());
             services.AddScoped<DotFoundry.Extensions.ICurrentUser, ApiClient>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<DotFoundry.UI.Services.EmbedRedemptions>();
+            services.AddSingleton<DotFoundry.UI.Services.IEmbedClientCheck>(clients);
         });
         await using var _ = provider;
 
@@ -527,9 +531,18 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal("Main", ticket.Company);
         Assert.Equal("erp-connector", ticket.ClientId);
         Assert.Equal(["CRM-READ"], ticket.Roles);
+        Assert.Equal(("client-app", "stamp-1"), (ticket.Application, ticket.Stamp));
         // Changed or without a token: rejected.
         Assert.Null(links.Read(token[..^4] + "AAAA"));
         Assert.Null(links.Read(null));
+
+        // A link opens once, and only while its API client is unchanged.
+        Assert.NotNull(await links.RedeemAsync(token));
+        Assert.Null(await links.RedeemAsync(token));
+        var other = Uri.UnescapeDataString((await SendAsync(provider, "POST", $"{company}/accounts({id})/DotFoundry.embedLink")).Json.GetProperty("value").GetString()!.Split("?t=")[1]);
+        clients.Active = false;
+        Assert.Null(await links.RedeemAsync(other));
+        Assert.False(await links.IsActiveAsync(ticket));
 
         // The embedded diagram carries filters, not a record.
         var hierarchy = await SendAsync(provider, "POST", $"{company}/accounts({id})/DotFoundry.hierarchyLink");
@@ -544,13 +557,23 @@ public class ApiServiceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Throws<DotFoundry.Tables.PlatformException>(() => links.Create<AccountList>(new Account()));
     }
 
+    /// <summary>Whether the API client of embedded links is still unchanged, as the test says.</summary>
+    private sealed class EmbedClients : DotFoundry.UI.Services.IEmbedClientCheck
+    {
+        public bool Active { get; set; } = true;
+
+        public Task<bool> IsActiveAsync(DotFoundry.UI.Services.EmbedTicket ticket, CancellationToken cancellationToken = default)
+            => Task.FromResult(Active && ticket.Stamp == "stamp-1");
+    }
+
     /// <summary>An API client, as its token leaves it.</summary>
     private sealed class ApiClient : DotFoundry.Extensions.ICurrentUser
     {
         public Guid UserId => Guid.Empty;
         public string DisplayName => "ERP connector";
         public System.Security.Claims.ClaimsPrincipal Principal { get; } = new(new System.Security.Claims.ClaimsIdentity(
-            [new(SecurityDefaults.ClientIdClaim, "erp-connector"), new(System.Security.Claims.ClaimTypes.Role, "CRM-READ")], "Bearer"));
+            [new(SecurityDefaults.ClientIdClaim, "erp-connector"), new(System.Security.Claims.ClaimTypes.Role, "CRM-READ"), new("sub", "client-app"),
+             new(DotFoundry.Security.Services.ActiveApiClients.StampClaim, "stamp-1")], "Bearer"));
         public IReadOnlyCollection<string> Roles => ["CRM-READ"];
         public string? UserCode => null;
     }

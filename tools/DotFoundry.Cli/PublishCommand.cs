@@ -24,6 +24,12 @@ public static class PublishCommand
     public const string ConfigFile = "dotfoundry.json";
     public const string TokenVariable = "DOTFOUNDRY_DEV_TOKEN";
 
+    /// <summary>The private key (PKCS#8, base64) the token in <see cref="TokenVariable"/> was issued to.</summary>
+    public const string KeyVariable = "DOTFOUNDRY_DEV_KEY";
+
+    /// <summary>The header with the proof that a request comes from the computer the token was issued to.</summary>
+    public const string ProofHeader = "DotFoundry-Proof";
+
     /// <summary>Where VS Code reads the live session to attach to, relative to the project.</summary>
     public static readonly string SessionFile = Path.Combine("obj", "dotfoundry", "debug-session.json");
 
@@ -43,8 +49,9 @@ public static class PublishCommand
         output.WriteLine("  --timeout <seconds>       How long to wait for validation and installation. Default: 300.");
         output.WriteLine("  -v, --verbose             Print the whole validation report (schema changes included), not only warnings and errors.");
         output.WriteLine();
-        output.WriteLine("The first time, the browser opens to sign in to the instance and allow publishing; the developer token it gives is");
-        output.WriteLine($"saved for the sandbox in ~/.dotfoundry/tokens.json. {TokenVariable} overrides it (for example in a pipeline).");
+        output.WriteLine("The first time, the browser opens to sign in to the instance and allow publishing. The developer token it gives lasts");
+        output.WriteLine("a few hours and only works together with a key created on this computer; both are saved for the sandbox in");
+        output.WriteLine($"~/.dotfoundry/tokens.json, readable only by you. {TokenVariable} and {KeyVariable} override them (for example in a pipeline).");
     }
 
     /// <summary>The target to publish to: instance address and sandbox (<c>organization/environment</c>).</summary>
@@ -114,12 +121,14 @@ public static class PublishCommand
             throw new CliException(CliErrors.PublishFailed, Texts.T("The folder '{0}' does not exist.", project));
         var target = ResolveTarget(project, targetName, url, environment);
         var tokens = new TokenStore(host.Home);
-        using var http = host.Handler is null ? new HttpClient() : new HttpClient(host.Handler, disposeHandler: false);
+        using var signer = new ProofSigner(host.Handler);
+        using var http = new HttpClient(signer, disposeHandler: false);
         if (signOut)
         {
             if (tokens.Find(target.Key) is { } saved)
             {
-                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", saved);
+                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", saved.Token);
+                signer.Use(saved.Key);
                 try
                 {
                     await SendAsync(http, HttpMethod.Delete, target.At("_dev/token"), null, cancellationToken);
@@ -159,8 +168,12 @@ public static class PublishCommand
             throw new CliException(CliErrors.PackageRejected, Texts.T("The check found errors: nothing was uploaded."));
 
         var fixedToken = host.Environment(TokenVariable) is { Length: > 0 } variable ? variable : null;
-        var token = fixedToken ?? tokens.Find(target.Key) ?? await SignInAsync(target, tokens, http, host, output, cancellationToken);
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var credentials = fixedToken is not null
+            ? new SavedToken(fixedToken, host.Environment(KeyVariable) is { Length: > 0 } key ? key
+                : throw new CliException(CliErrors.InvalidArguments, Texts.T("{0} needs {1}: the private key the token was issued to.", TokenVariable, KeyVariable)))
+            : tokens.Find(target.Key) ?? await SignInAsync(target, tokens, http, host, output, cancellationToken);
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", credentials.Token);
+        signer.Use(credentials.Key);
         output.WriteLine(Texts.T("Uploading {0} to {1}/{2} ({3})…", Path.GetFileName(nupkg), target.Tenant, target.Environment, target.Url.GetLeftPart(UriPartial.Authority)));
         var bytes = await File.ReadAllBytesAsync(nupkg, cancellationToken);
         JsonObject package;
@@ -173,8 +186,9 @@ public static class PublishCommand
             // The saved token expired or was revoked: sign in again once.
             tokens.Remove(target.Key);
             output.WriteLine(Texts.T("The saved developer token is no longer valid."));
-            token = await SignInAsync(target, tokens, http, host, output, cancellationToken);
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            credentials = await SignInAsync(target, tokens, http, host, output, cancellationToken);
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", credentials.Token);
+            signer.Use(credentials.Key);
             package = await UploadAsync(http, target, nupkg, bytes, cancellationToken);
         }
 
@@ -258,9 +272,10 @@ public static class PublishCommand
 
     /// <summary>
     /// Opens the instance's approval screen in the browser and waits on a loopback address for the one-time code, then
-    /// exchanges it with the PKCE verifier for a developer token, which it saves for the sandbox.
+    /// exchanges it with the PKCE verifier and a new public key for a developer token, which it saves with the private key
+    /// for the sandbox.
     /// </summary>
-    private static async Task<string> SignInAsync(Target target, TokenStore tokens, HttpClient http, Host host, TextWriter output, CancellationToken cancellationToken)
+    private static async Task<SavedToken> SignInAsync(Target target, TokenStore tokens, HttpClient http, Host host, TextWriter output, CancellationToken cancellationToken)
     {
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
         var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
@@ -322,17 +337,19 @@ public static class PublishCommand
         if (failure is not null)
             throw new CliException(CliErrors.PublishFailed, Texts.T("Publishing was not allowed in the browser ({0}).", failure));
 
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var issued = await SendAsync(http, HttpMethod.Post, target.At("_dev/token"), JsonContent(new JsonObject
         {
             ["code"] = code,
             ["codeVerifier"] = verifier,
             ["redirectUri"] = redirect,
             ["description"] = $"dotnet dotfoundry on {System.Environment.MachineName}",
+            ["publicKey"] = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),
         }), cancellationToken);
-        var token = issued["token"]!.GetValue<string>();
-        tokens.Save(target.Key, token);
+        var saved = new SavedToken(issued["token"]!.GetValue<string>(), Convert.ToBase64String(key.ExportPkcs8PrivateKey()));
+        tokens.Save(target.Key, saved);
         output.WriteLine(Texts.T("Signed in: the developer token for {0}/{1} is saved until {2}.", target.Tenant, target.Environment, issued["expiresAt"]?.ToString() ?? "?"));
-        return token;
+        return saved;
     }
 
     private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -458,14 +475,20 @@ public static class PublishCommand
         }
     }
 
-    /// <summary>Developer tokens saved per sandbox in <c>~/.dotfoundry/tokens.json</c>, readable only by the user.</summary>
+    /// <summary>A developer token and the private key (PKCS#8, base64) it was issued to.</summary>
+    public sealed record SavedToken(string Token, string Key);
+
+    /// <summary>
+    /// Developer tokens and their keys saved per sandbox in <c>~/.dotfoundry/tokens.json</c>, readable only by the user.
+    /// An entry without a key (from an older version) is ignored, so the next publish signs in again.
+    /// </summary>
     public sealed class TokenStore(string home)
     {
         private string Path => System.IO.Path.Combine(home, "tokens.json");
 
-        public string? Find(string key) => Read().TryGetValue(key, out var token) ? token : null;
+        public SavedToken? Find(string key) => Read().TryGetValue(key, out var saved) ? saved : null;
 
-        public void Save(string key, string token)
+        public void Save(string key, SavedToken token)
         {
             var tokens = Read();
             tokens[key] = token;
@@ -479,24 +502,85 @@ public static class PublishCommand
                 Write(tokens);
         }
 
-        private void Write(Dictionary<string, string> tokens)
+        private void Write(Dictionary<string, SavedToken> tokens)
         {
             Directory.CreateDirectory(home);
-            File.WriteAllText(Path, JsonSerializer.Serialize(tokens, new JsonSerializerOptions { WriteIndented = true }));
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(Path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            // Created empty and restricted first, so the key is never readable by others, not even for a moment.
+            using (var file = new FileStream(Path, FileMode.Create, FileAccess.Write, FileShare.None))
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(file.SafeFileHandle, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.WriteAllText(Path, JsonSerializer.Serialize(tokens, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
         }
 
-        private Dictionary<string, string> Read()
+        private Dictionary<string, SavedToken> Read()
         {
+            var tokens = new Dictionary<string, SavedToken>();
             try
             {
-                return File.Exists(Path) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path)) ?? [] : [];
+                if (!File.Exists(Path) || JsonNode.Parse(File.ReadAllText(Path)) is not JsonObject saved)
+                    return tokens;
+                foreach (var (target, entry) in saved)
+                    if (entry is JsonObject { } item && item["token"]?.GetValue<string>() is { Length: > 0 } token && item["key"]?.GetValue<string>() is { Length: > 0 } key)
+                        tokens[target] = new SavedToken(token, key);
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
             {
-                return [];
             }
+            return tokens;
+        }
+    }
+
+    /// <summary>
+    /// Signs every request with the key the developer token was issued to (<see cref="ProofHeader"/>): a token copied
+    /// without the key is useless.
+    /// </summary>
+    public sealed class ProofSigner(HttpMessageHandler? inner) : DelegatingHandler(inner ?? new HttpClientHandler())
+    {
+        private ECDsa? _key;
+
+        /// <summary>The private key (PKCS#8, base64) to sign with from now on.</summary>
+        public void Use(string privateKey)
+        {
+            var key = ECDsa.Create();
+            try
+            {
+                key.ImportPkcs8PrivateKey(Convert.FromBase64String(privateKey), out _);
+            }
+            catch (Exception ex) when (ex is FormatException or CryptographicException)
+            {
+                key.Dispose();
+                throw new CliException(CliErrors.InvalidArguments, Texts.T("The developer key is not a valid private key: {0}", ex.Message));
+            }
+            _key?.Dispose();
+            _key = key;
+        }
+
+        /// <summary>The proof header for a request, as the instance checks it.</summary>
+        public static string Proof(ECDsa key, string method, string pathAndQuery, DateTimeOffset now)
+        {
+            var timestamp = now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            var signature = key.SignData(Encoding.UTF8.GetBytes($"{method.ToUpperInvariant()}\n{pathAndQuery}\n{timestamp}\n{nonce}"), HashAlgorithmName.SHA256);
+            return $"t={timestamp};n={nonce};s={Convert.ToBase64String(signature)}";
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (_key is not null && request.RequestUri is { } address)
+            {
+                request.Headers.Remove(ProofHeader);
+                request.Headers.TryAddWithoutValidation(ProofHeader, Proof(_key, request.Method.Method, address.PathAndQuery, DateTimeOffset.UtcNow));
+            }
+            return base.SendAsync(request, cancellationToken);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _key?.Dispose();
+            // The test handler belongs to the caller.
+            if (inner is null)
+                base.Dispose(disposing);
         }
     }
 }

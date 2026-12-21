@@ -40,4 +40,11 @@ public class DeveloperToken : TableEntity
 
     [Field("last_used_at"), Caption("Last used")]
     public DateTimeOffset? LastUsedAt { get; set; }
+
+    /// <summary>
+    /// The public key (ECDSA P-256, SubjectPublicKeyInfo in base64) of the computer the token was issued to: every request
+    /// with the token carries a proof signed with its private key, so the token alone is not enough.
+    /// </summary>
+    [MaxLength(200), Field("public_key"), Caption("Public key")]
+    public string? PublicKey { get; set; }
 }

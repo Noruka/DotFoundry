@@ -320,6 +320,8 @@ public static class SecurityServiceCollectionExtensions
         services.TryAddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
         services.AddScoped<AccountPasskeys>();
         services.AddSingleton(AccountPasskeys.Template());
+        services.AddSingleton(DeveloperTokenEmails.Template());
+        services.AddSingleton<DotFoundry.Runtime.Extensions.Development.IDeveloperTokenEvents, DeveloperTokenEmails>();
         services.AddSingleton(ApiCredentialExpiryNotices.Template());
         services.AddTransient<ApiCredentialExpiryNotices>();
         services.TryAddSingleton(TimeProvider.System);

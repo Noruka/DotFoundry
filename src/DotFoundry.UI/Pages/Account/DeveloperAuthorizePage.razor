@@ -39,7 +39,7 @@
             }
             else
             {
-                <BbTypographyMuted>@T("Allow it only if you just ran the command yourself. The access lasts {0} days; a super administrator revokes it on the Developer tokens page of the Admin center.", DeveloperTokens.DefaultDays)</BbTypographyMuted>
+                <BbTypographyMuted>@T("Allow it only if you just ran the command yourself. The access lasts {0} hours and only works from that computer; a super administrator revokes it on the Developer tokens page of the Admin center.", (int)Tokens.Lifetime.TotalHours)</BbTypographyMuted>
             }
         </div>
     </BbCardContent>
@@ -66,7 +66,7 @@
     private string? _error;
     private bool _done;
     private bool _allowed;
-    private EnvironmentRuntime? _runtime;
+    private IEnvironmentDescriptor? _runtime;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -83,12 +83,23 @@
             return;
         }
         _runtime = (Environment ?? "").Trim('/').Split('/') is [{ Length: > 0 } tenant, { Length: > 0 } name]
-                   && Registry.Find(name) is { IsControlPlane: false } found && string.Equals(found.CustomerCode, tenant, StringComparison.OrdinalIgnoreCase)
+                   && Registry.Describe(name) is { IsControlPlane: false } found && string.Equals(found.CustomerCode, tenant, StringComparison.OrdinalIgnoreCase)
             ? found : null;
         if (_runtime is null)
             _error = T("The environment '{0}' does not exist.", Environment ?? "");
         else if (_runtime.Type != DotFoundry.ControlPlane.EnvironmentType.Sandbox)
             _error = T("Extensions are only published from the command line to sandbox environments; {0} is not one. ({1})", _runtime.Name, DeveloperPublishErrors.NotSandbox);
+        else
+        {
+            try
+            {
+                Tokens.RequireIsolation(_runtime);
+            }
+            catch (DotFoundry.Tables.PlatformException ex)
+            {
+                _error = ex.Message;
+            }
+        }
     }
 
     private void Allow()

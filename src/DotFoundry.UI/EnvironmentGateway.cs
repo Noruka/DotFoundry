@@ -93,7 +93,10 @@ public static class EnvironmentGateway
                 await http.Response.WriteAsync($"Too many requests to environment {environment.Name} for its plan; try again in a minute. ({QuotaErrors.RateLimited})");
                 return;
             }
-            if (environment is not RemoteEnvironment { Hosting: EnvironmentHosting.Container } remote || containers is null)
+            // The browser sign-in's one-time code lives in this instance, where the approval screen ran: it is redeemed here.
+            var redeemsDeveloperCode = HttpMethods.IsPost(http.Request.Method) && segments.Length > 3
+                && string.Equals(segments[3].TrimEnd('/'), DotFoundry.Runtime.Extensions.Development.DeveloperPublishEndpoints.Segment + "/token", StringComparison.OrdinalIgnoreCase);
+            if (environment is not RemoteEnvironment { Hosting: EnvironmentHosting.Container } remote || containers is null || redeemsDeveloperCode)
             {
                 await next(http);
                 return;

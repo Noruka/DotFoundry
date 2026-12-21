@@ -113,7 +113,7 @@ public abstract class AdministratorSource<TEntity>(SecurityHere here) : TableSou
 /// the provider's and only profile, language and region change; with external sign-in there are no passwords (DF0364).
 /// </summary>
 public sealed class PlatformUserSource(UserService users, SecurityDbContext db, RoleCenterService roleCenters, ICurrentUser me, SecurityHere here,
-    OrganizationMembers members, RoleAssignments assignments, EnvironmentUsers entered, AccountRecovery recovery) : AdministratorSource<PlatformUser>(here)
+    OrganizationMembers members, RoleAssignments assignments, EnvironmentUsers entered, AccountRecovery recovery, AccountPasskeys passkeys) : AdministratorSource<PlatformUser>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
@@ -193,6 +193,13 @@ public sealed class PlatformUserSource(UserService users, SecurityDbContext db, 
         Here.RequireLocal();
         await RequirePersonAsync(userId);
         await recovery.SendResetLinkAsync(userId, cancellationToken);
+    }
+
+    /// <summary>"Remove all passkeys" (a lost device): the acting user must be able to change that person.</summary>
+    public async Task<int> RemovePasskeysAsync(Guid userId)
+    {
+        await RequirePersonAsync(userId);
+        return await passkeys.RemoveAllAsync(await users.FindAsync(userId) ?? throw new PlatformException(T("The user no longer exists.")));
     }
 
     /// <summary>
@@ -497,20 +504,27 @@ public sealed class PlatformObjectSource(IMetadataModelProvider models, Security
 /// organization's client only gets into that organization's environments. Creating one returns its secret in the row
 /// (only that once).
 /// </summary>
-public sealed class PlatformApiClientSource(ApiClientService clients, RoleService roles, SecurityHere here, EnvironmentRegistry registry) : AdministratorSource<PlatformApiClient>(here)
+public sealed class PlatformApiClientSource(ApiClientService clients, RoleService roles, SecurityHere here, EnvironmentRegistry registry, ICurrentUser me,
+    TimeProvider time) : AdministratorSource<PlatformApiClient>(here)
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
     public override async Task<IReadOnlyList<PlatformApiClient>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
-        => [.. (await clients.ListAsync(cancellationToken)).Where(c => Here.Scope.IsStaff || c.Organization is { } o && Here.Scope.Covers(o)).Select(c => new PlatformApiClient
+    {
+        var now = time.GetUtcNow();
+        var credentials = (await clients.AllCredentialsAsync(cancellationToken)).Where(c => c.IsActive(now)).ToLookup(c => c.ApplicationId);
+        return [.. (await clients.ListAsync(cancellationToken)).Where(c => Here.Scope.IsStaff || c.Organization is { } o && Here.Scope.Covers(o)).Select(c => new PlatformApiClient
         {
             SystemId = c.Id, ClientId = c.ClientId, DisplayName = c.DisplayName, Roles = Join(c.Roles), Environments = string.Join(',', c.Environments), CustomerCode = c.Organization,
+            ActiveCredentials = credentials[c.Id].Count(),
+            ExpiringSoon = credentials[c.Id].Any(k => k.ExpiresAt is { } expires && expires - now <= ApiClientService.ExpiryNotice),
         })];
+    }
 
     public override async Task<PlatformApiClient> InsertAsync(PlatformApiClient row, CancellationToken cancellationToken)
     {
         var organization = Here.OwnerForNew(row.CustomerCode);
-        var credentials = await clients.CreateAsync(row.DisplayName, [], Environments(row.Environments, organization), cancellationToken, organization);
+        var credentials = await clients.CreateAsync(row.DisplayName, [], Environments(row.Environments, organization), cancellationToken, organization, ApiClientActions.Who(me));
         var created = await ReloadAsync(credentials.Id, cancellationToken);
         created.Secret = credentials.Secret;
         return created;
@@ -599,6 +613,49 @@ public sealed class PlatformApiClientRoleSource(ApiClientService clients, RoleSe
 
     private async Task<ApiClientSummary> FindAsync(Guid id, CancellationToken cancellationToken)
         => (await clients.ListAsync(cancellationToken)).FirstOrDefault(c => c.Id == id) ?? throw new PlatformException(T("The client no longer exists."));
+}
+
+/// <summary>
+/// The credentials of the API clients the admin center shows to whoever opens it: the name can be changed; "New
+/// credential" on the client and "Revoke" on the row do the rest.
+/// </summary>
+public sealed class PlatformApiClientCredentialSource(ApiClientService clients, SecurityHere here, TimeProvider time) : AdministratorSource<PlatformApiClientCredential>(here)
+{
+    public override TableOperations Operations => TableOperations.Read | TableOperations.Modify;
+
+    public override async Task<IReadOnlyList<PlatformApiClientCredential>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
+    {
+        var visible = (await clients.ListAsync(cancellationToken)).Where(c => Here.Scope.IsStaff || c.Organization is { } o && Here.Scope.Covers(o)).Select(c => c.Id).ToHashSet();
+        if (query.TryGet<Guid>(nameof(PlatformApiClientCredential.ClientId), out var id))
+            visible.IntersectWith([id]);
+        var now = time.GetUtcNow();
+        return [.. (await clients.AllCredentialsAsync(cancellationToken)).Where(c => visible.Contains(c.ApplicationId)).Select(c => Row(c, now))];
+    }
+
+    public override async Task<PlatformApiClientCredential> ModifyAsync(PlatformApiClientCredential row, CancellationToken cancellationToken)
+    {
+        await RequireEditAsync(clients, Here, row.ClientId, cancellationToken);
+        await clients.RenameCredentialAsync(row.ClientId, row.SystemId, row.Name, cancellationToken);
+        return (await ReadAsync(TableSourceQuery.All, cancellationToken)).First(c => c.SystemId == row.SystemId);
+    }
+
+    /// <summary>Only whoever can edit the client changes its credentials.</summary>
+    internal static async Task<ApiClientSummary> RequireEditAsync(ApiClientService clients, SecurityHere here, Guid clientId, CancellationToken cancellationToken)
+    {
+        var client = (await clients.ListAsync(cancellationToken)).FirstOrDefault(c => c.Id == clientId) ?? throw new PlatformException(T("The client no longer exists."));
+        here.RequireEdit(client.Organization);
+        return client;
+    }
+
+    private static PlatformApiClientCredential Row(Model.ApiClientCredential credential, DateTimeOffset now) => new()
+    {
+        SystemId = credential.Id, ClientId = credential.ApplicationId, Name = credential.Name, CreatedAt = credential.CreatedAt, CreatedBy = credential.CreatedBy,
+        ExpiresAt = credential.ExpiresAt, LastUsedAt = credential.LastUsedAt, RevokedAt = credential.RevokedAt,
+        Status = credential.RevokedAt is not null ? ApiCredentialStatus.Revoked
+            : !credential.IsActive(now) ? ApiCredentialStatus.Expired
+            : credential.ExpiresAt is { } expires && expires - now <= ApiClientService.ExpiryNotice ? ApiCredentialStatus.ExpiringSoon
+            : ApiCredentialStatus.Active,
+    };
 }
 
 internal static class ApiClientRoles
@@ -702,7 +759,7 @@ public sealed class OrganizationMemberSource(OrganizationMembers members, UserSe
 /// All platform users in the admin center, for platform staff only: a technician cannot change or delete super
 /// administrators or technicians (DF0352).
 /// </summary>
-public sealed class CenterUserSource(UserService users, OrganizationMembers members, ICurrentUser me, SecurityHere here, AccountRecovery recovery) : TableSource<CenterUser>
+public sealed class CenterUserSource(UserService users, OrganizationMembers members, ICurrentUser me, SecurityHere here, AccountRecovery recovery, AccountPasskeys passkeys) : TableSource<CenterUser>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Insert | TableOperations.Modify | TableOperations.Delete;
 
@@ -769,6 +826,13 @@ public sealed class CenterUserSource(UserService users, OrganizationMembers memb
         await RequireManageableAsync(id, cancellationToken);
         here.RequireLocal();
         await recovery.SendResetLinkAsync(id, cancellationToken);
+    }
+
+    /// <summary>"Remove all passkeys" (platform staff only).</summary>
+    public async Task<int> RemovePasskeysAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await RequireManageableAsync(id, cancellationToken);
+        return await passkeys.RemoveAllAsync(await users.FindAsync(id) ?? throw new PlatformException(T("The user no longer exists.")));
     }
 
     /// <summary>The user's row, if the acting user can change it: a technician cannot touch platform staff.</summary>
@@ -847,7 +911,7 @@ public sealed class PlatformRegionSource : TableSource<PlatformRegion>
 
 /// <summary>The settings of whoever opens it: a single row, their own. Anyone signed in.</summary>
 public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFoundry.Runtime.UserTimeZone zone, AccountSecurity accounts,
-    DotFoundry.Runtime.Branding.InstanceBrandingService branding, RoleCenterService roleCenters, EnvironmentAccessor session) : TableSource<UserSettings>
+    DotFoundry.Runtime.Branding.InstanceBrandingService branding, RoleCenterService roleCenters, EnvironmentAccessor session, AccountPasskeys passkeys) : TableSource<UserSettings>
 {
     public override TableOperations Operations => TableOperations.Read | TableOperations.Modify;
 
@@ -863,6 +927,7 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
             UserName = user?.Email ?? me.DisplayName, ProfileCode = profile, HasProfiles = inEnvironment, Language = UserCultures.Language(user?.Language), Region = UserCultures.Region(user?.Region),
             TimeZone = user?.TimeZone, Example = Example(user?.Language, user?.Region),
             TwoStepVerification = user?.TwoFactorEnabled == true,
+            Passkeys = user is null ? 0 : (await passkeys.ListAsync(user)).Count, PasskeysAvailable = await passkeys.IsAvailableAsync(cancellationToken),
             AuthenticatorKey = pending?.Key ?? string.Empty, AuthenticatorSetup = pending?.Uri ?? string.Empty,
         }];
     }
@@ -894,4 +959,27 @@ public sealed class UserSettingsSource(UserService users, ICurrentUser me, DotFo
         var now = DateTime.Now;
         return string.Join(" · ", now.ToString("D", culture), now.ToString("t", culture), 1234567.89m.ToString("N2", culture));
     }
+}
+
+/// <summary>The passkeys of whoever opens "My passkeys": renamed and removed here, added on the account screen.</summary>
+public sealed class MyPasskeySource(UserService users, ICurrentUser me, AccountPasskeys passkeys) : TableSource<MyPasskey>
+{
+    public override TableOperations Operations => TableOperations.Read | TableOperations.Modify | TableOperations.Delete;
+
+    public override async Task<IReadOnlyList<MyPasskey>> ReadAsync(TableSourceQuery query, CancellationToken cancellationToken)
+        => await users.FindAsync(me.UserId) is { } user
+            ? [.. (await passkeys.ListAsync(user)).Select(p => new MyPasskey { Id = p.Id, Name = p.Name, CreatedAt = p.CreatedAt, BackedUp = p.BackedUp })]
+            : [];
+
+    public override async Task<MyPasskey> ModifyAsync(MyPasskey row, CancellationToken cancellationToken)
+    {
+        await passkeys.RenameAsync(await MeAsync(), row.Id, row.Name);
+        return row;
+    }
+
+    public override async Task DeleteAsync(MyPasskey row, CancellationToken cancellationToken)
+        => await passkeys.RemoveAsync(await MeAsync(), row.Id);
+
+    private async Task<Model.AppUser> MeAsync()
+        => await users.FindAsync(me.UserId) ?? throw new PlatformException(T("Only a signed-in user has settings."));
 }

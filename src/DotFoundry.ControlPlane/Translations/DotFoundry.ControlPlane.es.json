@@ -77,5 +77,9 @@
   "Developer Token": "Token de desarrollo",
   "Last used": "Último uso",
   "Starts with": "Empieza por",
-  "Token Hash": "Hash del token"
+  "Token Hash": "Hash del token",
+  "Extension Telemetry": "Telemetría de extensiones",
+  "Publisher Endpoint": "Endpoint del publicador",
+  "Send to Publisher": "Enviar al publicador",
+  "Hash Key": "Clave de los hashes"
 }

@@ -27,6 +27,9 @@ public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> co
 - The UI shows a Blazor Blueprint dialog: two buttons *Yes* / *No* with focus on the default answer, or
   an option group with *OK* and *Cancel*. Escape or closing means "No" in a confirmation and cancel in a menu.
 - `[PageAction(Confirm = "...")]` stays the same: the question before running, with no code.
+- To tell the user something without asking or stopping, `Notify(notice)` shows a bar at the top of the page with buttons,
+  and `Recall(id)` removes it; without a user present it is dropped instead of failing. See
+  [Notifications](sdk/notifications.md).
 
 Rules (all three throw `PlatformException` with the code):
 
@@ -97,8 +100,8 @@ the dialog saves in its own unit of work, so the caller's transaction must not h
 see it or remove it, like a part's link) and `SetDefaultFilter<T>(field, filter)` is visible in the column and can be removed;
 it is not applied if the address already carries filters or the list comes back as it was left. On a card filters are not used.
 
-`PageContext` gives `Data`, `User`, `Now`, `Today`, `CancellationToken` and the questions (`Dialogs`, `ConfirmAsync`,
-`StrMenuAsync`, `LookupAsync`, `LookupManyAsync`, `RunModalAsync`).
+`PageContext` gives `Data`, `User`, `Now`, `Today`, `CancellationToken`, the questions (`Dialogs`, `ConfirmAsync`,
+`StrMenuAsync`, `LookupAsync`, `LookupManyAsync`, `RunModalAsync`) and the page notices (`Notify`, `Recall`).
 
 Triggers apply to lists, list parts and cards. In a FactBox, an API page, a diagram, a calendar, a
 kanban or a Gantt, or with a table other than the page's, they are `DF0200`.
@@ -138,7 +141,7 @@ protected override void Build(CardBuilder<Opportunity> card)
 ## How it works
 
 - `DotFoundry.Runtime/Dialogs`: `DialogPresenter` (scoped) holds the surface the UI hooks up;
-  `MainLayout` hooks up `BlazorDialogSurface`, which opens `Shared/QuestionDialog.razor` with `DialogService` on the
+  `MainLayout` and `AdminCenterLayout` hook up `BlazorDialogSurface`, which opens `Shared/QuestionDialog.razor` with `DialogService` on the
   circuit's thread and cancels anything pending when it closes. Without a surface (an API request, a job) there is no user.
   `RuntimeUserDialogs` applies the rules; `ExtensionExecution.GetService(IUserDialogs)` provides it, and `Dialog` resolves with the
   current execution.

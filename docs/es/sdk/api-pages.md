@@ -108,3 +108,11 @@ y [Recibir avisos de cambios](../api.md#9-recibir-avisos-de-cambios-webhooks). D
   `DotFoundry__Api__Webhooks__AllowPrivateNetworks=true` ([despliegue](../deployment.md#variables-de-entorno)).
 - La página *API subscriptions* (`Ctrl+K`, Administración) lista las suscripciones del entorno con su estado, intentos y
   último error; desde ahí solo se pueden borrar, las crea el cliente.
+
+## Herramientas para agentes
+
+Cada página API es también un conjunto de herramientas del [servidor MCP](../mcp.md) del entorno, sin declarar nada:
+`list`, `get`, `create`, `update` y `delete` en la medida en que la página los permite, y una herramienta por cada acción
+`[ServiceEnabled]`. Los agentes leen las descripciones de las herramientas, que salen del `AboutText` de la página y del
+`[ToolTip]` de los campos: escríbelos para alguien que no conoce la extensión. Una acción que no cambia nada debería
+decir `Permission = "Read"`, para que la herramienta se marque como de solo lectura.

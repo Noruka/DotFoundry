@@ -109,6 +109,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` on a page that is neither a card nor a diagram, or on a setup table; see [Embedded pages](sdk/public-embedded-pages.md#embedded-pages) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](sdk/icons-personalization.md#usage-categories) | — |
 | `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` on a subscriber of a "before" event (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) or of `OnAfterValidate`, where throwing is how a subscriber rejects; see [Isolated subscribers](sdk/events.md#isolated-subscribers) | — |
+| `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` that is not an absolute `https` address or carries a user name, a query or a fragment; `TelemetryHeaders` that are not `name=value` pairs separated by commas, repeat a name, or come without `Telemetry`; see [Telemetry](telemetry.md#for-extension-developers) | — |
 
 ## Ranges
 
@@ -170,13 +171,15 @@ Each development takes the next free range of ten:
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
 | `DF0540`–`DF0549` | Free (kept for per-field validation) |
-| `DF0550`–`DF0559` | Instance email and account recovery (2026-12-20): runtime errors, below; `DF0554`–`DF0559` free |
+| `DF0550`–`DF0559` | Instance email, account recovery, passkeys, API client credentials and sign-in settings (2026-12-20): runtime errors, below; `DF0559` free |
 | `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
-| `DF0570`–`DF0579` | Free (kept for in-app notifications) |
+| `DF0570`–`DF0579` | Notifications (2026-12-20): page notices and user notifications; see below |
 | `DF0580`–`DF0589` | Field help and lookups (2026-12-20): the tooltip analyzer and lookups and modal cards from code; see below |
-| `DF0590`–`DF0599` | Free |
+| `DF0590`–`DF0599` | Breaking changes (2026-12-20): comparing an extension with its previous version; see below; `DF0598`–`DF0599` free |
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
-| `DF0610`– | Free: the next development that needs codes |
+| `DF0610`–`DF0619` | Telemetry (2026-12-20): the publisher endpoint, the extension's own events and the staff's consent; see below; `DF0614`–`DF0619` free |
+| `DF0620`–`DF0629` | MCP server (2026-12-20): tool calls of the environment's MCP server; see below; `DF0624`–`DF0629` free |
+| `DF0630`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -192,7 +195,7 @@ missing. The constants are in `src/DotFoundry.Testing/DotFoundryTestException.cs
 | `DF0303` | `PageUnknown` | The page is not in the model, is not of the requested type (a list opened as a card) or the action did not ask to open that page |
 | `DF0304` | `FieldNotOnPage` | The field is not on the page or is hidden for the row (its `Visible` or its group's) |
 | `DF0305` | `FieldNotEditable` | The field cannot be edited on the page: `ReadOnly`, calculated, variable, auto-increment, key of an already inserted row, or its `Editable` rule on the saved row |
-| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection |
+| `DF0306` | `ActionUnavailable` | The page does not have that action, or it is hidden or disabled for the row or the selection; or a notice has no button with that caption, or the button does not run code |
 | `DF0307` | `ActionDenied` | Whoever acts in the session cannot run the page or the action, or cannot insert or modify the row |
 | `DF0308` | `ActionOptionsMissing` | The action asks for options (its dialog) and the test did not fill them in |
 | `DF0309` | `RecordNotFound` | The row does not exist for the session (another company, filtered) or no row in the list meets the `Select` condition |
@@ -252,7 +255,7 @@ they appear in the console as `error DF0340: …` and the command ends with exit
 | `DF0342` | `InvalidVersion` | The extension version or the `--dotfoundry-version` one is not `major.minor.patch` (with an optional fourth number) |
 | `DF0343` | `OutputNotEmpty` | The target folder already exists and has something in it |
 | `DF0344` | `TemplateFailed` | The template is not next to the tool, `dotnet` could not be run, or `dotnet new` failed (the message carries its output) |
-| `DF0345` | `InvalidSource` | The package source is neither an http(s) address nor an existing folder |
+| `DF0345` | `InvalidSource` | The package source (`new --source`, `check --source`) is neither an http(s) address nor an existing folder |
 | `DF0346` | `MissingName` | Without questions (`--yes` or redirected input) no name was given |
 | `DF0347` | `InvalidArguments` | Unknown command or option, an option without its value, a misspelled `true`/`false`, or a second name |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no extension project found (none or several), the build failed, or the assembly does not exist, is not .NET, or has no `[Extension]` (model errors come out with their own `DF` code) |
@@ -440,12 +443,12 @@ Runtime errors that protect the platform from an extension or a client that gets
 | `DF0391` | `InvalidTwoFactorCode` | The two-step verification code (or the recovery code) is not correct |
 | `DF0392` | `MustChangePassword` | The password was set by an administrator and must be changed before signing in |
 | `DF0393` | `InvalidPublicUrl` | `DotFoundry:PublicUrl` is not an absolute http(s) address: the host does not start |
-| `DF0394` | `ClientRevoked` | An API client's token is no longer valid: the client was deleted or changed (secret regenerated, roles or environments) after it was issued (403) |
+| `DF0394` | `ClientRevoked` | An API client's token is no longer valid: the client was deleted or its roles or environments changed after it was issued (403) |
 
 ## Instance email and account recovery (`DF0550`–`DF0559`)
 
-`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`) and `AccountRecoveryErrors`
-(`src/DotFoundry.Security/Services/AccountRecovery.cs`); see [Instance email](email.md#instance-email) and
+`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`), `AccountRecoveryErrors`
+(`src/DotFoundry.Security/Services/AccountRecovery.cs`), `PasskeyErrors` (`src/DotFoundry.Security/Services/AccountPasskeys.cs`) and `ApiCredentialErrors` (`src/DotFoundry.Security/Services/ApiClientService.cs`); see [Instance email](email.md#instance-email) and
 [Forgotten passwords and welcome links](security.md#forgotten-passwords-and-welcome-links).
 
 | Code | Constant | When |
@@ -454,6 +457,11 @@ Runtime errors that protect the platform from an extension or a client that gets
 | `DF0551` | `InvalidTemplate` | Saving a system email template with an empty subject or body, or with a placeholder the template does not have |
 | `DF0552` | `LinkInvalid` | A password reset or welcome link that was already used, expired, is incomplete or belongs to a blocked user |
 | `DF0553` | `Throttled` | Too many "Forgot your password?" requests for the same address (5 an hour) or from the same IP address (20 an hour): ignored and logged; the screen answers as always |
+| `DF0554` | `PasskeyErrors.Rejected` | A passkey could not be used: the browser request was cancelled, the passkey belongs to another site or account or is not registered, or the account is locked ([Passkeys](security.md#passkeys)) |
+| `DF0555` | `PasskeyErrors.Limit` | Adding an eleventh passkey to an account, a passkey name longer than 100 characters, or using a passkey while passkeys are turned off in *Sign-in Settings* |
+| `DF0556` | `ApiCredentialErrors.Inactive` | An API client used the secret of a credential that was revoked or has expired: the token request gets `invalid_client`, and a token it got earlier gets 403 ([Credentials and rotation](security.md#credentials-and-rotation)) |
+| `DF0557` | `ApiCredentialErrors.Limit` | Adding an eleventh active credential to an API client, or one that lasts longer than the maximum in *Sign-in Settings* (two years by default) |
+| `DF0558` | `SignInSettingsErrors.ProviderMfaMissing` | With an external provider and *Require a Second Factor at the Provider* on, the provider's token has no accepted `amr` value: the sign-in screen says so ([Sign-in settings](security.md#sign-in-settings)) |
 
 ## Instance branding (`DF0400`–`DF0409`)
 
@@ -617,6 +625,18 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0561` | `ActionUnavailable` | An error's button can no longer run: the fix's extension is not installed or was updated since the error, or the page it opens is not installed |
 | `DF0562` | `ActionDidNotFail` | Test kit: `InvokeFailingAsync` ran an action that succeeded |
 
+## Notifications (`DF0570`–`DF0579`)
+
+Runtime codes in `NotificationErrors` (`DotFoundry.Sdk`), thrown as `PlatformException`. See
+[Notifications](sdk/notifications.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0570` | `ActionUnavailable` | A notice's button can no longer run: the handler's extension or the page it opens is not installed |
+| `DF0571` | `UnknownUser` | `INotifications.SendAsync` to a user code that does not exist |
+| `DF0572` | `TooLong` | A user notification whose message is longer than 500 characters or whose detail is longer than 2,000 |
+| `DF0573` | `InvalidPage` | A user notification that opens a page that is not installed, a card without a saved record, or a list with a filter on a field its table does not have |
+
 ## Field help and lookups (`DF0580`–`DF0589`)
 
 `DF0580` comes from the analyzer only (`MetadataErrorCodes.MissingToolTip`); `DF0581`–`DF0584` are in `DialogErrors`
@@ -630,6 +650,46 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0582` | `UnknownLookupField` | A lookup filter names a field the page's table does not have | — |
 | `DF0583` | `UnsavedModalRecord` | `RunModalAsync` with a record that is new or has unsaved changes | — |
 | `DF0584` | `DialogPageDenied` | The user is not allowed to open the page of a lookup or a modal card | — |
+
+## Breaking changes (`DF0590`–`DF0599`)
+
+`CompatibilityErrors` (`src/DotFoundry.Metadata`). `dotnet dotfoundry check` writes them as errors, or as warnings when the
+major version goes up; package validation lists them as `WARN` when it updates an installed version. See
+[Breaking changes between versions](sdk/breaking-changes.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0590` | `DataChange` | A table or stored field of the previous version disappears, changes its type (other than a growing integer), gets shorter, stops accepting no value, becomes required or calculated; the primary key or `DataPerCompany` change; or it goes to `[Obsoleted(Removed)]` without having been `Pending` in the previous version. Always an error |
+| `DF0591` | `EnumValueRemoved` | A value of the extension's own enum disappears without having been `[Obsoleted]`, or changes its ordinal (always an error) |
+| `DF0592` | `EventChanged` | An integration event disappears, or one of its properties disappears or changes its type |
+| `DF0593` | `PageChanged` | A page disappears, or one of its named elements, group fields, columns or actions |
+| `DF0594` | `ApiChanged` | An API page disappears, or one of its properties or actions; a property changes its type or becomes read-only; insert, modify or delete is turned off |
+| `DF0595` | `PublicApiChanged` | A public type or member (protected, if the type can be derived from) disappears or changes its signature |
+| `DF0596` | `VersionTooLow` | There are `DF0591`–`DF0595` changes and the major version does not go up (the minor one before 1.0) |
+| `DF0597` | `BaselineUnavailable` | `check` cannot read the source, download the previous version or compile it with this platform: a warning, or an error with `--baseline` |
+
+## Telemetry (`DF0610`–`DF0619`)
+
+`DF0610` comes from the compiler (catalog above). Runtime codes in `TelemetryErrors` (`src/DotFoundry.Runtime`). See
+[Telemetry](telemetry.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0611` | `InvalidEventId` | `ITelemetry<T>.LogEvent` with an id that is empty, longer than 64 characters, has characters other than letters, digits, `-`, `_` and `.`, or starts with `DFT` (the platform's signals). Thrown as `ArgumentException`: a programming error |
+| `DF0612` | `InvalidDimension` | `LogEvent` with more than 30 dimensions, or a dimension name that does not start with a letter, has characters other than letters, digits, `_` and `.`, is longer than 64 characters or starts with `dotfoundry.` |
+| `DF0613` | `PublisherNotAllowed` | In the server log, once per process and extension: the extension declares a publisher endpoint that platform staff have not allowed in the Admin center, so nothing is sent there |
+
+## MCP server (`DF0620`–`DF0629`)
+
+Runtime codes in `McpErrors` (`src/DotFoundry.Runtime`). See [MCP server](mcp.md). Except `DF0620`, they come back as the
+tool's result (`isError: true`), so that the agent reads them and corrects the call.
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0620` | `UnknownTool` | `tools/call` names a tool the server does not have: a JSON-RPC error (`-32602`), not a tool result |
+| `DF0621` | `InvalidArguments` | An argument that the tool does not take, a missing `id` or `record`, an `id` that is not a uuid, or an argument of the wrong type (a negative `top`, an object that is not one) |
+| `DF0622` | `CompanyRequired` | The environment has several companies (or none) and the call has no `company` |
+| `DF0623` | `UnknownCompany` | `company` is neither the name, the display name nor the id of a company of the environment; the message lists them |
 
 ## Adding a code
 

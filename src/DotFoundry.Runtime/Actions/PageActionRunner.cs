@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using DotFoundry.Data;
@@ -138,13 +139,34 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         // Misusing the runner (options of another action) is a programming error: it propagates as is.
         if (options is not null && (action.Options is null || options.GetType() != action.Options.ClrType))
             throw new ArgumentException($"'{action.Name}' does not receive a {options.GetType().Name}.", nameof(options));
+        var model = session?.Current.Models.Current;
+        using var telemetry = Telemetry.TelemetryContext.Enter(services, model, Telemetry.ExtensionTelemetry.ExtensionOf(model, action.TargetType), $"{page.SourceCaption} · {action.SourceCaption}");
+        var started = Stopwatch.GetTimestamp();
+        var succeeded = false;
         try
         {
-            return await RunCoreAsync(page, action, target, cancellationToken, file, options, fillOptions);
+            var outcome = await RunCoreAsync(page, action, target, cancellationToken, file, options, fillOptions);
+            succeeded = true;
+            return outcome;
         }
         catch (Exception ex) when (ex is not PlatformException and not PartlyCommittedException && UserErrors.Translate(ex, _logger, $"{page.Caption} · {action.Caption}") is { } translated)
         {
             throw translated;
+        }
+        finally
+        {
+            if (telemetry is { Extension: { } extension } && Stopwatch.GetElapsedTime(started) is var elapsed && elapsed >= telemetry.Hub.Options.LongRunningAction)
+                telemetry.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.LongRunningAction,
+                    $"{telemetry.Operation} took {elapsed.TotalSeconds:0.0} s.", DotFoundry.Telemetry.TelemetrySeverity.Warning)
+                {
+                    Extension = extension,
+                    Dimensions = new Dictionary<string, string>
+                    {
+                        ["page"] = page.Name, ["action"] = action.Name, ["operation"] = telemetry.Operation,
+                        ["durationMs"] = ((long)elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        ["succeeded"] = succeeded ? "true" : "false",
+                    },
+                });
         }
     }
 

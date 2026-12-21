@@ -86,6 +86,9 @@ public static class DotFoundryTestServices
         services.AddScoped<ExtensionJobRunner>();
         services.AddScoped<DotFoundry.Runtime.Actions.PageActionRunner>();
         services.AddScoped<DotFoundry.Runtime.Actions.ErrorFixRunner>();
+        services.AddSingleton<DotFoundry.Runtime.Notifications.NotificationSignals>();
+        services.AddScoped<DotFoundry.Runtime.Notifications.NotificationInbox>();
+        services.AddScoped<DotFoundry.Runtime.Notifications.NotificationActionRunner>();
         services.AddScoped<DotFoundry.Runtime.Pages.PageRecordsRunner>();
         // User dialogs and page triggers: no UI surface until the test provides answers (TestSession.Answer).
         services.AddScoped<DotFoundry.Runtime.Dialogs.DialogPresenter>();
@@ -95,6 +98,7 @@ public static class DotFoundryTestServices
         services.AddScoped<DotFoundry.Runtime.Pages.WorksheetService>();
         services.AddScoped<DotFoundry.Runtime.Extensibility.ComputedFieldsRunner>();
         services.AddScoped<DotFoundry.Runtime.Api.ApiService>();
+        services.AddScoped<DotFoundry.Runtime.Mcp.McpService>();
         services.AddScoped<DotFoundry.Runtime.Planning.PlanningService>();
         // Excel in lists: without an engine (AddDotFoundryReporting adds it), lists do not offer it.
         services.AddSingleton(new DotFoundry.Runtime.Excel.ExcelLimits());
@@ -117,6 +121,15 @@ public static class DotFoundryTestServices
         services.AddSingleton<DotFoundry.Runtime.Storage.FileMigrationRunner>();
         services.AddSingleton<DotFoundry.Runtime.Storage.FileMigrations>();
         services.AddSingleton<DotFoundry.Runtime.Http.PrivateNetworkRules>();
+        // Telemetry: every event is recorded for the test; publishers receive nothing unless the test registers a sink first.
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, new DotFoundry.Runtime.Telemetry.TelemetryOptions());
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<DotFoundry.Runtime.Telemetry.ITelemetryPublisherSink>(services, DotFoundry.Runtime.Telemetry.NullTelemetryPublisher.Instance);
+        services.AddSingleton<DotFoundry.Runtime.Telemetry.ExtensionTelemetrySettings>();
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, new TestTelemetry());
+        services.AddSingleton<DotFoundry.Runtime.Telemetry.TelemetryRecorder>(provider => provider.GetRequiredService<TestTelemetry>().Recorder);
+        services.AddSingleton<DotFoundry.Runtime.Telemetry.ExtensionTelemetry>();
+        services.AddTableSource<DotFoundry.Runtime.Platform.PlatformExtensionTelemetry, DotFoundry.Runtime.Platform.PlatformExtensionTelemetrySource>();
+        services.AddTableSource<DotFoundry.Runtime.Platform.PlatformSentTelemetryEvent, DotFoundry.Runtime.Platform.PlatformSentTelemetryEventSource>();
         services.AddScoped(provider => DotFoundry.Runtime.Storage.EnvironmentFileStores.For(provider.GetRequiredService<DotFoundry.Runtime.Storage.FileStores>(),
             provider.GetRequiredService<EnvironmentAccessor>().Current));
         services.AddScoped(provider => new DotFoundry.Runtime.Storage.FileStorage(provider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(),

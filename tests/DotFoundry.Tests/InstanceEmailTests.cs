@@ -97,9 +97,10 @@ public class SystemEmailRendererTests
 }
 
 /// <summary>The instance email in the control plane and the password links that use it.</summary>
+[Collection(SignInSettingsCollection.Name)]
 public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
-    private sealed record Setup(ServiceProvider Provider, FakeTimeProvider Clock, FakeSmtpServer Smtp) : IAsyncDisposable
+    internal sealed record Setup(ServiceProvider Provider, FakeTimeProvider Clock, FakeSmtpServer Smtp) : IAsyncDisposable
     {
         public SystemEmailService Emails => Provider.GetRequiredService<SystemEmailService>();
 
@@ -112,7 +113,10 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         }
     }
 
-    private async Task<Setup> StartAsync()
+    private Task<Setup> StartAsync() => StartAsync(pg);
+
+    /// <summary>The platform with the instance email, local accounts, recovery and passkeys, on a clean instance email.</summary>
+    internal static async Task<Setup> StartAsync(PostgresFixture pg, Action<IServiceCollection>? more = null)
     {
         var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
         var provider = PlatformServices.Build(pg, clock, services =>
@@ -126,15 +130,25 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
                 .AddRoles<AppRole>().AddEntityFrameworkStores<SecurityDbContext>()
                 .AddDefaultTokenProviders()
                 .AddTokenProvider<WelcomeTokenProvider>(WelcomeTokenProvider.ProviderName);
-            services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = AccountRecovery.ResetLifetime);
+            services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = AccountRecovery.MaxResetLifetime);
+            services.AddSingleton<SignInSettingsService>();
             services.AddSingleton(new PlatformIdentityOptions());
             services.AddSingleton<RecoveryThrottle>();
             services.AddScoped<AccountSecurity>();
             services.AddScoped<AccountRecovery>();
+            services.AddSingleton(AccountPasskeys.Template());
+            services.Configure<IdentityPasskeyOptions>(AccountPasskeys.Configure);
+            services.AddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
+            services.AddScoped<AccountPasskeys>();
+            more?.Invoke(services);
         });
         await PlatformServices.StartAsync(provider);
         using (var scope = provider.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database.MigrateAsync();
+        {
+            var security = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
+            await security.Database.MigrateAsync();
+            await security.SignInSettings.ExecuteDeleteAsync();
+        }
         var setup = new Setup(provider, clock, new FakeSmtpServer());
         await using var context = await ControlAsync(setup);
         await context.Set<EmailOutboxEntry>().Where(e => e.AccountCode == SystemEmailService.AccountCode).ExecuteDeleteAsync();
@@ -143,16 +157,16 @@ public class InstanceEmailTests(PostgresFixture pg) : IClassFixture<PostgresFixt
         return setup;
     }
 
-    private static async Task<PlatformDbContext> ControlAsync(Setup setup)
+    internal static async Task<PlatformDbContext> ControlAsync(Setup setup)
     {
         var registry = setup.Provider.GetRequiredService<DotFoundry.Runtime.Environments.EnvironmentRegistry>();
         var scope = registry.ControlPlane.CreateScope(setup.Provider.GetRequiredService<IServiceScopeFactory>());
         return await scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>().CreateDbContextAsync();
     }
 
-    private static void Ok(IdentityResult result) => Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
+    internal static void Ok(IdentityResult result) => Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
 
-    private static Task ConfigureAsync(Setup setup) => setup.Emails.SaveSettingsAsync((account, _) =>
+    internal static Task ConfigureAsync(Setup setup) => setup.Emails.SaveSettingsAsync((account, _) =>
     {
         account.Enabled = true;
         account.Connector = EmailConnector.Smtp;

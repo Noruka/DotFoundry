@@ -12,7 +12,7 @@ export async function signIn(page, base, user = admin) {
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
     await page.waitForTimeout(400);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const account = page.getByRole('button', { name: 'Account' });
     const rejected = page.getByText('The email or the password is not right.');
     // A password set by an administrator must be changed on sign-in: set another one and remember it for the user.

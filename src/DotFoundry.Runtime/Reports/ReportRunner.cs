@@ -77,9 +77,37 @@ public sealed class ReportRunner(
     {
         Require(report);
         var renderer = Renderer(format);
-        var data = await ReadAsync(report, request, cancellationToken);
-        var content = renderer.Render(data);
-        return new ReportOutput(ReportValues.FileName(report, data.Now, renderer.Extension), renderer.ContentType, content, data.RowCount);
+        var model = models.Current;
+        using var telemetry = Telemetry.TelemetryContext.Enter(services, model, Telemetry.ExtensionTelemetry.ExtensionOf(model, report.ClrType), report.SourceCaption);
+        var started = time.GetTimestamp();
+        var rows = -1;
+        try
+        {
+            var data = await ReadAsync(report, request, cancellationToken);
+            var content = renderer.Render(data);
+            rows = data.RowCount;
+            return new ReportOutput(ReportValues.FileName(report, data.Now, renderer.Extension), renderer.ContentType, content, data.RowCount);
+        }
+        finally
+        {
+            if (telemetry is { Extension: { } extension })
+            {
+                var elapsed = time.GetElapsedTime(started);
+                var dimensions = new Dictionary<string, string>
+                {
+                    ["report"] = report.Name, ["format"] = format.ToString(), ["succeeded"] = rows >= 0 ? "true" : "false",
+                    ["durationMs"] = ((long)elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                };
+                if (rows >= 0) dimensions["rows"] = rows.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                telemetry.Hub.Emit(new Telemetry.TelemetryEvent(Telemetry.TelemetrySignals.ReportGenerated,
+                    rows >= 0 ? $"{report.SourceCaption} was generated ({format}, {rows} rows) in {elapsed.TotalSeconds:0.0} s." : $"{report.SourceCaption} failed after {elapsed.TotalSeconds:0.0} s.",
+                    rows >= 0 ? DotFoundry.Telemetry.TelemetrySeverity.Information : DotFoundry.Telemetry.TelemetrySeverity.Warning)
+                {
+                    Extension = extension,
+                    Dimensions = dimensions,
+                });
+            }
+        }
     }
 
     /// <summary>Reads the dataset without rendering it: what the engines receive, and what tests inspect.</summary>

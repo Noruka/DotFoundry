@@ -281,6 +281,12 @@ public sealed record ExtensionMetadata(string Id, string Name, string Schema, Ve
 {
     /// <summary>The extension's own icons (<c>Icons/*.svg</c>), sanitized, by file name.</summary>
     public IReadOnlyDictionary<string, ExtensionIcon> Icons { get; init; } = new Dictionary<string, ExtensionIcon>();
+
+    /// <summary>The publisher's telemetry endpoint (<c>ExtensionAttribute.Telemetry</c>), or null if it declares none.</summary>
+    public Uri? Telemetry { get; init; }
+
+    /// <summary>The headers for <see cref="Telemetry"/> (<c>ExtensionAttribute.TelemetryHeaders</c>), by name.</summary>
+    public IReadOnlyDictionary<string, string> TelemetryHeaders { get; init; } = new Dictionary<string, string>();
 }
 
 public sealed class TableMetadata

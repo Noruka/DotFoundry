@@ -133,6 +133,70 @@ public class ClientRole
 }
 
 /// <summary>
+/// One secret of an M2M client. A client has several so a secret can be rotated without downtime: create a new one,
+/// deploy it, revoke the old one. Only the hash is stored, with the same algorithm OpenIddict uses for its own secret.
+/// </summary>
+public class ApiClientCredential
+{
+    public Guid Id { get; set; }
+
+    /// <summary>Application id in OpenIddict.</summary>
+    public Guid ApplicationId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+    public string SecretHash { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Email of whoever created it; null for the credential migrated from the client's original secret.</summary>
+    public string? CreatedBy { get; set; }
+
+    /// <summary>Null: it does not expire (only the credential migrated from the original secret).</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+
+    public DateTimeOffset? LastUsedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public string? RevokedBy { get; set; }
+
+    /// <summary>When the expiry notice was sent, so it is sent once.</summary>
+    public DateTimeOffset? ExpiryNoticeSentAt { get; set; }
+
+    public bool IsActive(DateTimeOffset now) => RevokedAt is null && (ExpiresAt is not { } expires || expires > now);
+}
+
+/// <summary>
+/// The instance's sign-in options, set by platform staff in the Admin center (<c>SignInSettingsCard</c>). A single row
+/// (<see cref="SingleId"/>); without it, the defaults below apply.
+/// </summary>
+public class SignInSettings
+{
+    public const int SingleId = 1;
+    public const string DefaultAcceptedAmr = "mfa, otp, hwk, swk, fido";
+
+    public int Id { get; set; } = SingleId;
+
+    /// <summary>"Forgot your password?" on the sign-in screen (needs the instance email).</summary>
+    public bool AllowPasswordReset { get; set; } = true;
+
+    public int ResetLinkMinutes { get; set; } = 30;
+    public int WelcomeLinkHours { get; set; } = 24;
+    public bool AllowPasskeys { get; set; } = true;
+
+    /// <summary>Platform staff without two-step verification set it up on the sign-in screen before going on.</summary>
+    public bool RequireStaffTwoFactor { get; set; }
+
+    /// <summary>With an external provider: sign-in is refused unless its token says a second factor was used.</summary>
+    public bool RequireProviderMfa { get; set; }
+
+    /// <summary>The <c>amr</c> values that count as a second factor, comma-separated.</summary>
+    public string AcceptedAmr { get; set; } = DefaultAcceptedAmr;
+
+    public int MaxCredentialDays { get; set; } = 730;
+
+    public IReadOnlyList<string> AcceptedAmrValues
+        => [.. AcceptedAmr.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
+}
+
+/// <summary>
 /// A role assigned to a user in an organization or in one of its environments. Platform roles (Administrator,
 /// Technician) stay in Identity's <c>user_role</c> table and apply everywhere; these only apply where they are
 /// assigned, so an owner grants permissions to their people without granting them in other organizations.
@@ -172,8 +236,14 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
     public DbSet<PermissionSetEntry> PermissionSetEntries => Set<PermissionSetEntry>();
     public DbSet<RolePermissionSet> RolePermissionSets => Set<RolePermissionSet>();
     public DbSet<ClientRole> ClientRoles => Set<ClientRole>();
+    public DbSet<ApiClientCredential> ApiClientCredentials => Set<ApiClientCredential>();
+    public DbSet<SignInSettings> SignInSettings => Set<SignInSettings>();
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
     public DbSet<OwnerDefaultGrant> OwnerDefaultGrants => Set<OwnerDefaultGrant>();
+
+    // Version 3 adds passkeys. Fixed here rather than read from IdentityOptions so the design-time factory, which has no
+    // application services, builds the same model as the running host.
+    protected override Version SchemaVersion => IdentitySchemaVersions.Version3;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -201,6 +271,14 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("user_login");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("user_token");
         builder.Entity<IdentityRoleClaim<Guid>>().ToTable("role_claim");
+        builder.Entity<IdentityUserPasskey<Guid>>(passkey =>
+        {
+            passkey.ToTable("user_passkey");
+            passkey.HasKey(p => p.CredentialId);
+            passkey.Property(p => p.CredentialId).HasMaxLength(1024);
+            passkey.OwnsOne(p => p.Data).ToJson();
+            passkey.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).IsRequired();
+        });
 
         builder.Entity<PermissionSet>(set =>
         {
@@ -247,6 +325,24 @@ public class SecurityDbContext(DbContextOptions<SecurityDbContext> options) : Id
             link.ToTable("client_role");
             link.HasKey(l => new { l.ApplicationId, l.RoleId });
             link.HasOne(l => l.Role).WithMany().HasForeignKey(l => l.RoleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<SignInSettings>(settings =>
+        {
+            settings.ToTable("sign_in_settings");
+            settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Property(s => s.AcceptedAmr).HasMaxLength(200);
+            settings.Ignore(s => s.AcceptedAmrValues);
+        });
+        builder.Entity<ApiClientCredential>(credential =>
+        {
+            credential.ToTable("api_client_credential");
+            credential.Property(c => c.Name).HasMaxLength(100);
+            credential.Property(c => c.SecretHash).HasMaxLength(400);
+            credential.Property(c => c.CreatedBy).HasMaxLength(256);
+            credential.Property(c => c.RevokedBy).HasMaxLength(256);
+            credential.HasIndex(c => c.ApplicationId);
+            credential.HasOne<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication<Guid>>().WithMany()
+                .HasForeignKey(c => c.ApplicationId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

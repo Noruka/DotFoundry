@@ -32,7 +32,10 @@ por válido, se instala solo.
    El informe también dice qué versión sustituye y si sus dependencias están (ver
    [Dependencias y versiones](create-extension.md#dependencias-y-versiones)) y qué cambiará en la base al instalar: las tablas, columnas,
    índices y claves que se crearán, avisos de lo que se borra por estar `[Obsoleted(Removed)]` y, como error, un cambio
-   destructivo (ver [Plan de esquema](../data.md#plan-de-esquema)). Nada se aplica hasta pulsar **Install**.
+   destructivo (ver [Plan de esquema](../data.md#plan-de-esquema)). En una actualización, una extensión instalada que
+   depende de ella y se rompería sale nombrada en el error, y lo que la actualización quita o cambia que puedan usar otras
+   extensiones o clientes de la API aparece como avisos (ver [Cambios incompatibles entre versiones](breaking-changes.md#al-actualizar-una-versión-instalada)).
+   Nada se aplica hasta pulsar **Install**.
 3. **Install**: se carga en su propio `AssemblyLoadContext` (compartiendo `DotFoundry.Sdk` con el host), se recompila
    el `MetadataModel`, se crean sus esquemas y tablas (solo añadidos; un cambio destructivo lo deja en *Failed* con el
    motivo) y las páginas aparecen en `Ctrl+K` sin reiniciar; quien tiene una página abierta ve un aviso con «Reload» para

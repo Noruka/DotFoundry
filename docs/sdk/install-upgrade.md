@@ -32,7 +32,10 @@ valid, is installed automatically.
    The report also says which version it replaces and whether its dependencies are present (see
    [Dependencies and versions](create-extension.md#dependencies-and-versions)) and what will change in the database on install: the tables, columns,
    indexes and keys that will be created, warnings about what is dropped because it is `[Obsoleted(Removed)]` and, as an error, a
-   destructive change (see [Schema plan](../data.md#schema-plan)). Nothing is applied until **Install** is clicked.
+   destructive change (see [Schema plan](../data.md#schema-plan)). For an update, an installed extension that depends on
+   it and would break is named in the error, and what the update removes or changes that other extensions or API clients
+   may use appears as warnings (see [Breaking changes between versions](breaking-changes.md#when-an-installed-version-is-updated)).
+   Nothing is applied until **Install** is clicked.
 3. **Install**: it is loaded in its own `AssemblyLoadContext` (sharing `DotFoundry.Sdk` with the host), the
    `MetadataModel` is recompiled, its schemas and tables are created (additions only; a destructive change leaves it *Failed* with the
    reason) and the pages appear in `Ctrl+K` without restarting; anyone with a page open sees a notice with "Reload" to

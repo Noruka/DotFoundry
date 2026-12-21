@@ -91,7 +91,8 @@ public static class SecurityServiceCollectionExtensions
             .AddDefaultTokenProviders()
             .AddTokenProvider<WelcomeTokenProvider>(WelcomeTokenProvider.ProviderName);
         // Password reset links: short-lived; the welcome link of a new user has its own provider with a longer life.
-        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = AccountRecovery.ResetLifetime);
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = AccountRecovery.MaxResetLifetime);
+        services.AddSingleton<SignInSettingsService>();
         services.ConfigureApplicationCookie(cookie =>
         {
             // Without a web session, sign in through OpenID Connect against our own server (which, without its own
@@ -274,6 +275,7 @@ public static class SecurityServiceCollectionExtensions
                 .RequireClaim(DotFoundry.Runtime.Extensions.Development.DeveloperTokens.TokenClaim)
                 .RequireRole(SecurityDefaults.AdministratorRole));
         services.AddSingleton<ActiveApiClients>();
+        services.AddScoped<ApiClientCredentialMatch>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ActiveApiClientHandler>();
         services.AddCascadingAuthenticationState();
         // An open circuit is revalidated against the database every minute.
@@ -312,6 +314,12 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<AccountRecovery>();
         foreach (var template in AccountEmails.Templates())
             services.AddSingleton(template);
+        services.Configure<IdentityPasskeyOptions>(AccountPasskeys.Configure);
+        services.TryAddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
+        services.AddScoped<AccountPasskeys>();
+        services.AddSingleton(AccountPasskeys.Template());
+        services.AddSingleton(ApiCredentialExpiryNotices.Template());
+        services.AddTransient<ApiCredentialExpiryNotices>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<PermissionSetService>();
         services.AddScoped<RoleService>();
@@ -326,6 +334,7 @@ public static class SecurityServiceCollectionExtensions
             platform.SystemExtensions.Add(typeof(Platform.SecurityExtension).Assembly);
         services.AddScoped<Platform.SecurityHere>();
         services.AddTableSource<Platform.PlatformUser, Platform.PlatformUserSource>();
+        services.AddTableSource<Platform.PlatformSignInSettings, Platform.PlatformSignInSettingsSource>();
         services.AddTableSource<Platform.OrganizationMember, Platform.OrganizationMemberSource>();
         services.AddTableSource<Platform.CenterUser, Platform.CenterUserSource>();
         services.AddTableSource<Platform.CenterUserRole, Platform.CenterUserRoleSource>();
@@ -337,9 +346,11 @@ public static class SecurityServiceCollectionExtensions
         services.AddTableSource<Platform.PlatformObject, Platform.PlatformObjectSource>();
         services.AddTableSource<Platform.PlatformApiClient, Platform.PlatformApiClientSource>();
         services.AddTableSource<Platform.PlatformApiClientRole, Platform.PlatformApiClientRoleSource>();
+        services.AddTableSource<Platform.PlatformApiClientCredential, Platform.PlatformApiClientCredentialSource>();
         services.AddTableSource<Platform.PlatformLanguage, Platform.PlatformLanguageSource>();
         services.AddTableSource<Platform.PlatformRegion, Platform.PlatformRegionSource>();
         services.AddTableSource<Platform.UserSettings, Platform.UserSettingsSource>();
+        services.AddTableSource<Platform.MyPasskey, Platform.MyPasskeySource>();
         // First of all hosted services: environment startup syncs the extensions' permission sets, and on a new
         // database the security schema must already exist.
         services.Insert(0, ServiceDescriptor.Singleton<IHostedService, SecurityBootstrap>());

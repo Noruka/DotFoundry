@@ -325,6 +325,14 @@ around each action. Questions (`IUserDialogs`) come from `ExtensionExecution.Get
 over the scope's `DialogPresenter`, with `PlatformDbContext.WroteInTransaction` (from `WriteTrackingInterceptor`) so as
 not to ask after writing. Details in [dialogs-triggers.md](dialogs-triggers.md).
 
+Page notices (`IUserDialogs.Notify`/`Recall`) are events of the same `DialogPresenter` (`Notified`, `Recalled`), independent
+of the dialog surface: the UI's `NotificationBar` and the test kit listen to them, and in a scope without a listener (the
+API, a job) they go nowhere. A notice button that runs code goes through `NotificationActionRunner`, which works like
+`ErrorFixRunner`: a new `UnitOfWorkScope` and `ExtensionExecution`, the handler created through dependency injection.
+`INotifications` (`NotificationService`) adds a `user_notification` row to the caller's context and, through
+`PlatformDbContext.OnCommitted`, tells `NotificationSignals` (a singleton keyed by environment and user) once the transaction
+commits; the bell of each open tab listens there. See [Notifications](sdk/notifications.md).
+
 ## Extensibility between extensions
 
 In `DotFoundry.Runtime/Extensibility`:
@@ -370,7 +378,9 @@ In `DotFoundry.Runtime/Extensions`, a catalog per environment:
    schema plan). It compiles the package in a separate `ExtensionLoadContext`; if it is a new version of an extension that
    installed packages depend on, it reloads them in their own contexts against it, to check that they still
    compile. It checks the versions (`CheckVersions`, see [Dependencies and versions](sdk/create-extension.md#dependencies-and-versions)),
-   compiles the metadata and asks `EnvironmentRuntime.PlanSchemaAsync` for the schema plan that would be applied
+   compiles the metadata (an error that comes from an installed dependent names it), compares it with the installed
+   version (`ModelCompatibility`, as warnings; see [Breaking changes between versions](sdk/breaking-changes.md#when-an-installed-version-is-updated))
+   and asks `EnvironmentRuntime.PlanSchemaAsync` for the schema plan that would be applied
    (`SchemaSynchronizer.PlanAsync`, without executing anything; see [data.md](data.md#schema-synchronization)). It unloads
    everything and leaves the report (status `Valid` or `Invalid`; statuses go from `Uploaded` and `Validating` to `Installed`,
    `Failed` or `Uninstalled`).
@@ -430,6 +440,13 @@ Jobs receive the environment as a parameter and open their scope with `Environme
 system user, except reports and jobs enqueued by an extension (as whoever enqueued them; see
 [Services and background jobs](sdk/services-jobs.md)), which set their identity with `IUserImpersonation` (`ScopeIdentity`, which `PrincipalCurrentUser`
 checks before the cookie or the token). The dashboard is `/jobs` (only `Administrator`, read-only outside development).
+
+## Telemetry
+
+The action, job, subscriber, page trigger and report runners open a `TelemetryContext` with the extension whose code
+runs; `ExtensionTelemetry` sends the platform's `DFT` signals and the extensions' own events (`ITelemetry<T>`) to the
+instance's log and, where staff allow it, to the extension's publisher. Every database context also gets
+`LongRunningQueryInterceptor`. See [Telemetry](telemetry.md#how-it-works).
 
 ## Replaceable services
 

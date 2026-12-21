@@ -108,6 +108,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0326` | `InvalidEmbeddedPage` | `PageAccess.Embedded` en una página que no es ficha ni diagrama, o sobre una tabla de configuración; ver [Páginas incrustadas](sdk/public-embedded-pages.md#páginas-incrustadas) | — |
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` o `[Report<X>(nombre)]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso) | — |
 | `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` en un suscriptor de un evento "antes" (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) o de `OnAfterValidate`, donde lanzar una excepción es la forma de rechazar de un suscriptor; ver [Suscriptores aislados](sdk/events.md#suscriptores-aislados) | — |
+| `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` que no es una dirección `https` absoluta o lleva un usuario, una consulta o un fragmento; `TelemetryHeaders` que no son pares `nombre=valor` separados por comas, repiten un nombre o vienen sin `Telemetry`; ver [Telemetría](telemetry.md#para-desarrolladores-de-extensiones) | — |
 
 ## Tramos
 
@@ -169,13 +170,15 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0520`–`DF0529` | Publicación de desarrollo (2026-12-19): errores de la instancia y de la herramienta, abajo; `DF0525`–`DF0529` libres |
 | `DF0530`–`DF0539` | Resiliencia transaccional (2026-12-19): fallos transitorios de la base de datos, reintentos de jobs y peticiones idempotentes de la API; errores de ejecución, abajo; `DF0535`–`DF0539` libres |
 | `DF0540`–`DF0549` | Libre (reservado para la validación por campo) |
-| `DF0550`–`DF0559` | Correo de la instancia y recuperación de la cuenta (2026-12-20): errores de ejecución, abajo; `DF0554`–`DF0559` libres |
+| `DF0550`–`DF0559` | Correo de la instancia, recuperación de la cuenta, llaves de acceso, credenciales de clientes API y ajustes de inicio de sesión (2026-12-20): errores de ejecución, abajo; `DF0559` libre |
 | `DF0560`–`DF0569` | Errores recogidos (2026-12-20): errores con registro, campo y acciones, recogidos y arreglados; ver abajo |
-| `DF0570`–`DF0579` | Libre (reservado para las notificaciones dentro de la aplicación) |
+| `DF0570`–`DF0579` | Notificaciones (2026-12-20): avisos de página y notificaciones de usuario; ver abajo |
 | `DF0580`–`DF0589` | Ayuda de campos y búsquedas (2026-12-20): el analizador de ayuda emergente y las búsquedas y fichas modales desde código; ver abajo |
-| `DF0590`–`DF0599` | Libre |
+| `DF0590`–`DF0599` | Cambios incompatibles (2026-12-20): comparar una extensión con su versión anterior; ver abajo; `DF0598`–`DF0599` libres |
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
-| `DF0610`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0610`–`DF0619` | Telemetría (2026-12-20): el destino del publicador, los eventos propios de la extensión y el permiso del personal; ver abajo; `DF0614`–`DF0619` libres |
+| `DF0620`–`DF0629` | Servidor MCP (2026-12-20): llamadas a herramientas del servidor MCP del entorno; ver abajo; `DF0624`–`DF0629` libres |
+| `DF0630`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -191,7 +194,7 @@ falta. Las constantes están en `src/DotFoundry.Testing/DotFoundryTestException.
 | `DF0303` | `PageUnknown` | La página no está en el modelo, no es del tipo que se pide (una lista abierta como ficha) o la acción no pidió abrir esa página |
 | `DF0304` | `FieldNotOnPage` | El campo no está en la página o está oculto para la fila (su `Visible` o el de su grupo) |
 | `DF0305` | `FieldNotEditable` | El campo no se puede editar en la página: `ReadOnly`, calculado, variable, autoincremental, clave de una fila ya insertada o su regla `Editable` sobre la fila guardada |
-| `DF0306` | `ActionUnavailable` | La página no tiene esa acción, o está oculta o deshabilitada para la fila o la selección |
+| `DF0306` | `ActionUnavailable` | La página no tiene esa acción, o está oculta o deshabilitada para la fila o la selección; o un aviso no tiene un botón con ese texto, o el botón no ejecuta código |
 | `DF0307` | `ActionDenied` | Quien actúa en la sesión no puede ejecutar la página o la acción, o no puede insertar o modificar la fila |
 | `DF0308` | `ActionOptionsMissing` | La acción pide opciones (su diálogo) y la prueba no las rellenó |
 | `DF0309` | `RecordNotFound` | La fila no existe para la sesión (otra empresa, filtrada) o ninguna fila de la lista cumple la condición de `Select` |
@@ -251,7 +254,7 @@ salen en la consola como `error DF0340: …` y la orden termina con código 1 (2
 | `DF0342` | `InvalidVersion` | La versión de la extensión o la de `--dotfoundry-version` no es `mayor.menor.revisión` (con un cuarto número opcional) |
 | `DF0343` | `OutputNotEmpty` | La carpeta de destino ya existe y tiene algo dentro |
 | `DF0344` | `TemplateFailed` | La plantilla no está junto a la herramienta, no se pudo ejecutar `dotnet` o `dotnet new` falló (el mensaje lleva su salida) |
-| `DF0345` | `InvalidSource` | El origen de paquetes no es una dirección http(s) ni una carpeta que exista |
+| `DF0345` | `InvalidSource` | El origen de paquetes (`new --source`, `check --source`) no es una dirección http(s) ni una carpeta que exista |
 | `DF0346` | `MissingName` | Sin preguntas (`--yes` o la entrada redirigida) no se dio el nombre |
 | `DF0347` | `InvalidArguments` | Orden u opción desconocida, opción sin su valor, un `true`/`false` mal escrito o un segundo nombre |
 | `DF0348` | `CheckFailed` | `dotnet dotfoundry check`: no encuentra el proyecto de la extensión (ninguno o varios), la compilación falla, o el ensamblado no existe, no es de .NET o no tiene `[Extension]` (los errores del modelo salen con su propio código `DF`) |
@@ -439,12 +442,12 @@ Errores en tiempo de ejecución que protegen a la plataforma de una extensión o
 | `DF0391` | `InvalidTwoFactorCode` | El código de la verificación en dos pasos (o el de recuperación) no es correcto |
 | `DF0392` | `MustChangePassword` | La contraseña la puso un administrador y hay que cambiarla antes de entrar |
 | `DF0393` | `InvalidPublicUrl` | `DotFoundry:PublicUrl` no es una dirección absoluta http(s): el host no arranca |
-| `DF0394` | `ClientRevoked` | El token de un cliente de la API ya no vale: el cliente se borró o cambió (secreto regenerado, roles o entornos) después de emitirlo (403) |
+| `DF0394` | `ClientRevoked` | El token de un cliente de la API ya no vale: el cliente se borró o cambiaron sus roles o entornos después de emitirlo (403) |
 
 ## Correo de la instancia y recuperación de la cuenta (`DF0550`–`DF0559`)
 
-`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`) y `AccountRecoveryErrors`
-(`src/DotFoundry.Security/Services/AccountRecovery.cs`); ver [Correo de la instancia](email.md#correo-de-la-instancia) y
+`SystemEmailErrors` (`src/DotFoundry.Runtime/Email/SystemEmailService.cs`), `AccountRecoveryErrors`
+(`src/DotFoundry.Security/Services/AccountRecovery.cs`), `PasskeyErrors` (`src/DotFoundry.Security/Services/AccountPasskeys.cs`) y `ApiCredentialErrors` (`src/DotFoundry.Security/Services/ApiClientService.cs`); ver [Correo de la instancia](email.md#correo-de-la-instancia) y
 [Contraseñas olvidadas y enlaces de bienvenida](security.md#contraseñas-olvidadas-y-enlaces-de-bienvenida).
 
 | Código | Constante | Cuándo |
@@ -453,6 +456,11 @@ Errores en tiempo de ejecución que protegen a la plataforma de una extensión o
 | `DF0551` | `InvalidTemplate` | Guardar una plantilla de correo de sistema con el asunto o el cuerpo vacíos, o con un marcador que la plantilla no tiene |
 | `DF0552` | `LinkInvalid` | Un enlace para restablecer la contraseña o de bienvenida que ya se usó, caducó, está incompleto o es de un usuario bloqueado |
 | `DF0553` | `Throttled` | Demasiadas peticiones de «¿Has olvidado tu contraseña?» para la misma dirección (5 por hora) o desde la misma dirección IP (20 por hora): se ignoran y quedan en el registro; la pantalla responde como siempre |
+| `DF0554` | `PasskeyErrors.Rejected` | No se pudo usar una llave de acceso: la petición del navegador se canceló, la llave es de otro sitio o de otra cuenta o no está registrada, o la cuenta está bloqueada ([Llaves de acceso](security.md#llaves-de-acceso-passkeys)) |
+| `DF0555` | `PasskeyErrors.Limit` | Añadir una undécima llave de acceso a una cuenta, un nombre de llave de más de 100 caracteres, o usar una llave de acceso con las llaves desactivadas en *Sign-in Settings* |
+| `DF0556` | `ApiCredentialErrors.Inactive` | Un cliente API usó el secreto de una credencial revocada o caducada: la petición de token recibe `invalid_client`, y un token que obtuvo antes recibe 403 ([Credenciales y rotación](security.md#credenciales-y-rotación)) |
+| `DF0557` | `ApiCredentialErrors.Limit` | Añadir una undécima credencial activa a un cliente API, o una que dure más que el máximo de *Sign-in Settings* (dos años por defecto) |
+| `DF0558` | `SignInSettingsErrors.ProviderMfaMissing` | Con un proveedor externo y *Require a Second Factor at the Provider* activado, el token del proveedor no trae ningún valor `amr` aceptado: la pantalla de inicio de sesión lo dice ([Ajustes de inicio de sesión](security.md#ajustes-de-inicio-de-sesión)) |
 
 ## Marca de la instancia (`DF0400`–`DF0409`)
 
@@ -616,6 +624,18 @@ Ver [Errores y trabajo protegido](sdk/protected-work-errors.md).
 | `DF0561` | `ActionUnavailable` | El botón de un error ya no se puede ejecutar: la extensión del arreglo no está instalada o se actualizó desde el error, o la página que abre no está instalada |
 | `DF0562` | `ActionDidNotFail` | Kit de pruebas: `InvokeFailingAsync` ejecutó una acción que funcionó |
 
+## Notificaciones (`DF0570`–`DF0579`)
+
+Códigos en tiempo de ejecución en `NotificationErrors` (`DotFoundry.Sdk`), lanzados como `PlatformException`. Ver
+[Notificaciones](sdk/notifications.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0570` | `ActionUnavailable` | El botón de un aviso ya no se puede ejecutar: la extensión del manejador o la página que abre no está instalada |
+| `DF0571` | `UnknownUser` | `INotifications.SendAsync` a un código de usuario que no existe |
+| `DF0572` | `TooLong` | Una notificación de usuario con un mensaje de más de 500 caracteres o un detalle de más de 2.000 |
+| `DF0573` | `InvalidPage` | Una notificación de usuario que abre una página que no está instalada, una ficha sin un registro guardado o una lista con un filtro sobre un campo que su tabla no tiene |
+
 ## Ayuda de campos y búsquedas (`DF0580`–`DF0589`)
 
 `DF0580` sale solo del analizador (`MetadataErrorCodes.MissingToolTip`); `DF0581`–`DF0584` están en `DialogErrors`
@@ -629,6 +649,46 @@ Ver [Errores y trabajo protegido](sdk/protected-work-errors.md).
 | `DF0582` | `UnknownLookupField` | Un filtro de búsqueda nombra un campo que la tabla de la página no tiene | — |
 | `DF0583` | `UnsavedModalRecord` | `RunModalAsync` con un registro nuevo o con cambios sin guardar | — |
 | `DF0584` | `DialogPageDenied` | El usuario no tiene permiso para abrir la página de una búsqueda o de una ficha modal | — |
+
+## Cambios incompatibles (`DF0590`–`DF0599`)
+
+`CompatibilityErrors` (`src/DotFoundry.Metadata`). `dotnet dotfoundry check` los escribe como errores, o como avisos cuando
+sube la versión mayor; la validación de paquetes los lista como `WARN` al actualizar una versión instalada. Ver
+[Cambios incompatibles entre versiones](sdk/breaking-changes.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0590` | `DataChange` | Una tabla o un campo almacenado de la versión anterior desaparece, cambia de tipo (salvo un entero que crece), se acorta, deja de admitir ningún valor, pasa a obligatorio o a calculado; cambia la clave primaria o `DataPerCompany`; o pasa a `[Obsoleted(Removed)]` sin haber estado `Pending` en la versión anterior. Siempre es un error |
+| `DF0591` | `EnumValueRemoved` | Un valor de un enumerado propio de la extensión desaparece sin haber estado `[Obsoleted]`, o cambia su ordinal (siempre es un error) |
+| `DF0592` | `EventChanged` | Desaparece un evento de integración, o una de sus propiedades desaparece o cambia de tipo |
+| `DF0593` | `PageChanged` | Desaparece una página, o uno de sus elementos con nombre, campos de grupo, columnas o acciones |
+| `DF0594` | `ApiChanged` | Desaparece una página API, o una de sus propiedades o acciones; una propiedad cambia de tipo o pasa a solo lectura; se desactiva insertar, modificar o borrar |
+| `DF0595` | `PublicApiChanged` | Desaparece o cambia de firma un tipo o miembro público (protegido, si del tipo se puede derivar) |
+| `DF0596` | `VersionTooLow` | Hay cambios `DF0591`–`DF0595` y no sube la versión mayor (la menor antes de la 1.0) |
+| `DF0597` | `BaselineUnavailable` | `check` no puede leer el origen, descargar la versión anterior o compilarla con esta plataforma: un aviso, o un error con `--baseline` |
+
+## Telemetría (`DF0610`–`DF0619`)
+
+`DF0610` sale del compilador (catálogo de arriba). Códigos de ejecución en `TelemetryErrors` (`src/DotFoundry.Runtime`).
+Ver [Telemetría](telemetry.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0611` | `InvalidEventId` | `ITelemetry<T>.LogEvent` con un id vacío, de más de 64 caracteres, con caracteres distintos de letras, dígitos, `-`, `_` y `.`, o que empieza por `DFT` (las señales de la plataforma). Se lanza como `ArgumentException`: es un error de programación |
+| `DF0612` | `InvalidDimension` | `LogEvent` con más de 30 dimensiones, o un nombre de dimensión que no empieza por una letra, tiene caracteres distintos de letras, dígitos, `_` y `.`, pasa de 64 caracteres o empieza por `dotfoundry.` |
+| `DF0613` | `PublisherNotAllowed` | En el log del servidor, una vez por proceso y extensión: la extensión declara un destino del publicador que el personal de la plataforma no ha permitido en el Admin center, así que no se envía nada allí |
+
+## Servidor MCP (`DF0620`–`DF0629`)
+
+Códigos de ejecución en `McpErrors` (`src/DotFoundry.Runtime`). Ver [Servidor MCP](mcp.md). Salvo `DF0620`, vuelven como
+resultado de la herramienta (`isError: true`), para que el agente los lea y corrija la llamada.
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0620` | `UnknownTool` | `tools/call` nombra una herramienta que el servidor no tiene: un error JSON-RPC (`-32602`), no un resultado de herramienta |
+| `DF0621` | `InvalidArguments` | Un argumento que la herramienta no admite, falta `id` o `record`, un `id` que no es un uuid, o un argumento de tipo equivocado (un `top` negativo, un objeto que no lo es) |
+| `DF0622` | `CompanyRequired` | El entorno tiene varias empresas (o ninguna) y la llamada no lleva `company` |
+| `DF0623` | `UnknownCompany` | `company` no es el nombre, el nombre para mostrar ni el id de ninguna empresa del entorno; el mensaje las lista |
 
 ## Añadir un código
 

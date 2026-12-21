@@ -31,10 +31,12 @@ The same pages, plus an API reference generated from the code, are published as 
 | Install extensions from nuget.org or a private feed (Azure DevOps) | [Extension galleries](galleries.md) |
 | Publish an extension to a sandbox in one step from the command line or with F5 in VS Code | [Publishing to a sandbox from the editor](developer-publish.md) |
 | Restore what an environment runs and debug an extension (symbols, symbol feed, debug sessions, VS Code replay) | [Debugging extensions](debugging.md) |
+| Send telemetry from an extension, see the platform's signals and allow a publisher to receive them | [Telemetry](telemetry.md) |
 | Understand a `DFxxxx` error | [Error codes](errors.md) |
 | Build, test, contribute and publish the NuGet packages | [Development and testing](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Write a report (dataset, PDF, Excel, inbox) | [Reports](reports.md) |
 | Call an API page from an integration (token, reading, writing, actions, `$batch`, webhooks, errors) | [Calling API pages](api.md) |
+| Connect an agent to an environment's data (MCP tools generated from the API pages) | [MCP server](mcp.md) |
 | Declare a query (joins, totals, grouping) and use it in lists, widgets, API and code | [Queries](queries.md) |
 | Send email from an extension and configure the mailboxes (SMTP, Microsoft Graph) | [Outgoing email](email.md) |
 | Choose where files are stored, add a file store from an extension and move files between stores | [File storage](file-storage.md) |
@@ -59,13 +61,15 @@ The same pages, plus an API reference generated from the code, are published as 
 - **[ui.md](ui.md)**: shell, addresses and navigation, `PageHost`, list, card, action bar, panels,
   Role Center, diagrams, theme and Tailwind build, Blueprint usage rules.
 - **[sdk/](sdk-overview.md)**: one page per SDK feature for extension developers: creating and installing an
-  extension; tables, fields, enums, relations, FlowFields, computed fields, data access, attachments, change log, virtual
+  extension and its breaking changes between versions; tables, fields, enums, relations, FlowFields, computed fields, data access, attachments, change log, virtual
   and metadata tables; pages, lists, parts, dynamic pages, actions, Role Centers, wizards and journals, diagrams and
-  planning views, public and embedded pages, icons and personalization; events, errors and protected work, extending other extensions, API pages,
+  planning views, public and embedded pages, icons and personalization; events, errors and protected work, notifications, extending other extensions, API pages,
   services and jobs, external calls, permission sets, Excel and copy company. The [SDK overview](sdk-overview.md) lists
   them all.
 - **[api.md](api.md)**: consumer guide for API pages: API clients and tokens, addresses, `$metadata`, reading with
   `$filter`/`$select`/`$expand`/paging, writing with ETags, deep insert, bound actions, `$batch`, webhooks and errors.
+- **[mcp.md](mcp.md)**: the MCP server of each environment: connecting an agent with an API client, the tools generated
+  from the API pages, what each caller sees, results and errors, and how calls go through the API.
 - **[queries.md](queries.md)**: declarative queries (`QueryDefinition<TRow>`): joins, grouped columns and totals,
   filter fields, ordering and `Top` in a single SQL statement; read-only list with drill-down, widgets, API and code.
 - **[email.md](email.md)**: outgoing email: SMTP and Microsoft Graph mailboxes, outbox with retries, `IEmail`
@@ -92,6 +96,8 @@ The same pages, plus an API reference generated from the code, are published as 
   debugging in sandboxes.
 - **[developer-publish.md](developer-publish.md)**: `dotnet dotfoundry publish` (check, pack, upload and install in a
   sandbox), the browser sign-in and developer tokens, `dotfoundry.json` and F5 in VS Code.
+- **[telemetry.md](telemetry.md)**: telemetry per extension: `ITelemetry<T>`, the platform's `DFT` signals, the
+  instance's OpenTelemetry pipeline and the publisher endpoint that staff allow in the Admin center.
 - **[hosting.md](hosting.md)**: optional container per environment: main instance and environment containers, YARP
   routing, the Docker provider, tiers, sleeping and waking, and moving environments.
 - **[quotas.md](quotas.md)**: optional organization quotas: plans, environment counts, storage with grace period and

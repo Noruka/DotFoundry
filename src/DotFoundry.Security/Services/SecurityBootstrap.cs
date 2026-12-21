@@ -3,15 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Hangfire;
 using Microsoft.Extensions.Options;
 using DotFoundry.Security.Model;
 
 namespace DotFoundry.Security.Services;
 
 /// <summary>
-/// At startup: applies the security schema migrations, ensures the SUPER set and the Administrator role, and creates
+/// At startup: applies the security schema migrations, ensures the SUPER set and the Administrator role, creates
 /// the first administrator if the environment variables provide one (<c>DOTFOUNDRY_ADMIN_EMAIL</c>,
-/// <c>DOTFOUNDRY_ADMIN_PASSWORD</c>, <c>DOTFOUNDRY_ADMIN_NAME</c>) and no user with that email exists yet.
+/// <c>DOTFOUNDRY_ADMIN_PASSWORD</c>, <c>DOTFOUNDRY_ADMIN_NAME</c>) and no user with that email exists yet, and schedules
+/// the daily API credential expiry notices.
 /// </summary>
 public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<SecurityOptions> options, ILogger<SecurityBootstrap> logger) : IHostedService
 {
@@ -24,16 +26,20 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         var db = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
         await db.Database.MigrateAsync(cancellationToken);
         await SeedAsync(scope.ServiceProvider, options.Value.Admin, logger, cancellationToken);
+        scope.ServiceProvider.GetService<IRecurringJobManager>()?.AddOrUpdate<ApiCredentialExpiryNotices>(ApiCredentialExpiryNotices.RecurringJobId, "default",
+            notices => notices.RunAsync(CancellationToken.None), Cron.Daily(6), new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
     }
 
     /// <summary>
     /// The LOGIN lines (<see cref="SecurityDefaults.LoginPermissionSet"/>): the "My settings" page and the tables it
-    /// uses (profiles included), and the report inbox. They are rewritten on every startup, so they follow the platform version.
+    /// uses (profiles and hidden notifications included), "My passkeys", and the report inbox. They are rewritten on every startup, so they follow the platform version.
     /// </summary>
     public static IReadOnlyList<PermissionEntryInput> LoginEntries { get; } =
     [
         new(PermissionObjectType.Page, typeof(Platform.UserSettingsCard).FullName!, false, false, false, false, true),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.user_settings", true, false, true, false, false),
+        new(PermissionObjectType.Page, typeof(Platform.MyPasskeyList).FullName!, false, false, false, false, true),
+        new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.my_passkey", true, false, true, true, false),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.language", true, false, false, false, false),
         new(PermissionObjectType.Table, $"{SecurityDefaults.Schema}.region", true, false, false, false, false),
         new(PermissionObjectType.Table, "dotfoundry.time_zone", true, false, false, false, false),
@@ -43,6 +49,9 @@ public sealed class SecurityBootstrap(IServiceScopeFactory scopes, IOptions<Secu
         // status.
         new(PermissionObjectType.Page, typeof(DotFoundry.Runtime.Reports.ReportInboxList).FullName!, false, false, false, false, true),
         new(PermissionObjectType.Table, "dotfoundry.report_inbox_entry", true, false, false, true, false),
+        // The notices each user chose not to see again, listed (and shown again) in "My settings"; the shell writes them.
+        new(PermissionObjectType.Page, typeof(DotFoundry.Runtime.Notifications.HiddenNotificationPart).FullName!, false, false, false, false, true),
+        new(PermissionObjectType.Table, "dotfoundry.hidden_notification", true, false, false, true, false),
     ];
 
     private static async Task EnsureLoginSetAsync(SecurityDbContext db, CancellationToken cancellationToken)

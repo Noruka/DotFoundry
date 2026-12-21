@@ -16,12 +16,14 @@
     <PackageReference Include="MailKit" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="NuGet.Versioning" />
     <PackageReference Include="NuGet.Frameworks" />
     <PackageReference Include="Mono.Cecil" />
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="Microsoft.OData.Core" />
     <PackageReference Include="Microsoft.OData.Edm" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DotFoundry.Data\DotFoundry.Data.csproj" />

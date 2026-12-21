@@ -1,9 +1,11 @@
 namespace DotFoundry.Cli;
 
 /// <summary>
-/// <c>dotnet dotfoundry check [path] [-c &lt;configuration&gt;] [--no-build]</c>. With no path it checks the extension
-/// project in the current folder; the path may also be a folder, a <c>.csproj</c> or an already built <c>.dll</c>. A
-/// project is built first (unless <c>--no-build</c>) and its output assembly is what <see cref="ExtensionCheck"/> checks.
+/// <c>dotnet dotfoundry check [path] [-c &lt;configuration&gt;] [--no-build] [--baseline &lt;package or version&gt;]
+/// [--source &lt;feed&gt;] [--no-baseline]</c>. With no path it checks the extension project in the current folder; the path
+/// may also be a folder, a <c>.csproj</c> or an already built <c>.dll</c>. A project is built first (unless
+/// <c>--no-build</c>) and its output assembly is what <see cref="ExtensionCheck"/> checks, comparing it with the previous
+/// version (<see cref="BaselineCheck"/>) unless <c>--no-baseline</c>.
 /// </summary>
 public static class CheckCommand
 {
@@ -17,13 +19,19 @@ public static class CheckCommand
         output.WriteLine("Options:");
         output.WriteLine("  -c, --configuration <name>   Configuration to build and check. Default: Debug.");
         output.WriteLine("  --no-build                   Check the last build without building again.");
+        output.WriteLine("  --baseline <package|version> The previous version to compare with: a .nupkg file, or a version in the source.");
+        output.WriteLine("                               Default: the highest published version up to the extension's version.");
+        output.WriteLine("  --source <url|folder>        NuGet v3 feed or folder of .nupkg files with the published versions. Default: nuget.org.");
+        output.WriteLine("  --no-baseline                Do not compare with a previous version.");
     }
 
-    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken = default)
+    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken = default,
+        HttpMessageHandler? feedHandler = null)
     {
         string? path = null;
         var configuration = "Debug";
         var build = true;
+        var baseline = new BaselineOptions { Handler = feedHandler };
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -34,6 +42,15 @@ public static class CheckCommand
                 case "--no-build":
                     build = false;
                     break;
+                case "--baseline" when i + 1 < args.Length:
+                    baseline = baseline with { Baseline = args[++i] };
+                    break;
+                case "--source" when i + 1 < args.Length:
+                    baseline = baseline with { Source = args[++i] };
+                    break;
+                case "--no-baseline":
+                    baseline = baseline with { Disabled = true };
+                    break;
                 case var value when !value.StartsWith('-') && path is null:
                     path = value;
                     break;
@@ -41,10 +58,12 @@ public static class CheckCommand
                     throw new CliException(CliErrors.InvalidArguments, Texts.T("Unknown option '{0}'.", args[i]));
             }
         }
+        if (baseline is { Disabled: true, Baseline: not null })
+            throw new CliException(CliErrors.InvalidArguments, Texts.T("The options {0} and {1} cannot go together.", "--baseline", "--no-baseline"));
 
         var target = Path.GetFullPath(path ?? Environment.CurrentDirectory);
         if (File.Exists(target) && target.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            return ExtensionCheck.Run(target, output, error);
+            return await ExtensionCheck.RunAsync(target, output, error, baseline, cancellationToken);
 
         var project = FindProject(target);
         output.WriteLine(Texts.T("Checking {0}…", Path.GetRelativePath(Environment.CurrentDirectory, project)));
@@ -60,7 +79,7 @@ public static class CheckCommand
         var assembly = await OutputAssemblyAsync(project, configuration, cancellationToken);
         if (!File.Exists(assembly))
             throw new CliException(CliErrors.CheckFailed, Texts.T("The assembly {0} does not exist: build the extension first.", assembly));
-        return ExtensionCheck.Run(assembly, output, error);
+        return await ExtensionCheck.RunAsync(assembly, output, error, baseline, cancellationToken);
     }
 
     /// <summary>

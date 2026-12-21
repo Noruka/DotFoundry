@@ -1,4 +1,6 @@
+using DotFoundry.Dialogs;
 using DotFoundry.Events;
+using DotFoundry.Notifications;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
 
@@ -23,6 +25,31 @@ public class TaskEvents
         var blockers = data.Query<ProjectTask>().Count(t => from.Contains(t.No) && t.State != TaskState.Done);
         if (blockers > 0)
             throw new FieldValidationException(nameof(ProjectTask.State), T("{0} task(s) must be finished first.", blockers));
+    }
+
+    /// <summary>
+    /// Estimating a project's tasks above its budget shows a notice on the page, which stops nothing: it offers to open the
+    /// project or raise its budget to the estimates, and the user can choose not to see it again. Back under the budget,
+    /// the notice goes away.
+    /// </summary>
+    [EventSubscriber<ProjectTask>(TableEvent.OnAfterValidate, Field = nameof(ProjectTask.EstimateHours))]
+    public void WarnOverBudget(ProjectTask task, IDataContext data)
+    {
+        var project = data.Query<Project>().FirstOrDefault(p => p.Code == task.ProjectCode);
+        if (project is null || project.BudgetHours <= 0) return;
+        var estimates = data.Query<ProjectTask>().Where(t => t.ProjectCode == task.ProjectCode && t.No != task.No).Sum(t => t.EstimateHours) + task.EstimateHours;
+        if (estimates <= project.BudgetHours)
+        {
+            Dialog.Recall(RaiseBudgetToEstimates.NoticeId);
+            return;
+        }
+        Dialog.Notify(new PageNotification(T("The estimates of {0} add up to {1:N0} h, over its budget of {2:N0} h.", project.Name, estimates, project.BudgetHours))
+            {
+                Id = RaiseBudgetToEstimates.NoticeId,
+                Record = project,
+            }
+            .WithAction(NotificationAction.ShowRecord(T("Open project")))
+            .WithAction(NotificationAction.Run<RaiseBudgetToEstimates>(T("Raise the budget"))));
     }
 
     /// <summary>Logging hours on a task that has not started moves it to "In progress": someone is already working on it.</summary>

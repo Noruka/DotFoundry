@@ -43,7 +43,8 @@ En la carpeta de la extensión, el comando:
 
 1. Empaqueta el proyecto en `Debug` (`dotnet pack`, en `obj/dotfoundry/publish`); un error de compilación lo detiene.
 2. Comprueba el ensamblado compilado como [`dotnet dotfoundry check`](sdk/create-extension.md): los errores del
-   modelo y las APIs que una extensión no puede usar lo detienen antes de que nada llegue a la instancia (`DF0523`).
+   modelo y las APIs que una extensión no puede usar lo detienen antes de que nada llegue a la instancia (`DF0523`). No
+   compara con la versión publicada anterior: un sandbox sirve para probar cambios, también los incompatibles.
 3. Inicia sesión si no tiene token para ese sandbox (ver abajo).
 4. Sube el paquete a `/{organización}/{entorno}/_dev/packages`. Las publicaciones anteriores de la misma extensión que no
    están instaladas se borran, y se puede volver a publicar la misma versión: sustituye a la instalada.

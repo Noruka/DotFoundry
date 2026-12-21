@@ -328,6 +328,15 @@ alrededor de cada acción. Las preguntas (`IUserDialogs`) salen de `ExtensionExe
 sobre el `DialogPresenter` del ámbito, con `PlatformDbContext.WroteInTransaction` (de `WriteTrackingInterceptor`) para
 no preguntar después de escribir. Detalle en [dialogs-triggers.md](dialogs-triggers.md).
 
+Los avisos de página (`IUserDialogs.Notify`/`Recall`) son eventos del mismo `DialogPresenter` (`Notified`, `Recalled`),
+independientes de la superficie de diálogos: los escuchan la `NotificationBar` de la interfaz y el kit de pruebas, y en
+un ámbito sin oyente (la API, un trabajo) no van a ninguna parte. Un botón de aviso que ejecuta código pasa por
+`NotificationActionRunner`, que funciona como `ErrorFixRunner`: un `UnitOfWorkScope` y una `ExtensionExecution` nuevos y
+el manejador creado con inyección de dependencias. `INotifications` (`NotificationService`) añade una fila de
+`user_notification` al contexto de quien llama y, con `PlatformDbContext.OnCommitted`, avisa a `NotificationSignals` (un
+singleton por entorno y usuario) cuando la transacción se confirma; ahí escucha la campana de cada pestaña abierta. Ver
+[Notificaciones](sdk/notifications.md).
+
 ## Extensibilidad entre extensiones
 
 En `DotFoundry.Runtime/Extensibility`:
@@ -373,7 +382,9 @@ En `DotFoundry.Runtime/Extensions`, un catálogo por entorno:
    del entorno). Compila el paquete en un `ExtensionLoadContext` aparte; si es una versión nueva de una extensión de la
    que dependen paquetes instalados, los vuelve a cargar en contextos propios contra ella, para comprobar que siguen
    compilando. Comprueba las versiones (`CheckVersions`, ver [Dependencias y versiones](sdk/create-extension.md#dependencias-y-versiones)),
-   compila los metadatos y pide a `EnvironmentRuntime.PlanSchemaAsync` el plan de esquema que se aplicaría
+   compila los metadatos (un error que viene de una dependiente instalada la nombra), los compara con la versión instalada
+   (`ModelCompatibility`, como avisos; ver [Cambios incompatibles entre versiones](sdk/breaking-changes.md#al-actualizar-una-versión-instalada))
+   y pide a `EnvironmentRuntime.PlanSchemaAsync` el plan de esquema que se aplicaría
    (`SchemaSynchronizer.PlanAsync`, sin ejecutar nada; ver [data.md](data.md#sincronización-del-esquema)). Descarga
    todo y deja el informe (estado `Valid` o `Invalid`; los estados van de `Uploaded` y `Validating` a `Installed`,
    `Failed` o `Uninstalled`).
@@ -433,6 +444,13 @@ Los jobs reciben el entorno por parámetro y abren su ámbito con `EnvironmentRu
 sistema, salvo los informes y los jobs que encola una extensión (como quien los encoló; ver
 [Servicios y trabajos en segundo plano](sdk/services-jobs.md)), que fijan su identidad con `IUserImpersonation` (`ScopeIdentity`, que `PrincipalCurrentUser`
 consulta antes que la cookie o el token). El panel es `/jobs` (solo `Administrator`, de solo lectura fuera de desarrollo).
+
+## Telemetría
+
+Los ejecutores de acciones, trabajos, suscriptores, triggers de página e informes abren un `TelemetryContext` con la
+extensión cuyo código corre; `ExtensionTelemetry` envía las señales `DFT` de la plataforma y los eventos propios de las
+extensiones (`ITelemetry<T>`) al log de la instancia y, donde el personal lo permite, al publicador de la extensión.
+Cada contexto de base de datos lleva además `LongRunningQueryInterceptor`. Ver [Telemetría](telemetry.md#cómo-funciona).
 
 ## Servicios sustituibles
 

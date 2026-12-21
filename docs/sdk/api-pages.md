@@ -107,3 +107,11 @@ and [Be notified of changes](../api.md#9-be-notified-of-changes-webhooks). On th
   `DotFoundry__Api__Webhooks__AllowPrivateNetworks=true` ([deployment](../deployment.md#environment-variables)).
 - The *API subscriptions* page (`Ctrl+K`, Administration) lists the environment's subscriptions with their status,
   attempts and last error; from there they can only be deleted, the client creates them.
+
+## Tools for agents
+
+Every API page is also a set of tools of the environment's [MCP server](../mcp.md), without declaring anything: `list`,
+`get`, `create`, `update` and `delete` as far as the page allows them, and one tool per `[ServiceEnabled]` action. Agents
+read the tools' descriptions, which come from the page's `AboutText` and from the fields' `[ToolTip]`: write them for
+someone who does not know the extension. An action that changes nothing should say `Permission = "Read"`, so that the
+tool is marked read-only.

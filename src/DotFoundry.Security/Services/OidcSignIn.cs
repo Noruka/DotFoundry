@@ -88,6 +88,12 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
         var services = context.HttpContext.RequestServices;
         var options = services.GetRequiredService<PlatformIdentityOptions>().Oidc;
         var principal = context.Principal ?? new ClaimsPrincipal();
+        var settings = await services.GetRequiredService<SignInSettingsService>().GetAsync(context.HttpContext.RequestAborted);
+        if (!HasSecondFactor(principal, settings))
+        {
+            context.Fail($"The provider did not confirm a second factor ({SignInSettingsErrors.ProviderMfaMissing}).");
+            return;
+        }
         var result = await services.GetRequiredService<ExternalUsers>().LinkAsync(Person(principal, options), LinkOptions(options),
             Memberships(principal, options), cancellationToken: context.HttpContext.RequestAborted);
         if (result.User is not { } user)
@@ -101,13 +107,24 @@ public sealed partial class OidcSignIn(PlatformIdentityOptions identity, IHostEn
 
     private static Task OnRemoteFailureAsync(RemoteFailureContext context)
     {
-        // The reason is in the message (DF0362, DF0363); any other failure comes from the provider or the code
+        // The reason is in the message (DF0362, DF0363, DF0558); any other failure comes from the provider or the code
         // redemption.
         var code = context.Failure?.Message is { } message && ErrorCode().Match(message) is { Success: true } match
             && IdentityErrors.SignInErrors.Contains(match.Value) ? match.Value : IdentityErrors.ProviderUnavailable;
         context.Response.Redirect(FailedPath(code));
         context.HandleResponse();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Whether the provider's token meets <see cref="SignInSettings.RequireProviderMfa"/>: one of its <c>amr</c> values
+    /// (a JSON array in the token, one claim each) is among the accepted ones.
+    /// </summary>
+    public static bool HasSecondFactor(ClaimsPrincipal principal, SignInSettings settings)
+    {
+        if (!settings.RequireProviderMfa) return true;
+        var accepted = settings.AcceptedAmrValues;
+        return principal.FindAll("amr").Any(c => accepted.Contains(c.Value, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>The person according to the configured claims.</summary>

@@ -180,5 +180,8 @@
   "{0} must have between {1} and {2} characters.": "{0} debe tener entre {1} y {2} caracteres.",
   "{0} does not have the expected format.": "{0} no tiene el formato esperado.",
   "{0} is not a valid email address.": "{0} no es una dirección de correo electrónico válida.",
-  "{0} is not valid.": "{0} no es válido."
+  "{0} is not valid.": "{0} no es válido.",
+  "The temporary {0} does not exist. Identification fields and values: {1}": "No existe el registro temporal {0}. Campos y valores de identificación: {1}",
+  "The temporary {0} already exists. Identification fields and values: {1}": "El registro temporal {0} ya existe. Campos y valores de identificación: {1}",
+  "{0} was cancelled by the user.": "El usuario ha cancelado {0}."
 }

@@ -48,6 +48,17 @@ public class PageContext(IDataContext data, ICurrentUser user, DateTimeOffset no
 
     public Task<bool> RunModalAsync<TPage, TEntity>(TEntity record) where TPage : CardPage<TEntity> where TEntity : TableEntity => Dialogs.RunModalAsync<TPage, TEntity>(record);
 
+    public Task<TEntity?> LookupAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => Dialogs.LookupAsync<TPage, TEntity>(rows);
+
+    public Task<TEntity?> LookupAsync<TEntity>(TemporaryTable<TEntity> rows) where TEntity : TableEntity => Dialogs.LookupAsync(rows);
+
+    public Task<IReadOnlyList<TEntity>> LookupManyAsync<TPage, TEntity>(TemporaryTable<TEntity> rows)
+        where TPage : ListPage<TEntity> where TEntity : TableEntity => Dialogs.LookupManyAsync<TPage, TEntity>(rows);
+
+    /// <summary>Opens a progress window (<see cref="IUserDialogs.OpenProgress"/>).</summary>
+    public IProgressDialog OpenProgress(string title, int total = 0) => Dialogs.OpenProgress(title, total);
+
     /// <summary>Shows a notice at the top of the user's page (<see cref="IUserDialogs.Notify"/>).</summary>
     public void Notify(DotFoundry.Notifications.PageNotification notification) => Dialogs.Notify(notification);
 

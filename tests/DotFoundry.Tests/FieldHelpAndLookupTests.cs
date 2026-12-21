@@ -273,6 +273,8 @@ public class FieldHelpAndLookupTests(ProjectsLookupEnvironment projects, Lookups
         public Task<bool> ConfirmAsync(string question, bool defaultAnswer, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<int?> MenuAsync(IReadOnlyList<string> options, int defaultOption, string? instruction, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>?> PickAsync(PageMetadata page, IReadOnlyList<ListFilter> filters, bool many, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>?> PickTemporaryAsync(PageMetadata page, IReadOnlyList<TableEntity> rows, bool many, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public void ShowProgress(ProgressDialog progress) => throw new NotSupportedException();
 
         public async Task<bool> RunModalAsync(PageMetadata page, Guid systemId, CancellationToken cancellationToken)
         {

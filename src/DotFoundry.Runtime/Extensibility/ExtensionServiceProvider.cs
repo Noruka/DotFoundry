@@ -184,7 +184,7 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
         if (serviceType == typeof(DotFoundry.Dialogs.IUserDialogs))
             return new Dialogs.RuntimeUserDialogs(Db, Host.GetService(typeof(Dialogs.DialogPresenter)) as Dialogs.DialogPresenter,
                 (Host.GetService(typeof(PlatformOptions)) as PlatformOptions)?.DialogTimeout ?? TimeSpan.FromMinutes(10),
-                canOpen: Host.GetService(typeof(TableService)) is TableService tables ? tables.CanOpen : null);
+                canOpen: Host.GetService(typeof(TableService)) is TableService tables ? tables.CanOpen : null, track: Outermost.Track);
         if (serviceType == typeof(ExtensionExecution) || serviceType == typeof(IServiceProvider)) return this;
         if (_scope?.ServiceProvider.GetService(serviceType) is { } own) return own;
         // Package code only gets from the host what the SDK exposes: an internal platform service (configuration, users,
@@ -195,6 +195,13 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
     }
 
     private int _untrusted;
+
+    private List<IDisposable>? _opened;
+
+    private ExtensionExecution Outermost => _previous?.Outermost ?? this;
+
+    // Progress windows the code forgot to close: the outermost execution closes them when it ends.
+    private void Track(IDisposable window) => (_opened ??= []).Add(window);
 
     /// <summary>Whether the type comes from an installed package (loaded in an <see cref="Extensions.ExtensionLoadContext"/>), not the host.</summary>
     public static bool IsPackageCode(Type type) => System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(type.Assembly) is Extensions.ExtensionLoadContext;
@@ -251,6 +258,8 @@ public sealed class ExtensionExecution : IServiceProvider, IAsyncDisposable
     {
         if (_ownsTrace)
             Debug!.End();
+        if (_opened is not null)
+            foreach (var window in _opened) window.Dispose();
         Ambient.Value = _previous;
         return _scope is { } scope ? scope.DisposeAsync() : ValueTask.CompletedTask;
     }

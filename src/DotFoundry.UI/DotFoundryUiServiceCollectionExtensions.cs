@@ -20,6 +20,7 @@ public static class DotFoundryUiServiceCollectionExtensions
         services.AddScoped<PageNavigation>();
         services.AddScoped<PageRefresh>();
         services.AddScoped<ActionOutcomes>();
+        services.AddScoped<ActionShortcuts>();
         services.AddScoped<ListStates>();
         services.AddScoped<DrillDowns>();
         services.AddScoped<RelationTexts>();

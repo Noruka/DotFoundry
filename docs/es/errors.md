@@ -109,6 +109,8 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` o `[Report<X>(nombre)]` con una `X` que no deriva de `UsageCategoryDefinition`, es abstracta o no está en una extensión instalada; ver [Categorías de uso propias](sdk/icons-personalization.md#categorías-de-uso) | — |
 | `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` en un suscriptor de un evento "antes" (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) o de `OnAfterValidate`, donde lanzar una excepción es la forma de rechazar de un suscriptor; ver [Suscriptores aislados](sdk/events.md#suscriptores-aislados) | — |
 | `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` que no es una dirección `https` absoluta o lleva un usuario, una consulta o un fragmento; `TelemetryHeaders` que no son pares `nombre=valor` separados por comas, repiten un nombre o vienen sin `Telemetry`; ver [Telemetría](telemetry.md#para-desarrolladores-de-extensiones) | — |
+| `DF0640` | `InvalidShortcutKey` | Un `[PageAction(ShortcutKey = …)]` que no son modificadores (`Ctrl`, `Shift`, `Alt`) más una tecla admitida, una letra, un dígito o una tecla de edición sin `Ctrl` ni `Alt`, `Shift` con un dígito, o un atajo que ya usan el navegador o la plataforma; ver [Atajos de teclado](sdk/actions.md#atajos-de-teclado) | — |
+| `DF0641` | `DuplicateShortcutKey` | Dos acciones de una página con el mismo `ShortcutKey`, contando las que añaden sus extensiones de página | — |
 
 ## Tramos
 
@@ -179,7 +181,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0610`–`DF0619` | Telemetría (2026-12-20): el destino del publicador, los eventos propios de la extensión y el permiso del personal; ver abajo; `DF0614`–`DF0619` libres |
 | `DF0620`–`DF0629` | Servidor MCP (2026-12-20): llamadas a herramientas del servidor MCP del entorno; ver abajo; `DF0624`–`DF0629` libres |
 | `DF0630`–`DF0639` | Endurecimiento de seguridad (2026-12-21): servicios de seguridad sustituidos, límite de credenciales, pruebas de los tokens de desarrollo, sandboxes aislados, redes de los contenedores, enlaces incrustados y proxies de confianza; ver abajo; `DF0637`–`DF0639` libres |
-| `DF0640`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0640`–`DF0649` | Tablas temporales, ventanas de progreso y atajos de acciones (2026-12-21): `DF0640`–`DF0641` del compilador, `DF0642`–`DF0644` en ejecución; ver abajo; `DF0645`–`DF0649` libres |
+| `DF0650`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -719,6 +722,18 @@ Códigos de ejecución en `SecurityHardeningErrors` (`src/DotFoundry.Runtime/Sec
 | `DF0634` | `WorkerNetworkUnsafe` | Un contenedor de entorno se uniría a una red que llega a la API de Docker (la configurada, o todas las redes de la instancia principal); no se arranca |
 | `DF0635` | `EmbedLinkUsed` | En el registro del servidor: un enlace a una página incrustada se abrió otra vez; la segunda apertura no muestra nada |
 | `DF0636` | `DefaultProxyNetworks` | En el registro del servidor al arrancar en producción: se confía en las cabeceras reenviadas de todas las redes privadas porque `DotFoundry:Proxy:KnownNetworks` no está configurado |
+
+## Tablas temporales, ventanas de progreso y atajos (`DF0640`–`DF0649`)
+
+`DF0640` y `DF0641` salen del compilador (catálogo de arriba). `DF0642` y `DF0643` están en `TemporaryTableErrors` y
+`DF0644` en `DialogErrors` (`DotFoundry.Sdk`), y se lanzan como `PlatformException`. Ver [Tablas temporales](sdk/temporary-tables.md),
+[Ventanas de progreso](sdk/progress-windows.md) y [Atajos de teclado](sdk/actions.md#atajos-de-teclado).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0642` | `DuplicateKey` | Una fila añadida a una tabla temporal (`Add`, `AddRange`, `CopyFromAsync`) con una clave que ya está |
+| `DF0643` | `RowNotFound` | `Get` en una tabla temporal con una clave que no está |
+| `DF0644` | `ProgressCancelled` | El usuario pulsó *Cancelar* en una ventana de progreso y el código la actualizó o llamó a `ThrowIfCancelled`; el trabajo se deshace |
 
 ## Añadir un código
 

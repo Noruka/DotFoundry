@@ -40,6 +40,8 @@
       href: sdk/change-log.md
     - name: Tablas virtuales y de metadatos
       href: sdk/virtual-tables.md
+    - name: Tablas temporales
+      href: sdk/temporary-tables.md
 - name: Páginas
   items:
     - name: 'Páginas: direcciones, navegación y guardado'
@@ -54,6 +56,8 @@
       href: sdk/actions.md
     - name: Diálogos y triggers de página
       href: dialogs-triggers.md
+    - name: Ventanas de progreso
+      href: sdk/progress-windows.md
     - name: Controles y disposiciones
       href: components.md
     - name: Role Centers y widgets

@@ -162,6 +162,35 @@ public sealed class TableService(IDbContextFactory<PlatformDbContext> factory, T
     }
 
     /// <summary>
+    /// Like <see cref="ListAsync(TableMetadata, ListQuery, bool, CancellationToken)"/> over rows in memory (a temporary
+    /// table shown from code) instead of the database: filtered, searched, sorted and paged the same way. The rows are
+    /// not read from anywhere, so no table permission is checked; opening the page was.
+    /// </summary>
+    public async Task<TablePage> ListInMemoryAsync(TableMetadata table, IReadOnlyList<TableEntity> rows, ListQuery query, bool count = true, CancellationToken cancellationToken = default)
+    {
+        using var me = Me();
+        var source = TableSources.AsQueryable(table, rows);
+        var page = TableQuery.Apply(source, table, query, time.GetUtcNow());
+        var all = count ? Queryable.Count(TableQuery.Restrict(TableQuery.Search(TableQuery.Where(source, table, query.Filters, time.GetUtcNow()), table, query), table, query).Cast<TableEntity>()) : -1;
+        List<TableEntity> found = [.. page.Cast<TableEntity>()];
+        return new TablePage(found, all) { Warnings = await _computed.ApplyAsync(table, found, cancellationToken: cancellationToken) };
+    }
+
+    /// <summary>Like <see cref="TotalsAsync"/> over rows in memory (<see cref="ListInMemoryAsync"/>).</summary>
+    public async Task<IReadOnlyList<decimal?>> TotalsInMemoryAsync(TableMetadata table, IReadOnlyList<TableEntity> source, ListQuery query, IReadOnlyList<(FieldMetadata Field, TotalKind Kind)> totals,
+        IReadOnlyCollection<Guid>? selection = null, CancellationToken cancellationToken = default)
+    {
+        using var me = Me();
+        var filters = selection is null ? query.Filters : [.. query.Filters, BySystemId(table, selection)];
+        var now = time.GetUtcNow();
+        var rows = TableQuery.Restrict(TableQuery.Search(TableQuery.Where(TableSources.AsQueryable(table, source), table, filters, now), table, query), table, query);
+        var results = new decimal?[totals.Count];
+        for (var i = 0; i < totals.Count; i++)
+            results[i] = await TableAggregates.TotalAsync(rows, table, totals[i].Field, totals[i].Kind, null, FlowScope.From(table, filters, now), cancellationToken);
+        return results;
+    }
+
+    /// <summary>
     /// The totals bar under a list, in the order of <paramref name="totals"/>, over the rows matching the filters and search
     /// of <paramref name="query"/> (without its sort or range); with <paramref name="selection"/>, only those rows.
     /// A computed field the caller cannot calculate (<see cref="CanCalculate"/>) gives null, like its column.

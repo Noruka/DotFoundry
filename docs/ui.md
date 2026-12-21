@@ -294,6 +294,14 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   and *OK* returns the marked rows. A modal card (`RunModalAsync`) opens `Pages/ModalCardDialog.razor`: the card's visible
   groups as `FieldEditor` grids over a `CardSession`, the key read-only, the changes pending until *OK* writes them
   (`data-modal-ok`, `data-modal-cancel`).
+- A lookup over a temporary table opens the same `LookupDialog` with `TemporaryRows`: `ListView` lists, filters, sorts and
+  totals those rows in memory (`TableService.ListInMemoryAsync`, `TotalsInMemoryAsync`) and offers no New, Edit list or
+  Delete ([Temporary tables](sdk/temporary-tables.md)).
+- A progress window from code (`OpenProgress`) is `Shared/ProgressWindow.razor`, opened by `BlazorDialogSurface` through
+  `DialogService` only when the work is still running after 300 ms, without a close button and closed only by the code:
+  `BbProgress` with "{0} of {1}" (a `BbSpinner` when there is no total), the step text and *Cancel*, which asks the code to
+  stop and turns into "Cancelling…". It repaints at most every 150 ms (`data-progress-window`, `data-progress-count`,
+  `data-progress-text`, `data-progress-cancel`; [Progress windows](sdk/progress-windows.md)).
 
 ## Action bar
 
@@ -315,6 +323,12 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   navigates to the list or card with its filters, and a fix runs with `ErrorFixRunner`; a fix that worked shows a check
   and reloads the page, and one that failed shows its error under the item ([Errors and protected work](sdk/protected-work-errors.md)).
 - Without permission there is no button: without insert there is no New, without delete there is no Delete, and areas without allowed actions are not rendered.
+- Keyboard shortcuts (`[PageAction(ShortcutKey = "Ctrl+Shift+P")]`): `PageActions` with `Shortcuts` (every page view except
+  an embedded list) pushes a layer on the scoped `Services/ActionShortcuts`, which registers each key once with Blueprint's
+  `IKeyboardShortcutService` (also inside inputs); only the topmost layer handles a key, so a lookup or modal card over a
+  page takes its keys and gives them back when it closes. A key runs only an action that is shown and enabled, as a click
+  would. The key is shown with `BbKbd` in the button's tooltip, with `BbDropdownMenuShortcut` in the menu, and in
+  `aria-keyshortcuts` ([Actions](sdk/actions.md#keyboard-shortcuts)).
 
 ## Panes, parts and FactBoxes
 

@@ -80,6 +80,11 @@ public sealed record PageActionMetadata(
     /// <summary>Whether the action collects errors (<see cref="PageActionAttribute.CollectErrors"/>); see <see cref="Collects"/>.</summary>
     public CollectMode CollectErrors { get; init; }
 
+    /// <summary>
+    /// The keyboard shortcut in canonical form (<c>Ctrl+Shift+Alt+Key</c>, <see cref="ShortcutKeys"/>), or null.
+    /// </summary>
+    public string? ShortcutKey { get; init; }
+
     /// <summary>Whether the action collects errors on <paramref name="page"/>: declared, or by default on a worksheet.</summary>
     public bool Collects(PageMetadata page) => CollectErrors == CollectMode.On || (CollectErrors == CollectMode.Default && page.Kind == PageKind.Worksheet);
 }

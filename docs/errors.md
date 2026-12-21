@@ -110,6 +110,8 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0460` | `InvalidUsageCategory` | `[Page<X>]` or `[Report<X>(name)]` with an `X` that does not derive from `UsageCategoryDefinition`, is abstract or is not in an installed extension; see [Extension usage categories](sdk/icons-personalization.md#usage-categories) | — |
 | `DF0600` | `InvalidIsolatedSubscriber` | `Isolated = true` on a subscriber of a "before" event (`OnBeforeInsert`, `OnBeforeModify`, `OnBeforeDelete`, `OnBeforeRename`, `OnBeforeValidate`, `ActionEvent.OnBefore`) or of `OnAfterValidate`, where throwing is how a subscriber rejects; see [Isolated subscribers](sdk/events.md#isolated-subscribers) | — |
 | `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` that is not an absolute `https` address or carries a user name, a query or a fragment; `TelemetryHeaders` that are not `name=value` pairs separated by commas, repeat a name, or come without `Telemetry`; see [Telemetry](telemetry.md#for-extension-developers) | — |
+| `DF0640` | `InvalidShortcutKey` | A `[PageAction(ShortcutKey = …)]` that is not modifiers (`Ctrl`, `Shift`, `Alt`) plus a supported key, a letter, digit or editing key without `Ctrl` or `Alt`, `Shift` with a digit, or a shortcut the browser or the platform already use; see [Keyboard shortcuts](sdk/actions.md#keyboard-shortcuts) | — |
+| `DF0641` | `DuplicateShortcutKey` | Two actions of a page with the same `ShortcutKey`, counting those its page extensions add | — |
 
 ## Ranges
 
@@ -180,7 +182,8 @@ Each development takes the next free range of ten:
 | `DF0610`–`DF0619` | Telemetry (2026-12-20): the publisher endpoint, the extension's own events and the staff's consent; see below; `DF0614`–`DF0619` free |
 | `DF0620`–`DF0629` | MCP server (2026-12-20): tool calls of the environment's MCP server; see below; `DF0624`–`DF0629` free |
 | `DF0630`–`DF0639` | Security hardening (2026-12-21): replaced security services, credential throttling, developer token proofs, isolated sandboxes, worker networks, embedded links and trusted proxies; see below; `DF0637`–`DF0639` free |
-| `DF0640`– | Free: the next development that needs codes |
+| `DF0640`–`DF0649` | Temporary tables, progress windows and action shortcuts (2026-12-21): `DF0640`–`DF0641` from the compiler, `DF0642`–`DF0644` at runtime; see below; `DF0645`–`DF0649` free |
+| `DF0650`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -720,6 +723,18 @@ Runtime codes in `SecurityHardeningErrors` (`src/DotFoundry.Runtime/Security`). 
 | `DF0634` | `WorkerNetworkUnsafe` | An environment container would join a network that reaches the Docker API (the configured one, or every network of the main instance); it is not started |
 | `DF0635` | `EmbedLinkUsed` | In the server log: an embedded page link was opened again; the second opening shows nothing |
 | `DF0636` | `DefaultProxyNetworks` | In the server log at startup in production: forwarded headers are trusted from every private network because `DotFoundry:Proxy:KnownNetworks` is not set |
+
+## Temporary tables, progress windows and shortcuts (`DF0640`–`DF0649`)
+
+`DF0640` and `DF0641` come from the compiler (catalog above). `DF0642` and `DF0643` are in `TemporaryTableErrors` and
+`DF0644` in `DialogErrors` (`DotFoundry.Sdk`), thrown as `PlatformException`. See [Temporary tables](sdk/temporary-tables.md),
+[Progress windows](sdk/progress-windows.md) and [Keyboard shortcuts](sdk/actions.md#keyboard-shortcuts).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0642` | `DuplicateKey` | A row added to a temporary table (`Add`, `AddRange`, `CopyFromAsync`) with a key that is already there |
+| `DF0643` | `RowNotFound` | `Get` on a temporary table with a key that is not there |
+| `DF0644` | `ProgressCancelled` | The user pressed *Cancel* on a progress window and the code updated it or called `ThrowIfCancelled`; the work is rolled back |
 
 ## Adding a code
 

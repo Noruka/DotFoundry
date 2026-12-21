@@ -41,7 +41,7 @@
                     @T("Open")
                 </BbButton>
             </ActionGroup>
-            <PageActions Page="Page" Position="40" Target="@CurrentTarget()" Disabled="_busy" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+            <PageActions Page="Page" Shortcuts="true" Position="40" Target="@CurrentTarget()" Disabled="_busy" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
         </ChildContent>
         <Trailing>
             @if (_current is not null)

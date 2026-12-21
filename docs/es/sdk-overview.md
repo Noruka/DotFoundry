@@ -30,11 +30,13 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Adjuntos y campos multimedia](sdk/files.md) | Adjuntos, campos `[Media]`, vista previa, `IFileStorage` |
 |  | [Registro de cambios](sdk/change-log.md) | Qué se registra, excluir tablas y campos, leer el historial |
 |  | [Tablas virtuales y de metadatos](sdk/virtual-tables.md) | `TableSource<T>`, tablas de metadatos, inspección de página |
+|  | [Tablas temporales](sdk/temporary-tables.md) | `TemporaryTable<T>`: filas en memoria, claves, LINQ, elegir entre ellas en un diálogo |
 | Páginas | [Páginas: direcciones, navegación y guardado](sdk/pages.md) | Tipos de página, opciones de `[Page]`, direcciones, guardado, inserción en línea |
 |  | [Listas: filtros, vistas, totales y búsqueda](sdk/lists.md) | Sintaxis de filtros, vistas, totales, búsqueda, drill-down y lookup |
 |  | [Subpáginas, FactBoxes y páginas compuestas](sdk/parts.md) | `ListPartPage`, `FactBoxPage`, panel de filtros, zonas y elementos con nombre |
 |  | [Páginas dinámicas: Visible, Editable y variables](sdk/dynamic-pages.md) | `Visible`, `Editable`, variables de página, triggers de página |
-|  | [Acciones](sdk/actions.md) | `[PageAction]`, alcance, transacción, permisos, acciones que piden datos |
+|  | [Acciones](sdk/actions.md) | `[PageAction]`, alcance, transacción, permisos, atajos de teclado, acciones que piden datos |
+|  | [Ventanas de progreso](sdk/progress-windows.md) | `OpenProgress`: pasos, texto y *Cancelar* durante un proceso largo |
 |  | [Role Centers y widgets](sdk/role-centers.md) | Widgets de indicador, gráfico, lista, enlaces y valor; perfiles; periodos |
 |  | [Asistentes y diarios](sdk/wizards-journals.md) | `WizardPage<T>`, `WorksheetPage<T>` |
 |  | [Diagramas, calendario, kanban y Gantt](sdk/diagrams-planning.md) | `DiagramPage<T>`, `CalendarPage<T>`, `KanbanPage<T>`, `GanttPage<T>` |

@@ -75,6 +75,11 @@ public async Task ProjectDetails(ProjectTask task, ActionContext<ProjectTask> co
 - The page types are checked by the compiler: `TPage` must be a list of `TEntity` (lookups) or a card of `TEntity`
   (modal card).
 - They are available where questions are: `IUserDialogs`, `ActionContext`, `PageContext` and the static `Dialog`.
+- With a [temporary table](sdk/temporary-tables.md#showing-the-rows) instead of filters (`LookupAsync<TPage, TEntity>(rows)`,
+  `LookupManyAsync<TPage, TEntity>(rows)`), the list shows those rows in memory, read-only, and returns the row objects
+  the user picks.
+- A long process shows a [progress window](sdk/progress-windows.md) with `OpenProgress(title, total)`, in the same places.
+  It asks nothing, so it also works after writing.
 
 The question rules apply as well (`DF0204`, `DF0205`, `DF0206`): pick and review before writing anything. The card in
 the dialog saves in its own unit of work, so the caller's transaction must not hold a lock on that record
@@ -82,7 +87,7 @@ the dialog saves in its own unit of work, so the caller's transaction must not h
 
 | Code | When |
 | --- | --- |
-| `DF0581` | The page is not installed in the environment or is not over a stored table (virtual tables and queries cannot be picked from code), or the table has no list. |
+| `DF0581` | The page is not installed in the environment or is not over a stored table (virtual tables and queries cannot be picked from code), or the table has no list. Over a temporary table: the page is not an installed list over its table (which may be virtual). |
 | `DF0582` | A filter names a field the page's table does not have. |
 | `DF0583` | `RunModalAsync` with a record that is new or has unsaved changes: the card shows what is in the database. |
 | `DF0584` | The user is not allowed to open the page. |
@@ -165,7 +170,7 @@ protected override void Build(CardBuilder<Opportunity> card)
 
 - xunit: `PageTriggersTests` (with the test kit: `TestSession.Answer(...)` gives the answers and `Asked` the questions;
   `TestPage.AssistEditAsync` and `LeaveAsync`); `FieldHelpAndLookupTests` (lookups, modal cards and their errors, on a test
-  extension and on Northwind Projects).
+  extension and on Northwind Projects); `TemporaryRecordsTests` (lookups over a temporary table and progress windows).
 - Playwright: `tests/e2e/lookups.mjs` on Northwind Projects (*Copy tasks from…* on the project card, *Project details* on
   the task card).
 - Playwright: `tests/e2e/triggers.mjs` on Northwind CRM (*My Opportunities*, the opportunity card).

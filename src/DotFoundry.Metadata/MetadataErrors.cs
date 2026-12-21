@@ -460,4 +460,13 @@ public static class MetadataErrorCodes
     /// fragment, or <c>TelemetryHeaders</c> is not a list of <c>name=value</c> pairs.
     /// </summary>
     public const string InvalidTelemetryEndpoint = "DF0610";
+
+    // Keyboard shortcuts of actions: DF0640–DF0641 (DF0642–DF0644 are runtime codes of temporary tables and progress windows).
+    /// <summary>
+    /// A <c>ShortcutKey</c> that is not modifiers plus a supported key, a letter or digit without <c>Ctrl</c> or <c>Alt</c>,
+    /// or a shortcut the browser or the platform already use.
+    /// </summary>
+    public const string InvalidShortcutKey = "DF0640";
+    /// <summary>The same <c>ShortcutKey</c> on two actions of a page, counting those its page extensions add.</summary>
+    public const string DuplicateShortcutKey = "DF0641";
 }

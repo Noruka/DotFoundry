@@ -16,7 +16,7 @@
     by renumbering 10, 20… An error returns the card to its place. Click selects (FactBoxes and actions), double-click
     opens the card.
 *@
-<div class="flex flex-col gap-5" data-kanban="@Page.Name">
+<div class="flex flex-col gap-6" data-kanban="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
         <Badges>
             @if (_columns is not null)
@@ -31,13 +31,13 @@
         <ChildContent>
             <ActionGroup Name="new" Position="20" Visible="@(_card is not null && _canInsert)">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => Pages.OpenNew(_card!, Filters)" Disabled="_busy" data-action="new">
-                    <LucideIcon Name="plus" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                     @T("New")
                 </BbButton>
             </ActionGroup>
             <ActionGroup Name="record" Position="30" Visible="@(_card is not null)">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open">
-                    <LucideIcon Name="file-text" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                     @T("Open")
                 </BbButton>
             </ActionGroup>
@@ -51,7 +51,7 @@
             <BbTooltip>
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
-                        <LucideIcon Name="refresh-cw" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                     </BbButton>
                 </BbTooltipTrigger>
                 <BbTooltipContent>@T("Refresh")</BbTooltipContent>
@@ -61,7 +61,7 @@
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
@@ -78,7 +78,7 @@
         </BbAlert>
     }
 
-    <div class="flex items-start gap-5">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div class="flex min-w-0 flex-1 items-start gap-4 overflow-x-auto pb-2">
             @if (_columns is null)
             {
@@ -95,7 +95,7 @@
                     var cards = _cards[column.Id];
                     <BbCard @key="column.Id" Class="w-72 shrink-0" data-kanban-column="@column.Id">
                         <BbCardHeader Class="flex flex-row items-center justify-between gap-2 pb-3">
-                            <BbCardTitle Class="@($"truncate text-sm {PlanningStyles.Accent(column.Style)}")">@column.Caption</BbCardTitle>
+                            <BbCardTitle As="h2" Class="@($"truncate text-sm {PlanningStyles.Accent(column.Style)}")">@column.Caption</BbCardTitle>
                             <BbBadge Variant="@(column.Limit is { } limit && column.Total >= limit ? BadgeVariant.Destructive : BadgeVariant.Secondary)" Class="tabular-nums" data-column-count>
                                 @(column.Limit is { } max ? $"{column.Total} / {max}" : column.Total.ToString())
                             </BbBadge>

@@ -11,12 +11,12 @@
 }
 else
 {
-    <BbItemGroup Class="gap-0">
+    <BbItemGroup role="group" Class="gap-0">
         @foreach (var item in Page.Layout.Groups.SelectMany(g => g.Fields))
         {
             var field = Page.Field(item.Property);
             if (item.VisibleWhen is { } visible && !visible(_shown)) continue;
-            <BbItem @key="field.Key" Size="ItemSize.Sm" Class="px-0 py-1.5">
+            <BbItem @key="field.Key" Size="ItemSize.Sm" Class="px-0 py-2">
                 <BbItemContent>
                     <BbItemDescription>@(Page.TextOrNull(item.Caption) ?? field.Caption)</BbItemDescription>
                     <BbItemTitle Class="@(FieldDisplay.IsNumeric(FieldDisplay.Underlying(field)) ? "tabular-nums" : null)">

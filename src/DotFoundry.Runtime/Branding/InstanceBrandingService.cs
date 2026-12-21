@@ -130,7 +130,7 @@ public sealed class InstanceBrandingService(EnvironmentRegistry registry, IServi
             var light = new List<ThemeVariable>();
             var dark = new List<ThemeVariable>();
             if (primary is not null) light.AddRange(ThemeVariables.ForPrimary(primary));
-            if ((Blank(settings.PrimaryColorDark) ?? primary) is { } darkPrimary) dark.AddRange(ThemeVariables.ForPrimary(darkPrimary));
+            if ((Blank(settings.PrimaryColorDark) ?? primary) is { } darkPrimary) dark.AddRange(ThemeVariables.ForPrimary(darkPrimary, dark: true));
             try
             {
                 var pasted = ThemeVariables.Parse(settings.ThemeVariables);

@@ -69,7 +69,7 @@ else if (_openError is not null)
 }
 else
 {
-<div class="@(Embedded ? "flex flex-col gap-3" : "flex flex-col gap-5")" data-list="@Page.Name">
+<div class="@(Embedded ? "flex flex-col gap-3" : "flex flex-col gap-6")" data-list="@Page.Name">
     @if (!Embedded && !Picking)
     {
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
@@ -77,7 +77,7 @@ else
             <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums">@(_total < 0 ? "…" : _total == 1 ? T("{0} row", _total.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)) : T("{0} rows", _total.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)))</BbBadge>
             @if (_filtered)
             {
-                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="filter" Size="12" /> @T("Filtered")</BbBadge>
+                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="filter" Size="12" /> @T("Filtered")</BbBadge>
             }
         </Badges>
     </PageHeader>
@@ -98,14 +98,14 @@ else
                     {
                         <BbInputGroup Class="h-9 w-48" data-search-box="">
                             <BbInputGroupAddon Align="InputGroupAlign.InlineStart">
-                                <LucideIcon Name="search" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="search" Size="16" />
                             </BbInputGroupAddon>
                             <BbInputGroupInput Class="min-w-0" Value="@_search" ValueChanged="SearchAsync" UpdateTiming="UpdateTiming.Debounced" DebounceInterval="300"
                                                Placeholder="@T("Search…")" AriaLabel="@T("Search {0}", Page.Caption)" OnInputRef="@(r => _searchInput = r)"
                                                @onkeydown="SearchKeyAsync" data-search="" />
                             <BbInputGroupAddon Align="InputGroupAlign.InlineEnd">
                                 <BbInputGroupButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="CloseSearchAsync" AriaLabel="@T("Clear search")" data-search-clear="">
-                                    <LucideIcon Name="x" Size="14" />
+                                    <LucideIcon aria-hidden="true" Name="x" Size="14" />
                                 </BbInputGroupButton>
                             </BbInputGroupAddon>
                         </BbInputGroup>
@@ -115,7 +115,7 @@ else
                         <BbTooltip>
                             <BbTooltipTrigger AsChild="true">
                                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="OpenSearch" AriaLabel="@T("Search")" data-toggle="search">
-                                    <LucideIcon Name="search" Size="16" />
+                                    <LucideIcon aria-hidden="true" Name="search" Size="16" />
                                 </BbButton>
                             </BbTooltipTrigger>
                             <BbTooltipContent>@T("Search")</BbTooltipContent>
@@ -123,7 +123,7 @@ else
                     }
                 }
                 <BbButton Variant="@(_filtersOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.Small" OnClick="ToggleFilters" aria-pressed="@(_filtersOpen ? "true" : "false")" data-toggle="filters">
-                    <LucideIcon Name="filter" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="filter" Size="16" />
                     @T("Filters")@(_filterState.Filtering.ActiveFilterCount > 0 ? $" ({_filterState.Filtering.ActiveFilterCount})" : null)
                 </BbButton>
                 @if (Worksheet && Page.Layout.Worksheet!.BatchField is not null && !Embedded)
@@ -137,7 +137,7 @@ else
             @* Without insert or delete permission the button does not appear; TableService would check it anyway. *@
             <ActionGroup Name="new" Position="20" Visible="@((_card is not null || InlineInsert) && CanInsert)">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="NewAsync" Disabled="_busy" data-action="new">
-                    <LucideIcon Name="plus" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                     @T("New")
                 </BbButton>
             </ActionGroup>
@@ -145,7 +145,7 @@ else
                 @if (CanDelete)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelectedAsync" Disabled="@(_busy || SelectedCount == 0)" Class="text-destructive hover:text-destructive">
-                        <LucideIcon Name="trash-2" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="trash-2" Size="16" />
                         @T("Delete")@(SelectedCount > 0 ? $" {(_allMatching ? _total : SelectedCount)}" : null)
                     </BbButton>
                 }
@@ -154,7 +154,7 @@ else
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="SelectAllMatching" AriaLabel="@T("Select all {0}", _total)" data-action="select-all">
-                                <LucideIcon Name="list-checks" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="list-checks" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent>@T("Select all {0} matching rows", _total)</BbTooltipContent>
@@ -165,7 +165,7 @@ else
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="ClearSelection" AriaLabel="@T("Clear selection")" data-action="clear-selection">
-                                <LucideIcon Name="x" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="x" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent>@T("Clear selection")</BbTooltipContent>
@@ -185,7 +185,7 @@ else
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="OpenSelected" Disabled="@(SelectedCount != 1)" AriaLabel="@T("Detail")" data-action="detail">
-                            <LucideIcon Name="file-text" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@T("Detail (select one row)")</BbTooltipContent>
@@ -197,7 +197,7 @@ else
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_editing ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleEditingAsync" Disabled="_busy" aria-pressed="@(_editing ? "true" : "false")" AriaLabel="@T("Edit list")" data-toggle="edit">
-                            <LucideIcon Name="@(_editing ? "eye" : "pencil")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_editing ? "eye" : "pencil")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_editing ? T("View (stop editing)") : T("Edit list"))</BbTooltipContent>
@@ -213,7 +213,7 @@ else
                         <BbTooltip>
                             <BbTooltipTrigger AsChild="true">
                                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Disabled="_busy" AriaLabel="@T("Excel")" data-action="excel">
-                                    <LucideIcon Name="file-spreadsheet" Size="16" />
+                                    <LucideIcon aria-hidden="true" Name="file-spreadsheet" Size="16" />
                                 </BbButton>
                             </BbTooltipTrigger>
                             <BbTooltipContent>@T("Excel")</BbTooltipContent>
@@ -223,14 +223,14 @@ else
                         @if (Excel.CanExport(Page))
                         {
                             <BbDropdownMenuItem OnClick="ExportToExcelAsync" data-action="excel-export">
-                                <Icon><LucideIcon Name="file-down" Size="16" /></Icon>
+                                <Icon><LucideIcon aria-hidden="true" Name="file-down" Size="16" /></Icon>
                                 <ChildContent>@T("Export to Excel")</ChildContent>
                             </BbDropdownMenuItem>
                         }
                         @if (Excel.CanImport(Page))
                         {
                             <BbDropdownMenuItem OnClick="ImportFromExcelAsync" data-action="excel-import">
-                                <Icon><LucideIcon Name="file-up" Size="16" /></Icon>
+                                <Icon><LucideIcon aria-hidden="true" Name="file-up" Size="16" /></Icon>
                                 <ChildContent>@T("Import from Excel")</ChildContent>
                             </BbDropdownMenuItem>
                         }
@@ -242,7 +242,7 @@ else
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => _personalizing = true)" AriaLabel="@T("Personalize")" data-action="personalize">
-                            <LucideIcon Name="sliders-horizontal" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="sliders-horizontal" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@T("Personalize")</BbTooltipContent>
@@ -251,7 +251,7 @@ else
             <BbTooltip>
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="RefreshAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-refresh>
-                        <LucideIcon Name="refresh-cw" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                     </BbButton>
                 </BbTooltipTrigger>
                 <BbTooltipContent>@T("Refresh")</BbTooltipContent>
@@ -262,7 +262,7 @@ else
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_startOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleStart" aria-pressed="@(_startOpen ? "true" : "false")" AriaLabel="@T("Side panel")" data-toggle="start">
-                            <LucideIcon Name="@(_startOpen ? "panel-left-close" : "panel-left-open")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_startOpen ? "panel-left-close" : "panel-left-open")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_startOpen ? T("Hide side panel") : T("Show side panel"))</BbTooltipContent>
@@ -274,7 +274,7 @@ else
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
@@ -294,7 +294,7 @@ else
 
     @* The areas: filter pane, the page's left pane, the content (the grid and whatever the page puts around it,
        which follows the selected row) and the FactBox pane; the side panes are collapsible. *@
-    <div class="flex items-start gap-5">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
     @if (!Embedded)
     {
         <SidePane Open="_filtersOpen" Width="w-72" Side="PaneSide.Filters">
@@ -309,7 +309,7 @@ else
     }
     @if (HasContent)
     {
-        <div class="flex min-w-0 flex-1 flex-col gap-5">
+        <div class="flex min-w-0 flex-1 flex-col gap-6">
             <PageElementsView Host="Page" Elements="Page.Layout.Content" Record="_current" Selections="_selections"
                               Groups="_groups" PartOrder="_personalization.Parts" GroupRun="ReadOnlyGroups" Repeater="Grid" />
         </div>
@@ -386,7 +386,7 @@ else
                         {
                             @* Clicking anywhere in the cell opens it for editing (bypassing the row, which toggles selection). *@
                             @* Outlined: the cell opens for editing on click (bypassing the row selection). *@
-                            <div class="@(AlignRight(fieldMeta, column) ? "flex min-h-7 w-full cursor-text items-center justify-end rounded-sm border border-input px-1.5" : "flex min-h-7 w-full cursor-text items-center rounded-sm border border-input px-1.5")" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true" data-edit-cell="@title">
+                            <div class="@(AlignRight(fieldMeta, column) ? "flex min-h-7 w-full cursor-text items-center justify-end rounded-sm border border-input px-2" : "flex min-h-7 w-full cursor-text items-center rounded-sm border border-input px-2")" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true" data-edit-cell="@title">
                                 <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
                             </div>
                         }
@@ -451,7 +451,7 @@ else
                         @foreach (var item in group.Fields.Where(f => f.VisibleWhen is null || f.VisibleWhen(_current)))
                         {
                             var fieldMeta = Page.Field(item.Property);
-                            <BbItem @key="fieldMeta.Key" Size="ItemSize.Sm" Class="px-0 py-1.5">
+                            <BbItem @key="fieldMeta.Key" Size="ItemSize.Sm" Class="px-0 py-2">
                                 <BbItemContent>
                                     <BbItemDescription>@(Page.TextOrNull(item.Caption) ?? fieldMeta.Caption)</BbItemDescription>
                                     <BbItemTitle Class="@(FieldDisplay.IsNumeric(FieldDisplay.Underlying(fieldMeta)) ? "tabular-nums" : null)">
@@ -651,16 +651,16 @@ else
                     <BbDropdownMenuTrigger>
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="@(active ? "h-7 w-7 text-primary" : "h-7 w-7 text-muted-foreground")"
                                   AriaLabel="@T("Filter {0}", title)" data-column-filter="@field.Key">
-                            <LucideIcon Name="filter" Size="14" />
+                            <LucideIcon aria-hidden="true" Name="filter" Size="14" />
                         </BbButton>
                     </BbDropdownMenuTrigger>
                     <BbDropdownMenuContent Class="min-w-48">
                         <BbDropdownMenuItem OnClick="@(() => FilterColumn(field))" data-action="filter-column">
-                            <Icon><LucideIcon Name="filter" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="filter" Size="16" /></Icon>
                             <ChildContent>@T("Filter…")</ChildContent>
                         </BbDropdownMenuItem>
                         <BbDropdownMenuItem OnClick="@(() => FilterByValueAsync(field))" Disabled="@(CurrentRow() is null)" data-action="filter-by-value">
-                            <Icon><LucideIcon Name="text-search" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="text-search" Size="16" /></Icon>
                             <ChildContent>@T("Filter by this value")</ChildContent>
                         </BbDropdownMenuItem>
                     </BbDropdownMenuContent>

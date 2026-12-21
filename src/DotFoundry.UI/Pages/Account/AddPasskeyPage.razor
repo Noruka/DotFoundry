@@ -19,7 +19,7 @@
 
 <BbCard>
     <BbCardHeader>
-        <BbCardTitle>@T("Add a passkey")</BbCardTitle>
+        <BbCardTitle As="h1">@T("Add a passkey")</BbCardTitle>
         <BbCardDescription>@T("A passkey signs you in with your fingerprint, face or device PIN instead of your password and code. It stays on this device or in your password manager.")</BbCardDescription>
     </BbCardHeader>
     <BbCardContent>
@@ -63,7 +63,7 @@
                     }
                     else
                     {
-                        <LucideIcon Name="fingerprint" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="fingerprint" Size="16" />
                     }
                     @T("Create passkey")
                 </BbButton>

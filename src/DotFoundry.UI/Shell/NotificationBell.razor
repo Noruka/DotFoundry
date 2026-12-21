@@ -17,11 +17,11 @@
 *@
 @if (_userCode is not null)
 {
-    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenAsync" AriaLabel="@T("Notifications")" Class="gap-1.5" data-notifications>
-        <LucideIcon Name="@(_unread > 0 ? "bell-dot" : "bell")" Size="16" />
+    <BbButton Variant="ButtonVariant.Ghost" OnClick="OpenAsync" AriaLabel="@T("Notifications")" Class="gap-2 px-3 max-sm:h-11 max-sm:min-w-11" data-notifications>
+        <LucideIcon aria-hidden="true" Name="@(_unread > 0 ? "bell-dot" : "bell")" Size="16" />
         @if (_unread > 0)
         {
-            <BbBadge Variant="BadgeVariant.Destructive" Class="px-1.5 text-[10px]" data-unread-count="@_unread">@(_unread > 99 ? "99+" : _unread.ToString(CultureInfo.CurrentCulture))</BbBadge>
+            <BbBadge Variant="BadgeVariant.Destructive" Class="px-2 text-xs" data-unread-count="@_unread">@(_unread > 99 ? "99+" : _unread.ToString(CultureInfo.CurrentCulture))</BbBadge>
         }
     </BbButton>
     <BbSheet Open="_open" OpenChanged="@(open => _open = open)">
@@ -34,7 +34,7 @@
             {
                 <div class="flex justify-end">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="MarkAllAsync" Class="gap-2" data-mark-all-read>
-                        <LucideIcon Name="check-check" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="check-check" Size="16" />
                         @T("Mark all as read")
                     </BbButton>
                 </div>
@@ -45,14 +45,14 @@
             }
             else
             {
-                <BbItemGroup Class="gap-2">
+                <BbItemGroup role="group" Class="gap-2">
                     @foreach (var item in _items)
                     {
                         var target = Target(item);
                         <BbItem @key="item.EntryNo" Variant="@(item.ReadAt is null ? ItemVariant.Outline : ItemVariant.Muted)" Size="ItemSize.Sm"
                                 data-notification="@item.EntryNo" data-read="@(item.ReadAt is not null ? "true" : "false")">
                             <BbItemMedia Variant="ItemMediaVariant.Icon">
-                                <LucideIcon Name="@(item.ReadAt is null ? "bell-dot" : "bell")" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="@(item.ReadAt is null ? "bell-dot" : "bell")" Size="16" />
                             </BbItemMedia>
                             <BbItemContent>
                                 <BbItemTitle>@item.Message</BbItemTitle>
@@ -71,7 +71,7 @@
                                     @if (item.ReadAt is null)
                                     {
                                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => MarkAsync(item))" AriaLabel="@T("Mark as read")" data-notification-read>
-                                            <LucideIcon Name="check" Size="16" />
+                                            <LucideIcon aria-hidden="true" Name="check" Size="16" />
                                         </BbButton>
                                     }
                                 </BbButtonGroup>

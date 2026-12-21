@@ -12,7 +12,7 @@ public class AccountList : ListPage<Account>
 {
     protected override void Build(ListBuilder<Account> list)
     {
-        list.Column(a => a.No).Width(110);
+        list.Column(a => a.No).Width(120);
         list.Column(a => a.Name);
         list.Column(a => a.Type).Control(FieldControl.Badge).Width(140);
         list.Column(a => a.Industry);

@@ -10,9 +10,9 @@
     ''). It writes to the same filter state as the DataGrid headers, so a filter set here shows in the column and vice
     versa. Text that cannot be parsed is flagged under the field and does not change the filter.
 *@
-<BbCard Class="w-72 shrink-0" data-filter-pane>
+<BbCard Class="w-full shrink-0 lg:w-72" data-filter-pane>
     <BbCardHeader Class="flex flex-row items-center justify-between gap-2">
-        <BbCardTitle Class="text-sm">@T("Filter list by")</BbCardTitle>
+        <BbCardTitle As="h2" Class="text-sm">@T("Filter list by")</BbCardTitle>
         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ClearAllAsync" Disabled="@(!State.Filtering.HasFilters)">@T("Clear")</BbButton>
     </BbCardHeader>
     <BbCardContent Class="flex flex-col gap-6">

@@ -30,7 +30,7 @@
     FactBoxes follow the selected node. Z.Blazor.Diagrams ships its own stylesheet (style.min.css) for the canvas and
     layers: an accepted exception to "Blueprint only", because Blueprint has no diagrams.
 *@
-<div class="flex flex-col gap-5" data-diagram="@Page.Name">
+<div class="flex flex-col gap-6" data-diagram="@Page.Name">
     @if (!ReadOnly)
     {
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
@@ -40,7 +40,7 @@
                 <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums">@(_data.Nodes.Count == 1 ? T("{0} node", _data.Nodes.Count) : T("{0} nodes", _data.Nodes.Count)) · @(_data.Links.Count == 1 ? T("{0} link", _data.Links.Count) : T("{0} links", _data.Links.Count))</BbBadge>
                 @if (_data.Truncated)
                 {
-                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Nodes.Count, _data.Total)</BbBadge>
+                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Nodes.Count, _data.Total)</BbBadge>
                 }
             }
         </Badges>
@@ -52,27 +52,27 @@
                 @if (_card is not null)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open-node">
-                        <LucideIcon Name="file-text" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                         @T("Open")
                     </BbButton>
                 }
                 @if (_canDelete)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelectedLinksAsync" Disabled="@(_busy || !_diagram.Links.Any(l => l.Selected))" Class="text-destructive hover:text-destructive" data-action="delete-link">
-                        <LucideIcon Name="unlink" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="unlink" Size="16" />
                         @T("Delete link")
                     </BbButton>
                 }
             </ActionGroup>
             <ActionGroup Name="canvas" Position="20">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="FitAll" Disabled="@(_busy || _data is null || _data.Nodes.Count == 0)" data-action="fit">
-                    <LucideIcon Name="maximize" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="maximize" Size="16" />
                     @T("Fit")
                 </BbButton>
                 @if (Diagram.Canvas.Movable)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ArrangeAsync" Disabled="@(_busy || _data is null || _data.Nodes.Count == 0)" data-action="arrange">
-                        <LucideIcon Name="layout-grid" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="layout-grid" Size="16" />
                         @T("Arrange")
                     </BbButton>
                 }
@@ -86,12 +86,12 @@
             }
             @if (_data?.CanEditLinks == true || _canDelete)
             {
-                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="pencil" Size="12" /> @T("Links editable")</BbBadge>
+                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="pencil" Size="12" /> @T("Links editable")</BbBadge>
             }
             <BbTooltip>
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
-                        <LucideIcon Name="refresh-cw" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                     </BbButton>
                 </BbTooltipTrigger>
                 <BbTooltipContent>@T("Refresh")</BbTooltipContent>
@@ -101,7 +101,7 @@
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
@@ -119,7 +119,7 @@
         </BbAlert>
     }
 
-    <div class="flex items-start gap-5">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
         <BbCard Class="min-w-0 flex-1 overflow-hidden">
             @if (_data is null)
             {

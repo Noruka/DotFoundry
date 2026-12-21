@@ -19,7 +19,7 @@
     open, it goes back). Leaving with changes asks first.
 *@
 <NavigationLock ConfirmExternalNavigation="@(_dirty && !_finished)" />
-<div class="flex flex-col gap-5" data-wizard="@Page.Name">
+<div class="flex flex-col gap-6" data-wizard="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])" />
 
     @if (_state is null)
@@ -75,7 +75,7 @@
                         @if (index > 0)
                         {
                             <BbButton Variant="ButtonVariant.Outline" Disabled="_running" OnClick="Back" data-wizard-action="back">
-                                <LucideIcon Name="arrow-left" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="arrow-left" Size="16" />
                                 @T("Back")
                             </BbButton>
                         }
@@ -87,13 +87,13 @@
                             }
                             <BbButton Disabled="@(_running || _changing > 0)" OnClick="() => NextAsync(steps[index])" data-wizard-action="next">
                                 @T("Next")
-                                <LucideIcon Name="arrow-right" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="arrow-right" Size="16" />
                             </BbButton>
                         }
                         else
                         {
                             <BbButton Disabled="@(_running || _changing > 0)" OnClick="FinishAsync" data-wizard-action="finish">
-                                <LucideIcon Name="check" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="check" Size="16" />
                                 @(Layout.FinishCaption is { } finish ? Page.Text(finish) : T("Finish"))
                             </BbButton>
                         }

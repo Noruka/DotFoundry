@@ -25,6 +25,19 @@ Decisions (2026-10-10), also in `CLAUDE.md`:
   variables, not the components.
 - **Full screen width**: neither the shell nor the pages use `max-w-*`.
 - No side menu: the **Command** palette (`Ctrl+K`) searches pages.
+- **Small screens and accessibility** (2026-12-21, design review with a floor of objective checks):
+  - Below the `lg` breakpoint (1024 px) the side panes (filters, left pane, FactBoxes, page inspection) stack under or
+    above the content at full width instead of squeezing it (`flex-col lg:flex-row`); below `sm` (640 px) the action
+    bar scrolls sideways instead of wrapping, the header shows the brand icon and a square search button, and the small
+    text size is 16 px (a media block of variables at the end of `theme.css`; Blueprint's inputs already do it).
+  - Touch targets are at least 44×44 px below `sm` (`max-sm:size-11` / `max-sm:h-11` on header buttons, breadcrumbs,
+    the favorite star, fold buttons and the Admin center sidebar); the desktop keeps its density.
+  - Contrast: text at least 4.5:1, field borders (`--input`), chart colors and icons at least 3:1, in both modes.
+  - Icons drawn with `LucideIcon` are decorative and always carry `aria-hidden="true"` (the text or the button's
+    `AriaLabel` names them); extension icons too. Card titles say their level with `As`: `h1` for the only title of an
+    account or public page, `h2` for groups, FactBoxes and panes under the page's `h1`. `BbItemGroup` takes
+    `role="group"`, because Blueprint's `list` role would require list items that `BbItem` does not render.
+  - Spacing follows the 4/8/12/16/24/32/48 scale (`gap-6` between the content and its panes).
 
 ### Tailwind build
 
@@ -35,7 +48,7 @@ build it and commit it. Utilities are written without prefix (`class="flex gap-4
 
 ### Theme and branding
 
-The default theme is **Ember** (2026-11-25): ember (`--primary`, the orange of red-hot iron, `oklch(0.55 0.15 50)` in
+The default theme is **Ember** (2026-11-25): ember (`--primary`, the orange of red-hot iron, `oklch(0.53 0.15 50)` in
 light and `oklch(0.72 0.16 50)` in dark) over warm stone in light and anvil in dark, charts in ember, steel,
 ochre, patina and plum, a 0.375 rem radius and tinted shadows. Everything is a `theme.css` variable, compatible with tweakcn:
 anyone who wants another look changes the variables. The font is **Inter** (OFL license), served from
@@ -53,7 +66,7 @@ and the theme colors, from the Admin center (see [Branding from the Admin center
 | `Icon` | `anvil` | Lucide icon (a `LucideIcon` name) over the primary color |
 | `Favicon` | empty | Custom tab icon: address of a `.svg`, `.png` or `.ico` (in the host's `wwwroot`, with a leading slash, or a full URL). If empty, it is drawn from `Icon` |
 | `AppleTouchIcon` | empty | 180×180 icon for the iOS home screen; if empty, the `Favicon` one or the DotFoundry one |
-| `IconBackground` | `#b45000` | Background of the drawn icon and `theme-color` (browser bar on mobile): the Ember primary |
+| `IconBackground` | `#ad4a00` | Background of the drawn icon and `theme-color` (browser bar on mobile): the Ember primary |
 | `IconForeground` | `#fcfaf7` | Stroke of the drawn icon |
 
 **Tab icon** (2026-11-25; `Branding/Favicon` and `Branding/FaviconLinks` in DotFoundry.UI). Without `Favicon`,
@@ -80,7 +93,7 @@ field keeps the host configuration, which the card shows next to it:
 | Icon | A Lucide icon name; it must exist (`DF0400`) |
 | Icon background, Icon color | The colors of the drawn tab icon (`#rrggbb`). Empty: the primary color and white or near-black, whichever contrasts more |
 | Tab icon file | Like `Favicon`: a file of the host (`/brand/icon.svg`) or an `https` address |
-| Primary color, Primary color (dark mode) | `#rrggbb`. They set `--primary`, `--ring`, `--sidebar-primary`, `--sidebar-ring` and `--chart-1`, with `--primary-foreground` white or near-black by contrast. Without the dark one, the light one is used in both modes |
+| Primary color, Primary color (dark mode) | `#rrggbb`. They set `--primary`, `--ring`, `--sidebar-primary`, `--sidebar-ring` and `--chart-1`, with `--primary-foreground` white or near-black by contrast. Without the dark one, the light one is used in both modes. Because the primary is also link and focus-ring color, one that does not reach 4.5:1 against the page is darkened (light mode) or lightened (dark mode) in 5 % steps until it does (`ThemeVariables.Readable`); the drawn icon keeps the color as chosen |
 | Theme variables | Any other theme variable, pasted in the format of shadcn/ui theme generators (tweakcn): `:root { --name: value; }` and `.dark { … }` blocks. They go after the primary color. `--radius` has no effect: Blazor Blueprint's theme service writes it on `<html>` |
 
 `InstanceBrandingService` (singleton) composes the branding in effect (`EffectiveBranding`): configuration, then the
@@ -306,7 +319,8 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
 ## Action bar
 
 `Shared/PageHeader` (breadcrumbs, title, badges) and, below it, `Shared/ActionBar` (2026-10-10): a
-`BbButtonGroup` in a single row, with flat buttons (`Ghost`, `Small`) centered.
+`BbButtonGroup` in a single row, with flat buttons (`Ghost`, `Small`) centered. Below `sm` the row does not wrap: it
+scrolls sideways, so labels stay on one line and the page never overflows.
 
 - Each section is a `Shared/ActionGroup` with `Position` (tens: filters 10, New 20, selection 30, page actions
   40/41, Back 50) and is hidden with `Visible="false"`, never with `@if`, so that `ActionBarSections` renders the separator
@@ -348,6 +362,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   row's value in that column as its filter (`''` when empty) and shows it in the pane. A subpage has no pane and keeps
   the grid's own column filters.
 - `FactBoxArea`/`FactBoxView`: right side panel, collapsible with the FactBoxes button, which follows the selected row.
+  Before a row is selected each FactBox shows one muted line ("Select a row to see …") instead of an empty-state block.
   With `Attachments()` on the page it adds the *Attachments* card (`Pages/AttachmentsBox`): a `BbItem` per file with
   download and delete (confirmed with `DialogService`) and a multiple `BbFileUpload` to attach; the download buttons
   are links with `download` so that the Blazor router does not intercept them. The download is the `/files/{id}` endpoint
@@ -371,7 +386,8 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   `Area = Start`, without the system FactBoxes. The rows chosen in the page's `ListPart` parts are stored in
   `Services/PartSelections` (per page), which notifies the parts with `FromPart` so that they follow that row.
 - `Shared/SidePane` animates the width of the side panels with Tailwind transitions and unmounts the content when
-  closed; `Services/PagePanes` (scoped) remembers whether each pane is open.
+  closed; `Services/PagePanes` (scoped) remembers whether each pane is open. Its `Width` (`w-72`, `w-80` or `w-96`)
+  applies from `lg`; below it an open pane is full width in the stacked page and a closed one is not shown.
 
 ## Role Center
 

@@ -28,7 +28,7 @@
 else if (!Reports.CanRun(_report))
 {
     <BbEmpty Title="@_report.Caption" Description="@T("You do not have permission to run report '{0}'.", _report.Caption)">
-        <Icon><LucideIcon Name="lock" Size="20" /></Icon>
+        <Icon><LucideIcon aria-hidden="true" Name="lock" Size="20" /></Icon>
     </BbEmpty>
 }
 else
@@ -40,7 +40,7 @@ else
         <div class="grid gap-6 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
             <BbCard>
                 <BbCardHeader>
-                    <BbCardTitle>@T("Request")</BbCardTitle>
+                    <BbCardTitle As="h2">@T("Request")</BbCardTitle>
                     <BbCardDescription>@T("Choose the options and filters, then preview or download the report.")</BbCardDescription>
                 </BbCardHeader>
                 <BbCardContent Class="flex flex-col gap-6">
@@ -126,16 +126,16 @@ else
                     @if (!Background)
                     {
                         <BbButton OnClick="PreviewAsync" Disabled="@Busy" data-action="preview">
-                            <LucideIcon Name="eye" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="eye" Size="16" />
                             @T("Preview")
                         </BbButton>
                     }
                     <BbButton Variant="@(Background ? ButtonVariant.Default : ButtonVariant.Outline)" OnClick="@(() => RunAsync(ReportFormat.Pdf))" Disabled="@Busy" data-action="pdf">
-                        <LucideIcon Name="file-down" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="file-down" Size="16" />
                         @T("PDF")
                     </BbButton>
                     <BbButton Variant="ButtonVariant.Outline" OnClick="@(() => RunAsync(ReportFormat.Excel))" Disabled="@Busy" data-action="excel">
-                        <LucideIcon Name="sheet" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="sheet" Size="16" />
                         @T("Excel")
                     </BbButton>
                     @if (_running)
@@ -147,7 +147,7 @@ else
 
             <BbCard Class="min-h-[24rem]">
                 <BbCardHeader>
-                    <BbCardTitle>@T("Preview")</BbCardTitle>
+                    <BbCardTitle As="h2">@T("Preview")</BbCardTitle>
                     @if (_rows is { } rows)
                     {
                         <BbCardDescription data-report-rows="@rows">@T("{0} rows read.", rows.ToString("N0"))</BbCardDescription>
@@ -162,7 +162,7 @@ else
                     else
                     {
                         <BbEmpty Title="@T("No preview yet")" Description="@T("Preview shows the PDF here; PDF and Excel download the file.")">
-                            <Icon><LucideIcon Name="file-text" Size="20" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="file-text" Size="20" /></Icon>
                         </BbEmpty>
                     }
                 </BbCardContent>

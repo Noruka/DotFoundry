@@ -28,7 +28,7 @@
         <BbSidebarHeader>
             <BbSidebarHeaderContent>
                 <BbAvatar Size="AvatarSize.Small">
-                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon Name="shield" Size="18" /></BbAvatarFallback>
+                    <BbAvatarFallback Class="rounded-lg bg-primary text-primary-foreground"><LucideIcon aria-hidden="true" Name="shield" Size="18" /></BbAvatarFallback>
                 </BbAvatar>
                 <BbSidebarHeaderInfo>
                     <BbItemTitle Class="truncate text-sm font-semibold">@T("Admin center")</BbItemTitle>
@@ -44,8 +44,8 @@
                         @foreach (var item in _sections)
                         {
                             <BbSidebarMenuItem>
-                                <BbSidebarMenuButton Href="@item.Href" Tooltip="@item.Caption" data-admin-section="@item.Href">
-                                    <LucideIcon Name="@item.Icon" />
+                                <BbSidebarMenuButton Href="@item.Href" Tooltip="@item.Caption" Class="max-sm:h-11" data-admin-section="@item.Href">
+                                    <LucideIcon aria-hidden="true" Name="@item.Icon" />
                                     <span>@item.Caption</span>
                                 </BbSidebarMenuButton>
                             </BbSidebarMenuItem>
@@ -62,8 +62,8 @@
                             @foreach (var environment in _environments)
                             {
                                 <BbSidebarMenuItem>
-                                    <BbSidebarMenuButton Href="@EnvironmentAddress.Home(environment)" Tooltip="@environment.Name" IsActive="false">
-                                        <LucideIcon Name="@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? "server" : "flask-conical")" />
+                                    <BbSidebarMenuButton Href="@EnvironmentAddress.Home(environment)" Tooltip="@environment.Name" IsActive="false" Class="max-sm:h-11">
+                                        <LucideIcon aria-hidden="true" Name="@(environment.Type == DotFoundry.ControlPlane.EnvironmentType.Production ? "server" : "flask-conical")" />
                                         <span>@environment.CustomerCode / @environment.Name</span>
                                     </BbSidebarMenuButton>
                                 </BbSidebarMenuItem>
@@ -78,22 +78,22 @@
                 <BbDropdownMenuTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Class="h-12 w-full justify-start gap-2 px-2" AriaLabel="@T("Account")">
                         <BbAvatar Size="AvatarSize.Small">
-                            <BbAvatarFallback Class="bg-primary/10 text-primary text-xs font-semibold">@Initials(User.DisplayName)</BbAvatarFallback>
+                            <BbAvatarFallback Class="bg-accent text-accent-foreground text-xs font-semibold">@Initials(User.DisplayName)</BbAvatarFallback>
                         </BbAvatar>
                         <BbItemContent Class="min-w-0 flex-1 gap-0 text-start">
                             <BbItemTitle Class="truncate text-sm">@User.DisplayName</BbItemTitle>
                             <BbItemDescription Class="truncate text-xs">@LevelText</BbItemDescription>
                         </BbItemContent>
-                        <LucideIcon Name="chevrons-up-down" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="chevrons-up-down" Size="16" />
                     </BbButton>
                 </BbDropdownMenuTrigger>
                 <BbDropdownMenuContent Side="PopoverSide.Top" Align="PopoverAlign.Start" Class="w-60">
                     <BbDropdownMenuItem Href="/my-settings">
-                        <Icon><LucideIcon Name="languages" Size="16" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="languages" Size="16" /></Icon>
                         <ChildContent>@T("My settings")</ChildContent>
                     </BbDropdownMenuItem>
                     <BbDropdownMenuItem OnClick="ShowPaletteAsync">
-                        <Icon><LucideIcon Name="search" Size="16" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="search" Size="16" /></Icon>
                         <ChildContent>
                             <BbTypographySmall Class="flex-1 font-normal">@T("Search pages")</BbTypographySmall>
                             <BbDropdownMenuShortcut>Ctrl K</BbDropdownMenuShortcut>
@@ -103,12 +103,12 @@
                     @if (Identity.ExternalSignIn)
                     {
                         <BbDropdownMenuItem OnClick="SwitchAccount">
-                            <Icon><LucideIcon Name="users" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="users" Size="16" /></Icon>
                             <ChildContent>@T("Switch account")</ChildContent>
                         </BbDropdownMenuItem>
                     }
                     <BbDropdownMenuItem OnClick="SignOut">
-                        <Icon><LucideIcon Name="log-out" Size="16" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="log-out" Size="16" /></Icon>
                         <ChildContent>@T("Sign out")</ChildContent>
                     </BbDropdownMenuItem>
                 </BbDropdownMenuContent>
@@ -123,16 +123,20 @@
             </LeadingContent>
             <TitleContent>
                 <div class="flex justify-center">
-                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
-                              Class="w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground">
-                        <LucideIcon Name="search" Size="16" />
+                    @* Below sm there is no room for the search box: a square search button instead of a collapsed empty box. *@
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")" Class="size-11 sm:hidden">
+                        <LucideIcon aria-hidden="true" Name="search" Size="18" />
+                    </BbButton>
+                    <BbButton Variant="ButtonVariant.Outline" OnClick="ShowPaletteAsync" AriaLabel="@T("Search pages")"
+                              Class="hidden w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground sm:inline-flex">
+                        <LucideIcon aria-hidden="true" Name="search" Size="16" />
                         <BbTypographySmall Class="flex-1 truncate text-start font-normal leading-normal">@T("Search pages…")</BbTypographySmall>
-                        <BbKbd Size="KbdSize.Small" Class="hidden sm:inline-flex">Ctrl K</BbKbd>
+                        <BbKbd Class="hidden sm:inline-flex">Ctrl K</BbKbd>
                     </BbButton>
                 </div>
             </TitleContent>
             <Actions>
-                <BbDarkModeToggle />
+                <BbDarkModeToggle Class="max-sm:size-11" />
             </Actions>
         </BbAppBar>
         <div class="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8" data-admin-center>

@@ -42,7 +42,7 @@ public static partial class SystemEmailRenderer
     public static string Html(string body, IReadOnlyDictionary<string, string?> values, string appName, string accentColor, string footer)
     {
         var content = Markdown(Fill(body, values, markdown: true), accentColor);
-        var accent = IsColor(accentColor) ? accentColor : "#b45000";
+        var accent = IsColor(accentColor) ? accentColor : "#ad4a00";
         var html = new StringBuilder();
         html.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head>");
         html.Append("<body style=\"margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b;\">");
@@ -71,7 +71,7 @@ public static partial class SystemEmailRenderer
     /// <summary>The body's Markdown subset as HTML.</summary>
     public static string Markdown(string text, string accentColor)
     {
-        var accent = IsColor(accentColor) ? accentColor : "#b45000";
+        var accent = IsColor(accentColor) ? accentColor : "#ad4a00";
         var html = new StringBuilder();
         foreach (var block in Regex.Split(text.ReplaceLineEndings("\n").Trim(), @"\n\s*\n"))
         {

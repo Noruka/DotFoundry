@@ -8,9 +8,9 @@
     <BbCard Class="@CardClass">
         @* Only the title and the chevron toggle: the rest of the header (description, empty space) does not. *@
         <BbCardHeader Class="flex flex-row items-start justify-between gap-4 space-y-0">
-            <div class="flex min-w-0 flex-col items-start gap-1.5">
+            <div class="flex min-w-0 flex-col items-start gap-2">
                 <BbCollapsibleTrigger AsChild="false" Class="cursor-pointer select-none text-left" data-action="fold-title">
-                    <BbCardTitle>@Title</BbCardTitle>
+                    <BbCardTitle As="h2">@Title</BbCardTitle>
                 </BbCollapsibleTrigger>
                 @if (Description is not null)
                 {
@@ -18,12 +18,12 @@
                 }
             </div>
             <BbCollapsibleTrigger>
-                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@(Open ? T("Collapse") : T("Expand"))" data-action="fold">
-                    <LucideIcon Name="@(Open ? "chevron-up" : "chevron-down")" Size="16" />
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@(Open ? T("Collapse") : T("Expand"))" Class="max-sm:size-11" data-action="fold">
+                    <LucideIcon aria-hidden="true" Name="@(Open ? "chevron-up" : "chevron-down")" Size="16" />
                 </BbButton>
             </BbCollapsibleTrigger>
         </BbCardHeader>
-        <BbCollapsibleContent ForceMount="false">
+        <BbCollapsibleContent ForceMount="false" aria-label="@Title">
             <BbCardContent Class="@ContentClass">
                 @ChildContent
             </BbCardContent>

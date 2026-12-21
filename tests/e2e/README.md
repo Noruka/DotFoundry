@@ -14,8 +14,8 @@ console error or 4xx/5xx response.
   inspector (Ctrl+Alt+F1) is a pane beside the list that follows the selected row. Seeds and removes LS01…LS04.
   `rows.mjs` holds the helpers the other scripts use to select a row (`selectRow`) and open it from its link (`openRow`).
 - `columns.mjs` (with Northwind CRM installed): list column widths. At 1280 px the accounts list scrolls horizontally
-  instead of cutting columns and its last column is reachable; at 2560 px the columns stretch to fill the card; Profiles
-  scrolls in a 900 px window; dragging a header edge widens a column, the width survives a reload and "Restore default"
+  instead of cutting columns and its last column is reachable; at 2560 px the Profiles columns stretch to fill the card and
+  in a 640 px window they scroll; dragging a header edge widens a column, the width survives a reload and "Restore default"
   brings the computed one back. Screenshots `columns-*` in light and dark.
 - `scroll.mjs`: infinite scrolling over 130 rows and filtering from the filter pane. Seeds its 130 customers
   S001…S130 with psql and deletes them at the end.

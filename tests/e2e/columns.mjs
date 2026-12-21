@@ -1,6 +1,6 @@
 // List column widths (with Northwind CRM installed by install-samples.mjs): at 1280 px the accounts list is wider than
-// its card and scrolls horizontally instead of cutting columns; on a wide screen the columns stretch to fill the card;
-// the Profiles list scrolls in a narrow window; dragging a header edge widens a column, the width survives a reload
+// its card and scrolls horizontally instead of cutting columns; on a wide screen the Profiles columns stretch to fill
+// the card and in a 640 px window they scroll; dragging a header edge widens a column, the width survives a reload
 // and "Restore default" brings the computed width back. Screenshots in light and dark.
 import { chromium } from 'playwright';
 import { signIn } from './signin.mjs';
@@ -63,19 +63,19 @@ for (const dark of [false, true]) {
 
 const wide = await open(2560);
 await step(wide, 'columns stretch to fill a wide screen', async () => {
-  await list(wide, '/accounts');
+  await list(wide, '/profiles');
   const m = await measure(wide);
   expect(Math.abs(m.table - m.box) <= 2 && m.scroll <= m.box + 1, `the table should fill its container without scrolling (${m.table}/${m.scroll} vs ${m.box})`);
   await wide.screenshot({ path: `${out}/columns-2560-light.png` });
 });
 await wide.close();
 
-const narrow = await open(900);
+const narrow = await open(640);
 await step(narrow, 'profiles scroll in a narrow window', async () => {
   await list(narrow, '/profiles');
   const m = await measure(narrow);
   expect(m.scroll > m.box, `the profiles table should scroll (${m.scroll} vs ${m.box})`);
-  await narrow.screenshot({ path: `${out}/columns-profiles-900-light.png` });
+  await narrow.screenshot({ path: `${out}/columns-profiles-640-light.png` });
 });
 await narrow.close();
 

@@ -33,9 +33,9 @@
 else if (_page is null)
 {
     <BbCard data-embed-invalid>
-        <BbCardContent Class="py-10">
+        <BbCardContent Class="py-12">
             <BbEmpty Title="@T("This link is not valid")" Description="@T("It may have expired. Ask for a new one from the application that opened it.")">
-                <Icon><LucideIcon Name="link-2-off" Size="20" /></Icon>
+                <Icon><LucideIcon aria-hidden="true" Name="link-2-off" Size="20" /></Icon>
             </BbEmpty>
         </BbCardContent>
     </BbCard>
@@ -57,7 +57,7 @@ else if (_record is not null)
             if (fields.Count == 0) continue;
             <BbCard @key="group.Caption" data-group="@group.Caption">
                 <BbCardHeader Class="pb-2">
-                    <BbCardTitle Class="text-base">@_page.Text(group.Caption)</BbCardTitle>
+                    <BbCardTitle As="h2" Class="text-base">@_page.Text(group.Caption)</BbCardTitle>
                 </BbCardHeader>
                 <BbCardContent>
                     <div class="@(group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3")">
@@ -77,7 +77,7 @@ else if (_record is not null)
         {
             <BbCard @key="part.Page.Name" Class="overflow-hidden" data-part="@part.Page.Name">
                 <BbCardHeader Class="pb-2">
-                    <BbCardTitle Class="text-base">@(_page.TextOrNull(part.Layout.Caption) ?? part.Page.Caption)</BbCardTitle>
+                    <BbCardTitle As="h2" Class="text-base">@(_page.TextOrNull(part.Layout.Caption) ?? part.Page.Caption)</BbCardTitle>
                 </BbCardHeader>
                 @if (part.Page.Kind == PageKind.ListPart)
                 {

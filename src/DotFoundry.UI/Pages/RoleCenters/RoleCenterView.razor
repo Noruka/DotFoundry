@@ -16,16 +16,16 @@
     The user's own profile is changed from the dropdown on the right.
     Only widgets whose table the current user can read are rendered (and offered); the rest do not exist for them.
 *@
-<div class="flex flex-col gap-5" data-role-center="@RoleCenter.Name">
+<div class="flex flex-col gap-6" data-role-center="@RoleCenter.Name">
     <PageHeader Title="@RoleCenter.Caption" Eyebrow="@Eyebrow" Description="@Greeting">
         <Badges>
             @if (_custom && !_editing)
             {
-                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="pencil" Size="12" /> @T("Customized")</BbBadge>
+                <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="pencil" Size="12" /> @T("Customized")</BbBadge>
             }
             @if (_editing)
             {
-                <BbBadge><LucideIcon Name="layout-dashboard" Size="12" /> @T("Editing layout")</BbBadge>
+                <BbBadge><LucideIcon aria-hidden="true" Name="layout-dashboard" Size="12" /> @T("Editing layout")</BbBadge>
             }
         </Badges>
     </PageHeader>
@@ -35,13 +35,13 @@
             @* All sections are declared and hidden with Visible, so the bar knows which one gets a separator. *@
             <ActionGroup Name="view" Visible="!_editing">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="StartEdit" Disabled="_busy">
-                    <LucideIcon Name="layout-dashboard" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="layout-dashboard" Size="16" />
                     @T("Edit layout")
                 </BbButton>
             </ActionGroup>
             <ActionGroup Name="refresh" Visible="!_editing">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="Refresh" Disabled="_busy">
-                    <LucideIcon Name="refresh-cw" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                     @T("Refresh")
                 </BbButton>
             </ActionGroup>
@@ -49,9 +49,9 @@
                 <BbDropdownMenu>
                     <BbDropdownMenuTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small">
-                            <LucideIcon Name="plus" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                                 @T("Add widget")
-                                <LucideIcon Name="chevron-down" Size="14" Class="opacity-60" />
+                                <LucideIcon aria-hidden="true" Name="chevron-down" Size="14" Class="opacity-60" />
                         </BbButton>
                     </BbDropdownMenuTrigger>
                     <BbDropdownMenuContent Align="PopoverAlign.Start" Class="w-72">
@@ -78,17 +78,17 @@
                     </BbDropdownMenuContent>
                 </BbDropdownMenu>
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="RestoreDefaultAsync" Disabled="_busy">
-                    <LucideIcon Name="rotate-ccw" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="rotate-ccw" Size="16" />
                     @T("Restore default")
                 </BbButton>
             </ActionGroup>
             <ActionGroup Name="save" Visible="_editing">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="_busy">
-                    <LucideIcon Name="save" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="save" Size="16" />
                     @T("Save")
                 </BbButton>
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="CancelEdit" Disabled="_busy">
-                    <LucideIcon Name="x" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="x" Size="16" />
                     @T("Cancel")
                 </BbButton>
             </ActionGroup>
@@ -97,9 +97,9 @@
             <BbDropdownMenu>
                 <BbDropdownMenuTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@(_editing || _busy)" AriaLabel="@T("Choose my profile")">
-                        <LucideIcon Name="user-cog" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="user-cog" Size="16" />
                             @(Profile is null ? T("No profile") : Of(Profile.Caption))
-                            <LucideIcon Name="chevron-down" Size="14" Class="opacity-60" />
+                            <LucideIcon aria-hidden="true" Name="chevron-down" Size="14" Class="opacity-60" />
                     </BbButton>
                 </BbDropdownMenuTrigger>
                 <BbDropdownMenuContent Align="PopoverAlign.End" Class="w-64">
@@ -108,7 +108,7 @@
                     @foreach (var profile in Profiles)
                     {
                         <BbDropdownMenuItem @key="profile.Code" OnClick="() => ChooseProfileAsync(profile.Code)">
-                            <Icon><LucideIcon Name="@(profile.Code == Profile?.Code ? "check" : "circle-dashed")" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="@(profile.Code == Profile?.Code ? "check" : "circle-dashed")" Size="16" /></Icon>
                             <ChildContent>
                                 <BbTypographySmall Class="flex-1 font-normal">@Of(profile.Caption)</BbTypographySmall>
                                 @if (profile.IsDefault)
@@ -122,7 +122,7 @@
                     {
                         <BbDropdownMenuSeparator />
                         <BbDropdownMenuItem OnClick="() => ChooseProfileAsync(null)">
-                            <Icon><LucideIcon Name="undo-2" Size="16" /></Icon>
+                            <Icon><LucideIcon aria-hidden="true" Name="undo-2" Size="16" /></Icon>
                             <ChildContent>@T("Use the default profile")</ChildContent>
                         </BbDropdownMenuItem>
                     }
@@ -154,7 +154,7 @@
             <BbCard>
                 <BbCardContent Class="py-12">
                     <BbEmpty Title="@T("No widgets on this page")" Description="@(_editing ? T("Use Add widget to bring one from the catalog.") : T("Edit the layout to add widgets, or restore the default layout."))">
-                        <Icon><LucideIcon Name="layout-dashboard" Size="28" /></Icon>
+                        <Icon><LucideIcon aria-hidden="true" Name="layout-dashboard" Size="28" /></Icon>
                     </BbEmpty>
                 </BbCardContent>
             </BbCard>

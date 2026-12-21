@@ -12,7 +12,7 @@ public sealed class FaviconTests
         var branding = new BrandingOptions();
         Assert.True(InstanceBrandingService.Compose(branding, null).UsesDefaultIcon);
         var svg = Favicon.Svg(branding.Icon, branding.IconBackground, branding.IconForeground);
-        Assert.Contains("fill=\"#b45000\"", svg);
+        Assert.Contains("fill=\"#ad4a00\"", svg);
         Assert.Contains("color=\"#fcfaf7\"", svg);
         Assert.Contains("rx=\"7\"", svg);
         Assert.Contains("<path", svg);

@@ -25,6 +25,23 @@ Decisiones (10/10/2026), también en `CLAUDE.md`:
   las variables del tema, no los componentes.
 - **Toda la anchura de la pantalla**: ni el shell ni las páginas llevan `max-w-*`.
 - Sin menú lateral: el **Command** (`Ctrl+K`) busca páginas.
+- **Pantallas pequeñas y accesibilidad** (21/12/2026, revisión de diseño con un suelo de comprobaciones objetivas):
+  - Por debajo del punto `lg` (1024 px) los paneles laterales (filtros, panel izquierdo, FactBoxes, inspección de la
+    página) se apilan debajo o encima del contenido a todo el ancho en lugar de aplastarlo (`flex-col lg:flex-row`); por
+    debajo de `sm` (640 px) la barra de acciones se desplaza en horizontal en lugar de partirse, la cabecera muestra el
+    icono de la marca y un botón de búsqueda cuadrado, y el tamaño de texto pequeño es de 16 px (un bloque de variables
+    con media query al final de `theme.css`; los campos de Blueprint ya lo hacen).
+  - Las zonas táctiles miden al menos 44×44 px por debajo de `sm` (`max-sm:size-11` / `max-sm:h-11` en los botones de
+    la cabecera, las migas, la estrella de favoritos, los botones de plegar y la barra lateral del Admin center); el
+    escritorio conserva su densidad.
+  - Contraste: texto al menos 4,5:1; bordes de campos (`--input`), colores de gráficos e iconos al menos 3:1, en los
+    dos modos.
+  - Los iconos de `LucideIcon` son decorativos y llevan siempre `aria-hidden="true"` (los nombra el texto o el
+    `AriaLabel` del botón); los de extensiones también. Los títulos de tarjeta dicen su nivel con `As`: `h1` para el
+    único título de una página de cuenta o pública, `h2` para grupos, FactBoxes y paneles bajo el `h1` de la página.
+    `BbItemGroup` lleva `role="group"`, porque el rol `list` de Blueprint exigiría elementos de lista que `BbItem` no
+    pinta.
+  - Los espacios siguen la escala 4/8/12/16/24/32/48 (`gap-6` entre el contenido y sus paneles).
 
 ### Compilación de Tailwind
 
@@ -35,7 +52,7 @@ y súbelo. Las utilidades se escriben sin prefijo (`class="flex gap-4"`).
 
 ### Tema y marca
 
-El tema por defecto es **Ember** (brasa) (25/11/2026): brasa (`--primary`, naranja hierro al rojo, `oklch(0.55 0.15 50)` en
+El tema por defecto es **Ember** (brasa) (25/11/2026): brasa (`--primary`, naranja hierro al rojo, `oklch(0.53 0.15 50)` en
 claro y `oklch(0.72 0.16 50)` en oscuro) sobre piedra cálida en claro y yunque en oscuro, gráficos en brasa, acero,
 ocre, pátina y ciruela, radio de 0,375 rem y sombras teñidas. Todo son variables de `theme.css`, compatibles con tweakcn:
 quien quiera otro aspecto cambia las variables. La fuente es **Inter** (licencia OFL), servida desde
@@ -53,7 +70,7 @@ cambiar cada valor, y los colores del tema, desde el Admin center (ver [Marca de
 | `Icon` | `anvil` | Icono de Lucide (nombre de `LucideIcon`) sobre el color primario |
 | `Favicon` | vacío | Icono propio de la pestaña: dirección de un `.svg`, `.png` o `.ico` (en el `wwwroot` del host, con barra delante, o una URL completa). Vacío, se dibuja con `Icon` |
 | `AppleTouchIcon` | vacío | Icono de 180×180 para la pantalla de inicio de iOS; vacío, el de `Favicon` o el de DotFoundry |
-| `IconBackground` | `#b45000` | Fondo del icono dibujado y `theme-color` (barra del navegador en el móvil): el primario de Ember |
+| `IconBackground` | `#ad4a00` | Fondo del icono dibujado y `theme-color` (barra del navegador en el móvil): el primario de Ember |
 | `IconForeground` | `#fcfaf7` | Trazo del icono dibujado |
 
 **Icono de la pestaña** (25/11/2026; `Branding/Favicon` y `Branding/FaviconLinks` en DotFoundry.UI). Sin `Favicon`,
@@ -80,7 +97,7 @@ configuración) y cada campo vacío mantiene la configuración del host, que la 
 | Icon | Nombre de un icono de Lucide; tiene que existir (`DF0400`) |
 | Icon background, Icon color | Los colores del icono dibujado de la pestaña (`#rrggbb`). Vacíos: el color principal y blanco o casi negro, el que más contraste |
 | Tab icon file | Como `Favicon`: un archivo del host (`/brand/icon.svg`) o una dirección `https` |
-| Primary color, Primary color (dark mode) | `#rrggbb`. Ponen `--primary`, `--ring`, `--sidebar-primary`, `--sidebar-ring` y `--chart-1`, con `--primary-foreground` blanco o casi negro según el contraste. Sin el oscuro, el claro vale para los dos modos |
+| Primary color, Primary color (dark mode) | `#rrggbb`. Ponen `--primary`, `--ring`, `--sidebar-primary`, `--sidebar-ring` y `--chart-1`, con `--primary-foreground` blanco o casi negro según el contraste. Sin el oscuro, el claro vale para los dos modos. Como el primario es también color de enlaces y del anillo de foco, uno que no llega a 4,5:1 contra la página se oscurece (modo claro) o aclara (modo oscuro) en pasos del 5 % hasta llegar (`ThemeVariables.Readable`); el icono dibujado conserva el color elegido |
 | Theme variables | Cualquier otra variable del tema, pegada en el formato de los generadores de temas de shadcn/ui (tweakcn): bloques `:root { --nombre: valor; }` y `.dark { … }`. Van después del color principal. `--radius` no tiene efecto: el servicio de temas de Blazor Blueprint lo escribe en `<html>` |
 
 `InstanceBrandingService` (singleton) compone la marca vigente (`EffectiveBranding`): configuración y, encima, lo del
@@ -308,7 +325,8 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
 ## Barra de acciones
 
 `Shared/PageHeader` (migas, título, badges) y, debajo, `Shared/ActionBar` (10/10/2026): un
-`BbButtonGroup` en una sola fila, con botones planos (`Ghost`, `Small`) centrados.
+`BbButtonGroup` en una sola fila, con botones planos (`Ghost`, `Small`) centrados. Por debajo de `sm` la fila no se
+parte: se desplaza en horizontal, así las etiquetas quedan en una línea y la página nunca desborda.
 
 - Cada sección es un `Shared/ActionGroup` con `Position` (decenas: filtros 10, New 20, selección 30, acciones de página
   40/41, Back 50) y se oculta con `Visible="false"`, nunca con `@if`, para que `ActionBarSections` pinte el separador
@@ -350,6 +368,8 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   value* pone como filtro de la columna el valor de la fila seleccionada (`''` si está vacío) y lo muestra en el panel.
   Una subpágina no tiene panel y conserva los filtros de columna propios del grid.
 - `FactBoxArea`/`FactBoxView`: panel lateral derecho, plegable con el botón FactBoxes, que sigue a la fila seleccionada.
+  Antes de seleccionar una fila cada FactBox muestra una sola línea atenuada («Seleccione una fila para ver …») en lugar
+  de un bloque de estado vacío.
   Con `Attachments()` en la página añade la tarjeta *Attachments* (`Pages/AttachmentsBox`): `BbItem` por archivo con
   descarga y borrado (confirmado con `DialogService`) y un `BbFileUpload` múltiple para adjuntar; los botones de descarga
   son enlaces con `download` para que el router de Blazor no los intercepte. La descarga es el endpoint `/files/{id}`
@@ -373,7 +393,8 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   `Area = Start`, sin los FactBoxes del sistema. Las filas elegidas en los `ListPart` de la página se guardan en
   `Services/PartSelections` (por página), que avisa a las subpáginas con `FromPart` para que sigan a esa fila.
 - `Shared/SidePane` anima la anchura de los paneles laterales con transiciones de Tailwind y desmonta el contenido al
-  cerrarse; `Services/PagePanes` (scoped) recuerda si cada panel está abierto.
+  cerrarse; `Services/PagePanes` (scoped) recuerda si cada panel está abierto. Su `Width` (`w-72`, `w-80` o `w-96`) se
+  aplica desde `lg`; por debajo, un panel abierto ocupa todo el ancho en la página apilada y uno cerrado no se muestra.
 
 ## Role Center
 

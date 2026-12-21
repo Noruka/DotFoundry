@@ -32,7 +32,7 @@ else
                         <BbTooltip>
                             <BbTooltipTrigger AsChild="true">
                                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Href="@Files.PreviewUrl(_file.Id)" target="_blank" rel="noopener" AriaLabel="@T("Open in a new tab")" data-action="open-preview">
-                                    <LucideIcon Name="external-link" Size="16" />
+                                    <LucideIcon aria-hidden="true" Name="external-link" Size="16" />
                                 </BbButton>
                             </BbTooltipTrigger>
                             <BbTooltipContent>@T("Open in a new tab")</BbTooltipContent>
@@ -41,7 +41,7 @@ else
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Href="@Files.DownloadUrl(_file.Id)" download="@_file.FileName" AriaLabel="@T("Download {0}", _file.FileName)" data-action="download-preview">
-                                <LucideIcon Name="download" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="download" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent>@T("Download")</BbTooltipContent>
@@ -61,7 +61,7 @@ else
             default:
                 <BbEmpty Size="EmptySize.Small" Icon="@EmptyIcon" Title="@T("No preview")" Description="@T("This file cannot be shown here; download it to open it.")">
                     <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="@Files.DownloadUrl(_file.Id)" download="@_file.FileName">
-                        <LucideIcon Name="download" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="download" Size="16" />
                         @T("Download")
                     </BbButton>
                 </BbEmpty>
@@ -85,7 +85,7 @@ else
     [Parameter] public string HeightClass { get; set; } = "h-96";
     [Parameter] public bool ShowHeader { get; set; } = true;
 
-    private RenderFragment EmptyIcon => @<LucideIcon Name="file" Size="24" />;
+    private RenderFragment EmptyIcon => @<LucideIcon aria-hidden="true" Name="file" Size="24" />;
 
     private string Kind => _file is null ? "other"
         : FilePreviews.IsPdf(_file.ContentType) ? "pdf"

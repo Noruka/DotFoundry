@@ -116,10 +116,10 @@
             }
             else if (slot.Element is RowElement row)
             {
-                <div @key="row.Name" class="grid grid-cols-12 items-start gap-5" data-row="@row.Name">
+                <div @key="row.Name" class="grid grid-cols-12 items-start gap-6" data-row="@row.Name">
                     @foreach (var child in row.Children.Where(c => !c.Hidden))
                     {
-                        <div @key="child.Name" class="@($"{ElementSpans.Class(child.Span)} flex min-w-0 flex-col gap-5")">
+                        <div @key="child.Name" class="@($"{ElementSpans.Class(child.Span)} flex min-w-0 flex-col gap-6")">
                             @Render([child], false)
                         </div>
                     }
@@ -139,7 +139,7 @@
                             @foreach (var tab in shown)
                             {
                                 <BbTabsContent @key="tab.Name" Value="@tab.Name" Class="pt-4">
-                                    <div class="flex flex-col gap-5">
+                                    <div class="flex flex-col gap-6">
                                         @Render(tab.Children, true)
                                     </div>
                                 </BbTabsContent>

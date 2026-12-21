@@ -42,7 +42,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
   reglas miran la fila **guardada**, y `TableService.SaveAsync(página, fila, versión)` las vuelve a comprobar en el
   servidor: el cambio de un campo bloqueado es `FieldValidationException`; el de una fila bloqueada, `PlatformException`
   con el mensaje de la página. Son reglas de la página: para impedir un cambio venga de donde venga, la tabla sigue
-  teniendo `OnModify`/`OnValidate`. Una ficha que el usuario no puede guardar (sin permiso Modify sobre la tabla, o un
+  teniendo `OnModify` y sus [reglas de validación](validations.md). Una ficha que el usuario no puede guardar (sin permiso Modify sobre la tabla, o un
   origen sin `ModifyAsync`) muestra todos los campos de solo lectura, y lo mismo un campo que el origen rellena e ignora al
   guardar: márcalo con `.ReadOnly()` para que no parezca editable.
 - **Acciones**: `[PageAction(Enabled = nameof(M), Visible = nameof(M))]` con `public bool M()` o `public bool M(T record)` en la

@@ -429,6 +429,20 @@ public static class MetadataErrorCodes
     /// <summary>At runtime: <c>IDataContext.Query</c> over a virtual table that is not a metadata table. Not a compiler error.</summary>
     public const string VirtualTableNotQueryable = "DF0490";
 
+    // Field validations: DF0540–DF0549.
+    /// <summary>
+    /// An <c>IValidations&lt;T&gt;</c> or <c>IPageValidations&lt;T&gt;</c> that is not valid: wrong type argument, a rule
+    /// for a property that is not an editable field of the table, <c>Base&lt;T&gt;()</c> outside a table extension of T,
+    /// a check that does not fit the field or the method fails.
+    /// </summary>
+    public const string InvalidValidations = "DF0540";
+    /// <summary>A table's validations use an overload with <c>PageContext</c>, which only pages have.</summary>
+    public const string PageContextInTableValidations = "DF0541";
+    /// <summary>A <c>RuleFor</c> without any check.</summary>
+    public const string EmptyValidationRule = "DF0542";
+    /// <summary><c>IPageValidations&lt;T&gt;</c> on a page that cannot edit (only lists, list parts, cards and worksheets).</summary>
+    public const string PageValidationsNotEditable = "DF0543";
+
     // File storage providers: DF0510–DF0519 (the runtime codes are in FileStoreErrors).
     /// <summary>
     /// A <c>FileStoreHandler&lt;TSettings&gt;</c> whose settings type has no public parameterless constructor or a public

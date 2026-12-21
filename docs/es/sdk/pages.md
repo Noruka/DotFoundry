@@ -86,7 +86,7 @@ ofrece *New*. Junto a `CardPage<T>()`, hacia algo que no es una ficha o con un c
 `DF0111`.
 
 La ficha **se guarda sola**, sin botón *Save*: al salir de un campo el
-valor pasa por `OnValidate` y, si se acepta, **queda en el registro** (las variables de la página se recalculan); si no,
+valor pasa por sus [reglas de validación](validations.md) y, si se acepta, **queda en el registro** (las variables de la página se recalculan); si no,
 el error queda bajo el campo y lo escrito no se pierde. El registro se **escribe** (`Modify`) cuando hace falta:
 
 - al **salir de la página** (Back, una miga, `Ctrl+K`, atrás del navegador, abrir otra página);
@@ -112,7 +112,7 @@ clave a medias avisa de qué falta; salir otra vez la descarta.
 
 Las listas son de **solo lectura** por defecto; el icono de lápiz de la derecha de la barra (solo con permiso de modificar
 y alguna columna editable) pasa a **edición en línea** («Edit list»), celda a celda: las celdas editables se dibujan recuadradas (sin lápiz por celda) y pulsar una la abre con
-el editor de su campo y el foco dentro, el valor pasa por `OnValidate`, y Enter, el icono de aceptar o pulsar otra celda
+el editor de su campo y el foco dentro, el valor pasa por sus reglas de validación, y Enter, el icono de aceptar o pulsar otra celda
 lo aceptan; Escape descarta el cambio. El valor aceptado queda en la fila y **la fila se escribe al salir de
 ella**: abrir una celda de otra fila, volver a solo lectura, recargar, ejecutar una acción, crear una línea
 nueva o salir de la página; se comprueba que nadie cambió la fila desde que se cargó la lista y, si no se puede escribir,

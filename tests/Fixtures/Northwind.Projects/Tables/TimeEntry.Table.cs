@@ -6,7 +6,7 @@ namespace Northwind.Projects;
 
 /// <summary>A timesheet entry. Entered inline, in the list or on the task card.</summary>
 [Table("time_entry"), Caption("Time Entry")]
-public class TimeEntry : TableEntity
+public class TimeEntry : TableEntity, IValidations<TimeEntry>
 {
     [Key, AutoIncrement]
     [Field("entry_no"), Caption("Entry No.")]
@@ -47,9 +47,8 @@ public class TimeEntry : TableEntity
         if (Hours <= 0) throw new FieldValidationException(nameof(Hours), T("Log at least some time."));
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<TimeEntry> v)
     {
-        if (fieldName == nameof(Hours) && Hours is <= 0 or > 24)
-            throw new FieldValidationException(nameof(Hours), T("Hours go from more than 0 to 24 per entry."));
+        v.RuleFor(x => x.Hours).GreaterThan(0).LessThanOrEqualTo(24).WithMessage(T("Hours go from more than 0 to 24 per entry."));
     }
 }

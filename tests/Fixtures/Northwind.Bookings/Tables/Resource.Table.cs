@@ -6,7 +6,7 @@ namespace Northwind.Bookings;
 
 /// <summary>Something that can be booked: a room, a person (a professional) or equipment, with its weekly hours.</summary>
 [Table("resource"), Caption("Resource")]
-public class Resource : TableEntity, IComputedFields<Resource>
+public class Resource : TableEntity, IComputedFields<Resource>, IValidations<Resource>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -66,12 +66,10 @@ public class Resource : TableEntity, IComputedFields<Resource>
         TestField(Name);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Resource> v)
     {
-        if (fieldName is nameof(OpensAt) or nameof(ClosesAt) && ClosesAt <= OpensAt)
-            throw new FieldValidationException(fieldName, T("The resource must close after it opens."));
-        if (fieldName == nameof(Capacity) && Capacity < 1)
-            throw new FieldValidationException(nameof(Capacity), T("The capacity is at least one."));
+        v.RuleFor(x => x.ClosesAt).Must((x, closes) => closes > x.OpensAt).WithMessage(T("The resource must close after it opens.")).DependsOn(x => x.OpensAt);
+        v.RuleFor(x => x.Capacity).GreaterThanOrEqualTo(1).WithMessage(T("The capacity is at least one."));
     }
 
     public static void Computed(ComputedBuilder<Resource> c)

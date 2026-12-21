@@ -132,7 +132,7 @@ An extension is a project that references only `DotFoundry.Sdk`. Tables and page
 ```csharp
 [assembly: Extension("acme.customers", Name = "Acme Customers")]   // the extension; its schema is acme_customers
 
-public class Customer : TableEntity                                // table customer
+public class Customer : TableEntity, IValidations<Customer>        // table customer
 {
     [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = "";
@@ -143,11 +143,8 @@ public class Customer : TableEntity                                // table cust
     [MinValue(0)]
     public decimal CreditLimit { get; set; } = 1000m;              // column credit_limit; default value from C#
 
-    public override void OnValidate(string fieldName)
-    {
-        if (fieldName == nameof(CreditLimit) && CreditLimit > 100_000)
-            throw new FieldValidationException(fieldName, T("The credit limit is too high."));
-    }
+    public static void Validations(ValidationBuilder<Customer> v)     // rules per field, checked on change and on save
+        => v.RuleFor(c => c.CreditLimit).LessThanOrEqualTo(100_000m).WithMessage(T("The credit limit is too high."));
 }
 
 [Page(UsageCategory.Lists)]                                        // listed in Ctrl+K
@@ -185,7 +182,8 @@ public class CustomerList : ListPage<Customer>
 - Each field gets the Blazor Blueprint control that matches its type, or the one chosen with `.Control(FieldControl.X)`
   ([`docs/components.md`](docs/components.md)).
 - `TableEntity` adds the system fields (`SystemId`, created and modified by and at) and the hooks `OnInsert`,
-  `OnModify`, `OnDelete`, `OnValidate` and their `…Async(IDataContext, …)` versions. Data access is EF Core and LINQ.
+  `OnModify`, `OnDelete` and their `…Async(IDataContext, …)` versions; `IValidations<T>` declares rules and change
+  reactions per field. Data access is EF Core and LINQ.
 
 Every building block, with links to its page, is in the [SDK overview](docs/sdk-overview.md).
 

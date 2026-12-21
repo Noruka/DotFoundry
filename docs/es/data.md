@@ -186,7 +186,7 @@ ofrece valores que la tabla rechaza). Los cuatro primeros también los marca el 
 Una sola clase, `DotFoundry.Metadata/FieldRules` (`Normalize`, `Check`, `Apply`), tiene la regla, y se aplica en todos los
 caminos:
 
-- **Ficha, lista editable, planificación y API**: `EventDispatcher.ValidateAsync` la aplica antes de `OnValidate`; el
+- **Ficha, lista editable, planificación y API**: `EventDispatcher.ValidateAsync` la aplica antes de las [reglas de validación](sdk/validations.md); el
   error es una `FieldValidationException` del campo, que la UI pinta junto a él y la API devuelve como 400
   `ValidationFailed` con `target` (el nombre del campo en la API).
 - **Código de una extensión** (`IDataContext`, acciones, suscriptores, jobs, upgrade): `EntityHooksInterceptor` la

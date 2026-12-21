@@ -110,12 +110,6 @@ public abstract class TableEntity
     /// </summary>
     public virtual void OnRename() { }
 
-    /// <summary>
-    /// Runs when the user changes a field on the card, with the property name. Throw
-    /// <see cref="FieldValidationException"/> to reject the value; the UI shows it next to the field.
-    /// </summary>
-    public virtual void OnValidate(string fieldName) { }
-
     // The data-access triggers can read and write other tables. They receive the IDataContext of the same transaction
     // that saves the row. By default they call the trigger without data access, so a table overrides one or the other,
     // not both.
@@ -152,17 +146,6 @@ public abstract class TableEntity
     public virtual Task OnRenameAsync(IDataContext data, CancellationToken cancellationToken)
     {
         OnRename();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// <see cref="OnValidate"/> with access to other tables: copy the plan's price when it is chosen, check that the
-    /// resource is free. The card calls it in a short transaction; what the trigger changes in other tables is saved
-    /// with it, the validated row is not (it is saved when the user leaves the field, as usual).
-    /// </summary>
-    public virtual Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
-    {
-        OnValidate(fieldName);
         return Task.CompletedTask;
     }
 
@@ -208,7 +191,7 @@ public abstract class TableEntity
             Field = FieldKey(field),
         };
 
-    private static bool IsDefaultValue(object? value) => value switch
+    internal static bool IsDefaultValue(object? value) => value switch
     {
         null => true,
         string text => string.IsNullOrWhiteSpace(text),
@@ -232,7 +215,7 @@ public abstract class TableEntity
         return Translations.Of(property?.DeclaringType?.Assembly ?? GetType().Assembly, caption);
     }
 
-    private static string Display(object? value) => value switch
+    internal static string Display(object? value) => value switch
     {
         null => string.Empty,
         bool flag => flag ? Translations.T("Yes") : Translations.T("No"),

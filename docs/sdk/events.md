@@ -33,7 +33,7 @@ public class VehicleRetiredHandler
   before writing; `OnAfterInsert/Modify/Delete`, after writing, in the same transaction (whatever they change is saved
   too; if the "after" subscribers keep changing rows after 10 consecutive rounds, the transaction is rolled back with
   `DF0380`, so that two subscribers that trigger each other do not hang it). `OnAfterValidate` runs when the card accepts a value
-  (`EntityTools.Validate` + `OnValidate` without error), with `Field` for a specific field (own or from an extension). A
+  (its [validation rules](validations.md) pass), with `Field` for a specific field (own or from an extension). A
   subscriber that throws rolls everything back and its message reaches the user. Subscribing to `TableEntity` listens to all tables.
 - **Integration events**: a `record` that implements `IIntegrationEvent`, published with `IEventPublisher.PublishAsync`
   (injectable in actions, jobs, subscribers and services); subscribers receive it in the same transaction.
@@ -44,9 +44,10 @@ public class VehicleRetiredHandler
 
 ## Before validating a field (`OnBeforeValidate`) and validating from code
 
-`TableEvent.OnBeforeValidate` runs with the new value already assigned and before the table's `OnValidate`; with `Field`
+`TableEvent.OnBeforeValidate` runs with the new value already assigned and before the table's rules; with `Field`
 it is limited to one field, like `OnAfterValidate`. The complete order when validating is: assign the value,
-`OnBeforeValidate` subscribers, the table's `OnValidate`/`OnValidateAsync` and `OnAfterValidate` subscribers. If any of
+`OnBeforeValidate` subscribers, the rules of the table, its extensions and the page, the `OnChange` reactions,
+`OnAfterValidate` subscribers and the page's reactions ([Validation rules](validations.md#on-a-field-change)). If any of
 them throws, the field gets its previous value back and the error appears next to it. The card, the editable list, the
 API, planning, Excel and code use it:
 

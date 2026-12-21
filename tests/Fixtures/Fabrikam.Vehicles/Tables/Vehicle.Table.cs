@@ -7,7 +7,7 @@ namespace Fabrikam.Vehicles;
 
 /// <summary>A fleet vehicle: the test extension's table.</summary>
 [Table("vehicle"), Caption("Vehicle")]
-public class Vehicle : TableEntity, IComputedFields<Vehicle>
+public class Vehicle : TableEntity, IComputedFields<Vehicle>, IValidations<Vehicle>
 {
     [Key, MaxLength(10)]
     [Field("plate"), Caption("Plate")]
@@ -43,10 +43,9 @@ public class Vehicle : TableEntity, IComputedFields<Vehicle>
 
     public override void OnInsert() => TestField(Plate);
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Vehicle> v)
     {
-        if (fieldName == nameof(Seats) && Seats is < 1 or > 9)
-            throw new FieldValidationException(nameof(Seats), T("A vehicle has between 1 and 9 seats."));
+        v.RuleFor(x => x.Seats).InclusiveBetween(1, 9).WithMessage(T("A vehicle has between 1 and 9 seats."));
     }
 
     public static void Computed(ComputedBuilder<Vehicle> c)

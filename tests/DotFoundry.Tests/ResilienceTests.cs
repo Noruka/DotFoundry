@@ -70,17 +70,18 @@ public class ResilienceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         }
 
         [Table("res_item")]
-        public class ResItem : TableEntity
+        public class ResItem : TableEntity, IValidations<ResItem>
         {
             [Key, MaxLength(20), Field("no")] public string No { get; set; } = "";
             [MaxLength(50), Field("description")] public string Description { get; set; } = "";
             [Field("qty")] public int Qty { get; set; }
 
-            public override Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
-            {
-                if (fieldName == nameof(Description)) data.Add(new ResLog { Text = Description });
-                return Task.CompletedTask;
-            }
+            public static void Validations(ValidationBuilder<ResItem> v)
+                => v.OnChange(x => x.Description, (x, data, _) =>
+                {
+                    data.Add(new ResLog { Text = x.Description });
+                    return Task.CompletedTask;
+                });
         }
 
         [Table("res_log")]
@@ -204,7 +205,7 @@ public class ResilienceTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         Assert.Equal(201, created.Status);
         var id = created.Json.GetProperty("id").GetString();
 
-        // Description is validated (its OnValidate writes a log row), then qty fails: nothing is kept.
+        // Description is validated (its change reaction writes a log row), then qty fails: nothing is kept.
         var failed = await SendAsync(provider, "PATCH", $"{company}/items({id})", new { description = "Rolled back", qty = "many" }, "*");
         Assert.Equal(400, failed.Status);
         Assert.Equal(0, await LogCountAsync(provider, production, "Rolled back"));

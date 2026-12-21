@@ -27,7 +27,7 @@ public sealed class ExtendsTableAttribute<TTable> : ExtendsTableAttribute where 
 
 /// <summary>
 /// Base of the fields added to a table (<see cref="ExtendsTableAttribute"/>). It is a <see cref="TableEntity"/>: it has
-/// its own system fields and triggers (<c>OnInsert</c>, <c>OnValidate</c>…) and is queried with LINQ like any table;
+/// its own system fields and triggers (<c>OnInsert</c>, validations…) and is queried with LINQ like any table;
 /// its <c>SystemId</c> is the extended row's.
 /// </summary>
 public abstract class TableExtension : TableEntity

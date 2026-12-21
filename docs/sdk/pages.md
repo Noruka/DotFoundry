@@ -86,7 +86,7 @@ offer *New*. Together with `CardPage<T>()`, pointing at something that is not a 
 `DF0111`.
 
 The card **saves itself**, without a *Save* button: when you leave a field the
-value goes through `OnValidate` and, if accepted, **stays in the record** (the page variables are recalculated); if not,
+value goes through its [validation rules](validations.md) and, if accepted, **stays in the record** (the page variables are recalculated); if not,
 the error stays under the field and what you typed is not lost. The record is **written** (`Modify`) when needed:
 
 - when **leaving the page** (Back, a breadcrumb, `Ctrl+K`, the browser's back button, opening another page);
@@ -112,7 +112,7 @@ key half filled warns about what is missing; leaving again discards it.
 
 Lists are **read-only** by default; the pencil icon on the right of the bar (only with modify permission
 and some editable column) switches to **inline editing** ("Edit list"), cell by cell: the editable cells are drawn outlined (no pencil per cell) and clicking one opens it with
-its field's editor and the focus inside, the value goes through `OnValidate`, and Enter, the accept icon or clicking another cell
+its field's editor and the focus inside, the value goes through its validation rules, and Enter, the accept icon or clicking another cell
 accept it; Escape discards the change. The accepted value stays in the row and **the row is written when leaving
 it**: opening a cell of another row, going back to read-only, reloading, running an action, creating a new
 line or leaving the page; it checks that nobody changed the row since the list was loaded and, if it cannot be written,

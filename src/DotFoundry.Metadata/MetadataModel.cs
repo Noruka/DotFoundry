@@ -393,6 +393,12 @@ public sealed class TableMetadata
     /// </summary>
     public IReadOnlyList<FieldMetadata> MemoryComputedFields { get; internal set; } = [];
 
+    /// <summary>
+    /// The field rules and change reactions of the table (<see cref="IValidations{TEntity}"/>) followed by those of its table
+    /// extensions, in dependency order. Always on the table itself, never on a companion table.
+    /// </summary>
+    public IReadOnlyList<FieldValidation> Validations { get; internal set; } = [];
+
     /// <summary>Fields that exist as a column (all except calculated and FlowFilter fields).</summary>
     public IEnumerable<FieldMetadata> StoredFields => Fields.Where(f => f.IsStored);
 
@@ -971,6 +977,12 @@ public sealed record PageMetadata(
 
     /// <summary>The <c>[ExtendsPage]</c> classes that add something to this page (its page extensions), in compilation order.</summary>
     public IReadOnlyList<Type> ExtendedBy { get; init; } = [];
+
+    /// <summary>
+    /// The page's field rules and change reactions (<see cref="IPageValidations{TEntity}"/>) followed by those of its page
+    /// extensions: they run only when the user changes a field on this page, after the table's.
+    /// </summary>
+    public IReadOnlyList<FieldValidation> Validations { get; init; } = [];
 
     public PageActionMetadata? FindAction(string name) => Actions.FirstOrDefault(a => a.Name == name);
 

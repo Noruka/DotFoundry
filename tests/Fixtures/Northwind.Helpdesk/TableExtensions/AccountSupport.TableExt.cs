@@ -10,7 +10,7 @@ namespace Northwind.Helpdesk;
 /// table <c>northwind_helpdesk.account</c> and are saved with the account.
 /// </summary>
 [ExtendsTable<Account>]
-public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSupport>
+public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSupport>, IValidations<AccountSupport>
 {
     [Field("support_tier"), Caption("Support Tier")]
     public SupportTier SupportTier { get; set; } = SupportTier.Basic;
@@ -36,10 +36,9 @@ public class AccountSupport : TableExtension<Account>, IComputedFields<AccountSu
     [Computed]
     public int OpenTickets { get; set; }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<AccountSupport> v)
     {
-        if (fieldName == nameof(SupportEmail) && SupportEmail is { Length: > 0 } && !SupportEmail.Contains('@'))
-            throw new FieldValidationException(nameof(SupportEmail), T("That does not look like an e-mail address."));
+        v.RuleFor(x => x.SupportEmail).Must(e => string.IsNullOrEmpty(e) || e.Contains('@')).WithMessage(T("That does not look like an e-mail address."));
     }
 
     public static void Computed(ComputedBuilder<AccountSupport> c)

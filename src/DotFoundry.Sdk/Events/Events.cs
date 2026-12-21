@@ -13,10 +13,10 @@ public enum TableEvent
     OnAfterModify,
     OnBeforeDelete,
     OnAfterDelete,
-    /// <summary>After the user changes a field on the card and the table has validated it (<c>OnValidate</c>). The subscriber receives the field name.</summary>
+    /// <summary>After the user changes a field on the card and the table's rules and <c>OnChange</c> reactions have run. The subscriber receives the field name.</summary>
     OnAfterValidate,
     /// <summary>
-    /// With the new value already assigned, before the table's <c>OnValidate</c>. A subscriber that throws rejects the
+    /// With the new value already assigned, before the table's rules. A subscriber that throws rejects the
     /// change: the field gets its value back and the error is shown next to it. Receives the field name like <c>OnAfterValidate</c>.
     /// </summary>
     OnBeforeValidate,

@@ -33,8 +33,9 @@ public class Vehicle : TableEntity
 - **System fields.** `TableEntity` adds `SystemId`, `SystemCreatedAt/By`, `SystemModifiedAt/By` and, in a per-company
   table, `CompanyName` ([System columns](../data.md#system-columns)).
 - **Defaults.** A new row takes the values the C# class gives it (`= ""`, `= true`); there is no separate init step.
-- **Rules.** The table's own hooks (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` and their `…Async` versions) hold
-  the business rules that must apply wherever a row is saved from ([Data access](data-access.md)).
+- **Rules.** The table's field rules and change reactions (`IValidations<T>`, [Validation rules](validations.md)) and its
+  save hooks (`OnInsert`, `OnModify`, `OnDelete` and their `…Async` versions, [Data access](data-access.md)) hold the
+  business rules that must apply wherever a row is saved from.
 
 `[Table]` options:
 

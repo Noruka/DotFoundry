@@ -8,6 +8,11 @@
     <Description>Compiles assembly attributes into an immutable MetadataModel and validates ids and objects.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="DotFoundry.Data" />
+    <InternalsVisibleTo Include="DotFoundry.Runtime" />
+    <InternalsVisibleTo Include="DotFoundry.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\DotFoundry.Sdk\DotFoundry.Sdk.csproj" />
   </ItemGroup>
 </Project>

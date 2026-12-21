@@ -11,7 +11,7 @@ together by an action.
 A wizard guides the user through steps with fields and text, and nothing is written
 until the last button. The state is a row of a **virtual table without a source** (`[Table("…", Type = TableType.Virtual)]`
 without `TableSource`; `DF0220`): it lives in the circuit, starts with the class's C# values (and those of `OpenNew` if
-it was opened from an action) and each field is validated when leaving it, as on the card (`OnValidate`, relations,
+it was opened from an action) and each field is validated when leaving it, as on the card (validation rules, relations,
 field properties).
 
 ```csharp

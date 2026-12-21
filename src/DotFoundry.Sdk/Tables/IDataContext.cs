@@ -79,11 +79,18 @@ public interface IDataContext
 
     /// <summary>
     /// Validates a field from code, along the same path as the card: assigns the value and runs the <c>OnBeforeValidate</c>
-    /// subscribers, the table's <see cref="TableEntity.OnValidateAsync"/> and the <c>OnAfterValidate</c> subscribers. If
-    /// any of them throws, the field gets its previous value back and the exception propagates. Runs in the caller's
-    /// transaction.
+    /// subscribers, the table's rules for that field (<see cref="IValidations{TEntity}"/>), its <c>OnChange</c> reactions
+    /// and the <c>OnAfterValidate</c> subscribers. If any of them throws or a rule fails, the row gets its previous values
+    /// back and the exception propagates. Page rules do not run. Runs in the caller's transaction.
     /// </summary>
     Task ValidateAsync<TEntity, TValue>(TEntity entity, System.Linq.Expressions.Expression<Func<TEntity, TValue>> field, TValue value, CancellationToken cancellationToken = default) where TEntity : TableEntity;
+
+    /// <summary>
+    /// Runs every rule of the row's table and its table extensions (<see cref="IValidations{TEntity}"/>) without saving or
+    /// throwing, and returns what failed: <c>var result = await data.CheckAsync(row); if (!result.IsValid) …</c>.
+    /// </summary>
+    Task<ValidationResult> CheckAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : TableEntity
+        => throw new NotSupportedException("Checking rules is not available here.");
 
     /// <summary>
     /// Computes the calculated fields of a row read with <see cref="Query{TEntity}()"/>, which arrive uncomputed: its

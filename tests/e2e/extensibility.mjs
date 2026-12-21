@@ -48,7 +48,7 @@ await step('new customer with extension fields and the OnAfterValidate subscribe
   await page.locator('#field-CustomerFleet-FleetManager').waitFor();                 // placed after E-Mail
   const discount = layer().getByLabel('Fleet Discount %', { exact: true });
   await typeInto(discount, '80');
-  await page.getByText('The fleet discount is between 0 and 50 %.').waitFor();       // table extension OnValidate
+  await page.getByText('The fleet discount is between 0 and 50 %.').waitFor();       // table extension validation rule
   await typeInto(discount, '30');
   await page.getByText('Discounts above 20 % need a fleet manager.').waitFor();      // OnAfterValidate subscriber
   await shot('72-customer-card-validate');

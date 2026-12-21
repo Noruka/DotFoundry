@@ -13,20 +13,22 @@ always inside the action's transaction:
   throws the usual error: "The Plan does not exist. Identification fields and values: Code='BUSINESS'".
   `FindAsync<T>(…)` does the same and returns null. Both look first at what the unit of work already tracks, including what was
   added and not yet written.
-- **Table hooks with data**: `OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync` and `OnValidateAsync(field, …)` receive the
+- **Table hooks and rules with data**: `OnInsertAsync`, `OnModifyAsync` and `OnDeleteAsync` receive the
   `IDataContext` of the same transaction. By default they call the hook without
-  data (`OnInsert`…), so a table overrides one or the other. This way a rule that looks at another table lives in its table and not in
-  a subscriber (subscribers remain for what needs an injected service or for reacting from another extension):
+  data (`OnInsert`…), so a table overrides one or the other. The asynchronous `MustAsync` rules and `OnChange` reactions of
+  [Validation rules](validations.md) receive it too. This way a rule that looks at another table lives in its table and
+  not in a subscriber (subscribers remain for what needs an injected service or for reacting from another extension):
 
 ```csharp
-public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
-{
-    if (fieldName == nameof(ServiceCode) && await data.FindAsync<Service>(ServiceCode) is { } service)
+public static void Validations(ValidationBuilder<Booking> v)
+    => v.OnChange(x => x.ServiceCode, async (x, data, ct) =>
     {
-        EndTime = StartTime.AddMinutes(service.DurationMinutes);
-        Price = service.Price * Attendees;
-    }
-}
+        if (await data.FindAsync<Service>(x.ServiceCode) is { } service)
+        {
+            x.EndTime = x.StartTime.AddMinutes(service.DurationMinutes);
+            x.Price = service.Price * x.Attendees;
+        }
+    });
 ```
 
 - **Previous value**: `await data.OriginalAsync(this)` in `OnModifyAsync`/`OnDeleteAsync`
@@ -45,9 +47,10 @@ public async Task Log(ApprovalDocumentValue value, IDataContext data)
 ```
 
 Limits: save hooks run inside the save itself, so their queries see the database and not the rows of that
-same batch (`GetAsync`/`FindAsync` do find them, because they look at tracked rows first). `OnValidateAsync` runs from the
-card or the list in a short transaction: whatever it changes in other tables is committed with it, and the validated row is saved
-afterwards as usual. `EntityTools.Validate` (without data) fails with a clear error if the hook tries to query.
+same batch (`GetAsync`/`FindAsync` do find them, because they look at tracked rows first). A field change runs its rules and
+reactions from the card or the list in a short transaction: whatever they change in other tables is committed with it, and the
+validated row is saved afterwards as usual. `EntityTools.Validate` (without data) fails with a clear error if a rule or
+reaction tries to query.
 
 ## Asynchronous queries
 

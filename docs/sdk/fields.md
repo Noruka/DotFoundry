@@ -38,16 +38,16 @@ public class Customer : TableEntity
 - **Other kinds of field.** A field can point to another table ([Relations](relations.md)), be calculated from
   another table ([FlowFields](flowfields.md)) or from the row itself ([Computed fields](computed-fields.md)), store a
   file ([`[Media]` fields](files.md)) or a user ([User fields](#user-fields-usercode-and-me)).
-- **Business rules.** A rule that depends on other fields or tables goes in the table's `OnValidate`/`OnValidateAsync`
-  hook, which runs when the field is validated ([Data access](data-access.md)), or in a subscriber of another
-  extension ([Events](events.md#before-validating-a-field-onbeforevalidate-and-validating-from-code)).
+- **Business rules.** A rule that depends on other fields or tables, and what happens when a field changes, are declared
+  field by field with `IValidations<T>` ([Validation rules](validations.md)), or in a subscriber of another extension
+  ([Events](events.md#before-validating-a-field-onbeforevalidate-and-validating-from-code)).
 
 ## Field properties
 
 `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]` and `[Secret]` (text encrypted in the database,
 left out of the API, Excel and the change log; see [Secret fields](../data.md#secret-fields)) are set on the table's
 property (or a table extension's). The platform enforces the rule when validating the field and when saving through
-any path, including the extension's code, so there is no need to repeat it in `OnValidate`. Table of
+any path, including the extension's code, so there is no need to repeat it in a [validation rule](validations.md). Table of
 attributes, messages and paths in [data.md, "Field properties"](../data.md#field-properties); sample in
 `Acme.Customers/Tables/Customer.Table.cs` (`No`, `CreditLimit`, `DiscountPct`, `MonthlyOrders`).
 

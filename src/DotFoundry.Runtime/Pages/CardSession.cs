@@ -318,8 +318,15 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         }
         catch (FieldValidationException ex)
         {
-            // The error names the property; editors are identified by the field key (in a table extension, "Class.Property").
-            _errors[Page.Table.FindField(ex.FieldName)?.Key ?? Page.Table.AllFields.FirstOrDefault(f => f.Property.Name == ex.FieldName)?.Key ?? ex.FieldName] = ex.Message;
+            _errors[FieldKey(ex.FieldName)] = ex.Message;
+            Error = ex.Message;
+            Dirty = true;
+        }
+        catch (CollectedErrorsException ex)
+        {
+            // Every rule the row breaks is shown next to its field at once.
+            foreach (var error in ex.Errors.Where(e => e.Field is not null && (e.Record is null || ReferenceEquals(e.Record, Entity))))
+                _errors[FieldKey(error.Field!)] = _errors.TryGetValue(FieldKey(error.Field!), out var other) && other != error.Message ? $"{other} {error.Message}" : error.Message;
             Error = ex.Message;
             Dirty = true;
         }
@@ -345,6 +352,10 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         }
         return false;
     }
+
+    // An error names the property; editors are identified by the field key (in a table extension, "Class.Property").
+    private string FieldKey(string name)
+        => Page.Table.FindField(name)?.Key ?? Page.Table.AllFields.FirstOrDefault(f => f.Property.Name == name)?.Key ?? name;
 
     /// <summary>Deletes the row; false, with <see cref="Error"/>, if it failed.</summary>
     public async Task<bool> DeleteAsync(CancellationToken cancellationToken = default)

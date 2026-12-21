@@ -6,7 +6,7 @@ namespace Northwind.Helpdesk;
 
 /// <summary>Service level agreement: first-response and resolution hours per support tier and priority.</summary>
 [Table("sla_policy"), Caption("SLA Policy")]
-public class SlaPolicy : TableEntity
+public class SlaPolicy : TableEntity, IValidations<SlaPolicy>
 {
     [Key]
     [Field("tier"), Caption("Support Tier")]
@@ -22,11 +22,11 @@ public class SlaPolicy : TableEntity
     [Field("resolution_hours"), Caption("Resolution (h)")]
     public int ResolutionHours { get; set; } = 48;
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<SlaPolicy> v)
     {
-        if (FirstResponseHours <= 0 || ResolutionHours <= 0)
-            throw new FieldValidationException(fieldName, T("The hours must be greater than zero."));
-        if (ResolutionHours < FirstResponseHours)
-            throw new FieldValidationException(fieldName, T("The resolution time cannot be shorter than the first response."));
+        v.RuleFor(x => x.FirstResponseHours).GreaterThan(0).WithMessage(T("The hours must be greater than zero."));
+        v.RuleFor(x => x.ResolutionHours).GreaterThan(0).WithMessage(T("The hours must be greater than zero."))
+            .Must((x, hours) => hours >= x.FirstResponseHours).WithMessage(T("The resolution time cannot be shorter than the first response."))
+            .DependsOn(x => x.FirstResponseHours);
     }
 }

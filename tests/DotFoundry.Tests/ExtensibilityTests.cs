@@ -280,7 +280,7 @@ public class ExtensibilityRuntimeTests(PostgresFixture pg) : IClassFixture<Postg
             var sorted = await tables.ListAsync(customers, new ListQuery { Sort = [new ListSort("CustomerFleet.FleetDiscount")] });
             Assert.Equal(["C003", "C002", "C001"], sorted.Items.Cast<Customer>().Select(c => c.No));
 
-            // The extension's OnValidate hook and the card's OnAfterValidate subscriber.
+            // The extension's rule and the card's validate subscriber.
             var editing = (Customer)(await tables.FindAsync(customers, acme.SystemId))!.Entity;
             var discount = customers.Field("CustomerFleet.FleetDiscount");
             Assert.Throws<FieldValidationException>(() => EntityTools.Validate(editing, discount, 80m));

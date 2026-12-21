@@ -30,7 +30,7 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             [Field("discount")] public decimal Discount { get; set; }
         }
 
-        [Table("subscription")] public class Subscription : TableEntity
+        [Table("subscription")] public class Subscription : TableEntity, IValidations<Subscription>
         {
             [Key, AutoIncrement, Field("no")] public int No { get; set; }
             [MaxLength(20), Field("plan_code")] public string PlanCode { get; set; } = "";
@@ -45,10 +45,8 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
                 Price = plan.Price - (discount?.Discount ?? 0);
             }
 
-            public override async System.Threading.Tasks.Task OnValidateAsync(string fieldName, IDataContext data, System.Threading.CancellationToken cancellationToken)
-            {
-                if (fieldName == nameof(PlanCode)) Price = (await data.GetAsync<Plan>(PlanCode)).Price;
-            }
+            public static void Validations(ValidationBuilder<Subscription> v)
+                => v.OnChange(x => x.PlanCode, async (x, data, _) => x.Price = (await data.GetAsync<Plan>(x.PlanCode)).Price);
 
             public override async System.Threading.Tasks.Task OnDeleteAsync(IDataContext data, System.Threading.CancellationToken cancellationToken)
             {
@@ -179,7 +177,7 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         var inactive = await Assert.ThrowsAsync<FieldValidationException>(() => tables.SaveAsync(subscriptions, New("Subscription", ("PlanCode", "OLD")), null));
         Assert.Equal("PlanCode", inactive.FieldName);
 
-        // OnValidateAsync with an IDataContext; without one, querying is a clear error.
+        // A change reaction with an IDataContext; without one, querying is a clear error.
         await using (var context = pg.CreateContext(Model))
         {
             var editing = New("Subscription");
@@ -187,8 +185,8 @@ public class DataAccessTests(PostgresFixture pg) : IClassFixture<PostgresFixture
             Assert.Equal(5m, Get(editing, "Price"));
             Assert.Throws<InvalidOperationException>(() => EntityTools.Validate(editing, subscriptions.Field("PlanCode"), "STARTER"));
             Assert.Equal("OLD", Get(editing, "PlanCode"));   // the rejection restores the previous value
-            Assert.True(EntityTools.ValidatesWithData(subscriptions.ClrType));
-            Assert.False(EntityTools.ValidatesWithData(Table("Plan").ClrType));
+            Assert.True(subscriptions.Validations.Single().NeedsData);
+            Assert.Empty(Table("Plan").Validations);
         }
 
         // OnDeleteAsync queries the plan: with the plan active, the row is not deleted.

@@ -6,7 +6,7 @@ namespace Northwind.Crm;
 
 /// <summary>Contact person. Numbered by PostgreSQL (<c>[AutoIncrement]</c>); may have no account (a standalone lead).</summary>
 [Table("contact"), Caption("Contact")]
-public class Contact : TableEntity, IComputedFields<Contact>
+public class Contact : TableEntity, IComputedFields<Contact>, IValidations<Contact>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -46,10 +46,9 @@ public class Contact : TableEntity, IComputedFields<Contact>
 
     public override void OnInsert() => TestField(Name);
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Contact> v)
     {
-        if (fieldName == nameof(Email) && Email is { Length: > 0 } && !Email.Contains('@'))
-            throw new FieldValidationException(nameof(Email), T("That does not look like an e-mail address."));
+        v.RuleFor(x => x.Email).Must(e => string.IsNullOrEmpty(e) || e.Contains('@')).WithMessage(T("That does not look like an e-mail address."));
     }
 
     public static void Computed(ComputedBuilder<Contact> c)

@@ -11,7 +11,7 @@ referencia con `PrivateAssets="all"`. La muestra completa es `tests/Fixtures/Fab
 
 ```csharp
 [ExtendsTable<Customer>]
-public class CustomerFleet : TableExtension<Customer>
+public class CustomerFleet : TableExtension<Customer>, IValidations<CustomerFleet>
 {
     [Field("fleet_discount"), Caption("Fleet Discount %")]
     public decimal FleetDiscount { get; set; }
@@ -19,7 +19,11 @@ public class CustomerFleet : TableExtension<Customer>
     [MaxLength(60), Field("fleet_manager"), Caption("Fleet Manager")]
     public string? FleetManager { get; set; }
 
-    public override void OnValidate(string fieldName) { /* como en una tabla */ }
+    public static void Validations(ValidationBuilder<CustomerFleet> v)
+    {
+        v.RuleFor(x => x.FleetDiscount).InclusiveBetween(0m, 50m);          // como en una tabla
+        v.Base<Customer>().RuleFor(c => c.Email).NotEmpty();                 // añade una regla a un campo de la tabla
+    }
 }
 ```
 

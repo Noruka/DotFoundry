@@ -21,7 +21,7 @@ namespace DotFoundry.Testing;
 /// </summary>
 /// <remarks>
 /// Whatever the user could not do fails with a <see cref="DotFoundryTestException"/> (DF0303–DF0309): a field that is
-/// missing or not editable, a hidden or unauthorized action. Whatever the extension itself rejects (its <c>OnValidate</c>,
+/// missing or not editable, a hidden or unauthorized action. Whatever the extension itself rejects (its rules,
 /// an action that throws) arrives as in the UI: <see cref="PlatformException"/> or <see cref="FieldValidationException"/>.
 /// </remarks>
 public sealed class TestPage<TPage> where TPage : PageDefinition
@@ -92,7 +92,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
 
     /// <summary>
     /// Writes a value to a field as the user would: the field must be visible and editable; it goes through validation
-    /// (<c>OnValidate</c>, field properties, <c>OnAfterValidate</c> subscribers) and stays pending, and a new row is
+    /// (field properties, the table's and the page's rules and reactions, the validate subscribers) and stays pending, and a new row is
     /// inserted as soon as its key is complete (except with <c>DelayedInsert</c>). If validation rejects it, the
     /// exception propagates and the error stays in <see cref="FieldErrors"/>.
     /// </summary>
@@ -111,7 +111,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
         try
         {
             using var me = FilterExpression.ForUser(_session.User.UserCode);
-            await _session.Services.GetRequiredService<EventDispatcher>().ValidateAsync(Record, metadata, value, cancellationToken);
+            await _session.Services.GetRequiredService<EventDispatcher>().ValidateAsync(Record, metadata, value, Metadata, cancellationToken);
         }
         catch (PlatformException ex)
         {

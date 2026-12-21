@@ -9,7 +9,7 @@ namespace Acme.Template;
 /// the C# names in snake_case (item, unit_price) and the captions from the names split into words ("Unit Price").
 /// [Table], [Field] and [Caption] are only needed for something else. The platform creates the schema.
 /// </summary>
-public class Item : TableEntity
+public class Item : TableEntity, IValidations<Item>
 {
     [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
@@ -29,9 +29,8 @@ public class Item : TableEntity
 
     public override void OnInsert() => TestField(No);
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Item> v)
     {
-        if (fieldName == nameof(UnitPrice) && UnitPrice < 0)
-            throw new FieldValidationException(nameof(UnitPrice), T("The unit price cannot be negative."));
+        v.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0).WithMessage(T("The unit price cannot be negative."));
     }
 }

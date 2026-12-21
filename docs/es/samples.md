@@ -163,7 +163,7 @@ impacto según lo visto; elegir cuáles se abordan es decisión del mantenedor.
 9. ~~**Datos adjuntos y archivos.**~~ Cubierto (15/10/2026): `card.Attachments()` (FactBox de adjuntos por registro) y
    campos `[Media]` con los bytes en el almacenamiento del entorno (su base de datos por defecto). Los tickets del helpdesk llevan
    adjuntos (ficha y lista) y los agentes, foto (`Agent.Photo`).
-10. ~~**Ganchos de tabla con acceso a datos.**~~ Cubierto (15/10/2026): `OnInsertAsync`, `OnValidateAsync`… reciben un
+10. ~~**Ganchos de tabla con acceso a datos.**~~ Cubierto (15/10/2026): `OnInsertAsync`, las reacciones `OnChange`… reciben un
     `IDataContext` y `GetAsync`/`FindAsync` leen por clave. `Booking` ya calcula hora de fin, precio y confirmación en sus
     ganchos; la disponibilidad sigue en un suscriptor porque usa un servicio inyectado.
 11. ~~**Usuario actual ↔ registro.**~~ Cubierto (15/10/2026): código de usuario (`ICurrentUser.UserCode`), campos

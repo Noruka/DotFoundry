@@ -23,7 +23,7 @@ public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> co
   `StrMenuAsync(options, default, instruction)` (the chosen position, or null if canceled) and `StrMenuAsync<TEnum>(...)` (an enum
   value with its captions).
 - It is requested by injection (in an action, a job, a subscriber), it comes in `ActionContext` and in `PageContext` (the triggers), and
-  the static class `Dialog` gives the same where there is no injection, for example in a table's `OnValidateAsync`.
+  the static class `Dialog` gives the same where there is no injection, for example in a table's save hook or a validation rule.
 - The UI shows a Blazor Blueprint dialog: two buttons *Yes* / *No* with focus on the default answer, or
   an option group with *OK* and *Cancel*. Escape or closing means "No" in a confirmation and cancel in a menu.
 - `[PageAction(Confirm = "...")]` stays the same: the question before running, with no code.
@@ -94,7 +94,7 @@ the dialog saves in its own unit of work, so the caller's transaction must not h
 | `IOnOpenPage` | When the list or card opens, once and before reading rows. An exception prevents opening it: the user sees the message and *Back*. | Committed |
 | `IOnNewRecord<T>` | When a row is created: on the new card and on the new line of an editable list. `previous` is the row the user was on in the list, null on a card. An error is shown and the row stays as it was. | Rolled back: only what it leaves in the row counts |
 | `IOnQueryClosePage<T>` | When leaving the page within the application (*Back*, a breadcrumb, Ctrl+K, home, the browser's back button), after writing what is pending. `false` keeps the user on the page. It is not called when opening a child page (a card from its list, a line, whatever an action opens) or when closing the tab. | Committed |
-| `.AssistEdit(nameof(M))` | The "..." button next to the field, on the card and in the cell being edited. `M(T row, PageContext context)` returns `void` or `Task`. What it leaves in the row stays pending as if the user had typed it (it goes through `OnValidate`); an error goes under the field. | Committed |
+| `.AssistEdit(nameof(M))` | The "..." button next to the field, on the card and in the cell being edited. `M(T row, PageContext context)` returns `void` or `Task`. What it leaves in the row stays pending as if the user had typed it (it goes through the field's validation rules); an error goes under the field. | Committed |
 
 `OpenPageContext` adds a list's filters to `PageContext`: `SetFilter<T>(field, filter)` is hidden (the user does not
 see it or remove it, like a part's link) and `SetDefaultFilter<T>(field, filter)` is visible in the column and can be removed;

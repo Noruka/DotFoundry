@@ -245,7 +245,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   *info* junto al título (`PageHeader`, `data-action="about-page"`) cuya ayuda emergente es el texto.
   Catálogo en [components.md](components.md). Las [propiedades de campo](data.md#propiedades-de-campo) de la tabla
   (`[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`) se comprueban al validar y su error sale bajo
-  el campo con `BbFieldError`, como el de `OnValidate`; el valor no se acepta y la ficha queda «Not saved».
+  el campo con `BbFieldError`, como los de las [reglas de validación](sdk/validations.md); el valor no se acepta y la ficha queda «Not saved».
 - **Guardado automático** (10/10/2026 y 17/10/2026): sin botón Save. La lógica de la ficha (fila, versión, cambios
   pendientes, errores por campo, inserción al completar la clave, guardado y reglas `Visible`/`Editable`) vive en
   `DotFoundry.Runtime/Pages/CardSession`, sin interfaz, y es la misma que usa el [kit de pruebas](extension-testing.md)

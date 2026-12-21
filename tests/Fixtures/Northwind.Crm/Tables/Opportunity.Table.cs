@@ -5,11 +5,11 @@ using static DotFoundry.Globalization.Translations;
 namespace Northwind.Crm;
 
 /// <summary>
-/// A sales opportunity. Validating the stage resets the probability, and the weighted amount is recalculated in
-/// <see cref="OnValidate"/>; winning or losing closes it (page actions and the <see cref="OpportunityWon"/> integration event).
+/// A sales opportunity. Changing the stage resets the probability, and the weighted amount is recalculated in
+/// <see cref="Validations"/>; winning or losing closes it (page actions and the <see cref="OpportunityWon"/> integration event).
 /// </summary>
 [Table("opportunity"), Caption("Opportunity")]
-public class Opportunity : TableEntity, ITableRelations<Opportunity>, IComputedFields<Opportunity>
+public class Opportunity : TableEntity, ITableRelations<Opportunity>, IComputedFields<Opportunity>, IValidations<Opportunity>
 {
     // Only contacts of the opportunity's account: the dropdown filters them and saving another one fails.
     public static void Relations(RelationBuilder<Opportunity> r)
@@ -106,19 +106,17 @@ public class Opportunity : TableEntity, ITableRelations<Opportunity>, IComputedF
 
     public override void OnModify() => Recalculate();
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Opportunity> v)
     {
-        switch (fieldName)
+        v.RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).WithMessage(T("The amount cannot be negative."));
+        v.RuleFor(x => x.Probability).InclusiveBetween(0, 100).WithMessage(T("The probability goes from 0 to 100."));
+        v.OnChange(x => x.Amount, x => x.Recalculate());
+        v.OnChange(x => x.Probability, x => x.Recalculate());
+        v.OnChange(x => x.Stage, x =>
         {
-            case nameof(Amount) when Amount < 0:
-                throw new FieldValidationException(nameof(Amount), T("The amount cannot be negative."));
-            case nameof(Probability) when Probability is < 0 or > 100:
-                throw new FieldValidationException(nameof(Probability), T("The probability goes from 0 to 100."));
-            case nameof(Stage):
-                MoveTo(Stage, DateOnly.FromDateTime(DateTime.UtcNow));
-                break;
-        }
-        Recalculate();
+            x.MoveTo(x.Stage, DateOnly.FromDateTime(DateTime.UtcNow));
+            x.Recalculate();
+        });
     }
 
     public static void Computed(ComputedBuilder<Opportunity> c)

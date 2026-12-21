@@ -6,7 +6,7 @@ namespace Northwind.Projects;
 
 /// <summary>A project. Progress and hours are FlowFields over its tasks and timesheets.</summary>
 [Table("project"), Caption("Project")]
-public class Project : TableEntity, IComputedFields<Project>
+public class Project : TableEntity, IComputedFields<Project>, IValidations<Project>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -80,12 +80,11 @@ public class Project : TableEntity, IComputedFields<Project>
         TestField(Name);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Project> v)
     {
-        if (fieldName is nameof(StartDate) or nameof(EndDate) && StartDate is not null && EndDate < StartDate)
-            throw new FieldValidationException(fieldName, T("The project cannot end before it starts."));
-        if (fieldName == nameof(BudgetHours) && BudgetHours < 0)
-            throw new FieldValidationException(nameof(BudgetHours), T("The budget cannot be negative."));
+        v.RuleFor(x => x.EndDate).Must((x, end) => x.StartDate is null || !(end < x.StartDate))
+            .WithMessage(T("The project cannot end before it starts.")).DependsOn(x => x.StartDate);
+        v.RuleFor(x => x.BudgetHours).GreaterThanOrEqualTo(0).WithMessage(T("The budget cannot be negative."));
     }
 
     public static void Computed(ComputedBuilder<Project> c)

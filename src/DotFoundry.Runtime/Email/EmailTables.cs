@@ -47,7 +47,7 @@ public enum EmailBodyFormat
 /// attempts.
 /// </summary>
 [Table("email_account", DataPerCompany = false), Caption("Email Account")]
-public class EmailAccount : TableEntity
+public class EmailAccount : TableEntity, IValidations<EmailAccount>
 {
     [Key, MaxLength(20), NotBlank]
     [Field("code"), Caption("Code")]
@@ -121,11 +121,8 @@ public class EmailAccount : TableEntity
     [Field("last_test_result"), Caption("Last Test Result")]
     public string? LastTestResult { get; set; }
 
-    public override void OnValidate(string fieldName)
-    {
-        if (fieldName == nameof(FromAddress) && FromAddress.Length > 0 && !EmailAddresses.IsValid(FromAddress))
-            throw new FieldValidationException(fieldName, T("'{0}' is not a valid email address.", FromAddress));
-    }
+    public static void Validations(ValidationBuilder<EmailAccount> v)
+        => v.RuleFor(x => x.FromAddress).Must(a => a.Length == 0 || EmailAddresses.IsValid(a)).WithMessage(x => T("'{0}' is not a valid email address.", x.FromAddress));
 }
 
 /// <summary>

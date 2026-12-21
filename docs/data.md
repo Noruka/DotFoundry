@@ -184,7 +184,7 @@ offers values the table rejects). The analyzer also flags the first four in the 
 A single class, `DotFoundry.Metadata/FieldRules` (`Normalize`, `Check`, `Apply`), holds the rule, and it is applied on every
 path:
 
-- **Card, editable list, planning and API**: `EventDispatcher.ValidateAsync` applies it before `OnValidate`; the
+- **Card, editable list, planning and API**: `EventDispatcher.ValidateAsync` applies it before the [validation rules](sdk/validations.md); the
   error is a `FieldValidationException` for the field, which the UI renders next to it and the API returns as a 400
   `ValidationFailed` with `target` (the field name in the API).
 - **Extension code** (`IDataContext`, actions, subscribers, jobs, upgrade): `EntityHooksInterceptor`

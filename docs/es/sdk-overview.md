@@ -21,6 +21,7 @@ Cada funcionalidad del SDK tiene su propia página, con para qué sirve, un ejem
 |  | [Cambios incompatibles entre versiones](sdk/breaking-changes.md) | `check` contra la última versión publicada, qué rompe, versiones, quitar una tabla o un campo |
 | Datos | [Tablas](sdk/tables.md) | `TableEntity`, opciones de `[Table]`, claves, tablas de configuración, series numéricas, autoincremento |
 |  | [Campos y validación](sdk/fields.md) | Tipos de campo, nombres, reglas (`[MaxLength]`, `[NotBlank]`…), `TestField`, campos de usuario |
+|  | [Reglas de validación](sdk/validations.md) | Reglas por campo y reacciones al cambio (`IValidations`, `RuleFor`, `OnChange`), reglas de página, `CheckAsync` |
 |  | [Enumerados extensibles](sdk/enums.md) | `ExtensibleEnum<T>`, valores que añaden otras extensiones, comportamiento por valor |
 |  | [Relaciones entre tablas](sdk/relations.md) | `[TableRelation<T>]`, relaciones condicionales con LINQ, renombrar registros |
 |  | [Campos calculados (FlowFields)](sdk/flowfields.md) | Sumas, recuentos y búsquedas sobre otra tabla, FlowFilters |
@@ -132,7 +133,7 @@ public sealed class RentalsStartup : IExtensionStartup
 ## Tablas y campos
 
 ```csharp
-public class Equipment : TableEntity
+public class Equipment : TableEntity, IValidations<Equipment>
 {
     [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
@@ -143,7 +144,8 @@ public class Equipment : TableEntity
     [MinValue(0), DecimalPlaces(0, 2)]
     public decimal DailyRate { get; set; }
 
-    public override void OnValidate(string fieldName) { /* reglas cuando cambia un campo */ }
+    public static void Validations(ValidationBuilder<Equipment> v)
+        => v.RuleFor(x => x.DailyRate).LessThanOrEqualTo(10_000m);   // reglas y reacciones por campo
 }
 ```
 
@@ -152,9 +154,11 @@ public class Equipment : TableEntity
   el control por defecto. Las tablas son por empresa salvo `DataPerCompany = false`.
 - **Reglas de campo**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`,
   `[Secret]` (cifrado), `[Index]`/`[Unique]` ([Propiedades de campo](sdk/fields.md#propiedades-de-campo)).
-- **Ganchos**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename`, `OnValidate` y sus versiones `…Async(IDataContext, …)`;
+- **Ganchos**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename` y sus versiones `…Async(IDataContext, …)`;
   `TestField` y `FieldValidationException` para los errores
   ([Acceso a datos](sdk/data-access.md)).
+- **Reglas de validación** por campo y reacciones cuando cambia un campo, en la tabla, sus extensiones y sus páginas
+  (`IValidations<T>`, `RuleFor`, `OnChange`, [Reglas de validación](sdk/validations.md)).
 - **Claves autoincrementales** con `[AutoIncrement]`
   ([Campos autoincrementales](sdk/tables.md#campos-autoincrementales-autoincrement)).
 - **Tablas de configuración** (`SetupTable`, una fila por empresa) y **series numéricas** (`[NumberSeries]`,

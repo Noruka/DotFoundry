@@ -7,7 +7,7 @@ namespace Northwind.Subscriptions;
 
 /// <summary>A CRM account's subscription to a plan. The billing engine calculates price and MRR.</summary>
 [Table("subscription"), Caption("Subscription")]
-public class Subscription : TableEntity, IComputedFields<Subscription>
+public class Subscription : TableEntity, IComputedFields<Subscription>, IValidations<Subscription>
 {
     [Key, AutoIncrement]
     [Field("no"), Caption("No.")]
@@ -83,19 +83,16 @@ public class Subscription : TableEntity, IComputedFields<Subscription>
         TestField(PlanCode);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Subscription> v)
     {
-        switch (fieldName)
+        v.RuleFor(x => x.Seats).GreaterThanOrEqualTo(1).WithMessage(T("A subscription has at least one seat."));
+        v.RuleFor(x => x.DiscountPct).InclusiveBetween(0, 100).WithMessage(T("The discount goes from 0 to 100%."));
+        v.OnChange(x => x.Status, x =>
         {
-            case nameof(Seats) when Seats < 1:
-                throw new FieldValidationException(nameof(Seats), T("A subscription has at least one seat."));
-            case nameof(DiscountPct) when DiscountPct is < 0 or > 100:
-                throw new FieldValidationException(nameof(DiscountPct), T("The discount goes from 0 to 100%."));
-            case nameof(Status) when Status == SubscriptionStatus.Cancelled:
-                CancelledOn ??= DateOnly.FromDateTime(DateTime.UtcNow);
-                AutoRenew = false;
-                break;
-        }
+            if (x.Status != SubscriptionStatus.Cancelled) return;
+            x.CancelledOn ??= DateOnly.FromDateTime(DateTime.UtcNow);
+            x.AutoRenew = false;
+        });
     }
 
     public static void Computed(ComputedBuilder<Subscription> c)

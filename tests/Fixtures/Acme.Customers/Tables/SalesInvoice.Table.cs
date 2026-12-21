@@ -11,7 +11,7 @@ namespace Acme.Customers;
 /// </summary>
 // Clicking a customer's balance opens this list filtered by that customer (DrillDownPage).
 [Table("sales_invoice", DrillDownPage = typeof(SalesInvoiceList)), Caption("Sales Invoice")]
-public class SalesInvoice : TableEntity, IComputedFields<SalesInvoice>
+public class SalesInvoice : TableEntity, IComputedFields<SalesInvoice>, IValidations<SalesInvoice>
 {
     [Key, MaxLength(20)]
     [Field("no"), Caption("No.")]
@@ -44,10 +44,9 @@ public class SalesInvoice : TableEntity, IComputedFields<SalesInvoice>
         TestField(CustomerNo);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<SalesInvoice> v)
     {
-        if (fieldName == nameof(Amount) && Amount < 0)
-            throw new FieldValidationException(nameof(Amount), T("The amount cannot be negative."));
+        v.RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).WithMessage(T("The amount cannot be negative."));
     }
 
     public static void Computed(ComputedBuilder<SalesInvoice> c)

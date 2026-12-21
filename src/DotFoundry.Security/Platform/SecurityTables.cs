@@ -457,7 +457,7 @@ public class TwoStepCode : TableEntity
 /// user can open it (LOGIN permission set).
 /// </summary>
 [Table("user_settings", Type = TableType.Virtual), Caption("My Settings")]
-public class UserSettings : SetupTable
+public class UserSettings : SetupTable, IValidations<UserSettings>
 {
     [MaxLength(256), Field("user_name"), Caption("User")]
     public string UserName { get; set; } = string.Empty;
@@ -514,10 +514,10 @@ public class UserSettings : SetupTable
     public string AuthenticatorSetup { get; set; } = string.Empty;
 
     /// <summary>The preview follows the choice before it is saved (it is saved on apply or on leaving).</summary>
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<UserSettings> v)
     {
-        if (fieldName is nameof(Language) or nameof(Region))
-            Example = UserSettingsSource.Example(Language, Region);
+        v.OnChange(x => x.Language, x => x.Example = UserSettingsSource.Example(x.Language, x.Region));
+        v.OnChange(x => x.Region, x => x.Example = UserSettingsSource.Example(x.Language, x.Region));
     }
 }
 

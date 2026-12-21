@@ -10,7 +10,7 @@ namespace Northwind.Subscriptions;
 /// installation, not the per-company one.
 /// </summary>
 [Table("plan", DataPerCompany = false), Caption("Plan")]
-public class Plan : TableEntity
+public class Plan : TableEntity, IValidations<Plan>
 {
     [Key, MaxLength(20)]
     [Field("code"), Caption("Code")]
@@ -56,11 +56,11 @@ public class Plan : TableEntity
         TestField(Name);
     }
 
-    public override void OnValidate(string fieldName)
+    public static void Validations(ValidationBuilder<Plan> v)
     {
-        if (fieldName is nameof(PricePerSeat) or nameof(BasePrice) or nameof(PricePer1000Calls) && (PricePerSeat < 0 || BasePrice < 0 || PricePer1000Calls < 0))
-            throw new FieldValidationException(fieldName, T("Prices cannot be negative."));
-        if (fieldName == nameof(TrialDays) && TrialDays is < 0 or > 90)
-            throw new FieldValidationException(nameof(TrialDays), T("A trial lasts up to 90 days."));
+        v.RuleFor(x => x.PricePerSeat).GreaterThanOrEqualTo(0).WithMessage(T("Prices cannot be negative."));
+        v.RuleFor(x => x.BasePrice).GreaterThanOrEqualTo(0).WithMessage(T("Prices cannot be negative."));
+        v.RuleFor(x => x.PricePer1000Calls).GreaterThanOrEqualTo(0).WithMessage(T("Prices cannot be negative."));
+        v.RuleFor(x => x.TrialDays).InclusiveBetween(0, 90).WithMessage(T("A trial lasts up to 90 days."));
     }
 }

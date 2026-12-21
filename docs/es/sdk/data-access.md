@@ -13,20 +13,23 @@ siempre dentro de la transacción de la acción:
   lanza el error de siempre: «The Plan does not exist. Identification fields and values: Code='BUSINESS'».
   `FindAsync<T>(…)` hace lo mismo y devuelve null. Las dos miran antes lo que ya rastrea la unidad de trabajo, también lo
   añadido y aún sin escribir.
-- **Ganchos de tabla con datos**: `OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync` y `OnValidateAsync(campo, …)` reciben el
+- **Ganchos y reglas de tabla con datos**: `OnInsertAsync`, `OnModifyAsync` y `OnDeleteAsync` reciben el
   `IDataContext` de la misma transacción. Por defecto llaman al gancho sin
-  datos (`OnInsert`…), así que una tabla sobrescribe uno u otro. La regla que mira otra tabla vive así en su tabla y no en
-  un suscriptor (los suscriptores siguen para lo que necesita un servicio inyectado o para reaccionar desde otra extensión):
+  datos (`OnInsert`…), así que una tabla sobrescribe uno u otro. Las reglas asíncronas `MustAsync` y las reacciones
+  `OnChange` de las [Reglas de validación](validations.md) también lo reciben. La regla que mira otra tabla vive así en su
+  tabla y no en un suscriptor (los suscriptores siguen para lo que necesita un servicio inyectado o para reaccionar desde
+  otra extensión):
 
 ```csharp
-public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)
-{
-    if (fieldName == nameof(ServiceCode) && await data.FindAsync<Service>(ServiceCode) is { } service)
+public static void Validations(ValidationBuilder<Booking> v)
+    => v.OnChange(x => x.ServiceCode, async (x, data, ct) =>
     {
-        EndTime = StartTime.AddMinutes(service.DurationMinutes);
-        Price = service.Price * Attendees;
-    }
-}
+        if (await data.FindAsync<Service>(x.ServiceCode) is { } service)
+        {
+            x.EndTime = x.StartTime.AddMinutes(service.DurationMinutes);
+            x.Price = service.Price * x.Attendees;
+        }
+    });
 ```
 
 - **Valor anterior**: `await data.OriginalAsync(this)` en `OnModifyAsync`/`OnDeleteAsync`
@@ -45,9 +48,10 @@ public async Task Log(ApprovalDocumentValue value, IDataContext data)
 ```
 
 Límites: los ganchos de guardado corren dentro del propio guardado, así que sus consultas ven la base y no las filas de ese
-mismo lote (`GetAsync`/`FindAsync` sí las encuentran, porque miran primero lo rastreado). `OnValidateAsync` corre desde la
-ficha o la lista en una transacción corta: lo que cambie en otras tablas se confirma con ella, la fila validada se guarda
-después como siempre. `EntityTools.Validate` (sin datos) falla con un error claro si el gancho intenta consultar.
+mismo lote (`GetAsync`/`FindAsync` sí las encuentran, porque miran primero lo rastreado). Un cambio de campo ejecuta sus
+reglas y reacciones desde la ficha o la lista en una transacción corta: lo que cambien en otras tablas se confirma con ella,
+la fila validada se guarda después como siempre. `EntityTools.Validate` (sin datos) falla con un error claro si una regla o
+reacción intenta consultar.
 
 ## Consultas asíncronas
 

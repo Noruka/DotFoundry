@@ -35,9 +35,10 @@ public class Vehicle : TableEntity
   empresa, `CompanyName` ([Columnas de sistema](../data.md#columnas-de-sistema)).
 - **Valores por defecto.** Una fila nueva toma los valores que le da la clase de C# (`= ""`, `= true`); no hay un paso de
   inicialización aparte.
-- **Reglas.** Los ganchos de la propia tabla (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` y sus versiones `…Async`)
-  contienen las reglas de negocio que deben cumplirse se guarde la fila desde donde se guarde
-  ([Acceso a datos](data-access.md)).
+- **Reglas.** Las reglas por campo y reacciones al cambio de la tabla (`IValidations<T>`,
+  [Reglas de validación](validations.md)) y sus ganchos de guardado (`OnInsert`, `OnModify`, `OnDelete` y sus versiones
+  `…Async`, [Acceso a datos](data-access.md)) contienen las reglas de negocio que deben cumplirse se guarde la fila desde
+  donde se guarde.
 
 Opciones de `[Table]`:
 

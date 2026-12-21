@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using DotFoundry.Data;
+using DotFoundry.Dialogs;
+using DotFoundry.Pages;
 using DotFoundry.Events;
 using DotFoundry.Extensions;
 using DotFoundry.Metadata;
@@ -86,13 +88,14 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
 
     /// <summary>
     /// Validates a field from the card, the list, the API or code (<see cref="IDataContext.ValidateAsync"/>): assigns the
-    /// value and runs the <see cref="TableEvent.OnBeforeValidate"/> subscribers, the table's
-    /// <see cref="TableEntity.OnValidateAsync"/> and the <see cref="TableEvent.OnAfterValidate"/> subscribers (the row is not
-    /// saved yet); if any of them throws, the field gets its previous value back. If the table queries while validating or
+    /// value and runs the <see cref="TableEvent.OnBeforeValidate"/> subscribers, the field's rules (the table's and, when
+    /// <paramref name="page"/> is given, the page's), the table's <c>OnChange</c> reactions, the
+    /// <see cref="TableEvent.OnAfterValidate"/> subscribers and the page's reactions (the row is not saved yet). If a rule
+    /// fails or anything throws, the row gets its previous values back. If something reads data, uses the page, warns or
     /// there are subscribers, everything runs in a short unit of work with its <see cref="IDataContext"/>; changes to other
     /// tables are committed with it. Otherwise validation does not touch the database.
     /// </summary>
-    public async Task ValidateAsync(TableEntity entity, FieldMetadata field, object? value, CancellationToken cancellationToken = default)
+    public async Task ValidateAsync(TableEntity entity, FieldMetadata field, object? value, PageMetadata? page = null, CancellationToken cancellationToken = default)
     {
         value = await PrepareAsync(host, field, value, cancellationToken);
         // A conditional relation or one with Filter is checked on validate, before assigning; a simple one by its foreign key on save.
@@ -108,7 +111,9 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
         }
         var model = session.Current.Models.Current;
         var (before, after) = ValidateSubscribers(model, entity, field);
-        if (before.Count == 0 && after.Count == 0 && !EntityTools.ValidatesWithData(EntityTools.Owner(entity, field).GetType()))
+        var validations = EntityTools.ValidationsFor(field);
+        var pageValidations = PageValidationsFor(page, field);
+        if (before.Count == 0 && after.Count == 0 && pageValidations.Count == 0 && validations.All(v => !v.NeedsData && !v.HasWarnings))
         {
             using var debugged = host.GetService<Debugging.DebugWatch>()?.Begin();
             await EntityTools.ValidateAsync(entity, field, value, null, cancellationToken);
@@ -118,15 +123,18 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
         if (TableService.CurrentTransaction is { } shared)
         {
             await using var joined = ExecutionFor(shared);
-            await RunValidationAsync(joined.Execution, entity, field, value, before, after, cancellationToken);
+            await RunValidationAsync(joined.Execution, entity, field, value, before, after, page, cancellationToken);
             return;
         }
         var factory = host.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
         await using var scope = await UnitOfWorkScope.BeginAsync(factory, cancellationToken);
         await using var execution = ExtensionExecution.Begin(scope.Context, host, session.Current.Services);
-        await RunValidationAsync(execution, entity, field, value, before, after, cancellationToken);
+        await RunValidationAsync(execution, entity, field, value, before, after, page, cancellationToken);
         await scope.CompleteAsync(cancellationToken);
     }
+
+    private static List<FieldValidation> PageValidationsFor(PageMetadata? page, FieldMetadata field)
+        => page is null ? [] : [.. page.Validations.Where(v => v.RunsOn(field))];
 
     /// <summary>
     /// Checks run before assigning: a user field stores the code of an existing user, in upper case, and the field's
@@ -169,34 +177,53 @@ public sealed class EventDispatcher(IServiceProvider host, EnvironmentAccessor s
     }
 
     /// <summary>
-    /// Assigns the value and runs, in order, <see cref="TableEvent.OnBeforeValidate"/>, <see cref="TableEntity.OnValidateAsync"/>
-    /// and <see cref="TableEvent.OnAfterValidate"/>; if anything throws, restores the previous value. Committing is blocked meanwhile.
+    /// Assigns the value and runs, in order, <see cref="TableEvent.OnBeforeValidate"/>, the rules of the table and of the
+    /// page (all of them, reporting every failure together), the table's <c>OnChange</c> reactions,
+    /// <see cref="TableEvent.OnAfterValidate"/> and the page's reactions; if anything fails, restores the row's previous
+    /// values. Warnings are shown as page notices. Committing is blocked meanwhile.
     /// </summary>
     internal static async Task RunValidationAsync(ExtensionExecution execution, TableEntity entity, FieldMetadata field, object? value,
-        IReadOnlyList<SubscriberMetadata> before, IReadOnlyList<SubscriberMetadata> after, CancellationToken cancellationToken)
+        IReadOnlyList<SubscriberMetadata> before, IReadOnlyList<SubscriberMetadata> after, PageMetadata? page, CancellationToken cancellationToken)
     {
-        // A field added by a table extension lives in the companion row, which performs the validation.
-        var owner = EntityTools.Owner(entity, field);
-        var previous = field.Property.GetValue(owner);
-        field.Property.SetValue(owner, value);
+        var validations = EntityTools.ValidationsFor(field);
+        var pageValidations = PageValidationsFor(page, field);
+        var snapshot = EntityTools.Snapshot(entity, field);
+        field.SetValue(entity, value);
         execution.Db.ValidatingDepth++;
         try
         {
             foreach (var subscriber in before)
                 await InvokeAsync(subscriber, execution, entity, null, field.Property.Name, cancellationToken);
-            await owner.OnValidateAsync(field.Property.Name, execution.Data, cancellationToken);
+            var pageContext = pageValidations.Count > 0 ? PageContextFor(execution, cancellationToken) : null;
+            var failures = await FieldValidationRunner.CheckAsync(validations, entity, execution.Data, null, execution.Db, cancellationToken);
+            if (pageContext is not null)
+                failures.AddRange(await FieldValidationRunner.CheckAsync(pageValidations, entity, execution.Data, pageContext, execution.Db, cancellationToken));
+            EntityTools.ThrowOnField(field, failures);
+            if (failures.Count > 0 && execution.GetService(typeof(IUserDialogs)) is IUserDialogs dialogs)
+                foreach (var warning in failures)
+                    dialogs.Notify(new DotFoundry.Notifications.PageNotification(warning.Message) { Record = entity });
+            await FieldValidationRunner.ReactAsync(validations, entity, execution.Data, null, execution.Db, cancellationToken);
             foreach (var subscriber in after)
                 await InvokeAsync(subscriber, execution, entity, null, field.Property.Name, cancellationToken);
+            if (pageContext is not null)
+                await FieldValidationRunner.ReactAsync(pageValidations, entity, execution.Data, pageContext, execution.Db, cancellationToken);
         }
         catch
         {
-            field.Property.SetValue(owner, previous);
+            EntityTools.Restore(entity, snapshot);
             throw;
         }
         finally
         {
             execution.Db.ValidatingDepth--;
         }
+    }
+
+    private static PageContext PageContextFor(ExtensionExecution execution, CancellationToken cancellationToken)
+    {
+        var time = execution.Host.GetService<TimeProvider>() ?? TimeProvider.System;
+        var dialogs = execution.GetService(typeof(IUserDialogs)) as IUserDialogs ?? NoUserDialogs.Instance;
+        return new PageContext(execution.Data, (ICurrentUser)execution.GetRequiredService(typeof(ICurrentUser)), time.GetUtcNow(), dialogs, cancellationToken);
     }
 
     /// <summary>The current execution if one already exists on this context (a saving action); otherwise a new one on it.</summary>

@@ -1123,7 +1123,7 @@ else
 
     /// <summary>The cell editor works on the draft the grid creates (<c>Clone</c>), not on the list's row.</summary>
     private RenderFragment<TableEntity> CellEditor(FieldMetadata field, PageFieldLayout column) => draft =>
-        @<FieldEditor Entity="draft" Field="field" Layout="@EditLayout(field, column)" Compact="true" ReadOnly="@(!CanEditCell(draft, field, column))"
+        @<FieldEditor Entity="draft" Field="field" Layout="@EditLayout(field, column)" Page="Page" Compact="true" ReadOnly="@(!CanEditCell(draft, field, column))"
                       Error="@_rowErrors.GetValueOrDefault((draft.SystemId, field.Key))"
                       Validated="@(error => RowValidated(draft, field, error))"
                       Assist="@(column.AssistEdit is null ? null : () => AssistAsync(column, draft))" />;

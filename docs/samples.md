@@ -163,7 +163,7 @@ impact based on what was seen; choosing which ones to tackle is the maintainer's
 9. ~~**Attachments and files.**~~ Covered (2026-10-15): `card.Attachments()` (attachments FactBox per record) and
    `[Media]` fields with the bytes in the environment's storage (its database by default). Helpdesk tickets have
    attachments (card and list) and agents, a photo (`Agent.Photo`).
-10. ~~**Table hooks with data access.**~~ Covered (2026-10-15): `OnInsertAsync`, `OnValidateAsync`… receive an
+10. ~~**Table hooks with data access.**~~ Covered (2026-10-15): `OnInsertAsync`, `OnChange` reactions… receive an
     `IDataContext` and `GetAsync`/`FindAsync` read by key. `Booking` now calculates end time, price and confirmation in its
     hooks; availability stays in a subscriber because it uses an injected service.
 11. ~~**Current user ↔ record.**~~ Covered (2026-10-15): user code (`ICurrentUser.UserCode`), `[UserCode]`

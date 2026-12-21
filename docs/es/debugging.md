@@ -146,7 +146,7 @@ Cada sesión tiene un **objetivo**, que se elige con la acción que la abre:
   ejecutarse código de extensión (`ExtensionExecution`) y hay una sesión armada, `DebugSessions.Match` decide si ese
   origen pertenece a una sesión abierta; las ejecuciones anidadas heredan la decisión. Un registro guardado o borrado
   desde una página o la API y un campo validado sin acceso a datos ejecutan código de tabla fuera de una ejecución;
-  `DebugWatch` los asocia igual, así que sus triggers de tabla y `OnValidate` también se graban como una ejecución.
+  `DebugWatch` los asocia igual, así que sus triggers de tabla y reglas de validación también se graban como una ejecución.
 - Un movimiento de la cola de trabajos encolado por una ejecución grabada conserva la sesión
   (`job_queue_entry.debug_session_id`), así que su ejecución también se graba mientras la sesión siga abierta.
 - La cabecera `DotFoundry-Debug` es un token aleatorio que solo ve el propietario de la sesión. Una petición solo se

@@ -20,6 +20,7 @@ Each feature of the SDK has its own page, with what it is for, a minimal example
 |  | [Breaking changes between versions](sdk/breaking-changes.md) | `check` against the last published version, what breaks, versions, removing a table or a field |
 | Data | [Tables](sdk/tables.md) | `TableEntity`, `[Table]` options, keys, setup tables, number series, auto-increment |
 |  | [Fields and validation](sdk/fields.md) | Field types, names, rules (`[MaxLength]`, `[NotBlank]`…), `TestField`, user fields |
+|  | [Validation rules](sdk/validations.md) | Per-field rules and change reactions (`IValidations`, `RuleFor`, `OnChange`), page rules, `CheckAsync` |
 |  | [Extensible enums](sdk/enums.md) | `ExtensibleEnum<T>`, values added by other extensions, behavior per value |
 |  | [Relations between tables](sdk/relations.md) | `[TableRelation<T>]`, conditional relations with LINQ, renaming records |
 |  | [Calculated fields (FlowFields)](sdk/flowfields.md) | Sums, counts and lookups over another table, FlowFilters |
@@ -126,7 +127,7 @@ public sealed class RentalsStartup : IExtensionStartup
 ## Tables and fields
 
 ```csharp
-public class Equipment : TableEntity
+public class Equipment : TableEntity, IValidations<Equipment>
 {
     [Key, MaxLength(20), Caption("No.")]
     public string No { get; set; } = string.Empty;
@@ -137,7 +138,8 @@ public class Equipment : TableEntity
     [MinValue(0), DecimalPlaces(0, 2)]
     public decimal DailyRate { get; set; }
 
-    public override void OnValidate(string fieldName) { /* rules when a field changes */ }
+    public static void Validations(ValidationBuilder<Equipment> v)
+        => v.RuleFor(x => x.DailyRate).LessThanOrEqualTo(10_000m);   // rules and reactions per field
 }
 ```
 
@@ -146,8 +148,10 @@ public class Equipment : TableEntity
   default control. Tables are per company unless `DataPerCompany = false`.
 - **Field rules**: `[MaxLength]`, `[NotBlank]`, `[MinValue]`/`[MaxValue]`, `[DecimalPlaces]`, `[BlankZero]`, `[Secret]`
   (encrypted), `[Index]`/`[Unique]` ([Field properties](sdk/fields.md#field-properties)).
-- **Hooks**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename`, `OnValidate` and their `…Async(IDataContext, …)` versions;
+- **Hooks**: `OnInsert`, `OnModify`, `OnDelete`, `OnRename` and their `…Async(IDataContext, …)` versions;
   `TestField` and `FieldValidationException` for errors ([Data access](sdk/data-access.md)).
+- **Validation rules** per field and reactions when a field changes, on the table, its extensions and its pages
+  (`IValidations<T>`, `RuleFor`, `OnChange`, [Validation rules](sdk/validations.md)).
 - **Auto-increment keys** with `[AutoIncrement]` ([Auto-increment fields](sdk/tables.md#auto-increment-fields-autoincrement)).
 - **Setup tables** (`SetupTable`, one row per company) and **number series** (`[NumberSeries]`, `INumberSeries`)
   ([Setup and number series](sdk/tables.md#setup-and-number-series)).

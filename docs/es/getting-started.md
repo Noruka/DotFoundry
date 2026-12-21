@@ -209,8 +209,8 @@ Algunas cosas en las que fijarse:
   mismo nombre de clase, sea cual sea su namespace, así que pon a los tuyos un prefijo propio cuando el nombre sea genérico.
 - **Las reglas de campo** como `[MaxLength]`, `[NotBlank]`, `[MinValue]` y `[DecimalPlaces]` se comprueban en la ficha,
   en las listas editables, en la API y cuando el código guarda una fila ([Propiedades de campo](sdk/fields.md#propiedades-de-campo)).
-- **Los ganchos** (`OnInsert`, `OnModify`, `OnDelete`, `OnValidate` y sus versiones `…Async`) se ejecutan al insertar,
-  modificar o borrar una fila o al validar un campo. `TestField(No)` falla con un mensaje claro si el campo está vacío, y `TestField(Status, EquipmentStatus.Available)` si tiene otro valor.
+- **Los ganchos** (`OnInsert`, `OnModify`, `OnDelete` y sus versiones `…Async`) se ejecutan al insertar, modificar o
+  borrar una fila; las **reglas de validación** (paso 6) comprueban cada campo cuando cambia y otra vez al guardar. `TestField(No)` falla con un mensaje claro si el campo está vacío, y `TestField(Status, EquipmentStatus.Available)` si tiene otro valor.
 - Toda tabla es **por empresa** salvo que escribas `[Table(DataPerCompany = false)]`. La plataforma añade ella sola las
   columnas de sistema (`SystemId`, creado y modificado por y cuándo, empresa); ver [Datos y esquema](data.md).
 
@@ -287,7 +287,7 @@ using DotFoundry.Tables;
 
 namespace Contoso.Rentals;
 
-public class Rental : TableEntity
+public class Rental : TableEntity, IValidations<Rental>   // nuevo: IValidations
 {
     [Key, AutoIncrement, Caption("Entry No.")]
     public int EntryNo { get; set; }
@@ -411,8 +411,9 @@ Los valores calculados en C# (`[Computed]`), las relaciones condicionales, el dr
 ## 6. Validar y reaccionar a los cambios
 
 Cuando el usuario elige el equipo o cambia el número de días, el alquiler debe calcular su precio, y un equipo retirado se
-tiene que rechazar. `OnValidateAsync` se ejecuta cuando se acepta el nuevo valor de un campo y recibe un `IDataContext` para
-leer otras tablas:
+tiene que rechazar. Una tabla declara sus reglas y sus reacciones a un cambio campo a campo en un método estático
+`Validations` ([Reglas de validación](sdk/validations.md)); las formas asíncronas reciben un `IDataContext` para leer otras
+tablas:
 
 ```csharp
 // Tables/Rental.Table.cs (archivo completo)
@@ -443,20 +444,28 @@ public class Rental : TableEntity
 
     public bool Returned { get; set; }
 
-    public override async Task OnValidateAsync(string fieldName, IDataContext data, CancellationToken cancellationToken)   // nuevo
+    public static void Validations(ValidationBuilder<Rental> v)   // nuevo
     {
-        if (fieldName is not (nameof(EquipmentNo) or nameof(Days)) || string.IsNullOrEmpty(EquipmentNo))
-            return;
+        v.RuleFor(x => x.EquipmentNo)
+            .MustAsync(async (x, no, data, ct) => (await data.FindAsync<Equipment>(no))?.Status is null or EquipmentStatus.Available)
+            .WithMessage(x => T("Equipment {0} is not available.", x.EquipmentNo));
+        v.OnChange(x => x.EquipmentNo, CalculateAmount);
+        v.OnChange(x => x.Days, CalculateAmount);
+    }
 
-        var equipment = await data.GetAsync<Equipment>(EquipmentNo);
-        if (equipment.Status != EquipmentStatus.Available)
-            throw new FieldValidationException(nameof(EquipmentNo), T("Equipment {0} is not available.", equipment.No));
-        Amount = equipment.DailyRate * Days;
+    private static async Task CalculateAmount(Rental rental, IDataContext data, CancellationToken cancellationToken)
+    {
+        if (await data.FindAsync<Equipment>(rental.EquipmentNo) is { } equipment)
+            rental.Amount = equipment.DailyRate * rental.Days;
     }
 }
 ```
 
-- Una excepción deshace todo lo que hizo la operación y su mensaje llega al usuario junto al campo.
+- Una regla que falla devuelve el campo a su valor anterior y su mensaje llega al usuario junto al campo; si fallan
+  varias, el usuario las ve todas. Las reglas se vuelven a ejecutar al guardar la fila desde cualquier sitio, la API
+  incluida.
+- `OnChange` se ejecuta cuando el nuevo valor ha pasado sus reglas. Una excepción en él deshace todo lo que hizo la
+  operación.
 - `T("…")` marca un mensaje para traducir (paso 9). Es un método estático de `DotFoundry.Globalization.Translations`,
   así que el archivo necesita `using static DotFoundry.Globalization.Translations;`; sin él, el compilador (y el editor)
   dice que el nombre `T` no existe. El analizador avisa (`DF0092`) de los mensajes al usuario que no están marcados.

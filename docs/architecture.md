@@ -33,8 +33,10 @@ Decisions (2026-10-10) that explain the shape of everything else:
 
 - **No language of its own.** Extensions are written in C# and query with EF Core and LINQ. There is no separate
   record API (no `SetRange`, `FindSet` or `Init`); only `Validate`, `TestField`, the `OnInsert`, `OnModify`,
-  `OnDelete`, `OnValidate` hooks of `TableEntity` (also in an asynchronous version with data access) and `Get` as
-  `IDataContext.GetAsync` (2026-10-15).
+  `OnDelete` hooks of `TableEntity` (also in an asynchronous version with data access) and `Get` as
+  `IDataContext.GetAsync` (2026-10-15). Field rules and change reactions are declared per field with a typed builder,
+  `IValidations<T>`, which replaced the single `OnValidate(fieldName)` hook (2026-12-21,
+  [Validation rules](sdk/validations.md)).
 - **Metadata through attributes.** Tables, fields and pages are declared with attributes and base classes; the
   [metadata compiler](runtime.md#metadata) turns them into an immutable model.
 - **Identity by physical name.** A table or a field is identified by its name in PostgreSQL (`[Table("customer")]`,
@@ -149,7 +151,7 @@ Opening `/customers` in the browser:
 4. `TableService` checks the read permission, creates a `PlatformDbContext` with the environment's factory
    (`EnvironmentDbContextFactory`: environment database, company filter) and builds the query with `TableQuery`
    and `FlowFields` (filters, ordering, range and calculated fields in a single SQL query).
-5. When editing on the card, `FieldEditor` validates (`EntityTools.Validate` → `OnValidate` and subscribers) and `CardView`
+5. When editing on the card, `FieldEditor` validates (`EventDispatcher.ValidateAsync` → validation rules, reactions and subscribers) and `CardView`
    saves when leaving the field: `TableService.SaveAsync` opens a `UnitOfWorkScope`, `EntityHooksInterceptor` runs
    `OnInsert`/`OnModify`, fills in the system columns and publishes the table events inside the transaction, and the
    `xmin` version detects concurrency.

@@ -170,7 +170,7 @@ Each development takes the next free range of ten:
 | `DF0510`–`DF0519` | File stores (2026-12-16): extension stores, migrations and the private network allow-list; see below |
 | `DF0520`–`DF0529` | Developer publish (2026-12-19): runtime and tool errors, below; `DF0525`–`DF0529` free |
 | `DF0530`–`DF0539` | Transactional resilience (2026-12-19): transient database failures, job retries and idempotent API requests; runtime errors, below; `DF0535`–`DF0539` free |
-| `DF0540`–`DF0549` | Free (kept for per-field validation) |
+| `DF0540`–`DF0549` | Validation rules (2026-12-21): `IValidations<T>` and `IPageValidations<T>`, `DF0540`–`DF0543`; see below |
 | `DF0550`–`DF0559` | Instance email, account recovery, passkeys, API client credentials and sign-in settings (2026-12-20): runtime errors, below; `DF0559` free |
 | `DF0560`–`DF0569` | Collected errors (2026-12-20): errors with record, field and actions, collected and fixed; see below |
 | `DF0570`–`DF0579` | Notifications (2026-12-20): page notices and user notifications; see below |
@@ -287,7 +287,7 @@ A read or write without permission from code is still a `PermissionDeniedExcepti
 | Code | Constant | When it fires | Analyzer |
 | --- | --- | --- | --- |
 | `DF0190` | `MetadataErrorCodes.InvalidActionSubscriber` | An action subscriber (`[EventSubscriber<Page>(nameof(Action), ActionEvent.X)]`) on a page that is not installed, an action that does not exist on it, with `Field`, with a row from another table, or with a parameter the dispatcher cannot supply | — |
-| `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Warning: `CommitAsync` inside a table hook (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`, `OnValidateAsync`...) or a table event subscriber; at runtime it is refused with `PlatformException` | Yes, warning |
+| `DF0192` | `TransactionAnalyzer.CommitInsideSave` | Warning: `CommitAsync` inside a table hook (`OnInsertAsync`, `OnModifyAsync`, `OnDeleteAsync`...), a validation rule or reaction (`Validations`) or a table event subscriber; at runtime it is refused with `PlatformException` | Yes, warning |
 | `DF0193` | `TransactionAnalyzer.ForUpdateOnAggregate` / `LockingInterceptor.ForUpdateOnAggregate` | `ForUpdate()` followed by `Count`, `Sum`, `Any`, `GroupBy`, `Distinct` or another aggregate: a warning while writing and a `PlatformException` with the code at runtime | Yes, warning |
 
 `DF0191` and `DF0194`–`DF0199` remain free in the range. An exhausted lock wait (`DotFoundry:Data:LockTimeout`), a deadlock
@@ -603,6 +603,20 @@ and [the job queue](job-queue.md#attempts-timeout-and-categories).
 | `DF0532` | `IdempotencyMismatch` | An `Idempotency-Key` sent again with another method, address or body (422) |
 | `DF0533` | `IdempotencyTooLarge` | A repeated `Idempotency-Key` whose first response was larger than 1 MB and was not kept (409): the request was done; read the result with `GET` |
 | `DF0534` | `IdempotencyInvalid` | An `Idempotency-Key` that is empty, longer than 255 characters or not printable ASCII (400) |
+
+## Validation rules (`DF0540`–`DF0549`)
+
+Compiler codes (`MetadataErrorCodes`). See [Validation rules](sdk/validations.md).
+
+| Code | Constant | When it fires | Analyzer |
+| --- | --- | --- | --- |
+| `DF0540` | `InvalidValidations` | A rule or reaction in `Validations` names something that is not a stored, non-system field of the table, `Base<T>()` names a table the extension does not extend or is used on a page, or `Validations` throws | — |
+| `DF0541` | `PageContextInTableValidations` | A table's rule or reaction uses the `PageContext` overloads of `MustAsync` or `OnChange`, which only exist on a page | — |
+| `DF0542` | `EmptyValidationRule` | `RuleFor(...)` without any check | — |
+| `DF0543` | `PageValidationsNotEditable` | `IPageValidations<T>` on a page whose fields cannot be edited (only cards, lists, list parts and worksheets can have it) | — |
+
+`DF0544`–`DF0549` remain free. A broken rule at runtime is a `FieldValidationException` on a field change and a
+`CollectedErrorsException` (`DF0560`) on save, with the rule's message.
 
 ## Protected execution (`DF0600`–`DF0609`)
 

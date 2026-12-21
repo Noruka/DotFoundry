@@ -36,10 +36,10 @@ else if (_resolved.RoleCenter is null)
         <BbCard>
             <BbCardContent Class="py-12">
                 <BbEmpty Title="@T("No role center installed")" Description="@T("A role center is the home page of a profile. Install an extension that declares one, or check the profiles list.")">
-                    <Icon><LucideIcon Name="layout-dashboard" Size="28" /></Icon>
+                    <Icon><LucideIcon aria-hidden="true" Name="layout-dashboard" Size="28" /></Icon>
                     <ChildContent>
                         <BbButton Href="@ExtensionsLink">
-                            <LucideIcon Name="package" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="package" Size="16" />
                             @T("Extensions")
                         </BbButton>
                     </ChildContent>

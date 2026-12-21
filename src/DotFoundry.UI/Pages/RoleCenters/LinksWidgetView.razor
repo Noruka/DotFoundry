@@ -7,7 +7,7 @@
     Links to pages the current user cannot run are omitted.
 *@
 <BbScrollArea Class="h-full" Type="ScrollAreaType.Auto">
-    <BbItemGroup>
+    <BbItemGroup role="group">
         @foreach (var link in Widget.Layout.Links)
         {
             var page = link.PageType is { } type ? Models.Current.Pages.FirstOrDefault(p => p.ClrType == type) : null;
@@ -27,7 +27,7 @@
                     }
                 </BbItemContent>
                 <BbItemActions>
-                    <LucideIcon Name="chevron-right" Size="14" Class="text-muted-foreground" />
+                    <LucideIcon aria-hidden="true" Name="chevron-right" Size="14" Class="text-muted-foreground" />
                 </BbItemActions>
             </BbItem>
         }

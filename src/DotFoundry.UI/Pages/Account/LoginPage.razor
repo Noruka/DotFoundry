@@ -35,7 +35,7 @@
 {
     <BbCard>
         <BbCardHeader>
-            <BbCardTitle>@T("Sign in")</BbCardTitle>
+            <BbCardTitle As="h1">@T("Sign in")</BbCardTitle>
             <BbCardDescription>@T("You sign in with {0}.", Identity.ProviderName)</BbCardDescription>
         </BbCardHeader>
         @if (Failed is not null)
@@ -49,7 +49,7 @@
         }
         <BbCardFooter>
             <BbButton OnClick="ChallengeExternal" Class="w-full">
-                <LucideIcon Name="log-in" Size="16" />
+                <LucideIcon aria-hidden="true" Name="log-in" Size="16" />
                 @(Failed is null ? T("Sign in with {0}", Identity.ProviderName) : T("Try again"))
             </BbButton>
         </BbCardFooter>
@@ -59,7 +59,7 @@ else
 {
     <BbCard>
         <BbCardHeader>
-            <BbCardTitle>@T("Sign in")</BbCardTitle>
+            <BbCardTitle As="h1">@T("Sign in")</BbCardTitle>
             <BbCardDescription>@T("Use the email and password an administrator gave you.")</BbCardDescription>
         </BbCardHeader>
         <BbCardContent>
@@ -109,7 +109,7 @@ else
                         <BbAlertTitle>@T("Recovery codes")</BbAlertTitle>
                         <BbAlertDescription>@T("Keep these codes somewhere safe. Each one signs you in once if you lose your phone:")</BbAlertDescription>
                     </BbAlert>
-                    <BbItemGroup>
+                    <BbItemGroup role="group">
                         @foreach (var recovery in _recoveryCodes)
                         {
                             <BbItem Size="ItemSize.Sm"><BbItemContent><BbItemTitle>@recovery</BbItemTitle></BbItemContent></BbItem>
@@ -136,7 +136,7 @@ else
                     }
                     else
                     {
-                        <LucideIcon Name="log-in" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="log-in" Size="16" />
                     }
                     @(_step switch
                     {
@@ -149,7 +149,7 @@ else
                 @if (_canUsePasskeys && _step == Step.Credentials)
                 {
                     <BbButton Variant="ButtonVariant.Outline" OnClick="PasskeyAsync" Disabled="_busy" Class="w-full">
-                        <LucideIcon Name="fingerprint" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="fingerprint" Size="16" />
                         @T("Sign in with a passkey")
                     </BbButton>
                 }

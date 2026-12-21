@@ -16,7 +16,9 @@
     It also renders the left pane (Area = Start, without the system ones), and a subpage with FromPart follows the row
     selected in another subpage of the page (Selections) instead of the host record.
 *@
-<div class="flex w-80 shrink-0 flex-col gap-4" data-factbox-area>
+@* Before a row is selected each FactBox shows one muted line, not an empty-state block: the pane stays compact
+   instead of a column of large placeholders. *@
+<div class="flex w-full shrink-0 flex-col gap-4 lg:w-80" data-factbox-area>
     @foreach (var key in Order())
     {
         if (key == FactBoxKeys.Attachments)
@@ -36,12 +38,12 @@
             var source = part.Source;
             <BbCard @key="part.Name" data-factbox="@part.Page.Name">
                 <BbCardHeader Class="pb-2">
-                    <BbCardTitle Class="text-sm">@part.Caption</BbCardTitle>
+                    <BbCardTitle As="h2" Class="text-sm">@part.Caption</BbCardTitle>
                 </BbCardHeader>
                 <BbCardContent Class="@(part.Page.Kind == PageKind.ListPart && source is not null ? "p-0" : null)">
                     @if (source is null)
                     {
-                        <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("{0} follows the selected row.", part.Caption)" />
+                        <BbTypographyMuted Class="text-sm" data-select-row>@T("Select a row to see {0}.", part.Caption)</BbTypographyMuted>
                     }
                     else if (part.Page.Kind == PageKind.FactBox)
                     {
@@ -63,12 +65,12 @@
     {
         <BbCard @key="FactBoxKeys.Attachments" data-factbox="attachments">
             <BbCardHeader Class="pb-2">
-                <BbCardTitle Class="text-sm">@T("Attachments")</BbCardTitle>
+                <BbCardTitle As="h2" Class="text-sm">@T("Attachments")</BbCardTitle>
             </BbCardHeader>
             <BbCardContent>
                 @if (Record is null)
                 {
-                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("Attachments follow the selected row.")" />
+                    <BbTypographyMuted Class="text-sm" data-select-row>@T("Select a row to see its attachments.")</BbTypographyMuted>
                 }
                 else
                 {
@@ -82,12 +84,12 @@
     {
         <BbCard @key="FactBoxKeys.Preview" data-factbox="preview">
             <BbCardHeader Class="pb-2">
-                <BbCardTitle Class="text-sm">@T("Preview")</BbCardTitle>
+                <BbCardTitle As="h2" Class="text-sm">@T("Preview")</BbCardTitle>
             </BbCardHeader>
             <BbCardContent>
                 @if (Record is null)
                 {
-                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("The preview follows the selected row.")" />
+                    <BbTypographyMuted Class="text-sm" data-select-row>@T("Select a row to preview its file.")</BbTypographyMuted>
                 }
                 else if (_previewFile is { } file)
                 {
@@ -105,12 +107,12 @@
     {
         <BbCard @key="FactBoxKeys.ChangeLog" data-factbox="change-log">
             <BbCardHeader Class="pb-2">
-                <BbCardTitle Class="text-sm">@T("Change Log")</BbCardTitle>
+                <BbCardTitle As="h2" Class="text-sm">@T("Change Log")</BbCardTitle>
             </BbCardHeader>
             <BbCardContent>
                 @if (Record is null)
                 {
-                    <BbEmpty Size="EmptySize.Small" Title="@T("Select a row")" Description="@T("The change log follows the selected row.")" />
+                    <BbTypographyMuted Class="text-sm" data-select-row>@T("Select a row to see its change log.")</BbTypographyMuted>
                 }
                 else
                 {

@@ -23,10 +23,10 @@
     /// <summary>Whether the pane is expanded.</summary>
     [Parameter] public bool Open { get; set; }
 
-    /// <summary>Width of the open pane (a Tailwind class, the same one its content uses).</summary>
+    /// <summary>Width of the open pane from the lg breakpoint (w-72, w-80 or w-96); below it the pane is full width.</summary>
     [Parameter] public string Width { get; set; } = "w-72";
 
-    /// <summary>Side the pane sits on; when closed, its margin cancels the flex container's gap (gap-5).</summary>
+    /// <summary>Side the pane sits on; when closed, its margin cancels the flex container's gap (gap-6).</summary>
     [Parameter] public PaneSide Side { get; set; } = PaneSide.Filters;
 
     /// <summary>More Tailwind classes for the pane (for example to keep it in view while the page scrolls).</summary>
@@ -34,9 +34,20 @@
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    // Below lg the page row stacks (flex-col lg:flex-row), so an open pane takes the full width under or above the
+    // content instead of squeezing it; a closed one is not shown at all there.
     private string Classes => Open
-        ? $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none {Width} {Class}"
-        : $"shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none w-0 {(Side == PaneSide.FactBox ? "-ms-5" : "-me-5")} {Class}";
+        ? $"w-full shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none {LargeWidth} {Class}"
+        : $"hidden shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-in-out motion-reduce:transition-none lg:block lg:w-0 {(Side == PaneSide.FactBox ? "lg:-ms-6" : "lg:-me-6")} {Class}";
+
+    // Literal classes so the Tailwind build sees them.
+    private string LargeWidth => Width switch
+    {
+        "w-72" => "lg:w-72",
+        "w-80" => "lg:w-80",
+        "w-96" => "lg:w-96",
+        _ => Width,
+    };
 
     protected override void OnParametersSet()
     {

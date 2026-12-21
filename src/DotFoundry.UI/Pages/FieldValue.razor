@@ -66,7 +66,7 @@
             @* "download": the Blazor router does not intercept the link and the browser saves the file under its
                name. *@
             <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Href="@MediaUrl(file)" download="" Class="h-auto px-0" data-media="@file">
-                <LucideIcon Name="download" Size="14" />
+                <LucideIcon aria-hidden="true" Name="download" Size="14" />
                 @(FileName ?? T("Download"))
             </BbButton>
         }

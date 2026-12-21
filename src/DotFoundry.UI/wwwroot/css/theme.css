@@ -8,8 +8,9 @@
   variables here. Colors are OKLCH: oklch(lightness chroma hue).
 
   Palette: ember primary (orange copper, hue 50) over warm stone neutrals (hue 60-75); in dark mode, "anvil" gray
-  with a brighter ember. Contrast checked (WCAG AA, 4.5:1): light text on primary 4.9:1, muted text on muted 5.3:1;
-  in dark mode, text on primary 7.3:1. The destructive red (hue 25) differs from the primary in hue and lightness.
+  with a brighter ember. Contrast checked (WCAG AA, 4.5:1): light text on primary 5.3:1, primary text on a 10 % primary tint (soft badges) 4.6:1, muted text on muted 5.3:1;
+  in dark mode, text on primary 7.3:1. Field borders (--input) reach 3:1 against the page (3.2:1 light, 3.9:1 dark),
+  as do the chart and warning colors; --border stays soft because it only separates. The destructive red (hue 25) differs from the primary in hue and lightness.
   Font: Inter (SIL OFL 1.1, wwwroot/fonts), the same one reports use.
   The remaining rules are the ones the guide asks the application to define (default border color, body background
   and the portal container).
@@ -46,7 +47,7 @@
     --card-foreground: oklch(0.22 0.015 55);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.22 0.015 55);
-    --primary: oklch(0.55 0.15 50);
+    --primary: oklch(0.53 0.15 50);
     --primary-foreground: oklch(0.985 0.004 75);
     --secondary: oklch(0.955 0.008 75);
     --secondary-foreground: oklch(0.3 0.02 55);
@@ -57,28 +58,28 @@
     --destructive: oklch(0.55 0.22 25);
     --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(0.9 0.01 70);
-    --input: oklch(0.9 0.01 70);
-    --ring: oklch(0.55 0.15 50);
-    --chart-1: oklch(0.55 0.15 50);
+    --input: oklch(0.64 0.01 70);
+    --ring: oklch(0.53 0.15 50);
+    --chart-1: oklch(0.53 0.15 50);
     --chart-2: oklch(0.55 0.1 245);
-    --chart-3: oklch(0.75 0.14 85);
+    --chart-3: oklch(0.62 0.14 85);
     --chart-4: oklch(0.6 0.1 170);
     --chart-5: oklch(0.55 0.13 330);
     --sidebar: oklch(0.97 0.006 75);
     --sidebar-foreground: oklch(0.22 0.015 55);
-    --sidebar-primary: oklch(0.55 0.15 50);
+    --sidebar-primary: oklch(0.53 0.15 50);
     --sidebar-primary-foreground: oklch(0.985 0.004 75);
     --sidebar-accent: oklch(0.95 0.03 60);
     --sidebar-accent-foreground: oklch(0.38 0.1 45);
     --sidebar-border: oklch(0.9 0.01 70);
-    --sidebar-ring: oklch(0.55 0.15 50);
+    --sidebar-ring: oklch(0.53 0.15 50);
     --alert-success: oklch(0.55 0.2 142);
     --alert-success-foreground: oklch(0.3 0.09 142);
     --alert-success-bg: oklch(0.985 0.012 142);
     --alert-info: oklch(0.5 0.2 255);
     --alert-info-foreground: oklch(0.3 0.1 255);
     --alert-info-bg: oklch(0.985 0.012 255);
-    --alert-warning: oklch(0.68 0.18 55);
+    --alert-warning: oklch(0.58 0.18 55);
     --alert-warning-foreground: oklch(0.35 0.1 55);
     --alert-warning-bg: oklch(0.99 0.012 70);
     --alert-danger: oklch(0.55 0.22 27);
@@ -118,7 +119,7 @@
     --destructive: oklch(0.66 0.19 25);
     --destructive-foreground: oklch(0.15 0.01 20);
     --border: oklch(0.3 0.012 60);
-    --input: oklch(0.34 0.012 60);
+    --input: oklch(0.55 0.012 60);
     --ring: oklch(0.72 0.16 50);
     --chart-1: oklch(0.72 0.16 50);
     --chart-2: oklch(0.63 0.1 245);
@@ -181,5 +182,18 @@
 
   .blazorblueprint-portal {
     display: contents;
+  }
+}
+
+/*
+  Phones: the small text size (labels, values, buttons, menus) becomes 16 px, the readable floor on small screens, as
+  Blueprint's inputs already do. Outside any layer so it wins over the layered size tokens of Blueprint and Tailwind.
+*/
+@media (max-width: 39.98rem) {
+  :root {
+    --text-sm: 1rem;
+    --text-sm--line-height: 1.5;
+    --bb-text-sm: 1rem;
+    --bb-text-sm--line-height: 1.5;
   }
 }

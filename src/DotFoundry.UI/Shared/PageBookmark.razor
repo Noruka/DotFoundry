@@ -10,9 +10,9 @@
 {
     <BbTooltip>
         <BbTooltipTrigger AsChild="true">
-            <BbButton Variant="@(_favorite ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleAsync"
+            <BbButton Variant="@(_favorite ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" Class="max-sm:size-11" OnClick="ToggleAsync"
                       aria-pressed="@(_favorite ? "true" : "false")" AriaLabel="@(_favorite ? T("Remove from favorites") : T("Add to favorites"))" data-action="favorite">
-                <LucideIcon Name="@(_favorite ? "star-off" : "star")" Size="16" />
+                <LucideIcon aria-hidden="true" Name="@(_favorite ? "star-off" : "star")" Size="16" />
             </BbButton>
         </BbTooltipTrigger>
         <BbTooltipContent>@(_favorite ? T("Remove from favorites") : T("Add to favorites"))</BbTooltipContent>

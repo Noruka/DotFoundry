@@ -17,7 +17,7 @@
     Double-click opens the Scheduler editor with the appointment and a button to the card; on an empty slot it opens
     the new card with the start and resource already set. Times are UTC, as the platform stores them.
 *@
-<div class="flex flex-col gap-5" data-calendar="@Page.Name">
+<div class="flex flex-col gap-6" data-calendar="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
         <Badges>
             @if (_data is not null)
@@ -25,7 +25,7 @@
                 <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums" data-count>@(_data.Items.Count == 1 ? T("{0} appointment", _data.Items.Count) : T("{0} appointments", _data.Items.Count))</BbBadge>
                 @if (_data.Truncated)
                 {
-                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Items.Count, _data.Total)</BbBadge>
+                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Items.Count, _data.Total)</BbBadge>
                 }
             }
         </Badges>
@@ -35,13 +35,13 @@
         <ChildContent>
             <ActionGroup Name="new" Position="20" Visible="@(_card is not null && _canInsert)">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenNew(null, null)" Disabled="_busy" data-action="new">
-                    <LucideIcon Name="plus" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                     @T("New")
                 </BbButton>
             </ActionGroup>
             <ActionGroup Name="record" Position="30" Visible="@(_card is not null)">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open">
-                    <LucideIcon Name="file-text" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                     @T("Open")
                 </BbButton>
             </ActionGroup>
@@ -55,7 +55,7 @@
             <BbTooltip>
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
-                        <LucideIcon Name="refresh-cw" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                     </BbButton>
                 </BbTooltipTrigger>
                 <BbTooltipContent>@T("Refresh")</BbTooltipContent>
@@ -65,7 +65,7 @@
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
@@ -82,7 +82,7 @@
         </BbAlert>
     }
 
-    <div class="flex items-start gap-5">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div class="min-w-0 flex-1">
             <BbScheduler Events="_events" Resources="_resources" ShowResourceFilter="@(_resources.Count > 1)"
                          Date="_date" DateChanged="OnDateChanged" View="_view" ViewChanged="OnViewChanged"
@@ -114,7 +114,7 @@
                             {
                                 <div class="flex">
                                     <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="() => Pages.OpenRecord(_card, row)" data-action="open-card">
-                                        <LucideIcon Name="file-text" Size="16" />
+                                        <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                                         @T("Open card")
                                     </BbButton>
                                 </div>
@@ -129,7 +129,7 @@
                             {
                                 <div class="flex">
                                     <BbButton Variant="ButtonVariant.Default" Size="ButtonSize.Small" OnClick="() => OpenNew(editor.Draft.Start, editor.Draft.ResourceIds.FirstOrDefault())" data-action="open-new">
-                                        <LucideIcon Name="plus" Size="16" />
+                                        <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                                         @T("Open new card")
                                     </BbButton>
                                 </div>

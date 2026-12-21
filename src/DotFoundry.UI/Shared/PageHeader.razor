@@ -8,7 +8,7 @@
     {
         <BbBreadcrumb>
             <BbBreadcrumbItem>
-                <BbBreadcrumbLink Href="@PageRoutes.Home" Class="flex items-center gap-1"><LucideIcon Name="house" Size="14" />@T("Home")</BbBreadcrumbLink>
+                <BbBreadcrumbLink Href="@PageRoutes.Home" Class="flex items-center gap-1 max-sm:min-h-11"><LucideIcon aria-hidden="true" Name="house" Size="14" />@T("Home")</BbBreadcrumbLink>
             </BbBreadcrumbItem>
             @foreach (var crumb in Crumbs)
             {
@@ -20,7 +20,7 @@
                     }
                     else
                     {
-                        <BbBreadcrumbLink Href="@crumb.Href">@crumb.Label</BbBreadcrumbLink>
+                        <BbBreadcrumbLink Href="@crumb.Href" Class="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">@crumb.Label</BbBreadcrumbLink>
                     }
                 </BbBreadcrumbItem>
             }
@@ -43,8 +43,8 @@
                     @* What the page is for ([Page(AboutText)]), on hover or focus of the icon. *@
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@T("About this page")" data-action="about-page">
-                                <LucideIcon Name="info" Size="16" />
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@T("About this page")" Class="max-sm:size-11" data-action="about-page">
+                                <LucideIcon aria-hidden="true" Name="info" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent Class="max-w-sm" data-about-page="">@about</BbTooltipContent>

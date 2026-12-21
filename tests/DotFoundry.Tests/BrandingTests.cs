@@ -59,6 +59,19 @@ public class BrandingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
     public void Text_on_the_primary_is_white_or_dark_by_contrast(string primary, string foreground)
         => Assert.Equal(foreground, ThemeVariables.Foreground(primary));
 
+    [Theory]
+    [InlineData("#b45000", "#fcfaf7")]
+    [InlineData("#facc15", "#fcfaf7")]
+    [InlineData("#1e3a8a", "#130e0b")]
+    [InlineData("#f97316", "#130e0b")]
+    public void A_primary_is_made_readable_against_the_page(string primary, string background)
+    {
+        var readable = ThemeVariables.Readable(primary, background);
+        Assert.True(ThemeVariables.Contrast(readable, background) >= 4.5, readable);
+        if (ThemeVariables.Contrast(primary, background) >= 4.5) Assert.Equal(primary, readable);
+        else Assert.NotEqual(primary, readable);
+    }
+
     [Fact]
     public void Settings_override_the_configuration()
     {
@@ -80,8 +93,9 @@ public class BrandingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
         Assert.Contains(":root {\n  --primary: #1e3a8a;", branding.ThemeCss);
         Assert.Contains("--primary-foreground: #ffffff;", branding.ThemeCss);
         Assert.Contains("--radius: 0.25rem;", branding.ThemeCss);
-        // Without a dark primary the light one is used in dark mode too.
-        Assert.Contains(".dark {\n  --primary: #1e3a8a;", branding.ThemeCss);
+        // Without a dark primary the light one is used in dark mode too, lightened until it reads on the dark page.
+        Assert.Contains(".dark {\n  --primary: #", branding.ThemeCss);
+        Assert.DoesNotContain(".dark {\n  --primary: #1e3a8a;", branding.ThemeCss);
 
         var plain = InstanceBrandingService.Compose(configured, new InstanceBranding { Subtitle = " " });
         Assert.Equal("Configured", plain.AppName);

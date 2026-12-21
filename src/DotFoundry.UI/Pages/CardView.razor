@@ -58,7 +58,7 @@ else
     @* Reloading or closing the tab with unwritten changes: the browser asks first (in-app navigation is handled by
        OnLeavingAsync). *@
     <NavigationLock ConfirmExternalNavigation="@_dirty" />
-    <div class="flex flex-col gap-5" data-card="@Page.Name">
+    <div class="flex flex-col gap-6" data-card="@Page.Name">
         <PageHeader Title="@RecordTitle()" Bookmark="Page" Eyebrow="@Page.Caption" Crumbs="@Crumbs()">
             <Badges>
                 @if (IsNew)
@@ -72,15 +72,15 @@ else
                 }
                 else if (_errors.Count > 0 || (_dirty && _error is not null))
                 {
-                    <BbBadge Variant="BadgeVariant.Destructive" Class="gap-1" data-save-state="error"><LucideIcon Name="circle-alert" Size="12" /> @T("Not saved")</BbBadge>
+                    <BbBadge Variant="BadgeVariant.Destructive" Class="gap-1" data-save-state="error"><LucideIcon aria-hidden="true" Name="circle-alert" Size="12" /> @T("Not saved")</BbBadge>
                 }
                 else if (_dirty)
                 {
-                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="pending"><LucideIcon Name="pencil" Size="12" /> @T("Unsaved changes")</BbBadge>
+                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="pending"><LucideIcon aria-hidden="true" Name="pencil" Size="12" /> @T("Unsaved changes")</BbBadge>
                 }
                 else if (_savedOnce)
                 {
-                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1 text-muted-foreground" data-save-state="saved"><LucideIcon Name="check" Size="12" /> @T("Saved")</BbBadge>
+                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1 text-muted-foreground" data-save-state="saved"><LucideIcon aria-hidden="true" Name="check" Size="12" /> @T("Saved")</BbBadge>
                 }
             </Badges>
         </PageHeader>
@@ -92,7 +92,7 @@ else
                     @if (CanDelete)
                     {
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteAsync" Disabled="@IsNew" Class="text-destructive hover:text-destructive">
-                            <LucideIcon Name="trash-2" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="trash-2" Size="16" />
                             @T("Delete")
                         </BbButton>
                     }
@@ -103,7 +103,7 @@ else
                              BeforeRun="SaveBeforeActionAsync" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
                 <ActionGroup Name="back" Position="50">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="BackAsync">
-                        <LucideIcon Name="arrow-left" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="arrow-left" Size="16" />
                         @T("Back")
                     </BbButton>
                 </ActionGroup>
@@ -113,7 +113,7 @@ else
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="ReloadAsync" Disabled="@(_busy || IsNew)" AriaLabel="@T("Reload")" data-refresh>
-                            <LucideIcon Name="refresh-cw" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@T("Reload")</BbTooltipContent>
@@ -123,7 +123,7 @@ else
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => _personalizing = true)" AriaLabel="@T("Personalize")" data-action="personalize">
-                                <LucideIcon Name="sliders-horizontal" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="sliders-horizontal" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent>@T("Personalize")</BbTooltipContent>
@@ -135,7 +135,7 @@ else
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="@(_startOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleStart" aria-pressed="@(_startOpen ? "true" : "false")" AriaLabel="@T("Side panel")" data-toggle="start">
-                                <LucideIcon Name="@(_startOpen ? "panel-left-close" : "panel-left-open")" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="@(_startOpen ? "panel-left-close" : "panel-left-open")" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent>@(_startOpen ? T("Hide side panel") : T("Show side panel"))</BbTooltipContent>
@@ -147,7 +147,7 @@ else
                     <BbTooltip>
                         <BbTooltipTrigger AsChild="true">
                             <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                                <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                                <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
                             </BbButton>
                         </BbTooltipTrigger>
                         <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
@@ -180,14 +180,14 @@ else
         }
 
         @* The card between its two collapsible panes: the page's left one (Start) and the FactBox pane on the right. *@
-        <div class="flex items-start gap-5">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
         @if (HasStart && !IsNew)
         {
             <SidePane Open="_startOpen" Width="w-80" Side="PaneSide.Start">
                 <FactBoxArea Host="Page" Record="_entity" Area="PartArea.Start" Selections="_selections" Personalized="_personalization.FactBoxes" />
             </SidePane>
         }
-        <div class="flex min-w-0 flex-1 flex-col gap-5">
+        <div class="flex min-w-0 flex-1 flex-col gap-6">
         @* Content in tree order: groups (consecutive ones as cards, FastTabs or tabs, per Layout(...)), subpages, rows
            and tabs. Subpages are not shown until the record exists (or, with DelayedInsert, until its key is complete)
            because there is nothing to link them to yet. They receive the card as a cascading value: before a line is
@@ -278,7 +278,7 @@ else
                                                 foreach (var item in group.Fields.Where(f => f.Importance == Importance.Promoted))
                                                 {
                                                     var fieldMeta = Page.Field(item.Property);
-                                                    <span class="flex items-center gap-1.5 text-sm text-muted-foreground" data-promoted="@fieldMeta.Key">
+                                                    <span class="flex items-center gap-2 text-sm text-muted-foreground" data-promoted="@fieldMeta.Key">
                                                         <span>@(Page.TextOrNull(item.Caption) ?? fieldMeta.Caption):</span>
                                                         <DrillDownValue Field="fieldMeta" Layout="item" Entity="_entity" Compact="true" Placeholder="—" />
                                                     </span>
@@ -287,7 +287,7 @@ else
                                         </div>
                                         <BbCollapsibleTrigger>
                                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" AriaLabel="@(open ? T("Collapse") : T("Expand"))" data-action="fold">
-                                                <LucideIcon Name="@(open ? "chevron-up" : "chevron-down")" Size="16" />
+                                                <LucideIcon aria-hidden="true" Name="@(open ? "chevron-up" : "chevron-down")" Size="16" />
                                             </BbButton>
                                         </BbCollapsibleTrigger>
                                     </div>
@@ -386,7 +386,7 @@ else
                     </BbCollapsibleContent>
                     <BbCollapsibleTrigger>
                         <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="self-start px-0" data-action="show-more">
-                            <LucideIcon Name="@(_moreOpen.Contains(context.Key) ? "chevron-up" : "chevron-down")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_moreOpen.Contains(context.Key) ? "chevron-up" : "chevron-down")" Size="16" />
                             @(_moreOpen.Contains(context.Key) ? T("Show less") : T("Show more"))
                         </BbButton>
                     </BbCollapsibleTrigger>

@@ -18,7 +18,7 @@
     dependencies are created by dragging from one bar to another and deleted by selecting the arrow. Click selects
     (FactBoxes, actions).
 *@
-<div class="flex flex-col gap-5" data-gantt="@Page.Name">
+<div class="flex flex-col gap-6" data-gantt="@Page.Name">
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
         <Badges>
             @if (_data is not null)
@@ -26,7 +26,7 @@
                 <BbBadge Variant="BadgeVariant.Secondary" Class="tabular-nums" data-count>@(_data.Tasks.Count == 1 ? T("{0} task", _data.Tasks.Count) : T("{0} tasks", _data.Tasks.Count)) · @(_data.Links.Count == 1 ? T("{0} dependency", _data.Links.Count) : T("{0} dependencies", _data.Links.Count))</BbBadge>
                 @if (_data.Truncated)
                 {
-                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Tasks.Count, _data.Total)</BbBadge>
+                    <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="triangle-alert" Size="12" /> @T("First {0} of {1}", _data.Tasks.Count, _data.Total)</BbBadge>
                 }
             }
         </Badges>
@@ -36,7 +36,7 @@
         <ChildContent>
             <ActionGroup Name="new" Position="20" Visible="@(_card is not null && _canInsert)">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => Pages.OpenNew(_card!, Filters)" Disabled="_busy" data-action="new">
-                    <LucideIcon Name="plus" Size="16" />
+                    <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                     @T("New")
                 </BbButton>
             </ActionGroup>
@@ -44,14 +44,14 @@
                 @if (_card is not null)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open">
-                        <LucideIcon Name="file-text" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                         @T("Open")
                     </BbButton>
                 }
                 @if (_data?.CanDeleteLinks == true)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteDependencyAsync" Disabled="@(_busy || _dependency is null)" Class="text-destructive hover:text-destructive" data-action="delete-dependency">
-                        <LucideIcon Name="unlink" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="unlink" Size="16" />
                         @T("Delete dependency")
                     </BbButton>
                 }
@@ -70,7 +70,7 @@
             <BbTooltip>
                 <BbTooltipTrigger AsChild="true">
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
-                        <LucideIcon Name="refresh-cw" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
                     </BbButton>
                 </BbTooltipTrigger>
                 <BbTooltipContent>@T("Refresh")</BbTooltipContent>
@@ -80,7 +80,7 @@
                 <BbTooltip>
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
@@ -97,7 +97,7 @@
         </BbAlert>
     }
 
-    <div class="flex items-start gap-5">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div class="min-w-0 flex-1">
             <BbGantt TItem="GanttTask" Data="_data?.Tasks" Loading="@(_data is null)" EmptyMessage="@T("No {0} with dates yet", Page.Table.Caption.ToLower(System.Globalization.CultureInfo.CurrentCulture))"
                      IdSelector="t => t.Id" TextSelector="TitleOf" StartSelector="t => t.Start" EndSelector="t => t.End"

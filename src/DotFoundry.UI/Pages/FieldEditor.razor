@@ -92,7 +92,7 @@
                     <BbTooltipTrigger AsChild="true">
                         <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="SelectFromFullListAsync" Disabled="@_picking"
                                   AriaLabel="@T("Select from full list")" data-full-list="@Field.Key">
-                            <LucideIcon Name="list" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="list" Size="16" />
                         </BbButton>
                     </BbTooltipTrigger>
                     <BbTooltipContent>@T("Select from full list")</BbTooltipContent>
@@ -176,7 +176,7 @@
                 else if (!Field.IsRequired && !_readOnly)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" data-action="clear-color">
-                        <LucideIcon Name="x" Size="16" />
+                        <LucideIcon aria-hidden="true" Name="x" Size="16" />
                         @T("Clear")
                     </BbButton>
                 }
@@ -203,7 +203,7 @@
                     <FilePreview FileId="previewed" HeightClass="h-[60vh]" />
                     <div class="flex items-center gap-3">
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
-                            <LucideIcon Name="x" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="x" Size="16" />
                             @T("Remove")
                         </BbButton>
                     </div>
@@ -213,7 +213,7 @@
                     <div class="flex items-center gap-3">
                         <FieldValue Field="Field" Layout="Layout" Entity="Entity" FileName="@_mediaName" />
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
-                            <LucideIcon Name="x" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="x" Size="16" />
                             @T("Remove")
                         </BbButton>
                     </div>
@@ -235,7 +235,7 @@
                             <BbTypographyMuted>@FieldDisplay.Size(((byte[])Value!).LongLength)</BbTypographyMuted>
                         }
                         <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ChangeAsync(null))" Disabled="@_readOnly" data-action="clear-file">
-                            <LucideIcon Name="x" Size="16" />
+                            <LucideIcon aria-hidden="true" Name="x" Size="16" />
                             @T("Remove")
                         </BbButton>
                     </div>
@@ -252,7 +252,7 @@
     @if (HasAssist)
     {
         <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="AssistAsync" Disabled="@_assisting" AriaLabel="@T("Choose a value for {0}", _caption)" data-assist-edit="@Field.Key">
-            <LucideIcon Name="ellipsis" Size="16" />
+            <LucideIcon aria-hidden="true" Name="ellipsis" Size="16" />
         </BbButton>
     }
     </div>

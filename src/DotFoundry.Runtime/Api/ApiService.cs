@@ -346,7 +346,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
 
     private void RequireRun(ApiEntity entity)
     {
-        if (!(services.GetService<IPermissions>() ?? AllowAllPermissions.Instance).CanRun(entity.Page.ClrType))
+        if (!(services.GetService<IPermissions>() ?? DenyAllPermissions.Instance).CanRun(entity.Page.ClrType))
             throw new PermissionDeniedException($"You are not allowed to use the API page {entity.Page.Name}.");
     }
 

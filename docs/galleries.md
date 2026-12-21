@@ -113,10 +113,15 @@ inlined in the index) and download of the `.nupkg`. From NuGet only `NuGet.Versi
 - **SSRF**: the address is `https://` (`http://` only in development or with `AllowHttp`), with no credentials inside; a
   private, *loopback* or link-local address is rejected on save if it is literal and on connect if the name
   resolves to one (`ConnectCallback`, like webhooks). `AllowPrivateNetworks=true` allows it for a package server
-  on the internal network, and is also needed if outbound Internet access goes through an internal proxy.
+  on the internal network, and is also the only way to use an outbound proxy (`HTTPS_PROXY`): without it the proxy
+  variables are ignored, because through a proxy the check would judge the proxy instead of the destination.
 - An environment only uses the shared galleries and those of its organization (`DF0375`).
 - Installing from a public gallery means running third-party code on the server: the shared nuget.org gallery is
   enabled by platform staff, and the search by tag only decides what is listed, not what is trustworthy.
+- **Package signatures are not checked.** A package is trusted because of the gallery it comes from: whoever can publish
+  to that gallery (or take over its account or its server) can put code on the instance. Prefer galleries you control
+  (a private Azure DevOps or GitHub Packages feed), keep the nuget.org gallery off unless you need it, protect the
+  publishing accounts with two-step verification and review what an update brings before installing it.
 
 ## Publishing an extension
 

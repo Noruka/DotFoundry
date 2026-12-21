@@ -280,7 +280,10 @@ else
     private async Task CredentialsAsync()
     {
         var user = string.IsNullOrWhiteSpace(_email) ? null : await Users.FindByEmailAsync(_email.Trim());
-        var result = user is null ? Microsoft.AspNetCore.Identity.SignInResult.Failed : await SignIn.CheckPasswordSignInAsync(user, _password ?? string.Empty, lockoutOnFailure: true);
+        // With two-step verification a guessed password alone does not sign in, so wrong passwords only slow down the
+        // address (Throttle) instead of locking the account: anyone who knows the email could otherwise keep its owner out.
+        var result = user is null ? Microsoft.AspNetCore.Identity.SignInResult.Failed
+            : await SignIn.CheckPasswordSignInAsync(user, _password ?? string.Empty, lockoutOnFailure: !user.TwoFactorEnabled);
         if (result.IsLockedOut)
         {
             Throttle.Failed(Visitor.Address);

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Security.Cryptography;
 using Npgsql;
 
@@ -144,7 +145,8 @@ public sealed class EnvironmentDatabaseRoles(string adminConnectionString)
 
     /// <summary>
     /// When the configured user is a superuser, moves the platform to a login role without superuser rights
-    /// (<c>&lt;user&gt;_app</c>, same password, <c>CREATEDB</c> and <c>CREATEROLE</c>) and returns the connection string
+    /// (<c>&lt;user&gt;_app</c>, with a password derived from the superuser's (<see cref="ApplicationPassword"/>),
+    /// <c>CREATEDB</c> and <c>CREATEROLE</c>) and returns the connection string
     /// for it; otherwise returns <see langword="null"/>. The role gets the control plane database and everything the
     /// superuser owned in it, the environment databases still owned by the superuser (backups, the recycle bin) and
     /// membership in every environment role. Idempotent: it runs on every start, so a restored or copied cluster is
@@ -160,7 +162,8 @@ public sealed class EnvironmentDatabaseRoles(string adminConnectionString)
         var user = await ScalarAsync(admin, "select current_user", cancellationToken);
         var control = await ScalarAsync(admin, "select current_database()", cancellationToken);
         var role = user + ApplicationRoleSuffix;
-        var password = string.IsNullOrEmpty(configured.Password) ? "" : $" password {Literal(configured.Password)}";
+        var derived = ApplicationPassword(configured.Password, role);
+        var password = derived is null ? "" : $" password {Literal(derived)}";
         var attributes = "login nosuperuser createdb createrole noreplication nobypassrls inherit" + password;
         await ExecuteAsync(admin, await RoleExistsAsync(admin, role, cancellationToken)
             ? $"alter role {Identifier(role)} {attributes}"
@@ -191,8 +194,18 @@ public sealed class EnvironmentDatabaseRoles(string adminConnectionString)
                 ? $"grant {Identifier(environmentRole)} to {Identifier(role)} with admin true, inherit true, set true"
                 : $"grant {Identifier(environmentRole)} to {Identifier(role)} with admin option", cancellationToken);
 
-        return new NpgsqlConnectionStringBuilder(adminConnectionString) { Username = role }.ConnectionString;
+        return new NpgsqlConnectionStringBuilder(adminConnectionString) { Username = role, Password = derived }.ConnectionString;
     }
+
+    /// <summary>
+    /// The password of the application role: derived from the superuser's with HKDF-SHA256, so it is the same on every
+    /// start without being stored anywhere, and whoever learns it (a process that only gets the application role, such as
+    /// an environment container) cannot work back to the superuser's. Null when the superuser has no password.
+    /// </summary>
+    public static string? ApplicationPassword(string? superuserPassword, string role)
+        => string.IsNullOrEmpty(superuserPassword) ? null
+            : Convert.ToBase64String(HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(superuserPassword), 32,
+                info: Encoding.UTF8.GetBytes("dotfoundry:app-role:" + role))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Suffix of the role the platform creates for itself when it is configured with a superuser.</summary>
     public const string ApplicationRoleSuffix = "_app";

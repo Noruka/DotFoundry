@@ -81,5 +81,6 @@
   "Extension Telemetry": "Telemetría de extensiones",
   "Publisher Endpoint": "Endpoint del publicador",
   "Send to Publisher": "Enviar al publicador",
-  "Hash Key": "Clave de los hashes"
+  "Hash Key": "Clave de los hashes",
+  "Public key": "Clave pública"
 }

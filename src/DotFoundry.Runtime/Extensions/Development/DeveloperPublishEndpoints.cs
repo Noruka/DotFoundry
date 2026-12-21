@@ -68,10 +68,10 @@ public static class DeveloperPublishEndpoints
     private static async Task<IResult> ExchangeAsync(HttpContext http, string tenant, string environment, DeveloperTokenRequest? request)
     {
         var tokens = http.RequestServices.GetRequiredService<DeveloperTokens>();
-        var runtime = http.RequestServices.GetRequiredService<Environments.EnvironmentRegistry>().Find(environment);
+        var runtime = http.RequestServices.GetRequiredService<Environments.EnvironmentRegistry>().Describe(environment);
         if (request is null || runtime is null || !string.Equals(runtime.CustomerCode, tenant, StringComparison.OrdinalIgnoreCase))
             return Error(StatusCodes.Status400BadRequest, DeveloperPublishErrors.TokenRejected, $"The sign-in code is not valid for {tenant}/{environment}. ({DeveloperPublishErrors.TokenRejected})");
-        var issued = await tokens.RedeemAsync(request.Code, request.CodeVerifier, request.RedirectUri, runtime.Name, request.Description, http.RequestAborted);
+        var issued = await tokens.RedeemAsync(request.Code, request.CodeVerifier, request.RedirectUri, runtime.Name, request.Description, request.PublicKey, http.RequestAborted);
         if (issued is not { } created)
             return Error(StatusCodes.Status400BadRequest, DeveloperPublishErrors.TokenRejected,
                 $"The sign-in code is unknown, expired, already used or does not match this request: sign in again. ({DeveloperPublishErrors.TokenRejected})");
@@ -112,6 +112,7 @@ public static class DeveloperPublishEndpoints
         {
             var runtime = http.RequestServices.GetRequiredService<ApiService>().UseEnvironment(http, tenant, environment);
             DeveloperTokens.RequireSandbox(runtime);
+            http.RequestServices.GetRequiredService<DeveloperTokens>().RequireIsolation(runtime);
             return await handle(http);
         }
         catch (ApiService.ApiStatusException ex)
@@ -128,7 +129,8 @@ public static class DeveloperPublishEndpoints
         }
         catch (PlatformException ex)
         {
-            return Error(ex.Message.Contains(DeveloperPublishErrors.NotSandbox, StringComparison.Ordinal) ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest,
+            return Error(ex.Message.Contains(DeveloperPublishErrors.NotSandbox, StringComparison.Ordinal) || ex.Message.Contains(Security.SecurityHardeningErrors.SandboxNotIsolated, StringComparison.Ordinal)
+                    ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest,
                 "Rejected", ex.Message);
         }
     }
@@ -145,8 +147,11 @@ public static class DeveloperPublishEndpoints
     private static IResult Error(int status, string code, string message) => Results.Json(new { error = new { code, message } }, statusCode: status);
 }
 
-/// <summary>The body of <c>POST _dev/token</c>: the browser sign-in's code, the PKCE verifier and the loopback address the code was sent to.</summary>
-public sealed record DeveloperTokenRequest(string? Code, string? CodeVerifier, string? RedirectUri, string? Description);
+/// <summary>
+/// The body of <c>POST _dev/token</c>: the browser sign-in's code, the PKCE verifier, the loopback address the code was
+/// sent to and the public key (ECDSA P-256, SubjectPublicKeyInfo in base64) the token is bound to.
+/// </summary>
+public sealed record DeveloperTokenRequest(string? Code, string? CodeVerifier, string? RedirectUri, string? Description, string? PublicKey = null);
 
 /// <summary>The body of <c>POST _dev/debug</c>.</summary>
 public sealed record DeveloperDebugRequest(int? Minutes);

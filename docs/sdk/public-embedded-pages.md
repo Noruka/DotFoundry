@@ -75,7 +75,9 @@ links.Create<AccountHierarchy>(new Dictionary<string, string> { ["No"] = "NW-100
   record) or a diagram, and never on a setup table (`DF0326`).
 - The link is `https://…/{tenant}/{environment}/embed/{page}?t=…`. The token is encrypted and signed with Data Protection (the keys
   in `DOTFOUNDRY_KEYS_PATH`) and carries the environment, the company, the page, the record or the filters, the client that requested it and its
-  roles. It lasts 10 minutes unless stated otherwise, one hour at most. On opening it is redeemed and removed from the address.
+  roles. It lasts 10 minutes unless stated otherwise, one hour at most. On opening it is redeemed and removed from the address,
+  and it opens **once**: request a new link each time the page is shown. Deleting the client or changing its secret,
+  roles or environments closes the pages it opened within a minute.
 - Only an API client requests it: the embedded page sees what that client's roles allow it to
   read and is **read-only** even if those roles grant more (no actions, no opening rows, no moving nodes).
 - The embedded card renders its groups and its parts; it has no FactBoxes, attachments or viewer, because downloading

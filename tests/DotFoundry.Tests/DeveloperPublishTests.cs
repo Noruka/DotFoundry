@@ -34,10 +34,10 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
         var tokens = provider.GetRequiredService<DeveloperTokens>();
         var owner = Guid.NewGuid();
 
-        var refused = await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => tokens.CreateAsync(owner, "Dev", production.Name, null, 30));
+        var refused = await Assert.ThrowsAsync<DotFoundry.Tables.PlatformException>(() => tokens.CreateAsync(owner, "Dev", production.Name, null, TimeSpan.FromHours(8)));
         Assert.Contains(DeveloperPublishErrors.NotSandbox, refused.Message);
 
-        var (row, token) = await tokens.CreateAsync(owner, "Dev", "dev-sandbox", "Laptop", 30);
+        var (row, token) = await tokens.CreateAsync(owner, "Dev", "dev-sandbox", "Laptop", TimeSpan.FromHours(8), PublicKey);
         Assert.StartsWith(DeveloperTokens.Prefix, token);
         Assert.Equal(DeveloperTokens.Hash(token), row.TokenHash);
         Assert.StartsWith(row.Prefix, token);
@@ -52,11 +52,13 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Null(await tokens.ValidateAsync(token + "x", "default", "dev-sandbox"));
         Assert.Null(await tokens.ValidateAsync("not-a-token", "default", "dev-sandbox"));
 
-        clock.Advance(TimeSpan.FromDays(31));
+        Assert.Equal(PublicKey, identity.PublicKey);
+        Assert.Equal(clock.GetUtcNow().AddHours(8), row.ExpiresAt);
+        clock.Advance(TimeSpan.FromHours(9));
         Assert.Null(await tokens.ValidateAsync(token, "default", "dev-sandbox"));
 
-        var (second, again) = await tokens.CreateAsync(owner, "Dev", "dev-sandbox", null, 5000);
-        Assert.Equal(clock.GetUtcNow().AddDays(DeveloperTokens.MaxDays), second.ExpiresAt);
+        var (second, again) = await tokens.CreateAsync(owner, "Dev", "dev-sandbox", null, TimeSpan.FromDays(365), PublicKey);
+        Assert.Equal(clock.GetUtcNow().AddHours(DeveloperTokens.MaxHours), second.ExpiresAt);
         Assert.NotNull(await tokens.ValidateAsync(again, "default", "dev-sandbox"));
         await tokens.DeleteAsync(second.SystemId);
         Assert.Null(await tokens.ValidateAsync(again, "default", "dev-sandbox"));
@@ -67,23 +69,71 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Throws<DotFoundry.Tables.PlatformException>(() => tokens.Authorize(owner, "Dev", "dev-sandbox", "https://evil.example.com/", challenge));
         Assert.Throws<DotFoundry.Tables.PlatformException>(() => tokens.Authorize(owner, "Dev", production.Name, "http://127.0.0.1:5000/", challenge));
         var code = tokens.Authorize(owner, "Dev", "dev-sandbox", "http://127.0.0.1:5000/", challenge);
-        Assert.Null(await tokens.RedeemAsync(code, "wrong-verifier", "http://127.0.0.1:5000/", "dev-sandbox", null));
+        Assert.Null(await tokens.RedeemAsync(code, "wrong-verifier", "http://127.0.0.1:5000/", "dev-sandbox", null, PublicKey));
         code = tokens.Authorize(owner, "Dev", "dev-sandbox", "http://127.0.0.1:5000/", challenge);
-        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5001/", "dev-sandbox", null));
+        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5001/", "dev-sandbox", null, PublicKey));
         code = tokens.Authorize(owner, "Dev", "dev-sandbox", "http://127.0.0.1:5000/", challenge);
         clock.Advance(TimeSpan.FromMinutes(3));
-        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", null));
+        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", null, PublicKey));
+        // Without a public key there is no token: every request must be signed by the computer that asked for it.
         code = tokens.Authorize(owner, "Dev", "dev-sandbox", "http://127.0.0.1:5000/", challenge);
-        var (_, signedIn) = (await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", "dotnet dotfoundry on laptop"))!.Value;
+        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", null, null));
+        code = tokens.Authorize(owner, "Dev", "dev-sandbox", "http://127.0.0.1:5000/", challenge);
+        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", null, "bm90LWEta2V5"));
+        code = tokens.Authorize(owner, "Dev", "dev-sandbox", "http://127.0.0.1:5000/", challenge);
+        var (_, signedIn) = (await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", "dotnet dotfoundry on laptop", PublicKey))!.Value;
         Assert.Equal(owner, (await tokens.ValidateAsync(signedIn, "default", "dev-sandbox"))!.UserId);
-        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", null));
+        Assert.Null(await tokens.RedeemAsync(code, verifier, "http://127.0.0.1:5000/", "dev-sandbox", null, PublicKey));
         await tokens.DeleteWhereAsync(t => t.Description == "dotnet dotfoundry on laptop");
 
         // Deleting the environment deletes its tokens: a new sandbox with the same name does not inherit them.
-        await tokens.CreateAsync(owner, "Dev", "dev-sandbox", null, 30);
+        await tokens.CreateAsync(owner, "Dev", "dev-sandbox", null, TimeSpan.FromHours(1), PublicKey);
         Assert.Equal(2, (await tokens.ListAsync()).Count);
         await new DeveloperTokenLifecycle(tokens).EnvironmentDeletedAsync("dev-sandbox");
         Assert.Empty(await tokens.ListAsync());
+    }
+
+    private static readonly System.Security.Cryptography.ECDsa Key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+    private static readonly string PublicKey = Convert.ToBase64String(Key.ExportSubjectPublicKeyInfo());
+
+    [Fact]
+    public void A_request_proves_it_comes_from_the_computer_the_token_was_issued_to()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
+        var proofs = new DeveloperProof(clock);
+        var header = PublishCommand.ProofSigner.Proof(Key, "POST", "/default/sandbox/_dev/packages?file=a.nupkg", clock.GetUtcNow());
+
+        Assert.True(proofs.Verify(header, PublicKey, "POST", "/default/sandbox/_dev/packages?file=a.nupkg", out var reason), reason);
+        Assert.False(proofs.Verify(header, PublicKey, "POST", "/default/sandbox/_dev/packages?file=a.nupkg", out reason));
+        Assert.Contains("already used", reason);
+
+        var fresh = PublishCommand.ProofSigner.Proof(Key, "POST", "/default/sandbox/_dev/packages?file=a.nupkg", clock.GetUtcNow());
+        Assert.False(proofs.Verify(fresh, PublicKey, "POST", "/default/sandbox/_dev/packages?file=b.nupkg", out _));
+        Assert.False(proofs.Verify(fresh, PublicKey, "GET", "/default/sandbox/_dev/packages?file=a.nupkg", out _));
+        using var other = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        Assert.False(proofs.Verify(fresh, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), "POST", "/default/sandbox/_dev/packages?file=a.nupkg", out _));
+        Assert.False(proofs.Verify(fresh, null, "POST", "/default/sandbox/_dev/packages?file=a.nupkg", out reason));
+        Assert.Contains("without a key", reason);
+        Assert.False(proofs.Verify(null, PublicKey, "POST", "/default/sandbox/_dev/packages?file=a.nupkg", out _));
+        Assert.False(proofs.Verify("t=1;n=short;s=AAAA", PublicKey, "POST", "/", out _));
+
+        var old = PublishCommand.ProofSigner.Proof(Key, "GET", "/x", clock.GetUtcNow() - TimeSpan.FromMinutes(6));
+        Assert.False(proofs.Verify(old, PublicKey, "GET", "/x", out reason));
+        Assert.Contains("clock", reason);
+        Assert.True(DeveloperProof.IsPublicKey(PublicKey));
+        Assert.False(DeveloperProof.IsPublicKey("bm90LWEta2V5"));
+    }
+
+    [Fact]
+    public async Task Publishing_needs_a_sandbox_in_its_own_container_when_the_instance_starts_them()
+    {
+        pg.SkipIfUnavailable();
+        await using var provider = PlatformServices.Build(pg, TimeProvider.System, services => services.AddSingleton(new DeveloperPublishOptions { RequireIsolatedSandbox = true }).AddSingleton<DeveloperTokens>());
+        var registry = await PlatformServices.StartAsync(provider);
+        var tokens = provider.GetRequiredService<DeveloperTokens>();
+        var refused = Assert.Throws<DotFoundry.Tables.PlatformException>(() => tokens.RequireIsolation(registry.Default));
+        Assert.Contains(DotFoundry.Runtime.Security.SecurityHardeningErrors.SandboxNotIsolated, refused.Message);
+        tokens.RequireIsolation(new RemoteEnvironment("box", "default", EnvironmentType.Sandbox, "box", EnvironmentHosting.Container, null, false));
     }
 
     [Fact]
@@ -145,6 +195,8 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
             Assert.Equal("the-code", server.Exchanged?["code"]?.GetValue<string>());
             Assert.Equal(43, server.Exchanged?["codeVerifier"]?.GetValue<string>().Length);
             Assert.All(server.Tokens.Skip(1), t => Assert.Equal("dfdev_secret", t));
+            Assert.True(DeveloperProof.IsPublicKey(server.Exchanged?["publicKey"]?.GetValue<string>()));
+            Assert.Empty(server.Unproven);
             Assert.Equal(FakeInstance.PackageBytes, server.Uploaded);
             Assert.Contains("contoso.sales 1.0.0: Installed", stdout.ToString());
             Assert.Contains("  WARN No symbols", stdout.ToString());
@@ -153,11 +205,13 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
             Assert.Equal(("https://localhost:7501", "default/sandbox", FakeInstance.Session.ToString(), "debug-token"),
                 (session["address"]!.GetValue<string>(), session["environment"]!.GetValue<string>(), session["session"]!.GetValue<string>(), session["token"]!.GetValue<string>()));
 
-            // The token was saved for the sandbox: the next publish does not sign in again.
-            server = new FakeInstance("Installed");
+            // The token was saved with its key for the sandbox: the next publish does not sign in again.
+            var issuedKey = server.Exchanged?["publicKey"]?.GetValue<string>();
+            server = new FakeInstance("Installed") { ExpectedKey = issuedKey };
             Assert.Equal(0, await PublishCommand.RunAsync(["--project", project], TextWriter.Null, TextWriter.Null, Host(home, server, _ => throw new InvalidOperationException("no browser"))));
             Assert.All(server.Tokens, t => Assert.Equal("dfdev_secret", t));
             Assert.DoesNotContain(server.Requests, r => r.EndsWith("/_dev/debug") || r.EndsWith("/_dev/token"));
+            Assert.Empty(server.Unproven);
             Assert.Contains("dfdev_secret", File.ReadAllText(Path.Combine(home, "tokens.json")));
             if (!OperatingSystem.IsWindows())
                 Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(home, "tokens.json")));
@@ -294,7 +348,12 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
     {
         Home = home,
         Handler = server,
-        Environment = name => name == PublishCommand.TokenVariable ? token : null,
+        Environment = name => name switch
+        {
+            PublishCommand.TokenVariable => token,
+            PublishCommand.KeyVariable when token is not null => Convert.ToBase64String(Key.ExportPkcs8PrivateKey()),
+            _ => null,
+        },
         Pack = (csproj, folder, _) =>
         {
             var built = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(csproj)!, "bin", "Debug", "net10.0")).FullName;
@@ -340,6 +399,13 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
 
         public List<string> Requests { get; } = [];
         public List<string?> Tokens { get; } = [];
+
+        /// <summary>Requests with a token whose proof was missing or wrong.</summary>
+        public List<string> Unproven { get; } = [];
+
+        private readonly DeveloperProof _proofs = new(TimeProvider.System);
+        /// <summary>The key requests must be signed with; the sign-in replaces it with the one it receives.</summary>
+        public string? ExpectedKey { get; set; } = PublicKey;
         public byte[]? Uploaded { get; private set; }
         public JsonNode? Exchanged { get; private set; }
 
@@ -354,9 +420,13 @@ public class DeveloperPublishTests(PostgresFixture pg) : IClassFixture<PostgresF
             Requests.Add($"{request.Method} {request.RequestUri!.PathAndQuery}");
             Tokens.Add(request.Headers.Authorization?.Parameter);
             var path = request.RequestUri.AbsolutePath;
+            if (request.Headers.Authorization is not null
+                && !_proofs.Verify(request.Headers.TryGetValues(DeveloperProof.HeaderName, out var proof) ? proof.First() : null, ExpectedKey, request.Method.Method, request.RequestUri.PathAndQuery, out _))
+                Unproven.Add($"{request.Method} {request.RequestUri.PathAndQuery}");
             if (request.Method == HttpMethod.Post && path.EndsWith("/_dev/token"))
             {
                 Exchanged = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+                ExpectedKey = Exchanged?["publicKey"]?.GetValue<string>();
                 return Json(HttpStatusCode.OK, new JsonObject { ["token"] = IssuedToken, ["expiresAt"] = "2027-01-18T10:00:00+00:00" });
             }
             if (RefuseToken is not null && request.Headers.Authorization?.Parameter == RefuseToken)

@@ -24,13 +24,45 @@ namespace DotFoundry.Tests;
 public class ContainerHostingTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]
+    public async Task Environment_containers_never_join_the_network_of_the_Docker_API()
+    {
+        var docker = new FakeDocker();
+        docker.Containers["gateway"] = JsonNode.Parse("""
+            {
+              "Image": "sha256:abc",
+              "Config": { "Env": [] },
+              "NetworkSettings": { "Networks": {
+                "docker-api": { "IPAddress": "172.20.0.5", "IPPrefixLen": 16 },
+                "internal": { "IPAddress": "172.21.0.5", "IPPrefixLen": 16 } } }
+            }
+            """)!;
+        Task<IPAddress[]> Proxy(string host, CancellationToken _) => Task.FromResult(host == "docker-proxy" ? new[] { IPAddress.Parse("172.20.0.9") } : []);
+        HostingOptions Options(string? network = null) => new() { Provider = ContainerProvider.Docker, Docker = { Template = "gateway", Endpoint = "http://docker-proxy:2375", Network = network } };
+
+        using (var containers = new DockerEnvironmentContainers(Options(), NullLogger<DockerEnvironmentContainers>.Instance, docker) { Resolve = Proxy })
+            await containers.StartAsync(new ContainerSpec("acme-prod", "db", null));
+        Assert.Equal("internal", Assert.Single(docker.Created).Body["HostConfig"]!["NetworkMode"]!.GetValue<string>());
+
+        using (var configured = new DockerEnvironmentContainers(Options("docker-api"), NullLogger<DockerEnvironmentContainers>.Instance, docker) { Resolve = Proxy })
+            Assert.Contains(DotFoundry.Runtime.Security.SecurityHardeningErrors.WorkerNetworkUnsafe,
+                (await Assert.ThrowsAsync<ContainerHostingException>(() => configured.StartAsync(new ContainerSpec("other", "db", null)))).Message);
+
+        docker.Containers["gateway"]!["NetworkSettings"]!["Networks"]!.AsObject().Remove("internal");
+        using (var shared = new DockerEnvironmentContainers(Options(), NullLogger<DockerEnvironmentContainers>.Instance, docker) { Resolve = Proxy })
+            Assert.Contains(DotFoundry.Runtime.Security.SecurityHardeningErrors.WorkerNetworkUnsafe,
+                (await Assert.ThrowsAsync<ContainerHostingException>(() => shared.StartAsync(new ContainerSpec("other", "db", null)))).Message);
+    }
+
+    [Fact]
     public async Task Docker_provider_copies_the_template_container_and_applies_the_tier()
     {
         var docker = new FakeDocker();
         docker.Containers["gateway"] = JsonNode.Parse("""
             {
               "Image": "sha256:abc",
-              "Config": { "Env": ["HOSTNAME=gateway", "ConnectionStrings__dotfoundry=Host=db", "DotFoundry__Hosting__Provider=Docker", "DotFoundry__EnvironmentMaxPoolSize=20"],
+              "Config": { "Env": ["HOSTNAME=gateway", "ConnectionStrings__dotfoundry=Host=db;Username=dotfoundry;Password=superuser", "DotFoundry__Hosting__Provider=Docker",
+                                  "DotFoundry__EnvironmentMaxPoolSize=20", "DOTFOUNDRY_ADMIN_PASSWORD=first-admin", "POSTGRES_PASSWORD=superuser", "PGPASSWORD=superuser",
+                                  "Mail__Secret=withheld-too", "DOTFOUNDRY_KEYS_PATH=/app/keys", "Storage__Provider=Database"],
                           "Labels": { "traefik.enable": "true" } },
               "Mounts": [
                 { "Type": "volume", "Name": "dotfoundry-keys", "Destination": "/app/keys", "RW": true },
@@ -40,7 +72,11 @@ public class ContainerHostingTests(PostgresFixture pg) : IClassFixture<PostgresF
               "NetworkSettings": { "Networks": { "coolify": {} } }
             }
             """)!;
-        var options = new HostingOptions { Provider = ContainerProvider.Docker, Docker = { Template = "gateway" } };
+        var options = new HostingOptions
+        {
+            Provider = ContainerProvider.Docker, Docker = { Template = "gateway", WithheldVariables = ["Mail__"] },
+            WorkerConnectionString = ("dotfoundry", "Host=db;Username=dotfoundry_app;Password=derived"),
+        };
         using var containers = new DockerEnvironmentContainers(options, NullLogger<DockerEnvironmentContainers>.Instance, docker);
         var tier = new EnvironmentTier { Code = "m", Name = "Medium", CpuCores = 1.5m, MemoryMb = 1024, MaxConnections = 8, ParallelJobs = 3 };
 
@@ -51,7 +87,10 @@ public class ContainerHostingTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.Equal("dotfoundry-env-acme-prod", create.Name);
         Assert.Equal("sha256:abc", create.Body["Image"]!.GetValue<string>());
         var env = create.Body["Env"]!.AsArray().Select(v => v!.GetValue<string>()).ToList();
-        Assert.Contains("ConnectionStrings__dotfoundry=Host=db", env);
+        // The platform role's connection, never the superuser's, and none of the instance's bootstrap secrets.
+        Assert.Contains("ConnectionStrings__dotfoundry=Host=db;Username=dotfoundry_app;Password=derived", env);
+        Assert.DoesNotContain(env, v => v.Contains("superuser") || v.Contains("first-admin") || v.StartsWith("Mail__"));
+        Assert.Contains("Storage__Provider=Database", env);
         Assert.Contains("DotFoundry__Hosting__Environment=acme-prod", env);
         Assert.Contains("DotFoundry__Hosting__Database=dotfoundry_env_acme_prod", env);
         Assert.Contains("DotFoundry__Hosting__ParallelJobs=3", env);
@@ -62,7 +101,7 @@ public class ContainerHostingTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.False(labels.ContainsKey("traefik.enable"));
         Assert.Equal("acme-prod", labels[DockerEnvironmentContainers.EnvironmentLabel]!.GetValue<string>());
         var host = create.Body["HostConfig"]!;
-        Assert.Equal(["dotfoundry-keys:/app/keys", "dotfoundry-files:/app/files:ro"], host["Binds"]!.AsArray().Select(b => b!.GetValue<string>()));
+        Assert.Equal(["dotfoundry-keys:/app/keys:ro", "dotfoundry-files:/app/files:ro"], host["Binds"]!.AsArray().Select(b => b!.GetValue<string>()));
         Assert.Equal(1_500_000_000L, host["NanoCpus"]!.GetValue<long>());
         Assert.Equal(1024L * 1024 * 1024, host["Memory"]!.GetValue<long>());
         Assert.Equal("coolify", host["NetworkMode"]!.GetValue<string>());

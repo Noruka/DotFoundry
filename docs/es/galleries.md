@@ -113,10 +113,16 @@ dentro del índice) y descarga del `.nupkg`. De NuGet solo se usan `NuGet.Versio
 - **SSRF**: la dirección es `https://` (`http://` solo en desarrollo o con `AllowHttp`), sin credenciales dentro; una
   dirección privada, de *loopback* o de enlace local se rechaza al guardarla si es literal y al conectar si el nombre
   resuelve a una (`ConnectCallback`, como los webhooks). `AllowPrivateNetworks=true` lo permite para un servidor de
-  paquetes en la red interna, y hace falta también si la salida a Internet pasa por un proxy interno.
+  paquetes en la red interna, y es también la única forma de usar un proxy de salida (`HTTPS_PROXY`): sin él las
+  variables del proxy se ignoran, porque a través de un proxy la comprobación juzgaría al proxy y no al destino.
 - Un entorno solo usa las galerías comunes y las de su organización (`DF0375`).
 - Instalar desde una galería pública es ejecutar código de terceros en el servidor: la galería común de nuget.org la
   activa el personal de la plataforma, y la búsqueda por etiqueta solo decide qué se lista, no qué es de fiar.
+- **No se comprueban las firmas de los paquetes.** Un paquete es de fiar por la galería de la que viene: quien puede
+  publicar en esa galería (o se adueña de su cuenta o de su servidor) puede poner código en la instancia. Mejor galerías
+  que controlas (un feed privado de Azure DevOps o de GitHub Packages), deja apagada la galería de nuget.org si no la
+  necesitas, protege las cuentas que publican con verificación en dos pasos y revisa lo que trae una actualización antes
+  de instalarla.
 
 ## Publicar una extensión
 

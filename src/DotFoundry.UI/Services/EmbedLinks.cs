@@ -18,16 +18,52 @@ namespace DotFoundry.UI.Services;
 
 /// <summary>
 /// What an embedded link carries, signed: environment (database), company, page, record or filters, the API client
-/// that requested it with its roles, and its expiry (set by the time-limited protector).
+/// that requested it with its roles, the client's application id and concurrency stamp when the link was made (a change
+/// to the client ends the embedded page), a unique id (a link opens once), and its expiry (set by the time-limited
+/// protector).
 /// </summary>
-public sealed record EmbedTicket(string Environment, string? Company, string Page, Guid? Record, IReadOnlyDictionary<string, string> Filters, string ClientId, IReadOnlyList<string> Roles);
+public sealed record EmbedTicket(string Environment, string? Company, string Page, Guid? Record, IReadOnlyDictionary<string, string> Filters, string ClientId, IReadOnlyList<string> Roles,
+    Guid Id = default, string? Application = null, string? Stamp = null);
+
+/// <summary>Whether the API client behind an embedded page still exists unchanged (same stamp).</summary>
+public interface IEmbedClientCheck
+{
+    Task<bool> IsActiveAsync(EmbedTicket ticket, CancellationToken cancellationToken = default);
+}
+
+/// <summary><see cref="IEmbedClientCheck"/> against the instance's API clients.</summary>
+public sealed class ActiveEmbedClients(DotFoundry.Security.Services.ActiveApiClients clients) : IEmbedClientCheck
+{
+    public Task<bool> IsActiveAsync(EmbedTicket ticket, CancellationToken cancellationToken = default)
+        => ticket.Application is { } application ? clients.IsActiveAsync(application, ticket.Stamp, cancellationToken) : Task.FromResult(false);
+}
+
+/// <summary>
+/// The embedded links already opened, until they expire: a link opens one page, once, so one copied from a browser's
+/// history or a log opens nothing. Singleton, per process.
+/// </summary>
+public sealed class EmbedRedemptions(TimeProvider time)
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTimeOffset> _used = new();
+
+    /// <summary>Marks the ticket as used; false if it already was.</summary>
+    public bool TryUse(Guid id)
+    {
+        var now = time.GetUtcNow();
+        foreach (var (key, until) in _used)
+            if (until < now)
+                _used.TryRemove(key, out _);
+        return _used.TryAdd(id, now + EmbedLinkDefaults.MaxLifetime);
+    }
+}
 
 /// <summary>
 /// <see cref="IEmbedLinks"/> with Data Protection: the token is the <see cref="EmbedTicket"/> as JSON, encrypted and
 /// signed with a dedicated time-limited protector, so it cannot be read, changed or extended. The keys are the app's
 /// (<c>DOTFOUNDRY_KEYS_PATH</c>): a link works on any replica and stops working if they are rotated.
 /// </summary>
-public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAccessor session, ICurrentUser user, IMetadataModelProvider models, IHttpContextAccessor http) : IEmbedLinks
+public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAccessor session, ICurrentUser user, IMetadataModelProvider models, IHttpContextAccessor http,
+    EmbedRedemptions? redemptions = null, IEmbedClientCheck? clients = null, Microsoft.Extensions.Logging.ILogger<EmbedLinks>? logger = null) : IEmbedLinks
 {
     private const string Purpose = "DotFoundry.Embed.v1";
 
@@ -87,6 +123,28 @@ public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAc
         }
     }
 
+    /// <summary>
+    /// Opens a link: its ticket if it is valid (<see cref="Read"/>), not opened before and its API client is unchanged;
+    /// otherwise null. A second use is logged with <c>DF0635</c>.
+    /// </summary>
+    public async Task<EmbedTicket?> RedeemAsync(string? token, CancellationToken cancellationToken = default)
+    {
+        if (Read(token) is not { } ticket || ticket.Id == Guid.Empty || redemptions is null)
+            return null;
+        if (!redemptions.TryUse(ticket.Id))
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<EmbedLinks>.Instance,
+                "Embedded link {Link} of API client {Client} was opened again from {Address}. ({Code})", ticket.Id, ticket.ClientId, http.HttpContext?.Connection.RemoteIpAddress,
+                DotFoundry.Runtime.Security.SecurityHardeningErrors.EmbedLinkUsed);
+            return null;
+        }
+        return await IsActiveAsync(ticket, cancellationToken) ? ticket : null;
+    }
+
+    /// <summary>Whether the API client behind the ticket still exists unchanged; without a way to check, no.</summary>
+    public Task<bool> IsActiveAsync(EmbedTicket ticket, CancellationToken cancellationToken = default)
+        => clients is null ? Task.FromResult(false) : clients.IsActiveAsync(ticket, cancellationToken);
+
     /// <summary>The ticket's filters as list filters, by each field's key.</summary>
     public static IReadOnlyList<ListFilter> Filters(PageMetadata page, EmbedTicket ticket)
         => [.. ticket.Filters.Select(f => ListFilter.Of(page.Table.Fields.First(x => x.Property.Name == f.Key).Key, f.Value))];
@@ -107,7 +165,8 @@ public sealed class EmbedLinks(IDataProtectionProvider protection, EnvironmentAc
         var span = lifetime ?? EmbedLinkDefaults.Lifetime;
         if (span <= TimeSpan.Zero || span > EmbedLinkDefaults.MaxLifetime)
             throw new PlatformException(T("An embedded link lasts between a moment and {0} minutes.", (int)EmbedLinkDefaults.MaxLifetime.TotalMinutes));
-        var ticket = new EmbedTicket(session.Current.DatabaseName, session.CompanyName, page.Name, record, filters, clientId, [.. user.Roles]);
+        var ticket = new EmbedTicket(session.Current.DatabaseName, session.CompanyName, page.Name, record, filters, clientId, [.. user.Roles],
+            Guid.NewGuid(), user.Principal.FindFirstValue("sub"), user.Principal.FindFirstValue(DotFoundry.Security.Services.ActiveApiClients.StampClaim));
         var token = Protector().Protect(JsonSerializer.Serialize(ticket), span);
         var request = http.HttpContext?.Request;
         var origin = request is null ? string.Empty : $"{request.Scheme}://{request.Host}{request.PathBase}";

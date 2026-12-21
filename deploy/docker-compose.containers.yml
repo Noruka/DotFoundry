@@ -4,9 +4,10 @@
 #
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.containers.yml up -d --build
 #
-# The environment containers copy the web container (image, variables, volumes and network) and are not exposed:
-# requests reach them through the main instance. The main instance talks to Docker through a socket proxy that only
-# allows container operations, never the raw socket.
+# The environment containers copy the web container (image, volumes, a network and its variables, without the
+# administrator, PostgreSQL superuser and hosting ones) and are not exposed: requests reach them through the main
+# instance. The main instance talks to Docker through a socket proxy that only allows container operations, never the raw
+# socket, and that proxy lives on a network of its own: the environment containers never join it.
 services:
   web:
     environment:
@@ -18,6 +19,9 @@ services:
       DotFoundry__Hosting__IdleMinutes: ${DotFoundry__Hosting__IdleMinutes:-30}
       # Optional: a registry image instead of this container's (ghcr.io/<owner>/dotfoundry:<version>).
       DotFoundry__Hosting__Docker__Image: ${DotFoundry__Hosting__Docker__Image:-}
+    networks:
+      - default
+      - docker-api
     depends_on:
       - docker-proxy
 
@@ -33,5 +37,12 @@ services:
       ALLOW_STOP: 1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
     expose:
       - "2375"
+
+networks:
+  # Only the main instance and the socket proxy: whoever reaches the proxy can start containers on the host.
+  docker-api:
+    internal: true

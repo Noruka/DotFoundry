@@ -1,6 +1,6 @@
 // Embedded pages: an M2M client requests from the API the links to an account card and to the hierarchy; another site
 // (http://localhost:8099, allowed in appsettings.Development.json) puts them in an iframe without a session. They are
-// read-only, the token disappears from the URL, a tampered link opens nothing, and a disallowed origin cannot embed them
+// read-only, the token disappears from the URL, a link opens once, a tampered link opens nothing, and a disallowed origin cannot embed them
 // (frame-ancestors). Leaves its M2M client and role.
 import http from 'node:http';
 import { chromium } from 'playwright';
@@ -56,6 +56,13 @@ await step('the account card opens read-only inside an allowed iframe, without a
   const src = await visitor.frames().find(f => f.url().includes('/embed/'))?.url();
   expect(src && !src.includes('t='), 'token still in the address: ' + src);
   await shot(visitor, 'embed-card');
+});
+await step('a link opens once: the same link again opens nothing', async () => {
+  const url = await link('embedLink');
+  await visitor.goto('http://localhost:8099/?src=' + encodeURIComponent(url));
+  await visitor.frameLocator('#embed').getByText('Maria Garcia').first().waitFor({ timeout: 20000 });
+  await visitor.goto('http://localhost:8099/?src=' + encodeURIComponent(url));
+  await visitor.frameLocator('#embed').locator('[data-embed-invalid]').waitFor({ timeout: 20000 });
 });
 await step('the hierarchy diagram opens filtered and read-only', async () => {
   await visitor.goto('http://localhost:8099/?src=' + encodeURIComponent(await link('hierarchyLink')));

@@ -38,6 +38,8 @@ public static class DotFoundryUiServiceCollectionExtensions
         services.AddScoped<VisitorAddress>();
         // Embedded page links: an API client requests them and EmbeddedPageHost redeems them.
         services.AddScoped<EmbedLinks>();
+        services.AddSingleton<EmbedRedemptions>();
+        services.AddSingleton<IEmbedClientCheck, ActiveEmbedClients>();
         services.AddScoped<DotFoundry.Pages.IEmbedLinks>(provider => provider.GetRequiredService<EmbedLinks>());
         return services;
     }

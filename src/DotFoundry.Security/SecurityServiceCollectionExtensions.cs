@@ -66,6 +66,9 @@ public static class SecurityServiceCollectionExtensions
             Directory.CreateDirectory(keysPath);
             dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
         }
+        // An environment's container reads the keys the main instance writes (its volume is read-only there).
+        if (!string.IsNullOrWhiteSpace(configuration["DotFoundry:Hosting:Environment"]))
+            dataProtection.DisableAutomaticKeyGeneration();
 
         services.AddDbContext<SecurityDbContext>(options =>
         {
@@ -298,6 +301,7 @@ public static class SecurityServiceCollectionExtensions
         // The admin center: super administrators, technicians and organization owners.
         services.RemoveAll<IAdminCenterAccess>();
         services.AddScoped<IAdminCenterAccess, PlatformAdminCenterAccess>();
+        services.AddHostedService<SecurityRegistrationCheck>();
         services.AddSingleton<PermissionCache>();
         // Per-organization and per-environment roles, and the owners' default SUPER in new environments.
         services.AddSingleton<RoleAssignments>();
@@ -309,6 +313,7 @@ public static class SecurityServiceCollectionExtensions
         // Temporary passwords, two-step verification and per-address attempt limit.
         services.AddScoped<AccountSecurity>();
         services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<CredentialThrottle>();
         // Forgotten passwords and welcome links, sent through the instance email.
         services.AddSingleton<RecoveryThrottle>();
         services.AddScoped<AccountRecovery>();
@@ -318,6 +323,8 @@ public static class SecurityServiceCollectionExtensions
         services.TryAddScoped<IPasskeyHandler<AppUser>, PasskeyHandler<AppUser>>();
         services.AddScoped<AccountPasskeys>();
         services.AddSingleton(AccountPasskeys.Template());
+        services.AddSingleton(DeveloperTokenEmails.Template());
+        services.AddSingleton<DotFoundry.Runtime.Extensions.Development.IDeveloperTokenEvents, DeveloperTokenEmails>();
         services.AddSingleton(ApiCredentialExpiryNotices.Template());
         services.AddTransient<ApiCredentialExpiryNotices>();
         services.TryAddSingleton(TimeProvider.System);
@@ -375,6 +382,7 @@ public static class SecurityServiceCollectionExtensions
                     emails.Seen(new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/"));
                 return next(http);
             });
+        app.UseDotFoundryCredentialThrottle();
         app.UseAuthentication();
         app.UseAuthorization();
         return app;

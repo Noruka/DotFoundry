@@ -166,6 +166,11 @@ public class EnvironmentDatabaseRolesTests(PostgresFixture pg) : IClassFixture<P
         var application = await new EnvironmentDatabaseRoles(configured).ApplicationRoleAsync(prefix, CancellationToken.None);
         Assert.NotNull(application);
         Assert.Equal(superuser + EnvironmentDatabaseRoles.ApplicationRoleSuffix, new NpgsqlConnectionStringBuilder(application).Username);
+        // Its own password, derived from the superuser's: knowing it does not give the superuser's.
+        var applicationPassword = new NpgsqlConnectionStringBuilder(application).Password;
+        Assert.False(string.IsNullOrEmpty(applicationPassword));
+        Assert.NotEqual(password, applicationPassword);
+        Assert.Equal(EnvironmentDatabaseRoles.ApplicationPassword(password, superuser + EnvironmentDatabaseRoles.ApplicationRoleSuffix), applicationPassword);
         // Idempotent: the next start does the same without failing, and a non-superuser is left as it is.
         Assert.Equal(application, await new EnvironmentDatabaseRoles(configured).ApplicationRoleAsync(prefix, CancellationToken.None));
         Assert.Null(await new EnvironmentDatabaseRoles(application).ApplicationRoleAsync(prefix, CancellationToken.None));

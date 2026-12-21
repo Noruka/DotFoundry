@@ -73,8 +73,18 @@ to the Docker Engine API, preferably through a socket proxy that only allows con
 (`deploy/docker-compose.containers.yml` adds one). Each environment container:
 
 - copies the **template container** (by default the main instance's own container, found by its host name): its image,
-  environment variables, volumes (`dotfoundry-keys`, `dotfoundry-files`) and network, but **not its labels**, so the
+  environment variables, volumes (`dotfoundry-keys`, `dotfoundry-files`) and a network, but **not its labels**, so the
   public proxy (Traefik in Coolify, Caddy) never routes the domain to it, and not the Docker socket;
+- does **not** get the secrets it does not need (2026-12-21): `DOTFOUNDRY_ADMIN_*`, `POSTGRES_*`, `PGPASSWORD`,
+  `PGPASSFILE`, `PGSERVICEFILE`, the main instance's `DotFoundry__Hosting__*` and the prefixes listed in
+  `DotFoundry__Hosting__Docker__WithheldVariables__0…`; its connection string is the platform role's (`<user>_app`, see
+  [security](security.md#environment-isolation)), never the configured superuser's;
+- mounts the Data Protection keys **read-only** and does not create keys: only the main instance writes them;
+- never joins a network where the Docker API is reachable: it takes the first network of the template whose subnet does
+  not hold the address of `DotFoundry__Hosting__Docker__Endpoint`, and refuses to start (`DF0634`) if there is none or
+  if the configured network is one of them. Whoever reaches a socket proxy that allows `POST` on containers can start a
+  privileged container and own the host, so `deploy/docker-compose.containers.yml` puts the proxy on a network of its
+  own (`docker-api`, internal) that only the main instance joins;
 - is named `dotfoundry-env-{environment}`, listens on port 8080 and is reached by that name on the shared network;
 - gets `DotFoundry__Hosting__Environment`, `__Database`, `__ParallelJobs` and, with a tier, `DotFoundry__EnvironmentMaxPoolSize`,
   CPU (`NanoCpus`) and memory limits;
@@ -94,15 +104,18 @@ release workflow publishes to `ghcr.io/<owner>/dotfoundry:<version>`.
 | `DotFoundry__Hosting__Docker__Endpoint` | `unix:///var/run/docker.sock` | Docker Engine API: the mounted socket or `http://docker-proxy:2375` |
 | `DotFoundry__Hosting__Docker__Template` | (this container) | Container whose image, variables, volumes and network are copied |
 | `DotFoundry__Hosting__Docker__Image` | (the template's) | Image of the environment containers |
-| `DotFoundry__Hosting__Docker__Network` | (the template's first) | Network the environment containers join |
+| `DotFoundry__Hosting__Docker__Network` | (the template's first without the Docker API) | Network the environment containers join; refused if it reaches the Docker API (`DF0634`) |
+| `DotFoundry__Hosting__Docker__WithheldVariables__0…` | (none) | Prefixes of more variables the environment containers do not copy (a secret only the main instance uses) |
 | `DotFoundry__Hosting__Docker__ContainerPrefix`, `__Port` | `dotfoundry-env-`, `8080` | Container names and port |
 | `DotFoundry__Hosting__Environment`, `__Database`, `__ParallelJobs` | (set by the main instance) | Make a process the container of one environment; never set them by hand on the main instance |
 
 ## Current limits
 
 - **Shared control plane** (2026-12-08). An environment container still connects to the control database
-  (`dotfoundry_control`, `dotfoundry_security`) and shares the keys volume with the main instance, so cookies, API
-  tokens, users and permissions work unchanged. Isolating it (an internal API and a short-lived signed principal instead
+  (`dotfoundry_control`, `dotfoundry_security`) as the platform role and reads the keys volume of the main instance, so
+  cookies, API tokens, users and permissions work unchanged. That role can still reach every environment database (it is
+  a member of every environment role): extension code reaches only its own through the environment's connection, but a
+  compromised container process is not yet confined to its environment. Isolating it (an internal API and a short-lived signed principal instead
   of the control database, its own Data Protection keys) is the next step, together with the environment isolation work.
 - One replica per environment container; [single-instance limits](security.md#single-instance-limits) apply to each one.
 - Only Docker. Azure Container Apps and Kubernetes providers are planned as separate packages.

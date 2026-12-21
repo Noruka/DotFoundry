@@ -64,7 +64,7 @@ public sealed class McpService(ApiService api, CompanyService companies, Environ
     public IReadOnlyList<Tool> ListTools(HttpContext http, McpScope scope)
     {
         var catalog = Open(http, scope);
-        var permissions = services.GetService<IPermissions>() ?? AllowAllPermissions.Instance;
+        var permissions = services.GetService<IPermissions>() ?? DenyAllPermissions.Instance;
         var tables = services.GetRequiredService<TableService>();
         return [.. catalog.Tools
             .Where(t => t.Entity is not { } entity || (permissions.CanRun(entity.Page.ClrType) && tables.Can(entity.Page.Table, Needed(t))))

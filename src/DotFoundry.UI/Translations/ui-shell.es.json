@@ -495,7 +495,7 @@
   "Allowed": "Permitido",
   "Cancelled": "Cancelado",
   "You can close this window and go back to the command line.": "Puedes cerrar esta ventana y volver a la línea de comandos.",
-  "Allow it only if you just ran the command yourself. The access lasts {0} days; a super administrator revokes it on the Developer tokens page of the Admin center.": "Permítelo solo si acabas de ejecutar el comando tú. El acceso dura {0} días; un superadministrador lo revoca en la página Tokens de desarrollo del Centro de administración.",
+  "Allow it only if you just ran the command yourself. The access lasts {0} hours and only works from that computer; a super administrator revokes it on the Developer tokens page of the Admin center.": "Permítelo solo si acabas de ejecutar el comando tú. El acceso dura {0} horas y solo funciona desde ese equipo; un superadministrador lo revoca en la página Tokens de desarrollo del Centro de administración.",
   "Allow": "Permitir",
   "This address is only opened by dotnet dotfoundry publish.": "Esta dirección solo la abre dotnet dotfoundry publish.",
   "Close page inspection": "Cerrar la inspección de página",

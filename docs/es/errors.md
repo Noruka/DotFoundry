@@ -178,7 +178,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0600`–`DF0609` | Ejecución protegida (2026-12-20): trabajo protegido, suscriptores aislados y acciones sin commits; ver abajo |
 | `DF0610`–`DF0619` | Telemetría (2026-12-20): el destino del publicador, los eventos propios de la extensión y el permiso del personal; ver abajo; `DF0614`–`DF0619` libres |
 | `DF0620`–`DF0629` | Servidor MCP (2026-12-20): llamadas a herramientas del servidor MCP del entorno; ver abajo; `DF0624`–`DF0629` libres |
-| `DF0630`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0630`–`DF0639` | Endurecimiento de seguridad (2026-12-21): servicios de seguridad sustituidos, límite de credenciales, pruebas de los tokens de desarrollo, sandboxes aislados, redes de los contenedores, enlaces incrustados y proxies de confianza; ver abajo; `DF0637`–`DF0639` libres |
+| `DF0640`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -689,6 +690,21 @@ resultado de la herramienta (`isError: true`), para que el agente los lea y corr
 | `DF0621` | `InvalidArguments` | Un argumento que la herramienta no admite, falta `id` o `record`, un `id` que no es un uuid, o un argumento de tipo equivocado (un `top` negativo, un objeto que no lo es) |
 | `DF0622` | `CompanyRequired` | El entorno tiene varias empresas (o ninguna) y la llamada no lleva `company` |
 | `DF0623` | `UnknownCompany` | `company` no es el nombre, el nombre para mostrar ni el id de ninguna empresa del entorno; el mensaje las lista |
+
+## Endurecimiento de seguridad (`DF0630`–`DF0639`)
+
+Códigos de ejecución en `SecurityHardeningErrors` (`src/DotFoundry.Runtime/Security`). Ver [Seguridad](security.md),
+[Publicar en un sandbox desde el editor](developer-publish.md) y [Contenedor por entorno](hosting.md).
+
+| Código | Constante | Cuándo salta |
+| --- | --- | --- |
+| `DF0630` | `SecurityReplaced` | Al arrancar: un registro posterior a `AddDotFoundrySecurity` sustituyó el usuario actual, los permisos, el autorizador de acciones de página o el acceso al Centro de administración por otra cosa; el servidor no arranca |
+| `DF0631` | `CredentialAttemptsExceeded` | Más de 50 credenciales rechazadas (un 401 en cualquier petición con credenciales, o un `/connect/token` rechazado) desde una dirección en 15 minutos: 429 con `Retry-After` hasta que pasa la ventana |
+| `DF0632` | `DeveloperProofRejected` | Una petición con token de desarrollo no lleva un `DotFoundry-Proof` válido: falta, es demasiado antiguo o del futuro, ya se usó o no lo firma la clave a la que se emitió el token; 401 |
+| `DF0633` | `SandboxNotIsolated` | Publicar desde la línea de comandos en un sandbox que se ejecuta dentro de la instancia principal cuando se exigen sandboxes aislados (lo habitual cuando la instancia arranca contenedores de entorno); 403 |
+| `DF0634` | `WorkerNetworkUnsafe` | Un contenedor de entorno se uniría a una red que llega a la API de Docker (la configurada, o todas las redes de la instancia principal); no se arranca |
+| `DF0635` | `EmbedLinkUsed` | En el registro del servidor: un enlace a una página incrustada se abrió otra vez; la segunda apertura no muestra nada |
+| `DF0636` | `DefaultProxyNetworks` | En el registro del servidor al arrancar en producción: se confía en las cabeceras reenviadas de todas las redes privadas porque `DotFoundry:Proxy:KnownNetworks` no está configurado |
 
 ## Añadir un código
 

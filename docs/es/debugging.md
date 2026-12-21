@@ -165,7 +165,9 @@ Cada sesión tiene un **objetivo**, que se elige con la acción que la abre:
 compilador (clausuras, estado de async) y las colecciones; los demás tipos se escriben con su `ToString`. Los campos
 marcados con `[Secret]` y los miembros cuyo nombre parece una contraseña, un secreto o un token se escriben como `***`.
 Con *Record Table Values* desactivado en *Debug Setup*, las filas de tabla solo muestran su tipo y su clave. Los comandos
-SQL se graban cuando la sesión lo pide, siempre con los valores de los parámetros ocultos.
+SQL se graban cuando la sesión lo pide, siempre con los valores de los parámetros ocultos. Las filas de una tabla que
+quien abrió la sesión no puede leer también muestran solo su tipo y su clave, aunque el usuario depurado sí pueda leerlas:
+depurar a otra persona nunca enseña más datos de los que vería quien depura (un superusuario lo ve todo).
 
 ### Instantáneas
 
@@ -181,7 +183,8 @@ SQL se graban cuando la sesión lo pide, siempre con los valores de los parámet
 
 - Abrir una sesión para la propia próxima pestaña, las propias peticiones de API o las peticiones con cabecera requiere
   permiso para abrir la página *Debug sessions*; depurar pestañas de otros usuarios, clientes de API o trabajos requiere
-  además *Active sessions*. Si no, `DF0433`.
+  además *Active sessions* y permiso para modificar *Debug Setup*. Si no, `DF0433`.
+- Un usuario cuya pestaña empieza a grabarse recibe una notificación, una vez, con quién la graba y hasta cuándo.
 - El personal de la plataforma que no es miembro de la organización solo puede depurar sus entornos después de que un
   propietario lo permita en *Debug Setup* (*Allow platform staff for 24 hours*, *Withdraw platform staff*).
 - Como mucho hay `MaxSessionsPerEnvironment` sesiones abiertas por entorno (`DF0438`).

@@ -143,7 +143,12 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
         if (IsStaffGuest && !(setup.StaffAllowedUntil > time.GetUtcNow()))
             throw new PermissionDeniedException(T("Platform staff can only debug this environment after its organization allows it in Debug Setup. ({0})", DebugErrors.NotAllowed));
         var current = environment.Current;
-        var planned = plan(setup);
+        // The recording shows rows read by someone else's code: only the tables the opener can read keep their values.
+        var planned = plan(setup) with
+        {
+            ReadableTables = permissions.IsSuper ? null : current.Models.Current.Tables
+                .Where(t => !t.IsExtension && permissions.Can(t.ClrType, TablePermission.Read)).Select(t => t.ClrType).ToHashSet(),
+        };
         if (planned.Live && current.Type != EnvironmentType.Sandbox)
             throw new PlatformException(T("Live debugging stops the code that runs, so it is only available in sandbox environments. ({0})", LiveDebugErrors.NotSandbox));
         if (current.Type != EnvironmentType.Sandbox && !current.Catalog.Instrumented)
@@ -181,9 +186,13 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
             throw new PermissionDeniedException(T("You cannot debug in this environment: you need permission to open Debug sessions. ({0})", DebugErrors.NotAllowed));
     }
 
+    /// <summary>
+    /// Debugging someone else records what their code reads: it takes opening Active sessions and changing Debug Setup,
+    /// which a role gets on purpose, not with a broad read-only set.
+    /// </summary>
     private void RequireOthers()
     {
-        if (!permissions.CanRun(typeof(ActiveSessionList)))
-            throw new PermissionDeniedException(T("Debugging other users' sessions, API clients or jobs needs permission to open Active sessions. ({0})", DebugErrors.NotAllowed));
+        if (!permissions.CanRun(typeof(ActiveSessionList)) || !permissions.Can(typeof(DebugSetup), TablePermission.Modify))
+            throw new PermissionDeniedException(T("Debugging other users' sessions, API clients or jobs needs permission to open Active sessions and to modify Debug Setup. ({0})", DebugErrors.NotAllowed));
     }
 }

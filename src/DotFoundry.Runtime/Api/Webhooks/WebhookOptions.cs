@@ -125,6 +125,8 @@ public static class WebhookAddresses
         => services.AddHttpClient(WebhookOptions.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
+                // A proxy from HTTP(S)_PROXY would make the address check below judge the proxy instead of the destination.
+                UseProxy = false,
                 AllowAutoRedirect = false,
                 UseCookies = false,
                 ConnectTimeout = TimeSpan.FromSeconds(5),

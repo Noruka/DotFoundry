@@ -77,8 +77,18 @@ habla con la API de Docker Engine, preferiblemente a través de un proxy del soc
 contenedores (`deploy/docker-compose.containers.yml` añade uno). Cada contenedor de entorno:
 
 - copia el **contenedor plantilla** (por defecto el propio contenedor de la instancia principal, que encuentra por su nombre
-  de host): su imagen, variables de entorno, volúmenes (`dotfoundry-keys`, `dotfoundry-files`) y red, pero **no sus
+  de host): su imagen, variables de entorno, volúmenes (`dotfoundry-keys`, `dotfoundry-files`) y una red, pero **no sus
   etiquetas**, para que el proxy público (Traefik en Coolify, Caddy) nunca le envíe el dominio, ni el socket de Docker;
+- **no** recibe los secretos que no necesita (21/12/2026): `DOTFOUNDRY_ADMIN_*`, `POSTGRES_*`, `PGPASSWORD`,
+  `PGPASSFILE`, `PGSERVICEFILE`, los `DotFoundry__Hosting__*` de la instancia principal y los prefijos que se listen en
+  `DotFoundry__Hosting__Docker__WithheldVariables__0…`; su cadena de conexión es la del rol de la plataforma
+  (`<usuario>_app`, ver [seguridad](security.md#aislamiento-de-los-entornos)), nunca la del superusuario configurado;
+- monta las claves de Data Protection **en solo lectura** y no crea claves: solo las escribe la instancia principal;
+- nunca se une a una red desde la que se llega a la API de Docker: toma la primera red de la plantilla cuya subred no
+  contiene la dirección de `DotFoundry__Hosting__Docker__Endpoint`, y no arranca (`DF0634`) si no hay ninguna o si la
+  red configurada es una de ellas. Quien llega a un proxy del socket que permite `POST` sobre contenedores puede arrancar
+  un contenedor privilegiado y adueñarse del servidor, así que `deploy/docker-compose.containers.yml` pone el proxy en
+  una red propia (`docker-api`, interna) a la que solo se une la instancia principal;
 - se llama `dotfoundry-env-{entorno}`, escucha en el puerto 8080 y se le llega por ese nombre en la red compartida;
 - recibe `DotFoundry__Hosting__Environment`, `__Database`, `__ParallelJobs` y, con un nivel,
   `DotFoundry__EnvironmentMaxPoolSize` y los límites de CPU (`NanoCpus`) y memoria;
@@ -99,15 +109,18 @@ como la que el workflow de publicación sube a `ghcr.io/<owner>/dotfoundry:<vers
 | `DotFoundry__Hosting__Docker__Endpoint` | `unix:///var/run/docker.sock` | API de Docker Engine: el socket montado o `http://docker-proxy:2375` |
 | `DotFoundry__Hosting__Docker__Template` | (este contenedor) | Contenedor cuya imagen, variables, volúmenes y red se copian |
 | `DotFoundry__Hosting__Docker__Image` | (la de la plantilla) | Imagen de los contenedores de entorno |
-| `DotFoundry__Hosting__Docker__Network` | (la primera de la plantilla) | Red a la que se unen los contenedores de entorno |
+| `DotFoundry__Hosting__Docker__Network` | (la primera de la plantilla sin la API de Docker) | Red a la que se unen los contenedores de entorno; se rechaza si llega a la API de Docker (`DF0634`) |
+| `DotFoundry__Hosting__Docker__WithheldVariables__0…` | (ninguna) | Prefijos de más variables que los contenedores de entorno no copian (un secreto que solo usa la instancia principal) |
 | `DotFoundry__Hosting__Docker__ContainerPrefix`, `__Port` | `dotfoundry-env-`, `8080` | Nombres y puerto de los contenedores |
 | `DotFoundry__Hosting__Environment`, `__Database`, `__ParallelJobs` | (las pone la instancia principal) | Convierten un proceso en el contenedor de un entorno; nunca se ponen a mano en la instancia principal |
 
 ## Límites actuales
 
 - **Plano de control compartido** (08/12/2026). Un contenedor de entorno sigue conectándose a la base de datos de control
-  (`dotfoundry_control`, `dotfoundry_security`) y comparte el volumen de claves con la instancia principal, así que las
-  cookies, los tokens de la API, los usuarios y los permisos funcionan igual. Aislarlo (una API interna y un principal
+  (`dotfoundry_control`, `dotfoundry_security`) como el rol de la plataforma y lee el volumen de claves de la instancia
+  principal, así que las cookies, los tokens de la API, los usuarios y los permisos funcionan igual. Ese rol aún llega a
+  todas las bases de entorno (es miembro de todos los roles de entorno): el código de las extensiones solo llega a la
+  suya por la conexión del entorno, pero un proceso de contenedor comprometido todavía no queda encerrado en su entorno. Aislarlo (una API interna y un principal
   firmado de vida corta en lugar de la base de datos de control, sus propias claves de Data Protection) es el siguiente
   paso, junto con el trabajo de aislamiento de entornos.
 - Una réplica por contenedor de entorno; a cada una le aplican los [límites de instancia única](security.md#límites-de-una-sola-instancia).

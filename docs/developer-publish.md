@@ -73,21 +73,36 @@ Without a token for the sandbox, `publish` opens the browser at `/account/develo
 prints the address, in case it does not open). After the usual sign-in (local password or the configured
 [OIDC provider](security.md)), a screen asks to let `dotnet dotfoundry publish` upload and install extensions in that
 sandbox. *Allow* sends a one-time code back to the command line, which listens on `http://127.0.0.1` on a free port; the
-command line exchanges it for a **developer token** and saves it in `~/.dotfoundry/tokens.json` (readable only by the
-user), keyed by instance and sandbox. The next publishes use it without asking.
+command line creates an ECDSA P-256 key pair, exchanges the code and the public key for a **developer token** and saves
+the token with the private key in `~/.dotfoundry/tokens.json` (readable only by the user), keyed by instance and
+sandbox. The next publishes use them without asking.
 
 - The screen refuses a user who is not a super administrator (`DF0120`) and an environment that is not a sandbox
   (`DF0520`); it only sends the code to a loopback address.
 - The code is valid for two minutes and once, and only with the PKCE verifier of the command line that asked for it
   (`POST /{organization}/{environment}/_dev/token`). Only the SHA-256 of the token is stored (`developer_token` table
   of the control plane), with its owner, sandbox and expiry.
-- A token lasts 30 days and only opens its sandbox. It stops working when it expires, when its owner is locked or is no
-  longer a platform administrator, when the environment is deleted or stops being a sandbox, or when it is deleted.
-  When the instance refuses the saved token (`DF0521`), `publish` signs in again once.
+- A token lasts 8 hours (`DotFoundry:DeveloperPublish:TokenHours`, 1 to 168) and only opens its sandbox. It stops
+  working when it expires, when its owner is locked or is no longer a platform administrator, when the environment is
+  deleted or stops being a sandbox, or when it is deleted. When the instance refuses the saved token (`DF0521`),
+  `publish` signs in again once.
+- A token only works from the computer it was issued to: every request carries a `DotFoundry-Proof` header
+  (`t=<Unix seconds>;n=<nonce>;s=<signature>`), the ECDSA signature of `METHOD\npath-and-query\nt\nn` with the private
+  key. The instance checks it against the public key stored with the token, accepts it for five minutes around its
+  clock and only once; otherwise it answers 401 with `DF0632`. A token copied from a log or a proxy is useless without
+  the key. A token issued by an older version has no key: the next publish signs in again.
+- Every super administrator with an email gets a message when a token is issued (when the instance email is
+  configured), with who allowed it, for which sandbox and until when.
+- When the instance can start [environment containers](hosting.md), publishing from the command line only works for
+  sandboxes in their own container (`DF0633`): code published from a developer's computer never runs inside the main
+  instance next to every other environment. `DotFoundry:DeveloperPublish:RequireIsolatedSandbox` (`true` or `false`)
+  overrides that default. In container mode the main instance handles the sign-in and the token exchange and forwards
+  the rest to the sandbox's container.
 - **Developer tokens** in the Admin center (`/admin/developer-tokens`, super administrators) lists every token with its
   owner, sandbox, first characters, expiry and last use; deleting one signs that computer out. `publish --sign-out`
   does the same from the command line.
-- `DOTFOUNDRY_DEV_TOKEN` replaces the saved token (a pipeline, for example).
+- `DOTFOUNDRY_DEV_TOKEN` replaces the saved token (a pipeline, for example), together with `DOTFOUNDRY_DEV_KEY`: the
+  private key it was issued to (PKCS#8, base64), as `tokens.json` holds it.
 
 ## F5 in VS Code
 

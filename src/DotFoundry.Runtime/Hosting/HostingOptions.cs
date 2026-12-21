@@ -41,6 +41,12 @@ public sealed class HostingOptions
 
     public DockerHostingOptions Docker { get; set; } = new();
 
+    /// <summary>
+    /// Name and value of the connection string environment containers get instead of the main instance's: set at startup
+    /// to the platform's own role (never a superuser), so a worker does not carry the configured administrator password.
+    /// </summary>
+    public (string Name, string Value)? WorkerConnectionString { get; set; }
+
     /// <summary>Whether this process is the worker of a single environment.</summary>
     public bool IsWorker => !string.IsNullOrWhiteSpace(Environment);
 
@@ -66,8 +72,19 @@ public sealed class DockerHostingOptions
     /// <summary>Image of the environment containers; empty means the image of <see cref="Template"/>.</summary>
     public string? Image { get; set; }
 
-    /// <summary>Network the environment containers join; empty means the first network of <see cref="Template"/>.</summary>
+    /// <summary>
+    /// Network the environment containers join; empty means the first network of <see cref="Template"/> that cannot reach
+    /// <see cref="Endpoint"/>. A network shared with the Docker API is refused (<c>DF0634</c>): a worker there could
+    /// start containers on the host.
+    /// </summary>
     public string? Network { get; set; }
+
+    /// <summary>
+    /// Prefixes of more environment variables the environment containers do not copy, besides the ones they never get
+    /// (<c>DOTFOUNDRY_ADMIN_*</c>, <c>POSTGRES_*</c>, <c>PGPASSWORD</c>, <c>DotFoundry__Hosting__*</c> and the
+    /// connection string, replaced by the platform role's).
+    /// </summary>
+    public List<string> WithheldVariables { get; set; } = [];
 
     /// <summary>Prefix of the container names: <c>dotfoundry-env-{environment}</c>.</summary>
     public string ContainerPrefix { get; set; } = "dotfoundry-env-";

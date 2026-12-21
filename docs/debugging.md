@@ -161,7 +161,9 @@ Each session has a **target**, chosen with the action that opens it:
 `ValueItems` items: only extension types, table rows, compiler-generated types (closures, async state) and collections
 are expanded; other types are written with their `ToString`. Fields marked `[Secret]` and members whose name looks like
 a password, secret or token are written as `***`. With *Record Table Values* off in *Debug Setup*, table rows only show
-their type and key. SQL commands are recorded when the session asks for it, always with parameter values masked.
+their type and key. Rows of a table the session's opener cannot read also only show their type and key, even when the
+target user can read them: debugging someone else never shows more data than the opener could see (a super user sees
+everything). SQL commands are recorded when the session asks for it, always with parameter values masked.
 
 ### Snapshots
 
@@ -175,8 +177,9 @@ their type and key. SQL commands are recorded when the session asks for it, alwa
 ### Who can debug
 
 - Opening a session for one's own next browser tab, own API requests or header requests needs permission to open the
-  *Debug sessions* page; debugging other users' tabs, API clients or jobs also needs *Active sessions*. Otherwise
-  `DF0433`.
+  *Debug sessions* page; debugging other users' tabs, API clients or jobs also needs *Active sessions* and permission
+  to modify *Debug Setup*. Otherwise `DF0433`.
+- A user whose tab starts being recorded gets a notification once, with who is recording and until when.
 - Platform staff who are not members of the organization can only debug its environments after an owner allows it in
   *Debug Setup* (*Allow platform staff for 24 hours*, *Withdraw platform staff*).
 - At most `MaxSessionsPerEnvironment` sessions are open per environment (`DF0438`).

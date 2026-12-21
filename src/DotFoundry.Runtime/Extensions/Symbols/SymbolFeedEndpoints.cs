@@ -79,7 +79,7 @@ public static class SymbolFeedEndpoints
         {
             return Results.Json(new { error = new { code = "Forbidden", message = ex.Message } }, statusCode: StatusCodes.Status403Forbidden);
         }
-        if (!(http.RequestServices.GetService<IPermissions>() ?? AllowAllPermissions.Instance).CanRun(typeof(Platform.SymbolPackageList)))
+        if (!(http.RequestServices.GetService<IPermissions>() ?? DenyAllPermissions.Instance).CanRun(typeof(Platform.SymbolPackageList)))
             return Results.Json(new { error = new { code = SymbolFeedErrors.FeedNotAllowed, message = $"This API client may not use the symbol feed of '{tenant}/{environment}': give it a role that can open the Symbol packages page. ({SymbolFeedErrors.FeedNotAllowed})" } },
                 statusCode: StatusCodes.Status403Forbidden);
         return await handle(http.RequestServices.GetRequiredService<SymbolFeed>());

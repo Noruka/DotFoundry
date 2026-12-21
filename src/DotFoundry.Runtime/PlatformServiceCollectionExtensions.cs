@@ -68,6 +68,7 @@ public static class PlatformServiceCollectionExtensions
                 connectionString = application;
                 builder.Configuration[$"ConnectionStrings:{options.ConnectionStringName}"] = application;
             }
+            hosting.WorkerConnectionString = (options.ConnectionStringName, connectionString);
         }
         catch (NpgsqlException ex)
         {
@@ -129,6 +130,10 @@ public static class PlatformServiceCollectionExtensions
         services.AddScoped<Extensions.Symbols.SymbolFeed>();
         services.AddTableSource<Platform.SymbolPackage, Platform.SymbolPackageSource>();
         // Publishing from the developer's machine to a sandbox with a developer token (dotnet dotfoundry publish).
+        var developerPublish = new Extensions.Development.DeveloperPublishOptions();
+        builder.Configuration.GetSection(Extensions.Development.DeveloperPublishOptions.Section).Bind(developerPublish);
+        services.AddSingleton(developerPublish);
+        services.AddSingleton<Extensions.Development.DeveloperProof>();
         services.AddSingleton<Extensions.Development.DeveloperTokens>();
         services.AddSingleton<IEnvironmentLifecycleEvents, Extensions.Development.DeveloperTokenLifecycle>();
         services.AddTableSource<Platform.PlatformDeveloperToken, Platform.PlatformDeveloperTokenSource>();

@@ -33,7 +33,14 @@ public sealed record DebugSessionPlan(
     bool CaptureSql,
     bool CaptureTableValues,
     TimeSpan Duration,
-    bool Live = false);
+    bool Live = false)
+{
+    /// <summary>
+    /// The tables whose row values the opener may see in the recording: those they can read. Null: all of them. A row of
+    /// any other table is recorded with its keys only, whoever's code reads it.
+    /// </summary>
+    public IReadOnlySet<Type>? ReadableTables { get; init; }
+}
 
 /// <summary>
 /// The debug sessions open in this process and their recordings. <see cref="Extensibility.ExtensionExecution"/> asks
@@ -116,7 +123,10 @@ public sealed class DebugSessions : IDisposable
         }
         // A live session stops at the debugger's breakpoints, so it records every line.
         var capture = new DebugCapture(new DebugCaptureOptions(plan.CaptureTableValues, plan.CaptureSql, plan.Live ? [] : ParsePoints(plan.Points),
-            _options.MaxEvents, _options.MaxSnapshotBytes, _options.ValueDepth, _options.ValueItems, _options.ValueTextLength), _time) { SessionId = row.SystemId };
+            _options.MaxEvents, _options.MaxSnapshotBytes, _options.ValueDepth, _options.ValueItems, _options.ValueTextLength)
+        {
+            ReadableTables = plan.ReadableTables,
+        }, _time) { SessionId = row.SystemId };
         var session = new ActiveDebugSession(row, environment, capture, this);
         if (plan.Live)
             capture.Live = session.Live = new LiveDebugger(session, _options, _logger);
@@ -142,6 +152,8 @@ public sealed class DebugSessions : IDisposable
             switch (session.Claim(origin, user))
             {
                 case ClaimResult.Yes:
+                    if (user.UserId != session.Row.OwnerId && user.UserCode is { Length: > 0 } code && session.MarkTargetNotified())
+                        _ = NotifyTargetAsync(session, code);
                     return session.Start(origin, user);
                 case ClaimResult.ForeignHeader:
                     _logger.LogWarning("A DotFoundry-Debug header for session {Session} came from {User}, who is neither its owner nor its client; ignored. ({Code})",
@@ -150,6 +162,27 @@ public sealed class DebugSessions : IDisposable
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Tells the person whose session, requests or job is recorded by someone else, once per debug session, in their
+    /// notifications: what their code reads ends up in a recording they did not open.
+    /// </summary>
+    private async Task NotifyTargetAsync(ActiveDebugSession session, string userCode)
+    {
+        try
+        {
+            await using var scope = session.Environment.CreateScope(_scopes);
+            var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>();
+            await UnitOfWorkScope.RunAsync(factory, context =>
+                new Notifications.NotificationService(context, scope.ServiceProvider).SendAsync(userCode,
+                    T("{0} is recording your activity in a debug session until {1:t} UTC.", session.Row.OwnerName, session.ExpiresAt.UtcDateTime)),
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Debug session {Session}: the recorded user {User} could not be notified.", session.Id, userCode);
+        }
     }
 
     /// <summary>Closes the session and saves its snapshot; false if it was not open in this process.</summary>
@@ -506,6 +539,11 @@ public sealed class ActiveDebugSession
     public DateTimeOffset ExpiresAt => Row.ExpiresAt;
 
     internal ITimer? Timer { get; set; }
+
+    private int _targetNotified;
+
+    /// <summary>True the first time only: the recorded user is notified once per session.</summary>
+    internal bool MarkTargetNotified() => Interlocked.Exchange(ref _targetNotified, 1) == 0;
 
     /// <summary>The live debugger of a live sandbox session; null for a recording only.</summary>
     public LiveDebugger? Live { get; internal set; }

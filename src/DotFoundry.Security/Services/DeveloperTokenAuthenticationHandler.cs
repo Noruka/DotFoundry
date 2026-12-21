@@ -15,12 +15,13 @@ namespace DotFoundry.Security.Services;
 
 /// <summary>
 /// A developer token (<see cref="SecurityDefaults.DeveloperTokenScheme"/>, <c>Authorization: Bearer dfdev_…</c>): valid
-/// for the sandbox in the address, not expired, and its owner still an unlocked super administrator. The identity is the
+/// for the sandbox in the address, not expired, with a proof signed by the key it was issued to (<see cref="DeveloperProof"/>),
+/// and its owner still an unlocked super administrator. The identity is the
 /// owner's, as their sign-in would build it, plus <see cref="DeveloperTokens.TokenClaim"/>. Without such a header it does nothing.
 /// </summary>
 public sealed class DeveloperTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder,
-    DeveloperTokens tokens, UserManager<AppUser> users, IUserClaimsPrincipalFactory<AppUser> principals)
+    DeveloperTokens tokens, DeveloperProof proofs, UserManager<AppUser> users, IUserClaimsPrincipalFactory<AppUser> principals)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -36,6 +37,13 @@ public sealed class DeveloperTokenAuthenticationHandler(
         {
             Logger.LogWarning("Developer token rejected for {Tenant}/{Environment} from {Address}. ({Code})", tenant, environment, Context.Connection.RemoteIpAddress, DeveloperPublishErrors.TokenRejected);
             return AuthenticateResult.Fail("Unknown or expired developer token, or one for another environment.");
+        }
+        if (!proofs.Verify(Request.Headers[DeveloperProof.HeaderName].ToString(), identity.PublicKey, Request.Method,
+                Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Request), out var reason))
+        {
+            Logger.LogWarning("Developer token {Token} without a valid proof from {Address}: {Reason} ({Code})", identity.TokenId, Context.Connection.RemoteIpAddress, reason,
+                DotFoundry.Runtime.Security.SecurityHardeningErrors.DeveloperProofRejected);
+            return AuthenticateResult.Fail($"{reason} ({DotFoundry.Runtime.Security.SecurityHardeningErrors.DeveloperProofRejected})");
         }
         var user = await users.FindByIdAsync(identity.UserId.ToString());
         if (user is null || await users.IsLockedOutAsync(user) || !await users.IsInRoleAsync(user, SecurityDefaults.AdministratorRole))
@@ -56,7 +64,10 @@ public sealed class DeveloperTokenAuthenticationHandler(
         Response.ContentType = "application/json";
         var result = await HandleAuthenticateOnceSafeAsync();
         var reason = result.Failure?.Message ?? "Send a developer token in the Authorization header.";
-        await Response.WriteAsync(JsonSerializer.Serialize(new { error = new { code = DeveloperPublishErrors.TokenRejected, message = $"{reason} ({DeveloperPublishErrors.TokenRejected})" } }));
+        var proof = reason.EndsWith($"({DotFoundry.Runtime.Security.SecurityHardeningErrors.DeveloperProofRejected})", StringComparison.Ordinal);
+        await Response.WriteAsync(JsonSerializer.Serialize(new { error = proof
+            ? new { code = DotFoundry.Runtime.Security.SecurityHardeningErrors.DeveloperProofRejected, message = reason }
+            : new { code = DeveloperPublishErrors.TokenRejected, message = $"{reason} ({DeveloperPublishErrors.TokenRejected})" } }));
     }
 
     protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)

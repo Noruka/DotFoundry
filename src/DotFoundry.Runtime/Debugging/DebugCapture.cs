@@ -19,7 +19,21 @@ public sealed record DebugCaptureOptions(
     long MaxBytes,
     int Depth,
     int Items,
-    int TextLength);
+    int TextLength)
+{
+    /// <summary>The tables whose row values may be recorded (and their subclasses); null: all. Other rows keep their keys only.</summary>
+    public IReadOnlySet<Type>? ReadableTables { get; init; }
+
+    /// <summary>Whether the values of a row of <paramref name="type"/> are recorded.</summary>
+    public bool RecordsValuesOf(Type type)
+    {
+        if (!CaptureTableValues) return false;
+        if (ReadableTables is null) return true;
+        for (var current = type; current is not null && current != typeof(TableEntity); current = current.BaseType)
+            if (ReadableTables.Contains(current)) return true;
+        return false;
+    }
+}
 
 /// <summary>
 /// The recording of one debug session: lines hit (with their logical stack and variables), exceptions, SQL and the start
@@ -278,7 +292,7 @@ public sealed class DebugValueWriter(DebugCaptureOptions options)
         else if (value is IEnumerable sequence && Expandable(type))
             Children(w, Summary(value), sequence.Cast<object?>().Take(options.Items).Select((item, i) => ($"[{i}]", item)), depth);
         else if (value is TableEntity row)
-            Children(w, Summary(value), Members(row, keysOnly: !options.CaptureTableValues), depth);
+            Children(w, Summary(value), Members(row, keysOnly: !options.RecordsValuesOf(type)), depth);
         else if (Expandable(type))
             Children(w, Summary(value), Members(value, keysOnly: false), depth);
         else

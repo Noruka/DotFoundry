@@ -56,7 +56,7 @@ el proveedor deja de funcionar).
 
 ## Dónde se aplican los permisos
 
-- `TableService` comprueba antes de cada operación (`ListAsync`, `FindAsync`, `CountAsync` → leer; `SaveAsync` → insertar o modificar; `DeleteAsync` → borrar) y lanza `PermissionDeniedException`, que la UI muestra como error de negocio. Sin seguridad registrada (pruebas, herramientas) se permite todo (`AllowAllPermissions`).
+- `TableService` comprueba antes de cada operación (`ListAsync`, `FindAsync`, `CountAsync` → leer; `SaveAsync` → insertar o modificar; `DeleteAsync` → borrar) y lanza `PermissionDeniedException`, que la UI muestra como error de negocio. Sin seguridad registrada (pruebas, herramientas) se permite todo (`AllowAllPermissions`); la API, los webhooks, el feed de símbolos, el servidor MCP y la gestión de paquetes, en cambio, deniegan todo cuando no encuentran permisos (`DenyAllPermissions`), y un servidor con seguridad no arranca si un registro posterior sustituye el usuario actual, los permisos, el autorizador de acciones de página o el acceso al Centro de administración (`DF0630`, `SecurityRegistrationCheck`).
 - `PageHost` no pinta una página que el usuario no puede abrir (`TableService.CanOpen`: ejecutarla y, si su tabla tiene origen, que el origen le dé acceso); Ctrl+K y el inicio solo listan las que sí. `ListView` oculta «New» sin permiso de insertar y deshabilita «Delete» sin permiso de borrar; `CardView` hace lo mismo con «Save» y «Delete».
 - Una persona con sesión actúa con sus roles más el conjunto `LOGIN` (`PermissionCache.ForSignedIn`); `SecurityBootstrap` lo crea y lo reescribe al arrancar.
 - Un cliente M2M actúa solo con los roles que tiene asignados (sin `LOGIN`): su token lleva los claims de rol y `/api/me` dice qué tablas puede leer.
@@ -108,6 +108,7 @@ cookies, y rechaza las direcciones privadas, de *loopback*, link-local y de meta
 resuelve a una (la misma defensa que los webhooks). La comprobación se hace en cada conexión, así que cubre también las
 redirecciones que sigue (como mucho cinco, nunca de HTTPS a HTTP); por eso `new HttpClient()` sigue prohibido: su propio
 manejador se saltaría la comprobación y llegaría a la red interna del servidor, a la base de datos o a otro entorno.
+También ignora `HTTPS_PROXY`/`HTTP_PROXY`: a través de un proxy la conexión iría a la dirección del proxy y la comprobación no vería el destino real (igual para los webhooks y los feeds de paquetes).
 Limita tiempo y tamaño de respuesta y deja cada llamada en el registro (host, ruta, estado, duración). Lo rechazado es `OutboundRequestDeniedException` (`DF0126`). Ajustes en
 `DotFoundry:Outbound` ([despliegue](deployment.md)). Los secretos que use (una clave de API) van en un campo `[Secret]` de su
 tabla de configuración, cifrado con Data Protection.
@@ -386,8 +387,11 @@ El visor de PDF e imágenes (13/11/2026, `Shared/FilePreview`) pide `/{tenant}/{
 sesión y poder leer la tabla del archivo, como la descarga. `FileStorage.DownloadAsync(id, inline)` solo concede la vista en
 línea a PDF e imágenes de mapa de bits (`FilePreviews`): el resto, SVG y HTML incluidos, sale con `Content-Disposition:
 attachment` aunque se pida en línea, para que un archivo subido no ejecute nada en nuestro dominio. Toda descarga lleva
-`X-Content-Type-Options: nosniff`, y la vista en línea, `Content-Security-Policy: frame-ancestors 'self'` (solo la propia
-aplicación la enmarca). El PDF se muestra en un `iframe` hacia esa dirección: es la excepción aprobada a «solo Blueprint»
+`X-Content-Type-Options: nosniff` y `Cross-Origin-Resource-Policy: same-origin`, y la vista en línea,
+`Content-Security-Policy: frame-ancestors 'self'` (solo la propia aplicación la enmarca). Una descarga que no se muestra en
+línea sale como `application/octet-stream`, sea cual sea el tipo que dio quien la subió, con `Content-Security-Policy:
+sandbox; default-src 'none'`: un script o una página subidos nunca los carga una página de la instancia (`<script src>`)
+ni se ejecutan si se abren (lo mismo para los archivos que devuelve una acción). El PDF se muestra en un `iframe` hacia esa dirección: es la excepción aprobada a «solo Blueprint»
 (18/10/2026). Con S3 y enlaces firmados, la redirección lleva `inline` en la cabecera firmada.
 
 ## Páginas incrustadas
@@ -404,6 +408,12 @@ del cliente pero **solo deja leer** (ni insertar, ni modificar, ni borrar, ni `I
 funciona en un iframe de otro sitio aunque el navegador bloquee las de terceros; mientras el circuito sigue abierto la página
 sigue viéndose aunque el enlace caduque.
 
+Un enlace se abre **una vez** (el ticket lleva un id; `EmbedRedemptions` lo recuerda hasta que caduca y registra una
+segunda apertura con `DF0635`), así que uno copiado del historial del navegador o de un registro no abre nada. El ticket
+lleva también el sello de concurrencia del cliente: el enlace solo se abre si el cliente no ha cambiado, y la página
+abierta lo comprueba cada minuto, así que borrar el cliente, regenerar su secreto o cambiar sus roles o entornos cierra
+las páginas incrustadas que abrió.
+
 Cabeceras (`UseDotFoundryEmbedding`): `Content-Security-Policy: frame-ancestors 'self'` más los orígenes de
 `DotFoundry:Embedding:AllowedOrigins`, sin `X-Frame-Options` (lo pone la protección antifalsificación), `Referrer-Policy:
 no-referrer` para que el token no salga en el `Referer` y `Cache-Control: no-store`. La dirección `embed` no escribe las cookies
@@ -415,7 +425,7 @@ Con el modo `Local` (03/12/2026, auditoría S-04) la plataforma se trata como de
 
 - **Contraseñas de al menos 12 caracteres** (`RequiredLength`), sin más reglas de composición.
 - **Cambio en el primer acceso.** Una contraseña que pone un administrador (al crear el usuario o en su ficha) lleva el claim `dotfoundry:must_change_password`: al entrar, la pantalla pide una nueva, distinta de esa, antes de emitir la cookie (`DF0392`). El primer administrador de las variables de entorno no lo lleva.
-- **Límite por dirección IP** (`LoginThrottle`): 20 intentos fallidos en 15 minutos desde la misma dirección la frenan (`DF0390`), además del bloqueo de la cuenta tras diez. La dirección es la del navegador solo si viene de un proxy de confianza (ver «Dirección pública y proxies»).
+- **Límite por dirección IP** (`LoginThrottle`): 20 intentos fallidos en 15 minutos desde la misma dirección la frenan (`DF0390`), además del bloqueo de la cuenta tras diez. Las contraseñas equivocadas no bloquean una cuenta con verificación en dos pasos (con la contraseña sola no se entra en ella), así que quien conoce un correo no puede dejar fuera a su dueño; los códigos equivocados sí. La dirección es la del navegador solo si viene de un proxy de confianza (ver «Dirección pública y proxies»).
 - **Verificación en dos pasos (TOTP).** En *My settings*, grupo *Security*: «Set up two-step verification» enseña el QR (y la clave) para Microsoft Authenticator, Google Authenticator o cualquier aplicación TOTP; «Turn on two-step verification» pide un código para comprobarlo y enseña diez códigos de recuperación (cada uno vale una vez); «New recovery codes» los cambia y «Turn off…» la quita. Con ella activa, la pantalla de inicio de sesión pide el código después de la contraseña (`DF0391`; un código mal cuenta como intento fallido). El emisor del QR es el nombre de la app vigente (`DotFoundry:Branding:AppName` o el puesto en *Branding* del Admin center).
 - **Obligatoria para el personal.** Con *Require Two-Step Verification for Staff* activado en [Ajustes de inicio de sesión](#ajustes-de-inicio-de-sesión), a un administrador o técnico que no la tiene, la pantalla de inicio de sesión le enseña el QR y la clave justo después de la contraseña, y escribe el primer código para activarla; luego vienen los códigos de recuperación y la entrada sigue. Entrar con una llave de acceso ya cuenta como dos factores.
 
@@ -513,7 +523,10 @@ absoluta http(s) impide arrancar (`DF0393`). Sin ella, se usa la de la petición
 
 Las cabeceras `X-Forwarded-*` solo se aceptan de los proxies de `DotFoundry:Proxy:KnownNetworks` (por defecto las redes
 privadas y *loopback*, que cubren a Coolify y Docker): de cualquier otro origen se ignoran, así que nadie falsea su IP para
-saltarse el límite de intentos.
+saltarse el límite de intentos. En producción, mientras la lista es la de por defecto, el registro del servidor avisa al
+arrancar (`DF0636`): cualquier otra cosa en una red privada (otro contenedor, una máquina de la red de la oficina) podría
+hacerse pasar por cualquier dirección. Ponla a la red del propio proxy inverso
+(`DotFoundry__Proxy__KnownNetworks__0=10.0.1.0/24`).
 
 ## Cabeceras de seguridad
 
@@ -531,8 +544,9 @@ se envía sola con un script en línea que la política bloquearía.
 - **Cierre de sesión.** `/connect/logout` solo cierra la sesión si trae el `id_token_hint` de esa sesión (auditoría S-10): un enlace de otro sitio no saca a nadie.
 - **Cambio de entorno y empresa.** `/session/select` exige sesión y solo acepta un entorno del que se es miembro; la dirección de vuelta es siempre de la aplicación (ni `//` ni `/\`) (auditoría S-11).
 - **Filtros en la dirección.** Una lista solo acepta en la query los campos que la página enseña o filtra (columnas, campos de filtro, clave y relaciones): un parámetro con otro campo se ignora, así que la dirección no sirve para filtrar por lo que la página no deja ver (auditoría S-06; `PageRoutes.FiltersFrom`). No hay permisos por empresa ni por fila: las empresas de un entorno son de la misma organización.
-- **Campos secretos.** `[Secret]` en un campo de texto lo guarda cifrado con Data Protection (`dfs1:…`), lo pinta como contraseña, lo deja fuera del registro de cambios, de Excel y de la API (auditoría S-07; ver [data.md](data.md#campos-secretos)).
+- **Campos secretos.** `[Secret]` en un campo de texto lo guarda cifrado con Data Protection (`dfs1:…`), lo pinta como contraseña, lo deja fuera del registro de cambios, de Excel y de la API (auditoría S-07; ver [data.md](data.md#campos-secretos)). El inspector de página también lo muestra enmascarado.
 - **Archivos sin fila.** Un archivo que no está enlazado a ningún registro (lo que sube una acción o el código de una extensión) solo lo descarga quien lo subió o quien lo puede todo (auditoría S-16).
+- **Credenciales rechazadas** (`CredentialThrottle`). Antes de la autenticación, una dirección con más de 50 credenciales rechazadas en 15 minutos (un 401 en cualquier petición que lleve cabecera `Authorization` o `DotFoundry-Debug`, o un `/connect/token` rechazado) recibe 429 con `Retry-After` (`DF0631`): los secretos de los clientes, las contraseñas del feed de símbolos, los tokens de la API y los códigos de inicio de sesión de desarrollo no se pueden adivinar a toda velocidad, y cada secreto equivocado ya no cuesta un hash completo gratis.
 - **Jobs con identidad.** Un job que encola una extensión corre como el usuario que lo encoló (también un cliente M2M) y con sus permisos; si el usuario ya no existe, no corre. Se encola al confirmar la transacción.
 
 ## Extensiones: código de confianza
@@ -541,7 +555,7 @@ Una extensión es código .NET que corre en el proceso con los permisos de la pl
 (03/12/2026: las extensiones las escribe y sube su propio equipo):
 
 - Solo el personal de la plataforma (`Administrator`) sube, valida, instala, actualiza, desinstala o borra paquetes, también desde las galerías (`DF0120`). Quien monta su propia instancia es su personal.
-- `dotnet dotfoundry publish` (19/12/2026) solo llega a sandboxes y actúa como un miembro del personal que lo aprobó en el navegador: un token de desarrollo cifrado con hash y con caducidad por equipo y sandbox, revocable en *Tokens de desarrollo* (`DF0520`, `DF0521`). Ver [Publicar en un sandbox desde el editor](developer-publish.md).
+- `dotnet dotfoundry publish` (19/12/2026) solo llega a sandboxes y actúa como un miembro del personal que lo aprobó en el navegador: un token de desarrollo guardado como hash por equipo y sandbox que dura 8 horas, solo funciona con la clave del equipo al que se emitió (`DF0632`), se anuncia por correo a cada superadministrador y se revoca en *Tokens de desarrollo* (`DF0520`, `DF0521`). Cuando la instancia arranca contenedores de entorno, solo publica en sandboxes con su propio contenedor (`DF0633`). Ver [Publicar en un sandbox desde el editor](developer-publish.md).
 - La validación lee los ensamblados del paquete **sin cargarlos** (`AssemblyInspector`) y solo acepta las API de .NET de una lista blanca: nada de ensamblados internos (`DotFoundry.*` salvo el SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), archivos, procesos, variables de entorno, sockets, carga de ensamblados, emisión de código, reflexión que invoca ni código nativo (`DF0121`), ni llamadas a tipos o miembros que no existen en lo instalado (`DF0122`). Ver [Lista blanca de API de las extensiones](#lista-blanca-de-api-de-las-extensiones). Es una red de seguridad para errores del propio equipo, no una frontera contra código malicioso.
 - El código de una extensión no puede pedir servicios internos de la plataforma al contenedor (`DF0123`).
 - Cada entorno llega a PostgreSQL con su propio rol, y los paquetes nunca corren en el plano de control: ver [Aislamiento de los entornos](#aislamiento-de-los-entornos).
@@ -568,7 +582,7 @@ de la base de datos (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environ
   elimina con ella. Las copias (`create database … template …`) reciben el rol del entorno nuevo.
 - **La plataforma nunca trabaja como superusuario**: un superusuario se salta los roles. Si el usuario configurado lo
   es (el `dotfoundry` del compose es el superusuario de la imagen), al arrancar, antes de que se conecte nada más, el
-  host crea o actualiza su propio rol `<usuario>_app` (`NOSUPERUSER CREATEDB CREATEROLE`, misma contraseña), le da la
+  host crea o actualiza su propio rol `<usuario>_app` (`NOSUPERUSER CREATEDB CREATEROLE`, con una contraseña derivada de la del superusuario con HKDF-SHA256: la misma en cada arranque, no se guarda en ningún sitio y no devuelve la del superusuario), le da la
   base del plano de control y lo que el superusuario tenía en ella y en las bases de entorno que aún eran suyas, lo hace
   miembro (con `ADMIN`) de todos los roles de entorno y a partir de ahí se conecta con él
   (`EnvironmentDatabaseRoles.ApplicationRoleAsync`). Se ejecuta en cada arranque y no necesita pasos a mano

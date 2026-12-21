@@ -2,8 +2,8 @@
 // points at that sandbox, and `dotnet dotfoundry publish` checking, packing, uploading and installing it. The first
 // publish signs in through the browser (the approval screen, Allow), later ones reuse the saved token; the same version
 // again replaces it, and --debug opens a live debug session whose file VS Code attaches with. Production is refused on
-// the approval screen (DF0520), a wrong token is refused (DF0521), and a token deleted on Developer tokens makes the next
-// publish sign in again. The development certificate is trusted for the tool only. Creates and deletes its own sandbox.
+// the approval screen (DF0520), a wrong token is refused (DF0521), the saved token with another computer's key is refused
+// (DF0632), and a token deleted on Developer tokens makes the next publish sign in again. The development certificate is trusted for the tool only. Creates and deletes its own sandbox.
 import { chromium } from 'playwright';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -86,8 +86,9 @@ await step('a sandbox in the default organization', async () => {
   await page.getByRole('combobox', { name: 'Type', exact: true }).click();
   await page.getByRole('option', { name: 'Sandbox' }).click();
   await fillField('Name', sandbox);
-  await page.getByText('Row created.').waitFor();
-  await page.goto(base + '/admin/environments');
+  // The environment is created when leaving the card (a page.goto would reload the page and lose it).
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('heading', { name: 'Environments', level: 1 }).waitFor();
   await waitState(sandbox, 'Active');
 });
 await step('dotnet dotfoundry new writes dotfoundry.json and the VS Code files', async () => {
@@ -139,8 +140,15 @@ await step('production is refused, a wrong token too, and a deleted token signs 
     return 'kill';
   });
   expect(production.asked && production.code !== 0, production.out);
-  const wrong = run(['publish'], { DOTFOUNDRY_DEV_TOKEN: 'dfdev_wrong' });
+  const saved = JSON.parse(readFileSync(join(work, '.dotfoundry', 'tokens.json'), 'utf8'))[`${base}/default/${sandbox}`];
+  expect(saved?.token && saved?.key, 'nothing saved for the sandbox');
+  const wrong = run(['publish'], { DOTFOUNDRY_DEV_TOKEN: 'dfdev_wrong', DOTFOUNDRY_DEV_KEY: saved.key });
   expect(wrong.code === 1 && wrong.out.includes('DF0521'), wrong.out);
+  // The token copied to another computer: signed with a key that is not the one it was issued to.
+  const { generateKeyPairSync } = await import('node:crypto');
+  const otherKey = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+  const copied = run(['publish'], { DOTFOUNDRY_DEV_TOKEN: saved.token, DOTFOUNDRY_DEV_KEY: otherKey });
+  expect(copied.code === 1 && copied.out.includes('DF0632'), copied.out);
   await page.goto(base + '/admin/developer-tokens');
   await page.getByRole('heading', { name: 'Developer tokens', level: 1 }).waitFor();
   const mine = row(sandbox);

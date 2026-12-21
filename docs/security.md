@@ -56,7 +56,7 @@ out if the provider stops working).
 
 ## Where permissions are enforced
 
-- `TableService` checks before each operation (`ListAsync`, `FindAsync`, `CountAsync` → read; `SaveAsync` → insert or modify; `DeleteAsync` → delete) and throws `PermissionDeniedException`, which the UI shows as a business error. Without registered security (tests, tools) everything is allowed (`AllowAllPermissions`).
+- `TableService` checks before each operation (`ListAsync`, `FindAsync`, `CountAsync` → read; `SaveAsync` → insert or modify; `DeleteAsync` → delete) and throws `PermissionDeniedException`, which the UI shows as a business error. Without registered security (tests, tools) everything is allowed (`AllowAllPermissions`); the API, webhooks, the symbol feed, the MCP server and package management instead deny everything when they find no permissions (`DenyAllPermissions`), and a host with security refuses to start if a later registration replaces the current user, the permissions, the page action authorizer or the Admin center access (`DF0630`, `SecurityRegistrationCheck`).
 - `PageHost` does not render a page the user cannot open (`TableService.CanOpen`: execute it and, if its table has a source, the source grants access); Ctrl+K and the home page only list those they can. `ListView` hides "New" without insert permission and disables "Delete" without delete permission; `CardView` does the same with "Save" and "Delete".
 - A signed-in person acts with their roles plus the `LOGIN` set (`PermissionCache.ForSignedIn`); `SecurityBootstrap` creates it and rewrites it at startup.
 - An M2M client acts only with the roles assigned to it (without `LOGIN`): its token carries the role claims and `/api/me` says which tables it can read.
@@ -107,7 +107,7 @@ declared hosts, `[assembly: OutboundHost]` and its `DF0127`, was removed). The c
 without cookies, and it rejects private, *loopback*, link-local and cloud metadata addresses, also if the name resolves to
 one (the same defense as webhooks). The check runs on every connection, so it also covers the redirects it follows (at most
 five, never from HTTPS to HTTP); that is why `new HttpClient()` stays forbidden: its own handler would skip the check and
-reach the server's internal network, the database or another environment. It limits time and response size and logs each
+reach the server's internal network, the database or another environment. It also ignores `HTTPS_PROXY`/`HTTP_PROXY`: through a proxy the connection would go to the proxy's address and the check would not see the real destination (the same for webhooks and package feeds). It limits time and response size and logs each
 call in the log (host, path, status, duration). What is rejected is `OutboundRequestDeniedException` (`DF0126`). Settings in
 `DotFoundry:Outbound` ([deployment](deployment.md)). The secrets it uses (an API key) go in a `[Secret]` field of its
 setup table, encrypted with Data Protection.
@@ -383,8 +383,11 @@ The PDF and image viewer (2026-11-13, `Shared/FilePreview`) requests `/{tenant}/
 a session and permission to read the file's table, like the download. `FileStorage.DownloadAsync(id, inline)` only grants inline
 viewing to PDFs and bitmap images (`FilePreviews`): everything else, SVG and HTML included, goes out with `Content-Disposition:
 attachment` even if inline is requested, so that an uploaded file does not run anything on our domain. Every download carries
-`X-Content-Type-Options: nosniff`, and the inline view, `Content-Security-Policy: frame-ancestors 'self'` (only the application
-itself frames it). The PDF is shown in an `iframe` pointing to that address: it is the approved exception to "Blueprint only"
+`X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy: same-origin`, and the inline view,
+`Content-Security-Policy: frame-ancestors 'self'` (only the application itself frames it). A download that is not shown
+inline goes out as `application/octet-stream`, whatever type the uploader gave, with `Content-Security-Policy: sandbox;
+default-src 'none'`: an uploaded script or page can never be loaded by a page of the instance (`<script src>`) nor run if
+opened (the same for files an action returns). The PDF is shown in an `iframe` pointing to that address: it is the approved exception to "Blueprint only"
 (2026-10-18). With S3 and signed links, the redirect carries `inline` in the signed header.
 
 ## Embedded pages
@@ -401,6 +404,11 @@ roles but **only allows reading** (no insert, modify, delete or `IsSuper`). No c
 works in an iframe on another site even if the browser blocks third-party cookies; while the circuit stays open the page
 remains visible even if the link expires.
 
+A link opens **once** (the ticket carries an id; `EmbedRedemptions` remembers it until it expires and logs a second
+opening with `DF0635`), so one copied from a browser history or a log opens nothing. The ticket also carries the client's
+concurrency stamp: the link opens only if the client is unchanged, and the open page checks it every minute, so
+deleting the client, regenerating its secret or changing its roles or environments closes the embedded pages it opened.
+
 Headers (`UseDotFoundryEmbedding`): `Content-Security-Policy: frame-ancestors 'self'` plus the origins in
 `DotFoundry:Embedding:AllowedOrigins`, without `X-Frame-Options` (antiforgery protection sets it), `Referrer-Policy:
 no-referrer` so that the token does not leak in the `Referer`, and `Cache-Control: no-store`. The `embed` address does not write the
@@ -412,7 +420,7 @@ In `Local` mode (2026-12-03, audit S-04) the platform is treated as production e
 
 - **Passwords of at least 12 characters** (`RequiredLength`), with no further composition rules.
 - **Change on first access.** A password set by an administrator (when creating the user or on their card) carries the `dotfoundry:must_change_password` claim: on sign-in, the screen asks for a new one, different from that one, before issuing the cookie (`DF0392`). The first administrator from the environment variables does not carry it.
-- **Limit per IP address** (`LoginThrottle`): 20 failed attempts in 15 minutes from the same address throttle it (`DF0390`), in addition to the account lock after ten. The address is the browser's only if it comes from a trusted proxy (see "Public address and proxies").
+- **Limit per IP address** (`LoginThrottle`): 20 failed attempts in 15 minutes from the same address throttle it (`DF0390`), in addition to the account lock after ten. Wrong passwords do not lock an account with two-step verification (a password alone does not sign in to it), so whoever knows an email cannot keep its owner out; wrong codes still do. The address is the browser's only if it comes from a trusted proxy (see "Public address and proxies").
 - **Two-step verification (TOTP).** In *My settings*, *Security* group: "Set up two-step verification" shows the QR code (and the key) for Microsoft Authenticator, Google Authenticator or any TOTP app; "Turn on two-step verification" asks for a code to check it and shows ten recovery codes (each one valid once); "New recovery codes" replaces them and "Turn off…" removes it. When it is on, the sign-in screen asks for the code after the password (`DF0391`; a wrong code counts as a failed attempt). The QR issuer is the app name in effect (`DotFoundry:Branding:AppName` or the one set in the Admin center *Branding*).
 - **Required for staff.** With *Require Two-Step Verification for Staff* on in [Sign-in settings](#sign-in-settings), an administrator or technician without it is shown the QR code and the key on the sign-in screen right after the password, and enters the first code to turn it on; the recovery codes follow and then the sign-in goes on. A passkey sign-in already counts as two factors.
 
@@ -507,7 +515,9 @@ an absolute http(s) one prevents startup (`DF0393`). Without it, the request's a
 
 `X-Forwarded-*` headers are only accepted from the proxies in `DotFoundry:Proxy:KnownNetworks` (by default the private
 and *loopback* networks, which cover Coolify and Docker): from any other origin they are ignored, so nobody can spoof their IP to
-get around the attempt limit.
+get around the attempt limit. In production, while the list is the default, the server log warns at startup (`DF0636`):
+anything else on a private network (another container, a machine of the office network) could pose as any address. Set
+it to the reverse proxy's own network (`DotFoundry__Proxy__KnownNetworks__0=10.0.1.0/24`).
 
 ## Security headers
 
@@ -525,8 +535,9 @@ submits itself with an inline script the policy would block.
 - **Sign-out.** `/connect/logout` only ends the session if it carries that session's `id_token_hint` (audit S-10): a link from another site signs nobody out.
 - **Environment and company switch.** `/session/select` requires a session and only accepts an environment the user is a member of; the return address is always within the application (neither `//` nor `/\`) (audit S-11).
 - **Filters in the address.** A list only accepts in the query the fields the page shows or filters (columns, filter fields, key and relations): a parameter with another field is ignored, so the address cannot be used to filter by what the page does not let you see (audit S-06; `PageRoutes.FiltersFrom`). There are no per-company or per-row permissions: the companies of an environment belong to the same organization.
-- **Secret fields.** `[Secret]` on a text field stores it encrypted with Data Protection (`dfs1:…`), renders it as a password, and keeps it out of the change log, Excel and the API (audit S-07; see [data.md](data.md#secret-fields)).
+- **Secret fields.** `[Secret]` on a text field stores it encrypted with Data Protection (`dfs1:…`), renders it as a password, and keeps it out of the change log, Excel and the API (audit S-07; see [data.md](data.md#secret-fields)). The page inspector shows it masked too.
 - **Files without a row.** A file that is not linked to any record (what an action or an extension's code uploads) can only be downloaded by whoever uploaded it or by someone who can do everything (audit S-16).
+- **Rejected credentials** (`CredentialThrottle`). Before authentication runs, an address with more than 50 rejected credentials in 15 minutes (a 401 on any request that carries an `Authorization` or `DotFoundry-Debug` header, or a refused `/connect/token`) gets 429 with `Retry-After` (`DF0631`): client secrets, symbol feed passwords, API tokens and developer sign-in codes cannot be guessed at full speed, and each wrong secret no longer costs a full hash for free.
 - **Jobs with identity.** A job that an extension enqueues runs as the user who enqueued it (also an M2M client) and with their permissions; if the user no longer exists, it does not run. It is enqueued when the transaction commits.
 
 ## Extensions: trusted code
@@ -535,7 +546,7 @@ An extension is .NET code that runs in-process with the platform's permissions; 
 (2026-12-03: extensions are written and uploaded by the team's own staff):
 
 - Only platform staff (`Administrator`) upload, validate, install, update, uninstall or delete packages, also from galleries (`DF0120`). Whoever runs a self-hosted instance is its staff.
-- `dotnet dotfoundry publish` (2026-12-19) only reaches sandboxes and acts as a staff member who approved it in the browser: a hashed, expiring developer token per computer and sandbox, revocable on *Developer tokens* (`DF0520`, `DF0521`). See [Publishing to a sandbox from the editor](developer-publish.md).
+- `dotnet dotfoundry publish` (2026-12-19) only reaches sandboxes and acts as a staff member who approved it in the browser: a hashed developer token per computer and sandbox that lasts 8 hours, only works with the key of the computer it was issued to (`DF0632`), is announced by email to every super administrator and is revocable on *Developer tokens* (`DF0520`, `DF0521`). When the instance starts environment containers, it only publishes to sandboxes in their own container (`DF0633`). See [Publishing to a sandbox from the editor](developer-publish.md).
 - Validation reads the package assemblies **without loading them** (`AssemblyInspector`) and only accepts the .NET APIs of an allow-list: no internal assemblies (`DotFoundry.*` except the SDK, EF Core, Npgsql, ASP.NET Core, Hangfire, OpenIddict), files, processes, environment variables, sockets, assembly loading, code emission, reflection that invokes or native code (`DF0121`), and no calls to types or members that do not exist in what is installed (`DF0122`). See [Extension API allow-list](#extension-api-allow-list). It is a safety net for the team's own mistakes, not a boundary against malicious code.
 - Extension code cannot ask the container for internal platform services (`DF0123`).
 - Each environment reaches PostgreSQL with its own role, and packages never run in the control plane: see [Environment isolation](#environment-isolation).
@@ -563,7 +574,7 @@ database (`EnvironmentDatabaseRoles`, `src/DotFoundry.Runtime/Environments/`):
   is dropped with it. Copies (`create database … template …`) get the role of the new environment.
 - **The platform never works as a superuser**: a superuser ignores the roles. If the configured user is one (the
   compose's `dotfoundry` is the image's superuser), on startup, before anything else connects, the host creates or
-  updates its own role `<user>_app` (`NOSUPERUSER CREATEDB CREATEROLE`, same password), gives it the control plane
+  updates its own role `<user>_app` (`NOSUPERUSER CREATEDB CREATEROLE`, with a password derived from the superuser's with HKDF-SHA256: the same on every start, stored nowhere, and it does not give the superuser's back), gives it the control plane
   database and what the superuser owned in it and in the environment databases it still owned, makes it a member (with
   `ADMIN`) of every environment role and connects with it from then on (`EnvironmentDatabaseRoles.ApplicationRoleAsync`).
   It runs on every start and needs no step by hand ([deployment](deployment.md#database-user)). If it cannot, the host

@@ -179,7 +179,8 @@ Each development takes the next free range of ten:
 | `DF0600`–`DF0609` | Protected execution (2026-12-20): protected work, isolated subscribers and actions without commits; see below |
 | `DF0610`–`DF0619` | Telemetry (2026-12-20): the publisher endpoint, the extension's own events and the staff's consent; see below; `DF0614`–`DF0619` free |
 | `DF0620`–`DF0629` | MCP server (2026-12-20): tool calls of the environment's MCP server; see below; `DF0624`–`DF0629` free |
-| `DF0630`– | Free: the next development that needs codes |
+| `DF0630`–`DF0639` | Security hardening (2026-12-21): replaced security services, credential throttling, developer token proofs, isolated sandboxes, worker networks, embedded links and trusted proxies; see below; `DF0637`–`DF0639` free |
+| `DF0640`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -690,6 +691,21 @@ tool's result (`isError: true`), so that the agent reads them and corrects the c
 | `DF0621` | `InvalidArguments` | An argument that the tool does not take, a missing `id` or `record`, an `id` that is not a uuid, or an argument of the wrong type (a negative `top`, an object that is not one) |
 | `DF0622` | `CompanyRequired` | The environment has several companies (or none) and the call has no `company` |
 | `DF0623` | `UnknownCompany` | `company` is neither the name, the display name nor the id of a company of the environment; the message lists them |
+
+## Security hardening (`DF0630`–`DF0639`)
+
+Runtime codes in `SecurityHardeningErrors` (`src/DotFoundry.Runtime/Security`). See [Security](security.md),
+[Publishing to a sandbox from the editor](developer-publish.md) and [Container per environment](hosting.md).
+
+| Code | Constant | When it fires |
+| --- | --- | --- |
+| `DF0630` | `SecurityReplaced` | At startup: a registration after `AddDotFoundrySecurity` replaced the current user, the permissions, the page action authorizer or the Admin center access with something else; the host does not start |
+| `DF0631` | `CredentialAttemptsExceeded` | More than 50 rejected credentials (a 401 on any request with credentials, or a refused `/connect/token`) from one address in 15 minutes: 429 with `Retry-After` until the window passes |
+| `DF0632` | `DeveloperProofRejected` | A request with a developer token has no valid `DotFoundry-Proof`: missing, too old or from the future, already used, or not signed by the key the token was issued to; 401 |
+| `DF0633` | `SandboxNotIsolated` | Publishing from the command line to a sandbox that runs inside the main instance while isolated sandboxes are required (the default when the instance starts environment containers); 403 |
+| `DF0634` | `WorkerNetworkUnsafe` | An environment container would join a network that reaches the Docker API (the configured one, or every network of the main instance); it is not started |
+| `DF0635` | `EmbedLinkUsed` | In the server log: an embedded page link was opened again; the second opening shows nothing |
+| `DF0636` | `DefaultProxyNetworks` | In the server log at startup in production: forwarded headers are trusted from every private network because `DotFoundry:Proxy:KnownNetworks` is not set |
 
 ## Adding a code
 

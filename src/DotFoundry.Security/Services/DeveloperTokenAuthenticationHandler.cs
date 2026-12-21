@@ -64,7 +64,10 @@ public sealed class DeveloperTokenAuthenticationHandler(
         Response.ContentType = "application/json";
         var result = await HandleAuthenticateOnceSafeAsync();
         var reason = result.Failure?.Message ?? "Send a developer token in the Authorization header.";
-        await Response.WriteAsync(JsonSerializer.Serialize(new { error = new { code = DeveloperPublishErrors.TokenRejected, message = $"{reason} ({DeveloperPublishErrors.TokenRejected})" } }));
+        var proof = reason.EndsWith($"({DotFoundry.Runtime.Security.SecurityHardeningErrors.DeveloperProofRejected})", StringComparison.Ordinal);
+        await Response.WriteAsync(JsonSerializer.Serialize(new { error = proof
+            ? new { code = DotFoundry.Runtime.Security.SecurityHardeningErrors.DeveloperProofRejected, message = reason }
+            : new { code = DeveloperPublishErrors.TokenRejected, message = $"{reason} ({DeveloperPublishErrors.TokenRejected})" } }));
     }
 
     protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)

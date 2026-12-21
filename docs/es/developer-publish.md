@@ -74,22 +74,37 @@ Sin token para el sandbox, `publish` abre el navegador en `/account/developer-au
 dirección, por si no se abre). Tras el inicio de sesión habitual (contraseña local o el
 [proveedor OIDC](security.md) configurado), una pantalla pide permitir que `dotnet dotfoundry publish` suba e instale
 extensiones en ese sandbox. *Permitir* devuelve un código de un solo uso a la línea de comandos, que escucha en
-`http://127.0.0.1` en un puerto libre; la línea de comandos lo cambia por un **token de desarrollo** y lo guarda en
-`~/.dotfoundry/tokens.json` (solo lo lee el usuario), por instancia y sandbox. Las siguientes publicaciones lo usan sin
-preguntar.
+`http://127.0.0.1` en un puerto libre; la línea de comandos crea un par de claves ECDSA P-256, cambia el código y la
+clave pública por un **token de desarrollo** y guarda el token con la clave privada en `~/.dotfoundry/tokens.json`
+(solo lo lee el usuario), por instancia y sandbox. Las siguientes publicaciones los usan sin preguntar.
 
 - La pantalla rechaza a un usuario que no es superadministrador (`DF0120`) y un entorno que no es un sandbox
   (`DF0520`); solo envía el código a una dirección local (loopback).
 - El código vale durante dos minutos y una sola vez, y solo con el verificador PKCE de la línea de comandos que lo pidió
   (`POST /{organización}/{entorno}/_dev/token`). Del token solo se guarda su SHA-256 (tabla `developer_token` del plano
   de control), con su propietario, sandbox y caducidad.
-- Un token dura 30 días y solo abre su sandbox. Deja de funcionar cuando caduca, cuando su propietario se bloquea o deja
-  de ser administrador de la plataforma, cuando el entorno se borra o deja de ser un sandbox, o cuando se borra. Cuando
-  la instancia rechaza el token guardado (`DF0521`), `publish` vuelve a iniciar sesión una vez.
+- Un token dura 8 horas (`DotFoundry:DeveloperPublish:TokenHours`, de 1 a 168) y solo abre su sandbox. Deja de
+  funcionar cuando caduca, cuando su propietario se bloquea o deja de ser administrador de la plataforma, cuando el
+  entorno se borra o deja de ser un sandbox, o cuando se borra. Cuando la instancia rechaza el token guardado
+  (`DF0521`), `publish` vuelve a iniciar sesión una vez.
+- Un token solo funciona desde el equipo al que se emitió: cada petición lleva una cabecera `DotFoundry-Proof`
+  (`t=<segundos Unix>;n=<nonce>;s=<firma>`), la firma ECDSA de `MÉTODO\nruta-y-consulta\nt\nn` con la clave privada.
+  La instancia la comprueba con la clave pública guardada con el token, la acepta durante cinco minutos alrededor de su
+  reloj y una sola vez; si no, responde 401 con `DF0632`. Un token copiado de un registro o de un proxy no sirve sin la
+  clave. Un token emitido por una versión anterior no tiene clave: la siguiente publicación vuelve a iniciar sesión.
+- Cada superadministrador con correo recibe un mensaje cuando se emite un token (si el correo de la instancia está
+  configurado), con quién lo permitió, para qué sandbox y hasta cuándo.
+- Cuando la instancia puede arrancar [contenedores de entorno](hosting.md), publicar desde la línea de comandos solo
+  funciona en sandboxes con su propio contenedor (`DF0633`): el código publicado desde el equipo de un desarrollador
+  nunca se ejecuta dentro de la instancia principal junto a todos los demás entornos.
+  `DotFoundry:DeveloperPublish:RequireIsolatedSandbox` (`true` o `false`) cambia ese valor por defecto. En modo
+  contenedor la instancia principal atiende el inicio de sesión y el canje del token y reenvía el resto al contenedor
+  del sandbox.
 - **Tokens de desarrollo** en el Centro de administración (`/admin/developer-tokens`, superadministradores) lista todos
   los tokens con su propietario, sandbox, primeros caracteres, caducidad y último uso; borrar uno cierra la sesión de
   ese equipo. `publish --sign-out` hace lo mismo desde la línea de comandos.
-- `DOTFOUNDRY_DEV_TOKEN` sustituye al token guardado (en un pipeline, por ejemplo).
+- `DOTFOUNDRY_DEV_TOKEN` sustituye al token guardado (en un pipeline, por ejemplo), junto con `DOTFOUNDRY_DEV_KEY`: la
+  clave privada a la que se emitió (PKCS#8, base64), tal como la guarda `tokens.json`.
 
 ## F5 en VS Code
 

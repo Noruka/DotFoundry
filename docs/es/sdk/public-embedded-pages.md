@@ -75,7 +75,9 @@ links.Create<AccountHierarchy>(new Dictionary<string, string> { ["No"] = "NW-100
   registro) o un diagrama, y nunca sobre una tabla de configuración (`DF0326`).
 - El enlace es `https://…/{tenant}/{entorno}/embed/{página}?t=…`. El token va cifrado y firmado con Data Protection (las claves
   de `DOTFOUNDRY_KEYS_PATH`) y lleva el entorno, la empresa, la página, el registro o los filtros, el cliente que lo pidió y sus
-  roles. Dura 10 minutos si no se dice otra cosa, como mucho una hora. Al abrirlo se canjea y se quita de la dirección.
+  roles. Dura 10 minutos si no se dice otra cosa, como mucho una hora. Al abrirlo se canjea y se quita de la dirección,
+  y se abre **una vez**: pide un enlace nuevo cada vez que se muestre la página. Borrar el cliente o cambiar su secreto,
+  sus roles o sus entornos cierra en un minuto las páginas que abrió.
 - Solo lo pide un cliente de la API: la página incrustada ve lo que dejan leer los roles
   de ese cliente y es de **solo lectura** aunque esos roles den más (sin acciones, sin abrir filas, sin mover nodos).
 - La ficha incrustada pinta sus grupos y sus subpáginas; no lleva FactBoxes, adjuntos ni el visor, porque la descarga de

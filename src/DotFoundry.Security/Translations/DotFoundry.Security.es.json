@@ -271,5 +271,8 @@
   "Has profiles": "Tiene perfiles",
   "The role center you land on in this environment. Empty: the default profile.": "El área de trabajo con la que entras en este entorno. Vacío: el perfil por defecto.",
   "{0} passkeys removed.": "{0} llaves de acceso quitadas.",
-  "Hidden notifications": "Notificaciones ocultas"
+  "Hidden notifications": "Notificaciones ocultas",
+  "Developer token issued": "Token de desarrollo emitido",
+  "A developer token was issued on {{InstanceName}}": "Se ha emitido un token de desarrollo en {{InstanceName}}",
+  "Hello {{UserName}},\n\n**{{OwnerName}}** allowed `dotnet dotfoundry publish` to install extensions in the sandbox **{{Environment}}** on {{IssuedAt}}. The token lasts until {{ExpiresAt}} and only works from the computer that asked for it.\n\nIf nobody expected it, revoke it on the *Developer tokens* page of the Admin center and change that person's password.": "Hola, {{UserName}}:\n\n**{{OwnerName}}** ha permitido que `dotnet dotfoundry publish` instale extensiones en el sandbox **{{Environment}}** el {{IssuedAt}}. El token dura hasta el {{ExpiresAt}} y solo funciona desde el equipo que lo pidió.\n\nSi nadie lo esperaba, revócalo en la página *Tokens de desarrollo* del Centro de administración y cambia la contraseña de esa persona."
 }

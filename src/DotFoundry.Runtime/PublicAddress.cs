@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace DotFoundry.Runtime;
 
@@ -15,7 +16,9 @@ namespace DotFoundry.Runtime;
 /// that address regardless of the <c>Host</c> header, so the token issuer, API links and sign-in redirects cannot be
 /// spoofed. When unset (development), the request's own address is used.</item>
 /// <item><c>DotFoundry:Proxy:KnownNetworks</c> (CIDR list): who <c>X-Forwarded-For/Proto</c> are accepted from. By
-/// default the machine itself and private networks (the Docker or Coolify proxy), never the internet.</item>
+/// default the machine itself and private networks (the Docker or Coolify proxy), never the internet; in production the
+/// server log warns (<c>DF0636</c>) until it names the proxy's own network, because anything else on a private network
+/// could otherwise pose as any client address.</item>
 /// </list>
 /// </summary>
 public static class PublicAddress
@@ -40,8 +43,9 @@ public static class PublicAddress
     public static IHostApplicationBuilder AddDotFoundryPublicAddress(this IHostApplicationBuilder builder)
     {
         var publicUrl = From(builder.Configuration);
-        builder.Services.AddSingleton(new PublicAddressOptions(publicUrl));
-        var networks = builder.Configuration.GetSection("DotFoundry:Proxy:KnownNetworks").Get<string[]>() is { Length: > 0 } configured ? configured : DefaultProxyNetworks;
+        var configured = builder.Configuration.GetSection("DotFoundry:Proxy:KnownNetworks").Get<string[]>() is { Length: > 0 } list ? list : null;
+        builder.Services.AddSingleton(new PublicAddressOptions(publicUrl) { DefaultProxyNetworks = configured is null });
+        var networks = configured ?? DefaultProxyNetworks;
         // Runs after ASPNETCORE_FORWARDEDHEADERS_ENABLED, which clears the lists and trusts anyone.
         builder.Services.PostConfigure<ForwardedHeadersOptions>(options =>
         {
@@ -61,6 +65,10 @@ public static class PublicAddress
     public static IApplicationBuilder UseDotFoundryPublicAddress(this IApplicationBuilder app)
     {
         var options = app.ApplicationServices.GetService<PublicAddressOptions>();
+        if (options is { DefaultProxyNetworks: true } && app.ApplicationServices.GetService<IHostEnvironment>()?.IsProduction() == true)
+            app.ApplicationServices.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()?.CreateLogger(typeof(PublicAddress).FullName!)
+                .LogWarning("Forwarded headers are accepted from every private network. Set DotFoundry:Proxy:KnownNetworks to the network of the reverse proxy. ({Code})",
+                    Security.SecurityHardeningErrors.DefaultProxyNetworks);
         if (options?.Url is not { } url)
             return app;
         var host = new HostString(url.IsDefaultPort ? url.Host : $"{url.Host}:{url.Port}");
@@ -80,4 +88,8 @@ public static class PublicAddress
 }
 
 /// <summary>The public address (<see cref="PublicAddress"/>); null when not configured.</summary>
-public sealed record PublicAddressOptions(Uri? Url);
+public sealed record PublicAddressOptions(Uri? Url)
+{
+    /// <summary>Whether forwarded headers are trusted from every private network because no proxy network is configured.</summary>
+    public bool DefaultProxyNetworks { get; init; }
+}

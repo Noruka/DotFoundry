@@ -1006,7 +1006,7 @@
   "Debug this session": "Depurar esta sesión",
   "Debug this user's next session": "Depurar la próxima sesión de este usuario",
   "Debugging is turned off on this instance. ({0})": "La depuración está desactivada en esta instancia. ({0})",
-  "Debugging other users' sessions, API clients or jobs needs permission to open Active sessions. ({0})": "Depurar sesiones de otros usuarios, clientes de API o trabajos requiere permiso para abrir Sesiones activas. ({0})",
+  "Debugging other users' sessions, API clients or jobs needs permission to open Active sessions and to modify Debug Setup. ({0})": "Depurar sesiones de otros usuarios, clientes de API o trabajos requiere permiso para abrir Sesiones activas y para modificar la Configuración de depuración. ({0})",
   "Download snapshot": "Descargar instantánea",
   "Executions": "Ejecuciones",
   "Executions to Record": "Ejecuciones a grabar",
@@ -1245,5 +1245,8 @@
   "Attributes": "Atributos",
   "Telemetry": "Telemetría",
   "Allows sending this extension's telemetry to this endpoint, from every environment. Every process applies a change within half a minute.": "Permite enviar la telemetría de esta extensión a este endpoint, desde todos los entornos. Cada proceso aplica un cambio en menos de medio minuto.",
-  "The publisher receives the extension's own events and the platform's signals about it, with the user, the company and the environment only as hashes and without error messages. The instance's own endpoint always receives everything.": "El publicador recibe los eventos de la propia extensión y las señales de la plataforma sobre ella, con el usuario, la empresa y el entorno solo como hashes y sin mensajes de error. El endpoint de la propia instancia lo recibe todo siempre."
+  "The publisher receives the extension's own events and the platform's signals about it, with the user, the company and the environment only as hashes and without error messages. The instance's own endpoint always receives everything.": "El publicador recibe los eventos de la propia extensión y las señales de la plataforma sobre ella, con el usuario, la empresa y el entorno solo como hashes y sin mensajes de error. El endpoint de la propia instancia lo recibe todo siempre.",
+  "Security is not configured on this host: nothing can be read or changed.": "La seguridad no está configurada en este servidor: no se puede leer ni cambiar nada.",
+  "{0} is recording your activity in a debug session until {1:t} UTC.": "{0} está grabando tu actividad en una sesión de depuración hasta las {1:t} UTC.",
+  "{0} runs inside the main instance: on this instance extensions are only published from the command line to sandboxes in their own container. Move it to a container in the Admin center. ({1})": "{0} se ejecuta dentro de la instancia principal: en esta instancia las extensiones solo se publican desde la línea de comandos en sandboxes con su propio contenedor. Muévelo a un contenedor en el Centro de administración. ({1})"
 }

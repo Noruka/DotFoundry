@@ -54,8 +54,8 @@
     <!-- S3-compatible file storage: AWS S3, MinIO, Cloudflare R2, Backblaze B2... -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.100.1" />
     <!-- OData v4: EDM model, $metadata and parsing of $filter/$orderby/$select/$expand for API pages -->
-    <PackageVersion Include="Microsoft.OData.Core" Version="8.5.0" />
-    <PackageVersion Include="Microsoft.OData.Edm" Version="8.5.0" />
+    <PackageVersion Include="Microsoft.OData.Core" Version="8.5.2" />
+    <PackageVersion Include="Microsoft.OData.Edm" Version="8.5.2" />
     <!-- MCP server of each environment: the official Model Context Protocol SDK (Apache-2.0). -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <!-- Reports, with no paid libraries: ClosedXML (MIT) for Excel, PDFsharp-MigraDoc (MIT) for PDF.

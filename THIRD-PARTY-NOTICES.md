@@ -40,6 +40,7 @@ PDFsharp-MigraDoc stays on 6.2.x: from 6.5 it is AGPL-3.0).
 | PDFsharp-MigraDoc 6.2.4 | PDF | MIT |
 | OpenTelemetry.* | Traces and metrics | Apache-2.0 |
 | Aspire.Hosting.PostgreSQL | Local development startup (AppHost) | MIT |
+| YamlDotNet | Fixed version of an Aspire dependency (AppHost) | MIT |
 | Microsoft.CodeAnalysis.* | SDK analyzer | MIT |
 | xunit.v3.*, Microsoft.NET.Test.Sdk, PdfPig | Test kit and repository tests | Apache-2.0 / MIT |
 | FsCheck (and FSharp.Core) | Property-based repository tests | BSD-3-Clause / MIT |

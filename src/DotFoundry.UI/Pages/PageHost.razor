@@ -58,7 +58,7 @@ else if (_page.Kind == PageKind.FactBox)
 else if (_notFound)
 {
     <BbEmpty Title="@T("Row not found")" Description="@T("It may have been deleted, or the address is wrong.")">
-        <BbButton Variant="ButtonVariant.Outline" Href="@(PageRoutes.ListFor(Models.Current, _page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home)">@T("Back to list")</BbButton>
+        <BbButton Variant="ButtonVariant.Outline" Href="@(PageNav.ListOf(_page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home)">@T("Back to list")</BbButton>
     </BbEmpty>
 }
 else if (_record is null)
@@ -176,7 +176,7 @@ else
         {
             if (_page.Table.BusinessKey.Any())
             {
-                PageNav.Replace(PageRoutes.For(model, _page, record.Entity));
+                PageNav.Replace(PageNav.AddressOf(_page, record.Entity));
                 return _record;
             }
             return systemId.ToString();

@@ -43,7 +43,7 @@ public sealed class TableSources(IServiceProvider services, IDbContextFactory<Pl
             }
             finally
             {
-                execution.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                SyncOverAsync.Run(() => execution.DisposeAsync().AsTask());
             }
         }
         return _known[table.ClrType] = info;

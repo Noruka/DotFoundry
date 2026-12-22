@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using DotFoundry.Data;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
@@ -268,7 +269,7 @@ public sealed class DatabaseBlobStore(Func<string, string> connectionStringFor) 
             set => _position = value < 0 ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
         }
 
-        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+        public override int Read(byte[] buffer, int offset, int count) => SyncOverAsync.Run(() => ReadAsync(buffer.AsMemory(offset, count)).AsTask());
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();

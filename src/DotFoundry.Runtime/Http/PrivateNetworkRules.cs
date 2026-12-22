@@ -233,7 +233,7 @@ public sealed class PrivateNetworkRules(EnvironmentRegistry registry, IServiceSc
         IReadOnlyList<PrivateNetworkRule> rules;
         try
         {
-            rules = ListAsync().GetAwaiter().GetResult();
+            rules = SyncOverAsync.Run(() => ListAsync());
         }
         catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException)
         {

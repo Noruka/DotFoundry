@@ -37,7 +37,7 @@ public sealed class FileStorageSettingsService(EnvironmentRegistry registry, ISe
             EffectiveFileStorage settings;
             try
             {
-                settings = Effective(LoadAsync(CancellationToken.None).GetAwaiter().GetResult());
+                settings = Effective(SyncOverAsync.Run(() => LoadAsync(CancellationToken.None)));
             }
             catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException)
             {

@@ -68,6 +68,9 @@ button returns to the previous page and a link can be shared or reloaded. A list
 hyphens (`/customers`, `/customers-scroll`, `/sales-invoices`); the card of a row is the list plus the record's
 key (`/customers/C0001`; a composite key, one segment per field; without a key of its own, the `SystemId`); a new row,
 `/customers/new`. A card that is not the declared card of any list uses its own caption (`/customer-tabs/C0001`).
+When several lists declare the same card, a record stays under the list it was opened from (`/my-opportunities/OPP-00001`),
+and so do its breadcrumb and *Back*; opened from anywhere else, it goes under the list that shows every row before one that opens
+filtered (`IOnOpenPage` or a fixed table view).
 If two extensions declare pages with the same caption, both are told apart with the name of their extension in front
 (`/acme-customers/customers`). The filters a list is opened with (a Role Center cue) go in the query string with the
 filter syntax (`/customers?Blocked=Yes&CreditLimit=..5000`), and the new card opened from a part

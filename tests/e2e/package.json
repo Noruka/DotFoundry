@@ -6,6 +6,7 @@
     "smoke": "node smoke.mjs",
     "file-storage": "node file-storage.mjs",
     "scroll": "node scroll.mjs",
+    "progress-shortcuts": "node progress-shortcuts.mjs",
     "install-samples": "node install-samples.mjs",
     "extensions": "node extensions.mjs",
     "theme": "node theme.mjs",

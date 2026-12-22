@@ -251,6 +251,24 @@ public class FileStoreProvidersTests(PostgresFixture pg) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task Settings_read_synchronously_do_not_hang_a_circuit_thread()
+    {
+        pg.SkipIfUnavailable();
+        await using var provider = PlatformServices.Build(pg, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var registry = await PlatformServices.StartAsync(provider);
+        var settings = ActivatorUtilities.CreateInstance<FileStorageSettingsService>(provider);
+        var rules = provider.GetRequiredService<PrivateNetworkRules>();
+        rules.Invalidate();
+        // Both are cached; what matters is the first read, on a thread that runs continuations one at a time.
+        await SingleThreadSynchronizationContext.RunAsync(async () =>
+        {
+            await Task.Yield();
+            Assert.Equal(FileStoreCodes.Database, settings.Current.Store);
+            Assert.False(rules.PolicyFor(registry.Default.Name).Allows("x", [IPAddress.Parse("10.77.0.7")]));
+        }, TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public async Task Private_network_entries_apply_to_the_whole_platform_or_to_one_environment()
     {
         pg.SkipIfUnavailable();

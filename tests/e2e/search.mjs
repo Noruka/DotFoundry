@@ -10,6 +10,7 @@
 import { chromium } from 'playwright';
 import { psql } from './db.mjs';
 import { signIn } from './signin.mjs';
+import { openRow } from './rows.mjs';
 const base = process.env.BASE ?? 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
@@ -70,7 +71,7 @@ await step('the search box filters the list as you type, with count and Filtered
 });
 
 await step('the search is kept when coming back from a card, and Escape clears it', async () => {
-  await rows().filter({ hasText: 'SRCH1' }).first().click();
+  await openRow(rows().filter({ hasText: 'SRCH1' }).first());
   await page.locator('[data-card]').first().waitFor();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.locator('[data-search]').waitFor();

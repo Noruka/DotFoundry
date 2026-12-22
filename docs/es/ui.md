@@ -156,6 +156,8 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   `DiagramView`, `CalendarView`, `KanbanView` o `GanttView`. Un calendario, un kanban, un Gantt, un diario o un asistente
   tiene dirección de lista (`/booking-calendar`, `/time-journal?BatchName=DEFAULT`, `/set-up-crm`) y los primeros, con
   clave detrás, abren su ficha.
+- Cuando varias listas comparten una ficha, `PageNavigation` deja el registro bajo la lista de la dirección actual
+  (`PageRoutes.ListAt`); si no hay ninguna, `PageRoutes.ListFor` prefiere una que no se abra filtrada.
 - `Services/PageNavigation` navega al abrir una fila, una página relacionada, un widget o «New», así que **atrás del
   navegador funciona** y los enlaces se comparten. «Back» vuelve por el historial si se llegó desde la app y a la lista si
   se entró por enlace directo.
@@ -352,7 +354,8 @@ parte: se desplaza en horizontal, así las etiquetas quedan en una línea y la p
   salvo una lista incrustada) apila una capa en el servicio por circuito `Services/ActionShortcuts`, que registra cada tecla
   una vez en el `IKeyboardShortcutService` de Blueprint (también dentro de los campos); solo la capa de arriba atiende una
   tecla, así que una búsqueda o una ficha modal sobre una página se queda sus teclas y las devuelve al cerrarse. Una tecla
-  solo ejecuta una acción visible y habilitada, como lo haría un clic. La tecla se muestra con `BbKbd` en el tooltip del
+  solo ejecuta una acción visible y habilitada, como lo haría un clic, y antes sale del campo en el que se está escribiendo
+  (`wwwroot/js/shortcuts.js`), para que su valor se guarde antes de ejecutar la acción. La tecla se muestra con `BbKbd` en el tooltip del
   botón, con `BbDropdownMenuShortcut` en el menú y en `aria-keyshortcuts` ([Acciones](sdk/actions.md#atajos-de-teclado)).
 
 ## Paneles, subpáginas y FactBoxes

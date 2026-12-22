@@ -299,7 +299,7 @@
         var path = relative.Split('?', '#')[0];
         if (PageRoutes.Resolve(Models.Current, path) is not { IsRecord: true } match)
             return relative;
-        return PageRoutes.ListFor(Models.Current, match.Page) is { } list ? PageRoutes.For(Models.Current, list) : string.Empty;
+        return (match.List ?? PageRoutes.ListFor(Models.Current, match.Page)) is { } list ? PageRoutes.For(Models.Current, list) : string.Empty;
     }
 
     private void Reload() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);

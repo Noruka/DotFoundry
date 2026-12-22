@@ -271,6 +271,13 @@ console error or 4xx/5xx response.
   is page state (hides *Open Activities* and swaps the action for "Full view"); *My Opportunities* opens filtered by
   the current user (hidden filter) and by open; "Mark as won" with no amount asks: "No" does not close it and "Yes"
   does; a closed one leaves without asking (creates and deletes its opportunity).
+- `progress-shortcuts.mjs` (with the CRM installed by `install-samples.mjs`): progress window and keyboard shortcuts of page
+  actions. On *Opportunities*, F9 ("Reset probabilities") opens the progress window: the count grows, Escape does not
+  close it, *Cancel* stops the work with `DF0644` and undoes it, and F9 pressed twice runs once to the end; the key shows
+  in the menu entry and in the tooltip of a promoted button; F8 does nothing without a selected row and advances the
+  selected one. On the card, F9 first saves the amount still being typed and marks the opportunity as won, a question on
+  screen keeps the keys from the page behind, and a closed opportunity or another page ignores them (seeds 3,000
+  opportunities PSC-… with psql, deletes them and restores the probabilities of the samples).
 - `search.mjs` (with Acme installed by `install-samples.mjs`): search, drill-down and lookup. The search box on
   *Customers* leaves two rows for "magnifier" with their count and "Filtered"; "4321" finds the credit limit; the search
   persists when returning from a card and Escape clears it; a customer's balance opens their invoices with the filter
@@ -334,6 +341,7 @@ npm run extensibility   # after extensions.mjs (Fabrikam installed); screenshots
 npm run diagrams   # customer network as a diagram; creates and deletes customers NET1…NET8
 npm run planning   # calendar, kanban and Gantt on the samples; seeds and deletes its bookings
 npm run samples   # Northwind sample extensions with their demo data
+npm run progress-shortcuts   # progress window with Cancel and action shortcuts; seeds and deletes 3,000 opportunities
 npm run lines   # inline insert and auto-increment; creates and deletes customers LN01 and LN02
 npm run fieldrules   # table field properties; creates and deletes its customer
 npm run reports   # sample reports: Ctrl+K, request page, preview, PDF and Excel, inbox

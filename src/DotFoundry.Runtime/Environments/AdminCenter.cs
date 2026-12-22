@@ -1,3 +1,4 @@
+using DotFoundry.Data;
 using DotFoundry.Extensions;
 using DotFoundry.Security;
 using DotFoundry.Tables;
@@ -31,10 +32,7 @@ public static class AdminCenter
 
     /// <summary>What the actor administers, without waiting (implementations answer immediately).</summary>
     public static AdminCenterScope Scope(this IAdminCenterAccess access, ICurrentUser user)
-    {
-        var scope = access.ScopeAsync(user);
-        return scope.IsCompleted ? scope.Result : scope.AsTask().GetAwaiter().GetResult();
-    }
+        => SyncOverAsync.Run(() => access.ScopeAsync(user).AsTask());
 
     /// <summary>Throws if the actor does not administer the organization (DF0351).</summary>
     public static void Require(this AdminCenterScope scope, string? customerCode)

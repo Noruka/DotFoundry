@@ -284,6 +284,18 @@ public class RoleCentersTests(PostgresFixture pg) : IClassFixture<PostgresFixtur
         Assert.DoesNotContain(carol, await users.ListAsync());
     }
 
+    [Fact]
+    public async Task Two_people_opening_home_for_the_first_time_at_once_both_get_their_role_center()
+    {
+        pg.SkipIfUnavailable();
+        for (var round = 0; round < 5; round++)
+        {
+            await using (var context = Db.CreateDbContext())
+                await context.Set<Profile>().ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+            await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Service.ResolveAsync(Guid.NewGuid()))));
+        }
+    }
+
     private sealed class Factory(PostgresFixture pg, MetadataModel model, TimeProvider time) : IDbContextFactory<PlatformDbContext>
     {
         public PlatformDbContext CreateDbContext() => pg.CreateContext(model, time: time);

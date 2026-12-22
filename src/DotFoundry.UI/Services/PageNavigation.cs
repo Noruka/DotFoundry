@@ -89,14 +89,23 @@ public sealed class PageNavigation : IDisposable
 
     public void OpenList(PageMetadata list, IReadOnlyList<ListFilter>? filters = null) => Child(PageRoutes.For(_models.Current, list, filters));
 
-    public void OpenRecord(PageMetadata card, TableEntity row) => Child(PageRoutes.For(_models.Current, card, row));
+    public void OpenRecord(PageMetadata card, TableEntity row) => Child(AddressOf(card, row));
 
-    public void OpenRecord(PageMetadata card, Guid systemId) => Child(PageRoutes.For(_models.Current, card, systemId));
+    /// <summary>A row's card, under the list the current address is on when that list shares the card.</summary>
+    public string AddressOf(PageMetadata card, TableEntity row) => PageRoutes.For(_models.Current, card, row, CurrentList(card));
+
+    /// <summary>The list a card belongs to here: the one in the current address or, failing that, the card's own.</summary>
+    public PageMetadata? ListOf(PageMetadata card) => CurrentList(card) ?? PageRoutes.ListFor(_models.Current, card);
+
+    private PageMetadata? CurrentList(PageMetadata card)
+        => PageRoutes.ListAt(_models.Current, _navigation.ToBaseRelativePath(_navigation.Uri).Split('?', '#')[0], card);
+
+    public void OpenRecord(PageMetadata card, Guid systemId) => Child(PageRoutes.For(_models.Current, card, systemId, CurrentList(card)));
 
     /// <summary>
     /// A card by its key value (single-field key or SystemId): what a list with <c>OpensCard</c> opens.
     /// </summary>
-    public void OpenKey(PageMetadata card, object key) => Child(PageRoutes.ForKey(_models.Current, card, key));
+    public void OpenKey(PageMetadata card, object key) => Child(PageRoutes.ForKey(_models.Current, card, key, CurrentList(card)));
 
     /// <summary>
     /// A new record; the equality filters (a subpage's link) fill it. A card with <see cref="PageLayout.NewDialog"/> asks for
@@ -107,7 +116,7 @@ public sealed class PageNavigation : IDisposable
         if (card.Layout.NewDialog is not null)
             _ = CreateInDialogAsync(card, defaults);
         else
-            Child(PageRoutes.For(_models.Current, card, defaults));
+            Child(PageRoutes.ForNew(_models.Current, card, defaults, CurrentList(card)));
     }
 
     private async Task CreateInDialogAsync(PageMetadata card, IReadOnlyList<ListFilter>? defaults)

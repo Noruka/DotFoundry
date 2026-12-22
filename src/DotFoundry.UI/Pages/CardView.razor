@@ -649,7 +649,7 @@ else
         Toasts.Success(T("Row created."), Page.Table.Caption);
         _loaded = _entity.SystemId.ToString();
         if (updateAddress)
-            Pages.Replace(PageRoutes.For(Models.Current, Page, _entity));
+            Pages.Replace(Pages.AddressOf(Page, _entity));
     }
 
     /// <summary>
@@ -780,7 +780,7 @@ else
         if (await _card.RenameAsync())
         {
             Toasts.Success(T("Record renamed."), Page.Table.Caption);
-            Pages.Replace(PageRoutes.For(Models.Current, Page, _entity!));
+            Pages.Replace(Pages.AddressOf(Page, _entity!));
         }
         StateHasChanged();
     }
@@ -843,7 +843,7 @@ else
     private IReadOnlyList<PageHeader.Crumb> Crumbs()
     {
         var crumbs = new List<PageHeader.Crumb> { new(Page.Extension.Name) };
-        if (PageRoutes.ListFor(Models.Current, Page) is { } list)
+        if (Pages.ListOf(Page) is { } list)
             crumbs.Add(new(list.Caption, PageRoutes.For(Models.Current, list)));
         crumbs.Add(new(IsNew ? T("New") : RecordTitle()));
         return crumbs;
@@ -854,7 +854,7 @@ else
         : Page.Table.IsSetup ? Page.Caption
         : FieldDisplay.Key(Page.Table, _entity!);
 
-    private string ListUrl() => PageRoutes.ListFor(Models.Current, Page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home;
+    private string ListUrl() => Pages.ListOf(Page) is { } list ? PageRoutes.For(Models.Current, list) : PageRoutes.Home;
 
     /// <summary>
     /// Back through history if reached from within the app (the list, a subpage, home); from a direct link, to the

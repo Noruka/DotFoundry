@@ -32,7 +32,8 @@ public static class SyncOverAsync
     public static T Run<T>(Func<Task<T>> work)
     {
         var result = default(T)!;
-        Run(async () => result = await work());
+        // A block, not an expression: "() => result = …" returns a value, which would call this overload again.
+        Run(async () => { result = await work(); });
         return result;
     }
 }

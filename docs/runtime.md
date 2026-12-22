@@ -161,7 +161,8 @@ Underneath, in `DotFoundry.Data/Querying`:
   A synchronous `SaveChanges` (for example from a synchronous LINQ query in extension code) waits for these asynchronous
   hooks and subscribers through `SyncOverAsync`, which starts them without the caller's `SynchronizationContext`: on a
   Blazor circuit their continuations would otherwise queue behind the blocked thread and the action would hang. The
-  commit's change log flush, synchronous `Validate` and number assignment wait the same way.
+  commit's change log flush, synchronous `Validate`, number assignment and the settings read synchronously the first time (file
+  storage, private network) wait the same way.
 - `DotFoundry.Data/DataContext` is the `IDataContext` of a context: its queries go through `PendingChangesQueryProvider` (an
   EF Core `EntityQueryProvider`) which, before executing, saves what is pending if there are changes and a save is not already in progress
   (synchronous or asynchronous, also with `AsNoTracking`); `GetAsync`/`FindAsync` read by the business key with

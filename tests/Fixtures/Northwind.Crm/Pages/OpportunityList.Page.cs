@@ -1,4 +1,5 @@
 using DotFoundry.Events;
+using DotFoundry.Linq;
 using DotFoundry.Pages;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
@@ -54,7 +55,7 @@ public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunit
         list.Start(s => s.Part<AccountStatisticsFactBox>().Caption("Account").Link<Account>(a => a.No, o => o.AccountNo));
     }
 
-    [PageAction("Advance stage", Icon = Icon.ChevronsRight, Promoted = true, Permission = "Modify")]
+    [PageAction("Advance stage", Icon = Icon.ChevronsRight, Promoted = true, Permission = "Modify", ShortcutKey = "F8")]
     public void Advance(IQueryable<Opportunity> selected)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -69,6 +70,30 @@ public class OpportunityList : ListPage<Opportunity>, IAfterGetRecord<Opportunit
 
     [PageAction("Mark as lost", Icon = Icon.CircleX, Group = "Close", Destructive = true, Permission = "Modify")]
     public void MarkLost(IQueryable<Opportunity> selected, LoseOptions options) => OpportunityClosing.Lose(selected.ToList(), options);
+
+    /// <summary>Over every open opportunity, with a progress window: Cancel stops it and undoes what it had changed.</summary>
+    [PageAction("Reset probabilities", Icon = Icon.RefreshCw, Permission = "Modify", ShortcutKey = "F9",
+        Tooltip = "Gives every open opportunity the default probability of its stage.")]
+    public async Task ResetProbabilities(ActionContext<Opportunity> context)
+    {
+        var numbers = await context.Data.Query<Opportunity>().Where(o => !o.Closed).OrderBy(o => o.No).Select(o => o.No).ToListAsync();
+        using var progress = context.OpenProgress(T("Resetting probabilities"), numbers.Count);
+        var changed = 0;
+        // In blocks: one query and one save for every 50 rows, and the window moves on while they run.
+        foreach (var block in numbers.Chunk(50))
+        {
+            foreach (var opportunity in await context.Data.Query<Opportunity>().Where(o => block.Contains(o.No)).OrderBy(o => o.No).ToListAsync())
+            {
+                progress.Increment(opportunity.No);
+                var probability = Opportunity.DefaultProbability(opportunity.Stage);
+                if (opportunity.Probability == probability) continue;
+                opportunity.Probability = probability;
+                opportunity.Recalculate();
+                changed++;
+            }
+        }
+        context.Message(T("{0} opportunities updated.", changed));
+    }
 
     [PageAction("Forecast", Icon = Icon.ChartLine, Area = ActionArea.Reports)]
     public void Forecast(ActionContext<Opportunity> context, IPipelineForecast forecast)

@@ -69,7 +69,7 @@ prepara una sola vez y solo necesitas Docker (Docker Desktop, o Docker Engine co
 
    Ejecuta el host web desde la imagen publicada (`shiruka/dotfoundry` en Docker Hub; la misma imagen está en
    `ghcr.io/noruka/dotfoundry`) junto a un PostgreSQL 18. `latest` es la última versión, la misma que instala el paso 2
-   para la herramienta y el SDK; escribe una versión (`shiruka/dotfoundry:0.5.0`) para quedarte en ella.
+   para la herramienta y el SDK; escribe una versión (`shiruka/dotfoundry:0.6.0`) para quedarte en ella.
    `ASPNETCORE_ENVIRONMENT: Development` hace que la instancia funcione con `http` sin cifrar en `localhost`, crea el
    administrador de desarrollo y muestra los errores con detalle. El puerto solo se publica en `127.0.0.1`, así que nadie
    más puede entrar: no uses este archivo para una instancia real (eso lo explica

@@ -2,8 +2,13 @@
 
 [![CI](https://github.com/Noruka/DotFoundry/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Noruka/DotFoundry/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Noruka/DotFoundry/badge)](https://scorecard.dev/viewer/?uri=github.com/Noruka/DotFoundry)
+[![Latest release](https://img.shields.io/github/v/release/Noruka/DotFoundry?label=release)](https://github.com/Noruka/DotFoundry/releases/latest)
 [![DotFoundry.Sdk on NuGet](https://img.shields.io/nuget/v/DotFoundry.Sdk?label=DotFoundry.Sdk)](https://www.nuget.org/packages/DotFoundry.Sdk)
+[![DotFoundry.Sdk downloads](https://img.shields.io/nuget/dt/DotFoundry.Sdk?label=downloads)](https://www.nuget.org/packages/DotFoundry.Sdk)
+[![DotFoundry.Tool on NuGet](https://img.shields.io/nuget/v/DotFoundry.Tool?label=DotFoundry.Tool)](https://www.nuget.org/packages/DotFoundry.Tool)
+[![DotFoundry.Tool downloads](https://img.shields.io/nuget/dt/DotFoundry.Tool?label=downloads)](https://www.nuget.org/packages/DotFoundry.Tool)
 [![License: MPL-2.0](https://img.shields.io/github/license/Noruka/DotFoundry)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 
 **An open-source, self-hosted .NET 10 framework for line-of-business apps: declare tables and pages in C#, get the database, the UI, permissions and an API, and ship features as installable extensions.**
 

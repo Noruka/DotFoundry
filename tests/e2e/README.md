@@ -8,11 +8,14 @@ console error or 4xx/5xx response.
 ## Scripts
 
 - `smoke.mjs`: new card, trigger validation, sorted list, filter from a column header menu, selection and delete, page palette (empty until the user types, then searched).
-- `list-selection.mjs`: list rows. A plain click only selects one row (no checkboxes); Ctrl+click adds rows and the
-  checkbox column appears from two; the key column's link opens the card; "Edit list" draws editable cells outlined
-  with no pencil; the column menu's "Filter by this value" and "Filter…" open the filter pane on that column; the page
+- `list-selection.mjs`: list rows. A plain click only selects one row (no checkboxes), also on the blank part of the
+  key cell; Ctrl+click adds rows and the
+  checkbox column appears from two; the key column's link opens the card; "Edit list" draws a sheet
+  with no pencil per cell, and an open cell selects its row and keeps the row's height; the column menu's "Filter by this value" and "Filter…" open the filter pane on that column; the page
   inspector (Ctrl+Alt+F1) is a pane beside the list that follows the selected row. Seeds and removes LS01…LS04.
   `rows.mjs` holds the helpers the other scripts use to select a row (`selectRow`) and open it from its link (`openRow`).
+- `new-dialog.mjs`: "New" on a card with `NewDialog` (companies, roles, users) asks in a dialog and inserts only on Create;
+  a card without it opens empty and inserts when its key is complete. Creates and removes ND01 and ND-ROLE.
 - `columns.mjs` (with Northwind CRM installed): list column widths. At 1280 px the accounts list scrolls horizontally
   instead of cutting columns and its last column is reachable; at 2560 px the Profiles columns stretch to fill the card and
   in a 640 px window they scroll; dragging a header edge widens a column, the width survives a reload and "Restore default"

@@ -105,13 +105,15 @@ desarme ese aviso, así que no pregunta.
 Una fila nueva se **inserta en cuanto su clave está completa** (al salir del campo clave, el comportamiento por
 defecto) y la dirección pasa a la de la fila sin desmontar la ficha; si la inserción falla (una relación sin valor, un gancho),
 el error se muestra y el siguiente campo aceptado vuelve a intentarlo. Con una clave numerada por serie o autoincremental,
-la clave ya cuenta como completa y la fila se inserta al aceptar el primer campo. Con `[Page(DelayedInsert = true)]` en la
+la clave ya cuenta como completa y la fila se inserta al aceptar el primer campo. Con `card.NewDialog(…)`, *New* pide los campos en un
+[diálogo](#crear-en-un-diálogo-newdialog). Con `[Page(DelayedInsert = true)]` en la
 ficha, la fila nueva **no** se inserta al completar la clave sino al salir de ella o cuando una subpágina la necesita (ver
 [Inserción diferida en una ficha](#inserción-diferida-en-una-ficha)). Salir de una fila nueva con algo escrito pero con la
 clave a medias avisa de qué falta; salir otra vez la descarta.
 
 Las listas son de **solo lectura** por defecto; el icono de lápiz de la derecha de la barra (solo con permiso de modificar
-y alguna columna editable) pasa a **edición en línea** («Edit list»), celda a celda: las celdas editables se dibujan recuadradas (sin lápiz por celda) y pulsar una la abre con
+y alguna columna editable) pasa a **edición en línea** («Edit list»), celda a celda: el grid se dibuja como una hoja, con las
+celdas delimitadas y las que no se pueden editar sombreadas (sin lápiz por celda), y pulsar una celda la abre en su sitio, selecciona su fila y muestra
 el editor de su campo y el foco dentro, el valor pasa por sus reglas de validación, y Enter, el icono de aceptar o pulsar otra celda
 lo aceptan; Escape descarta el cambio. El valor aceptado queda en la fila y **la fila se escribe al salir de
 ella**: abrir una celda de otra fila, volver a solo lectura, recargar, ejecutar una acción, crear una línea
@@ -157,15 +159,45 @@ el número se toma al insertar, no al abrir la ficha. Las subpáginas se muestra
 serie, desde el principio) y, al pulsar *New* en una, la cabecera se inserta, la dirección pasa a la suya y la línea nueva
 hereda el número por el enlace. Las acciones de la fila se habilitan en cuanto la clave está completa, y ejecutar una
 inserta antes la fila (hasta entonces siguen apagadas). Muestra: la ficha de cuenta del CRM (`Northwind.Crm.AccountCard`).
-Las fichas del sistema base (empresas, usuarios, roles, conjuntos de permisos, perfiles, series numéricas, cuentas de
-correo, movimientos de la cola de trabajos y las fichas del centro de administración) también lo usan, así que no se crea
-nada mientras se rellena la ficha; la excepción es la ficha de cliente de API, porque el secreto solo se enseña al crear
-el cliente.
+Para un registro que se crea con unos pocos campos encaja mejor un [diálogo](#crear-en-un-diálogo-newdialog).
 
 ```csharp
 [Page(DelayedInsert = true), Caption("Account Card")]
 public class AccountCard : CardPage<Account> { … }   // Account.No con [NumberSeries]; card.Part<AccountContactsPart>()…
 ```
+
+### Crear en un diálogo (`NewDialog`)
+
+Con `card.NewDialog(…)`, **New** abre un diálogo sobre la página actual en vez de una ficha vacía: el usuario rellena lo que
+el registro necesita y **Create** lo inserta y abre su ficha. Hasta entonces no se crea nada, aunque la clave esté completa,
+y **Cancel** lo descarta. Sirve para registros cuya creación hace trabajo de verdad o que no deben existir a medio rellenar:
+una empresa, un entorno, un usuario.
+
+```csharp
+[Page(DelayedInsert = true), Caption("Company")]
+public class CompanyCard : CardPage<Company>
+{
+    protected override void Build(CardBuilder<Company> card)
+    {
+        card.Group("General", g => { g.Field(c => c.Name); g.Field(c => c.DisplayName); });
+        card.NewDialog();                                    // todos los campos que el usuario puede rellenar
+        // card.NewDialog(c => c.Name, c => c.DisplayName);  // solo estos
+    }
+}
+```
+
+- Los campos conservan los grupos, el orden, los controles y las reglas de la ficha. La clave que hay que rellenar y los campos
+  `NotBlank` se piden siempre, aunque no se nombren, igual que lo que traía el registro al abrirse (`ActionContext.OpenNew`,
+  el enlace de una subpágina). La `Description` de un grupo se muestra encima de sus campos.
+- `IOnOpenPage` e `IOnNewRecord` se ejecutan como en la ficha nueva. Si la inserción se rechaza, el motivo se muestra en el
+  diálogo, con lo escrito intacto.
+- Un campo que no está en la ficha es `DF0650`.
+- Vale en cualquier sitio que abra un registro nuevo: la lista, una subpágina, un calendario o una acción. La dirección de una
+  ficha nueva (`/companies/new`) sigue abriendo la ficha vacía, así que `DelayedInsert` sigue diciendo cuándo inserta esa.
+
+Las fichas del sistema base (empresas, usuarios, roles, conjuntos de permisos, perfiles, series numéricas, cuentas de correo,
+movimientos de la cola de trabajos y las fichas del centro de administración) se crean así. La excepción es la ficha de
+cliente de API: se inserta al rellenar su nombre, porque el secreto solo se enseña al crear el cliente.
 
 ## Controles y layouts de la ficha
 

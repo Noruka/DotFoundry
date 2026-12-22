@@ -56,7 +56,7 @@ const newLine = async (hours, text) => {
   await page.keyboard.press('Escape');
   await openCell(line, 'Project');
   await chooseProject(line, 'WEB-2026');
-  await line.getByRole('button', { name: 'Save', exact: true }).click();
+  await line.getByRole('button', { name: 'Save', exact: true }).press('Enter');
   await openCell(line, 'Hours');
   await typeCell(line, 'Hours', hours);
   await openCell(line, 'Description');

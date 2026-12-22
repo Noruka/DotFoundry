@@ -38,8 +38,9 @@
     Clicking a row selects only that row (it becomes the current row the panes and page inspection follow); Ctrl+click
     adds or removes a row and Shift+click selects a range, and the checkbox column appears once two or more rows are
     selected. The card opens only from the link in the key column (or the first visible column when the key is not
-    shown) or from Detail; the grid state (filters, sort, page) is restored on return. In edit mode the editable cells
-    are outlined and a click opens them, without an edit button per cell.
+    shown) or from Detail; the grid state (filters, sort, page) is restored on return. In edit mode the list looks like a
+    sheet: ruled cells of one height, the ones that cannot be edited shaded, and a click anywhere in an editable one opens
+    it, without an edit button per cell.
     Each column header has a filter menu: "Filter" opens the filter pane on that column, "Filter by this value" sets
     the current row's value as the column's filter.
     Inline insert: on a page with [Page(DelayedInsert = true)], "New" adds an empty line at the top of the grid in
@@ -364,6 +365,7 @@ else
                 var title = Page.TextOrNull(column.Caption) ?? fieldMeta.Caption;
                 var editor = _editing && ColumnEditable(fieldMeta, column);
                 var cellClass = AlignRight(fieldMeta, column) ? "truncate text-right tabular-nums" : "truncate";
+                if (_editing) cellClass = $"{cellClass} {SheetCell}{(AlignRight(fieldMeta, column) ? " [&_[data-bb-cell-editor]_input]:text-right" : null)}";
                 @* PropertyColumn (not TemplateColumn) because it is the one that supports EditTemplate; the value
                    renders with FieldValue. *@
                 <BbDataGridPropertyColumn TData="TableEntity" TProp="object" @key="fieldMeta.Key" Id="@fieldMeta.Key" Title="@title" Property="accessor"
@@ -371,30 +373,34 @@ else
                                           FilterType="FieldDisplay.FilterType(fieldMeta)" FilterOptions="FieldDisplay.Options(fieldMeta)"
                                           Visible="@(!personalized.Hidden)" Order="order" Hideable="@(!personalized.Locked)"
                                           Width="@ColumnWidth(personalized)"
-                                          CellClass="@(editor ? $"{cellClass} [&>button]:hidden" : cellClass)"
+                                          CellClass="@cellClass"
+                                          HeaderClass="@(_editing ? SheetHeader : null)"
                                           HeaderTemplate="@(HasFilterPane && !fieldMeta.IsInMemory ? ColumnHeader(fieldMeta, title, ColumnTip(fieldMeta, column)) : ColumnTip(fieldMeta, column) is { } tip ? ColumnTitle(fieldMeta, title, tip) : null)"
                                           EditTemplate="@(editor ? CellEditor(fieldMeta, column) : null)">
                     <CellTemplate>
                         @* The grid adds an edit button to every cell of a column with an editor; it is hidden by the
-                           cell class (its direct child button), so the cell content is always wrapped. *@
-                        <div class="truncate">
+                           cell class (SheetCell), so the cell content is always wrapped. In edit mode the wrapper fills
+                           the cell, shaded unless the cell can be edited. *@
+                        @{ var editable = CanEditCell(context, fieldMeta, column); }
+                        <div class="@(!_editing ? "truncate" : editable ? "h-10" : AlignRight(fieldMeta, column) ? "flex h-10 items-center justify-end truncate bg-muted/50 px-3" : "flex h-10 items-center truncate bg-muted/50 px-3")">
                         @if (column.VisibleWhen is { } visible && !visible(context))
                         {
                             @* Per-row Visible (with an expression): the cell stays empty. *@
                         }
-                        else if (CanEditCell(context, fieldMeta, column))
+                        else if (editable)
                         {
-                            @* Clicking anywhere in the cell opens it for editing (bypassing the row, which toggles selection). *@
-                            @* Outlined: the cell opens for editing on click (bypassing the row selection). *@
-                            <div class="@(AlignRight(fieldMeta, column) ? "flex min-h-7 w-full cursor-text items-center justify-end rounded-sm border border-input px-2" : "flex min-h-7 w-full cursor-text items-center rounded-sm border border-input px-2")" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true" data-edit-cell="@title">
+                            @* The whole cell opens for editing on click (bypassing the row selection) and is outlined
+                               under the pointer. *@
+                            <div class="@(AlignRight(fieldMeta, column) ? $"{EditableCell} justify-end" : EditableCell)" @onclick="@(() => EditCellAsync(context, fieldMeta))" @onclick:stopPropagation="true" data-edit-cell="@title">
                                 <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
                             </div>
                         }
                         else if (fieldMeta == link && !_pending.Contains(context.SystemId))
                         {
                             @* The only way a row opens its card: the key column's link (or the first column's). The
-                               container stops the click so it does not change the selection. *@
-                            <div @onclick="() => OpenRow(context)" @onclick:stopPropagation="true" data-row-link="">
+                               container is only as wide as the text, so the rest of the cell selects the row like any
+                               other, and stops the click so it does not change the selection. *@
+                            <div class="inline-block max-w-full truncate align-middle" @onclick="() => OpenRow(context)" @onclick:stopPropagation="true" data-row-link="">
                                 <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 font-medium">
                                     <FieldValue Field="fieldMeta" Layout="column" Entity="context" Compact="true" />
                                 </BbButton>
@@ -609,6 +615,27 @@ else
     private bool CanDelete => TemporaryRows is null && Tables.Can(Page.Table, TablePermission.Delete);
     private bool HasFactBoxes => !Picking && (!Embedded && PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions)
         || (!Embedded && (Page.Layout.Attachments || Page.Layout.Preview is not null || (Page.Layout.ChangeLog && ChangeLogFactBox.Allowed(Models.Current, Permissions))) && Tables.Can(Page.Table, TablePermission.Read)));
+
+    // Edit mode looks like a sheet: ruled cells of one height without padding, whose content fills them.
+
+    /// <summary>
+    /// A cell in edit mode. The grid's edit button is hidden (also in the invisible copy it keeps to size an open cell), and
+    /// the open editor fills the cell with an outline instead of the grid's boxed input. Its Save and Cancel buttons are
+    /// off screen until focused when there is a mouse (Enter and Escape, or opening another cell, do the same), and
+    /// shown on touch screens.
+    /// </summary>
+    private const string SheetCell = "p-0! border-e border-border last:border-e-0 [&>button]:hidden [&_[data-bb-cell-sizing]>button]:hidden"
+        + " [&_[data-bb-cell-editor]>[data-slot=input-group]]:rounded-none! [&_[data-bb-cell-editor]>[data-slot=input-group]]:border-0!"
+        + " [&_[data-bb-cell-editor]>[data-slot=input-group]]:shadow-none! [&_[data-bb-cell-editor]>[data-slot=input-group]]:bg-background!"
+        + " [&_[data-bb-cell-editor]_button[aria-haspopup]]:rounded-none!"
+        + " [&_[data-bb-cell-editor]>[data-slot=input-group]]:outline-solid! [&_[data-bb-cell-editor]>[data-slot=input-group]]:outline-2! [&_[data-bb-cell-editor]>[data-slot=input-group]]:-outline-offset-2! [&_[data-bb-cell-editor]>[data-slot=input-group]]:outline-ring!"
+        + " pointer-fine:[&_[data-bb-cell-editor]>[data-slot=input-group]>[data-align=inline-end]:not(:focus-within)]:sr-only"
+        // The reason a value was rejected wraps under it instead of being cut at the edge of the column.
+        + " [&_[data-bb-cell-editor]_[data-slot=field-error]]:px-3 [&_[data-bb-cell-editor]_[data-slot=field-error]]:pb-2 [&_[data-bb-cell-editor]_[data-slot=field-error]]:text-start [&_[data-bb-cell-editor]_[data-slot=field-error]]:whitespace-normal";
+
+    private const string SheetHeader = "border-e border-border px-3! last:border-e-0";
+
+    private const string EditableCell = "flex h-10 w-full cursor-text items-center px-3 hover:outline-1 hover:-outline-offset-1 hover:outline-ring";
 
     private const string CollapsedColumn = "w-0 p-0! [&>*]:hidden";
 
@@ -1146,7 +1173,17 @@ else
         if (_grid is null || !await HostSavedAsync()) return;
         if ((_pending.Any(id => id != row.SystemId) || _modified.Any(id => id != row.SystemId)) && !await LeaveLinesAsync(except: row))
             return;
+        SelectOnly(row);
         await _grid.StartCellEditAsync(row, field.Key);
+    }
+
+    /// <summary>The row whose cell opens becomes the selected one, as with a click anywhere else in it.</summary>
+    private void SelectOnly(TableEntity row)
+    {
+        if (_selection.Count == 1 && _selection.Contains(row.SystemId) && !_allMatching) return;
+        _allMatching = false;
+        _state.Selection.ReplaceWith(row);
+        SelectionChanged(_state.Selection.SelectedItems);
     }
 
     /// <summary>

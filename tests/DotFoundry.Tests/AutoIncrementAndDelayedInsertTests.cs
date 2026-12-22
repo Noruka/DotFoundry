@@ -126,6 +126,19 @@ public class AutoIncrementAndDelayedInsertTests(PostgresFixture pg) : IClassFixt
     }
 
     [Fact]
+    public void NewDialog_names_fields_of_the_card_DF0650()
+    {
+        var error = Assert.Throws<MetadataException>(() => MetadataCompiler.Compile(DynamicAssembly.Compile("t.nd1", Lines + """
+            [Page] public class LineCard : CardPage<Line>
+            {
+                protected override void Build(CardBuilder<Line> card) { card.Group("General", g => { g.Field(l => l.DocumentNo); g.Field(l => l.LineNo); }); card.NewDialog(l => l.DocumentNo, l => l.Description); }
+            }
+            """))).Errors.Single();
+        Assert.Equal(MetadataErrorCodes.InvalidNewDialog, error.Code);
+        Assert.Contains("'Line.Description'", error.Message);
+    }
+
+    [Fact]
     public void DelayedInsert_list_must_let_the_user_fill_the_key_DF0071()
     {
         // The LineNo column is missing and DocumentNo is read-only: no new line could be inserted.

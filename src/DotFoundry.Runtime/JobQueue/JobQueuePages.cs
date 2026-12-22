@@ -92,6 +92,7 @@ public class JobQueueEntryCard : CardPage<JobQueueEntry>
         });
         card.Part<JobQueueParametersPart>().Caption("Parameters").Link<JobQueueParameter>(p => p.EntryId, e => e.Id);
         card.Editable(e => e.Status != JobQueueStatus.InProcess, "The entry is running; wait until it finishes.");
+        card.NewDialog(e => e.Job, e => e.Description, e => e.Company, e => e.Category);
     }
 
     [PageAction("Set Status to Ready", Icon = Icon.Play, Promoted = true, Permission = "Modify", Enabled = nameof(NotRunning),

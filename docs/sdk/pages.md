@@ -105,13 +105,15 @@ disarm that prompt, so it does not ask.
 A new row is **inserted as soon as its key is complete** (when leaving the key field, the default
 behavior) and the address changes to the row's without unmounting the card; if the insert fails (a relation without a value, a hook),
 the error is shown and the next accepted field tries again. With a key numbered by a number series or auto-increment,
-the key already counts as complete and the row is inserted when the first field is accepted. With `[Page(DelayedInsert = true)]` on the
+the key already counts as complete and the row is inserted when the first field is accepted. With `card.NewDialog(…)`, *New* asks for
+the fields in a [dialog](#creating-in-a-dialog-newdialog) instead. With `[Page(DelayedInsert = true)]` on the
 card, the new row is **not** inserted when the key is complete but when leaving it or when a part needs it (see
 [Delayed insert on a card](#delayed-insert-on-a-card)). Leaving a new row with something typed but with the
 key half filled warns about what is missing; leaving again discards it.
 
 Lists are **read-only** by default; the pencil icon on the right of the bar (only with modify permission
-and some editable column) switches to **inline editing** ("Edit list"), cell by cell: the editable cells are drawn outlined (no pencil per cell) and clicking one opens it with
+and some editable column) switches to **inline editing** ("Edit list"), cell by cell: the grid is drawn as a sheet, with ruled cells
+and the ones that cannot be edited shaded (no pencil per cell), and clicking a cell opens it in place, selects its row and shows
 its field's editor and the focus inside, the value goes through its validation rules, and Enter, the accept icon or clicking another cell
 accept it; Escape discards the change. The accepted value stays in the row and **the row is written when leaving
 it**: opening a cell of another row, going back to read-only, reloading, running an action, creating a new
@@ -156,15 +158,46 @@ one). It is meant for documents whose header should not exist until it is used, 
 the number is taken on insert, not when the card is opened. Parts are shown as soon as the key is complete (with a
 number series, from the start) and, when *New* is clicked in one, the header is inserted, the address changes to its own and the new line
 inherits the number through the link. The row's actions are enabled once the key is complete, and running one inserts the
-row first (before that, they stay disabled). Sample: the CRM account card (`Northwind.Crm.AccountCard`). The base
-system's cards (companies, users, roles, permission sets, profiles, number series, email accounts, job queue entries and
-the Admin center cards) use it too, so nothing is created while the card is being filled in; the API client card is the
-exception, because the secret is only shown when the client is created.
+row first (before that, they stay disabled). Sample: the CRM account card (`Northwind.Crm.AccountCard`). For a record
+that is created from a few fields, a [dialog](#creating-in-a-dialog-newdialog) fits better.
 
 ```csharp
 [Page(DelayedInsert = true), Caption("Account Card")]
 public class AccountCard : CardPage<Account> { … }   // Account.No with [NumberSeries]; card.Part<AccountContactsPart>()…
 ```
+
+### Creating in a dialog (`NewDialog`)
+
+With `card.NewDialog(…)`, **New** opens a dialog over the current page instead of an empty card: the user fills in what the
+record needs, and **Create** inserts it and opens its card. Until then nothing is created, even when the key is complete, and
+**Cancel** discards it. It is meant for records whose creation does real work or that should not exist half filled in: a
+company, an environment, a user.
+
+```csharp
+[Page(DelayedInsert = true), Caption("Company")]
+public class CompanyCard : CardPage<Company>
+{
+    protected override void Build(CardBuilder<Company> card)
+    {
+        card.Group("General", g => { g.Field(c => c.Name); g.Field(c => c.DisplayName); });
+        card.NewDialog();                                    // all the fields the user can fill in
+        // card.NewDialog(c => c.Name, c => c.DisplayName);  // only these
+    }
+}
+```
+
+- The fields keep the groups, order, controls and rules of the card. The key to fill in and the `NotBlank` fields are always
+  asked for, even if they are not named, and so is whatever the record was opened with (`ActionContext.OpenNew`, a part's link).
+  A group's `Description` is shown above its fields.
+- `IOnOpenPage` and `IOnNewRecord` run as on the new card. If the insert is rejected, the reason is shown in the dialog with
+  what was typed intact.
+- A field that is not on the card is `DF0650`.
+- It applies wherever a new record is opened: the list, a part, a calendar or an action. The address of a new card
+  (`/companies/new`) still opens the empty card, so `DelayedInsert` still says when that one inserts.
+
+The base system's cards (companies, users, roles, permission sets, profiles, number series, email accounts, job queue entries
+and the Admin center cards) are created this way. The API client card is the exception: it inserts when its name is filled in,
+because the secret is only shown when the client is created.
 
 ## Card controls and layouts
 

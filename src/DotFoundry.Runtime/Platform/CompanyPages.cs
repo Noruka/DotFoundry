@@ -47,6 +47,7 @@ public class CompanyCard : CardPage<Company>
             g.Field(c => c.Status).Control(FieldControl.Badge).ReadOnly();
             g.Field(c => c.StatusMessage).ReadOnly();
         });
+        card.NewDialog();
     }
 
     [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Tooltip = "Work in this company.", Enabled = nameof(IsActive))]

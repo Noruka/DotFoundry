@@ -111,6 +111,7 @@ conservó el número (`WK0088` y `NF0088` son ahora `DF0088`).
 | `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` que no es una dirección `https` absoluta o lleva un usuario, una consulta o un fragmento; `TelemetryHeaders` que no son pares `nombre=valor` separados por comas, repiten un nombre o vienen sin `Telemetry`; ver [Telemetría](telemetry.md#para-desarrolladores-de-extensiones) | — |
 | `DF0640` | `InvalidShortcutKey` | Un `[PageAction(ShortcutKey = …)]` que no son modificadores (`Ctrl`, `Shift`, `Alt`) más una tecla admitida, una letra, un dígito o una tecla de edición sin `Ctrl` ni `Alt`, `Shift` con un dígito, o un atajo que ya usan el navegador o la plataforma; ver [Atajos de teclado](sdk/actions.md#atajos-de-teclado) | — |
 | `DF0641` | `DuplicateShortcutKey` | Dos acciones de una página con el mismo `ShortcutKey`, contando las que añaden sus extensiones de página | — |
+| `DF0650` | `InvalidNewDialog` | `card.NewDialog(…)` nombra un campo que no está en la ficha; ver [Crear en un diálogo](sdk/pages.md#crear-en-un-diálogo-newdialog) | — |
 
 ## Tramos
 
@@ -182,7 +183,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0620`–`DF0629` | Servidor MCP (2026-12-20): llamadas a herramientas del servidor MCP del entorno; ver abajo; `DF0624`–`DF0629` libres |
 | `DF0630`–`DF0639` | Endurecimiento de seguridad (2026-12-21): servicios de seguridad sustituidos, límite de credenciales, pruebas de los tokens de desarrollo, sandboxes aislados, redes de los contenedores, enlaces incrustados y proxies de confianza; ver abajo; `DF0637`–`DF0639` libres |
 | `DF0640`–`DF0649` | Tablas temporales, ventanas de progreso y atajos de acciones (2026-12-21): `DF0640`–`DF0641` del compilador, `DF0642`–`DF0644` en ejecución; ver abajo; `DF0645`–`DF0649` libres |
-| `DF0650`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0650`–`DF0659` | Registros nuevos en un diálogo (2026-12-22): `DF0650` del compilador; `DF0651`–`DF0659` libres |
+| `DF0660`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 

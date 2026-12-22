@@ -70,6 +70,7 @@ public class EmailAccountCard : CardPage<EmailAccount>
             g.Field(a => a.LastTestAt).ReadOnly();
             g.Field(a => a.LastTestResult).ReadOnly().FullWidth();
         });
+        card.NewDialog(a => a.Code, a => a.Name, a => a.Connector, a => a.FromAddress, a => a.FromName);
     }
 
     /// <summary>Sends a test email to the current user right away, bypassing the outbox, and records the result on the account.</summary>

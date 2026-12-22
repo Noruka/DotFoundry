@@ -93,7 +93,7 @@ it. You set it up once, and you only need Docker (Docker Desktop, or Docker Engi
 1. Open the Admin center (`http://localhost:8080/admin`) and go to **Environments**, then **New**.
 2. Choose the organization `default` and the type **Sandbox**, and type `sandbox` as the name (the first company is
    `Main`).
-3. Leave the card with **Back**: the environment is created in the background and its status changes to **Active**
+3. Choose **Create**: the environment is created in the background and its status changes to **Active**
    after a few seconds. It is at `http://localhost:8080/default/sandbox/`.
 
 With another name or organization, pass `--dev-environment <organization>/<name>` to `dotnet dotfoundry new` in step 2,

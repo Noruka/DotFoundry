@@ -140,16 +140,16 @@ Desde el 15/10/2026 son páginas normales (`src/DotFoundry.Runtime/Platform`), e
 su ficha y sus acciones. Las organizaciones, los entornos y las operaciones viven en el [centro de administración](admin-center.md)
 (`/admin`, 26/11/2026); las empresas y la cola de trabajos, en cada entorno:
 
-- **Companies** (`CompanyList`/`CompanyCard` sobre `dotfoundry.company`): «New» crea la empresa al salir de su ficha o al ejecutar
-  una acción (`DelayedInsert`; el origen `CompanySource` llama a `CompanyService.CreateAsync`, que ejecuta las
+- **Companies** (`CompanyList`/`CompanyCard` sobre `dotfoundry.company`): «New» pide la empresa en un diálogo y
+  *Create* la crea (`NewDialog`; el origen `CompanySource` llama a `CompanyService.CreateAsync`, que ejecuta las
   instalaciones por empresa), «Delete» la
   borra con todas sus filas y «Open» trabaja en ella (`?company=`).
 - **Organizations** (`/admin/organizations`, `PlatformCustomerList`/`PlatformCustomerCard`, tabla virtual
   `platform_customer`; antes «Platform customers»): código, nombre y correo; la ficha enseña sus entornos y sus miembros.
   Una organización es un cliente del plano de control (`dotfoundry_control.customer`); el código `admin` está reservado.
-- **Environments** (`/admin/environments`, `PlatformEnvironmentList`/`PlatformEnvironmentCard`, tabla virtual `platform_environment`): la ficha
-  nueva pide organización, tipo y primera empresa y crea el entorno al salir de la ficha (`DelayedInsert`; un trabajo de
-  la cola `environments`); «Copy» abre la ficha nueva con el origen, la organización y el tipo *Sandbox* puestos; «Delete» lo borra;
+- **Environments** (`/admin/environments`, `PlatformEnvironmentList`/`PlatformEnvironmentCard`, tabla virtual `platform_environment`): «New»
+  pide organización, tipo y primera empresa en un diálogo y *Create* crea el entorno (`NewDialog`; un trabajo de
+  la cola `environments`); «Copy» abre el mismo diálogo con el origen, la organización y el tipo *Sandbox* puestos; «Delete» lo borra;
   «Open» va a su dirección `/{cliente}/{entorno}/`. El campo *Time zone* (`dotfoundry_control.environment.time_zone`,
   13/11/2026) es la zona del entorno para lo que corre sin navegador (jobs, API, correos); es lo único que se puede
   cambiar en un entorno ya creado (`ControlPlaneService.SetTimeZoneAsync`). La lista y la ficha se releen solas mientras un entorno se crea, se

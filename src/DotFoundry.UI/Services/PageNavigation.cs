@@ -1,3 +1,4 @@
+using BlazorBlueprint.Components;
 using BlazorBlueprint.Primitives.DataGrid;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
@@ -7,6 +8,8 @@ using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Data;
 using DotFoundry.Tables;
+using DotFoundry.UI.Pages;
+using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.UI.Services;
 
@@ -21,6 +24,8 @@ public sealed class PageNavigation : IDisposable
     private readonly NavigationManager _navigation;
     private readonly IJSRuntime _js;
     private readonly IMetadataModelProvider _models;
+    private readonly DialogService _dialogs;
+    private readonly ToastService _toasts;
     private int _depth;
     /// <summary>
     /// The addresses being switched to with <see cref="Replace"/> (they add no history entry), once per replacement. A
@@ -29,11 +34,13 @@ public sealed class PageNavigation : IDisposable
     /// </summary>
     private readonly List<string> _replacing = [];
 
-    public PageNavigation(NavigationManager navigation, IJSRuntime js, IMetadataModelProvider models)
+    public PageNavigation(NavigationManager navigation, IJSRuntime js, IMetadataModelProvider models, DialogService dialogs, ToastService toasts)
     {
         _navigation = navigation;
         _js = js;
         _models = models;
+        _dialogs = dialogs;
+        _toasts = toasts;
         _navigation.LocationChanged += OnLocationChanged;
     }
 
@@ -91,8 +98,28 @@ public sealed class PageNavigation : IDisposable
     /// </summary>
     public void OpenKey(PageMetadata card, object key) => Child(PageRoutes.ForKey(_models.Current, card, key));
 
-    /// <summary>A new card; the equality filters (a subpage's link) fill the new record.</summary>
-    public void OpenNew(PageMetadata card, IReadOnlyList<ListFilter>? defaults = null) => Child(PageRoutes.For(_models.Current, card, defaults));
+    /// <summary>
+    /// A new record; the equality filters (a subpage's link) fill it. A card with <see cref="PageLayout.NewDialog"/> asks for
+    /// its first values in a dialog over the current page and opens once created; any other opens empty.
+    /// </summary>
+    public void OpenNew(PageMetadata card, IReadOnlyList<ListFilter>? defaults = null)
+    {
+        if (card.Layout.NewDialog is not null)
+            _ = CreateInDialogAsync(card, defaults);
+        else
+            Child(PageRoutes.For(_models.Current, card, defaults));
+    }
+
+    private async Task CreateInDialogAsync(PageMetadata card, IReadOnlyList<ListFilter>? defaults)
+    {
+        // Only Cancel and the close button discard: a stray click outside or Escape never loses what was typed.
+        var result = await _dialogs.OpenAsync<ModalCardDialog>(
+            new Dictionary<string, object?> { [nameof(ModalCardDialog.Page)] = card, [nameof(ModalCardDialog.Defaults)] = defaults },
+            new DialogOpenOptions { Title = T("New {0}", card.Table.Caption.ToLowerInvariant()), Size = DialogSize.Large, PreventClose = true });
+        if (result.Cancelled || result.GetData<TableEntity>() is not { } created) return;
+        _toasts.Success(T("Row created."), card.Table.Caption);
+        OpenRecord(card, created);
+    }
 
     public void Open(PageMetadata page, Guid? systemId = null)
     {

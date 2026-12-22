@@ -94,7 +94,7 @@ Crea ese sandbox una vez:
 1. Abre el Centro de administración (`http://localhost:8080/admin`) y ve a **Environments** y después **New**.
 2. Elige la organización `default` y el tipo **Sandbox**, y escribe `sandbox` como nombre (la primera empresa es
    `Main`).
-3. Sal de la ficha con **Back**: el entorno se crea en segundo plano y su estado pasa a **Active** en unos segundos.
+3. Pulsa **Create**: el entorno se crea en segundo plano y su estado pasa a **Active** en unos segundos.
    Está en `http://localhost:8080/default/sandbox/`.
 
 Con otro nombre u organización, pasa `--dev-environment <organización>/<nombre>` a `dotnet dotfoundry new` en el paso 2,

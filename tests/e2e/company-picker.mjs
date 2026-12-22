@@ -54,16 +54,17 @@ await step('a new company appears in both pickers without a reload', async () =>
   await admin.getByRole('heading', { level: 1, name: 'Companies' }).waitFor();
   await switcher(admin).waitFor();
   await admin.getByRole('button', { name: 'New', exact: true }).click();
-  await admin.waitForURL(/companies\/new$/);
+  await admin.locator('[data-modal-card]').waitFor();
   await admin.waitForTimeout(400);
   await fillField('Name', name);
   await fillField('DisplayName', display);
-  // Nothing is created until the card is left.
+  // Nothing is created until Create.
   await admin.waitForTimeout(800);
-  if (await admin.getByText('Row created.').count()) throw new Error('company created before leaving the card');
-  if ((await entries(other)).includes(display)) throw new Error('company in the picker before leaving the card');
-  await admin.getByRole('button', { name: 'Back', exact: true }).click();
+  if (await admin.getByText('Row created.').count()) throw new Error('company created before Create');
+  if ((await entries(other)).includes(display)) throw new Error('company in the picker before Create');
+  await admin.locator('[data-modal-ok]').click();
   await admin.getByText('Row created.').waitFor();
+  await admin.getByRole('button', { name: 'Back', exact: true }).click();
   await row(name).waitFor();
   await waitEntries(admin, e => e.includes(display), 'this tab');
   await waitEntries(other, e => e.includes(display), 'other tab');

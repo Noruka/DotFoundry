@@ -19,8 +19,15 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
 {
     private readonly Dictionary<string, string> _errors = [];
     private Task? _saving;
+    private IReadOnlySet<string> _prefilled = new HashSet<string>();
 
     public PageMetadata Page { get; } = page;
+
+    /// <summary>
+    /// A new row waits for an explicit save even when its key is complete, whatever the page's <c>DelayedInsert</c>: the
+    /// dialog of "New" (<see cref="PageLayout.NewDialog"/>) inserts it with <i>Create</i>.
+    /// </summary>
+    public bool DeferInsert { get; init; }
 
     /// <summary>The row being edited (null until loaded).</summary>
     public TableEntity? Entity { get; private set; }
@@ -174,6 +181,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         if (!Page.Table.IsVirtual)
             Entity.SystemId = Guid.CreateVersion7();
         PartLinks.ApplyDefaults(Entity, defaults);
+        _prefilled = (defaults ?? []).Where(d => d is { Operator: ListOperator.Equals, Value: not null }).Select(d => d.Property).ToHashSet();
         Version = null;
         Stored = null;
         SavedOnce = false;
@@ -238,7 +246,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         _errors.Remove(field.Key);
         Dirty = true;
         if (!Conflict) Error = null;
-        if (_errors.Count == 0 && IsNew && !Page.DelayedInsert && KeyComplete && CanSave)
+        if (_errors.Count == 0 && IsNew && !Page.DelayedInsert && !DeferInsert && KeyComplete && CanSave)
             await AutosaveAsync(cancellationToken);
         else
             // The page variables (IAfterGetRecord) follow the in-memory record after a field is validated.
@@ -286,6 +294,41 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         if (IsNew) Dirty = true;
         var saved = await FlushAsync(cancellationToken);
         return saved && !IsNew;
+    }
+
+    /// <summary>
+    /// The groups and fields the dialog of "New" shows: those of <see cref="PageLayout.NewDialog"/> (or all, if it names
+    /// none) that are shown and the user can fill in, plus the key to fill in and the fields that cannot be blank. What the
+    /// record was opened with (a subpage's link, what an action passed) is shown too, even if it is read-only.
+    /// </summary>
+    public IEnumerable<(PageGroupLayout Group, IReadOnlyList<PageFieldLayout> Fields)> NewDialogGroups()
+    {
+        var chosen = Page.Layout.NewDialog ?? [];
+        return VisibleGroups()
+            .Select(g => (g.Group, Fields: (IReadOnlyList<PageFieldLayout>)[.. g.Group.Fields.Where(f => Shown(f) && (_prefilled.Contains(Page.Field(f.Property).Key) || (CanEdit(f) && Asked(f))))]))
+            .Where(g => g.Fields.Count > 0);
+
+        bool Asked(PageFieldLayout item)
+        {
+            if (chosen.Count == 0 || chosen.Contains(item.Property)) return true;
+            var field = Page.Field(item.Property);
+            return Page.Table.KeyToFill.Contains(field) || field.NotBlank;
+        }
+    }
+
+    /// <summary>
+    /// Inserts the new row the dialog of "New" filled in; false, with <see cref="Error"/> or <see cref="FieldErrors"/>, if
+    /// it could not be.
+    /// </summary>
+    public async Task<bool> CreateAsync(CancellationToken cancellationToken = default)
+    {
+        if (Entity is null || !IsNew) return false;
+        if (!KeyComplete)
+        {
+            Error = T("Fill in {0}.", MissingKey());
+            return false;
+        }
+        return await SaveAsync(cancellationToken);
     }
 
     /// <summary>

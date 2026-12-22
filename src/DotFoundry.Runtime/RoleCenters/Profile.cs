@@ -133,5 +133,6 @@ public class ProfileCard : CardPage<Profile>
             g.Field(p => p.RoleCenter);
             g.Field(p => p.IsDefault);
         });
+        card.NewDialog();
     }
 }

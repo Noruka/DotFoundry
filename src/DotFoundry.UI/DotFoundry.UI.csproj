@@ -9,6 +9,7 @@
     <PackageReference Include="Hangfire.AspNetCore" />
     <PackageReference Include="Hangfire.PostgreSql" />
     <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="NuGet.Frameworks" />
     <PackageReference Include="NuGet.Versioning" />

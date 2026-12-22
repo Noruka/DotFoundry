@@ -39,6 +39,10 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'Npgsql*'
         update-types: ['version-update:semver-major']
+      # From 2.5.0 the MCP SDK requires the .NET 11 Microsoft.Extensions.* packages, also on .NET 10: it moves with the
+      # platform's next major.
+      - dependency-name: 'ModelContextProtocol*'
+        versions: ['>= 2.5.0']
       # 3.0.5 is packed in a format the .NET 10 SDK ignores, so the diagram styles and script are not served.
       - dependency-name: 'Z.Blazor.Diagrams*'
         versions: ['3.0.5']

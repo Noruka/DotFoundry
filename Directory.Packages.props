@@ -52,17 +52,17 @@
     <!-- Instruments extension packages for session debugging. -->
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <!-- S3-compatible file storage: AWS S3, MinIO, Cloudflare R2, Backblaze B2... -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
     <!-- OData v4: EDM model, $metadata and parsing of $filter/$orderby/$select/$expand for API pages -->
-    <PackageVersion Include="Microsoft.OData.Core" Version="8.5.0" />
-    <PackageVersion Include="Microsoft.OData.Edm" Version="8.5.0" />
+    <PackageVersion Include="Microsoft.OData.Core" Version="8.5.2" />
+    <PackageVersion Include="Microsoft.OData.Edm" Version="8.5.2" />
     <!-- MCP server of each environment: the official Model Context Protocol SDK (Apache-2.0). -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <!-- Reports, with no paid libraries: ClosedXML (MIT) for Excel, PDFsharp-MigraDoc (MIT) for PDF.
          MigraDoc stays on 6.2.x: from 6.5.0 the license is AGPL-3.0. PdfPig (Apache-2.0) only in tests, to read the PDF. -->
     <!-- Outgoing email: SMTP with MailKit (MIT) and HTML sanitizing with HtmlSanitizer (MIT). -->
-    <PackageVersion Include="MailKit" Version="5.1.1" />
-    <PackageVersion Include="HtmlSanitizer" Version="11.0.90" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
+    <PackageVersion Include="HtmlSanitizer" Version="11.0.103" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />

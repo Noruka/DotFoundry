@@ -1,7 +1,12 @@
 using Acme.Customers;
 using Fabrikam.Vehicles;
 using Microsoft.Extensions.Time.Testing;
+using DotFoundry.Data.Querying;
+using DotFoundry.Metadata;
+using DotFoundry.Runtime;
+using DotFoundry.Runtime.Pages;
 using DotFoundry.Tables;
+using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Testing;
 using DotFoundry.Tests.Support;
 
@@ -72,6 +77,16 @@ public sealed class ThingsTestEnvironment : DotFoundryTestEnvironment
 
             [PageAction("Stamp")]
             public void Stamp(Thing thing) => thing.Reason = "Stamped " + thing.Name;
+        }
+
+        [Page] public class ThingDialogCard : CardPage<Thing>
+        {
+            protected override void Build(CardBuilder<Thing> card)
+            {
+                card.Group("General", g => { g.Field(t => t.No); g.Field(t => t.Name); g.Field(t => t.Locked).ReadOnly(); });
+                card.Group("More", g => g.Field(t => t.Reason));
+                card.NewDialog(t => t.Name);
+            }
         }
 
         [Page] public class ThingList : ListPage<Thing>
@@ -363,6 +378,49 @@ public class TestingKitDynamicsTests(ThingsTestEnvironment env) : IClassFixture<
         var row = Assert.Single(await Rows(session, "No=T-ACT"));
         Assert.Equal("Stamped Early", row.GetType().GetProperty("Reason")!.GetValue(row));
     }
+
+    [Fact]
+    public async Task The_dialog_of_New_asks_for_its_fields_and_the_key_and_inserts_only_on_Create()
+    {
+        await using var session = env.Admin;
+        dynamic page = await OpenNew(session, "ThingDialogCard");
+        var card = NewDialog(session, (PageMetadata)page.Metadata);
+        await card.NewAsync(null);
+        Assert.Equal(["No", "Name"], Asked(card));
+
+        Assert.False(await card.CreateAsync());
+        Assert.NotNull(card.Error);
+
+        await Fill(card, "No", "T-DLG");
+        await Fill(card, "Name", "Dialog");
+        Assert.True(card.IsNew);
+        Assert.Empty(await Rows(session, "No=T-DLG"));
+
+        Assert.True(await card.CreateAsync());
+        Assert.False(card.IsNew);
+        Assert.Single(await Rows(session, "No=T-DLG"));
+    }
+
+    [Fact]
+    public async Task The_dialog_of_New_shows_what_the_record_was_opened_with()
+    {
+        await using var session = env.Admin;
+        dynamic page = await OpenNew(session, "ThingDialogCard");
+        var card = NewDialog(session, (PageMetadata)page.Metadata);
+        await card.NewAsync([new ListFilter("Locked", ListOperator.Equals, true), new ListFilter("Reason", ListOperator.Equals, "Copied"), new ListFilter("Secret", ListOperator.GreaterThan, 1)]);
+        Assert.Equal(["No", "Name", "Locked", "Reason"], Asked(card));
+    }
+
+    private static CardSession NewDialog(TestSession session, PageMetadata page)
+        => new(page, session.Services.GetRequiredService<TableService>(), session.Services.GetRequiredService<PageRecordsRunner>(), session.Services.GetRequiredService<PageTriggerRunner>()) { DeferInsert = true };
+
+    private static Task Fill(CardSession card, string property, object value)
+    {
+        card.Entity!.GetType().GetProperty(property)!.SetValue(card.Entity, value);
+        return card.ValidatedAsync(card.Page.Table.Field(property), null);
+    }
+
+    private static string[] Asked(CardSession card) => [.. card.NewDialogGroups().SelectMany(g => g.Fields).Select(f => f.Property.Name)];
 
     [Fact]
     public async Task An_action_with_options_needs_them()

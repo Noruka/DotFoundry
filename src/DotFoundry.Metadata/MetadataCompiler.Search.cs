@@ -25,6 +25,14 @@ public static partial class MetadataCompiler
         }
     }
 
+    /// <summary><c>NewDialog</c>: only fields the card shows (<c>DF0650</c>).</summary>
+    private static void ValidateNewDialog(PageMetadata page, List<MetadataError> errors)
+    {
+        foreach (var property in page.Layout.NewDialog ?? [])
+            if (!page.Layout.Groups.SelectMany(g => g.Fields).Any(f => f.Property == property))
+                errors.Add(new(MetadataErrorCodes.InvalidNewDialog, $"Page '{page.ClrType.Name}' asks for '{property.DeclaringType?.Name}.{property.Name}' in NewDialog, but the card does not show that field.", page.Name));
+    }
+
     /// <summary><c>[Table(DrillDownPage/LookupPage = …)]</c>: a list of that same table (<c>DF0141</c>, <c>DF0142</c>).</summary>
     private static void ValidateTablePages(IEnumerable<TableMetadata> tables, IReadOnlyDictionary<Type, PageMetadata> pagesByType, List<MetadataError> errors)
     {

@@ -102,7 +102,7 @@ await step('a line missing data cannot be left, and the user keeps what they typ
   await shot('lines-missing-data');
   await openCell(rows().first(), 'Customer No.');
   await chooseCustomer(rows().first(), 'LN02');
-  await rows().first().getByRole('button', { name: 'Save', exact: true }).click();   // accept the cell (Escape would discard it)
+  await rows().first().getByRole('button', { name: 'Save', exact: true }).press('Enter');   // accept the cell (Escape would discard it)
   await grid.locator('[data-toggle="edit"]').click();
   await grid.locator('[data-toggle="edit"][aria-pressed="false"]').waitFor();
   if (comments() !== '2') throw new Error('expected two comments, got ' + comments());

@@ -44,7 +44,7 @@ public class PlatformUserCard : CardPage<PlatformUser>
     {
         card.Group("General", g =>
         {
-            g.Description("The user is created when you leave the card or add a role. Without a password, the person gets an email to choose one if the instance email is set up; otherwise they cannot sign in until a password is set.");
+            g.Description("Without a password, the person gets an email to choose one if the instance email is set up; otherwise they cannot sign in until a password is set.");
             g.Field(u => u.Email).Control(FieldControl.Email).Editable<PlatformUser>(_ => false);
             g.Field(u => u.DisplayName);
             g.Field(u => u.UserCode).Help("How the user appears in records and in %me filters. Empty: one is proposed from the e-mail.");
@@ -58,6 +58,7 @@ public class PlatformUserCard : CardPage<PlatformUser>
             g.Field(u => u.Region);
         });
         card.Part<PlatformUserRolePart>().Caption("Roles").Link<PlatformUserRole>(r => r.UserId, u => u.SystemId);
+        card.NewDialog(u => u.Email, u => u.DisplayName, u => u.UserCode, u => u.Password);
     }
 
     [PageAction("Send password reset link", Icon = Icon.Mail, Visible = nameof(SignsInLocally),
@@ -125,6 +126,7 @@ public class PlatformRoleCard : CardPage<PlatformRole>
             g.Field(r => r.Clients).ReadOnly();
         });
         card.Part<PlatformRolePermissionSetPart>().Caption("Permission sets").Link<PlatformRolePermissionSet>(s => s.RoleName, r => r.Name);
+        card.NewDialog();
     }
 }
 
@@ -175,6 +177,7 @@ public class PlatformPermissionSetCard : CardPage<PlatformPermissionSet>
             g.Field(s => s.IsSystem).ReadOnly();
         });
         card.Part<PlatformPermissionEntryPart>().Caption("Permissions").Link<PlatformPermissionEntry>(e => e.SetCode, s => s.Code);
+        card.NewDialog();
     }
 }
 
@@ -370,6 +373,7 @@ public class OrganizationMemberCard : CardPage<OrganizationMember>
             g.Field(m => m.Password).Control(FieldControl.Password).Help("Only for a new user: their first password. It is never shown.").Visible<OrganizationMember>(m => !m.SignsInExternally);
             g.Field(m => m.Source).ReadOnly();
         });
+        card.NewDialog();
     }
 }
 
@@ -441,7 +445,7 @@ public class CenterUserCard : CardPage<CenterUser>
     {
         card.Group("General", g =>
         {
-            g.Description("The user is created when you leave the card or add a role. With an external sign-in, the person is linked by this e-mail the first time they sign in; with the licensing service, people are created then.");
+            g.Description("With an external sign-in, the person is linked by this e-mail the first time they sign in; with the licensing service, people are created then.");
             g.Field(u => u.Email).Control(FieldControl.Email).Editable<CenterUser>(_ => false);
             g.Field(u => u.DisplayName);
             g.Field(u => u.UserCode);
@@ -451,6 +455,7 @@ public class CenterUserCard : CardPage<CenterUser>
             g.Field(u => u.External).ReadOnly();
         });
         card.Part<CenterUserRolePart>().Caption("Platform roles").Link<CenterUserRole>(r => r.UserId, u => u.SystemId);
+        card.NewDialog(u => u.Email, u => u.DisplayName, u => u.UserCode, u => u.Password);
     }
 
     [PageAction("Unlink sign-in", Icon = Icon.Unlink, Visible = nameof(IsLinked), Destructive = true,

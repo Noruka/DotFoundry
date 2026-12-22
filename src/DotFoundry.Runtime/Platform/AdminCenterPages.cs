@@ -220,6 +220,7 @@ public class PlatformCustomerCard : CardPage<PlatformCustomer>
             g.Field(c => c.ReadOnly).ReadOnly();
         });
         card.Part<PlatformEnvironmentPart>().Caption("Environments").Link<PlatformEnvironment>(e => e.CustomerCode, c => c.Code);
+        card.NewDialog(c => c.Code, c => c.Name, c => c.ContactEmail);
     }
 }
 
@@ -277,7 +278,6 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
     {
         card.Group("General", g =>
         {
-            g.Description("The environment is created when you leave the card.");
             g.Field(e => e.CustomerCode).Editable<PlatformEnvironment>(PlatformEnvironment.IsNew);
             g.Field(e => e.Type).Editable<PlatformEnvironment>(PlatformEnvironment.IsNew);
             g.Field(e => e.CopiedFrom).ReadOnly();
@@ -318,6 +318,7 @@ public class PlatformEnvironmentCard : CardPage<PlatformEnvironment>
             g.Field(e => e.TierCode).Help("Its size: database connections, parallel jobs and, in a container, CPU and memory. A container takes a new size when it restarts, right after the change.");
         });
         card.RefreshWhile(e => PlatformEnvironment.InProgress(e) || e.FileMigrationOpen);
+        card.NewDialog();
     }
 
     [PageAction("Open", Icon = Icon.LogIn, Promoted = true, Permission = "Read", Enabled = nameof(IsActive), Tooltip = "Work in this environment.")]

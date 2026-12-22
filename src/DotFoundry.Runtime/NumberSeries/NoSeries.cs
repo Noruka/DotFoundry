@@ -157,6 +157,7 @@ public class NoSeriesCard : CardPage<NoSeries>
         });
         card.Part<NoSeriesLinesPart>().Caption("Lines").Link<NoSeriesLine>(l => l.SeriesCode, s => s.Code);
         card.Part<NoSeriesRelationshipsPart>().Caption("Relationships").Link<NoSeriesRelationship>(r => r.Code, s => s.Code);
+        card.NewDialog();
     }
 }
 

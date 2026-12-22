@@ -433,8 +433,23 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
     private bool _attachments;
     private bool _changeLog;
     private Func<object, bool>? _refresh;
+    private IReadOnlyList<PropertyInfo>? _newDialog;
 
     internal CardBuilder() { }
+
+    /// <summary>
+    /// "New" asks for the first values in a dialog instead of opening an empty card: the record is created when the user
+    /// presses <i>Create</i>, and then its card opens. Nothing is created if the dialog is cancelled. The dialog shows
+    /// <paramref name="fields"/> (with their caption, help, editor and <c>Visible</c> condition on the card), or every field
+    /// of the card the user can fill in if none is given, always adding the card's key and <c>[NotBlank]</c> fields. A field
+    /// that is not on the card is error <c>DF0650</c>.
+    /// <code>card.NewDialog(c =&gt; c.Code, c =&gt; c.Name);</code>
+    /// </summary>
+    public CardBuilder<TEntity> NewDialog(params Expression<Func<TEntity, object?>>[] fields)
+    {
+        _newDialog = [.. fields.Select(f => ExpressionHelper.Property(f))];
+        return this;
+    }
 
     /// <summary>
     /// The card re-reads itself every two seconds while its row meets the condition and there are no unsaved changes:
@@ -500,7 +515,7 @@ public sealed class CardBuilder<TEntity> : PageBuilder<TEntity> where TEntity : 
     public CardBuilder<TEntity> ChangeLog() { _changeLog = true; return this; }
 
     internal PageLayout ToLayout() => WithElements(new PageLayout([], [], null, null, false, Layout: _layout)
-        { EditableWhen = _editable, ReadOnlyMessage = _readOnlyMessage, Attachments = _attachments, ChangeLog = _changeLog, RefreshWhen = _refresh },
+        { EditableWhen = _editable, ReadOnlyMessage = _readOnlyMessage, Attachments = _attachments, ChangeLog = _changeLog, RefreshWhen = _refresh, NewDialog = _newDialog },
         ContentElements.ToElements());
 }
 

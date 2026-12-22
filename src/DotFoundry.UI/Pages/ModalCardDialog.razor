@@ -1,10 +1,13 @@
+@using DotFoundry.Data.Querying
 @inject TableService Tables
 @inject PageRecordsRunner Records
 @inject PageTriggerRunner Triggers
 @*
-    A saved record on its card in a dialog, opened by code (RunModalAsync) that waits for the answer: the card's visible
-    groups and fields with their validation, the key read-only. Changes stay pending until "OK", which writes them and
-    closes; "Cancel" or Escape closes without writing.
+    A record on its card in a dialog: the card's groups and fields with their validation. Changes stay pending until the
+    confirming button, which writes them and closes; "Cancel" closes without writing.
+    - With a SystemId, a saved record opened by code (RunModalAsync) that waits for the answer, with its key read-only.
+    - Without one, a new record ("New" on a page with NewDialog): the fields the page asks for, inserted with "Create";
+      the dialog returns the record.
 *@
 <div class="flex min-w-0 flex-col gap-4" data-modal-card="@Page.Name">
     @if (_card.Entity is not { } entity)
@@ -15,26 +18,35 @@
                 <BbAlertDescription>@T("The record no longer exists.")</BbAlertDescription>
             </BbAlert>
         }
-        else
+        else if (_card.Error is null)
         {
             <div class="flex min-h-32 items-center justify-center"><BbSpinner AriaLabel="@T("Loading")" /></div>
         }
     }
     else
     {
-        <div class="flex max-h-[65vh] flex-col gap-4 overflow-y-auto pr-1">
-        @foreach (var (group, _) in _card.VisibleGroups())
+        <div class="flex max-h-[65vh] flex-col gap-4 overflow-y-auto px-1 pb-1">
+        @foreach (var (group, fields) in Groups())
         {
             <div class="flex flex-col gap-3" data-group="@group.Caption">
-                <BbTypographySmall Class="text-muted-foreground">@Page.Text(group.Caption)</BbTypographySmall>
+                @if (!Creating || Groups().Count > 1)
+                {
+                    <BbTypographySmall Class="text-muted-foreground">@Page.Text(group.Caption)</BbTypographySmall>
+                }
+                @if (Creating && group.Description is not null)
+                {
+                    <BbTypographyMuted>@Page.Text(group.Description)</BbTypographyMuted>
+                }
                 <div class="@(group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2")">
-                    @foreach (var item in group.Fields.Where(_card.Shown))
+                    @foreach (var item in fields)
                     {
                         var field = Page.Field(item.Property);
                         <FieldEditor @key="field.Key" Entity="entity" Field="field" Layout="item" Page="Page"
-                                     ReadOnly="@(_saving || field.IsKey || !_card.CanEdit(item) || !_card.CanSave)"
+                                     ReadOnly="@(_saving || (field.IsKey && !Creating) || !_card.CanEdit(item) || !_card.CanSave)"
                                      Error="@_card.FieldErrors.GetValueOrDefault(field.Key)"
-                                     Changing="() => _changing++" Validated="@(error => ValidatedAsync(field, error))" />
+                                     Changing="() => _changing++" Validated="@(error => ValidatedAsync(field, error))"
+                                     Assist="@(item.AssistEdit is null || !Creating ? null : () => AssistAsync(item, entity))"
+                                     Class="@(item.FullWidth && group.Columns == 2 ? "sm:col-span-2" : null)" />
                     }
                 </div>
             </div>
@@ -49,7 +61,13 @@
     }
     <div class="flex justify-end gap-2">
         <BbButton Variant="ButtonVariant.Outline" Disabled="_saving" OnClick="() => Dialog.CancelAsync()" data-modal-cancel="">@T("Cancel")</BbButton>
-        <BbButton Disabled="@(_saving || _changing > 0 || _card.Entity is null)" OnClick="OkAsync" data-modal-ok="">@T("OK")</BbButton>
+        <BbButton Disabled="@(_saving || _changing > 0 || _card.Entity is null)" OnClick="OkAsync" data-modal-ok="">
+            @if (_saving)
+            {
+                <BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Saving")" />
+            }
+            @(Creating ? T("Create") : T("OK"))
+        </BbButton>
     </div>
 </div>
 
@@ -59,8 +77,13 @@
     /// <summary>The card page.</summary>
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
 
-    /// <summary>The saved record to show.</summary>
-    [Parameter, EditorRequired] public Guid SystemId { get; set; }
+    /// <summary>The saved record to show, or null to create one.</summary>
+    [Parameter] public Guid? SystemId { get; set; }
+
+    /// <summary>Equality filters that fill the new record (the link of the subpage or what an action passed).</summary>
+    [Parameter] public IReadOnlyList<ListFilter>? Defaults { get; set; }
+
+    private bool Creating => SystemId is null;
 
     private CardSession _card = null!;
     private int _changing;
@@ -68,8 +91,40 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _card = new CardSession(Page, Tables, Records, Triggers);
-        await _card.LoadAsync(SystemId);
+        _card = new CardSession(Page, Tables, Records, Triggers) { DeferInsert = Creating };
+        if (SystemId is { } saved)
+        {
+            await _card.LoadAsync(saved);
+            return;
+        }
+        // The dialog stands in for the page: IOnOpenPage may refuse, as when the card is opened.
+        try
+        {
+            await Triggers.OpenAsync(Page);
+            await _card.NewAsync(Defaults);
+        }
+        catch (PlatformException ex)
+        {
+            _card.Error = ex.Message;
+        }
+    }
+
+    private IReadOnlyList<(PageGroupLayout Group, IReadOnlyList<PageFieldLayout> Fields)> Groups()
+        => Creating
+            ? [.. _card.NewDialogGroups()]
+            : [.. _card.VisibleGroups().Select(g => (g.Group, (IReadOnlyList<PageFieldLayout>)[.. g.Group.Fields.Where(_card.Shown)]))];
+
+    private async Task<string?> AssistAsync(PageFieldLayout item, TableEntity entity)
+    {
+        try
+        {
+            await Triggers.AssistEditAsync(Page, item, entity);
+            return null;
+        }
+        catch (PlatformException ex)
+        {
+            return ex.Message;
+        }
     }
 
     private async Task ValidatedAsync(FieldMetadata field, string? error)
@@ -88,12 +143,12 @@
         _saving = true;
         try
         {
-            if (!await _card.FlushAsync()) return;
+            if (!await (Creating ? _card.CreateAsync() : _card.FlushAsync())) return;
         }
         finally
         {
             _saving = false;
         }
-        await Dialog.CloseAsync(DialogResult.Ok(true));
+        await Dialog.CloseAsync(DialogResult.Ok(Creating ? _card.Entity! : true));
     }
 }

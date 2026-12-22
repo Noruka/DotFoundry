@@ -112,6 +112,7 @@ and the number was kept (`WK0088` and `NF0088` are now `DF0088`).
 | `DF0610` | `InvalidTelemetryEndpoint` | `[assembly: Extension(Telemetry = …)]` that is not an absolute `https` address or carries a user name, a query or a fragment; `TelemetryHeaders` that are not `name=value` pairs separated by commas, repeat a name, or come without `Telemetry`; see [Telemetry](telemetry.md#for-extension-developers) | — |
 | `DF0640` | `InvalidShortcutKey` | A `[PageAction(ShortcutKey = …)]` that is not modifiers (`Ctrl`, `Shift`, `Alt`) plus a supported key, a letter, digit or editing key without `Ctrl` or `Alt`, `Shift` with a digit, or a shortcut the browser or the platform already use; see [Keyboard shortcuts](sdk/actions.md#keyboard-shortcuts) | — |
 | `DF0641` | `DuplicateShortcutKey` | Two actions of a page with the same `ShortcutKey`, counting those its page extensions add | — |
+| `DF0650` | `InvalidNewDialog` | `card.NewDialog(…)` names a field that is not on the card; see [Creating in a dialog](sdk/pages.md#creating-in-a-dialog-newdialog) | — |
 
 ## Ranges
 
@@ -183,7 +184,8 @@ Each development takes the next free range of ten:
 | `DF0620`–`DF0629` | MCP server (2026-12-20): tool calls of the environment's MCP server; see below; `DF0624`–`DF0629` free |
 | `DF0630`–`DF0639` | Security hardening (2026-12-21): replaced security services, credential throttling, developer token proofs, isolated sandboxes, worker networks, embedded links and trusted proxies; see below; `DF0637`–`DF0639` free |
 | `DF0640`–`DF0649` | Temporary tables, progress windows and action shortcuts (2026-12-21): `DF0640`–`DF0641` from the compiler, `DF0642`–`DF0644` at runtime; see below; `DF0645`–`DF0649` free |
-| `DF0650`– | Free: the next development that needs codes |
+| `DF0650`–`DF0659` | New records in a dialog (2026-12-22): `DF0650` from the compiler; `DF0651`–`DF0659` free |
+| `DF0660`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 

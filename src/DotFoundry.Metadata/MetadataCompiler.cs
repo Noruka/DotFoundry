@@ -192,6 +192,7 @@ public static partial class MetadataCompiler
             ValidateParts(page, pagesByType, errors);
             ValidateOpensCard(page, pagesByType, errors);
             ValidateSearch(page, errors);
+            ValidateNewDialog(page, errors);
         }
         ValidateTablePages(tables, pagesByType, errors);
         ValidateWizards(pages, extensions, errors);

@@ -107,6 +107,7 @@ public class PlatformEnvironmentTierCard : CardPage<PlatformEnvironmentTier>
             g.Field(t => t.CpuCores).Help("CPU limit of its container, in cores. 0: no limit.");
             g.Field(t => t.MemoryMb).Help("Memory limit of its container. 0: no limit.");
         });
+        card.NewDialog();
     }
 }
 
@@ -155,6 +156,7 @@ public class PlatformQuotaPlanCard : CardPage<PlatformQuotaPlan>
             g.Field(p => p.RequestsPerMinute).Help("Per environment: pages, API calls and file downloads.");
             g.Field(p => p.IdleMinutes).Help("Minutes without requests before a container sandbox is stopped. 0: the instance default.");
         });
+        card.NewDialog();
     }
 }
 

@@ -104,6 +104,7 @@ public class PlatformPackageFeedCard : CardPage<PlatformPackageFeed>
             g.Field(f => f.SearchQuery).Help("What is searched in the feed to list extensions, in NuGet search syntax (tags:dotfoundry-extension). Empty, every package of the feed: the usual for a private feed. Only packages that depend on DotFoundry.Sdk are offered.");
             g.Field(f => f.IncludePrerelease).Help("Offer prerelease versions (1.2.0-beta) as the version to install and as updates.");
         });
+        card.NewDialog(f => f.Name, f => f.Url, f => f.CustomerCode, f => f.UserName, f => f.Password);
     }
 
     [PageAction("Test connection", Icon = Icon.PlugZap, Promoted = true, Permission = "Read", Tooltip = "Calls the feed with its credentials and tells what it answered.")]

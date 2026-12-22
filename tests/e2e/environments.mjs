@@ -89,13 +89,14 @@ await step('create company Second from the Companies page', async () => {
   await page.goto(base + '/companies');
   await page.getByRole('heading', { level: 1, name: 'Companies' }).waitFor();
   await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.waitForURL(/companies\/new$/);
+  await page.locator('[data-modal-card]').waitFor();
   await page.waitForTimeout(400);
   await fillField('Name', companyName);
   await fillField('DisplayName', 'Second Company Ltd.');
-  // The company is created when the card is left.
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  // Create makes the company and opens its card.
+  await page.locator('[data-modal-ok]').click();
   await page.getByText('Row created.').waitFor();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await row(companyName).waitFor();
   await shot('companies-light');
 });
@@ -199,8 +200,9 @@ await step('copy production to a sandbox', async () => {
   await page.waitForTimeout(400);
   if ((await page.locator('#field-CopiedFrom').inputValue().catch(() => '')) !== 'production' && !(await page.getByText('production').count())) throw new Error('copy source not filled');
   await fillField('Name', 'production-copy-' + stamp);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('[data-modal-ok]').click();
   await page.getByText('Row created.').waitFor();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await waitState('production-copy-' + stamp, 'Active');
   if (!(await row('production-copy-' + stamp).innerText()).includes('production')) throw new Error('row: ' + await row('production-copy-' + stamp).innerText());
 });

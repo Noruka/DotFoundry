@@ -449,6 +449,7 @@ public class PlatformPrivateNetworkCard : CardPage<PlatformPrivateNetworkEntry>
             g.Field(e => e.Environment).Help("Only this environment's extensions may call it. Empty: every environment.");
             g.Field(e => e.Description).FullWidth();
         });
+        card.NewDialog();
     }
 }
 

@@ -139,16 +139,16 @@ Since 2026-10-15 they are normal pages (`src/DotFoundry.Runtime/Platform`), in C
 their card and their actions. Organizations, environments and operations live in the [Admin center](admin-center.md)
 (`/admin`, 2026-11-26); companies and the job queue, in each environment:
 
-- **Companies** (`CompanyList`/`CompanyCard` over `dotfoundry.company`): "New" creates the company when its card is left or an
-  action runs (`DelayedInsert`; the `CompanySource` source calls `CompanyService.CreateAsync`, which runs the per-company
+- **Companies** (`CompanyList`/`CompanyCard` over `dotfoundry.company`): "New" asks for the
+  company in a dialog and *Create* makes it (`NewDialog`; the `CompanySource` source calls `CompanyService.CreateAsync`, which runs the per-company
   installations), "Delete"
   deletes it with all its rows and "Open" works in it (`?company=`).
 - **Organizations** (`/admin/organizations`, `PlatformCustomerList`/`PlatformCustomerCard`, virtual table
   `platform_customer`; formerly "Platform customers"): code, name and email; the card shows its environments and its members.
   An organization is a control plane customer (`dotfoundry_control.customer`); the code `admin` is reserved.
-- **Environments** (`/admin/environments`, `PlatformEnvironmentList`/`PlatformEnvironmentCard`, virtual table `platform_environment`): the new
-  card asks for organization, type and first company and creates the environment when the card is left (`DelayedInsert`;
-  a job in the `environments` queue); "Copy" opens the new card with the source, the organization and the *Sandbox* type filled in; "Delete" deletes it;
+- **Environments** (`/admin/environments`, `PlatformEnvironmentList`/`PlatformEnvironmentCard`, virtual table `platform_environment`): "New"
+  asks for organization, type and first company in a dialog and *Create* makes the environment (`NewDialog`;
+  a job in the `environments` queue); "Copy" opens the same dialog with the source, the organization and the *Sandbox* type filled in; "Delete" deletes it;
   "Open" goes to its address `/{customer}/{environment}/`. The *Time zone* field (`dotfoundry_control.environment.time_zone`,
   2026-11-13) is the environment's time zone for what runs without a browser (jobs, API, emails); it is the only thing that can be
   changed on an environment already created (`ControlPlaneService.SetTimeZoneAsync`). The list and the card reread themselves while an environment is being created,

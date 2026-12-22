@@ -54,12 +54,15 @@ await step('a private network entry with link-local addresses is rejected', asyn
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByText('Loopback and link-local addresses are never allowed.').first().waitFor();
   await fillField('Entry', '169.254.0.0/16');
+  await page.locator('[data-modal-ok]').click();
   await page.getByText(/link-local addresses .* which are never allowed/).first().waitFor();
 });
 
 await step('a valid entry is saved and listed', async () => {
   await fillField('Entry', entry);
   await fillField('Description', 'E2E storage server');
+  await page.locator('[data-modal-ok]').click();
+  await page.locator('[data-card]').waitFor();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.locator('tbody tr').filter({ hasText: entry }).first().waitFor();
   await shot('file-storage-private-network');

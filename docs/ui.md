@@ -174,12 +174,16 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   anchor row and Ctrl+click (Cmd on macOS) adds or removes a row (Blueprint's `SelectionBehavior="Replace"`). The
   checkbox column appears only while two or more rows are selected: the grid does not drop a column that leaves its
   markup, so `BbDataGridSelectColumn` stays and is collapsed to no width with its content hidden. While the list is
-  being edited, the click on an editable cell belongs to the cell.
+  being edited, the click on an editable cell opens the cell and selects its row (`SelectOnly`).
 - **Opening a row** (2026-12-20): only from the link (`data-row-link`) in the key column (the first key column shown,
-  or the `OpensCard` key field) or, when that column is not visible, in the first visible column (`ListView.LinkField`);
+  or the `OpensCard` key field) or, when that column is not visible, in the first visible column (`ListView.LinkField`).
+  The link is only as wide as its text: the rest of the cell selects the row like any other;
   a drill-down always uses the first visible column. "Detail" on the bar opens the single selected row.
 - **Read-only by default**; "Edit list" (pencil icon on the bar, with Modify permission) edits cell by cell
-  (2026-10-11). The editable cells are outlined (`data-edit-cell` with the column title) and a click opens them; the
+  (2026-10-11). The grid is drawn as a sheet: ruled cells of a fixed height (`SheetCell`, `SheetHeader`), the ones that
+  cannot be edited shaded, and an outline on the editable cell (`data-edit-cell` with the column title) under the pointer
+  and on the open one, whose editor has no box of its own, so the row does not change height. The accept and cancel buttons
+  of the open cell are visible on touch screens and, with a mouse, only when they get the keyboard focus. The
   grid's own edit button in every cell is hidden with a cell class (`[&>button]:hidden`, which is why the cell
   content is always wrapped), so there is no pencil per cell (2026-12-20): `EditMode=Cell`, a draft with `TableEntity.Clone()`, Enter or another cell accept the value and
   `CommitCellAsync` copies it to the row, which stays in `_modified`; the row is written when leaving it (2026-10-17:
@@ -197,7 +201,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   rows that do not meet it.
 - **Inline insertion** with `[Page(DelayedInsert = true)]`: "New" adds a line at the top of the grid that is inserted when
   leaving it. See [Pages: addresses, navigation and saving](sdk/pages.md#inline-insertion-delayedinsert).
-- **Drill-down** (2026-12-03): with `list.DrillDown<TLista, T>().Link(…)`, the first column is the link and clicking the row
+- **Drill-down** (2026-12-03): with `list.DrillDown<TLista, T>().Link(…)`, the first column is the link and clicking it
   navigates to that list with the row's filters in the address (`PageNavigation.OpenList`); an empty value filters by `''`.
   This is what lists over a [query](queries.md) use, which have no card and no "New", "Edit list" or "Delete"
   (`TableService.Can` only grants reading).
@@ -306,7 +310,9 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   full list", with the code's filters fixed; with several rows the list keeps its selection checkboxes (`ListView.PickMany`)
   and *OK* returns the marked rows. A modal card (`RunModalAsync`) opens `Pages/ModalCardDialog.razor`: the card's visible
   groups as `FieldEditor` grids over a `CardSession`, the key read-only, the changes pending until *OK* writes them
-  (`data-modal-ok`, `data-modal-cancel`).
+  (`data-modal-ok`, `data-modal-cancel`). The same dialog creates records: on a card with
+  [`NewDialog`](sdk/pages.md#creating-in-a-dialog-newdialog), `PageNavigation.OpenNew` opens it with the fields of
+  `CardSession.NewDialogGroups` and `DeferInsert`, *Create* calls `CardSession.CreateAsync`, and then the new card opens.
 - A lookup over a temporary table opens the same `LookupDialog` with `TemporaryRows`: `ListView` lists, filters, sorts and
   totals those rows in memory (`TableService.ListInMemoryAsync`, `TotalsInMemoryAsync`) and offers no New, Edit list or
   Delete ([Temporary tables](sdk/temporary-tables.md)).

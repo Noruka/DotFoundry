@@ -469,4 +469,8 @@ public static class MetadataErrorCodes
     public const string InvalidShortcutKey = "DF0640";
     /// <summary>The same <c>ShortcutKey</c> on two actions of a page, counting those its page extensions add.</summary>
     public const string DuplicateShortcutKey = "DF0641";
+
+    // New records in a dialog: DF0650.
+    /// <summary><c>card.NewDialog(…)</c> with a field that is not on the card.</summary>
+    public const string InvalidNewDialog = "DF0650";
 }

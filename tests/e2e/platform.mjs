@@ -50,7 +50,7 @@ async function switchCell(grid, title) {
   const line = grid.locator('tbody tr').first();
   await line.locator(`[data-edit-cell="${title}"]`).click();
   await line.getByRole('switch').click();
-  await line.getByRole('button', { name: 'Save', exact: true }).click();
+  await line.getByRole('button', { name: 'Save', exact: true }).press('Enter');
 }
 
 // Leaving edit mode inserts the pending line. Without Modify permission (a user's or client's roles) the edit button
@@ -84,7 +84,7 @@ export async function createPermissionSet(page, base, code, name, lines) {
     if (line.type === 'Page') {
       await row.getByRole('combobox').first().click();
       await page.getByRole('option', { name: 'Page', exact: true }).click();
-      await row.getByRole('button', { name: 'Save', exact: true }).click();
+      await row.getByRole('button', { name: 'Save', exact: true }).press('Enter');
     }
     await lookupCell(page, grid, 'Object', line.object, line.caption);
     for (const permission of line.permissions) await switchCell(grid, permission);

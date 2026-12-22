@@ -182,6 +182,12 @@ public sealed record PageLayout(
     /// </summary>
     public Func<object, bool>? RefreshWhen { get; init; }
 
+    /// <summary>
+    /// The fields the dialog of "New" asks for (<c>NewDialog</c>): empty means every field the user can fill in; null, that
+    /// "New" opens the empty card.
+    /// </summary>
+    public IReadOnlyList<PropertyInfo>? NewDialog { get; init; }
+
     /// <summary>How often the page reloads while <see cref="RefreshWhen"/> holds.</summary>
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(2);
 

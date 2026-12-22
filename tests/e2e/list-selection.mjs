@@ -1,6 +1,8 @@
-// List selection, links and editing: a plain row click selects only that row and opens nothing, Ctrl+click adds rows
+// List selection, links and editing: a plain row click selects only that row and opens nothing (not even on the blank
+// part of the key cell), Ctrl+click adds rows
 // and the checkbox column appears from two selected rows; the card opens from the key column's link; "Edit list"
-// outlines the editable cells, without an edit button per cell, and a click opens one; a column header's filter menu
+// draws the cells as a sheet, without an edit button per cell, and a click opens one, selects its row and keeps the row's
+// height; a column header's filter menu
 // opens the filter pane on that column ("Filter…") or filters by the selected row's value; page inspection is a pane
 // beside the list that follows the selected row. Creates its own customers LS01…LS04 and deletes them at the end.
 // Screenshots: list-selection-*.png.
@@ -44,6 +46,15 @@ await step('a plain click selects one row and opens nothing', async () => {
   await page.waitForTimeout(400);
   if (await selected('LS02') || !(await selected('LS03'))) throw new Error('a plain click did not replace the selection');
 });
+await step('a click on the blank part of the key cell only selects', async () => {
+  const cell = row('LS02').locator('td').filter({ has: page.locator('[data-row-link]') });
+  const { width, height } = await cell.boundingBox();
+  await cell.click({ position: { x: width - 6, y: height / 2 } });
+  await page.waitForTimeout(400);
+  if (!page.url().includes('/customers?')) throw new Error('the key cell navigated to ' + page.url());
+  if (!(await selected('LS02'))) throw new Error('LS02 not selected');
+  await nameCell('LS03').click();
+});
 await step('ctrl+click adds rows and shows the checkbox column', async () => {
   await nameCell('LS04').click({ modifiers: ['Control'] });
   await page.getByRole('button', { name: 'Delete 2', exact: true }).waitFor();
@@ -61,7 +72,7 @@ await step('the key column link opens the card', async () => {
   await page.getByRole('heading', { name: 'Customers' }).waitFor();
   await row('LS04').waitFor();
 });
-await step('edit list outlines editable cells without edit buttons', async () => {
+await step('edit list opens a cell in place without edit buttons', async () => {
   await page.waitForTimeout(500);   // the list read after coming back
   await page.locator('[data-toggle="edit"]').first().click();
   await page.locator('[data-toggle="edit"][aria-pressed="true"]').first().waitFor();
@@ -69,14 +80,18 @@ await step('edit list outlines editable cells without edit buttons', async () =>
   const pencils = await page.locator('tbody td > button').evaluateAll(b => b.filter(x => x.offsetParent !== null).length);
   if (pencils) throw new Error(`${pencils} visible edit buttons in the cells`);
   await shot('list-selection-edit-light');
+  const before = (await row('LS03').boundingBox()).height;
   await nameCell('LS03').click();
   await row('LS03').locator('#field-Name').waitFor();
+  if (!(await selected('LS03'))) throw new Error('the row being edited is not selected');
+  if (Math.abs((await row('LS03').boundingBox()).height - before) > 1) throw new Error('the row changed height');
   await row('LS03').locator('#field-Name').press('Escape');
   await page.locator('[data-toggle="edit"]').first().click();
   await page.locator('[data-toggle="edit"][aria-pressed="false"]').first().waitFor();
 });
 await step('filter by this value filters the column by the selected row', async () => {
-  await nameCell('LS03').click();
+  // The cell opened before left LS03 selected; a second click on the only selected row clears the selection.
+  if (!(await selected('LS03'))) await nameCell('LS03').click();
   await page.locator('[data-column-filter="Name"]').click();
   await shot('list-selection-column-menu-light');
   await page.locator('[data-action="filter-by-value"]').click();

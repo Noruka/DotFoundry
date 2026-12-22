@@ -179,14 +179,16 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   ancla y Ctrl+clic (Cmd en macOS) añade o quita una fila (`SelectionBehavior="Replace"` de Blueprint). La columna de
   casillas solo aparece mientras hay dos o más filas seleccionadas: el grid no quita una columna que sale de su
   marcado, así que `BbDataGridSelectColumn` se queda, plegada a ancho cero y con su contenido oculto. Mientras se edita
-  la lista, el clic en una celda editable es de la celda.
+  la lista, el clic en una celda editable abre la celda y selecciona su fila (`SelectOnly`).
 - **Abrir una fila** (20/12/2026): solo desde el enlace (`data-row-link`) de la columna clave (la primera columna clave
   visible, o el campo clave de `OpensCard`) o, si esa columna no está visible, de la primera columna visible
-  (`ListView.LinkField`); un drill-down usa siempre la primera columna visible. «Detail» en la barra abre la única fila
+  (`ListView.LinkField`). El enlace solo ocupa lo que su texto: el resto de la celda selecciona la fila como cualquier otra; un drill-down usa siempre la primera columna visible. «Detail» en la barra abre la única fila
   seleccionada.
 - **Solo lectura por defecto**; «Edit list» (icono lápiz de la barra, con permiso Modify) edita celda a celda
-  (11/10/2026). Las celdas editables se ven recuadradas (`data-edit-cell` con el título de la columna) y un clic las
-  abre; el botón de edición que el grid pone en cada celda se oculta con una clase de celda (`[&>button]:hidden`, por
+  (11/10/2026). El grid se dibuja como una hoja: celdas delimitadas de alto fijo (`SheetCell`, `SheetHeader`), las que no
+  se pueden editar sombreadas, y un contorno en la celda editable (`data-edit-cell` con el título de la columna) bajo el
+  puntero y en la abierta, cuyo editor no lleva recuadro propio, así que la fila no cambia de alto. Los botones de aceptar
+  y cancelar de la celda abierta se ven en pantallas táctiles y, con ratón, solo al recibir el foco del teclado; el botón de edición que el grid pone en cada celda se oculta con una clase de celda (`[&>button]:hidden`, por
   eso el contenido de la celda va siempre envuelto), así que no hay lápiz por celda (20/12/2026): `EditMode=Cell`, borrador con `TableEntity.Clone()`, Enter u otra celda aceptan el valor y
   `CommitCellAsync` lo copia a la fila, que queda en `_modified`; la fila se escribe al salir de ella (17/10/2026:
   `LeaveLinesAsync` desde `EditCellAsync` hacia otra fila, dejar de editar, recargar, `BeforeRun` de las acciones, New y
@@ -203,7 +205,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   filas que no lo cumplen.
 - **Inserción en línea** con `[Page(DelayedInsert = true)]`: «New» añade una línea arriba del grid que se inserta al
   salir de ella. Ver [Páginas: direcciones, navegación y guardado](sdk/pages.md#inserción-en-línea-delayedinsert).
-- **Drill-down** (03/12/2026): con `list.DrillDown<TLista, T>().Link(…)`, la primera columna es el enlace y pulsar la fila
+- **Drill-down** (03/12/2026): con `list.DrillDown<TLista, T>().Link(…)`, la primera columna es el enlace y pulsarlo
   navega a esa lista con los filtros de la fila en la dirección (`PageNavigation.OpenList`); un valor vacío filtra por `''`.
   Es lo que usan las listas sobre una [consulta](queries.md), que no tienen ficha ni «New», «Edit list» o «Delete»
   (`TableService.Can` solo da lectura).
@@ -312,7 +314,10 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   «Elegir de la lista completa», con los filtros del código fijos; con varias filas la lista conserva sus casillas de
   selección (`ListView.PickMany`) y *OK* devuelve las filas marcadas. Una ficha modal (`RunModalAsync`) abre
   `Pages/ModalCardDialog.razor`: los grupos visibles de la ficha como rejillas de `FieldEditor` sobre un `CardSession`, la
-  clave de solo lectura y los cambios pendientes hasta que *OK* los escribe (`data-modal-ok`, `data-modal-cancel`).
+  clave de solo lectura y los cambios pendientes hasta que *OK* los escribe (`data-modal-ok`, `data-modal-cancel`). El
+  mismo diálogo crea registros: en una ficha con [`NewDialog`](sdk/pages.md#crear-en-un-diálogo-newdialog),
+  `PageNavigation.OpenNew` lo abre con los campos de `CardSession.NewDialogGroups` y `DeferInsert`, *Create* llama a
+  `CardSession.CreateAsync` y después se abre la ficha nueva.
 - Una búsqueda sobre una tabla temporal abre el mismo `LookupDialog` con `TemporaryRows`: `ListView` lista, filtra, ordena y
   totaliza esas filas en memoria (`TableService.ListInMemoryAsync`, `TotalsInMemoryAsync`) y no ofrece New, Editar lista ni
   Delete ([Tablas temporales](sdk/temporary-tables.md)).

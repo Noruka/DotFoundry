@@ -19,7 +19,7 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); await shot('fail-' + name.replace(/\W+/g, '_')); } };
 const fillField = async (id, text) => { const f = page.locator('#field-' + id); await f.fill(text); await f.press('Tab'); };
 // The list loads after the heading: wait for its first row or its empty message before looking for a row.
-const loaded = () => page.locator('tbody tr').first().waitFor();
+const loaded = () => page.locator('tbody tr').or(page.getByText('Create the first one with New.')).first().waitFor();
 const section = (href) => page.locator(`[data-admin-section="${href}"]`);
 
 await signIn(page, base);
@@ -41,6 +41,7 @@ await step('a tier is created from its card', async () => {
     await fillField('Rank', '1');
     await fillField('MaxConnections', '5');
     await fillField('Code', 'e2e-small');
+    await page.locator('[data-modal-ok]').click();
     await page.waitForURL(/environment-tiers\/e2e-small/);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
   }
@@ -61,6 +62,7 @@ await step('a plan is created from its card', async () => {
     await fillField('MaxStorageMb', '100000');
     await fillField('RequestsPerMinute', '1000');
     await fillField('Code', 'e2e-plan');
+    await page.locator('[data-modal-ok]').click();
     await page.waitForURL(/plans\/e2e-plan/);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
   }

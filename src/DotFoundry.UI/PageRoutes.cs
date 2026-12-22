@@ -80,18 +80,29 @@ public static class PageRoutes
     public static string For(MetadataModel model, PageMetadata page, IReadOnlyList<ListFilter>? filters)
         => filters is { Count: > 0 } ? QueryHelpers.AddQueryString(For(model, page), FilterQuery(page.Table, filters)) : For(model, page);
 
-    /// <summary>A row's card: the list (or card) slug plus the record key, one segment per key field.</summary>
-    public static string For(MetadataModel model, PageMetadata page, TableEntity entity)
-        => page.Table.IsSetup ? Slug(model, page) : $"{Slug(model, page)}/{string.Join('/', KeySegments(page.Table, entity))}";
+    /// <summary>
+    /// A row's card: the list (or card) slug plus the record key, one segment per key field. <paramref name="list"/> is the
+    /// list it is opened from (<see cref="ListAt"/>), when several share the card; without it, the card's own list.
+    /// </summary>
+    public static string For(MetadataModel model, PageMetadata page, TableEntity entity, PageMetadata? list = null)
+        => page.Table.IsSetup ? Slug(model, page) : $"{Slug(model, list ?? page)}/{string.Join('/', KeySegments(page.Table, entity))}";
 
     /// <summary>A card by SystemId (when the row is not loaded); PageHost redirects it to its readable key.</summary>
-    public static string For(MetadataModel model, PageMetadata page, Guid systemId) => $"{Slug(model, page)}/{systemId}";
+    public static string For(MetadataModel model, PageMetadata page, Guid systemId, PageMetadata? list = null) => $"{Slug(model, list ?? page)}/{systemId}";
 
     /// <summary>
     /// The card of the row with that key: a single-field key value, or a SystemId (PageHost redirects it).
     /// </summary>
-    public static string ForKey(MetadataModel model, PageMetadata page, object key)
-        => key is Guid id ? For(model, page, id) : $"{Slug(model, page)}/{Uri.EscapeDataString(KeyText(key))}";
+    public static string ForKey(MetadataModel model, PageMetadata page, object key, PageMetadata? list = null)
+        => key is Guid id ? For(model, page, id, list) : $"{Slug(model, list ?? page)}/{Uri.EscapeDataString(KeyText(key))}";
+
+    /// <summary>A new card, with the values it inherits as filters in the query.</summary>
+    public static string ForNew(MetadataModel model, PageMetadata card, IReadOnlyList<ListFilter>? defaults, PageMetadata? list = null)
+    {
+        if (list is null || card.Table.IsSetup) return For(model, card, defaults);
+        var address = $"{Slug(model, list)}/{New}";
+        return defaults is { Count: > 0 } ? QueryHelpers.AddQueryString(address, FilterQuery(card.Table, defaults)) : address;
+    }
 
     /// <summary>
     /// A row's key segments: the primary key fields without the company, or SystemId if the table has no own key.
@@ -172,6 +183,9 @@ public static class PageRoutes
     {
         public bool IsNew => Key.Count == 1 && Key[0] == New;
         public bool IsRecord => Key.Count > 0 && !IsNew;
+
+        /// <summary>The list the address names, when <see cref="Page"/> is its card.</summary>
+        public PageMetadata? List { get; init; }
     }
 
     /// <summary>
@@ -197,7 +211,7 @@ public static class PageRoutes
             if (list is not null)
             {
                 if (rest.Length == 0) return new Match(list, []);
-                if (CardFor(model, list) is { } card) return new Match(card, rest);
+                if (CardFor(model, list) is { } card) return new Match(card, rest) { List = list };
                 return null;
             }
             var page = model.Pages.FirstOrDefault(p => p.Kind == PageKind.Card && Slug(model, p) == slug);
@@ -338,11 +352,25 @@ public static class PageRoutes
     // ---- List and card ----
 
     /// <summary>
-    /// The list a card opens from: the one declaring it as its card or, failing that, the first on its table.
+    /// The list a card opens from when nothing else says it: the one declaring it as its card or, failing that, the first
+    /// on its table. Of several, one that shows every row goes before one that opens filtered (<c>IOnOpenPage</c> or a
+    /// fixed table view), which may not contain the row.
     /// </summary>
     public static PageMetadata? ListFor(MetadataModel model, PageMetadata card)
-        => model.Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Layout.CardPageType == card.ClrType)
-           ?? model.Pages.FirstOrDefault(p => p.Kind == PageKind.List && p.Table == card.Table);
+        => First(model.Pages.Where(p => p.Kind == PageKind.List && p.Layout.CardPageType == card.ClrType))
+           ?? First(model.Pages.Where(p => p.Kind == PageKind.List && p.Table == card.Table));
+
+    private static PageMetadata? First(IEnumerable<PageMetadata> lists)
+        => lists.OrderBy(p => typeof(IOnOpenPage).IsAssignableFrom(p.ClrType) || p.Layout.TableView.Count > 0).FirstOrDefault();
+
+    /// <summary>
+    /// The list <paramref name="path"/> is on (itself, or a card opened under it) if it declares <paramref name="card"/> as
+    /// its card; null otherwise. Several lists can share a card: a record stays under the one it was opened from.
+    /// </summary>
+    public static PageMetadata? ListAt(MetadataModel model, string path, PageMetadata card)
+        => Resolve(model, path) is { } match && (match.List ?? match.Page) is { Kind: PageKind.List } list && list.Layout.CardPageType == card.ClrType
+            ? list
+            : null;
 
     /// <summary>The card a list opens: the declared one or, failing that, the first card on its table.</summary>
     public static PageMetadata? CardFor(MetadataModel model, PageMetadata list)

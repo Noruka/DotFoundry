@@ -74,6 +74,7 @@
   "Former customer": "Antiguo cliente",
   "Full view": "Vista completa",
   "General": "General",
+  "Gives every open opportunity the default probability of its stage.": "Pone a cada oportunidad abierta la probabilidad por defecto de su etapa.",
   "Healthcare": "Sanidad",
   "Hello {0},": "Hola, {0}:",
   "Hierarchy": "Jerarquía",
@@ -144,6 +145,8 @@
   "Related No.": "Nº relacionado",
   "Related To": "Relacionada con",
   "Renewal – {0}": "Renovación – {0}",
+  "Reset probabilities": "Restablecer probabilidades",
+  "Resetting probabilities": "Restableciendo probabilidades",
   "Retail": "Comercio minorista",
   "Sales Pipeline": "Canalización de ventas",
   "Sales Representative": "Vendedor",
@@ -196,6 +199,7 @@
   "{0:MMM yyyy}: {1:N0}": "{0:MMM yyyy}: {1:N0}",
   "{0} account(s) are customers now.": "{0} cuenta(s) ya son clientes.",
   "{0} open opportunities: {1:N0} in total, {2:N0} weighted.": "{0} oportunidades abiertas: {1:N0} en total, {2:N0} ponderado.",
+  "{0} opportunities updated.": "{0} oportunidades actualizadas.",
   "{0} opportunity(ies) won. Congratulations!": "{0} oportunidad(es) ganada(s). ¡Enhorabuena!",
   "Choose the series for accounts.": "Elige la serie de las cuentas."
 }

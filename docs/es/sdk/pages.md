@@ -68,6 +68,9 @@ navegador vuelve a la página anterior y un enlace se puede compartir o recargar
 con guiones (`/customers`, `/customers-scroll`, `/sales-invoices`); la ficha de una fila es la lista más la clave del
 registro (`/customers/C0001`; una clave compuesta, un tramo por campo; sin clave propia, el `SystemId`); una fila nueva,
 `/customers/new`. Una ficha que no es la ficha declarada de ninguna lista usa su propio caption (`/customer-tabs/C0001`).
+Cuando varias listas declaran la misma ficha, un registro se queda bajo la lista desde la que se abrió
+(`/my-opportunities/OPP-00001`), igual que su miga y *Back*; abierto desde cualquier otro sitio, va bajo la lista que muestra todas las
+filas antes que bajo una que se abre filtrada (`IOnOpenPage` o una vista fija de la tabla).
 Si dos extensiones declaran páginas con el mismo caption, las dos se distinguen con el nombre de su extensión delante
 (`/acme-customers/customers`). Los filtros con los que se abre una lista (un indicador del inicio) van en la query con la
 sintaxis de filtros (`/customers?Blocked=Yes&CreditLimit=..5000`), y la ficha nueva abierta desde una subpágina

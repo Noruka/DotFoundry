@@ -140,23 +140,30 @@ public sealed class RoleCenterService(IDbContextFactory<PlatformDbContext> facto
         var missing = declared.Where(r => !codes.Contains(r.Profile!.Code.Trim().ToUpperInvariant())).ToList();
         if (missing.Count == 0) return;
 
-        await UnitOfWorkScope.RunAsync(factory, async scope =>
+        try
         {
-            var hasDefault = await scope.Set<Profile>().AnyAsync(p => p.IsDefault, cancellationToken);
-            foreach (var roleCenter in missing)
+            await UnitOfWorkScope.RunAsync(factory, async scope =>
             {
-                var attribute = roleCenter.Profile!;
-                var isDefault = !hasDefault && (attribute.IsDefault || missing.All(r => !r.Profile!.IsDefault));
-                scope.Add(new Profile
+                var hasDefault = await scope.Set<Profile>().AnyAsync(p => p.IsDefault, cancellationToken);
+                foreach (var roleCenter in missing)
                 {
-                    Code = attribute.Code.Trim().ToUpperInvariant(),
-                    Caption = attribute.Caption ?? roleCenter.SourceCaption,
-                    RoleCenter = roleCenter.Name,
-                    IsDefault = isDefault,
-                });
-                hasDefault |= isDefault;
-            }
-        }, cancellationToken);
+                    var attribute = roleCenter.Profile!;
+                    var isDefault = !hasDefault && (attribute.IsDefault || missing.All(r => !r.Profile!.IsDefault));
+                    scope.Add(new Profile
+                    {
+                        Code = attribute.Code.Trim().ToUpperInvariant(),
+                        Caption = attribute.Caption ?? roleCenter.SourceCaption,
+                        RoleCenter = roleCenter.Name,
+                        IsDefault = isDefault,
+                    });
+                    hasDefault |= isDefault;
+                }
+            }, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // Someone else opening home at the same time created the same profiles first.
+        }
     }
 
     /// <summary>

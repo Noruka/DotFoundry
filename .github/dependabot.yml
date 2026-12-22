@@ -39,6 +39,9 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'Npgsql*'
         update-types: ['version-update:semver-major']
+      # 3.0.5 is packed in a format the .NET 10 SDK ignores, so the diagram styles and script are not served.
+      - dependency-name: 'Z.Blazor.Diagrams*'
+        versions: ['3.0.5']
       # The analyzer packed in DotFoundry.Sdk must load in the oldest supported .NET 10 SDK compiler, so Roslyn
       # moves only by hand.
       - dependency-name: 'Microsoft.CodeAnalysis*'

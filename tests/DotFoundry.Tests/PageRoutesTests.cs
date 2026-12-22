@@ -62,6 +62,31 @@ public class PageRoutesTests
     }
 
     [Fact]
+    public void A_card_shared_by_several_lists_stays_under_the_one_it_was_opened_from()
+    {
+        var crm = MetadataCompiler.Compile(typeof(Northwind.Crm.Opportunity).Assembly);
+        var card = crm.FindPage(typeof(Northwind.Crm.OpportunityCard).FullName!)!;
+        var all = crm.FindPage(typeof(Northwind.Crm.OpportunityList).FullName!)!;
+        var mine = crm.FindPage(typeof(Northwind.Crm.MyOpportunityList).FullName!)!;
+        var row = new Northwind.Crm.Opportunity { No = "OPP-1" };
+
+        // On its own the card belongs to the list with every row, not to the one that filters itself on opening.
+        Assert.Same(all, PageRoutes.ListFor(crm, card));
+        Assert.Equal("opportunities/OPP-1", PageRoutes.For(crm, card, row));
+
+        foreach (var (path, list) in new[] { ("opportunities", all), ("opportunities/new", all), ("my-opportunities", mine), ("my-opportunities/OPP-1", mine) })
+            Assert.Same(list, PageRoutes.ListAt(crm, path, card));
+        Assert.Null(PageRoutes.ListAt(crm, "accounts", card));
+        Assert.Null(PageRoutes.ListAt(crm, "", card));
+
+        Assert.Equal("my-opportunities/OPP-1", PageRoutes.For(crm, card, row, mine));
+        Assert.Equal("my-opportunities/OPP-1", PageRoutes.ForKey(crm, card, "OPP-1", mine));
+        Assert.Equal("my-opportunities/new?AccountNo=NW-1", PageRoutes.ForNew(crm, card, [new("AccountNo", ListOperator.Equals, "NW-1")], mine));
+        Assert.Same(card, PageRoutes.Resolve(crm, "/my-opportunities/OPP-1")!.Page);
+        Assert.Same(mine, PageRoutes.Resolve(crm, "/my-opportunities/OPP-1")!.List);
+    }
+
+    [Fact]
     public void The_key_in_the_path_becomes_equality_filters_in_the_type_of_each_key_field()
     {
         var filters = PageRoutes.KeyFilters(Page<CustomerCard>().Table, ["C0001"]);

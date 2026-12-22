@@ -8,4 +8,13 @@
     <ProjectReference Include="..\DotFoundry.UI\DotFoundry.UI.csproj" />
     <ProjectReference Include="..\DotFoundry.Reporting\DotFoundry.Reporting.csproj" />
   </ItemGroup>
+
+  <!-- App.razor links the stylesheet and script of the diagram canvas. A package version packed in a format this SDK does
+       not read restores and compiles, but the host then serves neither file and diagrams stop working: fail here instead. -->
+  <Target Name="CheckDiagramAssets" AfterTargets="ResolveStaticWebAssetsInputs">
+    <ItemGroup>
+      <_DiagramAsset Include="@(StaticWebAsset)" Condition="'%(StaticWebAsset.SourceId)' == 'Z.Blazor.Diagrams' And ('%(Filename)%(Extension)' == 'style.min.css' Or '%(Filename)%(Extension)' == 'script.min.js')" />
+    </ItemGroup>
+    <Error Condition="@(_DiagramAsset->Count()) &lt; 2" Text="The Z.Blazor.Diagrams package brings no static files this .NET SDK understands (style.min.css, script.min.js)." />
+  </Target>
 </Project>

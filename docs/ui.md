@@ -151,6 +151,8 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   `DiagramView`, `CalendarView`, `KanbanView` or `GanttView`. A calendar, a kanban, a Gantt, a journal or a wizard
   has a list address (`/booking-calendar`, `/time-journal?BatchName=DEFAULT`, `/set-up-crm`) and the first ones, with a
   key after it, open their card.
+- When several lists share a card, `PageNavigation` keeps the record under the list of the current address (`PageRoutes.ListAt`);
+  with no such list, `PageRoutes.ListFor` prefers one that does not open filtered.
 - `Services/PageNavigation` navigates when opening a row, a related page, a widget or "New", so **the browser's back button
   works** and links can be shared. "Back" goes back through the history if the user came from the app and to the list if
   they entered through a direct link.
@@ -347,7 +349,7 @@ scrolls sideways, so labels stay on one line and the page never overflows.
   an embedded list) pushes a layer on the scoped `Services/ActionShortcuts`, which registers each key once with Blueprint's
   `IKeyboardShortcutService` (also inside inputs); only the topmost layer handles a key, so a lookup or modal card over a
   page takes its keys and gives them back when it closes. A key runs only an action that is shown and enabled, as a click
-  would. The key is shown with `BbKbd` in the button's tooltip, with `BbDropdownMenuShortcut` in the menu, and in
+  would, and first leaves the field being typed in (`wwwroot/js/shortcuts.js`), so that its value is saved before the action runs. The key is shown with `BbKbd` in the button's tooltip, with `BbDropdownMenuShortcut` in the menu, and in
   `aria-keyshortcuts` ([Actions](sdk/actions.md#keyboard-shortcuts)).
 
 ## Panes, parts and FactBoxes

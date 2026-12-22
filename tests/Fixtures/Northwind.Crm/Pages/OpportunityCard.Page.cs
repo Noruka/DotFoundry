@@ -47,7 +47,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
     public void FullView() => Compact = false;
 
     /// <summary>Moves to another stage picked from a menu in the middle of the action.</summary>
-    [PageAction("Move to stage", Icon = Icon.ListOrdered, Permission = "Modify", Enabled = nameof(IsOpen))]
+    [PageAction("Move to stage", Icon = Icon.ListOrdered, Permission = "Modify", Enabled = nameof(IsOpen), ShortcutKey = "F8")]
     public async Task MoveToStage(Opportunity opportunity, ActionContext<Opportunity> context)
     {
         if (await context.StrMenuAsync<OpportunityStage>(T("Choose the new stage"), opportunity.Stage) is { } stage)
@@ -94,7 +94,7 @@ public class OpportunityCard : CardPage<Opportunity>, IAfterGetRecord<Opportunit
         card.Part<OpportunityActivitiesPart>().Caption("Activities").Link<Activity>(a => a.OpportunityNo, o => o.No).Link<Activity>(a => a.AccountNo, o => o.AccountNo);
     }
 
-    [PageAction("Mark as won", Icon = Icon.Trophy, Promoted = true, Permission = "Modify", Enabled = nameof(IsOpen))]
+    [PageAction("Mark as won", Icon = Icon.Trophy, Promoted = true, Permission = "Modify", Enabled = nameof(IsOpen), ShortcutKey = "F9")]
     public async Task MarkWon(Opportunity opportunity, ActionContext<Opportunity> context, IEventPublisher events)
     {
         // Ask before writing anything: a confirmation is no longer possible after the first write.

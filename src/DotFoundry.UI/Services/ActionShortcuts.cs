@@ -1,4 +1,5 @@
 using BlazorBlueprint.Primitives.Services;
+using Microsoft.JSInterop;
 
 namespace DotFoundry.UI.Services;
 
@@ -6,9 +7,10 @@ namespace DotFoundry.UI.Services;
 /// The keyboard shortcuts of page actions (<c>[PageAction(ShortcutKey = …)]</c>) in a circuit. Each page that shows its
 /// actions takes a layer (<see cref="Push"/>); a key runs the action of the topmost layer only, so a modal card opened over
 /// a page takes the keys while it is open and the page gets them back when it closes. Each key is registered once with
-/// Blueprint's keyboard service, which handles it also while typing in a field.
+/// Blueprint's keyboard service, which handles it also while typing in a field; the field is left first, so that its value
+/// reaches the page before the action runs, as with a click.
 /// </summary>
-public sealed class ActionShortcuts(IKeyboardShortcutService keyboard) : IDisposable
+public sealed class ActionShortcuts(IKeyboardShortcutService keyboard, IJSRuntime js) : IDisposable
 {
     private readonly List<Layer> _layers = [];
     private readonly Dictionary<string, IDisposable> _registered = new(StringComparer.Ordinal);
@@ -54,7 +56,7 @@ public sealed class ActionShortcuts(IKeyboardShortcutService keyboard) : IDispos
             {
                 _registered[key] = await keyboard.RegisterAsync(key, () => RunAsync(key), allowInEditable: true, id: $"page-action:{key}");
             }
-            catch (Exception ex) when (ex is ObjectDisposedException or Microsoft.JSInterop.JSDisconnectedException or TaskCanceledException)
+            catch (Exception ex) when (ex is ObjectDisposedException or JSDisconnectedException or TaskCanceledException)
             {
                 // The circuit is closing: nothing to listen to.
                 return;
@@ -62,8 +64,19 @@ public sealed class ActionShortcuts(IKeyboardShortcutService keyboard) : IDispos
         }
     }
 
-    private Task RunAsync(string key)
-        => _layers.Count > 0 && _layers[^1].Keys.TryGetValue(key, out var run) ? run() : Task.CompletedTask;
+    private async Task RunAsync(string key)
+    {
+        if (_layers.Count == 0 || !_layers[^1].Keys.TryGetValue(key, out var run)) return;
+        try
+        {
+            await js.InvokeVoidAsync("dotfoundryLeaveField");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            return;
+        }
+        await run();
+    }
 
     public void Dispose()
     {

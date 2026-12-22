@@ -84,7 +84,9 @@ await step('a [Media] field uploads an image to the storage and shows it', async
   await image.waitFor();
   const src = await image.getAttribute('src');
   const response = await page.request.get(await absolute(src));
-  if (response.status() !== 200 || response.headers()['content-type'] !== 'image/png') throw new Error(`image: ${response.status()} ${response.headers()['content-type']}`);
+  // Without ?inline=1 every file goes as an opaque download (FileEndpoints); the browser still draws it in an <img>.
+  if (response.status() !== 200) throw new Error(`image: ${response.status()}`);
+  if (await image.evaluate(i => i.naturalWidth) !== 1) throw new Error('the photo is not drawn');
   await page.locator('[data-save-state="pending"]').waitFor();   // the value stays on the record; Back writes it
   await shot('attachments-agent-photo');
   await page.locator('[data-card]').getByRole('button', { name: 'Back', exact: true }).click();

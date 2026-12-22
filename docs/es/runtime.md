@@ -161,7 +161,8 @@ Debajo, en `DotFoundry.Data/Querying`:
   Un `SaveChanges` síncrono (por ejemplo, desde una consulta LINQ síncrona en código de extensión) espera a estos ganchos y
   suscriptores asíncronos con `SyncOverAsync`, que los arranca sin el `SynchronizationContext` de quien llama: en un
   circuito de Blazor sus continuaciones quedarían en cola detrás del hilo bloqueado y la acción se quedaría colgada. El
-  volcado del registro de cambios al confirmar, `Validate` síncrono y la asignación de números esperan igual.
+  volcado del registro de cambios al confirmar, `Validate` síncrono, la asignación de números y los ajustes que se leen de
+  forma síncrona la primera vez (almacenamiento de archivos, red privada) esperan igual.
 - `DotFoundry.Data/DataContext` es el `IDataContext` de un contexto: sus consultas pasan por `PendingChangesQueryProvider` (un
   `EntityQueryProvider` de EF Core) que, antes de ejecutar, guarda lo pendiente si hay cambios y no se está guardando ya
   (síncrono o asíncrono, también con `AsNoTracking`); `GetAsync`/`FindAsync` leen por la clave de negocio con

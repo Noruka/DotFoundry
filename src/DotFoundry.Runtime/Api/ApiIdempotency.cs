@@ -208,6 +208,8 @@ public sealed class ApiIdempotency
     private async Task ReleaseAsync(string client, string key)
     {
         await using var context = await factory.CreateDbContextAsync(CancellationToken.None);
+        // Also when the call failed because its session was closed: the client may send it again.
+        context.SessionClosed = CancellationToken.None;
         await context.Set<ApiIdempotencyKey>().Where(k => k.ClientId == client && k.IdempotencyKey == key && !k.Completed).ExecuteDeleteAsync(CancellationToken.None);
     }
 }

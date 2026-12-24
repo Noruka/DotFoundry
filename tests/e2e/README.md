@@ -213,6 +213,9 @@ console error or 4xx/5xx response.
   each customer's invoices per year, filters by year in the URL, sorts by amount, offers no New, Edit list or Delete; a
   row drills down to the customer's invoices; the sales manager's Role Center renders *Sales by year* over the query
   (creates and deletes its customers QA…/QB… and their invoices; screenshots in light and dark).
+- `active-sessions.mjs`: closing browser tabs. Two tabs are listed with the page each is on; one's own is refused
+  (`DF0661`); the closed one shows a notice and starts again without signing in; *Close all sessions of this user* closes
+  the other tab and keeps the one in use. Screenshots `active-sessions-*` in light and dark.
 - `debugging.mjs` (with Acme Customers installed): debug sessions. Debug Setup turns on debug mode for the production
   environment; a session with *Live (sandbox)* is refused there (`DF0450`); *Debug my next session* opens a session; the next tab shows the *being debugged* warning while it creates
   a customer (deleted at the end); Active sessions lists it; closing the tab closes the session, the owner downloads the

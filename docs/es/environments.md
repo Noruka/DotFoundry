@@ -193,6 +193,48 @@ nuevo. La empresa nueva hereda el estado de instalación de las extensiones (`in
 se vuelven a ejecutar las instalaciones por empresa, y al final se publica `CompanyCopied` (ver
 [Excel y copiar empresa](sdk/excel-copy-company.md#copiar-empresa)).
 
+## Sesiones activas
+
+*Active sessions* (Ctrl+K, Administración) lista lo que está abierto ahora mismo en el entorno, lo haya abierto quien lo
+haya abierto:
+
+| Tipo | Qué es | Cómo reconocerla |
+| --- | --- | --- |
+| Navegador | Una pestaña del navegador; dura hasta que se cierra | El usuario y, en *Description*, la página en la que está (sin sus filtros) |
+| API | Una petición que se está respondiendo, de la API o del servidor MCP | El usuario o cliente de API, el id del cliente y el método y la ruta |
+| Trabajo | Un trabajo que corre en segundo plano | El usuario con el que corre y el trabajo; *Job queue entry* abre la entrada de la que sale |
+
+*This Session* marca la pestaña que estás usando. Las vistas *Browser tabs*, *API calls* y *Job runs* filtran la lista, que
+se actualiza sola mientras hay llamadas, ejecuciones o sesiones cerrándose. Las peticiones y ejecuciones que ya acabaron
+no están: el registro de la cola de trabajos guarda las ejecuciones. Los trabajos que aún esperan para empezar se
+gestionan en la [cola de trabajos](job-queue.md).
+
+Dos acciones cierran sesiones. Piden Delete sobre *Active Session* (conjunto de permisos del sistema `SESSIONS`):
+
+- **Close session** cierra las seleccionadas.
+- **Close all sessions of this user** cierra todo lo que ese usuario o cliente de API tiene abierto en este entorno, salvo
+  la sesión que estás usando. No toca otros entornos.
+
+Qué le pasa a una sesión cerrada:
+
+- Lo que está ejecutando se cancela, también una consulta en curso o que espera un bloqueo, y su transacción se revierte.
+  Ya no puede guardar nada más (`DF0660`). Lo que ya había confirmado se queda.
+- Una **pestaña del navegador** pasa a un aviso que lo dice, con un botón para empezar de nuevo.
+- Una **llamada de API** recibe un 403 con el código `SessionClosed` ([Errores](api.md#10-errores)).
+- Una **ejecución de trabajo** cuenta como fallida y su entrada se queda en *Error*, sin reintentos, hasta que alguien la
+  vuelva a poner preparada.
+- A su usuario no se le cierra el inicio de sesión ni se le bloquea. Para que no vuelva a entrar, bloquea al usuario o
+  borra el cliente de API.
+- La sesión que estás usando no se puede cerrar (`DF0661`). El log del servidor anota quién cerró qué.
+
+El código que calcula durante mucho tiempo sin usar la base de datos ni su token de cancelación no se puede interrumpir:
+la sesión se queda en *Closing* hasta que ese código acaba, y lo que intente guardar se rechaza.
+
+`SessionRegistry` guarda las sesiones en la memoria del proceso que sirve el entorno
+([Límites de una sola instancia](security.md#límites-de-una-sola-instancia)) y `SessionControl` las cierra: cancela
+`ExecutionOrigin.Closed`, el token enlazado a la petición, la acción de página y la ejecución del trabajo, y
+`ClosedSessionInterceptor` cancela el comando en curso y rechaza los siguientes.
+
 ## Organizaciones bloqueadas
 
 El cliente lleva el id de su organización en el proveedor de identidad (`customer.external_organization_id`, que usa el
@@ -205,8 +247,10 @@ personal de la plataforma en el [centro de administración](admin-center.md).
 - xunit: `CompanyScopingTests` (columna, filtro, asignación de empresa) y `EnvironmentsTests` (arranque con el entorno por
   defecto, crear, copiar y borrar entornos con sus archivos, empresas con sus filas, el aviso de cambios de empresas). `PostgresFixture` borra al final todas las bases de
   datos con su prefijo; `PlatformServices` monta el contenedor de servicios como el host.
+- xunit: `ActiveSessionTests` (cerrar ejecuciones de trabajos, llamadas de API y las sesiones de un usuario, y quién puede).
 - xunit: `BackgroundJobsTests` (de quién es cada trabajo) y `JobQueueTests` (la cola de trabajos del entorno).
 - Playwright: `tests/e2e/company-picker.mjs` (el selector de dos pestañas sigue una empresa creada, renombrada y borrada, y una pestaña cuya empresa se borra se
   queda en su página),
+  `tests/e2e/active-sessions.mjs` (cerrar pestañas del navegador),
   `tests/e2e/environments.mjs` y, después, `tests/e2e/jobs.mjs` (ver su README). Los demás recorridos trabajan en la empresa `Main` del entorno
   `production`: los datos de partida van en la base `dotfoundry_env_default_production` con `company_name = 'Main'`.

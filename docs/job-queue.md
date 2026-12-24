@@ -28,7 +28,7 @@ in error** cue. Platform jobs (creating, copying and deleting environments, vali
 | *On Hold* | Waiting: it does not run. It is how an entry created by hand starts and how an entry of an uninstalled extension is left. |
 | *Ready* | Ready: it runs when *Next Run* arrives. |
 | *In Process* | Running. It cannot be put on hold or run again until it finishes. |
-| *Error* | It failed on all its attempts. It does not run again until someone sets it to ready. |
+| *Error* | It failed on all its attempts, or someone closed its run. It does not run again until someone sets it to ready. |
 | *Finished* | A recurring entry that has no more runs (*Expires At* has passed). |
 
 Actions of the list and the card:
@@ -69,6 +69,8 @@ On the card, the *Recurrence* group:
   The server log records each one with `DF0531`. A run that already called `CommitAsync` is not repeated.
 - **Timeout (min.)** (60 by default; 0 for no limit): after that time the run is canceled, rolled back and counts as
   failed (`DF0386`).
+- **Stopping a run**: closing it in [Active sessions](environments.md#active-sessions) cancels it and leaves the entry in
+  *Error* without using its remaining attempts, recurring entries included.
 - **Category**: two entries in the same category never run at the same time (for example, two postings of the same
   journal). Without a category there is no exclusion. An entry never overlaps with itself: while it is *In Process* it is
   not picked up again.

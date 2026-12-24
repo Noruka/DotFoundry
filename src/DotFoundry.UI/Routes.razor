@@ -10,6 +10,7 @@
 @inject DotFoundry.Runtime.Debugging.ExecutionOrigin Origin
 @inject DotFoundry.Runtime.Debugging.SessionRegistry ActiveSessions
 @inject TimeProvider Clock
+@inject NavigationManager Navigation
 @implements IDisposable
 
 @*
@@ -24,7 +25,11 @@
     pages, which carry [AllowAnonymous]. Without a session it goes to /account/login with the return route; without
     permission (an administration screen) the access denied notice is shown inside the shell.
 *@
-@if (_ready)
+@if (_closed)
+{
+    <SessionClosedNotice />
+}
+else if (_ready)
 {
     <Router AppAssembly="typeof(Routes).Assembly">
         <Found Context="routeData">
@@ -91,13 +96,50 @@
         Session.Use(runtime, company);
         // The tab is a session of its own for debugging: listed in Active sessions until the circuit closes.
         if (!runtime.IsControlPlane && Me.UserId != Guid.Empty)
+        {
             Origin.BeginUi(ActiveSessions, runtime, Me, T("Browser"), Clock);
+            Describe(Navigation.Uri);
+            Navigation.LocationChanged += OnLocationChanged;
+            _closing = Origin.Closed.Register(() => _ = InvokeAsync(OnClosed));
+        }
         _reload = !FromAddress && EnvironmentAddress.Remembered(Registry, Environment) is not null;
         await ResolveTimeZoneAsync();
         _ready = true;
     }
 
-    public void Dispose() => Origin.End();
+    private bool _closed;
+    private CancellationTokenRegistration _closing;
+
+    /// <summary>
+    /// An administrator closed this session: the notice replaces the whole app, so nothing of it can be used, and
+    /// reloading opens a new session.
+    /// </summary>
+    private void OnClosed()
+    {
+        _closed = true;
+        Origin.End();
+        StateHasChanged();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => Describe(e.Location);
+
+    /// <summary>Active sessions shows the page the tab is on, without its query (filters are nobody else's business).</summary>
+    private void Describe(string uri)
+    {
+        if (Origin.Info is not { } info) return;
+        var path = new Uri(uri).AbsolutePath;
+        var prefix = EnvironmentAddress.Prefix(info.Environment);
+        if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) path = path[prefix.Length..];
+        path = Uri.UnescapeDataString(path.Length == 0 ? "/" : path);
+        info.Description = path.Length > 200 ? path[..200] : path;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        _closing.Dispose();
+        Origin.End();
+    }
 
     /// <summary>
     /// The session's time zone: the one the user chose in My settings and the browser's; if there is none,

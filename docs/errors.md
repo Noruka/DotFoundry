@@ -185,7 +185,8 @@ Each development takes the next free range of ten:
 | `DF0630`–`DF0639` | Security hardening (2026-12-21): replaced security services, credential throttling, developer token proofs, isolated sandboxes, worker networks, embedded links and trusted proxies; see below; `DF0637`–`DF0639` free |
 | `DF0640`–`DF0649` | Temporary tables, progress windows and action shortcuts (2026-12-21): `DF0640`–`DF0641` from the compiler, `DF0642`–`DF0644` at runtime; see below; `DF0645`–`DF0649` free |
 | `DF0650`–`DF0659` | New records in a dialog (2026-12-22): `DF0650` from the compiler; `DF0651`–`DF0659` free |
-| `DF0660`– | Free: the next development that needs codes |
+| `DF0660`–`DF0669` | Active sessions (2026-12-24): closing sessions; see below; `DF0662`–`DF0669` free |
+| `DF0670`– | Free: the next development that needs codes |
 
 ## Test kit (`DF0300`–`DF0309`)
 
@@ -737,6 +738,16 @@ Runtime codes in `SecurityHardeningErrors` (`src/DotFoundry.Runtime/Security`). 
 | `DF0642` | `DuplicateKey` | A row added to a temporary table (`Add`, `AddRange`, `CopyFromAsync`) with a key that is already there |
 | `DF0643` | `RowNotFound` | `Get` on a temporary table with a key that is not there |
 | `DF0644` | `ProgressCancelled` | The user pressed *Cancel* on a progress window and the code updated it or called `ThrowIfCancelled`; the work is rolled back |
+
+## Active sessions (`DF0660`–`DF0669`)
+
+They come from closing sessions in [Active sessions](environments.md#active-sessions). The constants are in
+`src/DotFoundry.Runtime/Debugging/SessionControl.cs` (`SessionErrors`). The code goes at the end of the message.
+
+| Code | Constant | When |
+| --- | --- | --- |
+| `DF0660` | `Closed` | Someone closed the session while it was working: a page action, an API call (403, `SessionClosed`) or a job run. What it had not committed is discarded |
+| `DF0661` | `OwnSession` | Someone tries to close the session they are using |
 
 ## Adding a code
 

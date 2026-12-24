@@ -12,6 +12,7 @@ public static class DebuggingServiceCollectionExtensions
         services.TryAddSingleton<SessionRegistry>();
         services.TryAddSingleton<DebugSessions>();
         services.TryAddScoped<ExecutionOrigin>();
+        services.TryAddScoped<SessionControl>();
         services.TryAddScoped<DebugWatch>();
         services.TryAddScoped<DebugSessionService>();
         services.AddTableSource<ActiveSession, ActiveSessionSource>();

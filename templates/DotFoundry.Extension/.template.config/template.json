@@ -76,7 +76,7 @@
     "dotfoundryVersion": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "0.6.0",
+      "defaultValue": "0.7.0",
       "description": "Version of the referenced DotFoundry.Sdk package.",
       "replaces": "DOTFOUNDRY_VERSION"
     },

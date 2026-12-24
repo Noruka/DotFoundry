@@ -506,5 +506,7 @@
   "Mark all as read": "Marcar todas como leídas",
   "No notifications": "No hay notificaciones",
   "Messages sent to you appear here.": "Aquí aparecen los mensajes que te envíen.",
-  "Mark as read": "Marcar como leída"
+  "Mark as read": "Marcar como leída",
+  "Session closed": "Sesión cerrada",
+  "An administrator closed this session. What you had not saved was discarded. Reload the page to start a new one.": "Un administrador cerró esta sesión. Se descartó lo que no habías guardado. Recarga la página para empezar una nueva."
 }

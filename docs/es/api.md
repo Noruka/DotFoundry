@@ -605,6 +605,7 @@ cada uno con su `code`, su `message` y, si es de una propiedad, su `target`. No 
 | 401 | (sin cuerpo) | Sin token, o caducado; la respuesta lleva `WWW-Authenticate: Bearer` | Pide un token nuevo |
 | 403 | `Forbidden` | Los roles del cliente no pueden ejecutar la página API, la operación sobre la tabla o la acción; el entorno no es de los del cliente; el cliente es de otra organización (`DF0357`) | Da al cliente un rol con los conjuntos de permisos adecuados, o permítele el entorno |
 | 403 | (sin cuerpo) | El token se emitió antes de que se borrara o cambiara el cliente (`DF0394`), o su credencial se revocó o caducó (`DF0556`), en el log del servidor | Pide un token nuevo con un secreto vigente |
+| 403 | `SessionClosed` | Un administrador cerró la llamada mientras se ejecutaba ([Sesiones activas](environments.md#sesiones-activas)); lo que no había guardado se descartó (`DF0660`) | Pregunta antes de repetirla |
 | 404 | `NotFound` | No existe el entorno, la API, la empresa, el conjunto, la fila o la acción (o la suscripción es de otro cliente) | Comprueba la dirección con el documento de servicio y `$metadata` |
 | 405 | `MethodNotAllowed` | El conjunto no permite insertar, cambiar o borrar; un método que no es `POST` sobre una acción; `PUT` u otro método que la API no usa (este sin cuerpo) | Usa las operaciones que permite la página API |
 | 412 | `PreconditionFailed` | El ETag de `If-Match` es antiguo: alguien cambió la fila después de que la leyeras | Vuelve a leer la fila y reintenta con su ETag nuevo |

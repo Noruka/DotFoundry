@@ -194,6 +194,7 @@ depurar a otra persona nunca enseña más datos de los que vería quien depura (
 *Debug sessions*, *Active sessions* y *Debug Setup* están en Ctrl+K (Administración). *Debug sessions* lista las sesiones
 del entorno con su objetivo, estado, ejecuciones, líneas grabadas e instantánea; su ficha muestra la cabecera de
 depuración al propietario, y *Attach debugger* lo que necesita un depurador para adjuntarse a una sesión en vivo.
+*Active sessions* también [cierra sesiones](environments.md#sesiones-activas).
 
 ### Configuración
 

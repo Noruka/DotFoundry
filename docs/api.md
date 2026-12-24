@@ -601,6 +601,7 @@ lists all of them, each with its `code`, `message` and, for a property, `target`
 | 401 | (no body) | No token, or it expired; the response carries `WWW-Authenticate: Bearer` | Get a new token |
 | 403 | `Forbidden` | The client's roles cannot run the API page, the table operation or the action; the environment is not among the client's; the client belongs to another organization (`DF0357`) | Give the client a role with the right permission sets, or allow it the environment |
 | 403 | (no body) | The token was issued before the client was deleted or changed (`DF0394`), or its credential was revoked or expired (`DF0556`), in the server log | Get a new token with a current secret |
+| 403 | `SessionClosed` | An administrator closed the call while it was running ([Active sessions](environments.md#active-sessions)); what it had not saved was discarded (`DF0660`) | Ask before repeating it |
 | 404 | `NotFound` | The environment, API, company, set, row or action does not exist (or the subscription belongs to another client) | Check the address against the service document and `$metadata` |
 | 405 | `MethodNotAllowed` | The set does not allow inserting, changing or deleting; a method other than `POST` on an action; `PUT` or another method the API does not use (this one with no body) | Use the operations the API page allows |
 | 412 | `PreconditionFailed` | The `If-Match` ETag is old: someone changed the row after you read it | Read the row again and retry with its new ETag |

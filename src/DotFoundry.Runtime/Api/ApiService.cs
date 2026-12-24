@@ -70,10 +70,10 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
             }
             await ServeAsync(http, model, tenant, environment, publisher, group, version, path);
         }
-        catch (Exception ex) when (Error(ex) is not null)
+        catch (Exception ex) when (Error(http, ex) is not null)
         {
             if (http.Response.HasStarted) throw;
-            await WriteErrorAsync(http, Error(ex)!);
+            await WriteErrorAsync(http, Error(http, ex)!);
         }
     }
 
@@ -90,10 +90,10 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
             var request = new ApiRequest(http, model, $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/{tenant}/{environment}/api/{publisher}/{group}/{version}");
             await DispatchAsync(request, (path ?? string.Empty).Trim('/'));
         }
-        catch (Exception ex) when (Error(ex) is not null)
+        catch (Exception ex) when (Error(http, ex) is not null)
         {
             if (http.Response.HasStarted) throw;
-            await WriteErrorAsync(http, Error(ex)!);
+            await WriteErrorAsync(http, Error(http, ex)!);
         }
     }
 
@@ -119,6 +119,10 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         {
             origin.BeginApi(sessions, runtime, user, http.TraceIdentifier, http.User.FindFirst(ClientIdClaim)?.Value,
                 http.Request.Headers[Debugging.DebugSessionService.HeaderName].FirstOrDefault(), $"{http.Request.Method} {http.Request.Path}", time);
+            // Closing the session cancels the request as if the client had left, except that it still gets an answer.
+            var aborted = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, origin.Closed);
+            http.Response.RegisterForDispose(aborted);
+            http.RequestAborted = aborted.Token;
             http.Response.OnCompleted(() =>
             {
                 origin.End();
@@ -131,7 +135,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     /// <summary>Writes the OData error for an expected exception and returns true; for any other, writes nothing and returns false.</summary>
     internal static async Task<bool> TryWriteErrorAsync(HttpContext http, Exception ex)
     {
-        if (Error(ex) is not { } error || http.Response.HasStarted) return false;
+        if (Error(http, ex) is not { } error || http.Response.HasStarted) return false;
         await WriteErrorAsync(http, error);
         return true;
     }
@@ -187,6 +191,12 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     }
 
     /// <summary>The exception converted to an OData error; null if it is not an expected one (it then becomes a 500).</summary>
+    private static ApiError? Error(HttpContext http, Exception ex)
+        // Closing the session surfaces in many ways (a cancellation, a cancelled command): they all get the same answer.
+        => http.RequestServices?.GetService<Debugging.ExecutionOrigin>()?.Closed.IsCancellationRequested == true
+            ? new(StatusCodes.Status403Forbidden, "SessionClosed", $"An administrator closed this call; what it had not saved was discarded. ({Debugging.SessionErrors.Closed})")
+            : Error(ex);
+
     private static ApiError? Error(Exception ex) => ex switch
     {
         ApiStatusException status => new(status.Status, status.Code, status.Message),

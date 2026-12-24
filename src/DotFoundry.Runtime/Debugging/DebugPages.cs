@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 using DotFoundry.Extensions;
 using DotFoundry.Pages;
+using DotFoundry.Security;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
 
@@ -147,8 +149,9 @@ public class DebugSessionCard : CardPage<DebugSession>
 }
 
 /// <summary>
-/// The sessions open in the environment right now, to choose one to debug. Being allowed to open this page is the
-/// permission to debug other users' sessions.
+/// The sessions open in the environment right now, to see who is doing what, close them or choose one to debug. Being
+/// allowed to open this page is part of the permission to debug other users' sessions; closing needs Delete on
+/// <see cref="ActiveSession"/>.
 /// </summary>
 [Page(UsageCategory.Administration), Caption("Active sessions")]
 public class ActiveSessionList : ListPage<ActiveSession>
@@ -156,12 +159,48 @@ public class ActiveSessionList : ListPage<ActiveSession>
     protected override void Build(ListBuilder<ActiveSession> list)
     {
         list.Column(s => s.UserName).Width(180);
-        list.Column(s => s.Kind).Width(110);
+        list.Column(s => s.Kind).Width(130);
+        list.Column(s => s.Status).Control(FieldControl.Badge).Width(130);
         list.Column(s => s.Description);
-        list.Column(s => s.StartedAt).Width(170);
-        list.Column(s => s.Debugged).Width(150);
+        list.Column(s => s.StartedAt).Width(180);
+        list.Column(s => s.Own).Width(160);
+        list.Column(s => s.ClientId).Width(170);
+        list.Column(s => s.Job).Width(180);
+        list.Column(s => s.Company).Width(150);
+        list.Column(s => s.Debugged).Width(190);
         list.OrderBy(s => s.StartedAt);
+        list.View("Browser tabs", v => v.Where(s => s.Kind, "Ui"));
+        list.View("API calls", v => v.Where(s => s.Kind, "Api"));
+        list.View("Job runs", v => v.Where(s => s.Kind, "Job"));
+        list.RefreshWhile(s => s.Kind != ExecutionKind.Ui || s.Status == ActiveSessionStatus.Closing);
     }
+
+    [PageAction("Close session", Icon = Icon.CircleX, Promoted = true, Permission = "Delete",
+        Confirm = "What the selected sessions are doing is cancelled and what they have not saved is lost. Their users are not signed out.",
+        Tooltip = "Cancels the selected browser tabs, API calls or job runs.")]
+    public void CloseSession(IQueryable<ActiveSession> selected, SessionControl control, ActionContext<ActiveSession> context)
+        => Closed(context, control.Close([.. selected.Select(s => s.SessionId)]));
+
+    [PageAction("Close all sessions of this user", Icon = Icon.UserX, Promoted = true, Permission = "Delete", Enabled = nameof(HasUser),
+        Confirm = "Everything this user or API client has open in this environment is cancelled, except the session you are using. They are not blocked and can come back in.",
+        Tooltip = "Closes the tabs, API calls and job runs this user or API client has open in this environment.")]
+    public void CloseUser(ActiveSession session, SessionControl control, ActionContext<ActiveSession> context)
+        => Closed(context, control.CloseAllOf(session.UserId));
+
+    private static void Closed(ActionContext context, int count)
+        => context.Message(count == 0 ? T("There was no open session left to close.") : T("{0} session(s) closed.", count));
+
+    public bool HasUser(ActiveSession session) => session.UserId != Guid.Empty;
+
+    [PageAction("Job queue entry", Icon = Icon.ListChecks, Area = ActionArea.Navigation, Enabled = nameof(HasEntry), Tooltip = "The job queue entry this run comes from.")]
+    public async Task JobQueueEntry(ActiveSession session, ActionContext<ActiveSession> context)
+    {
+        var entry = await context.Data.Query<JobQueue.JobQueueEntry>().FirstOrDefaultAsync(e => e.Id == session.JobQueueEntryId, context.CancellationToken)
+            ?? throw new PlatformException(T("The job queue entry no longer exists."));
+        context.Open<JobQueue.JobQueueEntryCard>(entry);
+    }
+
+    public bool HasEntry(ActiveSession session) => session.JobQueueEntryId is not null;
 
     [PageAction("Debug this session", Icon = Icon.BugPlay, Promoted = true,
         Tooltip = "Records what this browser tab runs from its next action on.")]
@@ -346,7 +385,7 @@ public sealed class DebugSessionSource : TableSource<DebugSession>
     public override TableOperations Operations => TableOperations.Read;
 }
 
-public sealed class ActiveSessionSource(SessionRegistry registry, DebugSessions sessions, Environments.EnvironmentAccessor environment) : TableSource<ActiveSession>
+public sealed class ActiveSessionSource(SessionRegistry registry, DebugSessions sessions, Environments.EnvironmentAccessor environment, ExecutionOrigin origin) : TableSource<ActiveSession>
 {
     public override TableOperations Operations => TableOperations.Read;
 
@@ -358,7 +397,22 @@ public sealed class ActiveSessionSource(SessionRegistry registry, DebugSessions 
             UserId = s.UserId,
             UserName = s.UserName,
             Description = s.Description,
+            ClientId = s.ClientId,
+            Job = s.Job,
+            JobQueueEntryId = s.JobQueueEntryId,
+            Company = s.Company,
+            Status = s.ClosedBy is null ? ActiveSessionStatus.Active : ActiveSessionStatus.Closing,
+            Own = s.SessionId == origin.SessionId,
             StartedAt = s.StartedAt,
             Debugged = sessions.IsWatched(s.SessionId),
         })]);
+}
+
+/// <summary>See the environment's active sessions and close them.</summary>
+[PermissionSet("SESSIONS", "Active sessions")]
+public sealed class ActiveSessionPermissions : PermissionSetDefinition
+{
+    protected override void Build(PermissionSetBuilder permissions) => permissions
+        .Table<ActiveSession>(TablePermission.Read | TablePermission.Delete)
+        .Page<ActiveSessionList>();
 }

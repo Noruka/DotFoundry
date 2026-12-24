@@ -184,6 +184,11 @@ only the platform writes. An entry runs **as whoever set it to ready** (or enque
 permissions and the indirect ones the job declares; those created by installation run as the system. If that user no longer
 exists or cannot sign in, the run fails and the entry must be set to ready again. See [Job queue](job-queue.md).
 
+### Active sessions
+
+The `SESSIONS` system set opens *Active sessions* and closes them: seeing the list needs Read on *Active Session* and
+closing needs Delete. See [Active sessions](environments.md#active-sessions).
+
 ### Calculated fields, relations, parts and widgets
 
 - A FlowField requires **read on the source table**: without that permission `TableService` leaves it uncalculated (its default value) and rejects sorting or filtering by it with `PermissionDeniedException` (`TableService.CanCalculate`).
@@ -659,7 +664,7 @@ secrets, isolated storage, FTP/SFTP, and SDK wrappers around third-party librari
 
 DotFoundry is designed for a single process per database (audit S-12, finding 10 of the hardening report): the
 catalog of loaded extensions, the per-IP attempt limit, those of public pages and the API, the sign-in
-tickets and the change log queue live in process memory. Two replicas behind a load balancer do not
+tickets, the active sessions and the change log queue live in process memory. Two replicas behind a load balancer do not
 notify each other: installing on one does not change the other and each one counts its own limits. A deployment cuts open
 sessions (they reconnect on their own). Scaling horizontally would require notifying model changes between processes and moving those
 counters to a shared store. [Container per environment](hosting.md) does not change this: it splits environments

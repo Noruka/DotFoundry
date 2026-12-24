@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using DotFoundry.Extensions;
 using DotFoundry.Tables;
 using DotFoundry.Runtime.Environments;
@@ -18,7 +17,7 @@ public enum ExecutionKind
 /// The circuit, the API and the job runners fill it in; <see cref="Extensibility.ExtensionExecution"/> reads it to know
 /// whether the execution belongs to a debug session. Scoped: one per circuit, request or run.
 /// </summary>
-public sealed class ExecutionOrigin
+public sealed class ExecutionOrigin(EnvironmentAccessor? session = null)
 {
     public ExecutionKind Kind { get; private set; }
 
@@ -41,6 +40,14 @@ public sealed class ExecutionOrigin
 
     /// <summary>The debug session of whoever queued the job, if it was queued while being debugged.</summary>
     public Guid? InheritedDebugSession { get; private set; }
+
+    private readonly CancellationTokenSource _closing = new();
+
+    /// <summary>Cancelled when an administrator closes the session: whatever it runs stops and nothing more is saved.</summary>
+    public CancellationToken Closed => _closing.Token;
+
+    /// <summary>The session as Active sessions lists it, or null before it begins.</summary>
+    public SessionInfo? Info { get; private set; }
 
     /// <summary>The registration in <see cref="SessionRegistry"/>; disposing it removes the session from Active sessions.</summary>
     private IDisposable? _registration;
@@ -72,7 +79,15 @@ public sealed class ExecutionOrigin
         Kind = kind;
         Description = description;
         StartedAt = time.GetUtcNow();
-        _registration = registry.Add(new SessionInfo(SessionId, kind, environment, user.UserId, user.DisplayName, description, StartedAt));
+        Info = new SessionInfo(SessionId, kind, environment, user.UserId, user.DisplayName, description, StartedAt)
+        {
+            ClientId = ClientId,
+            Job = Jobs.Count > 0 ? Jobs[0] : null,
+            JobQueueEntryId = Jobs.Count > 1 && Guid.TryParse(Jobs[1], out var entry) ? entry : null,
+            CompanySource = () => session?.CompanyName,
+            Cancellation = _closing,
+        };
+        _registration = registry.Add(Info);
     }
 
     /// <summary>The session ended (the circuit closed, the request or the run finished).</summary>
@@ -80,40 +95,5 @@ public sealed class ExecutionOrigin
     {
         _registration?.Dispose();
         _registration = null;
-    }
-}
-
-/// <summary>A session of <see cref="SessionRegistry"/>.</summary>
-public sealed record SessionInfo(string SessionId, ExecutionKind Kind, EnvironmentRuntime Environment, Guid UserId, string UserName, string Description, DateTimeOffset StartedAt);
-
-/// <summary>
-/// The sessions open in this process (browser tabs, API requests, job runs), for the Active sessions page, where one is
-/// chosen to debug it. In memory: each host process lists its own.
-/// </summary>
-public sealed class SessionRegistry
-{
-    private readonly ConcurrentDictionary<string, SessionInfo> _sessions = new();
-
-    /// <summary>Raised with the id of a session that ended.</summary>
-    public event Action<string>? Removed;
-
-    public IDisposable Add(SessionInfo session)
-    {
-        _sessions[session.SessionId] = session;
-        return new Registration(this, session.SessionId);
-    }
-
-    public IReadOnlyList<SessionInfo> Of(EnvironmentRuntime environment)
-        => [.. _sessions.Values.Where(s => s.Environment == environment).OrderBy(s => s.StartedAt)];
-
-    public SessionInfo? Find(string sessionId) => _sessions.TryGetValue(sessionId, out var session) ? session : null;
-
-    private sealed class Registration(SessionRegistry registry, string sessionId) : IDisposable
-    {
-        public void Dispose()
-        {
-            if (registry._sessions.TryRemove(sessionId, out _))
-                registry.Removed?.Invoke(sessionId);
-        }
     }
 }

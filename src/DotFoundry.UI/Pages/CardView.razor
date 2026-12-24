@@ -144,14 +144,7 @@ else
                 @if (HasFactBoxes)
                 {
                     @* Toggle the FactBox pane (right). *@
-                    <BbTooltip>
-                        <BbTooltipTrigger AsChild="true">
-                            <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                                <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
-                            </BbButton>
-                        </BbTooltipTrigger>
-                        <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
-                    </BbTooltip>
+                    <FactBoxToggle Open="_factBoxOpen" OnToggle="ToggleFactBox" />
                 }
             </Trailing>
         </ActionBar>

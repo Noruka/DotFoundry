@@ -1,0 +1,14 @@
+@* The icon button on the right of an action bar that shows or hides the FactBox pane. *@
+<BbTooltip>
+    <BbTooltipTrigger AsChild="true">
+        <BbButton Variant="@(Open ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="OnToggle" aria-pressed="@(Open ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
+            <LucideIcon aria-hidden="true" Name="@(Open ? "panel-right-close" : "panel-right-open")" Size="16" />
+        </BbButton>
+    </BbTooltipTrigger>
+    <BbTooltipContent>@(Open ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
+</BbTooltip>
+
+@code {
+    [Parameter, EditorRequired] public bool Open { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnToggle { get; set; }
+}

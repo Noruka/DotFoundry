@@ -3,12 +3,8 @@
 @using DotFoundry.Runtime.Planning
 @using DotFoundry.UI.Pages.Planning
 @using DotFoundry.UI.Services
-@inject IMetadataModelProvider Models
-@inject PlanningService Planning
-@inject IPermissions Permissions
-@inject PageNavigation Pages
+@inherits PlanningViewBase
 @inject ToastService Toasts
-@inject PagePanes Panes
 
 @*
     Calendar page: the table's rows as appointments in the Blueprint Scheduler (day, week, work week and month views;
@@ -33,52 +29,38 @@
 
     <ActionBar Label="@T("{0} actions", Page.Caption)">
         <ChildContent>
-            <ActionGroup Name="new" Position="20" Visible="@(_card is not null && _canInsert)">
-                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenNew(null, null)" Disabled="_busy" data-action="new">
+            <ActionGroup Name="new" Position="20" Visible="@(Card is not null && CanInsert)">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenNew(null, null)" Disabled="Busy" data-action="new">
                     <LucideIcon aria-hidden="true" Name="plus" Size="16" />
                     @T("New")
                 </BbButton>
             </ActionGroup>
-            <ActionGroup Name="record" Position="30" Visible="@(_card is not null)">
-                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="OpenCurrent" Disabled="@(_busy || _current is null)" data-action="open">
+            <ActionGroup Name="record" Position="30" Visible="@(Card is not null)">
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenCard(Current)" Disabled="@(Busy || Current is null)" data-action="open">
                     <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                     @T("Open")
                 </BbButton>
             </ActionGroup>
-            <PageActions Page="Page" Shortcuts="true" Position="40" Target="@CurrentTarget()" Disabled="_busy" Executed="OnActionExecuted" Failed="@(message => _error = message)" />
+            <PageActions Page="Page" Shortcuts="true" Position="40" Target="@CurrentTarget()" Disabled="Busy" Executed="OnActionExecuted" Failed="@(message => Error = message)" />
         </ChildContent>
         <Trailing>
-            @if (_current is not null)
+            @if (Current is not null)
             {
-                <BbBadge Variant="BadgeVariant.Secondary" data-current>@FieldDisplay.Key(Page.Table, _current)</BbBadge>
+                <BbBadge Variant="BadgeVariant.Secondary" data-current>@FieldDisplay.Key(Page.Table, Current)</BbBadge>
             }
-            <BbTooltip>
-                <BbTooltipTrigger AsChild="true">
-                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
-                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
-                    </BbButton>
-                </BbTooltipTrigger>
-                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
-            </BbTooltip>
+            <RefreshButton OnClick="LoadAsync" Disabled="Busy" />
             @if (HasFactBoxes)
             {
-                <BbTooltip>
-                    <BbTooltipTrigger AsChild="true">
-                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
-                        </BbButton>
-                    </BbTooltipTrigger>
-                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
-                </BbTooltip>
+                <FactBoxToggle Open="FactBoxOpen" OnToggle="ToggleFactBox" />
             }
         </Trailing>
     </ActionBar>
 
-    @if (_error is not null)
+    @if (Error is not null)
     {
-        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => _error = null" data-planning-error>
+        <BbAlert Variant="AlertVariant.Danger" Dismissible="true" OnDismiss="() => Error = null" data-planning-error>
             <BbAlertTitle>@T("The calendar could not be updated")</BbAlertTitle>
-            <BbAlertDescription>@_error</BbAlertDescription>
+            <BbAlertDescription>@Error</BbAlertDescription>
         </BbAlert>
     }
 
@@ -87,12 +69,12 @@
             <BbScheduler Events="_events" Resources="_resources" ShowResourceFilter="@(_resources.Count > 1)"
                          Date="_date" DateChanged="OnDateChanged" View="_view" ViewChanged="OnViewChanged"
                          TimeZoneId="UTC" EnableTimeZones="false" StartHour="Calendar.StartHour" EndHour="Calendar.EndHour" SlotMinutes="Calendar.SlotMinutes"
-                         AllowDrag="_editable" AllowResize="_editable" ReadOnly="@(!_editable && _card is null)"
+                         AllowDrag="Editable" AllowResize="Editable" ReadOnly="@(!Editable && Card is null)"
                          NewEventFactory="() => new PlanningEvent()" OnEventChange="OnEventChangeAsync" AriaLabel="@Page.Caption">
                 <EventTemplate Context="occurrence">
                     @if (occurrence.Event is PlanningEvent { Entity: { } row } planning)
                     {
-                        <div class="flex min-w-0" @onclick="() => _current = row">
+                        <div class="flex min-w-0" @onclick="() => Current = row">
                             <PlanningItem Page="Page" Entity="row" Style="planning.Style" Chip="true" />
                         </div>
                     }
@@ -106,14 +88,14 @@
                     {
                         <div class="flex flex-col gap-4" data-planning-editor>
                             <PlanningItem Page="Page" Entity="row" Style="PlanningItem.StyleOf(Page, row)" />
-                            @if (_editable)
+                            @if (Editable)
                             {
                                 @editor.DefaultContent
                             }
-                            @if (_card is not null)
+                            @if (Card is not null)
                             {
                                 <div class="flex">
-                                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="() => Pages.OpenRecord(_card, row)" data-action="open-card">
+                                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="() => Pages.OpenRecord(Card, row)" data-action="open-card">
                                         <LucideIcon aria-hidden="true" Name="file-text" Size="16" />
                                         @T("Open card")
                                     </BbButton>
@@ -125,7 +107,7 @@
                     {
                         <div class="flex flex-col gap-4" data-planning-editor="new">
                             <BbTypographyMuted>@T("A new {0} opens in its card with this start already filled in.", Page.Table.Caption.ToLower(System.Globalization.CultureInfo.CurrentCulture))</BbTypographyMuted>
-                            @if (_card is not null && _canInsert)
+                            @if (Card is not null && CanInsert)
                             {
                                 <div class="flex">
                                     <BbButton Variant="ButtonVariant.Default" Size="ButtonSize.Small" OnClick="() => OpenNew(editor.Draft.Start, editor.Draft.ResourceIds.FirstOrDefault())" data-action="open-new">
@@ -141,8 +123,8 @@
         </div>
         @if (HasFactBoxes)
         {
-            <SidePane Open="_factBoxOpen" Width="w-80" Side="PaneSide.FactBox">
-                <FactBoxArea Host="Page" Record="_current" />
+            <SidePane Open="FactBoxOpen" Width="w-80" Side="PaneSide.FactBox">
+                <FactBoxArea Host="Page" Record="Current" />
             </SidePane>
         }
     </div>
@@ -152,29 +134,14 @@
     private CalendarData? _data;
     private IReadOnlyList<SchedulerEvent> _events = [];
     private IReadOnlyList<SchedulerResource> _resources = [];
-    private PageMetadata? _card;
-    private TableEntity? _current;
     private DateOnly _date = DateOnly.FromDateTime(DateTime.UtcNow);
     private SchedulerView _view;
-    private bool _busy;
-    private bool _editable;
-    private bool _canInsert;
     private bool _canDelete;
-    private bool _factBoxOpen;
-    private string? _error;
-
-    [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
-    /// <summary>
-    /// Filters the calendar opens with (from the address or an action); added to the page's fixed filters.
-    /// </summary>
-    [Parameter] public IReadOnlyList<ListFilter>? Filters { get; set; }
 
     private CalendarLayout Calendar => Page.Layout.Calendar!;
-    private bool HasFactBoxes => PageParts.Any(Page, PartArea.FactBox, Models.Current, Permissions);
 
     protected override async Task OnInitializedAsync()
     {
-        _card = PageRoutes.CardFor(Models.Current, Page);
         _view = Calendar.View switch
         {
             DotFoundry.Pages.CalendarView.Day => SchedulerView.Day,
@@ -182,11 +149,8 @@
             DotFoundry.Pages.CalendarView.Month => SchedulerView.Month,
             _ => SchedulerView.Week,
         };
-        _editable = Calendar.Common.Editable && Permissions.Can(Page.Table.ClrType, TablePermission.Modify);
-        _canInsert = Permissions.Can(Page.Table.ClrType, TablePermission.Insert);
         _canDelete = Calendar.Common.Editable && Permissions.Can(Page.Table.ClrType, TablePermission.Delete);
-        _factBoxOpen = HasFactBoxes && Panes.IsOpen(Page.Name, PaneSide.FactBox);
-        await LoadAsync();
+        await base.OnInitializedAsync();
     }
 
     /// <summary>The days the view shows: the day, its week (Monday to Sunday) or the month's six weeks.</summary>
@@ -201,39 +165,28 @@
         };
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _busy = true;
-        try
+        var (from, to) = Range();
+        var data = await Planning.CalendarAsync(Page, from, to, Filters);
+        var title = Page.Table.Field(Calendar.Common.Title);
+        _events = [.. data.Items.Select(item => new PlanningEvent
         {
-            var (from, to) = Range();
-            var data = await Planning.CalendarAsync(Page, from, to, Filters);
-            var title = Page.Table.Field(Calendar.Common.Title);
-            _events = [.. data.Items.Select(item => new PlanningEvent
-            {
-                Id = item.Entity.SystemId.ToString("N"),
-                Title = FieldDisplay.Text(title.GetValue(item.Entity)),
-                Start = item.Start,
-                End = item.End,
-                IsAllDay = item.AllDay,
-                ResourceIds = item.Resource is { } resource ? [resource] : [],
-                Entity = item.Entity,
-                Style = PlanningItem.StyleOf(Page, item.Entity),
-            })];
-            _resources = [.. data.Resources.Select(r => new SchedulerResource(r.Id, r.Title))];
-            _current = _current is { } current ? data.Items.FirstOrDefault(i => i.Entity.SystemId == current.SystemId)?.Entity : null;
-            _data = data;
-        }
-        catch (Exception ex) when (ex is PlatformException or ListQueryException or Microsoft.EntityFrameworkCore.DbUpdateException)
-        {
-            _error = ex.Message;
-            _data ??= new CalendarData([], [], 0, false);
-        }
-        finally
-        {
-            _busy = false;
-        }
+            Id = item.Entity.SystemId.ToString("N"),
+            Title = FieldDisplay.Text(title.GetValue(item.Entity)),
+            Start = item.Start,
+            End = item.End,
+            IsAllDay = item.AllDay,
+            ResourceIds = item.Resource is { } resource ? [resource] : [],
+            Entity = item.Entity,
+            Style = PlanningItem.StyleOf(Page, item.Entity),
+        })];
+        _resources = [.. data.Resources.Select(r => new SchedulerResource(r.Id, r.Title))];
+        Current = Current is { } current ? data.Items.FirstOrDefault(i => i.Entity.SystemId == current.SystemId)?.Entity : null;
+        _data = data;
     }
+
+    protected override void ShowEmpty() => _data ??= new CalendarData([], [], 0, false);
 
     private async Task OnDateChanged(DateOnly date)
     {
@@ -254,67 +207,47 @@
     /// </summary>
     private async Task OnEventChangeAsync(SchedulerChangeContext change)
     {
-        _error = null;
+        Error = null;
         var row = (change.Event as PlanningEvent)?.Entity;
-        try
-        {
-            switch (change.Kind)
-            {
-                case SchedulerChangeKind.Create:
-                    change.Cancel = true;
-                    OpenNew(change.Event.Start, change.Event.ResourceIds.FirstOrDefault());
-                    return;
-                case SchedulerChangeKind.Update when row is not null:
-                    if (!_editable) { change.Cancel = true; return; }
-                    _current = row;
-                    await Planning.MoveAsync(Page, row.SystemId, change.Event.Start, change.Event.End, change.Event.ResourceIds.FirstOrDefault(), change.Event.Title);
-                    break;
-                case SchedulerChangeKind.Delete when row is not null:
-                    if (!_canDelete) throw new PlatformException(T("You cannot delete rows from this calendar."));
-                    await Planning.DeleteAsync(Page, row.SystemId);
-                    if (_current?.SystemId == row.SystemId) _current = null;
-                    Toasts.Success(T("Deleted."), Page.Caption);
-                    break;
-                default:
-                    change.Cancel = true;
-                    return;
-            }
-        }
-        catch (Exception ex) when (ex is PlatformException or FieldValidationException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        if (change.Kind == SchedulerChangeKind.Create)
         {
             change.Cancel = true;
-            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            OpenNew(change.Event.Start, change.Event.ResourceIds.FirstOrDefault());
+            return;
+        }
+        var saved = row is not null && change.Kind switch
+        {
+            SchedulerChangeKind.Update => Editable && await TrySaveAsync(() => MoveAsync(row, change.Event)),
+            SchedulerChangeKind.Delete => await TrySaveAsync(() => DeleteAsync(row)),
+            _ => false,
+        };
+        if (!saved)
+        {
+            change.Cancel = true;
             return;
         }
         // The saved row wins (an OnValidate may have changed more fields): the range is read again.
         await LoadAsync();
     }
 
+    private Task MoveAsync(TableEntity row, SchedulerEvent moved)
+    {
+        Current = row;
+        return Planning.MoveAsync(Page, row.SystemId, moved.Start, moved.End, moved.ResourceIds.FirstOrDefault(), moved.Title);
+    }
+
+    private async Task DeleteAsync(TableEntity row)
+    {
+        if (!_canDelete) throw new PlatformException(T("You cannot delete rows from this calendar."));
+        await Planning.DeleteAsync(Page, row.SystemId);
+        if (Current?.SystemId == row.SystemId) Current = null;
+        Toasts.Success(T("Deleted."), Page.Caption);
+    }
+
     /// <summary>The new card with the start (and time, and resource) already set as default values.</summary>
     private void OpenNew(DateTimeOffset? start, string? resource)
     {
-        if (_card is null) return;
-        Pages.OpenNew(_card, PlanningService.NewDefaults(Page, start, resource));
-    }
-
-    private void OpenCurrent()
-    {
-        if (_current is not null && _card is not null)
-            Pages.OpenRecord(_card, _current);
-    }
-
-    private void ToggleFactBox()
-    {
-        _factBoxOpen = !_factBoxOpen;
-        Panes.Set(Page.Name, PaneSide.FactBox, _factBoxOpen);
-    }
-
-    private ActionTarget CurrentTarget()
-        => ActionTarget.Rows(Page.Table, _current is null ? [] : [_current.SystemId]);
-
-    private async Task OnActionExecuted(ActionOutcome outcome)
-    {
-        _error = null;
-        await LoadAsync();
+        if (Card is null) return;
+        Pages.OpenNew(Card, PlanningService.NewDefaults(Page, start, resource));
     }
 }

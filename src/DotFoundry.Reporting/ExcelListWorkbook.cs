@@ -16,9 +16,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
     /// <summary>The hidden sheet that records where each column comes from.</summary>
     public const string MetadataSheet = "_dotfoundry";
 
-    private const int MaxWidth = 60;
-
-    public string ContentType => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    public string ContentType => ExcelCells.ContentType;
 
     public byte[] Write(ExcelSheet sheet)
     {
@@ -38,21 +36,15 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
             {
                 var field = sheet.Columns[i].Field;
                 var value = ExcelValues.ToCell(field, field.GetValue(row));
-                Set(data.Cell(r, i + 1), value, field.DecimalPlaces?.Max);
-                widths[i] = Math.Max(widths[i], Math.Min(MaxWidth, ReportValues.Text(value).Length));
+                ExcelCells.Set(data.Cell(r, i + 1), value, () => ExcelCells.NumberFormat(field.DecimalPlaces?.Max ?? (value is decimal or double or float ? 2 : 0)));
+                widths[i] = Math.Max(widths[i], Math.Min(ExcelCells.MaxWidth, ReportValues.Text(value).Length));
             }
             r++;
         }
         if (sheet.Columns.Count > 0)
         {
-            var header = data.Range(1, 1, 1, sheet.Columns.Count);
-            header.Style.Font.Bold = true;
-            header.Style.Fill.BackgroundColor = XLColor.FromArgb(241, 245, 249);
-            header.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
-            data.Range(1, 1, Math.Max(1, r - 1), sheet.Columns.Count).SetAutoFilter();
-            data.SheetView.FreezeRows(1);
-            for (var i = 0; i < sheet.Columns.Count; i++)
-                data.Column(i + 1).Width = Math.Clamp(widths[i] + 2, 8, MaxWidth + 2);
+            ExcelCells.StyleHeader(data.Range(1, 1, 1, sheet.Columns.Count));
+            ExcelCells.Arrange(data, r - 1, widths);
         }
 
         var meta = workbook.AddWorksheet(MetadataSheet);
@@ -72,9 +64,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
         meta.Visibility = XLWorksheetVisibility.VeryHidden;
         data.SetTabActive();
 
-        using var output = new MemoryStream();
-        workbook.SaveAs(output);
-        return output.ToArray();
+        return ExcelCells.Save(workbook);
     }
 
     public ExcelReadSheet Read(byte[] content)
@@ -133,10 +123,8 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
             cell.Value = message;
             cell.Style.Font.FontColor = XLColor.FromArgb(185, 28, 28);
         }
-        data.Column(column).Width = MaxWidth;
-        using var output = new MemoryStream();
-        workbook.SaveAs(output);
-        return output.ToArray();
+        data.Column(column).Width = ExcelCells.MaxWidth;
+        return ExcelCells.Save(workbook);
     }
 
     private static XLWorkbook Open(byte[] content)
@@ -171,55 +159,7 @@ public sealed class ExcelListWorkbook : IExcelWorkbook
         };
     }
 
-    private static void Set(IXLCell cell, object? value, int? decimals)
-    {
-        switch (value)
-        {
-            case null:
-                return;
-            case string text:
-                cell.Value = text;
-                return;
-            case bool flag:
-                cell.Value = flag;
-                return;
-            case DateOnly day:
-                cell.Value = day.ToDateTime(TimeOnly.MinValue);
-                cell.Style.NumberFormat.NumberFormatId = 14;
-                return;
-            case DateTime at:
-                cell.Value = at;
-                cell.Style.NumberFormat.NumberFormatId = 22;
-                return;
-            case DateTimeOffset at:
-                cell.Value = at.ToLocalTime().DateTime;
-                cell.Style.NumberFormat.NumberFormatId = 22;
-                return;
-            case TimeOnly time:
-                cell.Value = time.ToTimeSpan();
-                cell.Style.NumberFormat.Format = "hh:mm";
-                return;
-            case TimeSpan span:
-                cell.Value = span;
-                return;
-        }
-        if (ReportValues.Number(value) is { } number)
-        {
-            cell.Value = number;
-            var places = decimals ?? (value is decimal or double or float ? 2 : 0);
-            cell.Style.NumberFormat.Format = places == 0 ? "#,##0" : "#,##0." + new string('0', places);
-            return;
-        }
-        cell.Value = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-    }
-
     private static string? Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
-    /// <summary>A valid sheet name: 31 characters, without <c>[ ] : * ? / \</c>.</summary>
-    private static string SheetName(string name)
-    {
-        var clean = new string([.. name.Select(c => "[]:*?/\\".Contains(c) ? ' ' : c)]).Trim();
-        if (clean.Length == 0 || clean == MetadataSheet) clean = "Sheet";
-        return clean.Length > 31 ? clean[..31] : clean;
-    }
+    private static string SheetName(string title) => ExcelCells.SheetName(title) is var name && name == MetadataSheet ? "Sheet" : name;
 }

@@ -282,7 +282,7 @@ public sealed class ExcelListService(
                         await transaction.RollbackToSavepointAsync("dotfoundry_excel_row", cancellationToken);
                         context.ChangeTracker.Clear();
                         var field = ex is FieldValidationException invalid ? columns.FirstOrDefault(c => c.Field.Key == invalid.FieldName || c.Field.Property.Name == invalid.FieldName)?.Caption : null;
-                        errors.Add(new ExcelImportError(row.Number, field ?? column, Message(ex)));
+                        errors.Add(new ExcelImportError(row.Number, field ?? column, UserErrors.SaveMessage(ex)));
                     }
                 }
                 if (errors.Count > 0 || validateOnly)
@@ -330,12 +330,6 @@ public sealed class ExcelListService(
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static bool Same(object? a, object? b) => a is byte[] x && b is byte[] y ? x.AsSpan().SequenceEqual(y) : Equals(a, b);
-
-    private static string Message(Exception ex) => ex switch
-    {
-        DbUpdateException { InnerException: { } inner } => inner.Message,
-        _ => ex.Message,
-    };
 
     private IExcelWorkbook Engine() => workbook ?? throw new PlatformException(T("This installation cannot generate Excel files."));
 

@@ -1,0 +1,20 @@
+@*
+    The page search (Ctrl+K) in the header of both shells. Below sm there is no room for the search box: a square search
+    button instead of a collapsed empty box.
+*@
+<div class="flex justify-center">
+    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" OnClick="OnClick" AriaLabel="@T("Search pages")" Class="size-11 sm:hidden">
+        <LucideIcon aria-hidden="true" Name="search" Size="18" />
+    </BbButton>
+    <BbButton Variant="ButtonVariant.Outline" OnClick="OnClick" AriaLabel="@T("Search pages")"
+              Class="hidden w-full max-w-md justify-start gap-2 bg-muted/50 text-muted-foreground font-normal hover:bg-muted hover:text-foreground sm:inline-flex">
+        <LucideIcon aria-hidden="true" Name="search" Size="16" />
+        @* leading-normal: BbTypographySmall sets leading-none, which with truncate (overflow hidden) clips the descenders of "pages". *@
+        <BbTypographySmall Class="flex-1 truncate text-start font-normal leading-normal">@T("Search pages…")</BbTypographySmall>
+        <BbKbd Class="hidden sm:inline-flex">Ctrl K</BbKbd>
+    </BbButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EventCallback OnClick { get; set; }
+}

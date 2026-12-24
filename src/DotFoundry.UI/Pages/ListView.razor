@@ -272,14 +272,7 @@ else
             @if (HasFactBoxes)
             {
                 @* Toggle the FactBox pane (right). *@
-                <BbTooltip>
-                    <BbTooltipTrigger AsChild="true">
-                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
-                        </BbButton>
-                    </BbTooltipTrigger>
-                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
-                </BbTooltip>
+                <FactBoxToggle Open="_factBoxOpen" OnToggle="ToggleFactBox" />
             }
         </Trailing>
     </ActionBar>
@@ -1349,7 +1342,7 @@ else
         }
         catch (Exception ex) when (ex is PlatformException or DbUpdateException)
         {
-            var message = ex is DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            var message = UserErrors.SaveMessage(ex);
             Toasts.Error(message, T("Line not inserted"));
             return false;
         }
@@ -1394,7 +1387,7 @@ else
         }
         catch (Exception ex) when (ex is PlatformException or DbUpdateException)
         {
-            var message = ex is DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            var message = UserErrors.SaveMessage(ex);
             Toasts.Error(message, T("Row not saved"));
             return false;
         }
@@ -1951,7 +1944,7 @@ else
         }
         catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            _error = UserErrors.SaveMessage(ex);
         }
         finally
         {

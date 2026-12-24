@@ -415,7 +415,7 @@ public sealed class CardSession(PageMetadata page, TableService tables, PageReco
         }
         catch (Exception ex) when (ex is PlatformException or DbUpdateException)
         {
-            Error = ex is DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            Error = UserErrors.SaveMessage(ex);
             return false;
         }
         finally

@@ -68,7 +68,7 @@ it. You set it up once, and you only need Docker (Docker Desktop, or Docker Engi
 
    It runs the web host from the published image (`shiruka/dotfoundry` on Docker Hub; the same image is
    `ghcr.io/noruka/dotfoundry`) next to a PostgreSQL 18. `latest` is the newest release, the same version that step 2
-   installs for the tool and the SDK; write a version instead (`shiruka/dotfoundry:0.6.0`) to stay on it.
+   installs for the tool and the SDK; write a version instead (`shiruka/dotfoundry:0.7.0`) to stay on it.
    `ASPNETCORE_ENVIRONMENT: Development` lets the instance work over plain `http` on `localhost`, creates the development
    administrator and shows detailed errors. The port is only published on `127.0.0.1`, so nobody else can reach it: do
    not use this file for a real instance ([Self-hosting](self-hosting.md) explains that one).

@@ -4,7 +4,6 @@ using DotFoundry.Pages;
 using DotFoundry.Runtime;
 using DotFoundry.Tables;
 using DotFoundry.UI.Shared;
-using Microsoft.EntityFrameworkCore;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.UI.Pages;

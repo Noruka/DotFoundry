@@ -1,7 +1,6 @@
 using DotFoundry.Data.Querying;
 using DotFoundry.Tables;
 using DotFoundry.UI.Shared;
-using Microsoft.EntityFrameworkCore;
 
 namespace DotFoundry.UI.Pages;
 

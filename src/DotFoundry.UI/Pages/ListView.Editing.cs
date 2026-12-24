@@ -2,7 +2,6 @@ using BlazorBlueprint.Components;
 using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Tables;
-using Microsoft.EntityFrameworkCore;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.UI.Pages;

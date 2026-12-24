@@ -1,6 +1,5 @@
 using DotFoundry.Pages;
 using DotFoundry.Tables;
-using Microsoft.EntityFrameworkCore;
 
 namespace DotFoundry.UI.Pages;
 

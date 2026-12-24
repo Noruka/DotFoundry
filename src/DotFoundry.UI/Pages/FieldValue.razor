@@ -159,8 +159,8 @@
 
     private static string StripHtml(string html)
     {
-        var text = System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", " ");
-        text = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ")).Trim();
+        var text = TextPatterns.HtmlTag().Replace(html, " ");
+        text = System.Net.WebUtility.HtmlDecode(TextPatterns.Whitespace().Replace(text, " ")).Trim();
         return text.Length > 120 ? text[..117] + "…" : text;
     }
 

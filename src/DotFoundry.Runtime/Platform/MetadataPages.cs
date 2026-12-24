@@ -2,7 +2,6 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Data;
-using DotFoundry.Extensions;
 using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Security;
@@ -424,15 +423,14 @@ public sealed class MetadataInformationService(IMetadataModelProvider models, ID
         var table = models.Current.Tables.FirstOrDefault(t => MetadataTables.NameOf(t) == tableName && t.IsStored)
             ?? throw new InvalidOperationException(T("{0} is not a table of the database: virtual tables have no rows to count.", tableName));
         services.GetService<IPermissions>()?.Require(table.ClrType, TablePermission.Read);
-        static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
-        var target = $"{Quote(table.Schema)}.{Quote(table.Name)}";
+        var target = $"{SqlIdentifiers.Quote(table.Schema)}.{SqlIdentifiers.Quote(table.Name)}";
         var perCompany = table.DataPerCompany && !table.IsExtension;
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var connection = context.Database.GetDbConnection();
         await context.Database.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = perCompany
-            ? $"SELECT {Quote(MetadataCompiler.CompanyFieldName)}, count(*) FROM {target} GROUP BY 1 ORDER BY 1"
+            ? $"SELECT {SqlIdentifiers.Quote(MetadataCompiler.CompanyFieldName)}, count(*) FROM {target} GROUP BY 1 ORDER BY 1"
             : $"SELECT NULL::text, count(*) FROM {target} HAVING count(*) > 0";
         var result = new List<(string?, long)>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);

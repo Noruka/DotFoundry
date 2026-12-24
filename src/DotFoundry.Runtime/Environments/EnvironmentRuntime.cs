@@ -24,7 +24,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
     private bool _initialized;
 
     internal EnvironmentRuntime(string name, EnvironmentType type, string customerCode, string connectionString, bool isControlPlane,
-        IReadOnlyList<Assembly> baseAssemblies, IServiceScopeFactory scopes, ILoggerFactory loggers)
+        IReadOnlyList<Assembly> baseAssemblies, IServiceScopeFactory scopes, ILoggerFactory loggers, SecretValues? secrets)
     {
         Name = name;
         Type = type;
@@ -32,6 +32,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
         ConnectionString = connectionString;
         IsControlPlane = isControlPlane;
         _loggers = loggers;
+        _secrets = secrets;
         // The host clock (a fake one in tests): extension code receives the same one through dependency injection.
         using (var scope = scopes.CreateScope())
         {
@@ -58,6 +59,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
     }
 
     private readonly ILoggerFactory _loggers;
+    private readonly SecretValues? _secrets;
     private readonly TimeProvider _time;
     private readonly Action<IServiceCollection>? _overrides;
     private readonly IChangeLogSink? _changeLog;
@@ -181,6 +183,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
             Numbering = NumberSeries.NumberSeriesKeys.Instance,
             Attachments = Storage.StoredFileAttachments.Instance,
             ChangeLog = _changeLog,
+            Secrets = _secrets,
             ProtectedErrors = _protectedErrors ??= new ProtectedErrors(_loggers.CreateLogger<ProtectedErrors>()),
         };
     }

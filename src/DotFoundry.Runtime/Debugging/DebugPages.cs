@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using DotFoundry.Extensions;
 using DotFoundry.Pages;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;

@@ -1846,7 +1846,7 @@ else
             var rows = result.Errors.Select(e => e.Row).Distinct().Count();
             var first = string.Join(" ", result.Errors.Take(3).Select(e => T("Row {0}: {1}", e.Row, e.Column is null ? e.Message : $"{e.Column}: {e.Message}")));
             // A long value without spaces (the rejected one) would not wrap in the dialog: give it break points.
-            first = System.Text.RegularExpressions.Regex.Replace(first, @"\S{30}", m => m.Value + "\u200B");
+            first = TextPatterns.LongWord().Replace(first, m => m.Value + "\u200B");
             var download = await Dialogs.ConfirmAsync(T("Nothing was imported"), $"{(rows == 1 ? T("1 row has errors.") : T("{0} rows have errors.", rows))} {first}",
                 new ConfirmDialogOptions { ConfirmText = T("Download the file with errors"), CancelText = T("Close") });
             if (download.Confirmed && result.ErrorFile is { } errors)

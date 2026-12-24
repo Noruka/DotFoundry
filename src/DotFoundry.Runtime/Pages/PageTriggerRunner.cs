@@ -36,7 +36,7 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
         OpenPageContext? opened = null;
         await RunAsync(page, page.ClrType, commit: true, typeof(IOnOpenPage).GetMethod(nameof(IOnOpenPage.OnOpenPageAsync))!, (instance, execution) =>
         {
-            opened = new OpenPageContext(execution.Data, user, time.GetUtcNow(), Dialogs(execution, cancellationToken), cancellationToken);
+            opened = new OpenPageContext(execution.Data, user, time.GetUtcNow(), Dialogs(execution), cancellationToken);
             return ((IOnOpenPage)instance).OnOpenPageAsync(opened);
         }, cancellationToken);
         return opened?.Filters ?? [];
@@ -90,9 +90,9 @@ public sealed class PageTriggerRunner(IDbContextFactory<PlatformDbContext> facto
     }
 
     private PageContext Context(Extensibility.ExtensionExecution execution, CancellationToken cancellationToken)
-        => new(execution.Data, user, time.GetUtcNow(), Dialogs(execution, cancellationToken), cancellationToken);
+        => new(execution.Data, user, time.GetUtcNow(), Dialogs(execution), cancellationToken);
 
-    private static IUserDialogs Dialogs(Extensibility.ExtensionExecution execution, CancellationToken cancellationToken)
+    private static IUserDialogs Dialogs(Extensibility.ExtensionExecution execution)
         => execution.GetService(typeof(IUserDialogs)) as IUserDialogs ?? NoUserDialogs.Instance;
 
     private async Task RunAsync(PageMetadata page, Type owner, bool commit, MethodInfo entry, Func<object, Extensibility.ExtensionExecution, Task> body, CancellationToken cancellationToken)

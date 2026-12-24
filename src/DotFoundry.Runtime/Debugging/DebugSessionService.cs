@@ -24,7 +24,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
     public Task<DebugSession> OpenNextSessionAsync(DebugNextSessionOptions options, CancellationToken cancellationToken, Guid? userId = null, string? userName = null)
     {
         var other = userId is { } id && id != user.UserId;
-        return OpenAsync(other, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.NextSession, options.Points, options.CaptureSql, options.Minutes, options.Live) with
+        return OpenAsync(other, setup => Plan(setup, options.Description, DebugTarget.NextSession, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             TargetUserId = userId ?? user.UserId,
             TargetUserName = userName ?? user.DisplayName,
@@ -36,7 +36,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
         var target = registry.Find(sessionId);
         if (target is null || target.Environment != environment.Current)
             throw new PlatformException(T("That session is no longer open."));
-        return OpenAsync(target.UserId != user.UserId, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.OpenSession, options.Points, options.CaptureSql, options.Minutes, options.Live) with
+        return OpenAsync(target.UserId != user.UserId, setup => Plan(setup, options.Description, DebugTarget.OpenSession, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             TargetUserId = target.UserId,
             TargetUserName = target.UserName,
@@ -47,7 +47,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
     public Task<DebugSession> OpenApiAsync(DebugApiOptions options, bool headerOnly, CancellationToken cancellationToken)
     {
         var client = string.IsNullOrWhiteSpace(options.ClientId) ? null : options.ClientId.Trim();
-        return OpenAsync(client is not null, options.Minutes, setup => Plan(setup, options.Description, headerOnly ? DebugTarget.ApiHeader : DebugTarget.ApiRequests, options.Points, options.CaptureSql, options.Minutes, options.Live) with
+        return OpenAsync(client is not null, setup => Plan(setup, options.Description, headerOnly ? DebugTarget.ApiHeader : DebugTarget.ApiRequests, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             ClientId = client,
             TargetUserId = client is null ? user.UserId : null,
@@ -60,7 +60,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
     {
         if (string.IsNullOrWhiteSpace(options.Job))
             throw new PlatformException(T("Give the id of the job or of the job queue entry."));
-        return OpenAsync(true, options.Minutes, setup => Plan(setup, options.Description, DebugTarget.JobRun, options.Points, options.CaptureSql, options.Minutes, options.Live) with
+        return OpenAsync(true, setup => Plan(setup, options.Description, DebugTarget.JobRun, options.Points, options.CaptureSql, options.Minutes, options.Live) with
         {
             Job = options.Job.Trim(),
             Requests = options.Requests,
@@ -134,7 +134,7 @@ public sealed class DebugSessionService(EnvironmentAccessor environment, ICurren
 
     private bool IsStaffGuest => membership?.IsStaffGuest(user.Principal, environment.Current) == true;
 
-    private async Task<DebugSession> OpenAsync(bool others, int minutes, Func<DebugSetup, DebugSessionPlan> plan, CancellationToken cancellationToken)
+    private async Task<DebugSession> OpenAsync(bool others, Func<DebugSetup, DebugSessionPlan> plan, CancellationToken cancellationToken)
     {
         RequireOwn();
         if (others)

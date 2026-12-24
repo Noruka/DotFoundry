@@ -1,7 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Npgsql;
 using DotFoundry.Data;
 using DotFoundry.Extensions;
@@ -9,7 +8,6 @@ using DotFoundry.Metadata;
 using DotFoundry.Runtime;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Extensibility;
-using DotFoundry.Runtime.Extensions;
 using DotFoundry.Runtime.Security;
 using DotFoundry.Security;
 using Xunit;

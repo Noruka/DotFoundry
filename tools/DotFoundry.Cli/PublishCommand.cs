@@ -395,7 +395,7 @@ public static class PublishCommand
     {
         [var single] => single,
         [] => throw new CliException(CliErrors.PublishFailed, Texts.T("There is no .csproj in {0}.", project)),
-        var several => throw new CliException(CliErrors.PublishFailed, Texts.T("There are several .csproj in {0}: run the command in the extension's own folder.", project)),
+        _ => throw new CliException(CliErrors.PublishFailed, Texts.T("There are several .csproj in {0}: run the command in the extension's own folder.", project)),
     };
 
     private static async Task<JsonObject> SendAsync(HttpClient http, HttpMethod method, Uri address, HttpContent? content, CancellationToken cancellationToken)
@@ -484,6 +484,8 @@ public static class PublishCommand
     /// </summary>
     public sealed class TokenStore(string home)
     {
+        private static readonly JsonSerializerOptions Indented = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
         private string Path => System.IO.Path.Combine(home, "tokens.json");
 
         public SavedToken? Find(string key) => Read().TryGetValue(key, out var saved) ? saved : null;
@@ -509,7 +511,7 @@ public static class PublishCommand
             using (var file = new FileStream(Path, FileMode.Create, FileAccess.Write, FileShare.None))
                 if (!OperatingSystem.IsWindows())
                     File.SetUnixFileMode(file.SafeFileHandle, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            File.WriteAllText(Path, JsonSerializer.Serialize(tokens, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            File.WriteAllText(Path, JsonSerializer.Serialize(tokens, Indented));
         }
 
         private Dictionary<string, SavedToken> Read()

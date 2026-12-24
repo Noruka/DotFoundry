@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,7 +36,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
             {
                 await RunOnceAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Sending the API webhooks failed.");
             }
@@ -54,7 +53,7 @@ public sealed class WebhookDispatcher(EnvironmentRegistry registry, IServiceScop
             {
                 sent += await RunAsync(environment, cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Sending the API webhooks of {Environment} failed.", environment.Name);
             }

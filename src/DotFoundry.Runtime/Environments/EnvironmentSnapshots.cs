@@ -40,20 +40,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
         {
             NpgsqlConnection.ClearPool(new NpgsqlConnection(environment.ConnectionString));
             await using var admin = await OpenAdminAsync(cancellationToken);
-            // A session can reconnect between the disconnect and the copy, so retry a few times.
-            for (var attempt = 1; ; attempt++)
-            {
-                await TerminateAsync(admin, source, cancellationToken);
-                try
-                {
-                    await ExecuteAsync(admin, $"create database {Quote(name)} template {Quote(source)}", cancellationToken);
-                    break;
-                }
-                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ObjectInUse && attempt < 5)
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
-                }
-            }
+            await DatabaseServer.CopyAsync(admin, source, name, cancellationToken);
             await CommentAsync(admin, name, SnapshotKind.Backup, source, reason, cancellationToken);
             // A new database lets PUBLIC connect: without this, any environment role could open the copy.
             await registry.Roles.RevokePublicConnectAsync(name, cancellationToken);
@@ -70,11 +57,11 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
     public async Task<string?> TrashAsync(string database, CancellationToken cancellationToken = default)
     {
         await using var admin = await OpenAdminAsync(cancellationToken);
-        if (!await ExistsAsync(admin, database, cancellationToken)) return null;
+        if (!await DatabaseServer.ExistsAsync(admin, database, cancellationToken)) return null;
         var external = await ExternalStoresAsync(database, cancellationToken);
         var name = NameFor("trash", database);
-        await TerminateAsync(admin, database, cancellationToken);
-        await ExecuteAsync(admin, $"alter database {Quote(database)} rename to {Quote(name)}", cancellationToken);
+        await DatabaseServer.DisconnectAsync(admin, database, cancellationToken);
+        await DatabaseServer.ExecuteAsync(admin, $"alter database {SqlIdentifiers.Quote(database)} rename to {SqlIdentifiers.Quote(name)}", cancellationToken);
         await CommentAsync(admin, name, SnapshotKind.Trash, database, null, cancellationToken);
         foreach (var store in external)
         {
@@ -112,7 +99,7 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
             {
                 var external = snapshot.Kind == SnapshotKind.Trash ? await ExternalStoresAsync(snapshot.Database, cancellationToken) : [];
                 await using (var admin = await OpenAdminAsync(cancellationToken))
-                    await ExecuteAsync(admin, $"drop database if exists {Quote(snapshot.Database)} with (force)", cancellationToken);
+                    await DatabaseServer.ExecuteAsync(admin, $"drop database if exists {SqlIdentifiers.Quote(snapshot.Database)} with (force)", cancellationToken);
                 foreach (var store in external)
                     await store.DeletePrefixAsync(Storage.FileStorage.EnvironmentPrefix(snapshot.Database), cancellationToken);
                 if (snapshot.Kind == SnapshotKind.Trash)
@@ -152,37 +139,10 @@ public sealed class EnvironmentSnapshots(EnvironmentRegistry registry, PlatformO
     private async Task CommentAsync(NpgsqlConnection admin, string database, SnapshotKind kind, string source, string? reason, CancellationToken cancellationToken)
     {
         var text = $"{CommentPrefix}{kind.ToString().ToLowerInvariant()}|{source}|{time.GetUtcNow():O}|{reason?.Replace('|', '/')}";
-        await ExecuteAsync(admin, $"comment on database {Quote(database)} is '{text.Replace("'", "''")}'", cancellationToken);
+        await DatabaseServer.ExecuteAsync(admin, $"comment on database {SqlIdentifiers.Quote(database)} is {SqlIdentifiers.Literal(text)}", cancellationToken);
     }
 
-    private async Task<NpgsqlConnection> OpenAdminAsync(CancellationToken cancellationToken)
-    {
-        var connection = new NpgsqlConnection(registry.ControlConnectionString);
-        await connection.OpenAsync(cancellationToken);
-        return connection;
-    }
-
-    private static async Task<bool> ExistsAsync(NpgsqlConnection admin, string database, CancellationToken cancellationToken)
-    {
-        await using var cmd = new NpgsqlCommand("select 1 from pg_database where datname = @name", admin);
-        cmd.Parameters.AddWithValue("name", database);
-        return await cmd.ExecuteScalarAsync(cancellationToken) is not null;
-    }
-
-    private static async Task TerminateAsync(NpgsqlConnection admin, string database, CancellationToken cancellationToken)
-    {
-        await using var cmd = new NpgsqlCommand("select pg_terminate_backend(pid) from pg_stat_activity where datname = @name and pid <> pg_backend_pid() and usesysid is not null and pg_has_role(usesysid, 'member')", admin);
-        cmd.Parameters.AddWithValue("name", database);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    private static async Task ExecuteAsync(NpgsqlConnection admin, string sql, CancellationToken cancellationToken)
-    {
-        await using var cmd = new NpgsqlCommand(sql, admin);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
+    private Task<NpgsqlConnection> OpenAdminAsync(CancellationToken cancellationToken) => DatabaseServer.OpenAsync(registry.ControlConnectionString, cancellationToken);
 
     /// <summary>
     /// The platform's stores outside the database holding files of that database. An extension's store cannot be reached

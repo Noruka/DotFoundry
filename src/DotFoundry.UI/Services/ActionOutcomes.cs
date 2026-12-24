@@ -4,7 +4,6 @@ using Microsoft.JSInterop;
 using DotFoundry.Data;
 using DotFoundry.Data.Querying;
 using DotFoundry.Extensions;
-using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Runtime.Actions;
 using DotFoundry.UI.Shared;

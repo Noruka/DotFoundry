@@ -32,9 +32,9 @@ public static class TableQuery
         result = Restrict(result, table, query, sources);
         result = OrderBy(result, table, query.Sort, sources, scope);
         if (query.Skip > 0)
-            result = Call(result, SkipMethod, Expression.Constant(query.Skip));
+            result = Call(result, LinqMethods.Skip, Expression.Constant(query.Skip));
         if (query.Take is { } take)
-            result = Call(result, TakeMethod, Expression.Constant(take));
+            result = Call(result, LinqMethods.Take, Expression.Constant(take));
         return result;
     }
 
@@ -49,12 +49,12 @@ public static class TableQuery
             if (filter.IsSearch)
             {
                 if (SearchPredicate(table, filter.Value?.ToString(), (filter.ValueEnd?.ToString() ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries), now, inMemory, sources) is { } search)
-                    source = Call(source, WhereMethod, Expression.Quote(search));
+                    source = Call(source, LinqMethods.Where, Expression.Quote(search));
                 continue;
             }
             if (table.FindField(filter.Property) is { IsFlowFilter: true })
                 continue;
-            source = Call(source, WhereMethod, Expression.Quote(Predicate(table, filter, now, inMemory, sources, scope)));
+            source = Call(source, LinqMethods.Where, Expression.Quote(Predicate(table, filter, now, inMemory, sources, scope)));
         }
         return source;
     }
@@ -65,7 +65,7 @@ public static class TableQuery
         if (query.Condition is null)
             return source;
         var parameter = Expression.Parameter(table.ClrType, "e");
-        return Call(source, WhereMethod, Expression.Quote(Expression.Lambda(query.Condition(parameter, sources), parameter)));
+        return Call(source, LinqMethods.Where, Expression.Quote(Expression.Lambda(query.Condition(parameter, sources), parameter)));
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ public static class TableQuery
             return source;
         var inMemory = source.Provider is EnumerableQuery;
         return SearchPredicate(table, query.Search, query.SearchIn, DateTimeOffset.UtcNow, inMemory, sources, textOnly: true) is { } predicate
-            ? Call(source, WhereMethod, Expression.Quote(predicate))
+            ? Call(source, LinqMethods.Where, Expression.Quote(predicate))
             : source;
     }
 
@@ -155,8 +155,8 @@ public static class TableQuery
             var row = Expression.Parameter(field.Owner.ClrType, "x");
             var value = ValueOf(field.Owner, field, row, sources, scope);
             var selector = Expression.Lambda(value, row);
-            var projected = Expression.Call(SelectMethod.MakeGenericMethod(field.Owner.ClrType, value.Type), FlowFields.ExtensionRows(field.Owner, entity, sources), Expression.Quote(selector));
-            return Expression.Call(FirstOrDefaultMethod.MakeGenericMethod(value.Type), projected);
+            var projected = Expression.Call(LinqMethods.Select.MakeGenericMethod(field.Owner.ClrType, value.Type), FlowFields.ExtensionRows(field.Owner, entity, sources), Expression.Quote(selector));
+            return Expression.Call(LinqMethods.FirstOrDefault.MakeGenericMethod(value.Type), projected);
         }
         if (field.IsFlowFilter)
             throw new ListQueryException($"'{field.Key}' is a FlowFilter field: it filters calculated fields and has no value of its own.");
@@ -168,10 +168,6 @@ public static class TableQuery
             throw new ListQueryException($"The calculated field '{field.Property.Name}' needs the table sources to be queried.");
         return FlowFields.Build(field, entity, sources, scope);
     }
-
-    private static readonly MethodInfo SelectMethod = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo FirstOrDefaultMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.FirstOrDefault) && m.GetParameters().Length == 1);
 
     /// <summary>The requested sort order followed by the primary key.</summary>
     public static IQueryable OrderBy(IQueryable source, TableMetadata table, IEnumerable<ListSort> sort, Func<TableMetadata, IQueryable>? sources = null, FlowScope? scope = null)
@@ -194,16 +190,15 @@ public static class TableQuery
         {
             var order = (first, descending) switch
             {
-                (true, false) => nameof(Queryable.OrderBy),
-                (true, true) => nameof(Queryable.OrderByDescending),
-                (false, false) => nameof(Queryable.ThenBy),
-                (false, true) => nameof(Queryable.ThenByDescending),
+                (true, false) => LinqMethods.OrderBy,
+                (true, true) => LinqMethods.OrderByDescending,
+                (false, false) => LinqMethods.ThenBy,
+                (false, true) => LinqMethods.ThenByDescending,
             };
             var parameter = Expression.Parameter(table.ClrType, "e");
             var (value, _) = Target(table, name, parameter, sources, scope, inMemory);
             var selector = Expression.Lambda(value, parameter);
-            var method = typeof(Queryable).GetMethods().Single(m => m.Name == order && m.GetParameters().Length == 2)
-                .MakeGenericMethod(table.ClrType, value.Type);
+            var method = order.MakeGenericMethod(table.ClrType, value.Type);
             source = source.Provider.CreateQuery(Expression.Call(method, source.Expression, Expression.Quote(selector)));
             first = false;
         }
@@ -214,9 +209,7 @@ public static class TableQuery
     public static ListFilter AnyOf(FieldMetadata field, IEnumerable<object> values) => new(field.Key, ListOperator.In, values.ToArray());
 
     public static Task<int> CountAsync(IQueryable source, CancellationToken cancellationToken = default)
-        => (Task<int>)typeof(EntityFrameworkQueryableExtensions).GetMethods()
-            .Single(m => m.Name == nameof(EntityFrameworkQueryableExtensions.CountAsync) && m.GetParameters().Length == 2)
-            .MakeGenericMethod(source.ElementType).Invoke(null, [source, cancellationToken])!;
+        => (Task<int>)LinqMethods.CountAsync.MakeGenericMethod(source.ElementType).Invoke(null, [source, cancellationToken])!;
 
     /// <summary>
     /// Like <see cref="ToListAsync(IQueryable, CancellationToken)"/>, but without exceeding <paramref name="max"/> rows: if there
@@ -224,9 +217,7 @@ public static class TableQuery
     /// </summary>
     public static async Task<IReadOnlyList<TableEntity>> ToListAsync(IQueryable source, int max, CancellationToken cancellationToken = default)
     {
-        var take = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Take) && m.GetParameters()[1].ParameterType == typeof(int))
-            .MakeGenericMethod(source.ElementType);
-        var rows = await ToListAsync((IQueryable)take.Invoke(null, [source, max + 1])!, cancellationToken);
+        var rows = await ToListAsync(Call(source, LinqMethods.Take, Expression.Constant(max + 1)), cancellationToken);
         if (rows.Count > max)
             throw new TooManyRowsException(max);
         return rows;
@@ -234,12 +225,8 @@ public static class TableQuery
 
     public static async Task<IReadOnlyList<TableEntity>> ToListAsync(IQueryable source, CancellationToken cancellationToken = default)
     {
-        var task = (Task)typeof(EntityFrameworkQueryableExtensions).GetMethods()
-            .Single(m => m.Name == nameof(EntityFrameworkQueryableExtensions.ToListAsync) && m.GetParameters().Length == 2)
-            .MakeGenericMethod(source.ElementType).Invoke(null, [source, cancellationToken])!;
-        await task;
-        var items = (IEnumerable)task.GetType().GetProperty(nameof(Task<object>.Result))!.GetValue(task)!;
-        return [.. items.Cast<TableEntity>()];
+        // The element type is the table's class, and IQueryable<out T> is covariant: no reflection is needed to read the rows.
+        return await ((IQueryable<TableEntity>)source).ToListAsync(cancellationToken);
     }
 
     /// <summary>Expression <c>e =&gt; e.Field</c> with the value as <c>object</c>, for UI columns that do not know the type.</summary>
@@ -259,11 +246,6 @@ public static class TableQuery
 
     private static IQueryable Call(IQueryable source, MethodInfo definition, Expression argument)
         => source.Provider.CreateQuery(Expression.Call(definition.MakeGenericMethod(source.ElementType), source.Expression, argument));
-
-    private static readonly MethodInfo WhereMethod = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Where) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo SkipMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Skip) && m.GetParameters()[1].ParameterType == typeof(int));
-    private static readonly MethodInfo TakeMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Take) && m.GetParameters()[1].ParameterType == typeof(int));
 
     // ---- Predicates ----
 
@@ -652,7 +634,7 @@ public static class TableQuery
         var array = Array.CreateInstance(elementType, list.Count);
         for (var i = 0; i < list.Count; i++)
             array.SetValue(list[i], i);
-        var contains = typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2).MakeGenericMethod(elementType);
+        var contains = LinqMethods.ListContains.MakeGenericMethod(elementType);
         return Expression.Call(contains, Constant(array, array.GetType()), value);
     }
 

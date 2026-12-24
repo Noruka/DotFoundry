@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using DotFoundry.Data;
-using DotFoundry.Metadata;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
 

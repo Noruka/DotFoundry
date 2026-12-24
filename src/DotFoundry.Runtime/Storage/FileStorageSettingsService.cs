@@ -22,7 +22,7 @@ public sealed class FileStorageSettingsService(EnvironmentRegistry registry, ISe
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
 
     private readonly IDataProtector? _protector = protection?.CreateProtector("DotFoundry.FileStorage.v1");
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private (EffectiveFileStorage Settings, DateTime ReadAt)? _snapshot;
     private (string Fingerprint, IBlobStore Store)? _local, _s3;
     private DatabaseBlobStore? _database;

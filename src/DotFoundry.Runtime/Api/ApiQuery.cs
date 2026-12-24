@@ -266,7 +266,7 @@ public static class ApiQuery
                 Date date => type == typeof(DateOnly) ? new DateOnly(date.Year, date.Month, date.Day) : TableQuery.Convert(date.ToString(), type),
                 TimeOfDay time => new TimeOnly(time.Hours, time.Minutes, time.Seconds, (int)time.Milliseconds),
                 DateTimeOffset at when type == typeof(DateOnly) => DateOnly.FromDateTime(at.UtcDateTime),
-                DateOnly date => type == typeof(DateOnly) ? date : TableQuery.Convert(date.ToString("yyyy-MM-dd"), type),
+                DateOnly date => type == typeof(DateOnly) ? date : TableQuery.Convert(date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), type),
                 TimeOnly time => time,
                 _ => TableQuery.Convert(value, type),
             };

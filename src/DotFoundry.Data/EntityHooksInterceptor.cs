@@ -479,7 +479,6 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
             var converter = entityType.FindProperty(field.Property.Name)?.GetTypeMapping().Converter;
             return converter is null || value is null ? value : converter.ConvertToProvider(value);
         }
-        static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
         var modifiedAt = table.Fields.First(f => f.Property.Name == nameof(TableEntity.SystemModifiedAt));
         var modifiedBy = table.Fields.First(f => f.Property.Name == nameof(TableEntity.SystemModifiedBy));
         var systemId = table.Fields.First(f => f.Property.Name == nameof(TableEntity.SystemId));
@@ -488,16 +487,16 @@ public sealed class EntityHooksInterceptor(ICurrentUser currentUser, TimeProvide
         var sets = new List<string>();
         for (var i = 0; i < keys.Count; i++)
         {
-            sets.Add($"{Quote(keys[i].Name)} = @k{i}");
+            sets.Add($"{SqlIdentifiers.Quote(keys[i].Name)} = @k{i}");
             command.Parameters.AddWithValue($"k{i}", Provider(keys[i], keys[i].GetValue(entity)) ?? DBNull.Value);
         }
-        sets.Add($"{Quote(modifiedAt.Name)} = @at");
-        sets.Add($"{Quote(modifiedBy.Name)} = @by");
+        sets.Add($"{SqlIdentifiers.Quote(modifiedAt.Name)} = @at");
+        sets.Add($"{SqlIdentifiers.Quote(modifiedBy.Name)} = @by");
         command.Parameters.AddWithValue("at", entity.SystemModifiedAt);
         command.Parameters.AddWithValue("by", entity.SystemModifiedBy);
         command.Parameters.AddWithValue("id", entity.SystemId);
         command.Parameters.AddWithValue("version", version.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        command.CommandText = $"UPDATE {Quote(table.Schema)}.{Quote(table.Name)} SET {string.Join(", ", sets)} WHERE {Quote(systemId.Name)} = @id AND xmin::text = @version RETURNING xmin::text";
+        command.CommandText = $"UPDATE {SqlIdentifiers.Quote(table.Schema, table.Name)} SET {string.Join(", ", sets)} WHERE {SqlIdentifiers.Quote(systemId.Name)} = @id AND xmin::text = @version RETURNING xmin::text";
         object? result;
         try
         {

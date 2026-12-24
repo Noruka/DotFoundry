@@ -95,7 +95,7 @@ public static class FlowFields
                 var itemType = left.Type;
                 var list = Array.CreateInstance(itemType, ((Array)filter.Constant!).Length);
                 Array.Copy((Array)filter.Constant!, list, list.Length);
-                condition = Expression.Call(Contains.MakeGenericMethod(itemType), Expression.Constant(list), left);
+                condition = Expression.Call(LinqMethods.ListContains.MakeGenericMethod(itemType), Expression.Constant(list), left);
             }
             else
             {
@@ -110,31 +110,31 @@ public static class FlowFields
 
         Expression source = sources(flow.Source).Expression;
         if (predicate is not null)
-            source = Expression.Call(Where.MakeGenericMethod(sourceType), source, Expression.Quote(Expression.Lambda(predicate, row)));
+            source = Expression.Call(LinqMethods.Where.MakeGenericMethod(sourceType), source, Expression.Quote(Expression.Lambda(predicate, row)));
 
         switch (flow.Method)
         {
             case FlowMethod.Count:
-                return Expression.Call(Count.MakeGenericMethod(sourceType), source);
+                return Expression.Call(LinqMethods.Count.MakeGenericMethod(sourceType), source);
             case FlowMethod.Exist:
-                return Expression.Call(Any.MakeGenericMethod(sourceType), source);
+                return Expression.Call(LinqMethods.Any.MakeGenericMethod(sourceType), source);
             case FlowMethod.Sum:
             {
                 var selector = Expression.Lambda(TableQuery.ValueOf(flow.Source, flow.SourceField!, row, sources, scope), row);
-                var sum = Expression.Call(Aggregate(nameof(Queryable.Sum), flow.SourceField!.ClrType).MakeGenericMethod(sourceType), source, Expression.Quote(selector));
+                var sum = Expression.Call(LinqMethods.Total(nameof(Queryable.Sum), flow.SourceField!.ClrType).MakeGenericMethod(sourceType), source, Expression.Quote(selector));
                 // The sum of a nullable column is nullable; with no rows it is 0.
                 return sum.Type != field.ClrType ? Expression.Coalesce(sum, Expression.Default(field.ClrType)) : sum;
             }
             case FlowMethod.Average:
             {
                 var selector = Expression.Lambda(AsNullable(TableQuery.ValueOf(flow.Source, flow.SourceField!, row, sources, scope)), row);
-                return Expression.Call(Aggregate(nameof(Queryable.Average), selector.ReturnType).MakeGenericMethod(sourceType), source, Expression.Quote(selector));
+                return Expression.Call(LinqMethods.Total(nameof(Queryable.Average), selector.ReturnType).MakeGenericMethod(sourceType), source, Expression.Quote(selector));
             }
             case FlowMethod.Min:
             case FlowMethod.Max:
             {
                 var selector = Expression.Lambda(AsNullable(TableQuery.ValueOf(flow.Source, flow.SourceField!, row, sources, scope)), row);
-                var method = (flow.Method == FlowMethod.Min ? MinOf : MaxOf).MakeGenericMethod(sourceType, selector.ReturnType);
+                var method = (flow.Method == FlowMethod.Min ? LinqMethods.Min : LinqMethods.Max).MakeGenericMethod(sourceType, selector.ReturnType);
                 return Expression.Call(method, source, Expression.Quote(selector));
             }
             case FlowMethod.Lookup:
@@ -144,13 +144,13 @@ public static class FlowFields
                 foreach (var key in flow.Source.PrimaryKey)
                 {
                     var keySelector = Expression.Lambda(Expression.Property(row, key.Property), row);
-                    var order = (first ? OrderBy : ThenBy).MakeGenericMethod(sourceType, key.ClrType);
+                    var order = (first ? LinqMethods.OrderBy : LinqMethods.ThenBy).MakeGenericMethod(sourceType, key.ClrType);
                     source = Expression.Call(order, source, Expression.Quote(keySelector));
                     first = false;
                 }
                 var selector = Expression.Lambda(AsNullable(TableQuery.ValueOf(flow.Source, flow.SourceField!, row, sources, scope)), row);
-                var projected = Expression.Call(Select.MakeGenericMethod(sourceType, selector.ReturnType), source, Expression.Quote(selector));
-                return Expression.Call(FirstOrDefault.MakeGenericMethod(selector.ReturnType), projected);
+                var projected = Expression.Call(LinqMethods.Select.MakeGenericMethod(sourceType, selector.ReturnType), source, Expression.Quote(selector));
+                return Expression.Call(LinqMethods.FirstOrDefault.MakeGenericMethod(selector.ReturnType), projected);
             }
             default:
                 throw new NotSupportedException($"Flow method {flow.Method} is not supported.");
@@ -222,7 +222,7 @@ public static class FlowFields
             Expression.Bind(typeof(FlowRow).GetProperty(nameof(FlowRow.Entity))!, entity),
             Expression.Bind(typeof(FlowRow).GetProperty(nameof(FlowRow.Values))!, Expression.NewArrayInit(typeof(object), values)),
             Expression.Bind(typeof(FlowRow).GetProperty(nameof(FlowRow.Extensions))!, Expression.NewArrayInit(typeof(TableEntity), companions)));
-        var projection = Expression.Call(Select.MakeGenericMethod(table.ClrType, typeof(FlowRow)), source.Expression, Expression.Quote(Expression.Lambda(init, entity)));
+        var projection = Expression.Call(LinqMethods.Select.MakeGenericMethod(table.ClrType, typeof(FlowRow)), source.Expression, Expression.Quote(Expression.Lambda(init, entity)));
         var rows = await source.Provider.CreateQuery<FlowRow>(projection).ToListAsync(cancellationToken);
 
         foreach (var row in rows)
@@ -243,7 +243,7 @@ public static class FlowFields
 
     /// <summary>The table extension companion row for the row <paramref name="entity"/>: <c>ext.Where(x => x.SystemId == e.SystemId).FirstOrDefault()</c>, or null.</summary>
     public static Expression ExtensionRow(TableMetadata extension, Expression entity, Func<TableMetadata, IQueryable> sources)
-        => Expression.Call(FirstOrDefault.MakeGenericMethod(extension.ClrType), ExtensionRows(extension, entity, sources));
+        => Expression.Call(LinqMethods.FirstOrDefault.MakeGenericMethod(extension.ClrType), ExtensionRows(extension, entity, sources));
 
     /// <summary>The companion row query (zero or one row), to project one of its values with <c>Select(...).FirstOrDefault()</c>.</summary>
     public static Expression ExtensionRows(TableMetadata extension, Expression entity, Func<TableMetadata, IQueryable> sources)
@@ -252,7 +252,7 @@ public static class FlowFields
         var predicate = Expression.Lambda(Expression.Equal(
             Expression.Property(row, nameof(TableEntity.SystemId)),
             Expression.Property(entity, nameof(TableEntity.SystemId))), row);
-        return Expression.Call(Where.MakeGenericMethod(extension.ClrType), sources(extension).Expression, Expression.Quote(predicate));
+        return Expression.Call(LinqMethods.Where.MakeGenericMethod(extension.ClrType), sources(extension).Expression, Expression.Quote(predicate));
     }
 
     /// <summary>A row, its calculated field values and its extension rows, in the order requested.</summary>
@@ -274,22 +274,4 @@ public static class FlowFields
 
     private static Expression AsNullable(Expression value) =>
         value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null ? Expression.Convert(value, typeof(Nullable<>).MakeGenericType(value.Type)) : value;
-
-    /// <summary>The <c>Sum</c> or <c>Average</c> overload whose selector returns <paramref name="type"/>.</summary>
-    private static MethodInfo Aggregate(string name, Type type) => typeof(Queryable).GetMethods()
-        .Single(m => m.Name == name && m.GetParameters().Length == 2
-            && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments() is [_, var result] && result == type);
-
-    private static readonly MethodInfo Where = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Where) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo Select = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo OrderBy = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.OrderBy) && m.GetParameters().Length == 2);
-    private static readonly MethodInfo ThenBy = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.ThenBy) && m.GetParameters().Length == 2);
-    private static readonly MethodInfo Contains = typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
-    private static readonly MethodInfo Count = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Count) && m.GetParameters().Length == 1);
-    private static readonly MethodInfo Any = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Any) && m.GetParameters().Length == 1);
-    private static readonly MethodInfo FirstOrDefault = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.FirstOrDefault) && m.GetParameters().Length == 1);
-    private static readonly MethodInfo MinOf = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Min) && m.GetParameters().Length == 2 && m.GetGenericArguments().Length == 2);
-    private static readonly MethodInfo MaxOf = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Max) && m.GetParameters().Length == 2 && m.GetGenericArguments().Length == 2);
 }

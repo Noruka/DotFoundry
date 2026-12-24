@@ -121,8 +121,8 @@ public sealed class SmtpEmailConnector(EmailOptions options) : IEmailConnector
             content.Position = 0;
             var type = ContentType.TryParse(attachment.ContentType, out var parsed) ? parsed : new ContentType("application", "octet-stream");
             var part = attachment.ContentId is { Length: > 0 } && email.IsHtml
-                ? body.LinkedResources.Add(attachment.FileName, content, type)
-                : body.Attachments.Add(attachment.FileName, content, type);
+                ? body.LinkedResources.Add(attachment.FileName, content, type, cancellationToken)
+                : body.Attachments.Add(attachment.FileName, content, type, cancellationToken);
             if (attachment.ContentId is { Length: > 0 } id) part.ContentId = id;
         }
         message.Body = body.ToMessageBody();

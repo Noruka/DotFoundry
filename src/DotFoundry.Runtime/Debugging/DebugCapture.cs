@@ -43,7 +43,7 @@ public sealed record DebugCaptureOptions(
 /// </summary>
 public sealed class DebugCapture(DebugCaptureOptions options, TimeProvider time)
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<string> _events = [];
     private readonly HashSet<int> _methods = [];
     private readonly DateTimeOffset _start = time.GetUtcNow();

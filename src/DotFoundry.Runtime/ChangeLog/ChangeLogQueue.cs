@@ -194,7 +194,7 @@ public sealed class ChangeLogWriter(ChangeLogQueue queue, ChangeLogOptions optio
         {
             await queue.FlushAsync(cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError(ex, "The change log writer failed.");
         }

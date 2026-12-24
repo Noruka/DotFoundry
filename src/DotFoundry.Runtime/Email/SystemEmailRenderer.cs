@@ -73,7 +73,7 @@ public static partial class SystemEmailRenderer
     {
         var accent = IsColor(accentColor) ? accentColor : "#ad4a00";
         var html = new StringBuilder();
-        foreach (var block in Regex.Split(text.ReplaceLineEndings("\n").Trim(), @"\n\s*\n"))
+        foreach (var block in BlankLine().Split(text.ReplaceLineEndings("\n").Trim()))
         {
             var lines = block.Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).ToList();
             if (lines.Count == 0) continue;
@@ -172,4 +172,7 @@ public static partial class SystemEmailRenderer
         var luminance = 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
         return luminance > 0.179 ? "#000000" : "#ffffff";
     }
+
+    [GeneratedRegex(@"\n\s*\n")]
+    private static partial Regex BlankLine();
 }

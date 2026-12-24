@@ -4,11 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Data.Querying;
 using DotFoundry.Metadata;
 using DotFoundry.Pages;
-using DotFoundry.Runtime;
 using DotFoundry.Runtime.Actions;
 using DotFoundry.Runtime.Extensibility;
 using DotFoundry.Runtime.Pages;
-using DotFoundry.Security;
 using DotFoundry.Tables;
 
 namespace DotFoundry.Testing;
@@ -222,7 +220,7 @@ public sealed class TestPage<TPage> where TPage : PageDefinition
             throw new DotFoundryTestException(DotFoundryTestErrors.PageUnknown, $"The part '{typeof(TPart).Name}' is hidden for this row.");
         if (!await Card.EnsureSavedAsync(cancellationToken))
             throw new PlatformException(Card.Error ?? $"The {Metadata.Table.Caption.ToLowerInvariant()} could not be saved.");
-        var part = new TestPage<TPart>(_session, _session.PageOf(typeof(TPart), card: false));
+        var part = new TestPage<TPart>(_session, _session.PageOf<TPart>(card: false));
         part.SetFixed(PartLinks.Filters(layout.Links, Record));
         await part.RefreshAsync(cancellationToken);
         return part;

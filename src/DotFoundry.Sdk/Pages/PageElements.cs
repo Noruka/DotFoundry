@@ -198,7 +198,6 @@ public sealed class TabsBuilder<TEntity> where TEntity : TableEntity
 public sealed class ElementBuilder<TEntity> : IElementSource where TEntity : TableEntity
 {
     private readonly Func<string, PageElement> _create;
-    private readonly bool _derivedName;
     private string _name;
     private bool _explicitName;
     private int _span = 12;
@@ -207,7 +206,6 @@ public sealed class ElementBuilder<TEntity> : IElementSource where TEntity : Tab
     {
         _name = name;
         _create = create;
-        _derivedName = derivedName;
         _explicitName = !derivedName;
     }
 

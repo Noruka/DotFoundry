@@ -1,3 +1,4 @@
+#pragma warning disable IDE0005 // The analyzer project, which has no implicit usings, compiles this file too.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +17,8 @@ public
 #endif
 sealed class ExtensionApiPolicy
 {
+    private static readonly char[] ArgumentSeparator = { ',' };
+
     private readonly HashSet<string> _assemblies;
     private readonly HashSet<string> _namespaces;
     private readonly Dictionary<string, HashSet<string>> _onlyTypes;
@@ -122,7 +125,7 @@ sealed class ExtensionApiPolicy
             }
             if (rule.Substring(0, open) != member)
                 continue;
-            var list = rule.Substring(open + 1, rule.Length - open - 2).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            var list = rule.Substring(open + 1, rule.Length - open - 2).Split(ArgumentSeparator, StringSplitOptions.RemoveEmptyEntries);
             var prefix = list.Length > 0 && list[list.Length - 1] == "...";
             var types = prefix ? list.Take(list.Length - 1).ToArray() : list;
             if (prefix ? parameters.Count >= types.Length && types.Select((t, i) => t == parameters[i]).All(x => x)

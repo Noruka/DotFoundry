@@ -104,7 +104,7 @@ public static class CredentialThrottleMiddleware
         {
             throttle.Failed(address);
             if (!throttle.IsAllowed(address))
-                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(CredentialThrottle))
+                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger<CredentialThrottle>()
                     .LogWarning("Credentials rejected {Max} times in {Minutes} minutes from {Address}: refused until the window passes. ({Code})",
                         CredentialThrottle.MaxFailures, CredentialThrottle.Window.TotalMinutes, address, SecurityHardeningErrors.CredentialAttemptsExceeded);
         }

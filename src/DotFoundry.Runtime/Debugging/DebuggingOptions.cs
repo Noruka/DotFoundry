@@ -1,6 +1,5 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using DotFoundry.Runtime.Extensibility;
 
 namespace DotFoundry.Runtime.Debugging;
 

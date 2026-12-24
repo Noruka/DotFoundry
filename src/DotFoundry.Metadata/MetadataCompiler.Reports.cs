@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using DotFoundry.Pages;
 using DotFoundry.Reports;
-using DotFoundry.Tables;
 
 namespace DotFoundry.Metadata;
 
@@ -14,7 +13,7 @@ public static partial class MetadataCompiler
     private static partial Regex ReportName();
 
     /// <summary>Characters Excel does not allow in a sheet name.</summary>
-    private static readonly char[] SheetForbidden = ['[', ']', ':', '*', '?', '/', '\\'];
+    private static readonly System.Buffers.SearchValues<char> SheetForbidden = System.Buffers.SearchValues.Create("[]:*?/\\");
 
     private static IEnumerable<Type> ReportTypes(Assembly assembly) =>
         SafeTypes(assembly).Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ReportBase).IsAssignableFrom(t));
@@ -306,7 +305,7 @@ public static partial class MetadataCompiler
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var sheet in excel.Sheets)
         {
-            if (sheet.Name.Length is 0 or > 31 || sheet.Name.IndexOfAny(SheetForbidden) >= 0)
+            if (sheet.Name.Length is 0 or > 31 || sheet.Name.AsSpan().ContainsAny(SheetForbidden))
                 Fail($"the sheet name '{sheet.Name}' must have 1 to 31 characters and none of [ ] : * ? / \\.");
             if (!names.Add(sheet.Name))
                 Fail($"two sheets are named '{sheet.Name}'.");

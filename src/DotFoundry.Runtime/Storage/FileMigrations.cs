@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using DotFoundry.ControlPlane;
 using DotFoundry.Data;
@@ -198,48 +197,22 @@ public sealed class FileMigrations(EnvironmentRegistry registry, FileStores stor
 /// counted, and the migration ends as failed with the last reason. Singleton.
 /// </summary>
 public sealed class FileMigrationRunner(EnvironmentRegistry registry, FileStores stores, IServiceScopeFactory scopes, TimeProvider time, ILogger<FileMigrationRunner> logger)
-    : BackgroundService
+    : Hosting.WakeableService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
     private const int BatchSize = 20;
 
     private readonly string _owner = $"{(System.Environment.MachineName is { Length: > 60 } name ? name[..60] : System.Environment.MachineName)}:{Guid.NewGuid():N}";
-    private readonly SemaphoreSlim _wake = new(0, 1);
 
     /// <summary>Delays between the attempts of one file.</summary>
     public TimeSpan[] RetryDelays { get; set; } = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)];
 
-    /// <summary>Looks for work now instead of at the next interval.</summary>
-    public void Wake()
-    {
-        try { if (_wake.CurrentCount == 0) _wake.Release(); }
-        catch (SemaphoreFullException) { }
-    }
+    /// <summary>The first pass waits for it: at startup the control plane schema may not be synchronized yet.</summary>
+    protected override TimeSpan Interval => TimeSpan.FromSeconds(15);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            // Waits first: at startup the control plane schema may not be synchronized yet.
-            try
-            {
-                await _wake.WaitAsync(Interval, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "The file migrations could not be processed.");
-            }
-        }
-    }
+    protected override void LogFailure(Exception exception) => logger.LogError(exception, "The file migrations could not be processed.");
+
+    protected override Task RunPassAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
     /// <summary>One pass: every open migration of an environment loaded here that nobody else holds. Returns how many ran.</summary>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
@@ -359,7 +332,7 @@ public sealed class FileMigrationRunner(EnvironmentRegistry registry, FileStores
                 await MoveAsync(files, factory, file, targetCode, target, cancellationToken);
                 return null;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 if (attempt >= RetryDelays.Length) return ex.Message;
                 await Task.Delay(RetryDelays[attempt], time, cancellationToken);

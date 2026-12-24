@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using DotFoundry.Data;
 using DotFoundry.Extensions;
-using DotFoundry.Metadata;
 using DotFoundry.Runtime.Actions;
 using DotFoundry.Runtime.Api.Webhooks;
 using DotFoundry.Runtime.ChangeLog;

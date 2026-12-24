@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -219,9 +220,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     /// <summary>How long a schema change waits for a lock before failing.</summary>
     public const string LockTimeout = "15s";
 
-    private static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
-
-    private static string Columns(IEnumerable<IColumn> columns) => string.Join(", ", columns.Select(c => Quote(c.Name)));
+    private static string Columns(IEnumerable<IColumn> columns) => string.Join(", ", columns.Select(c => SqlIdentifiers.Quote(c.Name)));
 
     /// <summary>
     /// A foreign key. On an existing table it is added <c>NOT VALID</c> (it does not scan rows with the table locked) and
@@ -236,22 +235,22 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
             ReferentialAction.Restrict => "RESTRICT",
             ReferentialAction.SetDefault => "SET DEFAULT",
             ReferentialAction.SetNull when SetsNullPartially(fk) => setNullColumn is not null
-                ? $"SET NULL ({Quote(setNullColumn)})"
+                ? $"SET NULL ({SqlIdentifiers.Quote(setNullColumn)})"
                 : $"SET NULL ({Columns(fk.Columns.Where(c => c.Name != DotFoundry.Metadata.MetadataCompiler.CompanyFieldName))})",
             ReferentialAction.SetNull => "SET NULL",
             _ => "NO ACTION",
         };
         return new SqlOperation
         {
-            Sql = $"ALTER TABLE {Quote(table.Schema ?? "public")}.{Quote(table.Name)} ADD CONSTRAINT {Quote(fk.Name)} " +
-                  $"FOREIGN KEY ({Columns(fk.Columns)}) REFERENCES {Quote(fk.PrincipalTable.Schema ?? "public")}.{Quote(fk.PrincipalTable.Name)} ({Columns(fk.PrincipalColumns)}) " +
+            Sql = $"ALTER TABLE {SqlIdentifiers.Quote(table.Schema ?? "public")}.{SqlIdentifiers.Quote(table.Name)} ADD CONSTRAINT {SqlIdentifiers.Quote(fk.Name)} " +
+                  $"FOREIGN KEY ({Columns(fk.Columns)}) REFERENCES {SqlIdentifiers.Quote(fk.PrincipalTable.Schema ?? "public")}.{SqlIdentifiers.Quote(fk.PrincipalTable.Name)} ({Columns(fk.PrincipalColumns)}) " +
                   $"ON DELETE {onDelete} ON UPDATE CASCADE{(notValid ? " NOT VALID" : "")};",
         };
     }
 
     private static SqlOperation ValidateForeignKey(ITable table, IForeignKeyConstraint fk) => new()
     {
-        Sql = $"ALTER TABLE {Quote(table.Schema ?? "public")}.{Quote(table.Name)} VALIDATE CONSTRAINT {Quote(fk.Name)};",
+        Sql = $"ALTER TABLE {SqlIdentifiers.Quote(table.Schema ?? "public")}.{SqlIdentifiers.Quote(table.Name)} VALIDATE CONSTRAINT {SqlIdentifiers.Quote(fk.Name)};",
         SuppressTransaction = true,
     };
 
@@ -261,11 +260,11 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     /// </summary>
     private static IEnumerable<SqlOperation> CreateIndexConcurrently(ITable table, ITableIndex index)
     {
-        var schema = Quote(table.Schema ?? "public");
-        yield return new SqlOperation { Sql = $"DROP INDEX CONCURRENTLY IF EXISTS {schema}.{Quote(index.Name)};", SuppressTransaction = true };
+        var schema = SqlIdentifiers.Quote(table.Schema ?? "public");
+        yield return new SqlOperation { Sql = $"DROP INDEX CONCURRENTLY IF EXISTS {schema}.{SqlIdentifiers.Quote(index.Name)};", SuppressTransaction = true };
         yield return new SqlOperation
         {
-            Sql = $"CREATE {(index.IsUnique ? "UNIQUE " : "")}INDEX CONCURRENTLY {Quote(index.Name)} ON {schema}.{Quote(table.Name)} ({Columns(index.Columns)})" +
+            Sql = $"CREATE {(index.IsUnique ? "UNIQUE " : "")}INDEX CONCURRENTLY {SqlIdentifiers.Quote(index.Name)} ON {schema}.{SqlIdentifiers.Quote(table.Name)} ({Columns(index.Columns)})" +
                   (string.IsNullOrWhiteSpace(index.Filter) ? "" : $" WHERE {index.Filter}") + ";",
             SuppressTransaction = true,
         };
@@ -285,7 +284,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     private static AddColumnOperation AddColumn(ITable table, IColumn column)
     {
         // With a converter (an ExtensibleEnum is stored as its ordinal) the column type counts, not the property type.
-        var mapping = column.PropertyMappings.First();
+        var mapping = column.PropertyMappings[0];
         var clrType = mapping.TypeMapping.Converter?.ProviderClrType ?? mapping.Property.ClrType;
         var operation = new AddColumnOperation
         {
@@ -369,7 +368,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
         var alter = new AlterColumnOperation
         {
             Schema = table.Schema, Table = table.Name, Name = column.Name,
-            ClrType = column.PropertyMappings.First().Property.ClrType, ColumnType = target, IsNullable = column.IsNullable,
+            ClrType = column.PropertyMappings[0].Property.ClrType, ColumnType = target, IsNullable = column.IsNullable,
             OldColumn = new AddColumnOperation { ColumnType = existing.DataType, IsNullable = existing.IsNullable },
         };
 
@@ -384,7 +383,7 @@ public sealed class SchemaSynchronizer(PlatformDbContext context, ILogger<Schema
     private static bool IsWidening(string from, string to)
     {
         static int? Length(string type) => type.StartsWith("character varying(", StringComparison.OrdinalIgnoreCase)
-            ? int.Parse(type.AsSpan(18, type.Length - 19)) : null;
+            ? int.Parse(type.AsSpan(18, type.Length - 19), CultureInfo.InvariantCulture) : null;
         if (Length(from) is { } fromLength)
             return to.Equals("text", StringComparison.OrdinalIgnoreCase) || (Length(to) is { } toLength && toLength > fromLength);
         var ints = new[] { "smallint", "integer", "bigint" };

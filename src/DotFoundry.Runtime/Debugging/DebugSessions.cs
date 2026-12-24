@@ -512,7 +512,7 @@ internal enum ClaimResult
 /// <summary>An open debug session: its row, its recording and the browser tabs, requests or runs it has bound.</summary>
 public sealed class ActiveDebugSession
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly HashSet<string> _bound = [];
     private readonly HashSet<string> _ended = [];
     private readonly DebugSessions _owner;

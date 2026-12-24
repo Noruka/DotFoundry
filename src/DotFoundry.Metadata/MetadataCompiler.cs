@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using NotMappedAttribute = System.ComponentModel.DataAnnotations.Schema.NotMappedAttribute;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using DotFoundry.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -1037,7 +1038,7 @@ public static partial class MetadataCompiler
             return null;
         }
 
-        var variables = CompileVariables(type, definition, table, layout, errors);
+        var variables = CompileVariables(type, table, layout, errors);
         foreach (var field in layout.Columns.Concat(layout.Groups.SelectMany(g => g.Fields)).Concat(layout.FilterFields).Concat(layout.Diagram?.Fields ?? []).Concat(layout.Diagram?.Node.Badges ?? [])
                      .Concat(layout.Planning?.Fields ?? []).Concat(layout.Kanban?.Badges ?? []))
             FieldControls.Validate(table, field, type.Name, errors, variables);
@@ -1071,7 +1072,7 @@ public static partial class MetadataCompiler
     /// The page variables (<see cref="PageVariableAttribute"/>) as read-only fields, and their rules: supported type,
     /// name different from the table fields, only on this page, outside the filter pane and calculated by the page (DF0084).
     /// </summary>
-    private static List<FieldMetadata> CompileVariables(Type type, PageDefinition definition, TableMetadata table, PageLayout layout, List<MetadataError> errors)
+    private static List<FieldMetadata> CompileVariables(Type type, TableMetadata table, PageLayout layout, List<MetadataError> errors)
     {
         var variables = new List<FieldMetadata>();
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetCustomAttribute<PageVariableAttribute>() is not null))
@@ -2080,7 +2081,7 @@ public static partial class MetadataCompiler
             errors.Add(new(MetadataErrorCodes.InvalidJob, $"'{type.Name}' implements IJob and needs [Job(\"name\")].", type.FullName));
             return null;
         }
-        if (!System.Text.RegularExpressions.Regex.IsMatch(attribute.Name, "^[A-Za-z][A-Za-z0-9_-]{0,79}$"))
+        if (!JobName().IsMatch(attribute.Name))
         {
             errors.Add(new(MetadataErrorCodes.InvalidJob, $"Job name '{attribute.Name}' must be letters, digits, hyphens or underscores (at most 80).", type.FullName));
             return null;
@@ -2099,7 +2100,7 @@ public static partial class MetadataCompiler
         var parameters = new List<JobParameterMetadata>();
         foreach (var parameter in type.GetCustomAttributes<JobParameterAttribute>(inherit: false))
         {
-            if (string.IsNullOrWhiteSpace(parameter.Name) || !System.Text.RegularExpressions.Regex.IsMatch(parameter.Name, "^[A-Za-z][A-Za-z0-9_-]{0,49}$"))
+            if (string.IsNullOrWhiteSpace(parameter.Name) || !JobParameterName().IsMatch(parameter.Name))
                 errors.Add(new(MetadataErrorCodes.InvalidJobParameter, $"Job '{attribute.Name}' declares parameter '{parameter.Name}'; a name is letters, digits, hyphens or underscores (at most 50) and starts with a letter.", type.FullName));
             else if (parameters.Any(p => p.Name.Equals(parameter.Name, StringComparison.OrdinalIgnoreCase)))
                 errors.Add(new(MetadataErrorCodes.InvalidJobParameter, $"Job '{attribute.Name}' declares parameter '{parameter.Name}' twice.", type.FullName));
@@ -2108,7 +2109,7 @@ public static partial class MetadataCompiler
         }
         if (attribute.MaxAttempts < 1 || attribute.RerunDelaySeconds < 0 || attribute.TimeoutMinutes < 0)
             errors.Add(new(MetadataErrorCodes.InvalidJobRetry, $"Job '{attribute.Name}' needs MaxAttempts of at least 1 and RerunDelaySeconds and TimeoutMinutes that are not negative.", type.FullName));
-        if (attribute.Category is { } category && !System.Text.RegularExpressions.Regex.IsMatch(category, "^[A-Z0-9][A-Z0-9-]{0,19}$"))
+        if (attribute.Category is { } category && !JobCategory().IsMatch(category))
             errors.Add(new(MetadataErrorCodes.InvalidJobCategory, $"Job '{attribute.Name}' has category '{category}'; a category is upper-case letters, digits and hyphens (at most 20).", type.FullName));
         return new JobMetadata(type, attribute.Name, attribute.Caption ?? type.GetCustomAttribute<CaptionAttribute>()?.Key ?? attribute.Name, attribute.Cron, attribute.PerCompany, extension, attribute.TimeoutMinutes > 0 ? attribute.TimeoutMinutes : 60)
         {
@@ -2236,4 +2237,13 @@ public static partial class MetadataCompiler
         lock (NullabilityLock)
             return Nullability.Create(property).WriteState == NullabilityState.NotNull;
     }
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,79}$")]
+    private static partial Regex JobName();
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,49}$")]
+    private static partial Regex JobParameterName();
+
+    [GeneratedRegex("^[A-Z0-9][A-Z0-9-]{0,19}$")]
+    private static partial Regex JobCategory();
 }

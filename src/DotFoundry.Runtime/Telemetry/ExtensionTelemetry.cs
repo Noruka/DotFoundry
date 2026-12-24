@@ -56,7 +56,7 @@ public sealed record SentTelemetryEvent(DateTimeOffset At, string EventId, Telem
 /// (<see cref="ExtensionTelemetrySettings"/>): with the user, the company and the environment as keyed hashes and without
 /// the instance-only values. Sending never fails the work that sends. Singleton.
 /// </summary>
-public sealed class ExtensionTelemetry
+public sealed partial class ExtensionTelemetry
 {
     /// <summary>The log category of the events.</summary>
     public const string Category = "DotFoundry.Telemetry";
@@ -212,7 +212,10 @@ public sealed class ExtensionTelemetry
 
     /// <summary>The platform error codes (<c>DF0381</c>) a message mentions, separated by commas: they say what failed without its data.</summary>
     public static string CodesIn(string? message)
-        => message is null ? string.Empty : string.Join(",", System.Text.RegularExpressions.Regex.Matches(message, @"\bDF\d{4}\b").Select(m => m.Value).Distinct());
+        => message is null ? string.Empty : string.Join(",", ErrorCode().Matches(message).Select(m => m.Value).Distinct());
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bDF\d{4}\b")]
+    private static partial System.Text.RegularExpressions.Regex ErrorCode();
 
     private static string Describe(Type type, string method)
     {

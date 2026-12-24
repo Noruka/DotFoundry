@@ -4,7 +4,6 @@ using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DotFoundry.Http;
-using DotFoundry.Runtime.Api.Webhooks;
 using DotFoundry.Runtime.Environments;
 using static DotFoundry.Globalization.Translations;
 

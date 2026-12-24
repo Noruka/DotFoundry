@@ -1,11 +1,9 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using DotFoundry.Metadata;
-using DotFoundry.Pages;
 
 namespace DotFoundry.UI.Services;
 

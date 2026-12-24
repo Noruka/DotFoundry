@@ -25,7 +25,7 @@
                     <BbItemContent>
                         <BbItemTitle Class="line-clamp-1 break-all">
                             @* Clicking the name opens the viewer, with previous/next to step through the attachments. *@
-                            <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 text-start" OnClick="@(() => _viewing = file.Id)" data-action="preview-attachment">@file.FileName</BbButton>
+                            <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto p-0 text-start" OnClick="@(() => View(file))" data-action="preview-attachment">@file.FileName</BbButton>
                         </BbItemTitle>
                         <BbItemDescription>@FieldDisplay.Size(file.Size) · @file.CreatedAt.ToLocalTime().ToString("g")</BbItemDescription>
                     </BbItemContent>
@@ -43,7 +43,7 @@
                             <BbTooltip>
                                 <BbTooltipTrigger AsChild="true">
                                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="@(() => DeleteAsync(file))" Disabled="_busy" AriaLabel="@T("Delete {0}", file.FileName)" data-action="delete-attachment">
-                                        <LucideIcon aria-hidden="true" Name="trash-2" Size="16" />
+                                        <BusyIcon Name="trash-2" Busy="@(_deleting == file.Id)" />
                                     </BbButton>
                                 </BbTooltipTrigger>
                                 <BbTooltipContent>@T("Delete")</BbTooltipContent>
@@ -58,36 +58,45 @@
     {
         <BbTypographyMuted>@T("No attachments.")</BbTypographyMuted>
     }
+    else
+    {
+        <BbSkeleton Class="h-8" />
+        <BbSkeleton Class="h-8" />
+    }
     @if (_items is { Count: > 0 } && Viewing is { } viewing)
     {
+        @* The attachment stays set while the panel slides out. *@
         var index = _items.ToList().FindIndex(f => f.Id == viewing.Id);
-        <BbSheet Open="true" OpenChanged="@(open => { if (!open) _viewing = null; })">
-            <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 sm:max-w-3xl" data-attachment-viewer>
-                <BbSheetHeader>
-                    <BbSheetTitle>@T("Attachments")</BbSheetTitle>
-                    <BbSheetDescription>@T("{0} of {1}", index + 1, _items.Count)</BbSheetDescription>
-                </BbSheetHeader>
-                <FilePreview FileId="viewing.Id" File="viewing" HeightClass="h-[70vh]" />
-                @if (_items.Count > 1)
-                {
-                    <BbSheetFooter>
-                        <BbButtonGroup>
-                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Step(-1))" data-action="previous-attachment">
-                                <LucideIcon aria-hidden="true" Name="chevron-left" Size="16" />
-                                @T("Previous")
-                            </BbButton>
-                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Step(1))" data-action="next-attachment">
-                                @T("Next")
-                                <LucideIcon aria-hidden="true" Name="chevron-right" Size="16" />
-                            </BbButton>
-                        </BbButtonGroup>
-                    </BbSheetFooter>
-                }
-            </BbSheetContent>
-        </BbSheet>
+        <SidePanel Open="_viewerOpen" OpenChanged="@(open => _viewerOpen = open)" Class="sm:max-w-3xl"
+                   Title="@(T("Attachments"))"
+                   Description="@(T("{0} of {1}", index + 1, _items.Count))" data-attachment-viewer>
+            <FilePreview FileId="viewing.Id" File="viewing" HeightClass="h-[70vh]" />
+            @if (_items.Count > 1)
+            {
+                <BbDialogFooter>
+                    <BbButtonGroup>
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Step(-1))" data-action="previous-attachment">
+                            <LucideIcon aria-hidden="true" Name="chevron-left" Size="16" />
+                            @T("Previous")
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Step(1))" data-action="next-attachment">
+                            @T("Next")
+                            <LucideIcon aria-hidden="true" Name="chevron-right" Size="16" />
+                        </BbButton>
+                    </BbButtonGroup>
+                </BbDialogFooter>
+            }
+        </SidePanel>
     }
     @if (_canModify)
     {
+        @if (_uploading)
+        {
+            <div class="@($"flex items-center gap-2 {Motion.FadeIn}")" data-uploading>
+                <BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Uploading…")" />
+                <BbTypographyMuted>@T("Uploading…")</BbTypographyMuted>
+            </div>
+        }
         <BbFileUpload Files="_files" FilesChanged="UploadAsync" Multiple="true" MaxFileSize="@Files.MaxFileSize" ShowPreview="false" Disabled="_busy"
                       AriaLabel="@T("Attach files")" OnValidationError="@(e => Toasts.Error(e.Message, T("File not attached")))" />
     }
@@ -97,11 +106,20 @@
     private IReadOnlyList<StoredFileInfo>? _items;
     private IReadOnlyList<FileUploadItem>? _files;
     private bool _canModify;
-    private bool _busy;
+    private bool _uploading;
+    private Guid? _deleting;
+    private bool _busy => _uploading || _deleting is not null;
     private Guid _loadedFor;
     private Guid? _viewing;
+    private bool _viewerOpen;
 
     private StoredFileInfo? Viewing => _viewing is { } id ? _items?.FirstOrDefault(f => f.Id == id) : null;
+
+    private void View(StoredFileInfo file)
+    {
+        _viewing = file.Id;
+        _viewerOpen = true;
+    }
 
     /// <summary>The previous or next attachment in the viewer, wrapping around.</summary>
     private void Step(int delta)
@@ -141,7 +159,7 @@
     {
         _files = files;
         if (files is not { Count: > 0 }) return;
-        _busy = true;
+        _uploading = true;
         try
         {
             foreach (var item in files)
@@ -158,7 +176,7 @@
         finally
         {
             _files = null; // clear the drop zone: the attached files show in the list
-            _busy = false;
+            _uploading = false;
             await LoadAsync();
         }
     }
@@ -168,7 +186,8 @@
         var confirmed = await Dialogs.ConfirmAsync(T("Delete {0}?", file.FileName), T("The attachment will be deleted."),
             new ConfirmDialogOptions { ConfirmText = T("Delete"), CancelText = T("Cancel"), Destructive = true });
         if (!confirmed.Confirmed) return;
-        _busy = true;
+        _deleting = file.Id;
+        StateHasChanged();
         try
         {
             await Files.DeleteAsync(file.Id);
@@ -179,7 +198,7 @@
         }
         finally
         {
-            _busy = false;
+            _deleting = null;
             await LoadAsync();
         }
     }

@@ -121,7 +121,8 @@ el editor de su campo y el foco dentro, el valor pasa por sus reglas de validaci
 lo aceptan; Escape descarta el cambio. El valor aceptado queda en la fila y **la fila se escribe al salir de
 ella**: abrir una celda de otra fila, volver a solo lectura, recargar, ejecutar una acción, crear una línea
 nueva o salir de la página; se comprueba que nadie cambió la fila desde que se cargó la lista y, si no se puede escribir,
-se avisa y no se sale de ella. Cambiar de página u ordenar no pierde una fila sin escribir. En una subpágina, la ficha que
+se avisa y no se sale de ella. Cambiar de página u ordenar no pierde una fila sin escribir. El
+mismo indicador de la ficha dice si hay filas sin escribir, si se está guardando una o si ya se guardó. En una subpágina, la ficha que
 la contiene escribe antes sus propios cambios (y se inserta, si es nueva). Las
 columnas declaradas `ReadOnly`, la clave, los campos calculados y los de sistema no se editan; una columna que se pinta
 como insignia o barra se edita con el control por defecto de su tipo.

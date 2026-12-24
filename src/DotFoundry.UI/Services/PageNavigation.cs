@@ -9,6 +9,7 @@ using DotFoundry.Pages;
 using DotFoundry.Data;
 using DotFoundry.Tables;
 using DotFoundry.UI.Pages;
+using DotFoundry.UI.Shared;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.UI.Services;
@@ -124,7 +125,7 @@ public sealed class PageNavigation : IDisposable
         // Only Cancel and the close button discard: a stray click outside or Escape never loses what was typed.
         var result = await _dialogs.OpenAsync<ModalCardDialog>(
             new Dictionary<string, object?> { [nameof(ModalCardDialog.Page)] = card, [nameof(ModalCardDialog.Defaults)] = defaults },
-            new DialogOpenOptions { Title = T("New {0}", card.Table.Caption.ToLowerInvariant()), Size = DialogSize.Large, PreventClose = true });
+            new DialogOpenOptions { Title = T("New {0}", card.Table.Caption.ToLowerInvariant()), Size = DialogSize.Large, PreventClose = true }.WithExit());
         if (result.Cancelled || result.GetData<TableEntity>() is not { } created) return;
         _toasts.Success(T("Row created."), card.Table.Caption);
         OpenRecord(card, created);

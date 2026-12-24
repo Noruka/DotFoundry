@@ -25,7 +25,7 @@
         {
             var notice = item.Notification;
             var actions = Actions(notice);
-            <BbAlert @key="item" Variant="AlertVariant.Info" Dismissible="true" OnDismiss="() => Close(item)" data-page-notification="@(notice.Id ?? string.Empty)">
+            <BbAlert @key="item" Class="@Motion.FadeIn" Variant="AlertVariant.Info" Dismissible="true" OnDismiss="() => Close(item)" data-page-notification="@(notice.Id ?? string.Empty)">
                 <ChildContent>
                     <BbAlertTitle>@notice.Message</BbAlertTitle>
                     @if (notice.Detail is { } detail)
@@ -44,6 +44,7 @@
                             @foreach (var action in actions)
                             {
                                 <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="_busy" OnClick="@(() => RunAsync(item, action))" data-notification-action="@action.Caption">
+                                    <BusyIcon Busy="@ReferenceEquals(_running, action)" />
                                     @action.Caption
                                 </BbButton>
                             }
@@ -65,7 +66,8 @@
     private readonly List<Shown> _shown = [];
     private IReadOnlySet<string>? _hidden;
     private string _path = string.Empty;
-    private bool _busy;
+    private object? _running;
+    private bool _busy => _running is not null;
 
     private sealed class Shown(PageNotification notification)
     {
@@ -122,7 +124,7 @@
     private async Task HideAsync(Shown item)
     {
         if (item.Notification.Id is not { } id || User.UserCode is not { } user) return;
-        _busy = true;
+        _running = item;
         try
         {
             await Inbox.HideAsync(user, id, item.Notification.Message);
@@ -132,7 +134,7 @@
         }
         finally
         {
-            _busy = false;
+            _running = null;
         }
     }
 
@@ -166,7 +168,7 @@
                     Pages.Open(page, page.Kind == PageKind.Card ? notice.Record?.SystemId : null);
                 break;
             case RunNotificationAction run:
-                _busy = true;
+                _running = run;
                 try
                 {
                     // The handler reads the data again in its own transaction: what the user typed must be written first.
@@ -186,7 +188,7 @@
                 }
                 finally
                 {
-                    _busy = false;
+                    _running = null;
                 }
                 break;
         }

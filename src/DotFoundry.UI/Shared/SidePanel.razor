@@ -1,0 +1,33 @@
+@*
+    Modal panel on the right edge, over the page. It is a BbDialog placed on the edge and not a BbSheet, because a sheet
+    leaves the page as soon as it closes, while a dialog can stay until its exit animation ends; the overlay fades with it.
+    The entrance is a CSS transition instead of enter keyframes: those start from script, after the panel was already
+    painted in place, so it would flash before sliding in.
+    The content stays mounted while the panel slides out, so the caller keeps what it shows until then.
+*@
+<BbDialog Open="Open" OpenChanged="OpenChanged" Position="DialogPosition.TopRight" ExitKeyframes="Exit" AnimationDuration="300">
+    <BbDialogContent Class="@($"{Panel} {Class}")" AdditionalAttributes="AdditionalAttributes">
+        <BbDialogHeader>
+            <BbDialogTitle>@Title</BbDialogTitle>
+            <BbDialogDescription>@Description</BbDialogDescription>
+        </BbDialogHeader>
+        @ChildContent
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    private const string Panel = "end-0 top-0 flex h-dvh max-h-none w-full flex-col gap-4 overflow-y-auto rounded-none border-y-0 border-e-0 sm:rounded-none "
+        + "transition-transform duration-300 ease-out starting:translate-x-full motion-reduce:transition-none data-[state=open]:animate-none";
+    private static readonly IReadOnlyList<IReadOnlyDictionary<string, object>> Exit = [Frame("0"), Frame("100%")];
+
+    private static Dictionary<string, object> Frame(string x) => new() { ["transform"] = $"translateX({x})" };
+
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Description { get; set; }
+    /// <summary>The panel's width from the sm breakpoint (for example sm:max-w-md); below it, it fills the screen.</summary>
+    [Parameter] public string Class { get; set; } = "sm:max-w-md";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
+}

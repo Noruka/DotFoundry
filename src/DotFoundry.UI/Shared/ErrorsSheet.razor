@@ -10,62 +10,60 @@
     record and field it is about, its explanation and its buttons, which open its record, open a page or run its fix (in
     its own transaction). A fix that worked is marked done and the page reloads; one that failed shows why under the error.
 *@
-<BbSheet Open="Open" OpenChanged="OpenChanged">
-    <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-lg" data-errors-sheet>
-        <BbSheetHeader>
-            <BbSheetTitle>@(Errors.Count == 1 ? T("1 error") : T("{0} errors", Errors.Count))</BbSheetTitle>
-            <BbSheetDescription>@T("{0} was not done and nothing was saved. Fix the errors and run it again.", Caption)</BbSheetDescription>
-        </BbSheetHeader>
-        <BbItemGroup role="group" Class="gap-2">
-            @for (var i = 0; i < Errors.Count; i++)
-            {
-                var index = i;
-                var error = Errors[index];
-                var actions = Actions(error);
-                <BbItem @key="index" Variant="ItemVariant.Outline" Size="ItemSize.Sm" data-error="@index">
-                    <BbItemMedia Variant="ItemMediaVariant.Icon">
-                        <LucideIcon aria-hidden="true" Name="@(_fixed.Contains(index) ? "circle-check" : "circle-alert")" Size="16" />
-                    </BbItemMedia>
-                    <BbItemContent>
-                        <BbItemTitle>@error.Message</BbItemTitle>
-                        @if (About(error) is { } about)
-                        {
-                            <BbItemDescription>@about</BbItemDescription>
-                        }
-                        @if (error.Detail is { } detail)
-                        {
-                            <BbItemDescription>@detail</BbItemDescription>
-                        }
-                        @if (_failures.TryGetValue(index, out var failure))
-                        {
-                            <BbItemDescription Class="text-destructive" data-error-failure>@failure</BbItemDescription>
-                        }
-                    </BbItemContent>
-                    @if (actions.Count > 0)
+<SidePanel Open="Open" OpenChanged="OpenChanged" Class="sm:max-w-lg"
+           Title="@(Errors.Count == 1 ? T("1 error") : T("{0} errors", Errors.Count))"
+           Description="@(T("{0} was not done and nothing was saved. Fix the errors and run it again.", Caption))" data-errors-sheet>
+    <BbItemGroup role="group" Class="gap-2">
+        @for (var i = 0; i < Errors.Count; i++)
+        {
+            var index = i;
+            var error = Errors[index];
+            var actions = Actions(error);
+            <BbItem @key="index" Variant="ItemVariant.Outline" Size="ItemSize.Sm" data-error="@index">
+                <BbItemMedia Variant="ItemMediaVariant.Icon">
+                    <LucideIcon aria-hidden="true" Name="@(_fixed.Contains(index) ? "circle-check" : "circle-alert")" Size="16" />
+                </BbItemMedia>
+                <BbItemContent>
+                    <BbItemTitle>@error.Message</BbItemTitle>
+                    @if (About(error) is { } about)
                     {
-                        <BbItemActions>
-                            <BbButtonGroup>
-                                @foreach (var action in actions)
-                                {
-                                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => RunAsync(index, error, action))"
-                                              Disabled="@(_busy || action is FixErrorAction && _fixed.Contains(index))" data-error-action="@action.Caption">
-                                        @action.Caption
-                                    </BbButton>
-                                }
-                            </BbButtonGroup>
-                        </BbItemActions>
+                        <BbItemDescription>@about</BbItemDescription>
                     }
-                </BbItem>
-            }
-        </BbItemGroup>
-    </BbSheetContent>
-</BbSheet>
+                    @if (error.Detail is { } detail)
+                    {
+                        <BbItemDescription>@detail</BbItemDescription>
+                    }
+                    @if (_failures.TryGetValue(index, out var failure))
+                    {
+                        <BbItemDescription Class="text-destructive" data-error-failure>@failure</BbItemDescription>
+                    }
+                </BbItemContent>
+                @if (actions.Count > 0)
+                {
+                    <BbItemActions>
+                        <BbButtonGroup>
+                            @foreach (var action in actions)
+                            {
+                                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => RunAsync(index, error, action))"
+                                          Disabled="@(_busy || action is FixErrorAction && _fixed.Contains(index))" data-error-action="@action.Caption">
+                                    <BusyIcon Busy="@ReferenceEquals(_running, action)" />
+                                    @action.Caption
+                                </BbButton>
+                            }
+                        </BbButtonGroup>
+                    </BbItemActions>
+                }
+            </BbItem>
+        }
+    </BbItemGroup>
+</SidePanel>
 
 @code {
     private readonly HashSet<int> _fixed = [];
     private readonly Dictionary<int, string> _failures = [];
     private IReadOnlyList<UserError>? _shown;
-    private bool _busy;
+    private object? _running;
+    private bool _busy => _running is not null;
 
     [Parameter, EditorRequired] public IReadOnlyList<UserError> Errors { get; set; } = [];
 
@@ -125,7 +123,7 @@
                     Pages.Open(page, page.Kind == PageKind.Card ? error.Record?.SystemId : null);
                 break;
             case FixErrorAction fix:
-                _busy = true;
+                _running = fix;
                 try
                 {
                     await Fixes.RunAsync(error, fix);
@@ -139,7 +137,7 @@
                 }
                 finally
                 {
-                    _busy = false;
+                    _running = null;
                 }
                 break;
         }

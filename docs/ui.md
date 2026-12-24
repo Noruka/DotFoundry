@@ -112,6 +112,26 @@ The footer of the three layouts says "Made with DotFoundry". In the application 
 followed by the platform version (the `DotFoundry.Sdk` version, `DotFoundryVersion`, e.g. "Made with DotFoundry 0.6.0");
 the sign-in and public layouts do not show it, so anonymous visitors do not learn the exact version.
 
+## Animations and activity
+
+Decisions (2026-12-24): whatever opens or closes over or beside the page is animated in both directions, and whatever
+takes a while says so where it was started.
+
+- **Side panels over the page** (Personalize, notifications, errors, attachments viewer) are `Shared/SidePanel`: a
+  `BbDialog` placed on the right edge that slides in and out in 300 ms. A `BbSheet` is not used, because it leaves the page
+  as soon as it closes. The caller keeps it rendered and changes `Open`, so that the exit can be seen.
+- **Panes and groups**: `Shared/SidePane` animates its width and `Shared/FoldContent` the height of the card groups and
+  FactBoxes. Both unmount their content when the animation ends.
+- **Dialogs** opened with `DialogService.OpenAsync` add `.WithExit()` (`Shared/Motion`) to their options. The confirmation dialogs
+  and the `Ctrl+K` palette close at once: Blueprint offers no exit animation for them.
+- **Buttons** that wait draw their icon with `Shared/BusyIcon`, which changes it for a spinner while `Busy` (`data-busy`);
+  `Shared/RefreshButton` turns its own icon (`data-refresh="running"`).
+- **Loading**: `Shared/PageLoading` (`data-page-loading`) appears only after 200 ms, so a fast page does not flicker; the
+  attachments and the change log draw skeletons.
+- **Saving**: `Shared/SaveStateBadge` on cards and editable lists.
+- Animations are Tailwind transitions with `motion-reduce:transition-none`, or Blueprint's own. An event handler that must
+  show its state before a long wait calls `StateHasChanged` first when it is not the direct handler of the click.
+
 ## Shell
 
 | Component | What it does |
@@ -120,7 +140,7 @@ the sign-in and public layouts do not show it, so anonymous visitors do not lear
 | `Shell/AdminCenterLayout` | Shell of the [Admin center](admin-center.md) (`/admin`, 2026-11-26): `BbSidebar` with the sections that can be opened (`data-admin-section`), "Open environment" with the environments of the signed-in user and their user menu with the level; at the top, `BbSidebarTrigger`, the search box and dark mode |
 | `Shell/CommandPalette` | `Ctrl+K`: the pages with a usage category (`[Page(UsageCategory.Lists)]`…, or an extension's own one, `[Page<FleetCategory>]`) grouped by category (the built-in groups first, then the extension groups by caption), shown only once the user types (with an empty search: Home, "Favorites", "Recent" and a hint), only those the user can open (`TableService.CanOpen`: execute the page and, if its table has a source, the source grants access); pages without a category (cards) do not appear. At the top, the user's "Favorites" and "Recent" groups (`PageBookmarkService`, read when it opens; the `Shared/PageBookmark` star in `PageHeader` marks a favorite and records the recent one) There is no separate group for the system: extensions, companies, environments, users… appear under "Administration" like any other page |
 | `Shell/PageInspector` | Page inspection (`Ctrl+Alt+F1` or "Inspect page" in the user menu, only with permission to read *Page Information*): a pane on the right of the page, in the same plane (a `Shared/SidePane` kept in view while the page scrolls, not a dialog over it), with the page, its table and extension, who extends it, the filters and the fields of the current record. It reads the state of `Services/PageInspection` (scoped) at every render: `PageHost` sets the page, `CardView` and the route's `ListView` provide their record and filters as functions and release them when unmounted; the home page clears it. `PageInspection.Updated` makes an open pane follow the page: selecting another row of a list shows that row's fields. See [Virtual and metadata tables](sdk/virtual-tables.md#metadata-and-page-inspection) |
-| `Shell/NotificationBell` | The user's inbox ([Notifications](sdk/notifications.md#user-notifications-inotifications)), before the theme toggle: a `Ghost` icon button (`data-notifications`, `bell` or `bell-dot`) with a `BbBadge` of the unread count (`data-unread-count`), and a `BbSheet` on the right (`data-notification-inbox`) with the latest 50 as `BbItem`s (`data-notification`, `data-read`), "Open" (`data-notification-open`), "Mark as read" (`data-notification-read`) and "Mark all as read" (`data-mark-all-read`). `NotificationSignals` refreshes the count in every tab of the user when a message is committed or read in this process; the tab also looks again when it navigates and once a minute. A message from another company opens through the company switch (`SessionEndpoints.SelectUrl`). Not shown without a user code or in the Admin center |
+| `Shell/NotificationBell` | The user's inbox ([Notifications](sdk/notifications.md#user-notifications-inotifications)), before the theme toggle: a `Ghost` icon button (`data-notifications`, `bell` or `bell-dot`) with a `BbBadge` of the unread count (`data-unread-count`), and a `Shared/SidePanel` on the right (`data-notification-inbox`) with the latest 50 as `BbItem`s (`data-notification`, `data-read`), "Open" (`data-notification-open`), "Mark as read" (`data-notification-read`) and "Mark all as read" (`data-mark-all-read`). `NotificationSignals` refreshes the count in every tab of the user when a message is committed or read in this process; the tab also looks again when it navigates and once a minute. A message from another company opens through the company switch (`SessionEndpoints.SelectUrl`). Not shown without a user code or in the Admin center |
 | `Shared/NotificationBar` | Page notices ([Notifications](sdk/notifications.md#page-notices-notify)), above the page in `MainLayout`: a dismissible `BbAlert` per notice (`data-page-notification`) with its message, detail and buttons in a `BbButtonGroup` (`data-notification-action`, and "Don't show again", `data-notification-hide`, for a notice with an id). The bar sticks under the app bar while the page scrolls. It listens to `DialogPresenter.Notified`/`Recalled`, skips the ids the user hid and clears when the address changes. A button that runs a handler first has the card write its pending changes (`Services/PageRefresh.SaveAsync`) and uses `NotificationActionRunner`; when it works the notice goes away and `Services/PageRefresh` reloads the card or the list |
 | New model notice | When an extension is installed or removed in the environment (`EnvironmentRuntime.ModelReplaced`), `MainLayout` renders a `BbAlert` with "Reload" (`data-model-replaced`): the open page keeps the previous model until it is reloaded (2026-12-03) |
 | `Shell/AccountLayout` | Layout of the account pages (`/account/login`), with `[AllowAnonymous]` |
@@ -195,7 +215,9 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   else is rejected with the standard error (`DF0382`); Escape discards. Deleting the selection also deletes the rows only
   if they still have the `SystemModifiedAt` the list loaded, and the card deletes its row only with the version it read. `ProvideAsync`
   keeps the in-memory instance of an unwritten row when changing page or sorting, and `NavigationLock` asks for
-  confirmation when reloading or closing with unwritten rows. In a part, `RecordHost` (cascaded from the card)
+  confirmation when reloading or closing with unwritten rows. The same `Shared/SaveStateBadge` as on the card says next to
+  the title, or in the action bar of a part, whether the rows are pending, being written, written or rejected
+  (`data-rows-save-state`). In a part, `RecordHost` (cascaded from the card)
   writes the header before New, before opening a cell or a line and before an action. Key, calculated fields, variables, system fields and `ReadOnly` fields are not editable, nor are the cells
   blocked by `list.Editable`/the column's `Editable` (`RowEditable`).
 - Page variables: columns without sorting or filtering; `ProvideAsync` computes them with `PageRecordsRunner` for the requested
@@ -276,7 +298,7 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   somewhere to go back to) without unmounting the card; the parts are mounted with the address the card was opened with
   (`PageElementsView.RecordKey`), so they are not rebuilt on insert even when a virtual table's source gives the row another
   `SystemId`. With `DelayedInsert` and a complete key, the row actions are enabled and `SaveBeforeActionAsync` inserts the
-  row before running one. Indicator `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
+  row before running one. Indicator `Shared/SaveStateBadge` (`data-save-state`: `pending`, `saving`, `saved`, `error`), drawn as saving before the write starts, also when leaving the page. `NavigationLock`
   (`ConfirmExternalNavigation`) warns before reloading or closing with unwritten changes.
 - Relations with `FieldControl.Lookup` (`BbCombobox` with search and loading in batches of 50); a `[UserCode]` field uses the
   same lookup over the users (`IUserDirectory`, "CODE · Name") and, with no directory registered, a text box; calculated
@@ -341,7 +363,7 @@ scrolls sideways, so labels stay on one line and the page never overflows.
   `BbDropdownMenu` per area with submenus per group; it handles confirmation, notifications and errors. The card saves before
   running and is read again afterwards; the list is reloaded.
 - When an action fails with several errors, or with one that offers actions, `PageActions` also opens `Shared/ErrorsSheet`:
-  a `BbSheet` on the right with a `BbItem` per error (the record's table and key and the field's caption, the
+  a `Shared/SidePanel` with a `BbItem` per error (the record's table and key and the field's caption, the
   explanation and the buttons in a `BbButtonGroup`). "Show record" opens the record's card, an "open page" action
   navigates to the list or card with its filters, and a fix runs with `ErrorFixRunner`; a fix that worked shows a check
   and reloads the page, and one that failed shows its error under the item ([Errors and protected work](sdk/protected-work-errors.md)).
@@ -519,11 +541,11 @@ language and region in "My settings" (`my-settings`, avatar menu). Details in [L
 `files/{id}?inline=1` (the approved exception), an image with `BbImage` and, for everything else, a `BbEmpty` with *Download*;
 at the top, the name with *Open in a new tab* and *Download*. It is used by the `Preview` control of a `[Media]` field (`FieldEditor`
 and `FieldValue`), the *Preview* FactBox of a list (`FactBoxArea`, which follows the row) and the attachments viewer
-(`AttachmentsBox`, a `BbSheet` with previous and next).
+(`AttachmentsBox`, a `Shared/SidePanel` with previous and next).
 
 ## Personalization
 
-`Shared/PersonalizeSheet` is the "Personalize" panel (2026-11-13): a `BbSheet` on the right with one section per list
+`Shared/PersonalizeSheet` is the "Personalize" panel (2026-11-13): a `Shared/SidePanel` on the right with one section per list
 (columns, groups, fields of each group, parts, FactBoxes), each one a `BbSortable` with a drag handle and a
 `BbSwitch` to show (disabled for locked items). With permission to modify `dotfoundry.page_personalization`, a
 `BbSelect` "Personalize for" (me or a profile) appears. `ListView`, `CardView` and `FactBoxArea` render from

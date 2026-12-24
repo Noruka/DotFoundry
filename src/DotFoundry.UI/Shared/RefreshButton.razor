@@ -1,14 +1,31 @@
-@* The "Refresh" icon button on the right of an action bar. *@
+@* The reload icon button on the right of an action bar; its icon turns while the reload runs. *@
 <BbTooltip>
     <BbTooltipTrigger AsChild="true">
-        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="OnClick" Disabled="Disabled" AriaLabel="@T("Refresh")" data-action="refresh">
-            <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
+        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="RunAsync" Disabled="@(Disabled || _running)" AriaLabel="@(Label ?? T("Refresh"))" data-refresh="@(_running ? "running" : "")">
+            <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" Class="@(_running ? "animate-spin" : null)" />
         </BbButton>
     </BbTooltipTrigger>
-    <BbTooltipContent>@T("Refresh")</BbTooltipContent>
+    <BbTooltipContent>@(Label ?? T("Refresh"))</BbTooltipContent>
 </BbTooltip>
 
 @code {
+    private bool _running;
+
     [Parameter, EditorRequired] public EventCallback OnClick { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    /// <summary>The button's name; "Refresh" by default.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    private async Task RunAsync()
+    {
+        _running = true;
+        try
+        {
+            await OnClick.InvokeAsync();
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
 }

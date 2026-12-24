@@ -60,6 +60,7 @@ await step('Create makes the company and opens its card', async () => {
   await dialog.locator('[data-modal-ok]').click();
   await page.waitForURL(/\/companies\/ND01$/, { timeout: 30000 });
   await page.locator('[data-card]').waitFor();
+  await dialog.waitFor({ state: 'detached' });
   if (await page.locator('#field-DisplayName').inputValue() !== 'New dialog company') throw new Error('display name not saved');
   await page.goBack();
   await row('ND01').waitFor();

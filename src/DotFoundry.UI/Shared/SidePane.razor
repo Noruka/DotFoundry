@@ -1,28 +1,21 @@
 @using DotFoundry.UI.Services
-@implements IDisposable
+@inherits ExitTransitionBase
 
 @*
     Collapsible side pane (filters and the page's left pane on the left, FactBoxes on the right) that animates its width
     when shown and hidden. Blueprint only animates vertical collapse (BbCollapsible), so the pane is a layout container
     with Tailwind transition utilities: on open, the content mounts and the width grows; on close, the width shrinks to
-    zero and the content unmounts after the transition duration (Blazor does not expose transitionend), so a closed
-    pane stops querying data and no longer takes up the flex gap.
+    zero and the content unmounts (ExitTransitionBase), so a closed pane stops querying data and no longer takes up the
+    flex gap.
 *@
 <div class="@Classes" data-side-pane="@(Open ? "open" : "closed")">
-    @if (_mounted)
+    @if (Mounted)
     {
         @ChildContent
     }
 </div>
 
 @code {
-    private const int DurationMs = 300;
-    private bool _mounted;
-    private CancellationTokenSource? _unmount;
-
-    /// <summary>Whether the pane is expanded.</summary>
-    [Parameter] public bool Open { get; set; }
-
     /// <summary>Width of the open pane from the lg breakpoint (w-72, w-80 or w-96); below it the pane is full width.</summary>
     [Parameter] public string Width { get; set; } = "w-72";
 
@@ -31,8 +24,6 @@
 
     /// <summary>More Tailwind classes for the pane (for example to keep it in view while the page scrolls).</summary>
     [Parameter] public string? Class { get; set; }
-
-    [Parameter] public RenderFragment? ChildContent { get; set; }
 
     // Below lg the page row stacks (flex-col lg:flex-row), so an open pane takes the full width under or above the
     // content instead of squeezing it; a closed one is not shown at all there.
@@ -48,40 +39,4 @@
         "w-96" => "lg:w-96",
         _ => Width,
     };
-
-    protected override void OnParametersSet()
-    {
-        if (Open)
-        {
-            _unmount?.Cancel();
-            _unmount = null;
-            _mounted = true;
-        }
-        else if (_mounted && _unmount is null)
-        {
-            _unmount = new CancellationTokenSource();
-            _ = UnmountLaterAsync(_unmount.Token);
-        }
-    }
-
-    private async Task UnmountLaterAsync(CancellationToken cancellation)
-    {
-        try
-        {
-            await Task.Delay(DurationMs + 50, cancellation);
-            await InvokeAsync(Unmount);
-        }
-        catch (OperationCanceledException) { }
-    }
-
-    private void Unmount()
-    {
-        if (Open || !_mounted) return;
-        _unmount?.Cancel();
-        _unmount = null;
-        _mounted = false;
-        StateHasChanged();
-    }
-
-    public void Dispose() => _unmount?.Cancel();
 }

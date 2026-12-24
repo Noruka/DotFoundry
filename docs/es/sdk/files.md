@@ -43,7 +43,7 @@ list.Preview();                                                                 
 - `FieldControl.Preview` y `Preview(campo)` solo valen en un campo `[Media]` (`DF0322`). En una celda de lista el control
   `Preview` es el enlace de descarga, como `File`. Con `ReadOnly()` la ficha solo enseña el visor, con su nombre y los
   botones de abrir en otra pestaña y descargar.
-- En el FactBox *Attachments*, pulsar el nombre de un archivo abre el visor en un `BbSheet` ancho, con *Previous* y *Next*
+- En el FactBox *Attachments*, pulsar el nombre de un archivo abre el visor en un panel lateral ancho, con *Previous* y *Next*
   para recorrer los adjuntos.
 - El visor pide `/files/{id}?inline=1`, con los mismos permisos que la descarga. Solo PDF e imágenes de mapa de bits
   (PNG, JPEG, GIF, WebP, BMP, AVIF; `FilePreviews.CanPreview`) se sirven con `Content-Disposition: inline`; SVG, HTML y el

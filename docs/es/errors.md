@@ -184,7 +184,8 @@ Cada desarrollo toma el siguiente tramo libre de diez:
 | `DF0630`–`DF0639` | Endurecimiento de seguridad (2026-12-21): servicios de seguridad sustituidos, límite de credenciales, pruebas de los tokens de desarrollo, sandboxes aislados, redes de los contenedores, enlaces incrustados y proxies de confianza; ver abajo; `DF0637`–`DF0639` libres |
 | `DF0640`–`DF0649` | Tablas temporales, ventanas de progreso y atajos de acciones (2026-12-21): `DF0640`–`DF0641` del compilador, `DF0642`–`DF0644` en ejecución; ver abajo; `DF0645`–`DF0649` libres |
 | `DF0650`–`DF0659` | Registros nuevos en un diálogo (2026-12-22): `DF0650` del compilador; `DF0651`–`DF0659` libres |
-| `DF0660`– | Libre: el siguiente desarrollo que necesite códigos |
+| `DF0660`–`DF0669` | Sesiones activas (2026-12-24): cerrar sesiones; ver abajo; `DF0662`–`DF0669` libres |
+| `DF0670`– | Libre: el siguiente desarrollo que necesite códigos |
 
 ## Kit de pruebas (`DF0300`–`DF0309`)
 
@@ -736,6 +737,16 @@ Códigos de ejecución en `SecurityHardeningErrors` (`src/DotFoundry.Runtime/Sec
 | `DF0642` | `DuplicateKey` | Una fila añadida a una tabla temporal (`Add`, `AddRange`, `CopyFromAsync`) con una clave que ya está |
 | `DF0643` | `RowNotFound` | `Get` en una tabla temporal con una clave que no está |
 | `DF0644` | `ProgressCancelled` | El usuario pulsó *Cancelar* en una ventana de progreso y el código la actualizó o llamó a `ThrowIfCancelled`; el trabajo se deshace |
+
+## Sesiones activas (`DF0660`–`DF0669`)
+
+Salen al cerrar sesiones en [Active sessions](environments.md#sesiones-activas). Las constantes están en
+`src/DotFoundry.Runtime/Debugging/SessionControl.cs` (`SessionErrors`). El código va al final del mensaje.
+
+| Código | Constante | Cuándo |
+| --- | --- | --- |
+| `DF0660` | `Closed` | Alguien cerró la sesión mientras trabajaba: una acción de página, una llamada de API (403, `SessionClosed`) o la ejecución de un trabajo. Lo que no había confirmado se descarta |
+| `DF0661` | `OwnSession` | Alguien intenta cerrar la sesión que está usando |
 
 ## Añadir un código
 

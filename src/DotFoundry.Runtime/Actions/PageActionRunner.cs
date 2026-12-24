@@ -139,6 +139,9 @@ public sealed class PageActionRunner(IDbContextFactory<PlatformDbContext> factor
         // Misusing the runner (options of another action) is a programming error: it propagates as is.
         if (options is not null && (action.Options is null || options.GetType() != action.Options.ClrType))
             throw new ArgumentException($"'{action.Name}' does not receive a {options.GetType().Name}.", nameof(options));
+        // Closing the session cancels the action, also one that only looks at its token.
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, (services?.GetService(typeof(Debugging.ExecutionOrigin)) as Debugging.ExecutionOrigin)?.Closed ?? CancellationToken.None);
+        cancellationToken = stopping.Token;
         var model = session?.Current.Models.Current;
         using var telemetry = Telemetry.TelemetryContext.Enter(services, model, Telemetry.ExtensionTelemetry.ExtensionOf(model, action.TargetType), $"{page.SourceCaption} · {action.SourceCaption}");
         var started = Stopwatch.GetTimestamp();

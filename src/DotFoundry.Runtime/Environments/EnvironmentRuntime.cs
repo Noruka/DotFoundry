@@ -170,7 +170,7 @@ public sealed class EnvironmentRuntime : IEnvironmentDescriptor
             .UseNpgsql(ConnectionString)
             .ReplaceService<IModelCacheKeyFactory, FingerprintModelCacheKeyFactory>()
             .AddInterceptors(interceptor, ChangeLogTransactionInterceptor.Instance, WriteTrackingInterceptor.Instance, _locking, LockingInterceptor.Queries, DotFoundry.Data.Querying.CalculatedFieldsQueries.Instance, Debugging.DebugSqlInterceptor.Instance,
-                Telemetry.LongRunningQueryInterceptor.Instance);
+                Telemetry.LongRunningQueryInterceptor.Instance, ClosedSessionInterceptor.Instance);
         if (_readOnly is not null)
             builder.AddInterceptors(_readOnly);
         var options = builder.Options;
@@ -278,7 +278,12 @@ public sealed class EnvironmentAccessor(EnvironmentRegistry registry) : ITenantC
 }
 
 /// <summary>The scope's <c>DbContext</c> factory: the context points to the session's environment and company.</summary>
-public sealed class EnvironmentDbContextFactory(EnvironmentAccessor accessor, EntityHooksInterceptor interceptor) : IDbContextFactory<PlatformDbContext>
+public sealed class EnvironmentDbContextFactory(EnvironmentAccessor accessor, EntityHooksInterceptor interceptor, Debugging.ExecutionOrigin? origin = null) : IDbContextFactory<PlatformDbContext>
 {
-    public PlatformDbContext CreateDbContext() => accessor.Current.CreateContext(interceptor, accessor);
+    public PlatformDbContext CreateDbContext()
+    {
+        var context = accessor.Current.CreateContext(interceptor, accessor);
+        context.SessionClosed = origin?.Closed ?? CancellationToken.None;
+        return context;
+    }
 }

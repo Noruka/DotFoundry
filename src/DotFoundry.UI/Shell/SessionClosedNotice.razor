@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+
+@* An administrator closed this session (Active sessions): the only way on is a new one. *@
+<PageTitle>@T("Session closed")</PageTitle>
+<main class="flex min-h-screen items-center justify-center bg-background p-6 text-foreground" data-session-closed>
+    <BbEmpty Title="@T("Session closed")" Description="@T("An administrator closed this session. What you had not saved was discarded. Reload the page to start a new one.")">
+        <Icon><LucideIcon aria-hidden="true" Name="circle-x" Size="28" /></Icon>
+        <ChildContent>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="Reload">
+                <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
+                @T("Reload")
+            </BbButton>
+        </ChildContent>
+    </BbEmpty>
+</main>
+
+@code {
+    private void Reload() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+}

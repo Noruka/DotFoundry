@@ -28,7 +28,7 @@ sino en *Operations* del [centro de administración](admin-center.md).
 | *On Hold* | En espera: no corre. Es como nace una entrada creada a mano y como queda la de una extensión desinstalada. |
 | *Ready* | Preparada: corre cuando llega *Next Run*. |
 | *In Process* | Ejecutándose. No se puede poner en espera ni ejecutar otra vez hasta que acabe. |
-| *Error* | Falló en todos sus intentos. No vuelve a correr hasta que alguien la ponga preparada. |
+| *Error* | Falló en todos sus intentos, o alguien cerró su ejecución. No vuelve a correr hasta que alguien la ponga preparada. |
 | *Finished* | Una recurrente que ya no tiene más ejecuciones (pasó *Expires At*). |
 
 Acciones de la lista y de la ficha:
@@ -70,6 +70,8 @@ En la ficha, el grupo *Recurrence*:
   `CommitAsync` no se repite.
 - **Timeout (min.)** (60 por defecto; 0 sin límite): pasado ese tiempo se cancela la ejecución, se revierte y cuenta como
   fallida (`DF0386`).
+- **Parar una ejecución**: cerrarla en [Active sessions](environments.md#sesiones-activas) la cancela y deja la entrada en
+  *Error* sin gastar los intentos que le quedan, también si es recurrente.
 - **Category**: dos entradas de la misma categoría nunca corren a la vez (por ejemplo, dos registros de un mismo diario).
   Sin categoría no hay exclusión. Una entrada no se solapa nunca consigo misma: mientras está *In Process* no se vuelve a
   tomar.

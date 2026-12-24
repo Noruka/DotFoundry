@@ -45,7 +45,15 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
             logger.LogWarning("Job {Job} is not declared in environment {Environment} any more; skipped.", jobId, environment);
             return;
         }
-        await RunOnceAsync(runtime, job, company, parameters ?? [], userId, job.TimeoutMinutes, null, null, cancellationToken);
+        try
+        {
+            await RunOnceAsync(runtime, job, company, parameters ?? [], userId, job.TimeoutMinutes, null, null, cancellationToken);
+        }
+        catch (SessionClosedException ex)
+        {
+            // Not rethrown: Hangfire would run it again.
+            logger.LogWarning("Job {Job} was stopped in {Environment}: {Reason}", job.Id, runtime.Name, ex.Message);
+        }
     }
 
     /// <summary>
@@ -83,6 +91,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
 
         var started = time.GetUtcNow();
         string? error = null, stack = null;
+        var closed = false;
         try
         {
             var job = JobQueue.JobQueueService.Job(runtime.Models.Current, entry);
@@ -95,6 +104,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             var inner = ex is AggregateException { InnerExceptions.Count: 1 } aggregate ? aggregate.InnerExceptions[0] : ex;
+            closed = inner is SessionClosedException;
             error = inner.Message;
             stack = inner.ToString();
             logger.LogError(ex, "Job queue entry {Entry} ({Job}) failed in {Environment}.", entry.Id, entry.Job, runtime.Name);
@@ -126,7 +136,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
                     }
                 }
                 else
-                    retry = Fail(row, error, now);
+                    retry = Fail(row, error, now, final: closed);
             }
             var line = await context.Set<JobQueue.JobQueueLogEntry>().FirstAsync(l => l.EntryNo == logNo, cancellationToken);
             line.Status = error is null ? JobQueue.JobQueueLogStatus.Success : JobQueue.JobQueueLogStatus.Error;
@@ -145,13 +155,14 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
 
     /// <summary>
     /// A failed attempt: if attempts remain, ready after the retry delay; otherwise in error with the message (a recurring
-    /// entry in error does not run again until someone sets it to ready). Returns whether it will be retried.
+    /// entry in error does not run again until someone sets it to ready). A <paramref name="final"/> failure (someone
+    /// closed the run) is not retried. Returns whether it will be retried.
     /// </summary>
-    public static bool Fail(JobQueue.JobQueueEntry entry, string error, DateTimeOffset now)
+    public static bool Fail(JobQueue.JobQueueEntry entry, string error, DateTimeOffset now, bool final = false)
     {
         entry.StartedAt = null;
         entry.LastError = JobQueue.JobQueueService.Truncate(error, 2048);
-        if (entry.AttemptCount < entry.MaxAttempts)
+        if (!final && entry.AttemptCount < entry.MaxAttempts)
         {
             entry.Status = JobQueue.JobQueueStatus.Ready;
             entry.NextRunAt = now.AddSeconds(entry.RerunDelaySeconds);
@@ -197,6 +208,7 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
         if (origin is not null && scope.ServiceProvider.GetService<Debugging.SessionRegistry>() is { } sessions)
             origin.BeginJob(sessions, runtime, scope.ServiceProvider.GetRequiredService<ICurrentUser>(),
                 entry is null ? [job.Id] : [job.Id, entry.Id.ToString()], debugSession, entry?.Description ?? job.Id, time);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, origin?.Closed ?? CancellationToken.None);
         var model = runtime.Models.Current;
         using var telemetry = Telemetry.TelemetryContext.Enter(scope.ServiceProvider, model, job.Extension, job.Id);
         var started = time.GetTimestamp();
@@ -207,19 +219,19 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
             {
                 try
                 {
-                    var ran = await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, cancellationToken);
+                    var ran = await RunJobAsync(runtime, job, company, parameters, timeoutMinutes, entry, scope, stopping.Token);
                     if (ran)
                         JobSignal(telemetry, job, entry, time.GetElapsedTime(started), null);
                     return ran;
                 }
-                catch (TransientJobFailure failure) when (retry < retries)
+                catch (TransientJobFailure failure) when (retry < retries && !stopping.IsCancellationRequested)
                 {
                     // Another session held the same rows: nothing of this run was saved, so it runs again from the start
                     // without using one of the entry's attempts.
                     UserErrors.LockSignal(failure.InnerException!);
                     logger.LogWarning(failure.InnerException, "Job {Job} hit a transient database error in {Environment}; running it again ({Retry} of {Retries}). ({Code})",
                         job.Id, runtime.Name, retry + 1, retries, ResilienceErrors.JobRetried);
-                    await Task.Delay(TransientDelays[Math.Min(retry, TransientDelays.Length - 1)], time, cancellationToken);
+                    await Task.Delay(TransientDelays[Math.Min(retry, TransientDelays.Length - 1)], time, stopping.Token);
                 }
                 catch (TransientJobFailure failure)
                 {
@@ -227,6 +239,13 @@ public sealed class ExtensionJobRunner(EnvironmentRegistry registry, IServiceSco
                     throw;
                 }
             }
+        }
+        catch (Exception) when (origin?.Info?.ClosedBy is not null && !cancellationToken.IsCancellationRequested)
+        {
+            // Whatever the cancellation surfaced as: the entry and its log say who stopped the run.
+            var stopped = new SessionClosedException(Globalization.Translations.T("{0} closed this job run; what it had not saved was discarded. ({1})", origin.Info.ClosedBy, Debugging.SessionErrors.Closed));
+            JobSignal(telemetry, job, entry, time.GetElapsedTime(started), stopped);
+            throw stopped;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

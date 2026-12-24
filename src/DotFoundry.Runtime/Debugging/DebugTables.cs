@@ -152,6 +152,14 @@ public class DebugSetup : SetupTable
     public DateTimeOffset? StaffAllowedUntil { get; set; }
 }
 
+public enum ActiveSessionStatus
+{
+    [Style(FieldStyle.Favorable)] Active,
+
+    /// <summary>Someone closed it and its code has not stopped yet.</summary>
+    [Style(FieldStyle.Unfavorable)] Closing,
+}
+
 /// <summary>A session open in the environment right now (a browser tab, an API request, a job run): a virtual table over <see cref="SessionRegistry"/>.</summary>
 [Table("active_session", Type = TableType.Virtual), Caption("Active Session")]
 public class ActiveSession : TableEntity
@@ -170,6 +178,25 @@ public class ActiveSession : TableEntity
 
     [MaxLength(200), Field("description"), Caption("Description")]
     public string Description { get; set; } = string.Empty;
+
+    [MaxLength(100), Field("client_id"), Caption("API Client")]
+    public string? ClientId { get; set; }
+
+    [MaxLength(200), Field("job"), Caption("Job")]
+    public string? Job { get; set; }
+
+    [Field("job_queue_entry_id"), Caption("Job Queue Entry Id")]
+    public Guid? JobQueueEntryId { get; set; }
+
+    [MaxLength(100), Field("company"), Caption("Company")]
+    public string? Company { get; set; }
+
+    [Field("status"), Caption("Status")]
+    public ActiveSessionStatus Status { get; set; }
+
+    /// <summary>The session of whoever is looking at the list.</summary>
+    [Field("own"), Caption("This Session")]
+    public bool Own { get; set; }
 
     [Field("started_at"), Caption("Started")]
     public DateTimeOffset StartedAt { get; set; }

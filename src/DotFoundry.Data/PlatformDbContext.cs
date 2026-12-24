@@ -68,6 +68,37 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, IMet
     /// </summary>
     public bool WroteInTransaction { get; internal set; }
 
+    /// <summary>
+    /// Cancelled when an administrator closes the session this context works for; <see cref="ClosedSessionInterceptor"/>
+    /// then stops its commands and commits. Set by the scope's factory; by default nothing closes the context.
+    /// </summary>
+    public CancellationToken SessionClosed { get; set; }
+
+    private CancellationTokenRegistration _commandWatch;
+
+    /// <summary>Cancels <paramref name="command"/> on the server if the session closes while it runs; replaces the previous one.</summary>
+    internal void WatchCommand(System.Data.Common.DbCommand command)
+    {
+        _commandWatch.Unregister();
+        _commandWatch = SessionClosed.UnsafeRegister(static state =>
+        {
+            try { ((System.Data.Common.DbCommand)state!).Cancel(); }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or System.Data.Common.DbException) { /* it had already finished */ }
+        }, command);
+    }
+
+    public override void Dispose()
+    {
+        _commandWatch.Unregister();
+        base.Dispose();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        _commandWatch.Unregister();
+        return base.DisposeAsync();
+    }
+
     /// <summary>Greater than zero while a field is being validated; no commits are allowed then.</summary>
     public int ValidatingDepth { get; set; }
 

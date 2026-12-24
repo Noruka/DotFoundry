@@ -186,6 +186,11 @@ solo escribe la plataforma. Una entrada corre **como quien la puso preparada** (
 permisos y los indirectos que declara el job; las que crea la instalación corren como el sistema. Si ese usuario ya no
 existe o no puede iniciar sesión, la ejecución falla y hay que volver a ponerla preparada. Ver [Cola de trabajos](job-queue.md).
 
+### Sesiones activas
+
+El conjunto del sistema `SESSIONS` abre *Active sessions* y permite cerrarlas: ver la lista pide Read sobre *Active
+Session* y cerrar, Delete. Ver [Sesiones activas](environments.md#sesiones-activas).
+
 ### Campos calculados, relaciones, subpáginas y widgets
 
 - Un FlowField exige **leer la tabla origen**: sin ese permiso `TableService` lo deja sin calcular (su valor por defecto) y rechaza ordenar o filtrar por él con `PermissionDeniedException` (`TableService.CanCalculate`).
@@ -670,7 +675,7 @@ llegan en pull requests posteriores (decisión D5).
 
 DotFoundry está pensado para un solo proceso por base de datos (auditoría S-12, hallazgo 10 del informe de solidez): el
 catálogo de extensiones cargadas, el límite de intentos por IP, los de las páginas públicas y la API, los tickets de inicio
-de sesión y la cola del registro de cambios viven en la memoria del proceso. Dos réplicas detrás de un balanceador no se
+de sesión, las sesiones activas y la cola del registro de cambios viven en la memoria del proceso. Dos réplicas detrás de un balanceador no se
 avisan entre sí: instalar en una no cambia la otra y cada una cuenta sus propios límites. Un despliegue corta las sesiones
 abiertas (se reconectan solas). Escalar en horizontal necesitaría avisar del cambio de modelo entre procesos y llevar esos
 contadores a un almacén común. El [contenedor por entorno](hosting.md) no cambia esto: reparte los entornos entre procesos

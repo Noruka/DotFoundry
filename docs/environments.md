@@ -192,6 +192,44 @@ id. The new company inherits the extensions' installation state (`installed_exte
 per-company installations are not run again, and at the end `CompanyCopied` is published (see
 [Excel and copy company](sdk/excel-copy-company.md#copy-company)).
 
+## Active sessions
+
+*Active sessions* (Ctrl+K, Administration) lists what is open in the environment right now, whoever opened it:
+
+| Kind | What it is | How to recognize it |
+| --- | --- | --- |
+| Browser | A browser tab; it lasts until the tab closes | The user and, in *Description*, the page it is on (without its filters) |
+| API | A request being answered, from the API or the MCP server | The user or API client, the client id and the method and path |
+| Job | A job running in the background | The user it runs as and the job; *Job queue entry* opens the entry it comes from |
+
+*This Session* marks the tab you are using. The views *Browser tabs*, *API calls* and *Job runs* filter the list, and it
+refreshes by itself while there are calls, runs or sessions being closed. Requests and runs that have finished are not
+there: the job queue log keeps the runs. Jobs still waiting to start are managed in [Job queue](job-queue.md).
+
+Two actions close sessions. They need Delete on *Active Session* (system permission set `SESSIONS`):
+
+- **Close session** closes the selected ones.
+- **Close all sessions of this user** closes everything that user or API client has open in this environment, except the
+  session you are using. Other environments are not touched.
+
+What happens to a closed session:
+
+- What it is running is cancelled, including a query in progress or one waiting on a lock, and its transaction is
+  rolled back. Nothing more can be saved (`DF0660`). What it had already committed stays.
+- A **browser tab** changes to a notice that says so, with a button to start again.
+- An **API call** gets a 403 with the code `SessionClosed` ([Errors](api.md#10-errors)).
+- A **job run** counts as failed and its entry stays in *Error*, without retries, until someone sets it to ready again.
+- Its user is neither signed out nor blocked. To keep them out, block the user or delete the API client.
+- The session you are using cannot be closed (`DF0661`). The server log records who closed what.
+
+Code that computes for a long time without using the database or its cancellation token cannot be interrupted: the
+session stays in *Closing* until that code ends, and what it tries to save is rejected.
+
+`SessionRegistry` holds the sessions in the memory of the process that serves the environment
+([Single-instance limits](security.md#single-instance-limits)), and `SessionControl` closes them: it cancels
+`ExecutionOrigin.Closed`, the token linked to the request, the page action and the job run, and
+`ClosedSessionInterceptor` cancels the command in progress and rejects later ones.
+
 ## Blocked organizations
 
 The customer carries its organization id at the identity provider (`customer.external_organization_id`, used by `Oidc`
@@ -204,8 +242,10 @@ the [Admin center](admin-center.md).
 - xunit: `CompanyScopingTests` (column, filter, company assignment) and `EnvironmentsTests` (startup with the default
   environment, creating, copying and deleting environments with their files, companies with their rows, the company change notice). `PostgresFixture` drops at the end all the
   databases with its prefix; `PlatformServices` builds the service container like the host.
+- xunit: `ActiveSessionTests` (closing job runs, API calls and a user's sessions, and who can).
 - xunit: `BackgroundJobsTests` (who owns each job) and `JobQueueTests` (the environment's job queue).
 - Playwright: `tests/e2e/company-picker.mjs` (the picker of two tabs follows a company created, renamed and deleted, and a tab whose company is deleted stays on
   its page),
+  `tests/e2e/active-sessions.mjs` (closing browser tabs),
   `tests/e2e/environments.mjs` and, afterwards, `tests/e2e/jobs.mjs` (see its README). The other walkthroughs work in the `Main` company of the
   `production` environment: seed data goes in the `dotfoundry_env_default_production` database with `company_name = 'Main'`.

@@ -188,7 +188,8 @@ everything). SQL commands are recorded when the session asks for it, always with
 
 *Debug sessions*, *Active sessions* and *Debug Setup* are in Ctrl+K (Administration). *Debug sessions* lists the
 sessions of the environment with their target, status, executions, recorded lines and snapshot; its card shows the
-debug header to the owner, and *Attach debugger* what a debugger needs to attach to a live session.
+debug header to the owner, and *Attach debugger* what a debugger needs to attach to a live session. *Active sessions*
+also [closes sessions](environments.md#active-sessions).
 
 ### Settings
 

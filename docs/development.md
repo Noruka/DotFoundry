@@ -63,6 +63,9 @@ DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet t
 - If `dotnet test` reports that no test ran, run the assembly directly:
   `dotnet tests/DotFoundry.Tests/bin/Debug/net10.0/DotFoundry.Tests.dll`.
 
+The whole suite in one process can take more than 10 GB of memory. On a smaller machine, run it in parts with
+`-class "DotFoundry.Tests.EmailTests"` (repeatable) on the assembly.
+
 There is one test class per area (`MetadataCompilerTests`, `SchemaSynchronizerTests`, `TableServiceTests`,
 `PageActionTests`, `RelationsAndFlowFieldsTests`, `ExtensibilityTests`, `EnvironmentsTests`, `SecurityTests`,
 `DiagramTests`, `AutoIncrementAndDelayedInsertTests`, `SampleExtensionsTests`, `AnalyzerTests`…).
@@ -90,6 +93,10 @@ The full rules are in [`CLAUDE.md`](../CLAUDE.md). The main ones:
 - Physical names in snake_case; no numeric ids; no hand-written migrations; no record API apart from EF Core.
 - `UnitOfWorkScope` around every action, never one `DbContext` per circuit.
 - UI only with Blazor Blueprint components ([ui.md](ui.md#interface-rules)).
+- `.editorconfig` holds the formatting and the analyzer rules the build enforces in `src` and `tools` (unused usings, fields
+  and assignments, a cancellation token not passed on, regular expressions not generated at build time…). Warnings are
+  errors, so a violation fails the build; `dotnet format` fixes most of them.
+- A large class is split into partial files by subject (`MetadataCompiler.Pages.cs`, `ListView.Editing.cs`).
 - Every package with its version in `Directory.Packages.props`. After updating Blazor Blueprint, `IconTests` fails if its
   Lucide icons changed and writes the new `Icon.g.cs` next to the test assembly: copy it to `src/DotFoundry.Sdk/Pages/`
   (a removed icon is a breaking change for extensions; see [Icons](sdk/icons-personalization.md#icons)).

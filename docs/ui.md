@@ -336,6 +336,7 @@ scrolls sideways, so labels stay on one line and the page never overflows.
 - On the right (`Trailing`), only icons with a tooltip: details, edit list, Excel, personalize, reload and the panes
   (left and FactBoxes). What belongs to the list and not to the records goes here so that the bar fits in one row at
   1280 px also with selected rows (2026-12-03; the `actionbar.mjs` walkthrough checks it at that width).
+- Reload and the FactBox pane are `Shared/RefreshButton` and `Shared/FactBoxToggle` on every page that has them.
 - `Shared/PageActions` renders the page actions: the promoted ones as `BbButton`, the rest in a
   `BbDropdownMenu` per area with submenus per group; it handles confirmation, notifications and errors. The card saves before
   running and is read again afterwards; the list is reloaded.
@@ -433,7 +434,9 @@ Blueprint": `App.razor` loads `_content/Z.Blazor.Diagrams/style.min.css` (the st
 ## Calendar, kanban and Gantt
 
 Three Blueprint views without third-party libraries (2026-10-15), with the same header, action bar (New, Open, page
-actions, reload, FactBoxes) and error alert as the diagram, on top of `DotFoundry.Runtime/Planning/PlanningService`:
+actions, reload, FactBoxes) and error alert as the diagram, on top of `DotFoundry.Runtime/Planning/PlanningService`.
+What the three share (current row, card, FactBoxes, reading and saving with the error on the page) is their base class,
+`Pages/Planning/PlanningViewBase`:
 
 - `Pages/CalendarView`: `BbScheduler` (day, week, work week, month; resources as lanes with their filter). Each appointment
   is a `Pages/Planning/PlanningEvent` (the `SchedulerEvent` with its row and its style). `OnEventChange` saves move,

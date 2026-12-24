@@ -73,8 +73,10 @@ Una tabla compañera de extensión no lleva su propia versión: la fila extendid
 - Las claves secundarias (`[Index]`, `[Unique]`) son índices con nombre propio (`ix_…`/`ux_…`), con la empresa delante en
   las tablas por empresa; un único es parcial y deja fuera las filas con un texto vacío en alguno de sus campos.
 - Filtro global por empresa en las tablas `DataPerCompany`: `CurrentCompany == null || e.CompanyName == CurrentCompany`.
-- `FingerprintModelCacheKeyFactory` cachea un modelo por huella del `MetadataModel` (combinación de extensiones), así que
-  instalar una extensión produce un modelo nuevo y los contextos existentes siguen con el suyo.
+- `FingerprintModelCacheKeyFactory` cachea un modelo por huella del `MetadataModel` (combinación de extensiones) y cifrado
+  de secretos (uno por host), así que instalar una extensión produce un modelo nuevo y los contextos existentes siguen con el suyo.
+- El SQL escrito a mano entrecomilla sus nombres con `SqlIdentifiers` (`DotFoundry.Data`), nunca a mano; los valores van como parámetros.
+- Las consultas genéricas toman los métodos de LINQ que llaman de `Querying/LinqMethods`, que busca cada uno una sola vez.
 - `Query(TableMetadata)` da un `IQueryable<TableEntity>` sin tipo estático para la UI genérica.
 
 Una tabla virtual (`TableType.Virtual`, 15/10/2026) no entra en el modelo de EF Core ni el sincronizador le crea tabla:
@@ -245,7 +247,7 @@ externos (la configuración de una integración, por ejemplo):
 
 - En la base de datos va **cifrado** con las claves de Data Protection de la instancia (`DOTFOUNDRY_KEYS_PATH`): la columna
   guarda `dfs1:` y el texto protegido (`DotFoundry.Data/SecretValues`, convertidor de valor de EF Core en
-  `PlatformDbContext`). El código de la extensión lee y escribe el texto en claro, como cualquier campo. Un valor guardado
+  `PlatformDbContext`; cada host tiene el suyo, `PlatformDbContext.Secrets`). El código de la extensión lee y escribe el texto en claro, como cualquier campo. Un valor guardado
   antes de marcar el campo (sin el prefijo) se lee tal cual y se cifra al volver a guardarse.
 - No sale de la plataforma: la API no lo publica (una página de API que lo incluye es un error de compilación), Excel no
   lo exporta ni lo importa y el registro de cambios lo anota como `***`.

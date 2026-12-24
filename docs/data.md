@@ -71,8 +71,10 @@ A table extension's companion table has no version of its own: the extended row 
 - Secondary keys (`[Index]`, `[Unique]`) are indexes with their own name (`ix_…`/`ux_…`), with the company first in
   per-company tables; a unique one is partial and leaves out the rows with an empty text in any of its fields.
 - Global company filter on `DataPerCompany` tables: `CurrentCompany == null || e.CompanyName == CurrentCompany`.
-- `FingerprintModelCacheKeyFactory` caches one model per `MetadataModel` fingerprint (combination of extensions), so
-  installing an extension produces a new model and the existing contexts keep theirs.
+- `FingerprintModelCacheKeyFactory` caches one model per `MetadataModel` fingerprint (combination of extensions) and
+  secret encryption (one per host), so installing an extension produces a new model and the existing contexts keep theirs.
+- Hand-written SQL quotes its names with `SqlIdentifiers` (`DotFoundry.Data`), never by hand; values go as parameters.
+- Generic queries take the LINQ methods they call from `Querying/LinqMethods`, which looks each one up once.
 - `Query(TableMetadata)` gives an `IQueryable<TableEntity>` without a static type for the generic UI.
 
 A virtual table (`TableType.Virtual`, 2026-10-15) does not go into the EF Core model and the synchronizer does not create a table for it:
@@ -243,7 +245,7 @@ services (the configuration of an integration, for example):
 
 - In the database it is **encrypted** with the instance's Data Protection keys (`DOTFOUNDRY_KEYS_PATH`): the column
   stores `dfs1:` and the protected text (`DotFoundry.Data/SecretValues`, an EF Core value converter in
-  `PlatformDbContext`). Extension code reads and writes the plain text, like any field. A value saved
+  `PlatformDbContext`; each host has its own, `PlatformDbContext.Secrets`). Extension code reads and writes the plain text, like any field. A value saved
   before the field was marked (without the prefix) is read as is and encrypted when saved again.
 - It does not leave the platform: the API does not publish it (an API page that includes it is a compile error), Excel does not
   export or import it and the change log records it as `***`.

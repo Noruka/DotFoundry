@@ -1,20 +1,6 @@
-using BlazorBlueprint.Components;
-using BlazorBlueprint.Primitives;
-using BlazorBlueprint.Primitives.DataGrid;
-using DotFoundry.Data;
-using DotFoundry.Data.Querying;
-using DotFoundry.Metadata;
-using DotFoundry.Pages;
 using DotFoundry.Runtime;
-using DotFoundry.Runtime.Actions;
 using DotFoundry.Runtime.Pages;
-using DotFoundry.Runtime.Personalization;
-using DotFoundry.Security;
 using DotFoundry.Tables;
-using DotFoundry.UI.Services;
-using DotFoundry.UI.Shared;
-using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
 using static DotFoundry.Globalization.Translations;
 

@@ -22,7 +22,7 @@ Desde el 15/10/2026 las pantallas de seguridad son páginas declaradas como las 
 (`src/DotFoundry.Security/Platform`): el ensamblado lleva `[assembly: Extension("dotfoundry.security")]`, `AddDotFoundrySecurity` lo
 añade a `PlatformOptions.SystemExtensions` y la plataforma lo carga en todos los entornos. Sus tablas son virtuales
 ([Tablas virtuales y de metadatos](sdk/virtual-tables.md#tablas-virtuales-y-orígenes)) sobre Identity y OpenIddict, con orígenes en
-`SecuritySources.cs` que dan acceso al personal de la plataforma y a los propietarios de la organización del entorno
+los archivos `…Sources.cs` de al lado que dan acceso al personal de la plataforma y a los propietarios de la organización del entorno
 (`SecurityHere`; salvo «My settings», de cada usuario). Las de miembros, usuarios de la plataforma y clientes de la API
 están en el [centro de administración](admin-center.md) (26/11/2026):
 

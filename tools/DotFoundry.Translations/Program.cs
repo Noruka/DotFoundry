@@ -16,8 +16,10 @@ using DotFoundry.Metadata;
 //   dotfoundry-translations . --lang es,fr --check
 return Tool.Run(args);
 
-internal static class Tool
+internal static partial class Tool
 {
+    private static readonly JsonSerializerOptions FileFormat = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     public static int Run(string[] args)
     {
         string? path = null, assemblyPath = null;
@@ -133,7 +135,7 @@ internal static class Tool
 
     private static string AssemblyNameOf(string project)
     {
-        var match = Regex.Match(File.ReadAllText(project), "<AssemblyName>([^<]+)</AssemblyName>");
+        var match = AssemblyNameElement().Match(File.ReadAllText(project));
         return match.Success ? match.Groups[1].Value.Trim() : Path.GetFileNameWithoutExtension(project);
     }
 
@@ -162,9 +164,12 @@ internal static class Tool
     private static void Write(string file, Dictionary<string, string> texts)
     {
         var sorted = new SortedDictionary<string, string>(texts, StringComparer.Ordinal);
-        var json = JsonSerializer.Serialize(sorted, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        var json = JsonSerializer.Serialize(sorted, FileFormat);
         File.WriteAllText(file, json + Environment.NewLine, new UTF8Encoding(false));
     }
+
+    [GeneratedRegex("<AssemblyName>([^<]+)</AssemblyName>")]
+    private static partial Regex AssemblyNameElement();
 
     /// <summary>Loads the extension and its dependencies from its output folder; DotFoundry.Sdk and the tool's assemblies come from the default context.</summary>
     private sealed class ToolLoadContext(string directory) : AssemblyLoadContext("dotfoundry-translations")

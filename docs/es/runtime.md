@@ -376,6 +376,10 @@ En `DotFoundry.Runtime/Extensibility`:
   ejecuta el job, escribe `job_queue_log_entry`, reprograma, borra o reintenta y publica los eventos de la cola.
   `JobQueueSeeder` crea las entradas de los `[Job(Cron)]` desde `ReconcileAsync`; `IJobScheduler` (entradas de un solo
   uso) e `IJobQueue` las crean desde código; `NextRunCalculator` calcula la próxima ejecución (Cronos).
+- **Servicios en segundo plano**: los que recorren filas pendientes (`JobQueueDispatcher`, `EmailDispatcher`,
+  `FileMigrationRunner`) derivan de `Runtime/Hosting/WakeableService`: una pasada cada intervalo, o enseguida con `Wake()`.
+  Una pasada que falla, también por una operación cancelada que no es la parada, se registra y la siguiente se ejecuta: una
+  excepción que sale de un `BackgroundService` para todo el host.
 - **Conjuntos de permisos en código**: `IPermissionSetSync` (real en `DotFoundry.Security/Services/PermissionSetSync`) los
   copia a `dotfoundry_security.permission_set` como del sistema.
 

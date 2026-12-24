@@ -60,6 +60,6 @@ public partial class ListView
     private async Task OnActionExecuted(ActionOutcome outcome)
     {
         _error = null;
-        await RefreshAsync();
+        await ReloadPageAsync();
     }
 }

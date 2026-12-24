@@ -1,6 +1,6 @@
 // Table field properties: on the customer card, the name input carries its [MaxLength] (no typing beyond it); if a long
-// text still reaches the server, the rule's error shows next to the field and nothing is saved; the credit limit is
-// rounded to the [DecimalPlaces(2, 2)] decimals when written.
+// text still reaches the server, the rule's error shows next to the field and nothing is saved, and going back to the
+// saved name clears it; the credit limit is rounded to the [DecimalPlaces(2, 2)] decimals when written.
 // Creates and deletes its own customer; screenshots fieldrules-*.png in light and dark.
 import { chromium } from 'playwright';
 import { psql } from './db.mjs';
@@ -52,6 +52,21 @@ for (const dark of [false, true]) {
     await name.press('Tab');
     await card().getByText(message).waitFor();
     await shot(`fieldrules-maxlength-${mode}`);
+    await name.fill('Reglas S.L.');
+    await name.press('Tab');
+    await card().getByText(message).waitFor({ state: 'detached' });
+  });
+
+  await step('going back to the saved name clears the error', async () => {
+    await page.getByRole('button', { name: 'Reload' }).click();
+    await page.locator('[data-refresh="running"]').waitFor({ state: 'detached' });
+    const name = card().locator('#field-Name');
+    expect(await name.inputValue() === 'Reglas S.L.', 'the name was not saved');
+    await name.evaluate(e => e.removeAttribute('maxlength'));
+    await name.fill(tooLong);
+    await name.press('Tab');
+    await card().getByText(message).waitFor();
+    expect(await name.inputValue() === tooLong, 'the rejected text is gone from the input');
     await name.fill('Reglas S.L.');
     await name.press('Tab');
     await card().getByText(message).waitFor({ state: 'detached' });

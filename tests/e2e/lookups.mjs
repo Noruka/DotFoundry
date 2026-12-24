@@ -1,7 +1,7 @@
 // Field help, lookups and modal cards on Northwind Projects (run install-samples.mjs first): the project card shows its
 // about text from the info button next to the title and the tooltip of Manager on its caption; the project list shows
 // the tooltip of Budget (h) on its column header; "Copy tasks from…" opens the project list in a dialog without the current project, and picking
-// Website relaunch copies its tasks; "Project details" on a task card opens its project on a card in a dialog, where
+// Website relaunch copies its tasks, which the Tasks part shows without a reload; "Project details" on a task card opens its project on a card in a dialog, where
 // Cancel discards a change and OK saves it. Screenshots lookups-*.png. Creates project LKW-DST and deletes it. Fails on
 // console or network errors.
 import { chromium } from 'playwright';
@@ -75,6 +75,8 @@ await step('Copy tasks from… picks a project in a dialog and copies its tasks'
   await dialog.locator('[data-lookup-ok]').click();
   await page.getByText(`${expected} tasks copied from Website relaunch.`).waitFor();
   expect(tasksOf('LKW-DST') === expected, 'the tasks were not copied');
+  const rows = page.locator('[data-part="Northwind.Projects.ProjectTasksPart"] tbody tr[aria-selected]');
+  await until(async () => await rows.count() === expected);
 });
 
 await step('Project details opens the project on a modal card: Cancel discards, OK saves', async () => {

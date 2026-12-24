@@ -45,7 +45,8 @@ Un informe de verdad (dataset, petición, PDF y Excel) es un `[Report]` y se pon
 - **Transacción.** Cada ejecución abre su propio `UnitOfWorkScope`: la fila y la selección llegan rastreadas, los cambios
   que se les hagan (y lo que se añada o borre con `context.Data`) se guardan y confirman al terminar el método; si lanza,
   se revierte todo y el mensaje de una `PlatformException` se muestra en la página. La ficha guarda sus cambios
-  pendientes antes de ejecutar una acción, y se vuelve a leer después; la lista se recarga.
+  pendientes antes de ejecutar una acción, y se vuelve a leer después con sus subpáginas, así que las
+  líneas que añada la acción se ven al momento; la lista se recarga.
 - **Confirmación y avisos.** `Confirm` pide confirmación antes de ejecutar (`{count}` es el número de filas) y
   `Destructive` la pinta en rojo. `context.Message("…")` muestra una notificación al terminar; `context.Open<TPage>()`
   (o `Open<TPage>(fila)`) navega a otra página (su dirección); atrás vuelve.

@@ -1,0 +1,21 @@
+@* Save status of a card or an editable list: saving, pending changes, saved, or not saved because of an error. *@
+@switch (State)
+{
+    case SaveState.Saving:
+        <BbBadge Variant="BadgeVariant.Outline" Class="@($"gap-1 {Motion.FadeIn}")" AdditionalAttributes="AdditionalAttributes"><BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Saving")" /> @T("Saving…")</BbBadge>
+        break;
+    case SaveState.Error:
+        <BbBadge Variant="BadgeVariant.Destructive" Class="@($"gap-1 {Motion.FadeIn}")" AdditionalAttributes="AdditionalAttributes"><LucideIcon aria-hidden="true" Name="circle-alert" Size="12" /> @T("Not saved")</BbBadge>
+        break;
+    case SaveState.Pending:
+        <BbBadge Variant="BadgeVariant.Outline" Class="@($"gap-1 {Motion.FadeIn}")" AdditionalAttributes="AdditionalAttributes"><LucideIcon aria-hidden="true" Name="pencil" Size="12" /> @T("Unsaved changes")</BbBadge>
+        break;
+    case SaveState.Saved:
+        <BbBadge Variant="BadgeVariant.Outline" Class="@($"gap-1 text-muted-foreground {Motion.FadeIn}")" AdditionalAttributes="AdditionalAttributes"><LucideIcon aria-hidden="true" Name="check" Size="12" /> @T("Saved")</BbBadge>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public SaveState State { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
+}

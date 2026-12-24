@@ -1,7 +1,7 @@
 @*
     Collapsible card: a card group or a subpage. Its title and the chevron button collapse and expand it. Uses Blazor
-    Blueprint's BbCollapsible. Collapsed content is unmounted (ForceMount=false): a closed subpage does not load its
-    rows until opened.
+    Blueprint's BbCollapsible. Collapsed content is unmounted (FoldContent): a closed subpage does not load its rows
+    until opened.
     The caller keeps the state (CardFolds), through Open and OpenChanged.
 *@
 <BbCollapsible Open="Open" OpenChanged="OpenChanged" Class="@Class" AdditionalAttributes="AdditionalAttributes">
@@ -23,11 +23,11 @@
                 </BbButton>
             </BbCollapsibleTrigger>
         </BbCardHeader>
-        <BbCollapsibleContent ForceMount="false" aria-label="@Title">
+        <FoldContent Open="Open" aria-label="@Title">
             <BbCardContent Class="@ContentClass">
                 @ChildContent
             </BbCardContent>
-        </BbCollapsibleContent>
+        </FoldContent>
     </BbCard>
 </BbCollapsible>
 

@@ -13,6 +13,7 @@ public partial class ListView
 {
     /// <summary>The query for what the list shows now, without range; saved by every grid read.</summary>
     private ListQuery _view = new();
+    private bool _exporting;
 
     /// <summary>
     /// Exports the view: the visible columns in their order and every row matching the filters (or only the selected
@@ -32,7 +33,8 @@ public partial class ListView
         var columns = (_columns ?? []).Where(c => !c.Hidden).Select(c => (Layout: c.Item, Field: Page.Field(c.Item.Property)))
             .Where(c => DotFoundry.Runtime.Excel.ExcelListService.Exportable(c.Field))
             .Select(c => new DotFoundry.Runtime.Excel.ExcelColumn(c.Field, Page.TextOrNull(c.Layout.Caption) ?? c.Field.Caption)).ToList();
-        _busy = true;
+        _busy = _exporting = true;
+        StateHasChanged();
         try
         {
             var file = await Excel.ExportAsync(Page, columns, query);
@@ -40,7 +42,8 @@ public partial class ListView
         }
         catch (DotFoundry.Runtime.Excel.ExcelExportTooLargeException ex)
         {
-            _busy = false;
+            _busy = _exporting = false;
+            StateHasChanged();
             var background = await Dialogs.ConfirmAsync(T("Export to Excel"), T("{0} Export them in the background? The file will be in the Report Inbox.", ex.Message),
                 new ConfirmDialogOptions { ConfirmText = T("Export in the background"), CancelText = T("Cancel") });
             if (!background.Confirmed) return;
@@ -60,7 +63,7 @@ public partial class ListView
         }
         finally
         {
-            _busy = false;
+            _busy = _exporting = false;
         }
     }
 
@@ -73,7 +76,7 @@ public partial class ListView
         if (_busy) return;
         var chosen = await Dialogs.OpenAsync<ActionFileDialog>(
             new Dictionary<string, object?> { [nameof(ActionFileDialog.Action)] = "excel-import", [nameof(ActionFileDialog.Accept)] = ".xlsx", [nameof(ActionFileDialog.MaxFileSize)] = 10L * 1024 * 1024 },
-            new DialogOpenOptions { Title = T("Import from Excel"), Description = T("Choose the .xlsx file. A file exported from this list is a ready-made template."), Size = DialogSize.Default });
+            new DialogOpenOptions { Title = T("Import from Excel"), Description = T("Choose the .xlsx file. A file exported from this list is a ready-made template."), Size = DialogSize.Default }.WithExit());
         var file = chosen.Cancelled ? null : chosen.GetData<ActionFile>();
         if (file is null || !await LeaveLinesAsync(except: null)) return;
         var table = Models.Current.FindTable(typeof(DotFoundry.Runtime.Excel.ExcelImportOptions));
@@ -98,7 +101,7 @@ public partial class ListView
                     return ex.Message;
                 }
             }),
-        }, new DialogOpenOptions { Title = T("Import from Excel"), Description = file.Name, Size = DialogSize.Default });
+        }, new DialogOpenOptions { Title = T("Import from Excel"), Description = file.Name, Size = DialogSize.Default }.WithExit());
         if (result is null) return;
         if (result.Errors.Count > 0)
         {

@@ -30,6 +30,7 @@
     "jobs": "node jobs.mjs",
     "admincenter": "node admincenter.mjs",
     "personalization": "node personalization.mjs",
+    "activity": "node activity.mjs",
     "columns": "node columns.mjs",
     "embed": "node embed.mjs",
     "fieldrules": "node fieldrules.mjs",

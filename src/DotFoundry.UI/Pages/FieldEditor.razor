@@ -496,7 +496,7 @@
                 [nameof(LookupDialog.FixedFilters)] = RelationChecks.TargetFilters(relation, EntityTools.Owner(Entity, Field)),
                 [nameof(LookupDialog.FixedCondition)] = RelationChecks.TargetCondition(relation, EntityTools.Owner(Entity, Field)),
             };
-            var result = await Dialogs.OpenAsync<LookupDialog>(parameters, new DialogOpenOptions { Title = T("Select {0}", relation.Table.Caption.ToLowerInvariant()), Size = DialogSize.ExtraLarge });
+            var result = await Dialogs.OpenAsync<LookupDialog>(parameters, new DialogOpenOptions { Title = T("Select {0}", relation.Table.Caption.ToLowerInvariant()), Size = DialogSize.ExtraLarge }.WithExit());
             if (result.Cancelled || result.GetData<TableEntity>() is not { } row) return;
             // The selected option shows in the dropdown even if it is not in the loaded batch.
             var option = Option(row);

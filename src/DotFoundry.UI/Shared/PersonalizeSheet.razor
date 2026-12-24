@@ -13,53 +13,47 @@
     (the baseline for its users). "Restore default" deletes what that scope saved. Column widths are changed by
     dragging the header edge in the list itself.
 *@
-<BbSheet Open="Open" OpenChanged="OpenChanged">
-    <BbSheetContent Side="SheetSide.Right" Class="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md" data-personalize="@Page.Name">
-        <BbSheetHeader>
-            <BbSheetTitle>@T("Personalize {0}", Page.Caption)</BbSheetTitle>
-            <BbSheetDescription>@T("Drag to reorder and switch off what you do not need. Changes apply to the page as soon as you save them.")</BbSheetDescription>
-        </BbSheetHeader>
+<SidePanel Open="Open" OpenChanged="OpenChanged" Title="@T("Personalize {0}", Page.Caption)"
+           Description="@T("Drag to reorder and switch off what you do not need. Changes apply to the page as soon as you save them.")" data-personalize="@Page.Name">
+    @if (Personalization.CanPersonalizeProfiles && _profiles.Count > 0)
+    {
+        <div class="flex flex-col gap-2">
+            <BbLabel>@T("Personalize for")</BbLabel>
+            <BbSelect TValue="string" Value="@_owner" ValueChanged="ChangeOwnerAsync" Options="Owners()" AriaLabel="@T("Personalize for")" Class="w-full" data-personalize-scope />
+        </div>
+    }
 
-        @if (Personalization.CanPersonalizeProfiles && _profiles.Count > 0)
+    @if (_columns.Count > 0)
+    {
+        @Section((T("Columns"), _columns, "columns"))
+    }
+    @if (_groups.Count > 0)
+    {
+        @Section((T("Groups"), _groups, "groups"))
+        @foreach (var group in _groups)
         {
-            <div class="flex flex-col gap-2">
-                <BbLabel>@T("Personalize for")</BbLabel>
-                <BbSelect TValue="string" Value="@_owner" ValueChanged="ChangeOwnerAsync" Options="Owners()" AriaLabel="@T("Personalize for")" Class="w-full" data-personalize-scope />
-            </div>
-        }
-
-        @if (_columns.Count > 0)
-        {
-            @Section((T("Columns"), _columns, "columns"))
-        }
-        @if (_groups.Count > 0)
-        {
-            @Section((T("Groups"), _groups, "groups"))
-            @foreach (var group in _groups)
+            if (_fields.TryGetValue(group.Key, out var fields) && fields.Count > 0)
             {
-                if (_fields.TryGetValue(group.Key, out var fields) && fields.Count > 0)
-                {
-                    @Section((T("Fields of {0}", group.Caption), fields, $"fields:{group.Key}"))
-                }
+                @Section((T("Fields of {0}", group.Caption), fields, $"fields:{group.Key}"))
             }
         }
-        @if (_parts.Count > 0)
-        {
-            @Section((T("Subpages"), _parts, "parts"))
-        }
-        @if (_factBoxes.Count > 0)
-        {
-            @Section((T("FactBoxes"), _factBoxes, "factboxes"))
-        }
+    }
+    @if (_parts.Count > 0)
+    {
+        @Section((T("Subpages"), _parts, "parts"))
+    }
+    @if (_factBoxes.Count > 0)
+    {
+        @Section((T("FactBoxes"), _factBoxes, "factboxes"))
+    }
 
-        <BbSheetFooter Class="mt-auto">
-            <BbButtonGroup>
-                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="RestoreAsync" Disabled="_busy" data-action="restore-personalization">@T("Restore default")</BbButton>
-                <BbButton Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="_busy" data-action="save-personalization">@T("Save")</BbButton>
-            </BbButtonGroup>
-        </BbSheetFooter>
-    </BbSheetContent>
-</BbSheet>
+    <BbDialogFooter Class="mt-auto">
+        <BbButtonGroup>
+            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="RestoreAsync" Disabled="_busy" data-action="restore-personalization"><BusyIcon Busy="@(_busy && _restoring)" />@T("Restore default")</BbButton>
+            <BbButton Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="_busy" data-action="save-personalization"><BusyIcon Busy="@(_busy && !_restoring)" />@T("Save")</BbButton>
+        </BbButtonGroup>
+    </BbDialogFooter>
+</SidePanel>
 
 @code {
     /// <summary>An item in the editor: its key, its text, whether it is visible and whether it can be hidden.</summary>
@@ -88,6 +82,7 @@
     private List<Entry> _parts = [];
     private List<Entry> _factBoxes = [];
     private bool _busy;
+    private bool _restoring;
     private bool _loaded;
 
     private RenderFragment<(string Title, List<Entry> Items, string Id)> Section => context =>
@@ -113,7 +108,13 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!Open || _loaded) return;
+        if (!Open)
+        {
+            // Opening again reads what is saved, not what was left unsaved here.
+            _loaded = false;
+            return;
+        }
+        if (_loaded) return;
         _loaded = true;
         if (Personalization.CanPersonalizeProfiles)
             _profiles = [.. await Personalization.ProfilesAsync()];
@@ -201,10 +202,15 @@
             Parts = ToItems(_parts),
             FactBoxes = ToItems(_factBoxes),
         };
+        _restoring = false;
         await StoreAsync(personalization, T("Personalization saved"));
     }
 
-    private Task RestoreAsync() => StoreAsync(PagePersonalization.Empty, T("Default layout restored"));
+    private Task RestoreAsync()
+    {
+        _restoring = true;
+        return StoreAsync(PagePersonalization.Empty, T("Default layout restored"));
+    }
 
     private async Task StoreAsync(PagePersonalization personalization, string message)
     {
@@ -214,7 +220,6 @@
             var (scope, owner) = Target();
             await Personalization.SaveAsync(Page, scope, owner, personalization);
             Toasts.Success(message, Page.Caption);
-            _loaded = false;
             await OpenChanged.InvokeAsync(false);
             await Saved.InvokeAsync();
         }

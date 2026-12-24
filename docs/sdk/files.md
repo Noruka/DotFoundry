@@ -43,7 +43,7 @@ list.Preview();                                                                 
 - `FieldControl.Preview` and `Preview(field)` are only valid on a `[Media]` field (`DF0322`). In a list cell the
   `Preview` control is the download link, like `File`. With `ReadOnly()` the card only shows the viewer, with its name and the
   buttons to open in another tab and to download.
-- In the *Attachments* FactBox, clicking a file name opens the viewer in a wide `BbSheet`, with *Previous* and *Next*
+- In the *Attachments* FactBox, clicking a file name opens the viewer in a wide side panel, with *Previous* and *Next*
   to go through the attachments.
 - The viewer requests `/files/{id}?inline=1`, with the same permissions as the download. Only PDFs and raster images
   (PNG, JPEG, GIF, WebP, BMP, AVIF; `FilePreviews.CanPreview`) are served with `Content-Disposition: inline`; SVG, HTML and the

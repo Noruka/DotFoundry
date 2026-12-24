@@ -52,6 +52,8 @@ public partial class ListView
             await OpenRow(row);
     }
 
+    private bool _deleting;
+
     private async Task DeleteSelectedAsync()
     {
         var count = _allMatching ? _total : SelectedCount;
@@ -61,8 +63,9 @@ public partial class ListView
         if (!confirmed.Confirmed)
             return;
 
-        _busy = true;
+        _busy = _deleting = true;
         _error = null;
+        StateHasChanged();
         try
         {
             var deleted = _allMatching
@@ -91,7 +94,7 @@ public partial class ListView
         }
         finally
         {
-            _busy = false;
+            _busy = _deleting = false;
         }
     }
 }

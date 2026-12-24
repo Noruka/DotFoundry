@@ -121,7 +121,8 @@ its field's editor and the focus inside, the value goes through its validation r
 accept it; Escape discards the change. The accepted value stays in the row and **the row is written when leaving
 it**: opening a cell of another row, going back to read-only, reloading, running an action, creating a new
 line or leaving the page; it checks that nobody changed the row since the list was loaded and, if it cannot be written,
-it warns and does not leave the row. Changing the page or sorting does not lose an unwritten row. In a part, the card that
+it warns and does not leave the row. Changing the page or sorting does not lose an unwritten row. The same
+indicator as on the card says whether there are unwritten rows, one is being saved or it was saved. In a part, the card that
 contains it writes its own changes first (and is inserted, if it is new). The
 columns declared `ReadOnly`, the key, calculated fields and system fields are not editable; a column rendered
 as a badge or bar is edited with the default control for its type.

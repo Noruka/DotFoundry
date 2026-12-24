@@ -117,6 +117,28 @@ El pie de las tres plantillas dice «Made with DotFoundry» («Hecho con DotFoun
 «Hecho con DotFoundry 0.6.0»); las plantillas de inicio de sesión y públicas no la muestran, para que un visitante anónimo
 no conozca la versión exacta.
 
+## Animaciones y actividad
+
+Decisiones (24/12/2026): lo que se abre o se cierra encima o al lado de la página se anima en los dos sentidos, y lo que
+tarda lo dice en el sitio donde se inició.
+
+- **Los paneles laterales sobre la página** (Personalize, notificaciones, errores, visor de adjuntos) son
+  `Shared/SidePanel`: un `BbDialog` colocado en el borde derecho que entra y sale deslizándose en 300 ms. No se usa
+  `BbSheet`, porque desaparece de la página en cuanto se cierra. Quien lo usa lo mantiene pintado y cambia `Open`, para que
+  se vea la salida.
+- **Paneles y grupos**: `Shared/SidePane` anima su anchura y `Shared/FoldContent` la altura de los grupos de la ficha y los
+  FactBoxes. Los dos desmontan su contenido al terminar la animación.
+- **Los diálogos** abiertos con `DialogService.OpenAsync` añaden `.WithExit()` (`Shared/Motion`) a sus opciones. Los diálogos de confirmación
+  y la paleta de `Ctrl+K` se cierran de golpe: Blueprint no ofrece animación de salida para ellos.
+- **Los botones** que esperan pintan su icono con `Shared/BusyIcon`, que lo cambia por un spinner mientras `Busy`
+  (`data-busy`); `Shared/RefreshButton` gira su propio icono (`data-refresh="running"`).
+- **Carga**: `Shared/PageLoading` (`data-page-loading`) aparece solo pasados 200 ms, para que una página rápida no parpadee;
+  los adjuntos y el registro de cambios pintan esqueletos.
+- **Guardado**: `Shared/SaveStateBadge` en las fichas y las listas editables.
+- Las animaciones son transiciones de Tailwind con `motion-reduce:transition-none`, o las propias de Blueprint. Un manejador
+  que debe enseñar su estado antes de una espera larga llama antes a `StateHasChanged` cuando no es el manejador directo
+  del clic.
+
 ## Shell
 
 | Componente | Qué hace |
@@ -125,7 +147,7 @@ no conozca la versión exacta.
 | `Shell/AdminCenterLayout` | Shell del [centro de administración](admin-center.md) (`/admin`, 26/11/2026): `BbSidebar` con las secciones que se pueden abrir (`data-admin-section`), «Open environment» con los entornos de quien entra y su menú de usuario con el nivel; arriba, `BbSidebarTrigger`, el buscador y el modo oscuro |
 | `Shell/CommandPalette` | `Ctrl+K`: las páginas con categoría de uso (`[Page(UsageCategory.Lists)]`…, o una propia de la extensión, `[Page<FleetCategory>]`) agrupadas por categoría (primero los grupos incorporados y después los de las extensiones, por caption), que solo se muestran cuando el usuario escribe (con la búsqueda vacía: Inicio, «Favorites», «Recent» y una pista), solo las que el usuario puede abrir (`TableService.CanOpen`: ejecutar la página y, si su tabla tiene origen, que el origen le dé acceso); las páginas sin categoría (las fichas) no aparecen. Arriba, los grupos «Favorites» y «Recent» del usuario (`PageBookmarkService`, leídos al abrirlo; la estrella `Shared/PageBookmark` de `PageHeader` marca una favorita y apunta la reciente) No hay grupo aparte para el sistema: extensiones, empresas, entornos, usuarios… salen en «Administration» como cualquier página |
 | `Shell/PageInspector` | Inspección de página (`Ctrl+Alt+F1` o «Inspect page» del menú de usuario, solo con permiso de leer *Page Information*): un panel a la derecha de la página, en el mismo plano (un `Shared/SidePane` que se mantiene a la vista al desplazar la página, no un diálogo encima), con la página, su tabla y extensión, quién la extiende, los filtros y los campos del registro en curso. Lee el estado de `Services/PageInspection` (scoped) en cada render: `PageHost` fija la página, `CardView` y la `ListView` de la ruta dan su registro y sus filtros como funciones y lo sueltan al desmontarse; el inicio lo vacía. `PageInspection.Updated` hace que el panel abierto siga a la página: al seleccionar otra fila de una lista muestra los campos de esa fila. Ver [Tablas virtuales y de metadatos](sdk/virtual-tables.md#metadatos-e-inspección-de-página) |
-| `Shell/NotificationBell` | La bandeja del usuario ([Notificaciones](sdk/notifications.md#notificaciones-de-usuario-inotifications)), antes del cambio de tema: un botón de icono `Ghost` (`data-notifications`, `bell` o `bell-dot`) con un `BbBadge` con las no leídas (`data-unread-count`), y un `BbSheet` a la derecha (`data-notification-inbox`) con las 50 últimas como `BbItem` (`data-notification`, `data-read`), «Open» (`data-notification-open`), «Mark as read» (`data-notification-read`) y «Mark all as read» (`data-mark-all-read`). `NotificationSignals` refresca el número en todas las pestañas del usuario cuando un mensaje se confirma o se lee en este proceso; la pestaña también vuelve a mirar al navegar y una vez por minuto. Un mensaje de otra empresa se abre pasando por el cambio de empresa (`SessionEndpoints.SelectUrl`). No se muestra sin código de usuario ni en el centro de administración |
+| `Shell/NotificationBell` | La bandeja del usuario ([Notificaciones](sdk/notifications.md#notificaciones-de-usuario-inotifications)), antes del cambio de tema: un botón de icono `Ghost` (`data-notifications`, `bell` o `bell-dot`) con un `BbBadge` con las no leídas (`data-unread-count`), y un `Shared/SidePanel` a la derecha (`data-notification-inbox`) con las 50 últimas como `BbItem` (`data-notification`, `data-read`), «Open» (`data-notification-open`), «Mark as read» (`data-notification-read`) y «Mark all as read» (`data-mark-all-read`). `NotificationSignals` refresca el número en todas las pestañas del usuario cuando un mensaje se confirma o se lee en este proceso; la pestaña también vuelve a mirar al navegar y una vez por minuto. Un mensaje de otra empresa se abre pasando por el cambio de empresa (`SessionEndpoints.SelectUrl`). No se muestra sin código de usuario ni en el centro de administración |
 | `Shared/NotificationBar` | Avisos de página ([Notificaciones](sdk/notifications.md#avisos-de-página-notify)), encima de la página en `MainLayout`: un `BbAlert` que se puede cerrar por aviso (`data-page-notification`) con su mensaje, su detalle y sus botones en un `BbButtonGroup` (`data-notification-action`, y «Don't show again», `data-notification-hide`, para un aviso con id). La barra se queda bajo la barra superior al desplazar la página. Escucha `DialogPresenter.Notified`/`Recalled`, se salta los ids que el usuario ocultó y se vacía al cambiar la dirección. Un botón que ejecuta un manejador primero hace que la ficha escriba sus cambios pendientes (`Services/PageRefresh.SaveAsync`) y usa `NotificationActionRunner`; si funciona, el aviso desaparece y `Services/PageRefresh` recarga la ficha o la lista |
 | Aviso de modelo nuevo | Al instalar o quitar una extensión en el entorno (`EnvironmentRuntime.ModelReplaced`), `MainLayout` pinta un `BbAlert` con «Reload» (`data-model-replaced`): la página abierta sigue con el modelo anterior hasta recargar (03/12/2026) |
 | `Shell/AccountLayout` | Layout de las páginas de cuenta (`/account/login`), con `[AllowAnonymous]` |
@@ -199,7 +221,9 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   otra persona se rechaza con el error estándar (`DF0382`); Escape descarta. Borrar la selección también borra las filas
   solo si siguen teniendo el `SystemModifiedAt` que cargó la lista, y la ficha borra su fila solo con la versión que leyó. `ProvideAsync`
   conserva la instancia en memoria de una fila sin escribir al cambiar de página u ordenar, y `NavigationLock` pide
-  confirmación al recargar o cerrar con filas sin escribir. En una subpágina, `RecordHost` (en cascada desde la ficha)
+  confirmación al recargar o cerrar con filas sin escribir. El mismo `Shared/SaveStateBadge` de la ficha dice junto al
+  título, o en la barra de acciones de una subpágina, si las filas están pendientes, escribiéndose, escritas o rechazadas
+  (`data-rows-save-state`). En una subpágina, `RecordHost` (en cascada desde la ficha)
   escribe la cabecera antes de New, de abrir una celda o una línea y de una acción. Clave, calculados, variables, sistema y `ReadOnly` no se editan, ni las celdas
   que bloquean `list.Editable`/`Editable` de la columna (`RowEditable`).
 - Variables de página: columnas sin orden ni filtro; `ProvideAsync` las calcula con `PageRecordsRunner` para el tramo
@@ -280,7 +304,7 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   dónde volver) sin desmontar la ficha; las subpáginas se montan con la dirección con la que se abrió la ficha
   (`PageElementsView.RecordKey`), así no se rehacen al insertar aunque el origen de una tabla virtual dé a la fila otra
   `SystemId`. Con `DelayedInsert` y la clave completa, las acciones de la fila se habilitan y `SaveBeforeActionAsync`
-  inserta la fila antes de ejecutar una. Indicador `data-save-state`: `pending`, `saving`, `saved`, `error`. `NavigationLock`
+  inserta la fila antes de ejecutar una. Indicador `Shared/SaveStateBadge` (`data-save-state`: `pending`, `saving`, `saved`, `error`), que se pinta como guardando antes de empezar a escribir, también al salir de la página. `NavigationLock`
   (`ConfirmExternalNavigation`) avisa antes de recargar o cerrar con cambios sin escribir.
 - Relaciones con `FieldControl.Lookup` (`BbCombobox` con búsqueda y carga por lotes de 50); un campo `[UserCode]` usa el
   mismo lookup sobre los usuarios (`IUserDirectory`, «CÓDIGO · Nombre») y, sin directorio registrado, un texto; campos
@@ -346,7 +370,7 @@ parte: se desplaza en horizontal, así las etiquetas quedan en una línea y la p
   `BbDropdownMenu` por área con submenús por grupo; gestiona confirmación, notificaciones y errores. La ficha guarda antes
   de ejecutar y se vuelve a leer después; la lista se recarga.
 - Cuando una acción falla con varios errores, o con uno que ofrece acciones, `PageActions` abre además `Shared/ErrorsSheet`:
-  un `BbSheet` a la derecha con un `BbItem` por error (la tabla y la clave del registro y el título del campo, la
+  un `Shared/SidePanel` con un `BbItem` por error (la tabla y la clave del registro y el título del campo, la
   explicación y los botones en un `BbButtonGroup`). "Show record" abre la ficha del registro, una acción "abrir página"
   navega a la lista o la ficha con sus filtros, y un arreglo se ejecuta con `ErrorFixRunner`; un arreglo que funcionó
   muestra una marca y recarga la página, y uno que falló muestra su error bajo el elemento ([Errores y trabajo protegido](sdk/protected-work-errors.md)).
@@ -526,11 +550,11 @@ idioma y región en «My settings» (`my-settings`, menú del avatar). Detalle e
 `files/{id}?inline=1` (la excepción aprobada), una imagen con `BbImage` y, para lo demás, un `BbEmpty` con *Download*;
 arriba, el nombre con *Open in a new tab* y *Download*. Lo usan el control `Preview` de un campo `[Media]` (`FieldEditor`
 y `FieldValue`), el FactBox *Preview* de una lista (`FactBoxArea`, que sigue a la fila) y el visor de adjuntos
-(`AttachmentsBox`, un `BbSheet` con anterior y siguiente).
+(`AttachmentsBox`, un `Shared/SidePanel` con anterior y siguiente).
 
 ## Personalización
 
-`Shared/PersonalizeSheet` es el panel de «Personalize» (13/11/2026): un `BbSheet` a la derecha con una sección por lista
+`Shared/PersonalizeSheet` es el panel de «Personalize» (13/11/2026): un `Shared/SidePanel` a la derecha con una sección por lista
 (columnas, grupos, campos de cada grupo, subpáginas, FactBoxes), cada una un `BbSortable` con asa para arrastrar y un
 `BbSwitch` para mostrar (deshabilitado en lo bloqueado). Con permiso de modificar `dotfoundry.page_personalization` aparece
 un `BbSelect` «Personalize for» (yo o un perfil). `ListView`, `CardView` y `FactBoxArea` pintan a partir de

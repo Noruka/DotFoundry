@@ -25,7 +25,7 @@ public sealed class ActionOutcomes(IMetadataModelProvider models, PageNavigation
             toasts.Info(message, caption);
         foreach (var dialog in outcome.Dialogs)
             await dialogs.OpenAsync<ActionTextDialog>(new Dictionary<string, object?> { [nameof(ActionTextDialog.Text)] = dialog.Text },
-                new DialogOpenOptions { Title = dialog.Caption, Size = DialogSize.Large });
+                new DialogOpenOptions { Title = dialog.Caption, Size = DialogSize.Large }.WithExit());
         foreach (var open in outcome.Opens)
         {
             var page = models.Current.Pages.FirstOrDefault(p => p.ClrType == open.PageType);

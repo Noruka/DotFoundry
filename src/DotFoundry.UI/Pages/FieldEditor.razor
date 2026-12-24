@@ -12,7 +12,7 @@
 @*
     A card field: the Blazor Blueprint control matching the FieldControl (or the .NET type), with its label and error.
     Each change goes through the entity's Validate (OnValidate); if the hook rejects the value, the error shows under
-    the field and the previous value stays. Nullable numbers and times are edited as text. The dropdown returns the
+    the field, the row keeps its previous value and the control what was entered. Nullable numbers and times are edited as text. The dropdown returns the
     option name as text and Parse converts it to the field type (e.g. an enum); assigning the raw text breaks the circuit.
     A field with [TableRelation] is edited with a Blueprint Combobox that searches the related table on the server
     (batches of 50, infinite scroll), or as text if the current user cannot read that table; a calculated field
@@ -47,16 +47,16 @@
             </div>
             break;
         case FieldControl.Switch:
-            <BbSwitch Id="@_id" AriaLabel="@_caption" Checked="@(Value is true)" CheckedChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" />
+            <BbSwitch Id="@_id" AriaLabel="@_caption" Checked="@(Shown is true)" CheckedChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" />
             break;
         case FieldControl.Checkbox:
-            <BbCheckbox Id="@_id" AriaLabel="@_caption" Checked="@(Value is true)" CheckedChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" />
+            <BbCheckbox Id="@_id" AriaLabel="@_caption" Checked="@(Shown is true)" CheckedChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" />
             break;
         case FieldControl.Select:
-            <BbSelect TValue="string" Value="@(Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose…"))" Options="Choices()" AriaLabel="@_caption" />
+            <BbSelect TValue="string" Value="@(Shown?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose…"))" Options="Choices()" AriaLabel="@_caption" />
             break;
         case FieldControl.Radio:
-            <BbRadioGroup TValue="string" Value="@(Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" AriaLabel="@_caption" Class="pt-1" id="@_id">
+            <BbRadioGroup TValue="string" Value="@(Shown?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" AriaLabel="@_caption" Class="pt-1" id="@_id">
                 @foreach (var option in Choices())
                 {
                     <BbRadioGroupItem TValue="string" @key="option.Value" Value="@option.Value" Label="@option.Text" Id="@($"{_id}-{option.Value}")" />
@@ -64,7 +64,7 @@
             </BbRadioGroup>
             break;
         case FieldControl.ToggleGroup:
-            <BbToggleGroup TValue="string" Value="@(Value?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Type="ToggleGroupType.Single" Variant="ToggleVariant.Outline"
+            <BbToggleGroup TValue="string" Value="@(Shown?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Type="ToggleGroupType.Single" Variant="ToggleVariant.Outline"
                            Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" Class="justify-start" aria-label="@_caption" id="@_id">
                 @foreach (var option in Choices().Where(o => o.Value.Length > 0))
                 {
@@ -73,7 +73,7 @@
             </BbToggleGroup>
             break;
         case FieldControl.MultiSelect:
-            <BbMultiSelect TValue="string" Values="@FieldDisplay.FlagNames(_type, Value as Enum)" ValuesChanged="@(v => ChangeAsync(FieldDisplay.FlagsFrom(_type, v)))" Options="_options" Disabled="@_readOnly"
+            <BbMultiSelect TValue="string" Values="@FieldDisplay.FlagNames(_type, Shown as Enum)" ValuesChanged="@(v => ChangeAsync(FieldDisplay.FlagsFrom(_type, v)))" Options="_options" Disabled="@_readOnly"
                            Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Choose…"))" AriaLabel="@_caption" MatchTriggerWidth="true" Class="w-full" PopoverWidth="w-full" id="@_id" />
             break;
         case FieldControl.Lookup:
@@ -101,19 +101,19 @@
             </div>
             break;
         case FieldControl.Currency:
-            <BbCurrencyInput Id="@_id" AriaLabel="@_caption" Value="@(Value is null ? 0m : Convert.ToDecimal(Value, CultureInfo.InvariantCulture))" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowSymbol="false" AllowNegative="true" CurrencyCode="@FieldDisplay.InputCurrency" />
+            <BbCurrencyInput Id="@_id" AriaLabel="@_caption" Value="@(Shown is null ? 0m : Convert.ToDecimal(Shown, CultureInfo.InvariantCulture))" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" ShowSymbol="false" AllowNegative="true" CurrencyCode="@FieldDisplay.InputCurrency" />
             break;
         case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(decimal):
-            <BbNumericInput TValue="decimal" Id="@_id" AriaLabel="@_caption" Value="@((decimal)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<decimal>())" Max="@(MaxOf<decimal>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            <BbNumericInput TValue="decimal" Id="@_id" AriaLabel="@_caption" Value="@((decimal)Shown!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<decimal>())" Max="@(MaxOf<decimal>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
         case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(int):
-            <BbNumericInput TValue="int" Id="@_id" AriaLabel="@_caption" Value="@((int)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<int>())" Max="@(MaxOf<int>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            <BbNumericInput TValue="int" Id="@_id" AriaLabel="@_caption" Value="@((int)Shown!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<int>())" Max="@(MaxOf<int>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
         case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(long):
-            <BbNumericInput TValue="long" Id="@_id" AriaLabel="@_caption" Value="@((long)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<long>())" Max="@(MaxOf<long>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            <BbNumericInput TValue="long" Id="@_id" AriaLabel="@_caption" Value="@((long)Shown!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<long>())" Max="@(MaxOf<long>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
         case FieldControl.Number when !FieldDisplay.IsNullable(Field) && _type == typeof(double):
-            <BbNumericInput TValue="double" Id="@_id" AriaLabel="@_caption" Value="@((double)Value!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<double>())" Max="@(MaxOf<double>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
+            <BbNumericInput TValue="double" Id="@_id" AriaLabel="@_caption" Value="@((double)Shown!)" ValueChanged="@(v => ChangeAsync(v))" Disabled="@_readOnly" Min="@(MinOf<double>())" Max="@(MaxOf<double>())" AllowNegative="@AllowNegative" Format="@NumberFormat" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
         @* Stepper: a number with plus and minus buttons and the Range limits; an empty value counts as 0. *@
         case FieldControl.Stepper when _type == typeof(int):
@@ -135,7 +135,7 @@
         case FieldControl.Slider:
             <div class="flex items-center gap-3 pt-2" id="@_id" data-control="slider">
                 <BbSlider Value="@ToDouble()" ValueChanged="@(v => ChangeAsync(Number(v)))" Min="@(Layout.Range?.Min ?? 0)" Max="@(Layout.Range?.Max ?? 100)" Step="@(Layout.Range?.Step ?? 1)" Disabled="@_readOnly" Class="flex-1" aria-label="@_caption" />
-                <BbBadge Variant="BadgeVariant.Outline" Class="tabular-nums">@FieldDisplay.Text(Value, Layout.Format)</BbBadge>
+                <BbBadge Variant="BadgeVariant.Outline" Class="tabular-nums">@FieldDisplay.Text(Shown, Layout.Format)</BbBadge>
             </div>
             break;
         case FieldControl.Rating:
@@ -144,32 +144,32 @@
             </div>
             break;
         case FieldControl.Date when _type == typeof(DateOnly):
-            <BbDateInput Id="@_id" AriaLabel="@_caption" Value="@(Value is DateOnly day ? day.ToDateTime(TimeOnly.MinValue) : null)" ValueChanged="@(v => ChangeAsync(v is { } d ? DateOnly.FromDateTime(d) : null))" Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" />
+            <BbDateInput Id="@_id" AriaLabel="@_caption" Value="@(Shown is DateOnly day ? day.ToDateTime(TimeOnly.MinValue) : null)" ValueChanged="@(v => ChangeAsync(v is { } d ? DateOnly.FromDateTime(d) : null))" Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" />
             break;
         case FieldControl.Date:
             <BbDateTimePicker Value="@LocalDateTime()" ValueChanged="@(v => ChangeAsync(FromLocal(v)))" Disabled="@_readOnly" Required="@(!FieldDisplay.IsNullable(Field))" AriaLabel="@_caption" />
             break;
         case FieldControl.Time:
-            <BbTimeInput Id="@_id" AriaLabel="@_caption" Value="@(Value is TimeOnly time ? time.ToTimeSpan() : null)" ValueChanged="@(v => ChangeAsync(v is { } span ? TimeOnly.FromTimeSpan(span) : null))" Disabled="@_readOnly" Format="TimeFormat.Hour24" Required="@(!FieldDisplay.IsNullable(Field))" />
+            <BbTimeInput Id="@_id" AriaLabel="@_caption" Value="@(Shown is TimeOnly time ? time.ToTimeSpan() : null)" ValueChanged="@(v => ChangeAsync(v is { } span ? TimeOnly.FromTimeSpan(span) : null))" Disabled="@_readOnly" Format="TimeFormat.Hour24" Required="@(!FieldDisplay.IsNullable(Field))" />
             break;
         case FieldControl.Textarea:
-            <BbTextarea Id="@_id" AriaLabel="@_caption" Value="@(Value is System.Text.Json.JsonDocument json ? json.RootElement.GetRawText() : Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" MaxLength="@Field.MaxLength" ShowCharacterCount="@(Field.MaxLength is not null)" Placeholder="@LayoutText(Layout.Placeholder)" UpdateTiming="UpdateTiming.OnChange" />
+            <BbTextarea Id="@_id" AriaLabel="@_caption" Value="@(Shown is System.Text.Json.JsonDocument json ? json.RootElement.GetRawText() : Shown?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" MaxLength="@Field.MaxLength" ShowCharacterCount="@(Field.MaxLength is not null)" Placeholder="@LayoutText(Layout.Placeholder)" UpdateTiming="UpdateTiming.OnChange" />
             break;
         case FieldControl.RichText:
-            <BbRichTextEditor Id="@_id" AriaLabel="@_caption" Value="@(Value?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" Toolbar="ToolbarPreset.Standard" MinHeight="140px" Placeholder="@LayoutText(Layout.Placeholder)" />
+            <BbRichTextEditor Id="@_id" AriaLabel="@_caption" Value="@(Shown?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" Toolbar="ToolbarPreset.Standard" MinHeight="140px" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
         case FieldControl.Markdown:
-            <BbMarkdownEditor Id="@_id" AriaLabel="@_caption" Value="@(Value?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" MinHeight="140px" Placeholder="@LayoutText(Layout.Placeholder)" />
+            <BbMarkdownEditor Id="@_id" AriaLabel="@_caption" Value="@(Shown?.ToString())" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" MinHeight="140px" Placeholder="@LayoutText(Layout.Placeholder)" />
             break;
         case FieldControl.Tags:
-            <BbTagInput Tags="@FieldDisplay.Tags(Value)" TagsChanged="@(v => ChangeAsync(Parse(string.Join(", ", v ?? []))))" Disabled="@_readOnly" AriaLabel="@_caption"
+            <BbTagInput Tags="@FieldDisplay.Tags(Shown)" TagsChanged="@(v => ChangeAsync(Parse(string.Join(", ", v ?? []))))" Disabled="@_readOnly" AriaLabel="@_caption"
                         AddTrigger="TagInputTrigger.Enter | TagInputTrigger.Comma | TagInputTrigger.Blur" Placeholder="@(LayoutText(Layout.Placeholder) ?? T("Add…"))" id="@_id" />
             break;
         case FieldControl.Color:
             @* The picker always shows a color; an optional field without one says so and one with a color can be emptied. *@
             <div id="@_id" data-control="color" class="flex items-center gap-2">
-                <BbColorPicker Value="@(Value is string hex && hex.StartsWith('#') ? hex : "#000000")" ValueChanged="@(v => ChangeAsync(v))" Format="ColorFormat.Hex" Disabled="@_readOnly" Required="@Field.IsRequired" />
-                @if (!Field.IsRequired && Value is not string { Length: > 0 })
+                <BbColorPicker Value="@(Shown is string hex && hex.StartsWith('#') ? hex : "#000000")" ValueChanged="@(v => ChangeAsync(v))" Format="ColorFormat.Hex" Disabled="@_readOnly" Required="@Field.IsRequired" />
+                @if (!Field.IsRequired && Shown is not string { Length: > 0 })
                 {
                     <BbTypographyMuted data-color-empty>@T("Not set")</BbTypographyMuted>
                 }
@@ -183,7 +183,7 @@
             </div>
             break;
         case FieldControl.Masked:
-            <BbMaskedInput Id="@_id" AriaLabel="@_caption" Value="@(Value?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Mask="@Layout.Mask" Disabled="@_readOnly" Required="@Field.IsRequired" />
+            <BbMaskedInput Id="@_id" AriaLabel="@_caption" Value="@(Shown?.ToString() ?? string.Empty)" ValueChanged="@(v => ChangeAsync(Parse(v)))" Mask="@Layout.Mask" Disabled="@_readOnly" Required="@Field.IsRequired" />
             break;
         case FieldControl.Email or FieldControl.Url or FieldControl.Phone or FieldControl.Password:
             <BbInput Id="@_id" AriaLabel="@_caption" Type="@InputTypeOf(_control)" Value="@Text()" ValueChanged="@(v => ChangeAsync(Parse(v)))" Disabled="@_readOnly" UpdateTiming="UpdateTiming.OnChange" Required="@Field.IsRequired" Placeholder="@LayoutText(Layout.Placeholder)" maxlength="@Field.MaxLength" />
@@ -346,6 +346,15 @@
 
     private object? Value => Field.GetValue(Entity);
 
+    /// <summary>The value the row's validation rejected, until it is corrected or the row changes.</summary>
+    private (TableEntity Entity, object? Value)? _rejected;
+
+    /// <summary>
+    /// What the control shows: the rejected value while its error is there, otherwise the row's. Controls only report a
+    /// value different from the one they were given, so with the row's value going back to it would keep the error.
+    /// </summary>
+    private object? Shown => _rejected is { } rejected ? rejected.Value : Value;
+
     /// <summary>
     /// A layout text (caption, help, placeholder) in the user's language: the editor does not know the page that
     /// declared it, so it is looked up in the table's assembly and, failing that, in everything loaded.
@@ -357,6 +366,8 @@
 
     protected override void OnParametersSet()
     {
+        if (_rejected is { } rejected && (Error is null || !ReferenceEquals(rejected.Entity, Entity)))
+            _rejected = null;
         _id = $"field-{Field.Key.Replace('.', '-')}";
         _caption = LayoutText(Layout.Caption) ?? Field.Caption;
         _type = FieldDisplay.Underlying(Field);
@@ -400,7 +411,7 @@
 
     // ---- Lookup: the related table, searched and paged on the server ----
 
-    private string? LookupValue() => Value is null ? null : TableQuery.Convert(Value, typeof(string)) as string;
+    private string? LookupValue() => Shown is null ? null : TableQuery.Convert(Shown, typeof(string)) as string;
 
     private object? ParseLookup(string? text) => string.IsNullOrEmpty(text) ? (_type == typeof(string) ? string.Empty : null) : TableQuery.Convert(text, _type);
 
@@ -435,7 +446,7 @@
                 foreach (var user in found.Where(u => into.All(o => o.Value != u.Code)))
                     into.Add(new(user.Code, $"{user.Code} · {user.Name}"));
                 _lookupEnd = found.Count < ListBuilderDefaults.InfiniteScrollBatch;
-                if (reset && Value is string { Length: > 0 } code && into.All(o => o.Value != code))
+                if (reset && Shown is string { Length: > 0 } code && into.All(o => o.Value != code))
                     into.Insert(0, await _users.FindAsync(code) is { } user ? new(user.Code, $"{user.Code} · {user.Name}") : new(code, code));
                 return;
             }
@@ -461,7 +472,7 @@
             _lookupEnd = page.Items.Count < ListBuilderDefaults.InfiniteScrollBatch;
 
             // The selected row is shown even if it is not in the loaded batch.
-            if (reset && Value is not (null or "") && into.All(o => o.Value != LookupValue()) && await Tables.FindRelatedAsync(Field, Value, Entity) is { } current)
+            if (reset && Shown is not (null or "") && into.All(o => o.Value != LookupValue()) && await Tables.FindRelatedAsync(Field, Shown, Entity) is { } current)
                 into.Insert(0, Option(current));
         }
         finally
@@ -518,7 +529,7 @@
         return new(key, text);
     }
 
-    private string Text() => Value switch
+    private string Text() => Shown switch
     {
         null => string.Empty,
         IFormattable number when FieldDisplay.IsNumeric(_type) => number.ToString(null, CultureInfo.InvariantCulture),
@@ -530,15 +541,15 @@
     /// that value: what is stored is visible even though it can no longer be chosen.
     /// </summary>
     private IReadOnlyList<BlazorBlueprint.Primitives.SelectOption<string>> Choices()
-        => Value is IExtensibleEnum current && Field.Enum is { } values && _options.All(o => o.Value != current.Name)
+        => Shown is IExtensibleEnum current && Field.Enum is { } values && _options.All(o => o.Value != current.Name)
             ? [.. _options, new BlazorBlueprint.Primitives.SelectOption<string>(current.Name, values.CaptionOf(current))]
             : _options;
 
     private object? Parse(string? text) => string.IsNullOrWhiteSpace(text) ? (_type == typeof(string) ? text : null) : TableQuery.Convert(text.Trim(), _type, Field.Enum);
 
-    private double ToDouble() => Value is IConvertible c ? c.ToDouble(CultureInfo.InvariantCulture) : 0;
+    private double ToDouble() => Shown is IConvertible c ? c.ToDouble(CultureInfo.InvariantCulture) : 0;
 
-    private int ToInt() => Value is IConvertible c ? (int)Math.Round(c.ToDouble(CultureInfo.InvariantCulture)) : 0;
+    private int ToInt() => Shown is IConvertible c ? (int)Math.Round(c.ToDouble(CultureInfo.InvariantCulture)) : 0;
 
     private T? RangeMin<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Min, typeof(T), CultureInfo.InvariantCulture) : null;
     private T? RangeMax<T>() where T : struct => Layout.Range is { } r ? (T)Convert.ChangeType(r.Max, typeof(T), CultureInfo.InvariantCulture) : null;
@@ -623,7 +634,7 @@
         _mediaName = (await Files.FindAsync(id))?.FileName;
     }
 
-    private DateTime? LocalDateTime() => Value switch
+    private DateTime? LocalDateTime() => Shown switch
     {
         DateTimeOffset at => at.ToLocalTime().DateTime,
         DateTime at => at.Kind == DateTimeKind.Utc ? at.ToLocalTime() : at,
@@ -658,6 +669,7 @@
         {
             error = ex.Message;
         }
+        _rejected = error is null ? null : (Entity, value);
         await Validated.InvokeAsync(error);
     }
 }

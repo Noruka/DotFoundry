@@ -283,7 +283,8 @@ Cada página tiene su dirección legible (10/10/2026; sustituye a la antigua pil
   Tanto las tarjetas como las subpáginas se pliegan y despliegan (`Shared/FoldableCard`); el estado se recuerda por página
   durante el circuito (`CardFolds`).
 - `FieldEditor` pinta el control de Blueprint que toca a cada campo (`FieldControl` por tipo o el pedido con
-  `.Control(...)`) y valida en cada cambio; `FieldValue` pinta de solo lectura (celdas, FactBoxes, cabeceras de FastTab).
+  `.Control(...)`) y valida en cada cambio; un valor rechazado se queda en el control junto a su error mientras la fila conserva el
+  anterior, y el error desaparece en cuanto se escribe un valor aceptado, también el anterior; `FieldValue` pinta de solo lectura (celdas, FactBoxes, cabeceras de FastTab).
   Un campo con ayuda emergente (el `.ToolTip(…)` de la página o el `[ToolTip]` de la tabla) tiene el caption subrayado
   con puntos y envuelto en `BbTooltip` (`data-tooltip` con la clave del campo); en una lista hace lo mismo la cabecera de
   la columna, y una columna sin ayuda emergente enseña ahí su `.Help(…)`. `[Page(AboutText = …)]` añade un botón de icono
@@ -368,7 +369,9 @@ parte: se desplaza en horizontal, así las etiquetas quedan en una línea y la p
 - Recargar y el panel de FactBoxes son `Shared/RefreshButton` y `Shared/FactBoxToggle` en todas las páginas que los tienen.
 - `Shared/PageActions` pinta las acciones de página: las promocionadas como `BbButton`, el resto en un
   `BbDropdownMenu` por área con submenús por grupo; gestiona confirmación, notificaciones y errores. La ficha guarda antes
-  de ejecutar y se vuelve a leer después; la lista se recarga.
+  de ejecutar y se vuelve a leer después; la lista se recarga. Tras una acción, igual que con el botón de recargar, se
+  recargan también las subpáginas, las del contenido y las del panel de FactBoxes (`Services/PageRefresh.RequestAsync`);
+  una acción de una subpágina solo recarga esa subpágina.
 - Cuando una acción falla con varios errores, o con uno que ofrece acciones, `PageActions` abre además `Shared/ErrorsSheet`:
   un `Shared/SidePanel` con un `BbItem` por error (la tabla y la clave del registro y el título del campo, la
   explicación y los botones en un `BbButtonGroup`). "Show record" abre la ficha del registro, una acción "abrir página"

@@ -37,6 +37,9 @@ public partial class ListView
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>The list with the subpages that follow its row; a subpage only reloads itself.</summary>
+    private Task ReloadPageAsync() => Embedded ? RefreshAsync() : Refresh.RequestAsync();
+
     private async Task RefreshAsync()
     {
         // Reloading means leaving the current rows: they are written first; inserted lines return to their place.

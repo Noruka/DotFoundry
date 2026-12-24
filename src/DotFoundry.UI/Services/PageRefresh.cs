@@ -1,8 +1,9 @@
 namespace DotFoundry.UI.Services;
 
 /// <summary>
-/// Lets the shell work with the open page around something it runs outside it (a notice's button): first the page writes
-/// its pending changes, so the code sees them; afterwards it reloads its data, as with its refresh button.
+/// Reloads the open page with its subpages (its refresh button, an action of the card), and lets the shell work with the
+/// page around something it runs outside it (a notice's button): first the page writes its pending changes, so the code
+/// sees them; afterwards it reloads its data.
 /// </summary>
 public sealed class PageRefresh
 {
@@ -21,10 +22,15 @@ public sealed class PageRefresh
         return true;
     }
 
+    /// <summary>Reloads the page's data: the card first, then its subpages, in the order they were created.</summary>
     public async Task RequestAsync()
     {
         if (Requested is not { } requested) return;
         foreach (var listener in requested.GetInvocationList().Cast<Func<Task>>())
-            await listener();
+        {
+            // Reloading the card may have removed a subpage.
+            if (Requested?.GetInvocationList().Contains(listener) == true)
+                await listener();
+        }
     }
 }

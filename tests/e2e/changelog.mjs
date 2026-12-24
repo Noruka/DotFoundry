@@ -4,6 +4,7 @@
 // the retention. Restores the city (its entries remain: the log is never deleted). Fails on console or network errors.
 import { chromium } from 'playwright';
 import { psql } from './db.mjs';
+import { openRow } from './rows.mjs';
 import { signIn } from './signin.mjs';
 const base = 'https://localhost:7501';
 const out = process.env.OUT ?? 'out';
@@ -60,7 +61,7 @@ await step('Show all changes opens the entries of the account', async () => {
 });
 
 await step('an entry is read-only and opens its record', async () => {
-  await page.getByText(city).first().click();
+  await openRow(page.locator('tbody tr').filter({ hasText: city }).first());
   await card().locator('#field-NewValue').waitFor();
   await page.getByText('Change log entries cannot be changed.').waitFor();
   expect(!(await card().locator('#field-NewValue').isEditable().catch(() => false)), 'the entry can be edited');

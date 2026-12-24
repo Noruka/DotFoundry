@@ -91,7 +91,7 @@ else
             </ChildContent>
             <Trailing>
                 @* Right side: reload, personalize and the panes. *@
-                <RefreshButton OnClick="ReloadAsync" Disabled="@(_busy || IsNew)" Label="@T("Reload")" />
+                <RefreshButton OnClick="Refresh.RequestAsync" Disabled="@(_busy || IsNew)" Label="@T("Reload")" />
                 @if (Page.Personalizable)
                 {
                     <BbTooltip>
@@ -633,7 +633,7 @@ else
     }
 
     /// <summary>
-    /// Reload from the bar: pending changes are written first (if that fails, no reload and nothing is lost).
+    /// Reads the row again: pending changes are written first (if that fails, no reload and nothing is lost).
     /// </summary>
     private async Task ReloadAsync()
     {
@@ -641,7 +641,12 @@ else
             await LoadAsync();
     }
 
-    private Task OnRefreshRequested() => IsNew ? Task.CompletedTask : InvokeAsync(ReloadAsync);
+    private Task OnRefreshRequested() => IsNew ? Task.CompletedTask : InvokeAsync(async () =>
+    {
+        await ReloadAsync();
+        // The subpages reload next: they need the links of the row just read, and are gone if it no longer exists.
+        StateHasChanged();
+    });
 
     private async Task<bool> OnSaveRequested()
     {
@@ -804,8 +809,8 @@ else
         await Task.WhenAny(rendered.Task, Task.Delay(2000));
     }
 
-    /// <summary>After an action, the row is read again: the action may have changed it.</summary>
-    private Task OnActionExecuted(ActionOutcome outcome) => IsNew ? Task.CompletedTask : LoadAsync();
+    /// <summary>After an action, the row and its subpages are read again: the action may have changed them.</summary>
+    private Task OnActionExecuted(ActionOutcome outcome) => IsNew ? Task.CompletedTask : Refresh.RequestAsync();
 
     private async Task DeleteAsync()
     {

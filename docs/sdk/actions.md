@@ -45,7 +45,8 @@ A real report (dataset, request page, PDF and Excel) is a `[Report]` and is plac
 - **Transaction.** Each run opens its own `UnitOfWorkScope`: the row and the selection arrive tracked, the changes
   made to them (and whatever is added or deleted with `context.Data`) are saved and committed when the method ends; if it throws,
   everything is rolled back and the message of a `PlatformException` is shown on the page. The card saves its pending
-  changes before running an action, and is read again afterwards; the list is reloaded.
+  changes before running an action, and is read again afterwards with its subpages, so lines
+  the action added show at once; the list is reloaded.
 - **Confirmation and notices.** `Confirm` asks for confirmation before running (`{count}` is the number of rows) and
   `Destructive` renders it in red. `context.Message("...")` shows a notification at the end; `context.Open<TPage>()`
   (or `Open<TPage>(row)`) navigates to another page (its address); back returns.

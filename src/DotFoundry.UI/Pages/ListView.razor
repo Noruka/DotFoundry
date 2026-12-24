@@ -252,7 +252,7 @@ else
                     <BbTooltipContent>@T("Personalize")</BbTooltipContent>
                 </BbTooltip>
             }
-            <RefreshButton OnClick="RefreshAsync" Disabled="_busy" />
+            <RefreshButton OnClick="ReloadPageAsync" Disabled="_busy" />
             @if (HasStart)
             {
                 @* Toggle the page's left pane (page.Start(...)). *@

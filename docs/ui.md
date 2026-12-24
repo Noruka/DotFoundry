@@ -277,7 +277,8 @@ Every page has its own readable address (2026-10-10; replaces the old `BbSheet` 
   Both cards and parts collapse and expand (`Shared/FoldableCard`); the state is remembered per page
   during the circuit (`CardFolds`).
 - `FieldEditor` renders the Blueprint control that fits each field (`FieldControl` by type or the one requested with
-  `.Control(...)`) and validates on every change; `FieldValue` renders read-only (cells, FactBoxes, FastTab headers).
+  `.Control(...)`) and validates on every change; a rejected value stays in the control next to its error while the row keeps the previous
+  one, and the error goes away as soon as an accepted value is entered, also the previous one; `FieldValue` renders read-only (cells, FactBoxes, FastTab headers).
   A field with a tooltip (the page's `.ToolTip(…)` or the table's `[ToolTip]`) has its caption underlined with dots and
   wrapped in `BbTooltip` (`data-tooltip` with the field key); in a list the column header does the same, and a column
   without a tooltip shows its `.Help(…)` there. `[Page(AboutText = …)]` adds an *info* icon button next to the title
@@ -361,7 +362,9 @@ scrolls sideways, so labels stay on one line and the page never overflows.
 - Reload and the FactBox pane are `Shared/RefreshButton` and `Shared/FactBoxToggle` on every page that has them.
 - `Shared/PageActions` renders the page actions: the promoted ones as `BbButton`, the rest in a
   `BbDropdownMenu` per area with submenus per group; it handles confirmation, notifications and errors. The card saves before
-  running and is read again afterwards; the list is reloaded.
+  running and is read again afterwards; the list is reloaded. After an action, as with the reload button, the subpages are
+  reloaded too, in the content and in the FactBox pane (`Services/PageRefresh.RequestAsync`); an action of a subpage only
+  reloads that subpage.
 - When an action fails with several errors, or with one that offers actions, `PageActions` also opens `Shared/ErrorsSheet`:
   a `Shared/SidePanel` with a `BbItem` per error (the record's table and key and the field's caption, the
   explanation and the buttons in a `BbButtonGroup`). "Show record" opens the record's card, an "open page" action

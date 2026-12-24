@@ -168,7 +168,8 @@ console error or 4xx/5xx response.
   nothing; the headers carry `frame-ancestors` and `no-referrer`; another origin (8098) cannot embed it (leaves its M2M
   client and role).
 - `fieldrules.mjs`: on the customer card, name and email carry the `maxlength` from their `[MaxLength]`; a 101-character
-  name that reaches the server is rejected with the rule's message under the field, which disappears when corrected;
+  name that reaches the server is rejected with the rule's message under the field, which disappears when corrected,
+  also by going back to the saved name;
   the credit limit is saved rounded to two decimals (creates and deletes its own customer; screenshots in light and
   dark).
 - `lifecycle.mjs`: metadata and page inspection. *Table Information* lists the environment's tables, *Page
@@ -302,7 +303,7 @@ console error or 4xx/5xx response.
 - `lookups.mjs` (with Projects 1.2): field help, lookups and modal cards. The project card's info button next to the
   title shows its about text and the *Project Manager* caption shows the field tooltip; the project list shows the
   *Budget (h)* tooltip on its column header; "Copy tasks from…" opens the project list in a dialog without the current
-  project and picking *Website relaunch* copies its tasks; "Project details" on a task card opens its project on a card
+  project and picking *Website relaunch* copies its tasks, which the *Tasks* part shows without a reload; "Project details" on a task card opens its project on a card
   in a dialog, where Cancel discards a change and OK saves it (creates project LKW-DST and deletes it).
 - `notifications.mjs` (with Projects and Helpdesk): page notices and the inbox. On a task card, an estimate that takes
   the project over its budget shows a notice that updates as the estimate changes; "Raise the budget" writes the typed

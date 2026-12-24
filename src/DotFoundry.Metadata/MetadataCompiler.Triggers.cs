@@ -1,6 +1,5 @@
 using System.Reflection;
 using DotFoundry.Pages;
-using DotFoundry.Tables;
 
 namespace DotFoundry.Metadata;
 

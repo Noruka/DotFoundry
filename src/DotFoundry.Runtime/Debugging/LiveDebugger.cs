@@ -23,11 +23,11 @@ namespace DotFoundry.Runtime.Debugging;
 /// </remarks>
 public sealed class LiveDebugger
 {
-    private static readonly object Limits = new();
+    private static readonly Lock Limits = new();
     private static readonly Dictionary<EnvironmentRuntime, int> StoppedPerEnvironment = [];
     private static int _stoppedInInstance;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly ActiveDebugSession _session;
     private readonly DebuggingOptions _options;
     private readonly ILogger _logger;

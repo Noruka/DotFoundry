@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using DotFoundry.Extensions;
-using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Telemetry;

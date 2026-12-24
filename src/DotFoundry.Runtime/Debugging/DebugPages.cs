@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
-using DotFoundry.Extensions;
 using DotFoundry.Pages;
 using DotFoundry.Security;
 using DotFoundry.Tables;

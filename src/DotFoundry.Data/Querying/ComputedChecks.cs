@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using DotFoundry.Metadata;
@@ -35,7 +34,7 @@ public static class ComputedChecks
                     // Ordering forces translation (a final projection would be silently evaluated on the client).
                     var value = FlowFields.Build(field, row, context.Query);
                     var source = context.Query(table);
-                    var query = source.Provider.CreateQuery(Expression.Call(OrderBy.MakeGenericMethod(table.ClrType, value.Type),
+                    var query = source.Provider.CreateQuery(Expression.Call(LinqMethods.OrderBy.MakeGenericMethod(table.ClrType, value.Type),
                         source.Expression, Expression.Quote(Expression.Lambda(value, row))));
                     query.ToQueryString();
                 }
@@ -49,6 +48,4 @@ public static class ComputedChecks
     }
 
     private static string FirstLine(string message) => message.Split('\n')[0].Trim();
-
-    private static readonly MethodInfo OrderBy = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.OrderBy) && m.GetParameters().Length == 2);
 }

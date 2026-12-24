@@ -84,8 +84,8 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         {
             await using (var admin = await OpenAdminAsync(cancellationToken))
             {
-                if (!await DatabaseExistsAsync(admin, environment.DatabaseName, cancellationToken))
-                    await ExecuteAsync(admin, $"create database {Quote(environment.DatabaseName)}", cancellationToken);
+                if (!await DatabaseServer.ExistsAsync(admin, environment.DatabaseName, cancellationToken))
+                    await DatabaseServer.ExecuteAsync(admin, $"create database {SqlIdentifiers.Quote(environment.DatabaseName)}", cancellationToken);
             }
             // A container environment is prepared here too (schema and first company) and then left to its container,
             // which starts with the first request.
@@ -121,15 +121,15 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 NpgsqlConnection.ClearPool(new NpgsqlConnection(sourceRuntime.ConnectionString));
             await using (var admin = await OpenAdminAsync(cancellationToken))
             {
-                if (!await DatabaseExistsAsync(admin, target.DatabaseName, cancellationToken))
-                    await CreateFromTemplateAsync(admin, source.DatabaseName, target.DatabaseName, cancellationToken);
+                if (!await DatabaseServer.ExistsAsync(admin, target.DatabaseName, cancellationToken))
+                    await DatabaseServer.CopyAsync(admin, source.DatabaseName, target.DatabaseName, cancellationToken);
             }
             // The source's own job storage (an environment in a container keeps it in its database) does not travel: the
             // copy starts without queued work.
             await using (var copy = new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)))
             {
                 await copy.OpenAsync(cancellationToken);
-                await ExecuteAsync(copy, "drop schema if exists hangfire cascade", cancellationToken);
+                await DatabaseServer.ExecuteAsync(copy, "drop schema if exists hangfire cascade", cancellationToken);
             }
             NpgsqlConnection.ClearPool(new NpgsqlConnection(registry.ConnectionStringFor(target.DatabaseName, maxPoolSize: 1)));
             // Files travel with the data: those in the database store were copied with it; for every other store the files
@@ -142,7 +142,7 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
                 await using var count = new NpgsqlCommand("select count(*) from dotfoundry.stored_file", copy);
                 try
                 {
-                    files = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken));
+                    files = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
                 }
                 catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.InvalidSchemaName)
                 {
@@ -283,56 +283,7 @@ public sealed partial class EnvironmentProvisioner(EnvironmentRegistry registry,
         }, cancellationToken);
     }
 
-    private async Task<NpgsqlConnection> OpenAdminAsync(CancellationToken cancellationToken)
-    {
-        var connection = new NpgsqlConnection(registry.ControlConnectionString);
-        await connection.OpenAsync(cancellationToken);
-        return connection;
-    }
-
-    private static async Task<bool> DatabaseExistsAsync(NpgsqlConnection admin, string database, CancellationToken cancellationToken)
-    {
-        await using var cmd = new NpgsqlCommand("select 1 from pg_database where datname = @name", admin);
-        cmd.Parameters.AddWithValue("name", database);
-        return await cmd.ExecuteScalarAsync(cancellationToken) is not null;
-    }
-
-    /// <summary>
-    /// <c>create database … template …</c> needs the source without connections; an environment in a container reconnects
-    /// on its own, so the copy closes them and tries again a few times.
-    /// </summary>
-    private static async Task CreateFromTemplateAsync(NpgsqlConnection admin, string source, string target, CancellationToken cancellationToken)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            await TerminateConnectionsAsync(admin, source, cancellationToken);
-            try
-            {
-                await ExecuteAsync(admin, $"create database {Quote(target)} template {Quote(source)}", cancellationToken);
-                return;
-            }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ObjectInUse && attempt < 5)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
-            }
-        }
-    }
-
-    private static async Task TerminateConnectionsAsync(NpgsqlConnection admin, string database, CancellationToken cancellationToken)
-    {
-        await using var cmd = new NpgsqlCommand("select pg_terminate_backend(pid) from pg_stat_activity where datname = @name and pid <> pg_backend_pid() and usesysid is not null and pg_has_role(usesysid, 'member')", admin);
-        cmd.Parameters.AddWithValue("name", database);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    private static async Task ExecuteAsync(NpgsqlConnection admin, string sql, CancellationToken cancellationToken)
-    {
-        await using var cmd = new NpgsqlCommand(sql, admin);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    /// <summary>Quoted identifier for <c>create database</c>, which does not accept parameters.</summary>
-    private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
+    private Task<NpgsqlConnection> OpenAdminAsync(CancellationToken cancellationToken) => DatabaseServer.OpenAsync(registry.ControlConnectionString, cancellationToken);
 }
 
 /// <summary>Provisioning Hangfire jobs, on their own queue so they do not wait behind package validations.</summary>

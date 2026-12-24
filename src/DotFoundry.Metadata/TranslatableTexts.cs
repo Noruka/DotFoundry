@@ -2,7 +2,6 @@ using System.Collections;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
-using DotFoundry.Extensions;
 using DotFoundry.Tables;
 
 namespace DotFoundry.Metadata;

@@ -31,8 +31,7 @@ public static class TableAggregates
     {
         var parameter = Expression.Parameter(table.ClrType, "e");
         var selector = Expression.Lambda(AsDecimal(Expression.Property(parameter, field.Property)), parameter);
-        var select = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2)
-            .MakeGenericMethod(table.ClrType, typeof(decimal));
+        var select = LinqMethods.Select.MakeGenericMethod(table.ClrType, typeof(decimal));
         var values = (IQueryable<decimal>)source.Provider.CreateQuery(Expression.Call(select, source.Expression, Expression.Quote(selector)));
         return await values.SumAsync(cancellationToken);
     }
@@ -44,14 +43,13 @@ public static class TableAggregates
         var keyType = groupBy.ClrType;
         var parameter = Expression.Parameter(entity, "e");
         var keySelector = Expression.Lambda(Expression.Property(parameter, groupBy.Property), parameter);
-        var groupByMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.GroupBy) && m.GetParameters().Length == 2 && m.GetGenericArguments().Length == 2)
-            .MakeGenericMethod(entity, keyType);
+        var groupByMethod = LinqMethods.GroupBy.MakeGenericMethod(entity, keyType);
         var groups = source.Provider.CreateQuery(Expression.Call(groupByMethod, source.Expression, Expression.Quote(keySelector)));
 
         var groupingType = typeof(IGrouping<,>).MakeGenericType(keyType, entity);
         var group = Expression.Parameter(groupingType, "g");
         var key = Expression.Convert(Expression.Property(group, nameof(IGrouping<object, object>.Key)), typeof(object));
-        var count = Expression.Call(typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Count) && m.GetParameters().Length == 1).MakeGenericMethod(entity), group);
+        var count = Expression.Call(LinqMethods.GroupCount.MakeGenericMethod(entity), group);
         Expression sum;
         if (value is null)
         {
@@ -61,15 +59,12 @@ public static class TableAggregates
         {
             var row = Expression.Parameter(entity, "r");
             var valueSelector = Expression.Lambda(AsDecimal(Expression.Property(row, value.Property)), row);
-            var sumMethod = typeof(Enumerable).GetMethods()
-                .Single(m => m.Name == nameof(Enumerable.Sum) && m.GetParameters().Length == 2 && m.ReturnType == typeof(decimal) && m.GetParameters()[1].ParameterType.GetGenericArguments()[1] == typeof(decimal))
-                .MakeGenericMethod(entity);
+            var sumMethod = LinqMethods.GroupTotal(nameof(Enumerable.Sum), typeof(decimal)).MakeGenericMethod(entity);
             sum = Expression.Call(sumMethod, group, valueSelector);
         }
         var constructor = typeof(GroupResult).GetConstructor([typeof(object), typeof(int), typeof(decimal)])!;
         var projection = Expression.Lambda(Expression.New(constructor, key, count, sum), group);
-        var select = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2)
-            .MakeGenericMethod(groupingType, typeof(GroupResult));
+        var select = LinqMethods.Select.MakeGenericMethod(groupingType, typeof(GroupResult));
         var results = (IQueryable<GroupResult>)groups.Provider.CreateQuery(Expression.Call(select, groups.Expression, Expression.Quote(projection)));
         return await results.ToListAsync(cancellationToken);
     }
@@ -86,8 +81,7 @@ public static class TableAggregates
         var value = TableQuery.ValueOf(table, field, parameter, sources, scope);
         var nullable = value.Type == typeof(decimal?) ? value : Expression.Convert(value, typeof(decimal?));
         var selector = Expression.Lambda(nullable, parameter);
-        var select = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2)
-            .MakeGenericMethod(table.ClrType, typeof(decimal?));
+        var select = LinqMethods.Select.MakeGenericMethod(table.ClrType, typeof(decimal?));
         var values = (IQueryable<decimal?>)source.Provider.CreateQuery(Expression.Call(select, source.Expression, Expression.Quote(selector)));
         if (source.Provider is not IAsyncQueryProvider)
         {
@@ -163,22 +157,19 @@ public static class TableAggregates
         var keyBody = Expression.MemberInit(Expression.New(keyType),
             Expression.Bind(keyType.GetProperty("First")!, firstValue),
             Expression.Bind(keyType.GetProperty("Second")!, secondValue));
-        var groupByMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.GroupBy) && m.GetParameters().Length == 2 && m.GetGenericArguments().Length == 2)
-            .MakeGenericMethod(entity, keyType);
+        var groupByMethod = LinqMethods.GroupBy.MakeGenericMethod(entity, keyType);
         var groups = source.Provider.CreateQuery(Expression.Call(groupByMethod, source.Expression, Expression.Quote(Expression.Lambda(keyBody, parameter))));
 
         var groupingType = typeof(IGrouping<,>).MakeGenericType(keyType, entity);
         var group = Expression.Parameter(groupingType, "g");
         var key = Expression.Property(group, nameof(IGrouping<object, object>.Key));
-        var count = Expression.Call(typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Count) && m.GetParameters().Length == 1).MakeGenericMethod(entity), group);
+        var count = Expression.Call(LinqMethods.GroupCount.MakeGenericMethod(entity), group);
         Expression sum = Expression.Constant(0m);
         if (value is not null)
         {
             var row = Expression.Parameter(entity, "r");
             var valueSelector = Expression.Lambda(AsDecimal(TableQuery.ValueOf(table, value, row, sources)), row);
-            var sumMethod = typeof(Enumerable).GetMethods()
-                .Single(m => m.Name == nameof(Enumerable.Sum) && m.GetParameters().Length == 2 && m.ReturnType == typeof(decimal) && m.GetParameters()[1].ParameterType.GetGenericArguments()[1] == typeof(decimal))
-                .MakeGenericMethod(entity);
+            var sumMethod = LinqMethods.GroupTotal(nameof(Enumerable.Sum), typeof(decimal)).MakeGenericMethod(entity);
             sum = Expression.Call(sumMethod, group, valueSelector);
         }
         var constructor = typeof(TwoWayResult).GetConstructor([typeof(object), typeof(object), typeof(int), typeof(decimal)])!;
@@ -186,8 +177,7 @@ public static class TableAggregates
             Expression.Convert(Expression.Property(key, "First"), typeof(object)),
             second is null ? Expression.Constant(null, typeof(object)) : Expression.Convert(Expression.Property(key, "Second"), typeof(object)),
             count, sum), group);
-        var select = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2)
-            .MakeGenericMethod(groupingType, typeof(TwoWayResult));
+        var select = LinqMethods.Select.MakeGenericMethod(groupingType, typeof(TwoWayResult));
         var results = (IQueryable<TwoWayResult>)groups.Provider.CreateQuery(Expression.Call(select, groups.Expression, Expression.Quote(projection)));
         return source.Provider is IAsyncQueryProvider ? await results.ToListAsync(cancellationToken) : [.. results];
     }
@@ -211,8 +201,7 @@ public static class TableAggregates
 
     private static IQueryable Where(IQueryable source, TableMetadata table, LambdaExpression predicate)
     {
-        var where = typeof(Queryable).GetMethods().First(m => m.Name == nameof(Queryable.Where) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2)
-            .MakeGenericMethod(table.ClrType);
+        var where = LinqMethods.Where.MakeGenericMethod(table.ClrType);
         return source.Provider.CreateQuery(Expression.Call(where, source.Expression, Expression.Quote(predicate)));
     }
 

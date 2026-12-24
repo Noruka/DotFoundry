@@ -301,7 +301,7 @@
         }
         catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            _error = UserErrors.SaveMessage(ex);
         }
         finally
         {

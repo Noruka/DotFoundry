@@ -341,6 +341,7 @@ parte: se desplaza en horizontal, así las etiquetas quedan en una línea y la p
 - A la derecha (`Trailing`), solo iconos con tooltip: detalle, editar lista, Excel, personalizar, recargar y los paneles
   (izquierdo y FactBoxes). Lo que es de la lista y no de los registros va aquí para que la barra quepa en una fila a
   1280 px también con filas seleccionadas (03/12/2026; el recorrido `actionbar.mjs` lo comprueba a esa anchura).
+- Recargar y el panel de FactBoxes son `Shared/RefreshButton` y `Shared/FactBoxToggle` en todas las páginas que los tienen.
 - `Shared/PageActions` pinta las acciones de página: las promocionadas como `BbButton`, el resto en un
   `BbDropdownMenu` por área con submenús por grupo; gestiona confirmación, notificaciones y errores. La ficha guarda antes
   de ejecutar y se vuelve a leer después; la lista se recarga.
@@ -440,7 +441,9 @@ Blueprint»: `App.razor` carga `_content/Z.Blazor.Diagrams/style.min.css` (la es
 ## Calendario, kanban y Gantt
 
 Tres vistas de Blueprint sin librerías ajenas (15/10/2026), con la misma cabecera, barra de acciones (New, Open, acciones
-de página, recargar, FactBoxes) y alerta de error que el diagrama, sobre `DotFoundry.Runtime/Planning/PlanningService`:
+de página, recargar, FactBoxes) y alerta de error que el diagrama, sobre `DotFoundry.Runtime/Planning/PlanningService`.
+Lo que comparten las tres (fila actual, ficha, FactBoxes, leer y guardar con el error en la página) está en su clase base,
+`Pages/Planning/PlanningViewBase`:
 
 - `Pages/CalendarView`: `BbScheduler` (día, semana, semana laboral, mes; recursos como carriles con su filtro). Cada cita
   es un `Pages/Planning/PlanningEvent` (el `SchedulerEvent` con su fila y su estilo). `OnEventChange` guarda mover,

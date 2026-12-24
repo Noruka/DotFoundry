@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using DotFoundry.Data;
-using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Tables;
 

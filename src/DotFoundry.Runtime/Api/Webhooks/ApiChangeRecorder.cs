@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using DotFoundry.Data;
-using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Api.Webhooks;
 

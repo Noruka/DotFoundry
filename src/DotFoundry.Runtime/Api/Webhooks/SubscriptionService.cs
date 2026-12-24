@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Data;
-using DotFoundry.Metadata;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Security;
 using DotFoundry.Security;

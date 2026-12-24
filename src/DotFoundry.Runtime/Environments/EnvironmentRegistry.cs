@@ -20,13 +20,8 @@ namespace DotFoundry.Runtime.Environments;
 /// (<see cref="EnvironmentDatabaseRoles"/>). Active ones are loaded at startup; the provisioner adds or removes the ones it
 /// creates or deletes.
 /// </summary>
-public sealed class EnvironmentRegistry : IDisposable
+public sealed class EnvironmentRegistry
 {
-    private IDisposable? _secrets;
-
-    /// <summary>Unhooks the <c>[Secret]</c> field encryption (the container disposes this when the host shuts down).</summary>
-    public void Dispose() => _secrets?.Dispose();
-
     private readonly PlatformOptions _options;
     private readonly IServiceScopeFactory _scopes;
     private readonly ILoggerFactory _loggers;
@@ -34,6 +29,7 @@ public sealed class EnvironmentRegistry : IDisposable
     private readonly ConcurrentDictionary<string, EnvironmentRuntime> _environments = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<Assembly> _environmentAssemblies;
     private readonly IDataProtector? _passwords;
+    private readonly SecretValues? _secrets;
 
     public EnvironmentRegistry(PlatformOptions options, string controlConnectionString, IServiceScopeFactory scopes, ILoggerFactory loggers)
     {
@@ -44,16 +40,16 @@ public sealed class EnvironmentRegistry : IDisposable
         ControlConnectionString = controlConnectionString;
         // [Secret] fields are encrypted with the instance's Data Protection keys.
         using (var scope = scopes.CreateScope())
-            if (scope.ServiceProvider.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>() is { } protection)
+            if (scope.ServiceProvider.GetService<IDataProtectionProvider>() is { } protection)
             {
                 var protector = protection.CreateProtector("DotFoundry.Secrets.v1");
-                _secrets = DotFoundry.Data.SecretValues.Use(text => Microsoft.AspNetCore.DataProtection.DataProtectionCommonExtensions.Protect(protector, text), text => Microsoft.AspNetCore.DataProtection.DataProtectionCommonExtensions.Unprotect(protector, text));
+                _secrets = new SecretValues(protector.Protect, protector.Unprotect);
                 _passwords = protection.CreateProtector("DotFoundry.EnvironmentRoles.v1");
             }
         Roles = new EnvironmentDatabaseRoles(controlConnectionString);
         _environmentAssemblies = [typeof(ExtensionCatalog).Assembly, .. options.SystemExtensions, .. options.Extensions];
         ControlPlane = new EnvironmentRuntime(options.ControlEnvironmentName, EnvironmentType.Production, string.Empty, controlConnectionString, isControlPlane: true,
-            [typeof(ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly, .. options.SystemExtensions], scopes, loggers);
+            [typeof(ExtensionCatalog).Assembly, typeof(ControlPlaneExtension).Assembly, .. options.SystemExtensions], scopes, loggers, _secrets);
     }
 
     /// <summary>Control plane connection string; also the administrator connection used to create and drop databases.</summary>
@@ -227,7 +223,7 @@ public sealed class EnvironmentRegistry : IDisposable
     {
         var connectionString = _environments.ContainsKey(environment.Name) ? null : await ConnectionStringForAsync(environment, cancellationToken);
         var runtime = _environments.GetOrAdd(environment.Name, name => new EnvironmentRuntime(name, environment.Type, environment.CustomerCode,
-            connectionString ?? ConnectionStringFor(environment.DatabaseName, maxPoolSize: TierPoolSize(environment.TierCode)), isControlPlane: false, _environmentAssemblies, _scopes, _loggers));
+            connectionString ?? ConnectionStringFor(environment.DatabaseName, maxPoolSize: TierPoolSize(environment.TierCode)), isControlPlane: false, _environmentAssemblies, _scopes, _loggers, _secrets));
         _remote.TryRemove(environment.Name, out _);
         runtime.TimeZone = environment.TimeZone;
         try

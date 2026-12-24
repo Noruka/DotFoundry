@@ -5,7 +5,6 @@ using System.Xml;
 using Microsoft.OData.Edm;
 using Microsoft.OData.Edm.Csdl;
 using DotFoundry.Metadata;
-using DotFoundry.Pages;
 
 namespace DotFoundry.Runtime.Api;
 

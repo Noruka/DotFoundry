@@ -88,24 +88,10 @@
             {
                 <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="pencil" Size="12" /> @T("Links editable")</BbBadge>
             }
-            <BbTooltip>
-                <BbTooltipTrigger AsChild="true">
-                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="LoadAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-action="refresh">
-                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
-                    </BbButton>
-                </BbTooltipTrigger>
-                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
-            </BbTooltip>
+            <RefreshButton OnClick="LoadAsync" Disabled="_busy" />
             @if (HasFactBoxes)
             {
-                <BbTooltip>
-                    <BbTooltipTrigger AsChild="true">
-                        <BbButton Variant="@(_factBoxOpen ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconSmall" OnClick="ToggleFactBox" aria-pressed="@(_factBoxOpen ? "true" : "false")" AriaLabel="@T("FactBoxes")" data-toggle="factbox">
-                            <LucideIcon aria-hidden="true" Name="@(_factBoxOpen ? "panel-right-close" : "panel-right-open")" Size="16" />
-                        </BbButton>
-                    </BbTooltipTrigger>
-                    <BbTooltipContent>@(_factBoxOpen ? T("Hide FactBoxes") : T("Show FactBoxes"))</BbTooltipContent>
-                </BbTooltip>
+                <FactBoxToggle Open="_factBoxOpen" OnToggle="ToggleFactBox" />
             }
         </Trailing>
     </ActionBar>
@@ -476,7 +462,7 @@
         catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             _diagram.Links.Remove(link);
-            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            _error = UserErrors.SaveMessage(ex);
         }
         StateHasChanged();
     }
@@ -496,7 +482,7 @@
         }
         catch (Exception ex) when (ex is PlatformException or Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            _error = ex is Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: { } inner } ? inner.Message : ex.Message;
+            _error = UserErrors.SaveMessage(ex);
             await InvokeAsync(StateHasChanged);
             return false;
         }

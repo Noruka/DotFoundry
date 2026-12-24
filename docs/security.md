@@ -22,7 +22,7 @@ Since 2026-10-15 the security screens are pages declared like those of an extens
 (`src/DotFoundry.Security/Platform`): the assembly carries `[assembly: Extension("dotfoundry.security")]`, `AddDotFoundrySecurity` adds
 it to `PlatformOptions.SystemExtensions` and the platform loads it in every environment. Its tables are virtual
 ([Virtual and metadata tables](sdk/virtual-tables.md#virtual-tables-and-sources)) over Identity and OpenIddict, with sources in
-`SecuritySources.cs` that give access to platform staff and to the owners of the environment's organization
+the `…Sources.cs` files next to them that give access to platform staff and to the owners of the environment's organization
 (`SecurityHere`; except "My settings", which belongs to each user). The pages for members, platform users and API clients
 are in the [Admin center](admin-center.md) (2026-11-26):
 

@@ -55,7 +55,7 @@ public sealed class FilterSyntaxException(string message) : Exception(message);
 /// <c>CM+1D</c>. In text, <c>%me</c> is the code of the querying user (<see cref="ForUser"/>), for
 /// <c>[UserCode]</c> fields. A filter with relative dates or <c>%me</c> is resolved again on every query.
 /// </summary>
-public static class FilterExpression
+public static partial class FilterExpression
 {
     private static readonly AsyncLocal<string?> CurrentUserCode = new();
 
@@ -125,7 +125,7 @@ public static class FilterExpression
         var rest = formula.Replace(" ", string.Empty);
         if (rest.Length == 0)
             return day;
-        var matches = FormulaTerm.Matches(rest);
+        var matches = FormulaTerm().Matches(rest);
         if (matches.Sum(m => m.Length) != rest.Length)
             throw new FilterSyntaxException(Translations.T("'{0}' is not a date formula (use 1D, -1W, 1M, CM, -CY…).", formula));
         foreach (Match term in matches)
@@ -168,8 +168,11 @@ public static class FilterExpression
         _ => new DateOnly(day.Year, 12, 31),
     };
 
-    private static readonly Regex FormulaTerm = new(@"(?<sign>[+-]?)(?<amount>\d+|[cC])(?<unit>[dDwWmMqQyY])", RegexOptions.CultureInvariant);
-    private static readonly Regex DateToken = new(@"^(?<base>today|workdate|t|w)?(?<formula>([+-]?(\d+|c)[dwmqy])*)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"(?<sign>[+-]?)(?<amount>\d+|[cC])(?<unit>[dDwWmMqQyY])", RegexOptions.CultureInvariant)]
+    private static partial Regex FormulaTerm();
+
+    [GeneratedRegex(@"^(?<base>today|workdate|t|w)?(?<formula>([+-]?(\d+|c)[dwmqy])*)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex DateToken();
 
     private sealed class Parser(string text, Type type, EnumMetadata? values, DateOnly today)
     {
@@ -419,7 +422,7 @@ public static class FilterExpression
 
         private object Date(string text)
         {
-            var token = DateToken.Match(text.Replace(" ", string.Empty));
+            var token = DateToken().Match(text.Replace(" ", string.Empty));
             if (token.Success && (token.Groups["base"].Success || token.Groups["formula"].Length > 0))
             {
                 Relative = true;

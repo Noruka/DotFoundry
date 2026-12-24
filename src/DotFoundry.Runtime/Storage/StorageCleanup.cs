@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DotFoundry.Data;
-using DotFoundry.Metadata;
 using DotFoundry.Runtime.Environments;
 
 namespace DotFoundry.Runtime.Storage;
@@ -62,7 +61,7 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, FileStores stor
             var model = context.Metadata;
             if (model.FindTable(typeof(StoredFile)) is not { } files)
                 return new(0, 0, 0);
-            var filesTable = Quote(files.Schema, files.Name);
+            var filesTable = SqlIdentifiers.Quote(files.Schema, files.Name);
             var tables = model.Tables.Where(t => !t.IsExtension && t.IsStored && t.ClrType != typeof(StoredFile)).ToList();
 
             // Attachments whose record no longer exists.
@@ -71,7 +70,7 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, FileStores stor
             foreach (var table in tables.Where(t => withAttachments.Contains(t.QualifiedName)))
             {
                 // Identifiers come from metadata and are quoted; values go as parameters.
-                var sql = $"delete from {filesTable} f where f.table_name = {{0}} and f.record_id is not null and not exists (select 1 from {Quote(table.Schema, table.Name)} r where r.system_id = f.record_id)";
+                var sql = $"delete from {filesTable} f where f.table_name = {{0}} and f.record_id is not null and not exists (select 1 from {SqlIdentifiers.Quote(table.Schema, table.Name)} r where r.system_id = f.record_id)";
                 attachments += await context.Database.ExecuteSqlRawAsync(sql, [table.QualifiedName], cancellationToken);
             }
 
@@ -81,7 +80,7 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, FileStores stor
                 foreach (var field in table.MediaFields)
                 {
                     var sql = $"delete from {filesTable} f where f.table_name = {{0}} and f.field_name = {{1}} and f.record_id is null and f.system_created_at < {{2}} " +
-                        $"and not exists (select 1 from {Quote(field.Owner.Schema, field.Owner.Name)} r where r.{Quote(field.Name)} = f.id)";
+                        $"and not exists (select 1 from {SqlIdentifiers.Quote(field.Owner.Schema, field.Owner.Name)} r where r.{SqlIdentifiers.Quote(field.Name)} = f.id)";
                     media += await context.Database.ExecuteSqlRawAsync(sql, [table.QualifiedName, field.Key, cutoff], cancellationToken);
                 }
             }
@@ -121,8 +120,4 @@ public sealed class StorageCleanup(EnvironmentRegistry registry, FileStores stor
         }
         return new(attachments, media, objects);
     }
-
-    private static string Quote(string schema, string name) => $"{Quote(schema)}.{Quote(name)}";
-
-    private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 }

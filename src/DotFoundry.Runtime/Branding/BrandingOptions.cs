@@ -1,4 +1,3 @@
-using DotFoundry.Pages;
 namespace DotFoundry.Runtime.Branding;
 
 /// <summary>

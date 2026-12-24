@@ -113,7 +113,7 @@ public static partial class SymbolsCommand
     {
         try
         {
-            return await JsonSerializer.DeserializeAsync<Manifest>(await content.ReadAsStreamAsync(cancellationToken), new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken);
+            return await JsonSerializer.DeserializeAsync<Manifest>(await content.ReadAsStreamAsync(cancellationToken), JsonSerializerOptions.Web, cancellationToken);
         }
         catch (JsonException)
         {

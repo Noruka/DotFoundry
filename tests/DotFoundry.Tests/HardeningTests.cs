@@ -201,6 +201,33 @@ public class HardeningJobTests(PostgresFixture pg) : IClassFixture<PostgresFixtu
 public class HardeningSecretTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     [Fact]
+    public void Two_hosts_with_the_same_extensions_do_not_share_their_encryption()
+    {
+        var ext = DynamicAssembly.Compile("hd.hosts", """
+            namespace HdHosts;
+            [Table("hd_key"), Caption("Key")]
+            public class Key : TableEntity
+            {
+                [Key, MaxLength(10)] [Field("code")] public string Code { get; set; } = "";
+                [Secret, MaxLength(40)] [Field("value")] public string Value { get; set; } = "";
+            }
+            """, "HdHosts");
+        var models = new MetadataModelProvider(MetadataCompiler.Compile(ext));
+        // The model is built without connecting.
+        var options = new DbContextOptionsBuilder<PlatformDbContext>().UseNpgsql("Host=unused")
+            .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, FingerprintModelCacheKeyFactory>().Options;
+        object? Stored(SecretValues secrets)
+        {
+            using var context = new PlatformDbContext(options, models) { Secrets = secrets };
+            var property = context.Model.FindEntityType(ext.GetType("HdHosts.Key")!)!.FindProperty("Value")!;
+            return property.GetValueConverter()!.ConvertToProvider("x");
+        }
+
+        Assert.Equal("dfs1:first-x", Stored(new SecretValues(value => "first-" + value, value => value)));
+        Assert.Equal("dfs1:second-x", Stored(new SecretValues(value => "second-" + value, value => value)));
+    }
+
+    [Fact]
     public async Task A_secret_is_encrypted_in_its_column_and_read_back_in_clear()
     {
         pg.SkipIfUnavailable();

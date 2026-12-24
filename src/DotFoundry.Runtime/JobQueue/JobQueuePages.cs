@@ -1,9 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Jobs;
 using DotFoundry.Pages;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Extensibility;
-using DotFoundry.Extensions;
 using DotFoundry.Security;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;

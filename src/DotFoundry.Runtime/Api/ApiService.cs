@@ -379,7 +379,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
         var options = ApiQuery.Parse(request.Model, entity, http.Request.Query.ToDictionary(q => q.Key, q => q.Value.ToString()), time.GetUtcNow());
         var query = scope is null ? options.Query : options.Query with { Filters = [.. options.Query.Filters, .. scope.Filters] };
         var page = await Tables.ListAsync(entity.Page.Table, query, options.Count, http.RequestAborted);
-        var expanded = await ExpandAsync(request, entity, options.Expand, page.Items);
+        var expanded = await ExpandAsync(request, options.Expand, page.Items);
 
         http.Response.ContentType = ContentType;
         await using var writer = new Utf8JsonWriter(http.Response.Body);
@@ -411,7 +411,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
     }
 
     /// <summary>The rows of each expanded part, by part, read with one query per part for all host rows.</summary>
-    private async Task<Dictionary<ApiPartMetadata, IReadOnlyList<TableEntity>>> ExpandAsync(ApiRequest request, ApiEntity entity, IReadOnlyList<ApiPartMetadata> parts, IReadOnlyList<TableEntity> hosts)
+    private async Task<Dictionary<ApiPartMetadata, IReadOnlyList<TableEntity>>> ExpandAsync(ApiRequest request, IReadOnlyList<ApiPartMetadata> parts, IReadOnlyList<TableEntity> hosts)
     {
         var result = new Dictionary<ApiPartMetadata, IReadOnlyList<TableEntity>>();
         foreach (var part in parts)
@@ -476,7 +476,7 @@ public sealed partial class ApiService(EnvironmentRegistry registry, Environment
             case "GET":
             {
                 var options = ApiQuery.Parse(request.Model, entity, http.Request.Query.ToDictionary(q => q.Key, q => q.Value.ToString()), time.GetUtcNow());
-                var expanded = await ExpandAsync(request, entity, options.Expand, [record.Entity]);
+                var expanded = await ExpandAsync(request, options.Expand, [record.Entity]);
                 await WriteSingleAsync(request, entity, record, path, options, expanded);
                 return;
             }

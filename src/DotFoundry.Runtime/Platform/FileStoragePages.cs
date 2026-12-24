@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using DotFoundry.ControlPlane;
 using DotFoundry.Extensions;
-using DotFoundry.Metadata;
 using DotFoundry.Pages;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Http;

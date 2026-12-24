@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -49,17 +48,37 @@ public static class SecurityServiceCollectionExtensions
             OidcSignIn.Validate(identity.Oidc, builder.Environment.IsDevelopment());
         services.AddSingleton(identity);
 
+        AddOptions(services, configuration);
+        var keysPath = Environment.GetEnvironmentVariable("DOTFOUNDRY_KEYS_PATH") ?? configuration[$"{SecurityOptions.Section}:KeysPath"];
+        AddKeys(services, configuration, keysPath);
+        AddUsers(services, connectionString);
+        AddWebSignIn(services, identity);
+        AddTokenServer(services, configuration, builder.Environment, keysPath);
+        AddPolicies(services);
+        AddPlatformHooks(services);
+        AddAccounts(services);
+        AddSecurityPages(services);
+        // First of all hosted services: environment startup syncs the extensions' permission sets, and on a new
+        // database the security schema must already exist.
+        services.Insert(0, ServiceDescriptor.Singleton<IHostedService, SecurityBootstrap>());
+        return builder;
+    }
+
+    private static void AddOptions(IServiceCollection services, IConfiguration configuration)
+    {
         services.AddOptions<SecurityOptions>().Bind(configuration.GetSection(SecurityOptions.Section)).PostConfigure(options =>
         {
-        // Short environment variables for Coolify, in addition to the Security configuration section.
+            // Short environment variables for Coolify, in addition to the Security configuration section.
             options.KeysPath = Environment.GetEnvironmentVariable("DOTFOUNDRY_KEYS_PATH") ?? options.KeysPath;
             options.Admin.Email = Environment.GetEnvironmentVariable("DOTFOUNDRY_ADMIN_EMAIL") ?? options.Admin.Email;
             options.Admin.Password = Environment.GetEnvironmentVariable("DOTFOUNDRY_ADMIN_PASSWORD") ?? options.Admin.Password;
             options.Admin.Name = Environment.GetEnvironmentVariable("DOTFOUNDRY_ADMIN_NAME") ?? options.Admin.Name;
             options.Admin.Subject = Environment.GetEnvironmentVariable("DOTFOUNDRY_ADMIN_SUBJECT") ?? options.Admin.Subject;
         });
-        var keysPath = Environment.GetEnvironmentVariable("DOTFOUNDRY_KEYS_PATH") ?? configuration[$"{SecurityOptions.Section}:KeysPath"];
+    }
 
+    private static void AddKeys(IServiceCollection services, IConfiguration configuration, string? keysPath)
+    {
         var dataProtection = services.AddDataProtection().SetApplicationName("DotFoundry");
         if (!string.IsNullOrWhiteSpace(keysPath))
         {
@@ -69,7 +88,11 @@ public static class SecurityServiceCollectionExtensions
         // An environment's container reads the keys the main instance writes (its volume is read-only there).
         if (!string.IsNullOrWhiteSpace(configuration["DotFoundry:Hosting:Environment"]))
             dataProtection.DisableAutomaticKeyGeneration();
+    }
 
+    /// <summary>The security schema, ASP.NET Core Identity over it and the web session cookie.</summary>
+    private static void AddUsers(IServiceCollection services, string connectionString)
+    {
         services.AddDbContext<SecurityDbContext>(options =>
         {
             options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__migrations", SecurityDefaults.Schema));
@@ -117,7 +140,10 @@ public static class SecurityServiceCollectionExtensions
         // Every five minutes the cookie is checked against the security stamp: a lockout or a role change takes effect
         // within that time.
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(5));
+    }
 
+    private static void AddWebSignIn(IServiceCollection services, PlatformIdentityOptions identity)
+    {
         services.AddAuthentication()
             // NuGet only sends user name and password: the symbol feed takes an M2M client's id and secret that way.
             .AddScheme<AuthenticationSchemeOptions, ClientBasicAuthenticationHandler>(SecurityDefaults.ClientBasicScheme, null)
@@ -133,8 +159,7 @@ public static class SecurityServiceCollectionExtensions
                 sso.SlidingExpiration = true;
                 sso.LoginPath = SecurityEndpoints.LoginPath;
             })
-            // The web app as a first-party OpenID Connect client (no secret, with PKCE). The server configuration is
-            // not
+            // The web app as a first-party OpenID Connect client (no secret, with PKCE). The server configuration is not
             // downloaded: the endpoints are the web app's own and the signing keys are OpenIddict's.
             .AddOpenIdConnect(SecurityDefaults.OidcScheme, oidc =>
             {
@@ -191,8 +216,7 @@ public static class SecurityServiceCollectionExtensions
                 };
             });
         // The keys that validate the web app's id_tokens are the server's own signing keys, and the issuer is the
-        // public
-        // address the request came in through (the same one OpenIddict uses).
+        // public address the request came in through (the same one OpenIddict uses).
         services.AddOptions<OpenIdConnectOptions>(SecurityDefaults.OidcScheme)
             .Configure<IOptionsMonitor<OpenIddictServerOptions>, IHttpContextAccessor>((oidc, server, http) =>
             {
@@ -209,7 +233,10 @@ public static class SecurityServiceCollectionExtensions
             services.AddSingleton<IConfigureOptions<OpenIdConnectOptions>, OidcSignIn>();
             services.AddSingleton<IPostConfigureOptions<OpenIdConnectOptions>, OidcProviderConfiguration>();
         }
+    }
 
+    private static void AddTokenServer(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment, string? keysPath)
+    {
         services.AddOpenIddict()
             .AddCore(core =>
             {
@@ -219,7 +246,7 @@ public static class SecurityServiceCollectionExtensions
             .AddServer(server =>
             {
                 // With DotFoundry:PublicUrl the issuer is fixed; without it, the request's.
-                if (DotFoundry.Runtime.PublicAddress.From(builder.Configuration) is { } publicUrl)
+                if (DotFoundry.Runtime.PublicAddress.From(configuration) is { } publicUrl)
                     server.SetIssuer(publicUrl);
                 // API clients: client_credentials only. The web app: code with PKCE against itself. Access tokens are
                 // signed, unencrypted JWTs so an external service can validate them with the JWKS from
@@ -246,7 +273,7 @@ public static class SecurityServiceCollectionExtensions
                     .EnableTokenEndpointPassthrough()
                     .EnableEndSessionEndpointPassthrough()
                     .EnableUserInfoEndpointPassthrough();
-                if (builder.Environment.IsDevelopment())
+                if (environment.IsDevelopment())
                     aspnet.DisableTransportSecurityRequirement();
             })
             .AddValidation(validation =>
@@ -254,7 +281,10 @@ public static class SecurityServiceCollectionExtensions
                 validation.UseLocalServer();
                 validation.UseAspNetCore();
             });
+    }
 
+    private static void AddPolicies(IServiceCollection services)
+    {
         services.AddAuthorizationBuilder()
             // Cookie only, so a request without a session (the jobs dashboard) is redirected to sign-in instead of
             // getting 401.
@@ -285,7 +315,11 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider, RevalidatingIdentityStateProvider>();
         services.AddHttpContextAccessor();
         services.AddMemoryCache();
+    }
 
+    /// <summary>What the runtime leaves open: the current user, permissions, membership and access to the admin center.</summary>
+    private static void AddPlatformHooks(IServiceCollection services)
+    {
         services.RemoveAll<ICurrentUser>();
         services.AddScoped<EmbeddedPrincipal>();
         services.AddScoped<ICurrentUser, PrincipalCurrentUser>();
@@ -310,6 +344,10 @@ public static class SecurityServiceCollectionExtensions
         services.RemoveAll<DotFoundry.Runtime.Security.IPermissionSetSync>();
         services.AddSingleton<DotFoundry.Runtime.Security.IPermissionSetSync, PermissionSetSync>();
         services.AddSingleton<LoginTickets>();
+    }
+
+    private static void AddAccounts(IServiceCollection services)
+    {
         // Temporary passwords, two-step verification and per-address attempt limit.
         services.AddScoped<AccountSecurity>();
         services.AddSingleton<LoginThrottle>();
@@ -334,6 +372,10 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<ExternalUsers>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<ApiClientService>();
+    }
+
+    private static void AddSecurityPages(IServiceCollection services)
+    {
         // Users, roles, permission sets, API clients and "My settings" are pages of the dotfoundry.security system
         // extension, on virtual tables that read and write through these services.
         if (services.FirstOrDefault(d => d.ServiceType == typeof(PlatformOptions))?.ImplementationInstance is PlatformOptions platform
@@ -358,10 +400,6 @@ public static class SecurityServiceCollectionExtensions
         services.AddTableSource<Platform.PlatformRegion, Platform.PlatformRegionSource>();
         services.AddTableSource<Platform.UserSettings, Platform.UserSettingsSource>();
         services.AddTableSource<Platform.MyPasskey, Platform.MyPasskeySource>();
-        // First of all hosted services: environment startup syncs the extensions' permission sets, and on a new
-        // database the security schema must already exist.
-        services.Insert(0, ServiceDescriptor.Singleton<IHostedService, SecurityBootstrap>());
-        return builder;
     }
 
     /// <summary>

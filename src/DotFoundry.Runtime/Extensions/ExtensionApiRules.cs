@@ -1,3 +1,4 @@
+#pragma warning disable IDE0005 // The analyzer project, which has no implicit usings, compiles this file too.
 using System;
 using System.Collections.Generic;
 

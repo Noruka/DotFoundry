@@ -63,6 +63,9 @@ DOTFOUNDRY_TEST_PG="Host=localhost;Username=postgres;Password=postgres" dotnet t
 - Si `dotnet test` informa de que no corrió ninguna prueba, ejecuta el ensamblado directamente:
   `dotnet tests/DotFoundry.Tests/bin/Debug/net10.0/DotFoundry.Tests.dll`.
 
+La suite completa en un solo proceso puede ocupar más de 10 GB de memoria. En una máquina más pequeña se ejecuta por
+partes con `-class "DotFoundry.Tests.EmailTests"` (se puede repetir) sobre el ensamblado.
+
 Hay una clase de prueba por área (`MetadataCompilerTests`, `SchemaSynchronizerTests`, `TableServiceTests`,
 `PageActionTests`, `RelationsAndFlowFieldsTests`, `ExtensibilityTests`, `EnvironmentsTests`, `SecurityTests`,
 `DiagramTests`, `AutoIncrementAndDelayedInsertTests`, `SampleExtensionsTests`, `AnalyzerTests`…).
@@ -90,6 +93,10 @@ Las reglas completas están en [`CLAUDE.md`](../../CLAUDE.md). Las principales:
 - Nombres físicos en snake_case; sin ids numéricos; sin migraciones escritas a mano; sin una API de registros aparte de EF Core.
 - `UnitOfWorkScope` alrededor de cada acción, nunca un `DbContext` por circuito.
 - UI solo con componentes de Blazor Blueprint ([ui.md](ui.md#reglas-de-la-interfaz)).
+- `.editorconfig` tiene el formato y las reglas del analizador que la compilación exige en `src` y `tools` (usings, campos
+  y asignaciones sin usar, un token de cancelación que no se pasa, expresiones regulares que no se generan al compilar…).
+  Los avisos son errores, así que un incumplimiento rompe la compilación; `dotnet format` corrige la mayoría.
+- Una clase grande se reparte en archivos parciales por tema (`MetadataCompiler.Pages.cs`, `ListView.Editing.cs`).
 - Cada paquete con su versión en `Directory.Packages.props`. Al actualizar Blazor Blueprint, `IconTests` falla si sus
   iconos de Lucide cambiaron y deja el nuevo `Icon.g.cs` junto al ensamblado de pruebas: se copia a
   `src/DotFoundry.Sdk/Pages/` (un icono que desaparece rompe extensiones; ver [Iconos](sdk/icons-personalization.md#iconos)).

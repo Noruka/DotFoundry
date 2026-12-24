@@ -1,7 +1,6 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using DotFoundry.Data;
 using DotFoundry.Runtime.Environments;
@@ -13,46 +12,23 @@ namespace DotFoundry.Runtime.JobQueue;
 
 /// <summary>
 /// The job queue dispatcher: every <see cref="JobQueueOptions.Interval"/>, and right away when a ready entry is committed
-/// (<see cref="Wake"/>), it walks the environments, moves to error the entries stuck in process (the server restarted:
+/// (<see cref="Hosting.WakeableService.Wake"/>), it walks the environments, moves to error the entries stuck in process (the server restarted:
 /// beyond their timeout plus a margin), claims with <c>FOR UPDATE SKIP LOCKED</c> the ready entries that are due (one per
 /// category, and none from a category that already has one running), sets them to <see cref="JobQueueStatus.InProcess"/>
 /// and enqueues their run on Hangfire (<see cref="ExtensionJobRunner.RunEntryAsync"/>). With several host instances
 /// nothing runs twice. The table is the source of truth; Hangfire only executes.
 /// </summary>
 public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceScopeFactory scopes, JobQueueOptions options, TimeProvider time,
-    IServiceProvider services, ILogger<JobQueueDispatcher> logger) : BackgroundService
+    IServiceProvider services, ILogger<JobQueueDispatcher> logger) : Hosting.WakeableService
 {
-    private readonly SemaphoreSlim _wake = new(0, 1);
 
-    /// <summary>Wakes the dispatcher (a ready entry was committed) so it does not wait for the next pass.</summary>
-    public void Wake()
-    {
-        try { if (_wake.CurrentCount == 0) _wake.Release(); }
-        catch (SemaphoreFullException) { }
-    }
+    protected override TimeSpan Interval => options.Interval;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Dispatching the job queue failed.");
-            }
-            try
-            {
-                await _wake.WaitAsync(options.Interval, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-    }
+    protected override void LogFailure(Exception exception) => logger.LogError(exception, "Dispatching the job queue failed.");
+
+    protected override Task RunPassAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
+
+    protected override bool StartsRightAway => true;
 
     /// <summary>One pass over all environments; enqueues on Hangfire what it claims.</summary>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
@@ -64,7 +40,7 @@ public sealed class JobQueueDispatcher(EnvironmentRegistry registry, IServiceSco
             {
                 total += (await RunAsync(environment, inline: false, cancellationToken)).Count;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Dispatching the job queue of {Environment} failed.", environment.Name);
             }
@@ -173,7 +149,7 @@ public sealed class JobQueueLogRetention(EnvironmentRegistry registry, IServiceS
                 await using var scope = environment.CreateScope(scopes);
                 await CleanAsync(scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlatformDbContext>>(), options.LogRetentionDays, time.GetUtcNow(), cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Cleaning the job queue log of {Environment} failed.", environment.Name);
             }

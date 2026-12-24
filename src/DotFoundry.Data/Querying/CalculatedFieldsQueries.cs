@@ -1,7 +1,6 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using DotFoundry.Metadata;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
 

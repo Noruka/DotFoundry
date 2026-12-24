@@ -41,7 +41,7 @@ public static class QueryExpressions
         // The From item.
         var first = Source(context, query, items[0], scope, now);
         var x0 = Expression.Parameter(items[0].Table.ClrType, "x");
-        var current = Call(QueryableSelect, [items[0].Table.ClrType, slots], first.Expression,
+        var current = Call(LinqMethods.Select, [items[0].Table.ClrType, slots], first.Expression,
             Expression.Quote(Expression.Lambda(Expression.MemberInit(Expression.New(slots), Expression.Bind(Slot(0), x0)), x0)));
 
         // Each join: e => source.Where(x => x.Field == e.Parent.Field [&& …])[.DefaultIfEmpty()], (e, x) => { …e, Ik = x }.
@@ -62,15 +62,15 @@ public static class QueryExpressions
                     var equal = Equal(Expression.Property(x, field.Property), Expression.Property(parent, parentField.Property));
                     condition = condition is null ? equal : Expression.AndAlso(condition, equal);
                 }
-                collection = Expression.Call(QueryableWhere.MakeGenericMethod(type), source, Expression.Quote(Expression.Lambda(condition!, x)));
+                collection = Expression.Call(LinqMethods.Where.MakeGenericMethod(type), source, Expression.Quote(Expression.Lambda(condition!, x)));
                 if (item.Join == QueryJoin.Left)
-                    collection = Expression.Call(QueryableDefaultIfEmpty.MakeGenericMethod(type), collection);
+                    collection = Expression.Call(LinqMethods.DefaultIfEmpty.MakeGenericMethod(type), collection);
             }
             var collectionSelector = Expression.Lambda(typeof(Func<,>).MakeGenericType(slots, typeof(IEnumerable<>).MakeGenericType(type)), collection, e);
             var e2 = Expression.Parameter(slots, "e");
             var bindings = Enumerable.Range(0, k).Select(i => (MemberBinding)Expression.Bind(Slot(i), Expression.Property(e2, "I" + i))).Append(Expression.Bind(Slot(k), x));
             var result = Expression.Lambda(Expression.MemberInit(Expression.New(slots), bindings), e2, x);
-            current = Expression.Call(QueryableSelectMany.MakeGenericMethod(slots, type, slots), current, Expression.Quote(collectionSelector), Expression.Quote(result));
+            current = Expression.Call(LinqMethods.SelectMany.MakeGenericMethod(slots, type, slots), current, Expression.Quote(collectionSelector), Expression.Quote(result));
         }
 
         // The row: grouped if there are totals.
@@ -82,9 +82,9 @@ public static class QueryExpressions
             var groups = query.Columns.Where(c => c.Method == QueryColumnMethod.Group).ToList();
             Expression key = groups.Count == 0
                 ? Expression.Constant(0)
-                : Expression.MemberInit(Expression.New(rowType), groups.Select(c => Expression.Bind(c.Field.Property, Value(c, row, slots))));
+                : Expression.MemberInit(Expression.New(rowType), groups.Select(c => Expression.Bind(c.Field.Property, Value(c, row))));
             var keyLambda = Expression.Lambda(key, row);
-            var grouped = Expression.Call(QueryableGroupBy.MakeGenericMethod(slots, key.Type), current, Expression.Quote(keyLambda));
+            var grouped = Expression.Call(LinqMethods.GroupBy.MakeGenericMethod(slots, key.Type), current, Expression.Quote(keyLambda));
             var g = Expression.Parameter(typeof(IGrouping<,>).MakeGenericType(key.Type, slots), "g");
             var keyOf = Expression.Property(g, "Key");
             var bindings = new List<MemberBinding>();
@@ -97,14 +97,14 @@ public static class QueryExpressions
             }
             var idParts = groups.Count == 0 ? [] : groups.Select(c => (Expression)Expression.Property(keyOf, c.Field.Property)).ToList();
             bindings.Add(Expression.Bind(rowType.GetProperty(nameof(TableEntity.SystemId))!, Id(idParts, groups.Select(c => c.Field).ToList())));
-            projected = Call(QueryableSelect, [g.Type, rowType], grouped, Expression.Quote(Expression.Lambda(Expression.MemberInit(Expression.New(rowType), bindings), g)));
+            projected = Call(LinqMethods.Select, [g.Type, rowType], grouped, Expression.Quote(Expression.Lambda(Expression.MemberInit(Expression.New(rowType), bindings), g)));
         }
         else
         {
-            var values = query.Columns.Select(c => (Column: c, Value: Value(c, row, slots))).ToList();
+            var values = query.Columns.Select(c => (Column: c, Value: Value(c, row))).ToList();
             var bindings = values.Select(v => (MemberBinding)Expression.Bind(v.Column.Field.Property, v.Value)).ToList();
             bindings.Add(Expression.Bind(rowType.GetProperty(nameof(TableEntity.SystemId))!, Id([.. values.Select(v => v.Value)], [.. values.Select(v => v.Column.Field)])));
-            projected = Call(QueryableSelect, [slots, rowType], current, Expression.Quote(Expression.Lambda(Expression.MemberInit(Expression.New(rowType), bindings), row)));
+            projected = Call(LinqMethods.Select, [slots, rowType], current, Expression.Quote(Expression.Lambda(Expression.MemberInit(Expression.New(rowType), bindings), row)));
         }
 
         var rows = context.Query(items[0].Table).Provider.CreateQuery(projected);
@@ -114,7 +114,7 @@ public static class QueryExpressions
         if (query.Top is { } top)
         {
             rows = TableQuery.OrderBy(rows, table, []);
-            rows = rows.Provider.CreateQuery(Expression.Call(QueryableTake.MakeGenericMethod(rowType), rows.Expression, Expression.Constant(top)));
+            rows = rows.Provider.CreateQuery(Expression.Call(LinqMethods.Take.MakeGenericMethod(rowType), rows.Expression, Expression.Constant(top)));
         }
         return rows;
     }
@@ -137,7 +137,7 @@ public static class QueryExpressions
     }
 
     /// <summary>The value of a non-total column for the intermediate row <paramref name="row"/>, with the column type.</summary>
-    private static Expression Value(QueryColumnMetadata column, Expression row, Type slots)
+    private static Expression Value(QueryColumnMetadata column, Expression row)
     {
         var value = SourceValue(column, row);
         if (column.Part is { } part)
@@ -168,11 +168,11 @@ public static class QueryExpressions
         if (column.Method == QueryColumnMethod.Count)
         {
             var count = Nullable.GetUnderlyingType(target) ?? target;
-            var name = count == typeof(long) ? nameof(Enumerable.LongCount) : nameof(Enumerable.Count);
+            var isLong = count == typeof(long);
             Expression result = column.DataItem is { } index
-                ? Expression.Call(EnumerableMethod(name, 2).MakeGenericMethod(slots), g, Expression.Lambda(
+                ? Expression.Call((isLong ? LinqMethods.GroupLongCountWhere : LinqMethods.GroupCountWhere).MakeGenericMethod(slots), g, Expression.Lambda(
                     Expression.NotEqual(Expression.Property(e, "I" + index), Expression.Constant(null, slots.GetProperty("I" + index)!.PropertyType)), e))
-                : Expression.Call(EnumerableMethod(name, 1).MakeGenericMethod(slots), g);
+                : Expression.Call((isLong ? LinqMethods.GroupLongCount : LinqMethods.GroupCount).MakeGenericMethod(slots), g);
             return Fit(result, target);
         }
         var value = SourceValue(column, e);
@@ -183,10 +183,10 @@ public static class QueryExpressions
         var selector = Expression.Lambda(value, e);
         Expression aggregate = column.Method switch
         {
-            QueryColumnMethod.Sum => Expression.Call(Numeric(nameof(System.Linq.Enumerable.Sum), value.Type).MakeGenericMethod(slots), g, selector),
-            QueryColumnMethod.Average => Expression.Call(Numeric(nameof(System.Linq.Enumerable.Average), value.Type).MakeGenericMethod(slots), g, selector),
-            QueryColumnMethod.Min => Expression.Call(EnumerableMethod(nameof(System.Linq.Enumerable.Min), 2, generic: 2).MakeGenericMethod(slots, value.Type), g, selector),
-            QueryColumnMethod.Max => Expression.Call(EnumerableMethod(nameof(System.Linq.Enumerable.Max), 2, generic: 2).MakeGenericMethod(slots, value.Type), g, selector),
+            QueryColumnMethod.Sum => Expression.Call(LinqMethods.GroupTotal(nameof(System.Linq.Enumerable.Sum), value.Type).MakeGenericMethod(slots), g, selector),
+            QueryColumnMethod.Average => Expression.Call(LinqMethods.GroupTotal(nameof(System.Linq.Enumerable.Average), value.Type).MakeGenericMethod(slots), g, selector),
+            QueryColumnMethod.Min => Expression.Call(LinqMethods.GroupMin.MakeGenericMethod(slots, value.Type), g, selector),
+            QueryColumnMethod.Max => Expression.Call(LinqMethods.GroupMax.MakeGenericMethod(slots, value.Type), g, selector),
             _ => throw new NotSupportedException(column.Method.ToString()),
         };
         // A sum with no values is 0, not null, if the column is not nullable.
@@ -242,29 +242,7 @@ public static class QueryExpressions
     private static Expression Call(MethodInfo definition, Type[] arguments, Expression source, Expression lambda)
         => Expression.Call(definition.MakeGenericMethod(arguments), source, lambda);
 
-    private static MethodInfo EnumerableMethod(string name, int parameters, int generic = 1)
-        => typeof(System.Linq.Enumerable).GetMethods().Single(m => m.Name == name && m.GetParameters().Length == parameters && m.GetGenericArguments().Length == generic
-            && (parameters == 1 || m.GetParameters()[1].ParameterType.GetGenericArguments().Length == 2));
-
-    /// <summary><c>Enumerable.Sum</c>/<c>Average</c> with a selector returning <paramref name="type"/>.</summary>
-    private static MethodInfo Numeric(string name, Type type)
-        => typeof(System.Linq.Enumerable).GetMethods().Single(m => m.Name == name && m.IsGenericMethodDefinition && m.GetGenericArguments().Length == 1
-            && m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType.GetGenericArguments()[1] == type);
-
     private static readonly MethodInfo Concat = typeof(string).GetMethod(nameof(string.Concat), [typeof(string), typeof(string)])!;
-    private static readonly MethodInfo QueryableSelect = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Select) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo QueryableWhere = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Where) && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo QueryableDefaultIfEmpty = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.DefaultIfEmpty) && m.GetParameters().Length == 1);
-    private static readonly MethodInfo QueryableSelectMany = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.SelectMany) && m.GetParameters().Length == 3
-            && m.GetParameters()[1].ParameterType.GetGenericArguments()[0].GetGenericArguments().Length == 2);
-    private static readonly MethodInfo QueryableGroupBy = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.GroupBy) && m.GetParameters().Length == 2 && m.GetGenericArguments().Length == 2);
-    private static readonly MethodInfo QueryableTake = typeof(Queryable).GetMethods()
-        .Single(m => m.Name == nameof(Queryable.Take) && m.GetParameters()[1].ParameterType == typeof(int));
 }
 
 /// <summary>The intermediate row of a query while its data items are joined (one per slot). Internal use.</summary>

@@ -1,10 +1,8 @@
 using System.Collections;
-using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.Json;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Data;
 using DotFoundry.Data.Querying;
@@ -16,7 +14,6 @@ using DotFoundry.Reports;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Runtime.Extensibility;
 using DotFoundry.Runtime.Reports;
-using DotFoundry.Runtime.Security;
 using DotFoundry.Security;
 using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
@@ -83,14 +80,11 @@ public sealed class ExcelListService(
     IServiceProvider services,
     ExcelLimits limits,
     IExcelWorkbook? workbook = null,
-    IPermissions? permissions = null,
     EnvironmentAccessor? session = null,
     IDbContextFactory<PlatformDbContext>? factory = null)
 {
     /// <summary>The name under which a background export appears in the report inbox.</summary>
     public const string InboxReport = "@excel";
-
-    private readonly IPermissions _permissions = permissions ?? AllowAllPermissions.Instance;
 
     /// <summary>Whether the installation generates and reads Excel (<c>AddDotFoundryReporting</c>).</summary>
     public bool Supported => workbook is not null;
@@ -186,7 +180,7 @@ public sealed class ExcelListService(
         var columns = stored.Columns.Select(k => all.FirstOrDefault(c => c.Field.Key == k) ?? (page.Table.FindField(k) is { } f && Exportable(f) ? new ExcelColumn(f, f.Caption) : null))
             .OfType<ExcelColumn>().ToList();
         var query = new ListQuery { Filters = [.. stored.Filters.Select(f => f.ToFilter())], Sort = [.. stored.Sort], Search = stored.Search, SearchIn = stored.SearchIn ?? [] };
-        var unlimited = new ExcelListService(models, tables, user, time, services, limits with { MaxExportRows = int.MaxValue }, workbook, permissions, session, factory);
+        var unlimited = new ExcelListService(models, tables, user, time, services, limits with { MaxExportRows = int.MaxValue }, workbook, session, factory);
         var file = await unlimited.ExportTableAsync(page.Table, page.Caption, page.Name, columns, query, cancellationToken);
         return new ReportOutput(file.FileName, file.ContentType, file.Content, file.Rows);
     }
@@ -288,7 +282,7 @@ public sealed class ExcelListService(
                         await transaction.RollbackToSavepointAsync("dotfoundry_excel_row", cancellationToken);
                         context.ChangeTracker.Clear();
                         var field = ex is FieldValidationException invalid ? columns.FirstOrDefault(c => c.Field.Key == invalid.FieldName || c.Field.Property.Name == invalid.FieldName)?.Caption : null;
-                        errors.Add(new ExcelImportError(row.Number, field ?? column, Message(ex)));
+                        errors.Add(new ExcelImportError(row.Number, field ?? column, UserErrors.SaveMessage(ex)));
                     }
                 }
                 if (errors.Count > 0 || validateOnly)
@@ -336,12 +330,6 @@ public sealed class ExcelListService(
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static bool Same(object? a, object? b) => a is byte[] x && b is byte[] y ? x.AsSpan().SequenceEqual(y) : Equals(a, b);
-
-    private static string Message(Exception ex) => ex switch
-    {
-        DbUpdateException { InnerException: { } inner } => inner.Message,
-        _ => ex.Message,
-    };
 
     private IExcelWorkbook Engine() => workbook ?? throw new PlatformException(T("This installation cannot generate Excel files."));
 

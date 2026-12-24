@@ -11,7 +11,7 @@ public sealed class InterFontResolver : IFontResolver
 {
     public const string Family = "Inter";
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
 
     /// <summary>Installs it as PDFsharp's global resolver, once per process.</summary>
     public static void Install()

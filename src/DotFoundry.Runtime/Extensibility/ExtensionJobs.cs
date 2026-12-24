@@ -7,7 +7,6 @@ using DotFoundry.Extensions;
 using DotFoundry.Jobs;
 using DotFoundry.Metadata;
 using DotFoundry.Runtime.Environments;
-using DotFoundry.Tables;
 
 namespace DotFoundry.Runtime.Extensibility;
 

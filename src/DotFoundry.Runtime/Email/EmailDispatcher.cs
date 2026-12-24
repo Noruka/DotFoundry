@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MimeKit;
 using DotFoundry.Data;
@@ -20,7 +19,7 @@ public sealed record EmailDispatchResult(int Sent, int Retried, int Failed);
 
 /// <summary>
 /// Sends the outbox: every <see cref="EmailOptions.Interval"/>, and right away when a new email is committed
-/// (<see cref="Wake"/>), it goes through the environments and sends queued emails whose time has come. It takes them with
+/// (<see cref="Hosting.WakeableService.Wake"/>), it goes through the environments and sends queued emails whose time has come. It takes them with
 /// <c>FOR UPDATE SKIP LOCKED</c> and moves them to <see cref="EmailStatus.Sending"/> in a short transaction, so two host
 /// instances never send the same one; it honors each account's per-minute maximum and leaves emails of a disabled account
 /// in the queue without spending attempts. A transient failure goes back to the queue with increasing delay
@@ -29,40 +28,15 @@ public sealed record EmailDispatchResult(int Sent, int Retried, int Failed);
 /// worst case it is sent twice, which is better than losing it.
 /// </summary>
 public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeFactory scopes, EmailOptions options, IEnumerable<IEmailConnector> connectors,
-    FileStores stores, TimeProvider time, ILogger<EmailDispatcher> logger) : BackgroundService
+    FileStores stores, TimeProvider time, ILogger<EmailDispatcher> logger) : Hosting.WakeableService
 {
-    private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly Dictionary<EmailConnector, IEmailConnector> _connectors = connectors.ToDictionary(c => c.Kind);
 
-    /// <summary>Wakes the sender (a new email was committed): it does not wait for the next pass.</summary>
-    public void Wake()
-    {
-        try { if (_wake.CurrentCount == 0) _wake.Release(); }
-        catch (SemaphoreFullException) { }
-    }
+    protected override TimeSpan Interval => options.Interval;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await _wake.WaitAsync(options.Interval, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Sending the email outbox failed.");
-            }
-        }
-    }
+    protected override void LogFailure(Exception exception) => logger.LogError(exception, "Sending the email outbox failed.");
+
+    protected override Task RunPassAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
     /// <summary>One pass over the control plane (the instance's own emails) and all environments.</summary>
     public async Task<EmailDispatchResult> RunOnceAsync(CancellationToken cancellationToken = default)
@@ -75,7 +49,7 @@ public sealed class EmailDispatcher(EnvironmentRegistry registry, IServiceScopeF
                 var result = await RunAsync(environment, cancellationToken);
                 total = new(total.Sent + result.Sent, total.Retried + result.Retried, total.Failed + result.Failed);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Sending the email outbox of {Environment} failed.", environment.Name);
             }

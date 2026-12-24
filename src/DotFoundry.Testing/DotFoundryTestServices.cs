@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DotFoundry.Data;
 using DotFoundry.Extensions;
-using DotFoundry.Metadata;
 using DotFoundry.Runtime;
 using DotFoundry.Runtime.Api.Webhooks;
 using DotFoundry.Runtime.Branding;

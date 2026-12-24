@@ -167,12 +167,12 @@ public sealed class CompanyCopier(
         {
             var columns = await ColumnsAsync(context, table, cancellationToken);
             var select = columns.Select(c => c.Name == MetadataCompiler.CompanyFieldName ? "{1}"
-                : c.IsUuid ? $"coalesce((select m.new from {MapTable} m where m.old = s.{Quote(c.Name)}), s.{Quote(c.Name)})"
-                : $"s.{Quote(c.Name)}");
+                : c.IsUuid ? $"coalesce((select m.new from {MapTable} m where m.old = s.{SqlIdentifiers.Quote(c.Name)}), s.{SqlIdentifiers.Quote(c.Name)})"
+                : $"s.{SqlIdentifiers.Quote(c.Name)}");
             var where = "s.company_name = {0}";
             if (table == files && skipped.Count > 0)
                 where += $" and (s.table_name is null or s.table_name not in ({string.Join(", ", skipped.Select((_, i) => $"{{{i + 2}}}"))}))";
-            var sql = $"insert into {Quote(table)} ({string.Join(", ", columns.Select(c => Quote(c.Name)))}) select {string.Join(", ", select)} from {Quote(table)} s where {where}";
+            var sql = $"insert into {Quote(table)} ({string.Join(", ", columns.Select(c => SqlIdentifiers.Quote(c.Name)))}) select {string.Join(", ", select)} from {Quote(table)} s where {where}";
             rows += await context.Database.ExecuteSqlRawAsync(sql, [source, target, .. skipped], cancellationToken);
         }
 #pragma warning restore EF1002
@@ -287,9 +287,7 @@ public sealed class CompanyCopier(
         return command;
     }
 
-    private static string Quote(TableMetadata table) => $"{Quote(table.Schema)}.{Quote(table.Name)}";
-
-    private static string Quote(string identifier) => $"\"{identifier.Replace("\"", "\"\"")}\"";
+    private static string Quote(TableMetadata table) => SqlIdentifiers.Quote(table.Schema, table.Name);
 
     private static string Strip(string table) => table["pg_temp.".Length..];
 }

@@ -1,7 +1,6 @@
 using DotFoundry.Data;
 using DotFoundry.Extensions;
 using DotFoundry.Security;
-using DotFoundry.Tables;
 using static DotFoundry.Globalization.Translations;
 
 namespace DotFoundry.Runtime.Environments;

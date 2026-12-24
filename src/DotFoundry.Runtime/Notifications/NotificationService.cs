@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using DotFoundry.Data;
 using DotFoundry.Extensions;
-using DotFoundry.Metadata;
 using DotFoundry.Notifications;
 using DotFoundry.Pages;
 using DotFoundry.Security;

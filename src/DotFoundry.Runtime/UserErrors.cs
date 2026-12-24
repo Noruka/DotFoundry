@@ -137,6 +137,12 @@ public static class UserErrors
         });
     }
 
+    /// <summary>
+    /// The text of a rejected save: EF Core wraps the cause in a <see cref="DbUpdateException"/> whose own message says nothing useful.
+    /// </summary>
+    public static string SaveMessage(Exception exception)
+        => exception is DbUpdateException { InnerException: { } inner } ? inner.Message : exception.Message;
+
     /// <summary>A short id for finding the error in the log.</summary>
     public static string ErrorId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
 

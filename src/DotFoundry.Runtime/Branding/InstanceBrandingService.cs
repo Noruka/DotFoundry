@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using DotFoundry.ControlPlane;
 using DotFoundry.Data;
-using DotFoundry.Metadata;
 using DotFoundry.Runtime.Environments;
 using DotFoundry.Tables;
 using Microsoft.EntityFrameworkCore;

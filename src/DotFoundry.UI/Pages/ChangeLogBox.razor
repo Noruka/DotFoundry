@@ -36,6 +36,11 @@
     {
         <BbTypographyMuted>@T("No changes logged yet.")</BbTypographyMuted>
     }
+    else
+    {
+        <BbSkeleton Class="h-8" />
+        <BbSkeleton Class="h-8" />
+    }
     @if (_items is { Count: > 0 } && _list is not null)
     {
         <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto self-start p-0" OnClick="OpenAll" data-action="change-log-all">@T("Show all changes")</BbButton>

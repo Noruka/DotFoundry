@@ -41,7 +41,7 @@
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => RunAsync(action)"
                               Disabled="@(Busy || !Enabled(action))" Class="@(action.Destructive ? "text-destructive hover:text-destructive" : null)" data-page-action="@action.Name"
                               aria-keyshortcuts="@AriaShortcut(action)">
-                        @ActionIcon(action.Icon)
+                        <BusyIcon Name="@action.Icon" Busy="@(_runningAction == action.Name)" />
                         @action.Caption
                     </BbButton>
                 </BbTooltipTrigger>
@@ -60,7 +60,7 @@
         {
             <BbButton @key="action.Name" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => RunAsync(action)"
                       Disabled="@(Busy || !Enabled(action))" Class="@(action.Destructive ? "text-destructive hover:text-destructive" : null)" data-page-action="@action.Name">
-                @ActionIcon(action.Icon)
+                <BusyIcon Name="@action.Icon" Busy="@(_runningAction == action.Name)" />
                 @action.Caption
             </BbButton>
         }
@@ -80,7 +80,7 @@
         <BbDropdownMenu @key="area.Area">
             <BbDropdownMenuTrigger>
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="Busy" data-page-action-menu="@area.Area">
-                    <LucideIcon aria-hidden="true" Name="@area.Icon" Size="16" />
+                    <BusyIcon Name="@area.Icon" Busy="@_shown.Any(a => !a.Promoted && a.Area == area.Area && a.Name == _runningAction)" />
                         @area.Caption
                         <LucideIcon aria-hidden="true" Name="chevron-down" Size="14" Class="opacity-60" />
                 </BbButton>
@@ -132,6 +132,8 @@
     private bool _errorsOpen;
     private IReadOnlyList<PageReportMetadata> _reports = [];
     private bool _running;
+    /// <summary>The action whose button, or whose menu, shows that it is running.</summary>
+    private string? _runningAction;
 
     [Parameter, EditorRequired] public PageMetadata Page { get; set; } = null!;
 
@@ -219,15 +221,6 @@
     private bool Enabled(PageActionMetadata action)
         => PageActionRunner.IsEnabled(action, Target) && (!_availability.TryGetValue(action.Name, out var availability) || availability.Enabled);
 
-    /// <summary>An action's icon, if it declares one.</summary>
-    private static RenderFragment ActionIcon(string? icon) => __builder =>
-    {
-        @if (icon is not null)
-        {
-            <AppIcon Name="@icon" Size="16" />
-        }
-    };
-
     private RenderFragment Item(PageActionMetadata action) => __builder =>
     {
         <BbDropdownMenuItem @key="action.Name" OnClick="() => RunAsync(action)" Disabled="@(!Enabled(action))"
@@ -288,7 +281,7 @@
         {
             var chosen = await Dialogs.OpenAsync<ActionFileDialog>(
                 new Dictionary<string, object?> { [nameof(ActionFileDialog.Action)] = action.Name, [nameof(ActionFileDialog.Accept)] = action.Accept, [nameof(ActionFileDialog.MaxFileSize)] = action.MaxFileSize },
-                new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText ?? T("Choose or drop the file."), Size = DialogSize.Default });
+                new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText ?? T("Choose or drop the file."), Size = DialogSize.Default }.WithExit());
             file = chosen.Cancelled ? null : chosen.GetData<ActionFile>();
             if (file is null) return;
         }
@@ -322,7 +315,7 @@
                             return ex.Message;
                         }
                     }),
-                }, new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText, Size = DialogSize.Default });
+                }, new DialogOpenOptions { Title = action.Caption, Description = action.TooltipText, Size = DialogSize.Default }.WithExit());
                 if (done is not null)
                     await DeliverAsync(action, done);
                 else if (failure is not null)
@@ -336,6 +329,9 @@
         }
 
         _running = true;
+        _runningAction = action.Name;
+        // After a confirmation or a save, or from a shortcut, nothing else renders before the action ends.
+        StateHasChanged();
         try
         {
             await DeliverAsync(action, await Runner.RunAsync(Page, action, Target, file: file));
@@ -354,6 +350,8 @@
         finally
         {
             _running = false;
+            _runningAction = null;
+            StateHasChanged();
         }
     }
 

@@ -76,7 +76,7 @@ else if (_page.Kind == PageKind.Card)
         {
             <BbCardFooter Class="justify-end">
                 <BbButton OnClick="SubmitAsync" Disabled="_busy" data-public-submit>
-                    <LucideIcon aria-hidden="true" Name="send" Size="16" />@T("Send")
+                    <BusyIcon Name="send" Busy="_busy" />@T("Send")
                 </BbButton>
             </BbCardFooter>
         }

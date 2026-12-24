@@ -32,10 +32,7 @@
     Personalization: groups, their fields, subpages and FactBoxes follow the order and hidden items saved by the
     profile and the user (PersonalizedLayout); the "Personalize" button opens the editor.
 *@
-@if (_personalizing)
-{
-    <PersonalizeSheet Page="Page" Open="_personalizing" OpenChanged="@(open => _personalizing = open)" Saved="LoadPersonalizationAsync" />
-}
+<PersonalizeSheet Page="Page" Open="_personalizing" OpenChanged="@(open => _personalizing = open)" Saved="LoadPersonalizationAsync" />
 @if (_openError is not null)
 {
     @* IOnOpenPage refused to open the page: show its reason instead of the card. *@
@@ -51,37 +48,21 @@ else if (_notFound)
 }
 else if (_entity is null)
 {
-    <BbSpinner AriaLabel="@T("Loading")" />
+    <PageLoading />
 }
 else
 {
     @* Reloading or closing the tab with unwritten changes: the browser asks first (in-app navigation is handled by
        OnLeavingAsync). *@
     <NavigationLock ConfirmExternalNavigation="@_dirty" />
-    <div class="flex flex-col gap-6" data-card="@Page.Name">
+    <div class="@($"flex flex-col gap-6 {Motion.FadeIn}")" data-card="@Page.Name">
         <PageHeader Title="@RecordTitle()" Bookmark="Page" Eyebrow="@Page.Caption" Crumbs="@Crumbs()">
             <Badges>
                 @if (IsNew)
                 {
                     <BbBadge Variant="BadgeVariant.Info">@T("New")</BbBadge>
                 }
-                @* Save status: saving, pending changes, saved, or not saved because of an error. *@
-                @if (_busy)
-                {
-                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="saving"><BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Saving")" /> @T("Saving…")</BbBadge>
-                }
-                else if (_errors.Count > 0 || (_dirty && _error is not null))
-                {
-                    <BbBadge Variant="BadgeVariant.Destructive" Class="gap-1" data-save-state="error"><LucideIcon aria-hidden="true" Name="circle-alert" Size="12" /> @T("Not saved")</BbBadge>
-                }
-                else if (_dirty)
-                {
-                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1" data-save-state="pending"><LucideIcon aria-hidden="true" Name="pencil" Size="12" /> @T("Unsaved changes")</BbBadge>
-                }
-                else if (_savedOnce)
-                {
-                    <BbBadge Variant="BadgeVariant.Outline" Class="gap-1 text-muted-foreground" data-save-state="saved"><LucideIcon aria-hidden="true" Name="check" Size="12" /> @T("Saved")</BbBadge>
-                }
+                <SaveStateBadge State="Status" data-save-state="@Status.ToString().ToLowerInvariant()" />
             </Badges>
         </PageHeader>
 
@@ -91,8 +72,8 @@ else
                 <ActionGroup Name="record" Position="20" Visible="@CanDelete">
                     @if (CanDelete)
                     {
-                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteAsync" Disabled="@IsNew" Class="text-destructive hover:text-destructive">
-                            <LucideIcon aria-hidden="true" Name="trash-2" Size="16" />
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteAsync" Disabled="@(IsNew || _deleting)" Class="text-destructive hover:text-destructive">
+                            <BusyIcon Name="trash-2" Busy="_deleting" />
                             @T("Delete")
                         </BbButton>
                     }
@@ -110,14 +91,7 @@ else
             </ChildContent>
             <Trailing>
                 @* Right side: reload, personalize and the panes. *@
-                <BbTooltip>
-                    <BbTooltipTrigger AsChild="true">
-                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="ReloadAsync" Disabled="@(_busy || IsNew)" AriaLabel="@T("Reload")" data-refresh>
-                            <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
-                        </BbButton>
-                    </BbTooltipTrigger>
-                    <BbTooltipContent>@T("Reload")</BbTooltipContent>
-                </BbTooltip>
+                <RefreshButton OnClick="ReloadAsync" Disabled="@(_busy || IsNew)" Label="@T("Reload")" />
                 @if (Page.Personalizable)
                 {
                     <BbTooltip>
@@ -233,6 +207,13 @@ else
 
     private bool IsNew => _card.IsNew;
 
+    private SaveState Status => _deleting ? SaveState.None
+        : _busy ? SaveState.Saving
+        : _errors.Count > 0 || (_dirty && _error is not null) ? SaveState.Error
+        : _dirty ? SaveState.Pending
+        : _savedOnce ? SaveState.Saved
+        : SaveState.None;
+
     private bool ActionsWait => _card.ActionsWait;
 
     // ---- Saving ----
@@ -284,15 +265,14 @@ else
                                             </BbButton>
                                         </BbCollapsibleTrigger>
                                     </div>
-                                    @* No ForceMount: a collapsed group does not mount its editors (Quill, file upload…)
-                                       until opened. *@
-                                    <BbCollapsibleContent ForceMount="false" Class="px-1 pb-4">
+                                    @* A collapsed group does not mount its editors (Quill, file upload…) until opened. *@
+                                    <FoldContent Open="open" Class="px-1 pb-4">
                                         @if (group.Description is not null)
                                         {
                                             <BbTypographyMuted Class="pb-3">@Page.Text(group.Description)</BbTypographyMuted>
                                         }
                                         @FieldGrid((group, key))
-                                    </BbCollapsibleContent>
+                                    </FoldContent>
                                 </BbCollapsible>
                             }
                         </div>
@@ -369,14 +349,14 @@ else
             @if (context.Group.Fields.Any(f => f.Importance == Importance.Additional && Shown(f)))
             {
                 <BbCollapsible Open="@_moreOpen.Contains(context.Key)" OpenChanged="@(open => ToggleMore(context.Key, open))">
-                    <BbCollapsibleContent ForceMount="false" Class="pb-3">
+                    <FoldContent Open="@_moreOpen.Contains(context.Key)" Class="pb-3">
                         <div class="@(context.Group.Columns == 1 ? "grid gap-4" : "grid gap-4 sm:grid-cols-2 2xl:grid-cols-3")">
                             @foreach (var item in context.Group.Fields.Where(f => f.Importance == Importance.Additional && Shown(f)))
                             {
                                 @Editor(item, context.Group)
                             }
                         </div>
-                    </BbCollapsibleContent>
+                    </FoldContent>
                     <BbCollapsibleTrigger>
                         <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="self-start px-0" data-action="show-more">
                             <LucideIcon aria-hidden="true" Name="@(_moreOpen.Contains(context.Key) ? "chevron-up" : "chevron-down")" Size="16" />
@@ -567,6 +547,7 @@ else
 
     /// <summary>The row was just deleted: returning to the list leaves nothing to write or ask.</summary>
     private bool _deleted;
+    private bool _deleting;
 
     /// <summary>The page's IOnQueryClosePage: false if it asks to stay or fails (the error is shown).</summary>
     private async Task<bool> QueryCloseAsync()
@@ -609,8 +590,12 @@ else
         for (var waited = 0; _changing > 0 && waited < 200; waited++)
             await Task.Delay(10);
         var wasNew = IsNew;
-        var saved = await _card.FlushAsync();
+        var saving = _card.FlushAsync();
+        // Leaving the page or a shortcut calls this outside a card event, which would not render the save status.
+        StateHasChanged();
+        var saved = await saving;
         AfterSave(wasNew, updateAddress);
+        StateHasChanged();
         return saved;
     }
 
@@ -622,7 +607,9 @@ else
     {
         if (_entity is null) return false;
         var wasNew = IsNew;
-        var saved = await _card.EnsureSavedAsync();
+        var saving = _card.EnsureSavedAsync();
+        StateHasChanged();
+        var saved = await saving;
         AfterSave(wasNew, updateAddress: true);
         // The subpage continues with the new parameters (the key numbered on insert, which carries its link).
         StateHasChanged();
@@ -770,7 +757,9 @@ else
             StateHasChanged();
             return;
         }
-        if (await _card.RenameAsync())
+        var renaming = _card.RenameAsync();
+        StateHasChanged();
+        if (await renaming)
         {
             Toasts.Success(T("Record renamed."), Page.Table.Caption);
             Pages.Replace(Pages.AddressOf(Page, _entity!));
@@ -824,11 +813,20 @@ else
         var confirmed = await Dialogs.ConfirmAsync(T("Delete {0}?", FieldDisplay.Key(Page.Table, _entity)), T("This row will be deleted."),
             new ConfirmDialogOptions { ConfirmText = T("Delete"), CancelText = T("Cancel"), Destructive = true });
         if (!confirmed.Confirmed) return;
-        if (await _card.DeleteAsync())
+        _deleting = true;
+        StateHasChanged();
+        try
         {
-            Toasts.Success(T("Row deleted."), Page.Table.Caption);
-            _deleted = true;
-            Navigation.NavigateTo(ListUrl());
+            if (await _card.DeleteAsync())
+            {
+                Toasts.Success(T("Row deleted."), Page.Table.Caption);
+                _deleted = true;
+                Navigation.NavigateTo(ListUrl());
+            }
+        }
+        finally
+        {
+            _deleting = false;
         }
     }
 

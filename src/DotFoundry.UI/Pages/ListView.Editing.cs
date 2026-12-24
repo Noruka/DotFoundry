@@ -165,6 +165,7 @@ public partial class ListView
             // the
             // grid does not do it) and the row is inserted when leaving the line.
             _touched.Add(draft.SystemId);
+            _saveFailed = false;
             if (context.OriginalItem is { } line)
                 foreach (var field in Page.Table.AllFields.Where(f => !f.IsSystem && !f.IsCalculated))
                     field.SetValue(line, field.GetValue(draft));
@@ -188,6 +189,7 @@ public partial class ListView
             if (changed)
             {
                 _modified.Add(source.SystemId);
+                _saveFailed = false;
                 _shownRows[source.SystemId] = source;
                 // The page's variables follow the in-memory row after a field is validated.
                 try { await Records.ApplyAsync(Page, [source]); }

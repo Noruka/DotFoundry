@@ -53,13 +53,10 @@
 {
     <NavigationLock ConfirmExternalNavigation="@HasPendingChanges" />
 }
-@if (_personalizing)
-{
-    <PersonalizeSheet Page="Page" Open="_personalizing" OpenChanged="@(open => _personalizing = open)" Saved="LoadPersonalizationAsync" />
-}
+<PersonalizeSheet Page="Page" Open="_personalizing" OpenChanged="@(open => _personalizing = open)" Saved="LoadPersonalizationAsync" />
 @if (_redirecting)
 {
-    <BbSpinner AriaLabel="@T("Loading")" />
+    <PageLoading />
 }
 else if (_openError is not null)
 {
@@ -70,7 +67,7 @@ else if (_openError is not null)
 }
 else
 {
-<div class="@(Embedded ? "flex flex-col gap-3" : "flex flex-col gap-6")" data-list="@Page.Name">
+<div class="@(Embedded ? "flex flex-col gap-3" : $"flex flex-col gap-6 {Motion.FadeIn}")" data-list="@Page.Name">
     @if (!Embedded && !Picking)
     {
     <PageHeader Title="@Page.Caption" Bookmark="Page" Eyebrow="@Page.Extension.Name" Crumbs="@([new PageHeader.Crumb(Page.Extension.Name), new PageHeader.Crumb(Page.Caption)])">
@@ -80,6 +77,7 @@ else
             {
                 <BbBadge Variant="BadgeVariant.Outline"><LucideIcon aria-hidden="true" Name="filter" Size="12" /> @T("Filtered")</BbBadge>
             }
+            <SaveStateBadge State="Status" data-rows-save-state="@Status.ToString().ToLowerInvariant()" />
         </Badges>
     </PageHeader>
     }
@@ -146,7 +144,7 @@ else
                 @if (CanDelete)
                 {
                     <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelectedAsync" Disabled="@(_busy || SelectedCount == 0)" Class="text-destructive hover:text-destructive">
-                        <LucideIcon aria-hidden="true" Name="trash-2" Size="16" />
+                        <BusyIcon Name="trash-2" Busy="_deleting" />
                         @T("Delete")@(SelectedCount > 0 ? $" {(_allMatching ? _total : SelectedCount)}" : null)
                     </BbButton>
                 }
@@ -179,6 +177,11 @@ else
             }
         </ChildContent>
         <Trailing>
+            @if (Embedded)
+            {
+                @* A subpage has no header: the status of its rows goes in its bar. *@
+                <SaveStateBadge State="Status" data-rows-save-state="@Status.ToString().ToLowerInvariant()" />
+            }
             @* Right side: edit list, Excel, personalize, reload and the panes. *@
             @* Detail: with a line selected, opens its card (the card is also edited in place). *@
             @if (Opens)
@@ -214,7 +217,7 @@ else
                         <BbTooltip>
                             <BbTooltipTrigger AsChild="true">
                                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Disabled="_busy" AriaLabel="@T("Excel")" data-action="excel">
-                                    <LucideIcon aria-hidden="true" Name="file-spreadsheet" Size="16" />
+                                    <BusyIcon Name="file-spreadsheet" Busy="_exporting" />
                                 </BbButton>
                             </BbTooltipTrigger>
                             <BbTooltipContent>@T("Excel")</BbTooltipContent>
@@ -249,14 +252,7 @@ else
                     <BbTooltipContent>@T("Personalize")</BbTooltipContent>
                 </BbTooltip>
             }
-            <BbTooltip>
-                <BbTooltipTrigger AsChild="true">
-                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" OnClick="RefreshAsync" Disabled="_busy" AriaLabel="@T("Refresh")" data-refresh>
-                        <LucideIcon aria-hidden="true" Name="refresh-cw" Size="16" />
-                    </BbButton>
-                </BbTooltipTrigger>
-                <BbTooltipContent>@T("Refresh")</BbTooltipContent>
-            </BbTooltip>
+            <RefreshButton OnClick="RefreshAsync" Disabled="_busy" />
             @if (HasStart)
             {
                 @* Toggle the page's left pane (page.Start(...)). *@

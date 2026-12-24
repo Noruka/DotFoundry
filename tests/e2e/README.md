@@ -158,6 +158,10 @@ console error or 4xx/5xx response.
   hidden) and stays hidden after reload; on the account card the *Notes* group is hidden and "Restore default" brings
   it back; the star puts *Accounts* in "Favorites" and "Recent" in Ctrl+K (leaves the page unpersonalized and not a
   favorite).
+- `activity.mjs` (with the samples): animations and save status. The Personalize panel is still on the page while it slides
+  out; with writes on the accounts table slowed down by a temporary trigger, the card says "Saving…" on *Back*, an edited
+  list goes through "Unsaved changes", "Saving…" and "Saved" when leaving the row, a rejected write says "Not saved" and
+  *Delete* shows a spinner (removes the trigger and restores the accounts).
 - `embed.mjs` (with the samples and `http://localhost:8099` allowed in `appsettings.Development.json`): a read-only M2M
   client requests `embedLink` and `hierarchyLink` from the API; a web page on port 8099 opens the account card and the
   hierarchy in an iframe without a session and read-only; the token disappears from the URL; a tampered link opens

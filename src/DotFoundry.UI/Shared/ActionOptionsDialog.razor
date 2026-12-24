@@ -19,7 +19,7 @@
     }
     <div class="flex justify-end gap-2">
         <BbButton Variant="ButtonVariant.Outline" Disabled="_running" OnClick="() => Dialog.CancelAsync()">@T("Cancel")</BbButton>
-        <BbButton Disabled="@(_running || _changing > 0)" OnClick="SubmitAsync" data-action-options-ok="@Action">@Caption</BbButton>
+        <BbButton Disabled="@(_running || _changing > 0)" OnClick="SubmitAsync" data-action-options-ok="@Action"><BusyIcon Busy="_running" />@Caption</BbButton>
     </div>
 </div>
 

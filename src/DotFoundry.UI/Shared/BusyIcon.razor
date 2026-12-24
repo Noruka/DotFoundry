@@ -1,0 +1,14 @@
+@* A button's icon, which turns into a spinner of the same size while the button's work runs. *@
+@if (Busy)
+{
+    <BbSpinner Size="SpinnerSize.Small" AriaLabel="@T("Working")" data-busy="" />
+}
+else if (Name is not null)
+{
+    <AppIcon Name="@Name" Size="16" />
+}
+
+@code {
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public bool Busy { get; set; }
+}

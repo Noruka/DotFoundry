@@ -77,7 +77,7 @@ public sealed class BlazorDialogSurface(DialogService dialogs, Func<Func<Task>, 
                 {
                     if (!progress.IsClosed)
                         _ = dialogs.OpenAsync<ProgressWindow>(new Dictionary<string, object?> { [nameof(ProgressWindow.Progress)] = progress },
-                            new DialogOpenOptions { Title = progress.Title, ShowClose = false, PreventClose = true, Size = DialogSize.Default });
+                            new DialogOpenOptions { Title = progress.Title, ShowClose = false, PreventClose = true, Size = DialogSize.Default }.WithExit());
                     return Task.CompletedTask;
                 });
             }
@@ -113,7 +113,7 @@ public sealed class BlazorDialogSurface(DialogService dialogs, Func<Func<Task>, 
 
             async Task OpenAsync()
             {
-                var options = size is { } wide ? new DialogOpenOptions { Title = title, Size = wide } : new DialogOpenOptions { Title = title };
+                var options = (size is { } wide ? new DialogOpenOptions { Title = title, Size = wide } : new DialogOpenOptions { Title = title }).WithExit();
                 try { answered.TrySetResult(await dialogs.OpenAsync<TDialog>(parameters, options)); }
                 catch (Exception ex) { answered.TrySetException(ex); }
             }

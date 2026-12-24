@@ -1,6 +1,7 @@
 using DotFoundry.Runtime;
 using DotFoundry.Runtime.Pages;
 using DotFoundry.Tables;
+using DotFoundry.UI.Shared;
 using Microsoft.EntityFrameworkCore;
 using static DotFoundry.Globalization.Translations;
 
@@ -17,6 +18,25 @@ public partial class ListView
     private readonly HashSet<Guid> _touched = [];
     /// <summary>Saved rows with accepted cell changes not yet written (written when leaving them).</summary>
     private readonly HashSet<Guid> _modified = [];
+
+    private bool _saving;
+    private bool _savedOnce;
+    private bool _saveFailed;
+
+    private SaveState Status => _saving ? SaveState.Saving
+        : HasPendingChanges ? (_saveFailed ? SaveState.Error : SaveState.Pending)
+        : _savedOnce ? SaveState.Saved
+        : SaveState.None;
+
+    /// <summary>
+    /// A row is being written, or its write ended. Rendered here because a row is often left outside a list event (when
+    /// leaving the page, or on a save the page requests).
+    /// </summary>
+    private void SetSaving(bool saving)
+    {
+        _busy = _saving = saving;
+        StateHasChanged();
+    }
 
     /// <summary>
     /// "New": with inline insert it adds a line to the grid; otherwise it opens the new card (with the link values).
@@ -115,11 +135,12 @@ public partial class ListView
     {
         if (!Page.Table.IsKeyComplete(line))
         {
+            _saveFailed = true;
             var missing = Page.Table.KeyToFill.Where(k => k.GetValue(line) is null or "").Select(k => k.Caption);
             Toasts.Error(T("Fill in {0} before leaving the new line.", string.Join(", ", missing)), T("Line not inserted"));
             return false;
         }
-        _busy = true;
+        SetSaving(true);
         try
         {
             var id = line.SystemId;
@@ -136,17 +157,19 @@ public partial class ListView
             // in-memory.
             if (Worksheet) _lines.Remove(line);
             if (_total >= 0) _total++;
+            _savedOnce = true;
             return true;
         }
         catch (Exception ex) when (ex is PlatformException or DbUpdateException)
         {
+            _saveFailed = true;
             var message = UserErrors.SaveMessage(ex);
             Toasts.Error(message, T("Line not inserted"));
             return false;
         }
         finally
         {
-            _busy = false;
+            SetSaving(false);
         }
     }
 
@@ -158,7 +181,7 @@ public partial class ListView
     /// </summary>
     private async Task<bool> ModifyRowAsync(TableEntity row)
     {
-        _busy = true;
+        SetSaving(true);
         try
         {
             var current = await Tables.FindAsync(Page.Table, row.SystemId);
@@ -181,17 +204,19 @@ public partial class ListView
             await Records.ApplyAsync(Page, [row]);
             _modified.Remove(row.SystemId);
             _error = null;
+            _savedOnce = true;
             return true;
         }
         catch (Exception ex) when (ex is PlatformException or DbUpdateException)
         {
+            _saveFailed = true;
             var message = UserErrors.SaveMessage(ex);
             Toasts.Error(message, T("Row not saved"));
             return false;
         }
         finally
         {
-            _busy = false;
+            SetSaving(false);
         }
     }
 }

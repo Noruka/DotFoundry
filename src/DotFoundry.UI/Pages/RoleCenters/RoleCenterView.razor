@@ -16,7 +16,7 @@
     The user's own profile is changed from the dropdown on the right.
     Only widgets whose table the current user can read are rendered (and offered); the rest do not exist for them.
 *@
-<div class="flex flex-col gap-6" data-role-center="@RoleCenter.Name">
+<div class="@($"flex flex-col gap-6 {Motion.FadeIn}")" data-role-center="@RoleCenter.Name">
     <PageHeader Title="@RoleCenter.Caption" Eyebrow="@Eyebrow" Description="@Greeting">
         <Badges>
             @if (_custom && !_editing)
@@ -78,13 +78,13 @@
                     </BbDropdownMenuContent>
                 </BbDropdownMenu>
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="RestoreDefaultAsync" Disabled="_busy">
-                    <LucideIcon aria-hidden="true" Name="rotate-ccw" Size="16" />
+                    <BusyIcon Name="rotate-ccw" Busy="@(_busy && _restoring)" />
                     @T("Restore default")
                 </BbButton>
             </ActionGroup>
             <ActionGroup Name="save" Visible="_editing">
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="_busy">
-                    <LucideIcon aria-hidden="true" Name="save" Size="16" />
+                    <BusyIcon Name="save" Busy="@(_busy && !_restoring)" />
                     @T("Save")
                 </BbButton>
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="CancelEdit" Disabled="_busy">
@@ -195,6 +195,7 @@
     private bool _custom;
     private bool _editing;
     private bool _busy;
+    private bool _restoring;
     private int _version;
     private int _gridKey;
     private string? _error;
@@ -314,7 +315,8 @@
         var confirmed = await Dialogs.ConfirmAsync(T("Restore the default layout?"), T("Your own layout for this role center will be forgotten and the one the role center declares comes back."),
             new ConfirmDialogOptions { ConfirmText = T("Restore"), CancelText = T("Keep mine") });
         if (!confirmed.Confirmed) return;
-        _busy = true;
+        _busy = _restoring = true;
+        StateHasChanged();
         try
         {
             await Service.ResetLayoutAsync(User.UserId, RoleCenter);
@@ -326,7 +328,7 @@
         }
         finally
         {
-            _busy = false;
+            _busy = _restoring = false;
         }
     }
 
